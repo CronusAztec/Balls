@@ -209,23 +209,13 @@ describe("the lit water (wave-glow)", () => {
 describe("the Wave Tank's start look (wave-chapters)", () => {
   it("opens on two gaps, climbs to the grating's beams and loops in 30 s; its link carries the look and replays it", () => {
     const start = clipStartSettings("waveTank");
-    // (--- weak-start-looks --- round two A8a: "2@13, 1@8, 7@9" wrapped 5 s, and the clip's last 5 s were 2 gaps again)
-    expect(start).toEqual({ wtGaps: "2@12, 1@5, 7@13", wtWrap: 0, wtSpacing: 2.5 });
+    expect(start).toEqual({ wtGaps: "2@13, 1@8, 7@9", wtWrap: 5, wtSpacing: 2.5 });
     const engine = wtEngine({ ...startLook(), cols: 64 }, 1);
     const v = engine.getWaveTankView();
     expect([v.loopSec, v.gaps]).toEqual([30, 2]);
     // all seven gaps of the climax fit in the tank at 2.5 wavelengths apart
-    run(engine, 18 * 60);
+    run(engine, 17 * 60);
     expect([engine.getWaveTankView().gaps, engine.getWaveTankView().gapX.length, engine.getWaveTankView().climax]).toEqual([7, 7, true]);
-    // --- weak-start-looks --- (round two A8a) and the climax closes the clip: 7 gaps, with the bells' chords, to its last frame
-    const chordsAt: number[] = [];
-    for (let k = 18 * 60 + 1; k < 30 * 60; k++) {
-      engine.update(STEP, 0);
-      if (engine.consumeSoundEvents().some((e) => e.loop === "chime")) chordsAt.push(k / 60);
-      expect([k, engine.getWaveTankView().gaps, engine.getWaveTankView().climax]).toEqual([k, 7, true]);
-    }
-    expect(chordsAt.length).toBeGreaterThanOrEqual(10);
-    expect(Math.max(...chordsAt)).toBeGreaterThan(28);
     const page = { ...defaultSettings("waveTank"), ...start } as SimulatorSettings;
     const link = settingsToSearchParams(page);
     expect(settingsFromSearchParams(link)).toMatchObject(start);

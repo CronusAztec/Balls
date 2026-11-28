@@ -18473,26 +18473,6 @@ await smokeBlock("chaos-fan", async () => {
   );
 }
 {
-  // --- weak-start-looks --- (round two A8b) The page's own start of the mode (picked on a bare studio visit) swings the chaos fan:
-  // the preset's 200 pendulums a hair apart with a 15 s forward run, one palindrome loop the page's 30 s clip, under the loop HUD,
-  // and Find searches its split (Splits at), the fan having no length to find
-  await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: "doublePendulum" })));
-  await page.waitForFunction(() => new URL(location.href).searchParams.get("mode") === "doublePendulum", null, { timeout: 15_000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  const query = new URLSearchParams(page.url().split("?")[1] || "");
-  const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value)).catch(() => []);
-  const start = page.getByRole("button", { name: /Start Simulator/ }); // (a pick on the page plays on arrival: press only a stopped page)
-  if (await start.count()) await start.first().click().catch(() => {});
-  await page.waitForTimeout(1000);
-  const d = await canvasData();
-  check(
-    "the Double Pendulum picked on a bare studio visit starts on the chaos fan in one 30 s loop under the loop HUD, and Find offers its split",
-    query.get("dpf") === "1" && query.get("dpff") === "15" && query.get("lh") === "1" && query.get("bg1") === "#0b1020" && !query.has("dur") && d.dpFan === "1" && d.dpFanCount === "200" && Math.abs(Number(d.loopCycle) - 30) < 0.002 && options.includes("diverges-at") && !options.includes("duration"),
-    `(${query.toString()}, ${JSON.stringify({ fan: d.dpFan, count: d.dpFanCount, cycle: d.loopCycle, options })})`,
-  );
-}
-{
   // 500 pendulums at 1×: every step under the runtime step budget, the page at 30+ fps.
   await page.goto(`${BASE}/en/simulator/?mode=doublePendulum&dpf=1&dpfn=500&lh=1`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Start Simulator/ }).click();

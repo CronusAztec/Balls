@@ -3,7 +3,6 @@ import type { SimulatorSettings } from "@/lib/settings";
 import { HOOPS_LOOK } from "@/lib/physics/hoopsFields"; // --- finales-in-clip ---
 import { drawingMachineLook } from "@/lib/physics/drawingMachineFields"; // --- finales-in-clip ---
 import { BULLSEYE_LAST_SHOT } from "@/lib/physics/modes/bullseye"; // --- finales-in-clip --- (review fix)
-import { CHAOS_FAN_LOOK, CHAOS_FAN_RIG, chaosFanPresetFields } from "@/lib/physics/chaosFan"; // --- weak-start-looks --- (round two A8b)
 
 /*
  * --- clip-pacing --- The paces of the modes whose default run did not end inside the default 30 s clip: a visitor who opened
@@ -217,8 +216,7 @@ export function isLookOnlyField(key: string): boolean {
  * 6.8–32 s; 30 s: 8 – no length stands out below the time limit, so the game's typical one). Spinning Hoops, Drawing Machines and
  * the Wave Tank loop (the finder reads them as endless) and Beat Machines (its search fits whole loops to any target) keep the
  * page's 30. (--- weak-start-looks --- round two A8b: Spinning Hoops' start look ends since, at 30.0 s on every seed, a fixed
- * length the page's 30 already names; the Double Pendulum's chaos fan loops, so its Find searches the split's second, Splits at,
- * and records a found seed for its whole 30 s loop.)
+ * length the page's 30 already names.)
  *
  * --- weak-start-looks --- (round two A8a) The start looks added since, measured the same way: Multipliers' three balls into ten
  * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
@@ -418,16 +416,13 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *  - powerLayers (--- weak-start-looks --- round two A8a): the card's run, a stack of 400 layers – nine hits in 10.8 s on every
  *    seed, the rule pills and the sound badge on (the link base's 120 layers: seven hits in 8.8 s). The length is planned at the
  *    start, so no seed plays longer.
- *  - doublePendulum (--- weak-start-looks --- round two A8b): the chaos fan – the preset 200 pendulums, a hair apart (a
- *    thousandth of a degree, a rainbow by index, the navy page and the loop HUD's "200 pendulums, a hair apart") – with a forward
- *    run of 15 s, so the palindrome's loop is the 30 s clip: one thin line, the split with its ding, the rainbow fan, the wash at
- *    15 s as the tape runs backwards, the completion chord as the fan comes home under the split, and the reset glide onto the
- *    seam, the clip's first frame again. Seeds 1–200 (the fan plays the same in every world): split within the forward run on
- *    192, by 8 s on 171, median 5.5 s (1.4–12.7 s), under 3 s on 3; seeds 1–12: 300 px wide at a median 8.6 s, about 1.7 s at
- *    most without a sound. (The link base, the harp: TIME! over a still rig from 28.5 s, its last 1.5 s silent, the final
- *    review's m2-13. The preset's own 10 s forward run is a 20 s loop, which a 30 s clip cut on its second split; a hundredth of
- *    a degree split by 8 s on 185 of 200, but under 3 s on 29, and none within the Find panel's Splits at 10 s ± 0.5 s, where
- *    this spread has 8.) The harp's links, its card picture, the gallery's look and the bot's line-up plans keep their own.
+ *  - doublePendulum: no start look (--- weak-start-looks --- round two A8b measured the chaos fan as one; the A-g6 review left it
+ *    out): the page plays the harp that the mode's name, words, card picture and first settings name, and the fan's panel hides
+ *    the harp's arms, pendulums and spar. Measured for when its words and picture follow: the preset 200 pendulums, a hair apart,
+ *    with a 15 s forward run is one 30 s palindrome loop; seeds 1–200 split within the forward run on 192 (the other 8 swing out
+ *    and back as one line), by 8 s on 171, median 5.5 s, under 3 s on 3; it opens on one thin line (first motion at 6 s, the
+ *    harp's at 0.5 s). The harp's ending (TIME! over a still rig, the final review's m2-13) gets its end sting and flash in lane B
+ *    (B5a, B9b).
  *  - box (--- box-finale --- Lane E, E4): the square box that fills the export's square (the tall 0.56 box covered 56 % of its
  *    width, a shape 6 %; square, every shape is 1.8× as big, and ball size 11 makes it 2.5×), the speeds at 4:5:6 (the last
  *    shape alone for about 5 s, at 3:4:5 for 7) and ball speed 575, with the corner finale – seeds 1–12, both worlds (the box
@@ -439,15 +434,18 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    celebration over by 27 s on 24 of 24 (seeds 1–12, both worlds), median 23.6 s (19.8–25.5 s), never more than 0.7 s without a
  *    sound (the link base: 4 of 24, a median 29.6 s, 26.3–32.7 s, HOME cut off on 7). The link base stays: the crew's
  *    role-eval corpus plays Glass Smash at it.
- *  - waveTank (--- wave-chapters ---): the clip opens on the double slit and climbs to the grating's beams, and (--- weak-start-looks
- *    --- round two A8a) ends on them – 2 gaps for 12 s, 1 gap for 5 s, 7 gaps for 13 s, no wrap across the loop point, the gaps
- *    2.5 wavelengths apart (all seven still inside the tank). The loop stays 30 s, so a 30 s clip is one whole loop: the 2-gap
- *    fan from the first frame (its stripes reach the front edge's pillars at 4.5–5 s, past the beams the loop closes on), the
- *    single gap's even spread from 12 s, and the grating's beams and the bells' chords from 17 s to the clip's last frame. (Before
- *    A8a: 2 gaps for 13 s, 1 for 8 and 7 for 9, the first section wrapping 5 s across the loop point – the stripes on the screen
- *    from the first frame, but the clip's last 5 s back on 2 gaps after its climax. The link base: 1 gap for the first 5 s, the
- *    beams at 15–25 s, then 1 gap again; its links and the Seven Gaps card keep it.) The water has no randomness, so every seed
- *    plays this run.
+ *  - waveTank (--- wave-chapters ---): the clip opens on the double slit's stripes and climbs to the grating's beams – 2 gaps
+ *    for 13 s, 1 gap for 8 s, 7 gaps for 9 s, the first section wrapping 5 s across the loop point, the gaps 2.5 wavelengths
+ *    apart (all seven still inside the tank). The loop stays 30 s, so a 30 s clip is one whole loop: the 2-gap fan from the
+ *    first frame (5 s of it already behind the wall; its stripes reach the front edge's pillars within a second), the single
+ *    gap's even spread from 8 s, the grating's beams and the bells' chords from 16 s to 25 s, and the stripes forming again
+ *    into the seam. (The link base: 1 gap for the first 5 s, the beams at 15–25 s, then 1 gap again; its links and the Seven
+ *    Gaps card keep it.) The water has no randomness, so every seed plays this run. (--- weak-start-looks --- round two A8a
+ *    ended the clip on the beams, "2@12, 1@5, 7@13" without the wrap, and the A-g6 review took it back: a seamless loop's first
+ *    frame follows its last, so its first 4.5 s showed the grating's beams under "2 gaps" and the double slit's title, in the
+ *    hook. Every section change leaves the label over the last section's water for about 4.5 s, the time a wave takes to cross
+ *    the tank; the wrap puts those seconds at the clip's end instead, under the same title. A climax across the seam, "7@3,
+ *    2@11, 1@5, 7@11", opens on the beams under "7 gaps" and the double slit's title.)
  *  - beatMachine (--- beat-machine-tunes ---): the marble xylophone plays Ode to Joy (its first period, 32 beats at 100 BPM, on
  *    five bars tuned to its notes) with the note counter on, and every loop ends on the tune's chord over its bass with its
  *    name on the end banner: a loop of 34 beats, 20.4 s, so a 30 s clip is one whole loop that ends 2.4 s after the chord –
@@ -511,8 +509,6 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return MULTIPLIERS_START;
     case "powerLayers":
       return POWER_LAYERS_START;
-    case "doublePendulum":
-      return DOUBLE_PENDULUM_START; // (round two A8b)
     // --- end weak-start-looks ---
     case "box":
       return BOX_START; // --- box-finale ---
@@ -566,11 +562,6 @@ const MULTIPLY_START: Partial<SimulatorSettings> = Object.freeze({ multiplyRace:
 const MULTIPLIERS_START: Partial<SimulatorSettings> = Object.freeze({ mpStartBalls: 3, mpRows: 10 } as const);
 /** Power Layers' start look: the card's run, a stack of 400 layers – nine hits in 10.8 s on every seed (120 layers: seven in 8.8 s). */
 const POWER_LAYERS_START: Partial<SimulatorSettings> = Object.freeze({ plLayers: 400 } as const);
-/**
- * (round two A8b) The Double Pendulum's start look: what the chaos fan's preset 200 pendulums, a hair apart puts on the page (its
- * fields, the rig and the look: ChaosFanSection's preset button), with a 15 s forward run – one palindrome loop a 30 s clip.
- */
-const DOUBLE_PENDULUM_START: Partial<SimulatorSettings> = Object.freeze({ ...chaosFanPresetFields("hairApart"), dpForwardSec: 15, ...CHAOS_FAN_RIG, ...CHAOS_FAN_LOOK, backgroundColors: [...CHAOS_FAN_LOOK.backgroundColors] });
 // --- end weak-start-looks ---
 /** --- box-finale --- Bouncing Shapes' start look: the square box, bigger shapes, the speeds at 4:5:6 and ball speed 575 (the finale by 27 s). */
 const BOX_START: Partial<SimulatorSettings> = Object.freeze({ boxAspect: 1, boxSpeedRatio: "4:5:6", ballSpeed: 575, ballRadius: 11 } as const);
@@ -596,8 +587,8 @@ const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, b
  */
 const DRAWING_MACHINE_START: Partial<SimulatorSettings> = Object.freeze({ dmMachine: "orbits" as const, ...drawingMachineLook("orbits") });
 // --- end finales-in-clip ---
-/** --- wave-chapters --- The Wave Tank's start look: stripes first, the beams last (one whole 30 s loop a clip, --- weak-start-looks --- ending on the beams: round two A8a). */
-const WAVE_TANK_START: Partial<SimulatorSettings> = Object.freeze({ wtGaps: "2@12, 1@5, 7@13", wtWrap: 0, wtSpacing: 2.5 } as const);
+/** --- wave-chapters --- The Wave Tank's start look: stripes first, the beams last (one whole 30 s loop a clip). */
+const WAVE_TANK_START: Partial<SimulatorSettings> = Object.freeze({ wtGaps: "2@13, 1@8, 7@9", wtWrap: 5, wtSpacing: 2.5 } as const);
 /** --- beat-machine-tunes --- Beat Machines' start look: Ode to Joy on the marble xylophone, the note counter on, a shorter drop. */
 const BEAT_MACHINE_START: Partial<SimulatorSettings> = Object.freeze({ bmSource: "tune", bmTune: "ode", bmCounter: true, bmDrop: 20 } as const);
 /** --- illusion-stage --- The Circle Illusion's start look: the lines' staged build, revealed at 12 s, over at 16 s (D2 review: 4 cycles). */

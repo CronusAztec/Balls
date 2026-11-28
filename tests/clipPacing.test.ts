@@ -17,7 +17,6 @@ import { createEngineForSettings, fixedRunDurationSec, simulateSeed } from "@/li
 import { lookPatch, lookRow, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (the page's pace: what the page itself starts a mode in) --- find-target-follows --- (the Looks row)
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings"; // --- find-target-follows ---
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- find-target-follows --- (the page's own Find request)
-import { chaosFanClipSec } from "@/lib/physics/chaosFan"; // --- weak-start-looks --- (round two A8b)
 import { hoopsClipSec } from "@/lib/physics/hoopsFields"; // --- weak-start-looks --- (round two A8b)
 
 /*
@@ -476,7 +475,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "multipliers/start": 17.5, // (1; 19) three balls into ten rows (17 s: 23, but none of the 12 seeds below)
     "powerLayers/start": 10.8, // 400 layers: 10.8 s on every seed (30 s: "always 10.8 s")
     // --- weak-start-looks --- (round two A8b) Spinning Hoops' start look ends at 30.0 s on every seed, the page's 30; the Double
-    // Pendulum's chaos fan and Drawing Machines' orbits loop (no length to search: the page's 30, the clip of one loop)
+    // Pendulum's harp (no start look: the A-g6 review) ends at 30.0 s too, and Drawing Machines' orbits loop (the clip of one loop)
     "hoops/start": 30,
     "doublePendulum/start": 30,
     "drawingMachine/start": 30,
@@ -578,15 +577,13 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
 });
 // --- end find-target-follows ---
 
-// --- weak-start-looks --- (round two A8b) Spinning Hoops' and the Double Pendulum's start looks, measured; Conveyor Belt keeps its
-// rings (the gallery's Bowl Overflow, measured as its start look, spills nothing before 13 s: lib/clipPacing.ts)
-describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up, the Double Pendulum swings its chaos fan", () => {
-  it("starts the Double Pendulum on the chaos fan's preset in one 30 s loop, and Conveyor Belt on its rings", () => {
-    expect(clipStartSettings("doublePendulum")).toEqual({ dpFan: true, dpFanCount: 200, dpSpreadDeg: 0.001, dpColourBy: "index", dpPalindrome: true, dpForwardSec: 15, dpDivergePx: 30, dpLength1: 1, dpLength2: 1, dpMass1: 1, dpMass2: 1, dpGravity: 1, dpDamping: 0, dpRandomStart: true, dpEndless: false, backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", loopHud: true });
-    const start = startSettings("doublePendulum");
-    expect(settingsFromSearchParams(settingsToSearchParams(start))).toMatchObject(clipStartSettings("doublePendulum"));
-    // one palindrome loop is the page's clip: the start look leaves the clip at 30 s, and Find records a found seed for that loop
-    expect([start.recordingDuration, chaosFanClipSec(start)]).toEqual([30, 30]);
+// --- weak-start-looks --- (round two A8b) Spinning Hoops' start look, measured; the Double Pendulum keeps its harp (the chaos fan,
+// measured as its start look, waits for its words and picture: the A-g6 review) and Conveyor Belt its rings (the gallery's Bowl
+// Overflow, measured as its start look, spills nothing before 13 s: lib/clipPacing.ts)
+describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", () => {
+  it("starts the Double Pendulum on its harp, the run its name, words and picture name, and Conveyor Belt on its rings", () => {
+    expect(clipStartSettings("doublePendulum")).toEqual({});
+    expect(startSettings("doublePendulum")).toEqual(defaultSettings("doublePendulum"));
     expect(clipStartSettings("conveyor")).toEqual({ cvInterval: 2 });
   });
 
@@ -620,37 +617,6 @@ describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up, t
         expect([label, Math.round(end * 100) / 100, view.upCount, upAt26, view.settles, view.orderOk]).toEqual([label, 30, 8, 8, 0, true]);
         expect([label, firstLift > 0 && firstLift <= 1.5, bedAt === firstLift, view.firstAllUpMs > 0 && view.firstAllUpMs <= 21_500]).toEqual([label, true, true, true]);
       }
-    }
-  });
-
-  // measured when this was written: seeds 1–200 (the fan plays the same in every world) split within the 15 s forward run on 192,
-  // by 8 s on 171, under 3 s on 3; seeds 1–12: 9 by 8 s, all 12 within the forward run
-  it("splits the Double Pendulum's fan by 8 s on most seeds, within its forward run on every one, and brings it home inside the loop", { timeout: 120_000 }, () => {
-    const settings = startSettings("doublePendulum");
-    const request = finderRequestOfSettings(settings, WORLDS[0], 40);
-    const splits: number[] = [];
-    for (let seed = 1; seed <= 12; seed++) {
-      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
-      let at = -1;
-      for (let frame = 1; frame <= 15 * 60 && at < 0; frame++) {
-        engine.update(1000 / 60, 0);
-        engine.consumeSoundEvents();
-        const fan = engine.getDoublePendulumView().fan;
-        if (fan && fan.divergeMs >= 0) at = fan.divergeMs / 1000;
-      }
-      splits.push(at);
-    }
-    expect(splits.filter((at) => at >= 3).length, `${splits}`).toBe(12);
-    expect(splits.filter((at) => at >= 3 && at <= 8).length, `${splits}`).toBeGreaterThanOrEqual(9);
-    // one whole loop on two seeds: the split, the turn and the way home, then the seam at 30 s (the loop never finishes)
-    for (const seed of [1, 2]) {
-      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
-      for (let frame = 1; frame <= 30 * 60; frame++) {
-        engine.update(1000 / 60, 0);
-        engine.consumeSoundEvents();
-      }
-      const fan = engine.getDoublePendulumView().fan;
-      expect([seed, fan?.cycles, fan?.splits, fan?.reverses, fan?.homes, engine.isSimulationFinished()]).toEqual([seed, 1, 1, 1, 1, false]);
     }
   });
 });
