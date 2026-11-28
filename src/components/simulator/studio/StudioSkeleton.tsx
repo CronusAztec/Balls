@@ -101,10 +101,10 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
             </div>
           </div>
         </div>
-        {/* the desk's places, empty: the rail (the phone's tab strip, the column from 1280 px; none at 768-899 px, where it follows the stage) and the panel */}
+        {/* the desk's places, empty: the rail (the phone's tab strip, the column from 1280 px; none at 768-899 px held sideways, where it follows the stage) and the panel (none where it is the closed sheet: under 768 px, and --- tablet-sheet --- round two C7 768-899 px held upright) */}
         <div className="studio-desk" aria-hidden="true">
-          <div className="studio-rail md:max-[900px]:hidden" />
-          <div className="studio-panel max-md:hidden" />
+          <div className="studio-rail md:max-[900px]:landscape:hidden" />
+          <div className="studio-panel max-md:hidden max-[900px]:portrait:hidden" />
         </div>
       </div>
       {fill ?? <script dangerouslySetInnerHTML={{ __html: skeletonScript(names, base) }} />}

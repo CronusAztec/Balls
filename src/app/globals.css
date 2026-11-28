@@ -368,12 +368,16 @@ dialog.ui-dialog[open] {
  *  ≥ 1280 px  rail with its labels, 200 px (240 px from 1536 px) | stage | panel 340 px (380 px from 1536 px), rail and
  *             panel sticky under the header
  *  900–1279   stage | the desk, a sticky column of 340 px: the tab strip on top, the panel scrolling under it
- *  768–899    the stage, then the rail as a horizontal tab strip (sticky under the header) and the panel below it
- *  < 768      the stage first, the transport bar sticky at the bottom, the tab strip as the peek of a bottom sheet that
- *             opens to half the height with the panel; the stage stays in view above it (scaled down to fit)
+ *  768–899    held sideways (landscape): the stage, then the rail as a horizontal tab strip (sticky under the header) and
+ *             the panel below it
+ *  < 768      (and 768–899 held upright) the stage first, the transport bar sticky at the bottom, the tab strip as the peek
+ *             of a bottom sheet that opens to half the height with the panel; the stage stays in view above it (scaled down
+ *             to fit). --- tablet-sheet --- (round two C7) portrait tablets (768, 810, 820, 834 px) have the sheet: the panel
+ *             under the stage, the page scrolling it along, took the canvas off the screen with one tap on the tab strip.
+ *             Sideways (a phone of 844 × 390) the sheet's strip and bar would cover 100 px of the first screen's canvas
  * The canvas frame is sized from the viewport only (svh, the stage column's width), never from the content around it, so
  * the canvas changes size exactly when the window does – the moment the canvas re-measures itself.
- * --- studio-fit --- The tab strip of the phone and of the desk column stacks each item's icon over its label (five or six
+ * --- studio-fit --- The tab strip of the sheet and of the desk column stacks each item's icon over its label (five or six
  * show at once) and fades out at its right edge, the sign that it scrolls on.
  */
 @layer components {
@@ -555,8 +559,10 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* Phones: the desk is a bottom sheet – the tab strip its peek, the panel its body. */
-  @media (width < 768px) {
+  /* Phones and portrait tablets: the desk is a bottom sheet – the tab strip its peek, the panel its body. (--- tablet-sheet ---
+     round two C7: up to 899.98 px held upright, with the query of Controls.tsx; the stage frame keeps its 16:9 from 640 px,
+     so a seeded link plays the same run on a tablet as before) */
+  @media (width < 768px), (width < 900px) and (orientation: portrait) {
     .studio-main {
       padding-bottom: var(--studio-rail-h);
     }
@@ -787,10 +793,10 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* --- studio-fit --- the tab strip of a phone (the sheet's peek) and of the desk column (900–1279 px): each item's icon
-     over its label in two short lines, so five or six items show at once, and a fade at the right edge where the strip
-     scrolls on (an empty end of the strip's own width lets the last item leave the fade) */
-  @media (width < 768px), (900px <= width < 1280px) {
+  /* --- studio-fit --- the tab strip of a phone or a portrait tablet (the sheet's peek: --- tablet-sheet ---) and of the desk
+     column (900–1279 px): each item's icon over its label in two short lines, so five or six items show at once, and a fade
+     at the right edge where the strip scrolls on (an empty end of the strip's own width lets the last item leave the fade) */
+  @media (width < 768px), (width < 900px) and (orientation: portrait), (900px <= width < 1280px) {
     .studio {
       --studio-rail-h: 62px;
     }

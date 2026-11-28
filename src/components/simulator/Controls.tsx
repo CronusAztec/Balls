@@ -429,7 +429,7 @@ export default function Controls(props: ControlsProps) {
   const t = useTranslations("Controls");
   // --- site-redesign --- the rail opens blocks in the panel the way the old panel's headers did: the Mode block (open at
   // first) and Saved Presets toggle on their own, and one of the other groups is open at a time below the Mode block; a
-  // press on an open item closes it. On phones the panel is a bottom sheet.
+  // press on an open item closes it. On phones and portrait tablets the panel is a bottom sheet.
   const [modeOpen, setModeOpen] = useState(true);
   const [section, setSection] = useState<ControlSection | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -448,7 +448,11 @@ export default function Controls(props: ControlsProps) {
    */
   const pendingFocus = useRef<{ label: string; key: string; block: string; results: string | null; searched: boolean } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
-  const phone = useMediaQuery("(max-width: 767.98px)");
+  // --- tablet-sheet --- (round two C7) the bottom sheet up to 899.98 px held upright too (globals.css): a portrait tablet
+  // (768, 810, 820, 834 px wide) keeps its canvas in view above the open sheet, where the panel under the stage scrolled it
+  // off the screen. A phone held sideways (844 × 390) keeps the stage whole on its first screen with the panel under it:
+  // the sheet's tab strip and bar would cover 100 px of its canvas there.
+  const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
   const railColumn = useMediaQuery("(min-width: 1280px)"); // --- site-nav --- the rail is a column from 1280 px (globals.css): its toolbar says so
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
@@ -2389,8 +2393,9 @@ export default function Controls(props: ControlsProps) {
 
 /**
  * --- studio-fit --- Brings `el` to the middle of the panel's own scroll box where the panel scrolls on its own (beside the
- * stage, in the desk column, in the phone's sheet), so the page and its stage stay where they are; where the page scrolls
- * the panel along (768–899 px), the page scrolls.
+ * stage, in the desk column, in the phone's sheet), so the page and its stage stay where they are; where the panel does
+ * not scroll on its own (its blocks fit) or scrolls with the page (768–899 px held sideways, the panel under the stage:
+ * --- tablet-sheet --- round two C7, upright it is the sheet), the page scrolls.
  */
 function scrollIntoPanel(el: HTMLElement): void {
   const body = el.closest<HTMLElement>("#studio-panel-body");

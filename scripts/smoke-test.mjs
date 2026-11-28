@@ -12141,7 +12141,10 @@ await smokeBlock("studio-fit", async () => {
 // sheet, not dimmed, with the transport bar in reach, the run going on and the canvas unmeasured; its tab strip shows five
 // or more items with their labels (--- one-name --- whole in every language, a long one as its short word), Recording third,
 // fades where it scrolls on and brings a pressed item into view; the Mode item of an open Mode block opens the picker, and a
-// pick puts the sheet away. From 900 px the desk is a column beside
+// pick puts the sheet away. --- tablet-sheet --- (round two C7) Portrait tablets (768, 820, 834 and 899 px wide) have the
+// phone's sheet: a tap on the tab strip and a slider moved leave the page where it is and 250 px or more of the canvas in
+// view, the frame and its world as they were, and a resize across 900 px keeps the canvas sharp; a phone held sideways
+// (844×390) keeps its stage whole on the first screen. From 900 px the desk is a column beside
 // the stage (tab strip on top, panel scrolling in it). The strip's TIME opens the clip length in Recording, its arrows step
 // to the wall's next mode, an info tip opens by keyboard (Escape closes it) and by a tap that leaves its switch alone, the
 // palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage.
@@ -12420,6 +12423,88 @@ await smokeBlock("studio-fit", async () => {
     await tablet.close().catch(() => {});
   }
 
+  // --- tablet-sheet --- (round two C7) a portrait tablet: one tap on the tab strip used to scroll the page 1,209-1,282 px,
+  // the panel under the stage, with 0 px of the canvas left (J-3). Under 900 px the desk is the phone's sheet: the tap and a
+  // slider moved leave the page at its top with 250 px or more of the canvas in view above the sheet, the slider on screen;
+  // the stage frame keeps its size and its 16:9 world (a seeded link plays the same run as before); 900 px keeps the desk
+  // column. A resize across 900 px with the sheet open keeps the canvas' bitmap at its full size (sharp, not the scaled box).
+  // Held sideways (a phone of 844×390) 768-899 px keeps the panel under the stage: the sheet's strip and bar would cover
+  // 100 px of the first screen's canvas there
+  const portrait = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true, deviceScaleFactor: 2 });
+  try {
+    const p = await portrait.newPage();
+    watchFit(p);
+    const look = () => p.evaluate(() => {
+      const canvas = document.querySelector("main canvas");
+      const frame = document.querySelector(".stage-frame");
+      const r = canvas.getBoundingClientRect();
+      const slider = document.activeElement?.matches('input[type="range"]') ? document.activeElement.getBoundingClientRect() : null;
+      // the canvas seen: on screen, under the header, above the fixed sheet and the transport bar over it
+      const desk = document.querySelector(".studio-desk");
+      const bar = document.querySelector(".studio-transport").getBoundingClientRect();
+      let floor = innerHeight;
+      if (getComputedStyle(desk).position === "fixed") floor = Math.min(floor, desk.getBoundingClientRect().top);
+      if (bar.top > r.top) floor = Math.min(floor, bar.top);
+      const ceil = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+      return { scrollY: Math.round(scrollY), seen: Math.round(Math.max(0, Math.min(r.bottom, floor) - Math.max(r.top, ceil))), h: Math.round(r.height), frame: `${frame.offsetWidth}x${frame.offsetHeight}`, world: canvas.dataset.world ?? null, sharp: Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2, sheet: !!document.querySelector(".studio-sheet-open"), column: getComputedStyle(document.querySelector(".studio-desk")).position === "sticky", slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null };
+    });
+    const tablets = [];
+    for (const [width, height] of [[768, 1024], [820, 1180], [834, 1194], [899, 1200], [900, 1200]]) {
+      await p.setViewportSize({ width, height });
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      const first = await look();
+      await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).tap();
+      await p.waitForTimeout(500);
+      const slider = p.locator('#studio-panel input[type="range"]').filter({ visible: true }).first();
+      await slider.focus();
+      await p.keyboard.press("ArrowRight");
+      await p.keyboard.press("ArrowRight");
+      await p.waitForTimeout(400);
+      tablets.push({ size: `${width}x${height}`, first, moved: await look() });
+    }
+    const [frameBefore, worldBefore] = [tablets.map((t) => t.first.frame), tablets.map((t) => t.first.world)];
+    check(
+      "portrait tablets (768, 820, 834, 899 px): a tap on the tab strip opens the sheet and a slider moved in it leaves the page at its top with 250 px or more of the canvas in view, the frame and its 16:9 world as they were; 900 px keeps the desk column",
+      tablets.length === 5 && tablets.every((t) => t.first.world === "800x450" && t.moved.world === "800x450" && t.moved.frame === t.first.frame && t.moved.sharp && t.moved.scrollY === 0 && t.moved.seen >= 250 && t.moved.slider === true) && tablets.slice(0, 4).every((t) => t.moved.sheet && !t.moved.column) && !tablets[4].moved.sheet && tablets[4].moved.column,
+      `(${JSON.stringify(tablets.map((t) => ({ size: t.size, scroll: t.moved.scrollY, seen: t.moved.seen, frame: `${t.first.frame}→${t.moved.frame}`, world: `${t.first.world}→${t.moved.world}`, sharp: t.moved.sharp, sheet: t.moved.sheet, column: t.moved.column, slider: t.moved.slider })))}, frames ${frameBefore.join()}, worlds ${worldBefore.join()})`,
+    );
+    // across the breakpoint, the sheet open at 860 px: wider (the desk column), back, then a shorter window (an address bar)
+    await p.setViewportSize({ width: 860, height: 1180 });
+    await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+    await hydrated(p);
+    await p.waitForTimeout(300);
+    await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).tap();
+    await p.waitForTimeout(500);
+    const across = [await look()];
+    for (const [width, height] of [[920, 1180], [860, 1180], [860, 1100]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(500);
+      across.push(await look());
+    }
+    check(
+      "a resize across 900 px with the sheet open (and a shorter window after it) keeps the canvas sharp, its world 16:9, and the sheet only under 900 px",
+      across.every((a) => a.sharp && a.world === "800x450" && a.seen >= 250) && across[0].sheet && !across[1].sheet && across[1].column && across[2].sheet && across[3].sheet,
+      `(${JSON.stringify(across.map((a) => ({ seen: a.seen, frame: a.frame, world: a.world, sharp: a.sharp, sheet: a.sheet, column: a.column })))})`,
+    );
+    // held sideways: no sheet, the whole canvas on the first screen
+    await p.setViewportSize({ width: 844, height: 390 });
+    await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+    await hydrated(p);
+    await p.waitForTimeout(300);
+    const sideways = await look();
+    check(
+      "a phone held sideways (844×390) keeps the panel under the stage and its whole canvas on the first screen (no sheet over it)",
+      !sideways.sheet && sideways.world === "800x450" && sideways.sharp && sideways.seen >= sideways.h - 1,
+      `(${JSON.stringify(sideways)})`,
+    );
+  } catch (err) {
+    check("studio-fit portrait tablet checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
+  } finally {
+    await portrait.close().catch(() => {});
+  }
+
   // at 1280 px the rail is the left column: the Tab order meets it before the stage
   const desk = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   try {
@@ -12639,7 +12724,7 @@ await smokeBlock("studio-looks", async () => {
 // offers none. Then the Polish page's names. (A free visitor's context: no licence.) (E1 review) The hero's live frame opens its
 // card's look, a press goes from busy straight to made and keeps the keyboard's focus, a mode without a template says under the
 // button what the press does (round two A7: a run of this mode, no longer another mode's clip), and at 768 portrait the stage
-// comes into view.
+// is in view as the clip plays (--- tablet-sheet --- round two C7: there the Mode block is in the open sheet, the stage above it).
 {
   const slErrors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, license: null });
@@ -12818,7 +12903,8 @@ await smokeBlock("studio-looks", async () => {
       /\/pl\/simulator\/?\?mode=shatter&glow=1&trails=1&wglow=1&r=11&wc=6&shs=36&shh=2&shb=1&seed=3$/.test(plHref) /* (--- pace-as-look --- round two A3a: the card names Shatter's pace, the link base is 1.17.0's rings) */ && plRow.heading === "Style" && plRow.names.slice(0, 2).join() === "Zwykły,Jak na obrazku" && plRow.active === "plain" && plMake === "Zrób mi klip",
       `(${plHref}, ${JSON.stringify(plRow)}, "${plMake}")`,
     );
-    // 7. (E1 review) at 768 portrait the Mode block sits under the stage: a tap there brings the stage into view as the clip plays
+    // 7. (E1 review) at 768 portrait the stage is in view as the clip plays: --- tablet-sheet --- (round two C7) the Mode block is
+    // in the sheet there, which the tab strip's Mode item opens (it sat under the stage, and a tap there scrolled the stage back)
     const tablet = await browser.newContext({ viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true, license: null });
     try {
       const t = await tablet.newPage();
@@ -12826,6 +12912,7 @@ await smokeBlock("studio-looks", async () => {
       await t.goto(`${BASE}/en/simulator/?mode=pendulum`, { waitUntil: "networkidle" });
       await t.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 });
       const tMake = t.getByTestId("make-clip");
+      if (!(await tMake.isVisible())) await t.getByRole("toolbar").getByRole("button", { name: "Mode", exact: true }).tap();
       await tMake.scrollIntoViewIfNeeded();
       const below = await t.evaluate(() => { const r = document.querySelector("main canvas")?.getBoundingClientRect(); return r ? Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) : null; });
       await tMake.tap();
@@ -12833,7 +12920,7 @@ await smokeBlock("studio-looks", async () => {
       await t.waitForTimeout(1200);
       const stage = await t.evaluate(() => { const r = document.querySelector("main canvas")?.getBoundingClientRect(); return r ? { seen: Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)), height: Math.round(r.height) } : null; });
       check(
-        "make a clip: at 768 portrait a tap on Make me a clip under the stage brings the stage into view as the clip plays",
+        "make a clip: at 768 portrait a tap on Make me a clip in the open sheet plays the clip with the stage in view above it",
         tMade && below !== null && stage !== null && stage.seen >= Math.min(stage.height, 1024) / 2,
         `(made ${tMade}, stage seen before ${below} px, after ${JSON.stringify(stage)})`,
       );
