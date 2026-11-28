@@ -104,7 +104,7 @@
     "shareLink": "Kopiuj link do udostępnienia",
     "shareLinkCopied": "Link skopiowany!",
     "recordTooltip": "Nagrywa scenę na żywo, razem z dźwiękiem, i zapisuje klip, gdy minie jego długość.",
-    "runOver": "Koniec przebiegu · {seconds} s",
+    "runOver": "Koniec przebiegu · {seconds}s",
     "exportThisRun": "Eksportuj ten przebieg",
     "copyRunLink": "Kopiuj link do tego przebiegu",
     "newRun": "Nowy przebieg",
@@ -796,6 +796,7 @@
     "cpRingCount": "Ciała na pierścieniu",
     "cpRingCountTip": "Najwięcej lizaków, ile zmieści pierścień. Krążki zmniejszają się, by zrobić miejsce, a reszta kul czeka z boku.",
     "teamsTab": "Drużyny i tablica wyników",
+    "teamsTabShort": "Drużyny",
     "ballCount": "Liczba piłek",
     "ballCountTip": "Ile piłek startuje na arenie, rozlatując się w równomiernie rozłożonych kierunkach. Pierwsze sześć to piłki z pełną fizyką, w trybie Rośnij dwie, a kolejne dołączają do lekkiego tłumu. W Mnożeniu to liczba startowa. Dwie to dawny tryb dwóch piłek, a z drużynami każda piłka jest drużyną.",
     "teams": "Drużyny",
@@ -1386,6 +1387,7 @@
     "pdInfoAuto": "Życia: {lives} – pudła sterownika wynikają z ziarna, więc Znajdź symulację może trafić w chwilę końca gry.",
     "pdInfoManual": "Przesuwaj platformę wskaźnikiem albo ← →. Znajdź symulację wymaga automatycznej platformy.",
     "splitTab": "Areny i podzielony ekran",
+    "splitTabShort": "Areny",
     "splitIntro": "Ścigaj 2 lub 4 areny naraz na jednym płótnie i w jednym nagraniu. Każda arena gra według powyższych ustawień; nadaj każdej etykietę i, jeśli chcesz, własne ziarno, grawitację, prędkość piłki, kolor piłki lub tryb.",
     "splitArenaCount": "Areny",
     "splitArenaCountTip": "Ile aren ściga się jednocześnie. 1 to klasyczny pojedynczy widok; 2 i 4 dzielą między siebie eksportowany kwadrat.",
@@ -4862,16 +4864,16 @@
     "metaTitle": "Galeria gotowych symulacji piłek – {siteName}",
     "metaDescription": "{count, plural, one {# gotowe ustawienie} few {# gotowe ustawienia} other {# gotowych ustawień}} z piłkami. Neonowe ucieczki, galaktyki wahadeł, string art, bitwy i wyścigi. Otwórz w darmowym symulatorze i dopasuj do siebie.",
     "badge": "Galeria",
-    "title": "Galeria presetów",
-    "intro": "{count, plural, one {# ręcznie dopracowane ustawienie} few {# ręcznie dopracowane ustawienia} many {# ręcznie dopracowanych ustawień} other {# ręcznie dopracowanego ustawienia}} na start. Każda karta otwiera symulator z tym presetem, tym samym wyglądem i tym samym ziarnem, gotowy do nagrania albo remiksu.",
-    "imageAlt": "Podgląd presetu {name}",
+    "title": "Galeria stylów",
+    "intro": "{count, plural, one {# ręcznie dopracowany styl} few {# ręcznie dopracowane style} many {# ręcznie dopracowanych stylów} other {# ręcznie dopracowanego stylu}} na start. Każda karta otwiera studio z tym stylem i dokładnie tym przebiegiem, który widać na obrazku. Od razu możesz go nagrać albo zremiksować.",
+    "imageAlt": "Podgląd stylu {name}",
     "tryIt": "Wypróbuj",
     "tryAria": "Wypróbuj: {name}",
     "outro": "Zmieniłeś coś i efekt Ci się podoba? Skopiuj link do udostępnienia pod płótnem, a Twoje ustawienia pójdą razem z nim.",
     "cta": "Zacznij od zera",
-    "filterLabel": "Filtruj presety według rodziny",
-    "modeFilterLabel": "Filtruj presety tej rodziny według trybu",
-    "homeTitle": "Zacznij od gotowego presetu",
+    "filterLabel": "Filtruj style według rodziny",
+    "modeFilterLabel": "Filtruj style tej rodziny według trybu",
+    "homeTitle": "Zacznij od gotowego stylu",
     "homeAll": "Zobacz całą galerię"
   },
   "ModePage": {
@@ -7428,7 +7430,7 @@
       },
       "gallery": {
         "title": "Gotowe symulacje piłek",
-        "sub": "Otwórz preset, dopasuj go do siebie i wyeksportuj klip."
+        "sub": "Otwórz styl, dopasuj go do siebie i wyeksportuj klip."
       },
       "download": {
         "title": "Symulator jako aplikacja na Windows",

@@ -605,18 +605,20 @@ export default function Controls(props: ControlsProps) {
   };
 
   // --- site-redesign --- the rail's groups, with their icons (the Recording group moved after the Arenas, before the presets)
-  const sections: { id: ControlSection; icon: ReactNode; label: string }[] = [
+  // --- one-name --- (round two, C5) two groups carry a short label for the tab strip of a phone and of the desk column, where
+  // a label has two short lines (TabStrip shows it there, the full label everywhere else and as the button's name)
+  const sections: { id: ControlSection; icon: ReactNode; label: string; shortLabel?: string }[] = [
     { id: "ball", icon: <IconBall />, label: t("ballPhysicsTab") },
     { id: "wall", icon: <IconRings />, label: t("wallSettingsTab") },
     { id: "visual", icon: <IconSparkle />, label: t("visualEffectsTab") },
     { id: "sound", icon: <IconWave />, label: t("customSoundTab") },
-    { id: "teams", icon: <IconUsers />, label: t("teamsTab") }, // --- teams ---
+    { id: "teams", icon: <IconUsers />, label: t("teamsTab"), shortLabel: t("teamsTabShort") }, // --- teams --- (--- one-name ---)
   ];
   // --- obstacle-editor --- the Obstacles section, in the ring modes (the layout is kept, unused, in the others)
   if (supportsObstacles(s.mode)) sections.push({ id: "obstacles", icon: <IconObstacle />, label: t("obstaclesTab") });
   sections.push({ id: "captions", icon: <IconCaptions />, label: t("captionsTab") }); // --- captions --- (every mode, after the playfield sections)
   sections.push({ id: "timeline", icon: <IconKeyframes />, label: t("timelineTab") }); // --- timeline --- (every mode)
-  sections.push({ id: "arenas", icon: <IconSplit />, label: t("splitTab") }); // --- split-screen --- (every mode)
+  sections.push({ id: "arenas", icon: <IconSplit />, label: t("splitTab"), shortLabel: t("splitTabShort") }); // --- split-screen --- (every mode; --- one-name ---)
   sections.push({ id: "recording", icon: <IconVideo />, label: t("recordingTab") });
 
   /* ------------------------------------------------------------ sections */

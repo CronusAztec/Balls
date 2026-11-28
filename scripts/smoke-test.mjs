@@ -1511,7 +1511,7 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
   const card = ended ? (await page.getByTestId("run-end").innerText()).replace(/\s+/g, " ") : "";
   check(
     "a finished run: nothing over the canvas, Restart Simulation in the bar, and under it the run's length, Export this run, Copy link to this run and New run",
-    ended && hits.length === 3 && hits.every((h) => h === "CANVAS") && restartInBar && /Run over · \d+\.\d s/.test(card) && /Export this run/.test(card) && /Copy link to this run/.test(card) && /New run/.test(card),
+    ended && hits.length === 3 && hits.every((h) => h === "CANVAS") && restartInBar && /Run over · \d+\.\ds/.test(card) && /Export this run/.test(card) && /Copy link to this run/.test(card) && /New run/.test(card),
     `(ended ${ended}, at the canvas ${hits.join(",")}, restart in the bar ${restartInBar}, "${card.slice(0, 160)}")`,
   );
 }
@@ -2755,7 +2755,7 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   await page.getByRole("button", { name: "8x", exact: true }).click({ timeout: 5000 }).catch(() => {});
   const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const card = ended ? (await page.getByTestId("run-end").innerText()).replace(/\s+/g, " ") : "";
-  const run = Number((/Run over · ([\d.]+) s/.exec(card) || [])[1]);
+  const run = Number((/Run over · ([\d.]+)s/.exec(card) || [])[1]);
   check(
     "mode card: Make me a clip on Lines keeps ?mode=lines, plays its string art on a found run with no hook, and STRING ART! ends the run inside the clip with its hold",
     made && opened.mode === "lines" && opened.rlines === "1" && opened.lns === "64" && opened.s === "700" && !!opened.seed && opened.canvas === opened.seed && opened.cap === null && opened.playing && note === "Finds a run of this mode that ends on time and sets the length, in one press." && ended && run > 10 && run + 1.5 <= opened.clipLength + 0.05 && opened.clipLength - run <= 2.6,
@@ -9219,7 +9219,7 @@ await smokeBlock("daily-gallery", async () => {
         const list = document.querySelector('[data-testid="home-gallery"] ul');
         return { scrolls: !!list && list.scrollWidth > list.clientWidth + 40, sideways: document.documentElement.scrollWidth - window.innerWidth, title: document.querySelector('[data-testid="home-gallery"] h2')?.textContent ?? "", tries: document.querySelectorAll('[data-testid="home-gallery-try"]').length };
       });
-      check("home looks (pl, 390 px): the row scrolls sideways and the page does not, in Polish", phoneRow.scrolls && phoneRow.sideways <= 0 && phoneRow.title === "Zacznij od gotowego presetu" && phoneRow.tries >= 4, `(${JSON.stringify(phoneRow)})`);
+      check("home looks (pl, 390 px): the row scrolls sideways and the page does not, in Polish", phoneRow.scrolls && phoneRow.sideways <= 0 && phoneRow.title === "Zacznij od gotowego stylu" && phoneRow.tries >= 4, `(${JSON.stringify(phoneRow)})`);
       // (E2 review) the row's pictures come after the page's other requests, and Back from its last card shows that card again
       const low = await hp.$$eval('[data-testid="home-gallery"] img', (imgs) => imgs.map((img) => img.getAttribute("fetchpriority")));
       const lastCard = hp.locator("[data-home-look]").last();
@@ -12120,8 +12120,9 @@ await smokeBlock("review-fix-site-redesign", async () => {
 await smokeBlock("studio-fit", async () => {
 // --- studio-fit --- The studio fits every screen. A phone (390×844, touch) keeps the whole stage in view above the open
 // sheet, not dimmed, with the transport bar in reach, the run going on and the canvas unmeasured; its tab strip shows five
-// or more items with their labels, Recording third, fades where it scrolls on and brings a pressed item into view; the
-// Mode item of an open Mode block opens the picker, and a pick puts the sheet away. From 900 px the desk is a column beside
+// or more items with their labels (--- one-name --- whole in every language, a long one as its short word), Recording third,
+// fades where it scrolls on and brings a pressed item into view; the Mode item of an open Mode block opens the picker, and a
+// pick puts the sheet away. From 900 px the desk is a column beside
 // the stage (tab strip on top, panel scrolling in it). The strip's TIME opens the clip length in Recording, its arrows step
 // to the wall's next mode, an info tip opens by keyboard (Escape closes it) and by a tap that leaves its switch alone, the
 // palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage.
@@ -12240,6 +12241,29 @@ await smokeBlock("studio-fit", async () => {
     await p.waitForTimeout(900);
     const picked = await p.evaluate(() => ({ open: document.getElementById("studio-panel")?.hidden === false, mode: new URL(location.href).searchParams.get("mode"), dialog: !!document.querySelector("dialog[open]") }));
     check("phone: the Mode item of the open Mode block opens the picker, and a pick puts the sheet away so the new mode is seen", picker && picked.mode === "portal" && !picked.open && !picked.dialog, `(picker ${picker}, ${JSON.stringify(picked)})`);
+    // --- one-name --- (round two, C5) every label of the tab strip shows whole in en, pl and es: a label longer than its two
+    // short lines shows its short word ("Arenas", "Drużyny", "Areny"), and the button keeps the whole name and title
+    const railWords = {};
+    for (const lang of ["en", "pl", "es"]) {
+      await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      railWords[lang] = await p.evaluate(() => {
+        const items = [...document.querySelectorAll(".studio-rail [data-section]")];
+        const shown = (b) => [...b.querySelectorAll(".studio-rail-label, .studio-rail-label span")].filter((el) => !el.children.length && el.getClientRects().length).map((el) => el.textContent.trim()).join(" ");
+        const arenas = document.querySelector('.studio-rail [data-section="arenas"]');
+        return {
+          items: items.length,
+          cut: items.filter((b) => { const l = b.querySelector(".studio-rail-label"); return l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1; }).map((b) => b.getAttribute("data-section")),
+          arenas: { shown: shown(arenas), name: arenas.getAttribute("aria-label"), title: arenas.title },
+        };
+      });
+    }
+    check(
+      "phone: every label of the tab strip shows whole in en, pl and es, a long one as its short word with the whole name kept on the button",
+      Object.values(railWords).every((w) => w.items >= 12 && w.cut.length === 0 && !!w.arenas.name && w.arenas.name === w.arenas.title && w.arenas.shown.length > 0 && w.arenas.shown.length < w.arenas.name.length && w.arenas.name.startsWith(w.arenas.shown)) && railWords.en.arenas.shown === "Arenas" && railWords.en.arenas.name === "Arenas & Split Screen",
+      `(${JSON.stringify(railWords)})`,
+    );
   } catch (err) {
     check("studio-fit phone checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {
@@ -12261,6 +12285,13 @@ await smokeBlock("studio-fit", async () => {
       const panel = rect(".studio-panel");
       return { frameRight: Math.round(frame.right), frameBottom: Math.round(frame.bottom), desk: [Math.round(desk.left), Math.round(desk.top), Math.round(desk.height)], railTop: Math.round(rail.top), panel: [Math.round(panel.left), Math.round(panel.top), Math.round(panel.bottom)], h: innerHeight, labels: [...document.querySelectorAll('[role="toolbar"] .studio-rail-label')].filter((l) => l.getBoundingClientRect().width > 10).length };
     });
+    // --- one-name --- (round two, C5) the desk column's tab strip: every label whole, Arenas & Split Screen as its short word
+    const deskWords = await p.evaluate(() => {
+      const items = [...document.querySelectorAll(".studio-rail [data-section]")];
+      const arenas = document.querySelector('.studio-rail [data-section="arenas"]');
+      return { cut: items.filter((b) => { const l = b.querySelector(".studio-rail-label"); return l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1; }).map((b) => b.getAttribute("data-section")), arenas: [...arenas.querySelectorAll("[data-label]")].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" "), name: arenas.getAttribute("aria-label") };
+    });
+    check("1024 px: the desk column's tab strip shows every label whole, a long one as its short word with the whole name kept", deskWords.cut.length === 0 && deskWords.arenas === "Arenas" && deskWords.name === "Arenas & Split Screen", `(${JSON.stringify(deskWords)})`);
     // TIME opens the clip length in Recording, focused, with the stage still in view
     await p.getByTestId("stage-time").click();
     await p.waitForFunction(() => document.activeElement?.closest("#studio-block-recording") && /Clip Length/.test(document.activeElement?.getAttribute("aria-label") ?? ""), null, { timeout: 5000 }).catch(() => {});
@@ -12376,10 +12407,18 @@ await smokeBlock("studio-fit", async () => {
         return { line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && el.scrollWidth <= el.clientWidth + 1, right, words, speeds, height: Math.round(el.getBoundingClientRect().height), ratio: Math.round((frame.width / frame.height) * 1000) / 1000 };
       });
     const bars = {};
+    const names = {}; // --- one-name --- (round two, C5)
     for (const lang of ["en", "pl", "es"]) {
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
       await p.waitForTimeout(300);
+      names[lang] = await p.evaluate(() => {
+        const cut = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1;
+        const themes = [...document.querySelectorAll('[data-testid="theme-section"] [role="group"] button > span:last-child')];
+        const rail = [...document.querySelectorAll(".studio-rail [data-section] .studio-rail-label")];
+        const arenas = document.querySelector('.studio-rail [data-section="arenas"]');
+        return { themes: themes.length, themesCut: themes.filter(cut).map((l) => l.textContent), railCut: rail.filter(cut).map((l) => l.closest("[data-section]").getAttribute("data-section")), arenas: [...arenas.querySelectorAll("[data-label]")].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" "), arenasName: arenas.getAttribute("aria-label") };
+      });
       const before = await bar();
       await p.locator(".studio-transport button").first().click();
       await p.waitForTimeout(800);
@@ -12394,6 +12433,13 @@ await smokeBlock("studio-fit", async () => {
       "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame stays 16:9",
       Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 16 / 9) < 0.01 && during.ratio === before.ratio),
       `(${JSON.stringify(bars)})`,
+    );
+    // --- one-name --- (round two, C5) the first screen's theme cards show their names whole in every language (a long one on
+    // two lines, "Zachód słońca"), and the rail's column shows every label whole, the long ones in full
+    check(
+      "1280 px: the theme cards show their names whole in en, pl and es, and the rail's column every label whole and in full",
+      Object.values(names).every((n) => n.themes >= 11 && n.themesCut.length === 0 && n.railCut.length === 0 && n.arenas === n.arenasName),
+      `(${JSON.stringify(names)})`,
     );
   } catch (err) {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);

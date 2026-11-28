@@ -507,6 +507,11 @@ dialog.ui-dialog[open] {
   .studio-rail-search .studio-rail-label {
     display: none;
   }
+  /* --- one-name --- (round two, C5) an item with a short label (TabStrip's data-label words): the full one here, the
+     short one in the two-line labels of the tab strip below */
+  .studio-rail-label [data-label="short"] {
+    display: none;
+  }
 
   /* The panel. */
   .studio-panel {
@@ -828,6 +833,14 @@ dialog.ui-dialog[open] {
       white-space: normal;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+    }
+    /* --- one-name --- (round two, C5) a label longer than two of these lines shows its short word instead of an ellipsis:
+       "Arenas" for "Arenas & Split Screen", "Drużyny" for "Drużyny i tablica wyników" (the button keeps the whole name) */
+    .studio-rail-label [data-label="full"] {
+      display: none;
+    }
+    .studio-rail-label [data-label="short"] {
+      display: inline;
     }
     .studio-rail-item[aria-pressed="true"] {
       background: var(--color-surface-2);

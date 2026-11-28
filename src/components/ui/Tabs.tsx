@@ -17,6 +17,10 @@ import { scrollBehavior } from "@/lib/reducedMotion"; // --- studio-fit ---
  * which clips it sideways too) cannot cut it off; every item also carries its label as a title.
  * --- studio-fit --- A pressed item that sits partly outside a strip that scrolls sideways (the studio's tab bar on a phone
  * and in the desk column) is scrolled to the strip's middle: the strip alone moves, never the page.
+ * --- one-name --- (round two, C5) An item may carry a short label too: its label then holds both words, `data-label="full"`
+ * and `data-label="short"`, and the strip's own stylesheet shows one of them (globals.css: the studio's tab strip shows the
+ * short one where its labels are two short lines, "Arenas" for "Arenas & Split Screen"). The button keeps the full label as
+ * its name (aria-label) and its title, so a screen reader and a hover read the whole name at every width.
  */
 export interface TabStripItem {
   id: string;
@@ -24,6 +28,8 @@ export interface TabStripItem {
   icon?: ReactNode;
   /** Extra classes for this item (e.g. a separator before it). */
   className?: string;
+  /** --- one-name --- A shorter label for where the strip's labels have little room (the strip's stylesheet picks it). */
+  shortLabel?: string;
 }
 
 export default function TabStrip({
@@ -111,11 +117,19 @@ export default function TabStrip({
             onFocus={(e) => focusVisible(e.currentTarget) && showTip(item, e.currentTarget)}
             onBlur={hideTip}
             title={item.label}
+            aria-label={item.shortLabel ? item.label : undefined /* --- one-name --- the full label, whichever word shows */}
             data-section={item.id}
             className={cx("group/tab relative cursor-pointer", itemClassName, item.className)}
           >
             {item.icon}
-            <span className={labelClassName}>{item.label}</span>
+            {item.shortLabel ? (
+              <span className={labelClassName} /* --- one-name --- */>
+                <span data-label="full">{item.label}</span>
+                <span data-label="short">{item.shortLabel}</span>
+              </span>
+            ) : (
+              <span className={labelClassName}>{item.label}</span>
+            )}
           </button>
         );
       })}
