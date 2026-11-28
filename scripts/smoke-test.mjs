@@ -805,6 +805,81 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     `(${JSON.stringify(runs)})`,
   );
 }
+// --- hero-shelves --- (Round two, C10) Below 1024 px the wall's shelves sit right under the hero as chips, so the first scroll
+// past the hero meets a way into the modes. A chip shows the wall on its shelf in place, Back from a card's studio shows that
+// shelf again, and Back once more returns to the hero with every shelf. From 1024 px the row is not drawn.
+{
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const hp = await phone.newPage();
+    await hp.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+    const row = await hp.evaluate(() => {
+      const nav = document.querySelector('[data-testid="hero-shelves"]');
+      const hero = document.querySelector("section[aria-labelledby=hero-title]");
+      const looks = document.querySelector('[data-testid="home-gallery"]');
+      const list = nav?.querySelector("ul");
+      const links = [...(nav?.querySelectorAll("a[data-hero-shelf]") ?? [])];
+      const words = (els) => els.map((el) => (el.firstChild?.textContent ?? "").trim());
+      return {
+        after: !!nav && !!hero && !!looks && Math.abs(nav.getBoundingClientRect().top - hero.getBoundingClientRect().bottom) <= 1 && !!(nav.compareDocumentPosition(looks) & Node.DOCUMENT_POSITION_FOLLOWING),
+        top: nav ? Math.round(nav.getBoundingClientRect().top + window.scrollY) : null,
+        vh: window.innerHeight,
+        label: nav ? (document.getElementById(nav.getAttribute("aria-labelledby") ?? "")?.textContent ?? "") : "",
+        shelves: links.map((a) => `${a.getAttribute("data-hero-shelf")}>${a.getAttribute("href")}`),
+        words: words(links),
+        counts: links.map((a) => Number(a.querySelector(".num")?.textContent ?? "0")),
+        wall: words([...document.querySelectorAll('[data-testid="modes-bar"] [role="group"] button')].slice(1)),
+        wallCounts: [...document.querySelectorAll('[data-testid="modes-bar"] [role="group"] button')].slice(1).map((b) => Number(b.querySelector(".num")?.textContent ?? "0")),
+        targets: Math.min(...links.map((a) => a.getBoundingClientRect().height)),
+        scrolls: !!list && list.scrollWidth > list.clientWidth + 1,
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    const ids = ["escape", "battle", "music", "loops", "smash", "journey", "lab"];
+    check(
+      "hero shelves (390 px): the wall's shelves as chips right under the hero and before the looks row, within the first scroll, in the wall's order with its words and counts, each a link to its shelf of the wall with a 44 px target, one line that scrolls sideways and no sideways page",
+      row.after && row.top !== null && row.top < 2 * row.vh && row.label === "Jump to a family" && row.shelves.join() === ids.map((id) => `${id}>${BASE_PATH}/en/?family=${id}#modes`).join() && row.words.join() === row.wall.join() && row.counts.join() === row.wallCounts.join() && row.targets >= 44 && row.scrolls && row.sideways <= 0,
+      `(${JSON.stringify(row)})`,
+    );
+    const at = () =>
+      hp.evaluate(() => ({
+        url: `${location.search}${location.hash}`,
+        y: Math.round(window.scrollY),
+        wall: Math.round(document.getElementById("modes")?.getBoundingClientRect().top ?? -1),
+        pressed: [...document.querySelectorAll('[data-testid="modes-bar"] [role="group"] button[aria-pressed="true"]')].map((b) => (b.firstChild?.textContent ?? "").trim()).join(),
+        cards: document.querySelectorAll("#modes [data-mode-card]").length,
+      }));
+    await hp.getByTestId("hero-shelves").scrollIntoViewIfNeeded();
+    await hp.waitForTimeout(300);
+    const start = await at();
+    await hp.locator('[data-testid="hero-shelves"] a[data-hero-shelf="battle"]').tap();
+    await hp.waitForTimeout(900);
+    const shown = await at();
+    const card = hp.locator("#modes [data-mode-card]").first();
+    await card.tap();
+    await hp.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+    await hp.waitForTimeout(800);
+    await hp.goBack();
+    await hp.waitForTimeout(1800);
+    const back = await at();
+    await hp.goBack();
+    await hp.waitForTimeout(1200);
+    const hero = await at();
+    check(
+      "hero shelves (390 px): a chip shows the wall on its shelf in place (?family=battle), Back from a card's studio shows that shelf where it was, and Back once more returns to the hero with every shelf",
+      start.url === "" && shown.url === "?family=battle" && shown.pressed === "Battle" && shown.wall >= 0 && shown.wall <= 120 && shown.cards === row.counts[1] && back.url === shown.url && back.pressed === "Battle" && Math.abs(back.y - shown.y) <= 2 && hero.url === "" && hero.pressed === "All" && Math.abs(hero.y - start.y) <= 4,
+      `(${JSON.stringify({ start, shown, back, hero })})`,
+    );
+  } finally {
+    await phone.close().catch(() => {});
+  }
+  await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+  const wide = await page.evaluate(() => {
+    const nav = document.querySelector('[data-testid="hero-shelves"]');
+    return { drawn: !!nav && getComputedStyle(nav).display !== "none", height: nav ? nav.getBoundingClientRect().height : -1 };
+  });
+  check("hero shelves: from 1024 px the row is not drawn, so the page is as it was", !wide.drawn && wide.height === 0, `(${JSON.stringify(wide)})`);
+}
 // --- site-nav --- The header. The wordmark keeps its full width on the narrowest phones and the page does not scroll sideways
 // (it ended in an ellipsis under 390 px); at 768 px the links are in the menu (they wrapped to two lines and squeezed the
 // wordmark to "J…"); from 1024 px the bar lists Modes, Gallery, the Windows app, Pricing and About on one line, each on one
