@@ -15,7 +15,7 @@ export { MODE_PAGES_PATH, modePagePath, modeSlug };
  * address of each page, what it shows besides the mode's own messages (its looks, its first settings, its panel intro, the
  * modes next to it) and its search snippet. Most of what a page says is copy that exists elsewhere: Modes.<id>.name and
  * .description, the mode's panel intro, the gallery's names and descriptions, the studio's own labels. (--- mode-page-words ---
- * Round two, C3: what each first setting does is the page's own line, ModePage.setting.<mode>.<n>, not the studio's tip.)
+ * Round two, C3 and C4: what each first setting does is the page's own line, ModePage.setting.<mode>.<n>, not the studio's tip.)
  */
 
 /** The modes with a page: every mode the modes wall shows, in its Featured order. */
@@ -188,8 +188,9 @@ export const MODE_FIRST_SETTINGS: Readonly<Partial<Record<ModeId, readonly strin
 /*
  * --- mode-page-words --- (Round two, C3) What the page says a first setting does: its own line, "ModePage.setting.<mode>.<n>",
  * n counting from 1 in MODE_FIRST_SETTINGS order. One sentence of what the viewer sees (docs/COPY-STYLE.md, tests/copyStyle.test.ts),
- * never the studio tip's slider range, memory ceiling, seed or Find Simulation: the tip stays in the studio. A mode whose lines are
- * not written yet shows the tip (C3 wrote the first 25 pages of the wall, C4 writes the rest).
+ * never the studio tip's slider range, memory ceiling, seed or Find Simulation: the tip stays in the studio. Every page of the wall
+ * has its lines (C3 wrote the first 25, C4 the rest). A setting without one shows the tip, and tests/copyStyle.test.ts holds that tip,
+ * like every studio string a page shows (its intro, the settings' names, the basics), to the copy rules.
  */
 export function modeSettingLineKey(mode: ModeId, index: number): string {
   return `ModePage.setting.${mode}.${index + 1}`;

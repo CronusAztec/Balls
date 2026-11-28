@@ -1497,7 +1497,7 @@
     "viralBotTip": "Planifica clips según la receta de las cuentas que se vuelven virales (un gancho de una frase, una cuenta atrás, el desenlace en los últimos segundos, finales alternos), puntúa cada uno, los renderiza todos con la exportación rápida y descarga un ZIP con los vídeos, los textos, un manifiesto y un calendario de publicación.",
     "modeJourney": "Viaje",
     "journeyTitle": "Viaje",
-    "journeyDesc": "La bola supera una etapa tras otra de camino a CASA mientras la cámara baja. Construye la ruta abajo o deja que la semilla dibuje una.",
+    "journeyDesc": "La bola supera una etapa tras otra de camino a CASA mientras la cámara baja. Construye tu propia ruta o juega una al azar.",
     "journeyAutoStages": "Etapas aleatorias",
     "journeyAutoStagesTip": "0 reproduce tu lista de etapas. Cualquier otro número crea una ruta al azar con ese número de etapas y CASA al final. El rango habitual del deslizador termina en 12, y un número escrito puede superarlo. Una partida crea como mucho 500.",
     "journeyHud": "HUD de etapas",
@@ -5012,6 +5012,119 @@
         "1": "Lo bien que juega la plataforma, y por debajo del 100% empieza a fallar de vez en cuando.",
         "2": "Cuántos fallos permiten los corazones sobre el campo antes de que acabe el juego.",
         "3": "Cuánto un golpe fuera del centro de la plataforma lanza la pelota de lado y le da efecto."
+      },
+      "doublePendulum": {
+        "1": "Dos brazos forman el clásico doble péndulo, y un tercero añade un latigazo salvaje en la punta.",
+        "2": "Cuántos péndulos cuelgan del mismo pivote, que al principio oscilan como uno solo y luego se separan.",
+        "3": "Dos péndulos simétricos cuelgan uno junto al otro, y cada choque de sus bolas destella y suena grave."
+      },
+      "vortex": {
+        "1": "Cuántas bolas bajan en espiral por el vórtice, y cada una toca todos los anillos camino del agujero.",
+        "2": "Cuántos anillos sonoros hay entre el borde y el agujero, cada uno una nota más alta que el anterior.",
+        "3": "Con qué fuerza tira el centro y, por tanto, cuántas vueltas da una bola al bajar."
+      },
+      "collide": {
+        "1": "Cuántas esferas chocan entre sí, con el tamaño justo para llenar juntas el recipiente.",
+        "2": "Cuánto varía el tamaño de las esferas, y las grandes empujan a las pequeñas y suenan más graves.",
+        "3": "Cada impacto aplasta la esfera durante un instante, como una pelota de gelatina."
+      },
+      "box": {
+        "1": "Por la caja rebotan cuadrados, círculos o un logo estilo DVD, y un golpe en la esquina destella.",
+        "2": "Cuántas formas salen del centro y se atraviesan entre sí, así que cada una mantiene su ritmo.",
+        "3": "El número de cada forma baja con cada rebote, y la partida acaba cuando todas llegan a cero."
+      },
+      "pendulum": {
+        "1": "Cuelga los péndulos en fila bajo una barra, en círculo o en una galaxia que gira despacio.",
+        "2": "Cuántos péndulos oscilan uno junto a otro, y con más hay ondas más finas y acordes más ricos.",
+        "3": "Cuántos segundos pasan hasta que toda la fila vuelve a alinearse."
+      },
+      "polyrhythm": {
+        "1": "Los puntos orbitan anillos, cruzan arcos o se balancean como una cuadrícula de metrónomos.",
+        "2": "Voces que coinciden al final de cada ciclo, voces que se separan despacio o tus propias proporciones.",
+        "3": "Cuántas voces suenan a la vez, y más voces tejen patrones más densos sobre una escala mayor."
+      },
+      "orbGrid": {
+        "1": "Cuántas esferas hay a lo ancho del campo, así que columnas y filas juntas deciden cuántas botan en el clip.",
+        "2": "Coloca las esferas en una cuadrícula, en un disco de anillos o en una red hexagonal.",
+        "3": "En qué cambian las esferas, como cuánto rebotan, a qué altura empiezan o cuándo caen."
+      },
+      "hoops": {
+        "1": "Un clic ajusta los aros, el giro y el aspecto, desde ocho aros arcoíris hasta un solo aro grande.",
+        "2": "Cuántos aros giran juntos, uno dentro de otro, y cada uno lleva una cuenta.",
+        "3": "Lo rápido que giran los aros al empezar cada ciclo, y si van despacio las cuentas se quedan abajo."
+      },
+      "starChords": {
+        "1": "Un clic fija las estrellas y el aspecto, desde cinco estrellas distintas hasta un duelo de dos de siete puntas.",
+        "2": "Cuántas bolas rebotan en el círculo, y cada una dibuja su propia estrella.",
+        "3": "Qué estrella dibuja cada bola, según los puntos del borde y cuántos salta cada rebote."
+      },
+      "ellipseFoci": {
+        "1": "Elige un ajuste, desde la galería de los susurros hasta un tiro de billar o una ráfaga de mil bolas.",
+        "2": "Cuántas bolas salen a la vez de un foco para pasar todas juntas por el otro.",
+        "3": "Cuánto se alarga la mesa, desde un círculo simple hasta un óvalo largo y estrecho."
+      },
+      "waveTank": {
+        "1": "Elige un experimento, desde ondas que cruzan una, dos y luego siete rendijas hasta dos fuentes sin barrera."
+      },
+      "sandPlate": {
+        "1": "Cuántas notas toca la placa, y cada una sacude la arena en una figura nueva y más fina.",
+        "2": "Cuánta arena hay sobre la placa, y más granos dibujan líneas más llenas.",
+        "3": "Con qué fuerza vibra la placa, y si vibra más fuerte encuentra antes las líneas, pero menos limpias."
+      },
+      "drawingMachine": {
+        "1": "Elige un dibujo, desde tres péndulos con una pluma hasta la flor de cinco pétalos de la Tierra y Venus."
+      },
+      "illusion": {
+        "1": "Las pelotas dibujan en rectas un círculo secreto, rebotan en anillos que giran o esconden un dibujo al pintar.",
+        "2": "Cuántas pelotas recorren las rectas, y juntas trazan un círculo menor que rueda dentro del grande.",
+        "3": "La forma en la que nunca entran las pelotas que pintan, en blanco para que el espectador la descubra."
+      },
+      "lines": {
+        "1": "Un pequeño punto en el centro hace rebotar la pelota, así que el dibujo de hilos cambia de forma.",
+        "2": "Cuántos hilos ata la pelota antes de que el dibujo terminado destelle con un acorde."
+      },
+      "paint": {
+        "1": "Cada rebote dirige la pelota hacia la mayor zona sin pintar, así que el círculo se llena en un clip.",
+        "2": "Sube una imagen y la pelota la revela trazo a trazo, al ritmo de tu canción.",
+        "3": "El tamaño de cada pincelada junto a la pelota, y las más grandes cubren antes el círculo."
+      },
+      "mergeRing": {
+        "1": "Cuántos niveles tiene la escalera, y con más niveles hacen falta más fusiones antes de la forma final.",
+        "2": "Cuánto espera el conducto entre dos bolas, y las esperas cortas llenan rápido el anillo y arriesgan un desborde.",
+        "3": "El nivel más alto que suelta el conducto, y con salidas más altas la forma final llega antes."
+      },
+      "perfectFit": {
+        "1": "Elige un rompecabezas, desde tres rectángulos de pentominós hasta un speedrun o Tetris en un pozo grande.",
+        "2": "Llena tres rectángulos con las doce formas de cinco cuadrados, o completa y limpia líneas de un pozo de Tetris."
+      },
+      "bullseye": {
+        "1": "Cuántas bolas vuelan hacia la diana, y el cartel final muestra el total y el mejor tiro.",
+        "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
+        "3": "La diana se desliza a izquierda y derecha y arrastra las bolas clavadas en ella."
+      },
+      "spiralGlass": {
+        "1": "Cuántas vueltas da la espiral de cristal, y con más vueltas la partida dura más.",
+        "2": "Cuántos golpes aguanta una loseta antes de romperse, y el cristal grueso deja a las bolas fuera más tiempo.",
+        "3": "Cuántas bolas caben a la vez en la espiral, y la insignia sigue contando cuando ya está llena."
+      },
+      "glass": {
+        "1": "Cuántos paneles tiene la primera etapa, y las etapas más hondas tienen más, así que los golpes se aceleran.",
+        "2": "Cuántos aterrizajes aguanta un panel antes de romperse, y cada golpe abre una grieta nueva.",
+        "3": "Cuántas etapas de cristal atraviesa la pelota antes de llegar a CASA."
+      },
+      "powerLayers": {
+        "1": "Cuántas capas finas de arcoíris hay entre la pelota y la libertad.",
+        "2": "Cómo crece el poder de la pelota tras cada golpe, duplicándose, subiendo como Fibonacci o saltando al azar.",
+        "3": "Cuántas veces por segundo rebota la pelota, y con rebotes más rápidos la partida es más corta."
+      },
+      "multipliers": {
+        "1": "Cuántas filas de puertas hay entre la salida y CASA, y la cámara sigue a la pelota más baja.",
+        "2": "Cuántas pelotas entran por arriba antes de que las puertas empiecen a clonarlas.",
+        "3": "Con qué frecuencia aparece cada tipo de puerta, y un tipo puesto a cero no aparece nunca."
+      },
+      "journey": {
+        "1": "Construye la ruta de arriba abajo, etapa a etapa, con CASA siempre al final.",
+        "2": "Juega una ruta al azar con tantas etapas, o elige cero para jugar la tuya."
       }
     },
     "basicsAlso": "Todos los modos empiezan también con lo básico.",

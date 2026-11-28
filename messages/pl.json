@@ -1497,7 +1497,7 @@
     "viralBotTip": "Planuje klipy według przepisu kont, które robią zasięgi (hook w jednym zdaniu, odliczanie, finał w ostatnich sekundach, naprzemienne zakończenia), ocenia każdy z nich, renderuje wszystkie szybkim eksportem i pobiera ZIP z filmami, opisami, manifestem i harmonogramem publikacji.",
     "modeJourney": "Podróż",
     "journeyTitle": "Podróż",
-    "journeyDesc": "Kulka pokonuje etap za etapem w drodze do DOMU, a kamera zjeżdża razem z nią. Ułóż trasę poniżej albo pozwól, by ziarno ją wylosowało.",
+    "journeyDesc": "Kulka pokonuje etap za etapem w drodze do DOMU, a kamera zjeżdża razem z nią. Ułóż własną trasę albo zagraj losową.",
     "journeyAutoStages": "Losowe etapy",
     "journeyAutoStagesTip": "0 odtwarza twoją listę etapów. Każda inna liczba buduje losową trasę z tyloma etapami, a na końcu DOM. Zwykły zakres suwaka kończy się na 12, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 500.",
     "journeyHud": "HUD etapów",
@@ -1611,7 +1611,7 @@
     "spFixedRunLength": "Zawsze {duration}s przy tych ustawieniach. Zmień liczbę nut albo długość nuty",
     "modeBlueprint": "Laboratorium trybów",
     "blTitle": "Laboratorium trybów",
-    "blDesc": "Każda gra tutaj powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i ustaw jej suwaki. Udostępniony link do gry też otworzy się tutaj.",
+    "blDesc": "Każda gra tutaj powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i dostosuj jej ustawienia. Udostępniony link do gry też otworzy się tutaj.",
     "blPreset": "Gra",
     "blFromLink": "Z linku",
     "blLinkNote": "Ta gra przyszła z linkiem. Wybierz grę z listy, żeby wrócić do wbudowanych.",
@@ -5012,6 +5012,119 @@
         "1": "Jak dobrze gra platforma, a poniżej 100% zaczyna czasem pudłować.",
         "2": "Na ile pudeł pozwalają serca nad polem, zanim gra się skończy.",
         "3": "Jak mocno uderzenie poza środkiem platformy wybija piłkę w bok i ją podkręca."
+      },
+      "doublePendulum": {
+        "1": "Dwa ramiona to klasyczne wahadło podwójne, a trzecie dodaje na końcu dziki bicz.",
+        "2": "Ile wahadeł wisi na jednym zaczepie, najpierw kołysząc się jak jedno, a potem rozbiegając się na boki.",
+        "3": "Dwa lustrzane wahadła wiszą obok siebie, a każde zderzenie ich kulek błyska i gra niski dźwięk."
+      },
+      "vortex": {
+        "1": "Ile kulek spływa wirem do dziury, a każda gra po drodze wszystkie pierścienie.",
+        "2": "Ile pierścieni dźwiękowych leży między krawędzią a dziurą, a każdy gra o nutę wyżej niż poprzedni.",
+        "3": "Jak mocno ciągnie środek, a więc ile okrążeń kulka zrobi w drodze na dno."
+      },
+      "collide": {
+        "1": "Ile kul się zderza, a ich rozmiar dobiera się tak, by razem wypełniły pojemnik.",
+        "2": "Jak bardzo kule różnią się rozmiarem, a duże rozpychają małe i grają niższe nuty.",
+        "3": "Każde uderzenie na ułamek sekundy zgniata kulę jak galaretkę."
+      },
+      "box": {
+        "1": "Po pudełku odbijają się kwadraty, koła albo logo w stylu DVD, a trafienie w róg błyska.",
+        "2": "Ile kształtów startuje ze środka, a przenikają się nawzajem, więc każdy trzyma własny rytm.",
+        "3": "Liczba na każdym kształcie spada z każdym uderzeniem w ściankę, a przebieg kończy się, gdy wszystkie dojdą do zera."
+      },
+      "pendulum": {
+        "1": "Zawieś wahadła w rzędzie pod belką, po okręgu albo w wolno obracającej się galaktyce.",
+        "2": "Ile wahadeł kołysze się obok siebie, a im ich więcej, tym drobniejsze fale i bogatsze akordy.",
+        "3": "Ile sekund mija, zanim cały rząd znów stanie w jednej linii."
+      },
+      "polyrhythm": {
+        "1": "Kropki krążą po okręgach, suną po łukach albo kołyszą się jako siatka metronomów.",
+        "2": "Głosy, które zgrywają się na końcu każdego cyklu, głosy, które powoli się rozjeżdżają, albo twoje własne proporcje.",
+        "3": "Ile głosów tyka naraz, a więcej głosów tka gęstsze wzory na skali durowej."
+      },
+      "orbGrid": {
+        "1": "Ile kul stoi w poprzek pola, więc kolumny i rzędy razem ustalają, ile ich podskakuje w klipie.",
+        "2": "Ustaw kule w kwadratową siatkę, w dysk z pierścieni albo w siatkę heksagonalną.",
+        "3": "Czym różnią się kule, na przykład sprężystością, wysokością startu albo chwilą puszczenia."
+      },
+      "hoops": {
+        "1": "Jedno kliknięcie ustawia obręcze, obroty i wygląd, od ośmiu tęczowych obręczy po jedną dużą.",
+        "2": "Ile obręczy wiruje razem, jedna w drugiej, a każda niesie jeden koralik.",
+        "3": "Jak szybko obręcze wirują na początku cyklu, a przy zbyt wolnych obrotach koraliki leżą na dnie."
+      },
+      "starChords": {
+        "1": "Jedno kliknięcie ustawia gwiazdy i wygląd, od pięciu różnych gwiazd po pojedynek dwóch siedmioramiennych.",
+        "2": "Ile kulek odbija się w kole, a każda rysuje własną gwiazdę.",
+        "3": "Jaką gwiazdę rysuje każda kulka, czyli ile punktów ma obwód i o ile przeskakuje każde odbicie."
+      },
+      "ellipseFoci": {
+        "1": "Wybierz punkt wyjścia, od szepczącej galerii po jeden strzał bilardowy albo salwę tysiąca piłek.",
+        "2": "Ile piłek wylatuje naraz z jednego ogniska, by razem przelecieć przez drugie.",
+        "3": "Jak bardzo wydłużony jest stół, od zwykłego koła po długi, wąski owal."
+      },
+      "waveTank": {
+        "1": "Wybierz doświadczenie, od fal przechodzących przez jedną, dwie i siedem szczelin po dwa źródła bez przegrody."
+      },
+      "sandPlate": {
+        "1": "Ile nut zagra płyta, a każda układa piasek w nowy, drobniejszy wzór.",
+        "2": "Ile piasku leży na płycie, a więcej drobinek rysuje pełniejsze linie.",
+        "3": "Jak mocno drga płyta, a mocniejsze drgania szybciej znajdują linie, ale mniej równe."
+      },
+      "drawingMachine": {
+        "1": "Wybierz rysunek, od trzech wahadeł z jednym piórem po pięciopłatkowy kwiat Ziemi i Wenus."
+      },
+      "illusion": {
+        "1": "Piłki suną po prostych, które w sekrecie toczą okrąg, odbijają się w wirujących pierścieniach albo malują wokół ukrytego obrazka.",
+        "2": "Ile piłek sunie po prostych, razem rysując mniejszy okrąg toczący się w dużym.",
+        "3": "Kształt, w który malujące piłki nigdy nie wjadą, zostawiony na biało do wypatrzenia."
+      },
+      "lines": {
+        "1": "Na środku stoi mała kropka, od której odbija się piłka, więc wzór z nici wychodzi inny.",
+        "2": "Ile nici zawiąże piłka, zanim gotowy obraz błyśnie z akordem."
+      },
+      "paint": {
+        "1": "Każde odbicie kieruje piłkę ku największej niepomalowanej plamie, więc koło zapełnia się w jednym klipie.",
+        "2": "Wgraj obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu, w rytm twojej piosenki.",
+        "3": "Jak duży jest każdy ślad pędzla w porównaniu z piłką, a większe ślady szybciej pokrywają koło."
+      },
+      "mergeRing": {
+        "1": "Ile poziomów ma drabinka, a więcej poziomów to więcej fuzji przed ostateczną formą.",
+        "2": "Ile rynna czeka między dwiema kulkami, a krótkie przerwy szybko zapełniają pierścień i grożą przepełnieniem.",
+        "3": "Najwyższy poziom, jaki zrzuca rynna, a wyższe zrzuty szybciej prowadzą do ostatecznej formy."
+      },
+      "perfectFit": {
+        "1": "Wybierz łamigłówkę, od trzech prostokątów z pentomin po speedrun albo Tetris w dużej studni.",
+        "2": "Wypełnij trzy prostokąty dwunastoma kształtami z pięciu kwadratów albo zapełniaj i zbijaj całe linie studni Tetrisa."
+      },
+      "bullseye": {
+        "1": "Ile kulek leci w tarczę, a końcowy baner pokazuje sumę i najlepszy strzał.",
+        "2": "Ile punktowanych pierścieni ma tarcza, a im mniej pierścieni, tym każdy szerszy.",
+        "3": "Tarcza jeździ w lewo i w prawo i wozi kulki, które w niej utkwiły."
+      },
+      "spiralGlass": {
+        "1": "Ile zwojów ma szklana spirala, a więcej zwojów to dłuższy przebieg.",
+        "2": "Ile uderzeń wytrzyma szklana płytka, zanim pęknie, więc grube szkło dłużej trzyma kulki na zewnątrz.",
+        "3": "Ile kulek spirala mieści naraz, a odznaka liczy dalej, gdy jest już pełna."
+      },
+      "glass": {
+        "1": "Ile tafli ma pierwszy etap, a głębsze etapy mają ich więcej, więc uderzenia przyspieszają.",
+        "2": "Ile lądowań wytrzyma tafla, zanim się roztrzaska, a każde uderzenie dokłada nowe pęknięcie.",
+        "3": "Przez ile etapów szkła piłka się przebija, zanim dotrze do DOMU."
+      },
+      "powerLayers": {
+        "1": "Ile cienkich tęczowych warstw dzieli piłkę od wolności.",
+        "2": "Jak rośnie moc piłki po każdym uderzeniu, podwajając się, rosnąc jak ciąg Fibonacciego albo skacząc losowo.",
+        "3": "Ile razy na sekundę odbija się piłka, a szybsze odbicia to krótszy przebieg."
+      },
+      "multipliers": {
+        "1": "Ile rzędów bramek dzieli start od DOMU, a kamera jedzie za najniższą piłką.",
+        "2": "Ile piłek wpada na górze, zanim bramki zaczną je klonować.",
+        "3": "Jak często pojawia się każdy rodzaj bramki, a rodzaj ustawiony na zero nie pojawia się wcale."
+      },
+      "journey": {
+        "1": "Ułóż trasę z góry na dół, etap po etapie, a DOM zawsze na końcu.",
+        "2": "Zagraj losową trasę z tyloma etapami albo ustaw zero, by zagrać własną."
       }
     },
     "basicsAlso": "Każdy tryb zaczyna się też od podstaw.",

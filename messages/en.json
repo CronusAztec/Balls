@@ -1497,7 +1497,7 @@
     "viralBotTip": "Plans clips after the playbook of the accounts that go viral (a one-line hook, a countdown, the payoff in the last seconds, alternating endings), scores each one, renders them all with the fast export and downloads a ZIP with the videos, captions, a manifest and a posting schedule.",
     "modeJourney": "Journey",
     "journeyTitle": "Journey",
-    "journeyDesc": "The ball clears one stage after another on its way HOME while the camera scrolls down. Build the route below or let the seed draw one.",
+    "journeyDesc": "The ball clears one stage after another on its way HOME while the camera scrolls down. Build your own route or play a random one.",
     "journeyAutoStages": "Random Stages",
     "journeyAutoStagesTip": "0 plays your stage list. Any other number builds a random route of that many stages before HOME. The slider's usual range ends at 12, and a typed number goes past it. A run builds at most 500.",
     "journeyHud": "Stage HUD",
@@ -1611,7 +1611,7 @@
     "spFixedRunLength": "Always {duration}s with these settings. Change the notes or the note length",
     "modeBlueprint": "Mode Lab",
     "blTitle": "Mode Lab",
-    "blDesc": "Every game here is built from rules that make balls break, merge or multiply. Pick a game and tune its sliders. A shared game link opens here too.",
+    "blDesc": "Every game here is built from rules that make balls break, merge or multiply. Pick a game and tune its settings. A shared game link opens here too.",
     "blPreset": "Game",
     "blFromLink": "From a link",
     "blLinkNote": "This game came with a link. Pick one from the list to go back to the built-in games.",
@@ -5012,6 +5012,119 @@
         "1": "How well the platform plays, and below 100% it starts to miss now and then.",
         "2": "How many misses the hearts above the field allow before the game is over.",
         "3": "How hard a hit off the platform's centre kicks the ball sideways and spins it."
+      },
+      "doublePendulum": {
+        "1": "Two arms make the classic double pendulum, and a third adds a wild whip at the end.",
+        "2": "How many pendulums hang from one pivot, swinging as one at first and then flying apart.",
+        "3": "Two mirrored pendulums hang side by side, and every clash of their bobs flashes and plays a low note."
+      },
+      "vortex": {
+        "1": "How many balls spiral down the vortex, each playing every ring on its way to the hole.",
+        "2": "How many sound rings lie between the rim and the hole, each a note higher than the one outside it.",
+        "3": "How hard the centre pulls, and so how many laps a ball makes on its way down."
+      },
+      "collide": {
+        "1": "How many orbs bump into each other, sized so that together they fill the container.",
+        "2": "How different the orbs are in size, with big ones shoving small ones about and playing lower notes.",
+        "3": "Every impact squashes an orb for a split second, like a ball of jelly."
+      },
+      "box": {
+        "1": "Squares, circles or a DVD-style logo bounce round the box, and a corner hit flashes.",
+        "2": "How many shapes start from the centre, gliding through each other so each keeps its own rhythm.",
+        "3": "The number on each shape drops with every wall hit, and the run ends when they all reach zero."
+      },
+      "pendulum": {
+        "1": "Hang the pendulums in a row under a bar, round a circle or in a slowly turning galaxy.",
+        "2": "How many pendulums swing side by side, and more of them make finer waves and richer chords.",
+        "3": "How many seconds pass before the whole row swings back into line."
+      },
+      "polyrhythm": {
+        "1": "Dots orbit rings, slide across arcs or swing as a grid of metronomes.",
+        "2": "Voices that all line up at the end of every cycle, voices that drift slowly apart or your own ratios.",
+        "3": "How many voices tick at once, and more voices weave denser patterns up a major scale."
+      },
+      "orbGrid": {
+        "1": "How many orbs stand across the field, so columns and rows together set how many bounce in the clip.",
+        "2": "Stand the orbs in a square grid, a disc of rings or a hex grid.",
+        "3": "What changes from orb to orb, such as how bouncy it is, how high it starts or when it drops."
+      },
+      "hoops": {
+        "1": "One press sets the hoops, the spin and the look, from eight rainbow hoops to one big hoop.",
+        "2": "How many hoops spin together, one inside the next, each carrying one bead.",
+        "3": "How fast the hoops spin as each cycle starts, and too slow leaves the beads resting at the bottom."
+      },
+      "starChords": {
+        "1": "One press sets the stars and the look, from five different stars to a duel of two seven-point stars.",
+        "2": "How many balls bounce round the circle, each one drawing a star of its own.",
+        "3": "Which star each ball draws, set by the points round the rim and how far each bounce jumps."
+      },
+      "ellipseFoci": {
+        "1": "Pick a starting point, from a whispering gallery to one billiard shot or a volley of a thousand balls.",
+        "2": "How many balls fire at once from one focus, all passing through the other one together.",
+        "3": "How stretched the pool is, from a plain circle to a long, thin oval."
+      },
+      "waveTank": {
+        "1": "Pick an experiment, from waves through one, two and then seven gaps to two sources with no barrier."
+      },
+      "sandPlate": {
+        "1": "How many notes the plate rings, each shaking the sand into a new and finer shape.",
+        "2": "How much sand lies on the plate, and more grains draw fuller lines.",
+        "3": "How hard the plate shakes, and harder finds the lines sooner but leaves them rougher."
+      },
+      "drawingMachine": {
+        "1": "Pick a drawing, from three pendulums swinging one pen to the five-petal flower of Earth and Venus."
+      },
+      "illusion": {
+        "1": "Balls slide on lines that secretly roll a circle, bounce in turning rings or paint round a hidden picture.",
+        "2": "How many balls slide along the lines, together tracing a smaller circle that rolls inside the big one.",
+        "3": "The shape the painting balls can never enter, left white for the viewer to spot."
+      },
+      "lines": {
+        "1": "The ball also bounces off a small dot in the centre, so the string art takes a new shape.",
+        "2": "How many strings the ball ties before the finished picture flashes with a chord."
+      },
+      "paint": {
+        "1": "Every bounce steers the ball towards the biggest unpainted patch, so the circle fills inside one clip.",
+        "2": "Upload a picture and the ball reveals it stroke by stroke, in time with your song.",
+        "3": "How big each dab of paint is next to the ball, and bigger dabs cover the circle sooner."
+      },
+      "mergeRing": {
+        "1": "How many tiers the ladder climbs, and more tiers mean more merges before the final form.",
+        "2": "How long the chute waits between two balls, and short waits fill the ring fast and risk an overflow.",
+        "3": "The biggest tier the chute drops, and bigger drops reach the final form sooner."
+      },
+      "perfectFit": {
+        "1": "Pick a puzzle, from three rectangles of pentominoes to a speed run or Tetris in a big well.",
+        "2": "Fill three rectangles with the twelve five-square shapes, or fill and clear whole lines of a Tetris well."
+      },
+      "bullseye": {
+        "1": "How many balls fly at the target, with the total and the best shot on the final banner.",
+        "2": "How many scoring rings the target has, and fewer rings make each one wider.",
+        "3": "The target slides left and right, carrying the balls stuck in it."
+      },
+      "spiralGlass": {
+        "1": "How many turns the glass spiral makes, and more turns make a longer run.",
+        "2": "How many hits a glass tile takes before it breaks, so thick glass keeps the balls outside longer.",
+        "3": "How many balls the spiral holds at once, and the badge keeps counting after it is full."
+      },
+      "glass": {
+        "1": "How many panes the first stage holds, and deeper stages pack in more so the hits speed up.",
+        "2": "How many landings a pane takes before it shatters, a new crack growing with every hit.",
+        "3": "How many stages of glass the ball smashes through before it reaches HOME."
+      },
+      "powerLayers": {
+        "1": "How many thin rainbow layers stand between the ball and freedom.",
+        "2": "How the ball's power grows after each hit, doubling, climbing like Fibonacci or jumping at random.",
+        "3": "How many times a second the ball bounces, and faster bounces make a shorter run."
+      },
+      "multipliers": {
+        "1": "How many rows of gates stand between the start and HOME, the camera following the lowest ball.",
+        "2": "How many balls drop in at the top before the gates start cloning them.",
+        "3": "How often each kind of gate turns up, and a kind set to zero never does."
+      },
+      "journey": {
+        "1": "Build the route from top to bottom, stage by stage, with HOME always last.",
+        "2": "Play a random route of this many stages, or set it to zero to play your own."
       }
     },
     "basicsAlso": "Every mode also starts with the basics.",
