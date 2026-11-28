@@ -66,10 +66,12 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
       <div className="studio">
         <div className="studio-stage">
           <div className="studio-stage-column">
-            {/* the stage strip: the mode's name (the script fills it in), the load bar along its foot */}
+            {/* the stage strip: the mode's name (the script fills it in), the load bar along its foot. (--- strip-names --- round
+                two C6) the eyebrow and the name as the studio's strip draws them (StageStrip.tsx), so the name keeps its size and
+                its place when the studio takes over: no eyebrow below 46rem, where the name may take two lines of small text */}
             <div className="relative flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 sm:px-4 [@media(pointer:coarse)]:h-12">
-              <span className="eyebrow shrink-0 text-ink-3 max-sm:hidden">{labels.mode}</span>
-              <span className="min-w-0 truncate text-sm font-medium text-ink" data-skeleton-name="" />
+              <span className="eyebrow hidden shrink-0 text-ink-3 @[46rem]:inline">{labels.mode}</span>
+              <span className="line-clamp-2 min-w-0 break-words text-xs leading-tight font-medium text-ink @[46rem]:line-clamp-1 @[46rem]:text-sm @[46rem]:leading-5" data-skeleton-name="" />
               <span aria-hidden="true" className="studio-skeleton-bar absolute inset-x-0 -bottom-px h-0.5 bg-accent group-data-[failed]:hidden" />
             </div>
             {/* the stage frame at the studio's size, at the top of the column, where the studio puts it (globals.css) */}

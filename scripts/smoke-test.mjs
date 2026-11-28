@@ -2745,11 +2745,14 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   await page.goto(`${BASE}/en/simulator/?mode=lines`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 }).catch(() => {});
   const note = ((await page.getByTestId("make-clip-note").textContent().catch(() => "")) ?? "").trim();
+  const statusBefore = ((await page.getByTestId("make-clip-status").textContent().catch(() => null)) ?? "?").trim(); // --- make-clip-status ---
   await page.getByTestId("make-clip").click();
   const made = await page.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
   await page.waitForTimeout(400);
   // (read at once, the run is playing: the clip length is the address's dur, the default 30 when it leaves it out)
   const playing = await page.getByRole("button", { name: /^(Pause|Resume)$/ }).first().isVisible().catch(() => false);
+  // --- make-clip-status --- (round two C6, Q7) the page's one polite live region for a made clip, read with the clip length
+  const status = await page.evaluate(() => [...document.querySelectorAll('[data-testid="make-clip-status"]')].map((el) => ({ text: (el.textContent ?? "").trim(), live: el.getAttribute("aria-live"), role: el.getAttribute("role"), atomic: el.getAttribute("aria-atomic") })));
   const query = new URL(page.url()).searchParams;
   const opened = { mode: query.get("mode"), rlines: query.get("rlines"), lns: query.get("lns"), s: query.get("s"), seed: query.get("seed"), cap: query.get("cap"), clipLength: Number(query.get("dur") ?? "30"), canvas: (await canvasData()).seed ?? null, playing };
   await page.getByRole("button", { name: "8x", exact: true }).click({ timeout: 5000 }).catch(() => {});
@@ -2760,6 +2763,13 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
     "mode card: Make me a clip on Lines keeps ?mode=lines, plays its string art on a found run with no hook, and STRING ART! ends the run inside the clip with its hold",
     made && opened.mode === "lines" && opened.rlines === "1" && opened.lns === "64" && opened.s === "700" && !!opened.seed && opened.canvas === opened.seed && opened.cap === null && opened.playing && note === "Finds a run of this mode that ends on time and sets the length, in one press." && ended && run > 10 && run + 1.5 <= opened.clipLength + 0.05 && opened.clipLength - run <= 2.6,
     `(made ${made}, "${note}", opened ${JSON.stringify(opened)}, "${card.slice(0, 80)}")`,
+  );
+  // --- make-clip-status --- (round two C6, Q7) a screen reader hears the made clip once it is on the page, its mode and its
+  // length, from the one polite live region the studio keeps for it; it says nothing while the page opens
+  check(
+    "make a clip: the studio's one live region for a made clip says nothing on arrival and \"Clip ready: Lines, N seconds\" once the clip is on the page",
+    made && statusBefore === "" && status.length === 1 && status[0].role === "status" && status[0].live === "polite" && status[0].atomic === "true" && status[0].text === `Clip ready: Lines, ${opened.clipLength} seconds`,
+    `(before "${statusBefore}", ${JSON.stringify(status)}, clip ${opened.clipLength} s)`,
   );
 }
 // --- make-clip-start --- (A-g4 review) Paint with a picture loaded: a picture run never ends, so the press takes the picture off
@@ -9342,6 +9352,7 @@ await smokeBlock("mode-pages", async () => {
         open: document.querySelector('[data-testid="mode-page-open"]')?.getAttribute("href") ?? "",
         sideways: document.documentElement.scrollWidth - window.innerWidth,
         picture: (() => { const img = document.querySelector("header img"); return !!img && img.complete && img.naturalWidth > 0; })(),
+        otherLooks: [...document.querySelectorAll("[data-mode-page-other-look]")].map((a) => ({ name: a.getAttribute("aria-label") ?? "", text: (a.textContent ?? "").trim() })), // --- strip-names ---
       }));
       const card = await p.request.get(new URL(new URL(head.og || "/", BASE).pathname, BASE).href);
       const seed = new URL(head.open || "/", BASE).searchParams.get("seed");
@@ -9363,6 +9374,14 @@ await smokeBlock("mode-pages", async () => {
     pages.length === 4 &&
       pages.every((x) => x.status === 200 && x.mode && x.h1 === named[x.mode] && x.title.startsWith(x.h1) && x.canonical.endsWith(`/${x.locale}/modes/${x.slug}/`) && x.hreflang >= 4 && x.og.endsWith(x.cardPath) && x.card && x.lang === x.locale && x.looks >= 1 && x.related === 4 && x.settings >= 1 && x.picture && x.sideways <= 0 && !x.placeholder && /^\S*\/simulator\/\?/.test(x.open) && !!x.seed && x.opened),
     `(${JSON.stringify(pages)})`,
+  );
+  // --- strip-names --- (round two C6, Q7) the links after "Or open it as" are named for what they open in each language,
+  // "Open Pendulum Wave in the studio: Plain", their own words last
+  const lookAria = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).ModePage.otherLookAria]));
+  check(
+    "mode pages: each other look's link is named for the mode and the look it opens in the studio, in the page's language",
+    pages.every((x) => x.otherLooks.length >= 1 && x.otherLooks.every((o) => !!o.text && o.name === lookAria[x.locale].replace("{mode}", x.h1).replace("{look}", o.text))),
+    `(${JSON.stringify(pages.map((x) => [x.locale, x.otherLooks]))})`,
   );
   // the ways in: the wall's info button, the studio's About this mode, the sitemap
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
@@ -12133,6 +12152,26 @@ await smokeBlock("studio-fit", async () => {
     p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && fitErrors.push(`console: ${m.text()}`));
   };
   const hydrated = (p) => p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+  // --- strip-names --- (round two C6) the 50 mode names of a language, each written into the stage strip's name in turn: the
+  // ones it cuts (an ellipsis, a clamped line, or a strip pushed wider than the stage), the ones on two lines, and the size of
+  // the mode arrows. The page's own text node goes back afterwards, so React keeps writing the mode's name into it
+  const stripNamesOf = (lang) => Object.values(JSON.parse(fs.readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), "utf8")).Modes).map((m) => m?.name).filter(Boolean);
+  const stripFit = (p, names) =>
+    p.evaluate((names) => {
+      const strip = document.querySelector('[data-testid="stage-strip"]');
+      const name = strip.querySelector('[data-testid="stage-mode-name"]');
+      const own = [...name.childNodes];
+      const cut = [];
+      const twoLines = [];
+      for (const n of names) {
+        name.textContent = n;
+        if (name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1 || strip.scrollWidth > strip.clientWidth + 1) cut.push(n);
+        else if (name.getBoundingClientRect().height > parseFloat(getComputedStyle(name).lineHeight) * 1.5) twoLines.push(n);
+      }
+      name.replaceChildren(...own);
+      const size = (id) => { const r = strip.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect(); return r ? [Math.round(r.width), Math.round(r.height)] : null; };
+      return { names: names.length, cut, twoLines: twoLines.length, prev: size("stage-mode-prev"), next: size("stage-mode-next") };
+    }, names);
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
     const p = await phone.newPage();
@@ -12244,6 +12283,7 @@ await smokeBlock("studio-fit", async () => {
     // --- one-name --- (round two, C5) every label of the tab strip shows whole in en, pl and es: a label longer than its two
     // short lines shows its short word ("Arenas", "Drużyny", "Areny"), and the button keeps the whole name and title
     const railWords = {};
+    const phoneNames = {}; // --- strip-names --- (round two C6)
     for (const lang of ["en", "pl", "es"]) {
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
       await hydrated(p);
@@ -12258,7 +12298,15 @@ await smokeBlock("studio-fit", async () => {
           arenas: { shown: shown(arenas), name: arenas.getAttribute("aria-label"), title: arenas.title },
         };
       });
+      phoneNames[lang] = await stripFit(p, stripNamesOf(lang)); // --- strip-names ---
     }
+    // --- strip-names --- (round two C6) a phone's stage strip shows every mode name whole in en, pl and es, a long one on two
+    // lines of small text (no MODE word before it), and its arrows are the site's 44 px touch targets
+    check(
+      "phone: the stage strip shows each of the 50 mode names whole in en, pl and es (a long one on two lines, never an ellipsis), and its mode arrows are 44 px wide and tall",
+      Object.values(phoneNames).every((n) => n.names >= 50 && n.cut.length === 0 && [n.prev, n.next].every((a) => !!a && a[0] >= 44 && a[1] >= 44)),
+      `(${JSON.stringify(phoneNames)})`,
+    );
     check(
       "phone: every label of the tab strip shows whole in en, pl and es, a long one as its short word with the whole name kept on the button",
       Object.values(railWords).every((w) => w.items >= 12 && w.cut.length === 0 && !!w.arenas.name && w.arenas.name === w.arenas.title && w.arenas.shown.length > 0 && w.arenas.shown.length < w.arenas.name.length && w.arenas.name.startsWith(w.arenas.shown)) && railWords.en.arenas.shown === "Arenas" && railWords.en.arenas.name === "Arenas & Split Screen",
@@ -12301,8 +12349,10 @@ await smokeBlock("studio-fit", async () => {
       columns.desk[0] >= columns.frameRight && columns.desk[1] === 56 && columns.desk[2] === columns.h - 56 && columns.railTop === 56 && Math.abs(columns.panel[0] - columns.desk[0]) <= 1 && columns.panel[2] === columns.h && columns.frameBottom <= columns.h && columns.labels >= 4 && timeJump.focus === "Clip Length" && timeJump.inRecording && timeJump.frameTop >= 56 && timeJump.frameBottom <= columns.h && timeJump.pressed.includes("recording"),
       `(${JSON.stringify(columns)}, ${JSON.stringify(timeJump)})`,
     );
-    // the arrows step to the wall's next and previous mode, named after it
+    // the arrows step to the wall's next and previous mode, named after it (--- strip-names --- round two C6: and after what they
+    // do, "Next mode: Wave Tank" and "Previous mode: Classic", the tooltip saying the same)
     const next = await p.getByTestId("stage-mode-next").getAttribute("aria-label");
+    const nextTitle = await p.getByTestId("stage-mode-next").getAttribute("title");
     await p.getByTestId("stage-mode-next").click();
     await p.waitForTimeout(800);
     const shownNext = await p.getByTestId("stage-strip").getByRole("button").first().locator("span.font-medium").innerText();
@@ -12310,7 +12360,7 @@ await smokeBlock("studio-fit", async () => {
     await p.getByTestId("stage-mode-prev").click();
     await p.waitForTimeout(800);
     const shownPrev = await p.getByTestId("stage-strip").getByRole("button").first().locator("span.font-medium").innerText();
-    check("stage strip: the arrows after the mode step to the next and the previous mode of the wall, each named after it", !!next && shownNext === next && prev === "Classic" && shownPrev === "Classic", `(next ${next} → ${shownNext}, prev ${prev} → ${shownPrev})`);
+    check("stage strip: the arrows after the mode step to the next and the previous mode of the wall, each named after it and what it does", !!next && next === `Next mode: ${shownNext}` && nextTitle === next && prev === "Previous mode: Classic" && shownPrev === "Classic", `(next ${next} → ${shownNext}, title ${nextTitle}, prev ${prev} → ${shownPrev})`);
     // the rail's Mode item opens the picker while the Mode block shows
     await p.getByRole("toolbar").getByRole("button", { name: "Mode", exact: true }).click();
     await p.waitForTimeout(500);
@@ -12408,6 +12458,7 @@ await smokeBlock("studio-fit", async () => {
       });
     const bars = {};
     const names = {}; // --- one-name --- (round two, C5)
+    const deskNames = {}; // --- strip-names --- (round two C6)
     for (const lang of ["en", "pl", "es"]) {
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
@@ -12419,6 +12470,7 @@ await smokeBlock("studio-fit", async () => {
         const arenas = document.querySelector('.studio-rail [data-section="arenas"]');
         return { themes: themes.length, themesCut: themes.filter(cut).map((l) => l.textContent), railCut: rail.filter(cut).map((l) => l.closest("[data-section]").getAttribute("data-section")), arenas: [...arenas.querySelectorAll("[data-label]")].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" "), arenasName: arenas.getAttribute("aria-label") };
       });
+      deskNames[lang] = await stripFit(p, stripNamesOf(lang)); // --- strip-names ---
       const before = await bar();
       await p.locator(".studio-transport button").first().click();
       await p.waitForTimeout(800);
@@ -12440,6 +12492,13 @@ await smokeBlock("studio-fit", async () => {
       "1280 px: the theme cards show their names whole in en, pl and es, and the rail's column every label whole and in full",
       Object.values(names).every((n) => n.themes >= 11 && n.themesCut.length === 0 && n.railCut.length === 0 && n.arenas === n.arenasName),
       `(${JSON.stringify(names)})`,
+    );
+    // --- strip-names --- (round two C6) beside the rail's column the stage strip shows every mode name whole on one line in en,
+    // pl and es, after its MODE word, with the clip length and the format kept on the strip
+    check(
+      "1280 px: the stage strip shows each of the 50 mode names whole on one line in en, pl and es",
+      Object.values(deskNames).every((n) => n.names >= 50 && n.cut.length === 0 && n.twoLines === 0),
+      `(${JSON.stringify(deskNames)})`,
     );
   } catch (err) {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);

@@ -156,7 +156,7 @@ import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOv
 import { clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
-import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
+import MakeClipButton, { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
 import type { SplitScreenCanvasOptions, SplitScreenLabels } from "./splitScreenCanvas";
 import { vortexSettingsOf } from "@/lib/physics/modes/vortex"; // --- gerald-vortex ---
 import { FUNNEL_SPIN_RESTART_FIELDS } from "@/lib/physics/funnelSpin"; // --- funnel-spin ---
@@ -4695,6 +4695,8 @@ export default function Simulator() {
         resolution={s.recordingResolution}
         fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />}
       />
+      {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
+      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} />
       <div className="studio-stage-area stage-vignette relative">
         {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
         {shareCopied && (

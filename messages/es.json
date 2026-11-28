@@ -4900,6 +4900,7 @@
     "looksTitle": "Empieza con un estilo",
     "looksIntro": "Cada estilo abre el estudio con sus propios ajustes. Una tarjeta abre justo la partida de su imagen.",
     "otherLooks": "O ábrelo como",
+    "otherLookAria": "Abrir {mode} en el estudio: {look}",
     "settingsTitle": "Qué cambiar primero",
     "setting": {
       "classic": {
@@ -6065,6 +6066,8 @@
       "modePicker": "Elige un modo",
       "mode": "Modo",
       "changeMode": "Cambiar modo",
+      "prevMode": "Modo anterior: {name}",
+      "nextMode": "Modo siguiente: {name}",
       "seed": "Semilla",
       "seedPinned": "Semilla fijada: cada simulación la repite",
       "time": "Tiempo",
@@ -6092,6 +6095,7 @@
       "makeClipNote": "Con un toque planifica una partida que termina a tiempo, añade un gancho y ajusta la duración.",
       "makeClipStartNote": "Con un toque encuentra una partida de este modo que termina a tiempo y ajusta la duración.",
       "makeClipLoopNote": "Con un toque reproduce el bucle propio de este modo desde el inicio, listo para grabar.",
+      "makeClipReady": "Clip listo: {mode}, {seconds, plural, one {# segundo} other {# segundos}}",
       "aboutMode": "Sobre este modo"
     },
     "dialog": {

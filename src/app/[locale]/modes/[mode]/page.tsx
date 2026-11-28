@@ -193,8 +193,10 @@ export default async function ModePage({ params }: Params) {
             {otherLooks.length > 0 && (
               <div className="mt-8 flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-sm text-ink-3">{t("otherLooks")}</span>
+                {/* --- strip-names --- (round two C6, Q7) each link is named for what it opens, "Open Race in the studio: Plain": the
+                    "Or open it as" before them is not part of a link's name */}
                 {otherLooks.map((look) => (
-                  <PlayLink key={look.id} href={look.href} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11" data-mode-page-other-look={look.id}>
+                  <PlayLink key={look.id} href={look.href} aria-label={t("otherLookAria", { mode: name, look: look.name[lang] })} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11" data-mode-page-other-look={look.id}>
                     {look.name[lang]}
                   </PlayLink>
                 ))}

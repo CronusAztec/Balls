@@ -4900,6 +4900,7 @@
     "looksTitle": "Start from a look",
     "looksIntro": "Each look opens the studio with its own settings. A card opens the very run in its picture.",
     "otherLooks": "Or open it as",
+    "otherLookAria": "Open {mode} in the studio: {look}",
     "settingsTitle": "First settings to change",
     "setting": {
       "classic": {
@@ -6065,6 +6066,8 @@
       "modePicker": "Choose a mode",
       "mode": "Mode",
       "changeMode": "Change mode",
+      "prevMode": "Previous mode: {name}",
+      "nextMode": "Next mode: {name}",
       "seed": "Seed",
       "seedPinned": "Pinned seed: every run replays it",
       "time": "Time",
@@ -6092,6 +6095,7 @@
       "makeClipNote": "Plans a run that ends on time, adds a hook and sets the length, in one press.",
       "makeClipStartNote": "Finds a run of this mode that ends on time and sets the length, in one press.",
       "makeClipLoopNote": "Plays this mode's own loop from the start, ready to record, in one press.",
+      "makeClipReady": "Clip ready: {mode}, {seconds, plural, one {# second} other {# seconds}}",
       "aboutMode": "About this mode"
     },
     "dialog": {
