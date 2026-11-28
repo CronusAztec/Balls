@@ -11,6 +11,7 @@ import { assetPath } from "@/lib/site"; // --- studio-first-open ---
 import type { ModeId } from "@/lib/physics/types";
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
+import PlayLink from "./PlayLink"; // --- play-on-arrival ---
 
 /*
  * --- site-redesign --- The landing hero: the headline (at most eight words), one sentence, the primary action, the way
@@ -20,6 +21,8 @@ import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
  * well-known modes' pictures sits right under the buttons there: the first screen of a phone shows pictures, not only text,
  * and each opens its mode in the studio. (Background pictures, like the live frame's, not <img>: the mode cards stay the
  * page's only <img> of each preview, and a hidden row loads none.)
+ * --- play-on-arrival --- (round two C2) The call to action and the pictures play their run as the studio opens (PlayLink,
+ * lib/playOnArrival.ts).
  */
 
 /** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
@@ -59,10 +62,10 @@ export default function Hero() {
               const name = modes(`${id}.name`);
               return (
                 <li key={id} className="min-w-0">
-                  <Link href={cardHref(id) /* --- card-looks --- the look its picture shows */} className="group block rounded-lg" aria-label={t("hero.previewOpen", { mode: name })}>
+                  <PlayLink href={cardHref(id) /* --- card-looks --- the look its picture shows */} className="group block rounded-lg" aria-label={t("hero.previewOpen", { mode: name })}>
                     <span aria-hidden="true" className="block aspect-square rounded-lg border border-line bg-surface-2 bg-cover bg-center transition-colors duration-150 group-hover:border-line-strong" style={{ backgroundImage: `url("${assetPath(`/modes/${id}.webp`)}")` }} />
                     <span className="mt-1.5 block text-xs leading-tight text-ink-2 group-hover:text-ink">{name}</span>
-                  </Link>
+                  </PlayLink>
                 </li>
               );
             })}

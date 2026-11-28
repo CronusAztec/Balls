@@ -8,6 +8,7 @@ import type { ModeId } from "@/lib/physics/types";
 import { cx } from "@/components/ui/cx";
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 
 /*
  * --- site-redesign --- The hero's live, muted mini simulation in a 9:16 phone frame: the real engine with a fixed seed
@@ -262,7 +263,8 @@ export default function LivePreview() {
       {/* --- perf-pass --- the "Live" / "9:16" badges sit over the frame but outside the link: a link whose accessible name does not contain its
           visible text fails WCAG 2.5.3 (label in name), and the badges are decoration, so the link carries no text and is named by its label */}
       <div className="relative">
-        <Link href={cardHref(mode)} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
+        {/* --- play-on-arrival --- (round two C2) the run plays as the studio opens (lib/playOnArrival.ts) */}
+        <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
           <div ref={frameRef} className="relative aspect-[9/16] overflow-hidden rounded-[var(--radius-stage)] border border-line-strong bg-black transition-colors duration-150 group-hover:border-ink-3">
             <div aria-hidden="true" className="absolute inset-0 bg-black bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}

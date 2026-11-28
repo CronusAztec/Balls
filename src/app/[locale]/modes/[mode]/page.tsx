@@ -6,6 +6,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import PosterCard from "@/components/site/PosterCard";
+import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { Link } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
@@ -29,6 +30,8 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * --- modes-index --- (Round two, C8) Its trail leads to the modes index (/<locale>/modes/): "All modes", then the mode's
  * family on it (/modes/#loops), and the BreadcrumbList says Home > All modes > the mode. Its closing "See every mode" leads
  * to the index too (C-g2 review): the header's "Modes" is the wall, so one name never leads to two pages.
+ * --- play-on-arrival --- (Round two, C2) Open in the studio (the buttons and the picture) plays its run as the studio opens
+ * (PlayLink, lib/playOnArrival.ts).
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -127,10 +130,10 @@ export default async function ModePage({ params }: Params) {
               <h1 className="mt-3 break-words text-2xl font-bold text-ink sm:text-3xl lg:text-4xl">{name}</h1>
               <p className="mt-4 max-w-[56ch] text-lg leading-relaxed text-ink-2">{modes(`${mode}.description`)}</p>
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <Link href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal" })} data-testid="mode-page-open">
+                <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal" })} data-testid="mode-page-open">
                   <IconPlay size={16} />
                   {t("open")}
-                </Link>
+                </PlayLink>
                 {presets.length > 0 && (
                   <a href="#looks" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:min-h-11">
                     {t("looksJump")}
@@ -139,10 +142,10 @@ export default async function ModePage({ params }: Params) {
                 )}
               </div>
             </div>
-            <Link href={studio} className="group relative block aspect-square w-full max-w-[440px] overflow-hidden rounded-2xl border border-line bg-surface-2 hover:border-line-strong md:justify-self-end" aria-label={t("open")} tabIndex={-1}>
+            <PlayLink href={studio} className="group relative block aspect-square w-full max-w-[440px] overflow-hidden rounded-2xl border border-line bg-surface-2 hover:border-line-strong md:justify-self-end" aria-label={t("open")} tabIndex={-1}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={assetPath(`/modes/${mode}.webp`)} alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-            </Link>
+            </PlayLink>
           </header>
 
           {intro && (
@@ -248,10 +251,10 @@ export default async function ModePage({ params }: Params) {
               <IconArrowRight size={16} />
             </Link>
             {/* (E3 review) a long name wraps on a phone instead of widening the page, as the top button does */}
-            <Link href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal sm:shrink-0" })} data-testid="mode-page-open-bottom">
+            <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal sm:shrink-0" })} data-testid="mode-page-open-bottom">
               {t("openNamed", { name })}
               <IconArrowRight size={16} />
-            </Link>
+            </PlayLink>
           </div>
         </div>
       </main>

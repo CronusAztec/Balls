@@ -16,6 +16,7 @@ import type { ModeId } from "@/lib/physics/types"; // --- gallery-every-mode ---
 import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "@/components/site/MaskIcon"; // --- icon-mask ---
+import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 
 /*
  * --- daily-gallery --- The preset gallery: curated setups (src/content/gallery.ts) with their preview images and a "Try it"
@@ -36,6 +37,7 @@ import { MaskIcon, MaskIconStyle } from "@/components/site/MaskIcon"; // --- ico
  * mode goes into the address as ?family=music&mode=songRing.
  * --- icon-mask --- (round two, Q6) every card's Try it paints the page's one play mask (MaskIcon.tsx): 54 inline <svg> copies
  * were 19 KB of the HTML and as much again of its RSC payload.
+ * --- play-on-arrival --- (round two C2) a card's Try it plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -178,7 +180,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                         headingLevel="h2"
                         priority={index < FIRST_ROW}
                         footer={
-                          <Link
+                          <PlayLink
                             href={galleryHref(preset)}
                             aria-label={t("tryAria", { name })}
                             className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong"
@@ -188,7 +190,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                           >
                             <MaskIcon name="play" className="h-3.5 w-3.5" />
                             {t("tryIt")}
-                          </Link>
+                          </PlayLink>
                         }
                       />
                     </article>

@@ -20,6 +20,7 @@ import { inputClass } from "@/components/ui/Field";
 import { IconClose, IconSearch, IconSparkle } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { cx } from "@/components/ui/cx";
 import PosterCard from "./PosterCard";
 
@@ -90,6 +91,8 @@ function wallHistory(): { q: string } | null {
  * --- card-looks --- A card opens the look its picture shows (lib/thumbnails/heroMoments.ts cardQuery: the picture's settings,
  * or its look on the page's start pace, and its seed where that run ends inside the clip): the landing page's card links there,
  * and the picker's card of another mode sends it with the mode. The current mode's card switches to it as before.
+ * --- play-on-arrival --- (round two C2) The landing page's card plays its run as the studio opens (lib/playOnArrival.ts), as
+ * the picker's card plays at once.
  */
 export default function ModesOverview({
   interactive = false,
@@ -466,7 +469,15 @@ export default function ModesOverview({
       // --- mode-pages --- (Lane E, E3) beside the card, an info button over its picture's top-right corner opens the mode's page;
       // the card itself still opens the studio (a link cannot hold another, so the two are siblings)
       <div key={id} className="relative min-w-0">
-        <Link href={cardHref(id) /* --- card-looks --- */} data-mode-card={id} className={cardClass} onClick={() => rememberRecentMode(id)}>
+        <Link
+          href={cardHref(id) /* --- card-looks --- */}
+          data-mode-card={id}
+          className={cardClass}
+          onClick={(e) => {
+            rememberRecentMode(id);
+            playOnArrivalClick(e, cardHref(id)); // --- play-on-arrival --- (round two C2) the run plays as the studio opens
+          }}
+        >
           {content}
         </Link>
         <Link

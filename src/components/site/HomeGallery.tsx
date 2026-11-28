@@ -8,6 +8,7 @@ import { GALLERY, galleryHref, homeGallery } from "@/content/gallery";
 import { assetPath } from "@/lib/site";
 import { IconArrowRight } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
+import PlayLink from "./PlayLink"; // --- play-on-arrival ---
 
 /*
  * --- home-looks --- The landing page's row under the hero: "Start from a finished look", six presets of the gallery
@@ -18,6 +19,7 @@ import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
  * (E2 review) The pictures are the 360 px squares a card shows and come after the page's other requests (`low`), and the row
  * keeps its sideways position for Back (HomeGalleryRow).
  * --- icon-mask --- (Q6) the six Try it links paint the row's one play mask (MaskIcon.tsx).
+ * --- play-on-arrival --- (round two C2) a Try it plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  */
 export default function HomeGallery() {
   const t = useTranslations("Gallery");
@@ -55,7 +57,7 @@ export default function HomeGallery() {
                     headingLevel="h3"
                     low
                     footer={
-                      <Link
+                      <PlayLink
                         href={galleryHref(preset)}
                         aria-label={t("tryAria", { name })}
                         className="mt-2 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong"
@@ -63,7 +65,7 @@ export default function HomeGallery() {
                       >
                         <MaskIcon name="play" className="h-3.5 w-3.5" />
                         {t("tryIt")}
-                      </Link>
+                      </PlayLink>
                     }
                   />
                 </article>

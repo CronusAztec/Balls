@@ -25,6 +25,7 @@ import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
+import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
 import Button from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
 import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
@@ -2490,6 +2491,9 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --- play-on-arrival --- (round two C2) a run that started on arrival while the browser kept its sound off: its sounds go to
+  // a held voice until the first tap brings the sound in (the arrival's block, after make-clip below)
+  const soundWaitsRef = useRef(false);
   // Sound events + audio analyser + finished detection, polled once per frame.
   useEffect(() => {
     let raf = 0;
@@ -2497,7 +2501,7 @@ export default function Simulator() {
     let tick = 0;
     const loop = () => {
       const engine = engineRef.current;
-      const audio = audioRef.current;
+      const audio = soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current; // --- play-on-arrival ---
       if (engine && audio) {
         const ownSound = audio.hasOwnSound(); // --- ring-voices --- (review fix B2)
         for (const raw of engine.consumeSoundEvents()) {
@@ -3708,6 +3712,60 @@ export default function Simulator() {
     if (!dailyAtLoad) void makeClip(false); // (a daily challenge's link plays the challenge)
   }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad]);
   // --- end make-clip ---
+
+  // --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio (lib/playOnArrival.ts: a
+  // mode card, a picture of the hero, a look, a mode page's Open in the studio, the gallery's Try it, the hero's Open the studio)
+  // plays its run as soon as the engine is ready, as a pick in the picker does: the run the address names, on its seed (pinned
+  // by the effects above, in this same commit), as a press of Start would play it. A shared, typed or pasted link, another
+  // site's, a new tab and a reload keep waiting for Start (no click left a word for them), and so do a daily challenge (its own
+  // Play), ?make=1 (it sets its clip up), a recording and a Find. A browser that keeps the sound off without a press on this
+  // page (the click was on the one before) still plays the run, its sounds held (the frame loop above): the first tap or key
+  // brings the sound in. The address is the one the page opened at, read in the first render as the link's seed is.
+  const [arrivalQuery] = useState(() => searchParams.toString());
+  const arrivalAskedRef = useRef(false);
+  const soundWakeRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!engineReady || arrivalAskedRef.current) return;
+    arrivalAskedRef.current = true;
+    const audio = audioRef.current;
+    if (!takePlayOnArrival(arrivalQuery) || !audio || dailyAtLoad || makeAtLoad || isRecording || isSearching || isStarted || batchActiveRef.current) return;
+    let alive = true;
+    const heard = () => {
+      soundWaitsRef.current = false;
+      soundWakeRef.current?.();
+      soundWakeRef.current = null;
+    };
+    soundWaitsRef.current = true;
+    const inTime = audio.start().then(
+      () => {
+        heard();
+        return true;
+      },
+      () => false,
+    );
+    const waited = new Promise<boolean>((done) => window.setTimeout(() => done(false), ARRIVAL_SOUND_WAIT_MS));
+    void Promise.race([inTime, waited]).then((soundOn) => {
+      if (!alive) return;
+      if (!soundOn && soundWaitsRef.current) {
+        // (each tap or key asks again, in the press itself, until the sound is on)
+        const wake = () => void audio.start().then(heard, () => undefined);
+        const presses = ["pointerup", "touchend", "keydown"] as const;
+        for (const type of presses) window.addEventListener(type, wake, true);
+        soundWakeRef.current = () => {
+          for (const type of presses) window.removeEventListener(type, wake, true);
+        };
+      }
+      setIsStarted(true);
+      setAudioEnabled(true);
+      setIsPaused(false);
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineReady]);
+  useEffect(() => () => soundWakeRef.current?.(), []);
+  // --- end play-on-arrival ---
 
   const onResetSection = useCallback(
     (section: ControlSection) => {

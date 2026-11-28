@@ -2672,6 +2672,42 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
     `(wall ${wallHref}: ${JSON.stringify(wall)}, picker ${JSON.stringify(picked)})`,
   );
 }
+// --- play-on-arrival --- (round two C2, J-1) A click on the wall's card plays its run as the studio opens, with no Start pressed
+// (as a card of the picker does); a link typed into the address waits for Start, and so does today's challenge opened from its
+// card on the landing page (its run waits for its own start)
+{
+  const startShown = () => page.getByRole("button", { name: /Start Simulator/ }).isVisible().catch(() => false);
+  const ticking = () =>
+    page
+      .waitForFunction(() => {
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+        return !!m && Number(m[1] || 0) * 60 + Number(m[2]) > 0;
+      }, null, { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false);
+  await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+  const card = page.locator('#modes a[data-mode-card="race"]');
+  await card.scrollIntoViewIfNeeded();
+  const clickedAt = Date.now();
+  await card.click();
+  await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+  const ran = await ticking();
+  const wall = { ran, ms: Date.now() - clickedAt, start: await startShown(), mode: new URL(page.url()).searchParams.get("mode") };
+  await page.goto(`${BASE}/en/simulator/?mode=race`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(3000);
+  const typed = { clock: await simClock(), start: await startShown() };
+  await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+  await page.getByTestId("daily-play").click({ timeout: 15000 }).catch(() => {});
+  await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="daily-bar"]')?.getAttribute("data-daily-active"), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const daily = { active: await page.getByTestId("daily-bar").getAttribute("data-daily-active").catch(() => null), clock: await simClock(), start: await startShown() };
+  check(
+    "mode card: a click on the wall's card plays its run as the studio opens, with no Start pressed; a typed ?mode=race link and today's challenge from its card wait for Start",
+    wall.ran && !wall.start && wall.mode === "race" && typed.clock === 0 && typed.start && !!daily.active && daily.clock === 0 && daily.start,
+    `(${JSON.stringify({ wall, typed, daily })})`,
+  );
+}
 // --- make-clip-start --- (round two A7, R8) Make me a clip on a mode without a template keeps the mode: on a bare ?mode=lines (the
 // link base's endless white strings) it puts the start look's string art on (rlines, lns, s), runs the page's own Find at its 23.5 s,
 // pins the found seed and sets the clip length to the run and the banner's 1.5 s hold, so STRING ART! (the run's 64th string, its
@@ -9109,10 +9145,11 @@ await smokeBlock("daily-gallery", async () => {
   await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
   const presetPinned = await pinnedRun(firstCard?.mode, preset.get("seed"), null);
   const presetKept = [...preset].filter(([k]) => k !== "seed").every(([k, v]) => search().get(k) === v);
-  await page.getByRole("button", { name: /Start Simulator/ }).click();
+  // --- play-on-arrival --- (round two C2) the run plays as the studio opens: there is no Start to press
   await page.waitForTimeout(1500);
+  const presetStart = await page.getByRole("button", { name: /Start Simulator/ }).isVisible().catch(() => false);
   const presetTime = await page.locator("span.tabular-nums").first().innerText().catch(() => "");
-  check("gallery: Try it opens the simulator with the preset applied and its seed pinned, and the run plays", presetPinned && presetKept && /\d/.test(presetTime) && presetTime !== "0.0s", `(${firstCard?.id}: pinned ${presetPinned}, settings kept ${presetKept}, elapsed ${presetTime})`);
+  check("gallery: Try it opens the simulator with the preset applied and its seed pinned, and the run plays", presetPinned && presetKept && !presetStart && /\d/.test(presetTime) && presetTime !== "0.0s", `(${firstCard?.id}: pinned ${presetPinned}, settings kept ${presetKept}, Start shown ${presetStart}, elapsed ${presetTime})`);
   await page.goto(`${BASE}/pl/gallery/`, { waitUntil: "networkidle" });
   const plTry = await page.getByRole("link", { name: /Wypróbuj/ }).count();
   check("gallery: the Polish gallery speaks Polish", plTry === cards.length, `(${plTry} "Wypróbuj" links)`);
