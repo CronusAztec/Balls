@@ -415,15 +415,23 @@ dialog.ui-dialog[open] {
     aspect-ratio: 1 / 1;
     width: min(calc(100cqw - 24px), max(240px, calc(var(--studio-h) - var(--studio-chrome))));
   }
+  /* --- transport-words --- (C-g3 review) the bar is as tall as its 1x-8x speeds' row (38 px, 50 px on a touch screen, with
+     the padding and the top line) with the speeds and without them: before a run, after it and in the studio's skeleton, so
+     neither Start nor the studio taking over from its skeleton moves what is under the bar (it was 56 px, 59 px with them) */
   .studio-transport {
     display: flex;
-    min-height: 56px;
+    min-height: 59px;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
     border-top: 1px solid var(--color-line);
     background: var(--color-bg);
     padding: 10px 12px;
+  }
+  @media (pointer: coarse) {
+    .studio-transport {
+      min-height: 71px;
+    }
   }
   .studio-finder {
     display: flex;

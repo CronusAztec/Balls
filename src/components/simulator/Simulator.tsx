@@ -2445,6 +2445,14 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ start / pause / loop */
 
+  // --- play-on-arrival --- (C-g3 review) what a run's start sets on the page, in one place: Start (and a pick in the picker,
+  // which presses it) and a run that plays on arrival (its block below starts the sound itself, as a refused sound must not
+  // leave that run waiting) both begin the run here
+  const beginRun = useCallback(() => {
+    setIsStarted(true);
+    setAudioEnabled(true);
+    setIsPaused(false);
+  }, []);
   const start = useCallback(async () => {
     if (!audioRef.current) {
       audioRef.current = new ToneGenerator();
@@ -2452,10 +2460,8 @@ export default function Simulator() {
       audioRef.current.getMusicBed().setPlayingListener(setMusicPlaying);
     }
     await audioRef.current.start();
-    setIsStarted(true);
-    setAudioEnabled(true);
-    setIsPaused(false);
-  }, []);
+    beginRun();
+  }, [beginRun]);
 
   // Mode picked from the "Game Modes" cards further down the page (custom DOM event).
   // --- studio-play --- every sender of the event is a visitor's pick (the picker, the palette, the stage strip's arrows, a
@@ -3773,9 +3779,7 @@ export default function Simulator() {
           for (const type of presses) window.removeEventListener(type, wake, true);
         };
       }
-      setIsStarted(true);
-      setAudioEnabled(true);
-      setIsPaused(false);
+      beginRun(); // (C-g3 review: as start() does)
     });
     return () => {
       alive = false;
@@ -4024,6 +4028,7 @@ export default function Simulator() {
   // focus the finish took away moves (a Find or Record button that still shows keeps it), and a click elsewhere forgets the bar.
   const transportRef = useRef<HTMLDivElement>(null);
   useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
+  const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
   useEffect(() => {
@@ -4534,7 +4539,9 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [s.ballFace, s.faceOverImage, s.ballName, s.nameLabel, s.ballSquash, s.faceSounds, s.hitSoundMode],
   );
-  const onCharacterChirp = useCallback((kind: ChirpKind) => audioRef.current?.playCharacterChirp(kind), []);
+  // (--- play-on-arrival --- (C-g3 review) through the held voice too, while a run that started on arrival waits for its first
+  // tap: a suspended context would keep each chirp and play them all at once on that tap)
+  const onCharacterChirp = useCallback((kind: ChirpKind) => (soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current)?.playCharacterChirp(kind), []);
   // --- end gerald-faces ---
 
   // --- teams --- the roster, names, scoreboard and translated labels the canvas draws with (null without a roster)
@@ -4841,36 +4848,56 @@ export default function Simulator() {
         </div>
       )}
       <div ref={transportRef} className="studio-transport @container" role="group" aria-label={t("SiteRedesign.studio.transport")}>
-        <div className="flex items-center gap-1.5">
-          {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
-          {!isStarted && !isSearching && (
-            <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
-              {t("Simulator.startSimulator")}
-            </Button>
-          )}
-          {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
-          {isStarted && finished && !isRecording && (
-            <Button ref={restartButtonRef} variant="primary" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-              {t("Simulator.restartSimulation")}
-            </Button>
-          )}
-          {isStarted && !finished && (
-            <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
-              {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
-            </Button>
-          )}
-          {isStarted && !isRecording && !finished && (
-            <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-              <span data-word="restart" className="data-[word-off]:sr-only">{t("Simulator.restart")}</span>
-            </Button>
-          )}
-        </div>
-        {/* --- transport-words --- (Round two, C9) the speeds take no room before a run starts either (they held 140 px unseen): the
-            bar's words fit there. Restart, Find, Fast export and Copy share link say their word wherever the bar keeps to one
-            line with it (studio/transportWords.ts measures it, in every language); a word without room is read out only */}
-        <div className={isStarted && !finished /* --- run-end --- (no speeds for a run that is over: the bar keeps to one line on a phone) */ ? "flex items-center" : "hidden"}>
-          <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
-        </div>
+        {/* --- transport-words --- (Round two, C9; C-g3 review) while a run plays: Pause, Restart and the 1x-8x speeds. Before and
+            after it, Start or Restart Simulation stands over the room those controls take, held unseen (data-run-room: the
+            room of Pause and of Restart without its word, and the speeds themselves), so the bar has the same room for its
+            words in every state: the fitter gives Find, Fast export and Copy share link the same words before, during and
+            after a run (studio/transportWords.ts), they never move when a run starts or ends, and the bar keeps its height.
+            Where a run's controls do not fit on the line with the rest (a phone, whose bar wraps while a run plays) the fitter
+            lets the room go, as before. Restart's word comes last: only while a run plays, in what room is left */}
+        {runPlays ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+                {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
+              </Button>
+              {!isRecording && (
+                <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  <span data-word="restart" className="data-[word-off]:sr-only">{t("Simulator.restart")}</span>
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center">
+              <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+            </div>
+          </>
+        ) : (
+          <div className="grid items-center">
+            <div className="col-start-1 row-start-1 flex items-center gap-1.5">
+              {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
+              {!isStarted && !isSearching && (
+                <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
+                  {t("Simulator.startSimulator")}
+                </Button>
+              )}
+              {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
+              {isStarted && finished && !isRecording && (
+                <Button ref={restartButtonRef} variant="primary" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  {t("Simulator.restartSimulation")}
+                </Button>
+              )}
+            </div>
+            <div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">
+              {/* (after Start in the page, as the speeds were: the bar's first button is Start. Pause's room is its min-w-[6.5rem],
+                  Restart's without its word px-3 around a 16 px icon) */}
+              <div className="flex items-center gap-1.5">
+                <span className="w-[6.5rem]" />
+                <span className="w-10" />
+              </div>
+              <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+            </div>
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-1.5">
           {finderShown && (
             <Button variant="secondary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>

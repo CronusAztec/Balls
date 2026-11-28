@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ARRIVAL_MS, ARRIVAL_SOUND_WAIT_MS, heldVoice, opensHere, playOnArrivalClick, resetPlayOnArrival, studioQueryOf, takePlayOnArrival, type ArrivalClick } from "@/lib/playOnArrival";
+import { ARRIVAL_MS, ARRIVAL_SOUND_WAIT_MS, heldVoice, opensHere, playOnArrivalClick, resetPlayOnArrival, studioLinkQuery, takePlayOnArrival, type ArrivalClick } from "@/lib/playOnArrival";
 
 /**
  * --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio plays its run as the studio
@@ -38,10 +38,10 @@ describe("the click's word for the studio", () => {
     expect(takePlayOnArrival("mode=shatter&wc=6&cc=%23ffd166&trc=%23ff9a3c,%23ff3c78&seed=103", 10)).toBe(true);
     playOnArrivalClick(click(), "/simulator", 0); // the hero's Open the studio: a bare visit
     expect(takePlayOnArrival("", 10)).toBe(true);
-    expect(studioQueryOf("/en/simulator/?mode=race#modes")).toBe("mode=race");
-    expect(studioQueryOf("/simulator?mode=race&seed=3")).toBe("mode=race&seed=3");
+    expect(studioLinkQuery("/en/simulator/?mode=race#modes")).toBe("mode=race");
+    expect(studioLinkQuery("/simulator?mode=race&seed=3")).toBe("mode=race&seed=3");
     for (const other of ["/gallery", "/modes/race", "/simulator/x", "/pricing?from=simulator", "/#modes"]) {
-      expect(studioQueryOf(other), other).toBeNull();
+      expect(studioLinkQuery(other), other).toBeNull();
       playOnArrivalClick(click(), other, 0);
       expect(takePlayOnArrival("", 10), other).toBe(false);
     }
@@ -137,6 +137,15 @@ describe("the ways into the studio that leave the word, and the studio that take
     expect(read("src/components/site/DailyChallengeCard.tsx")).not.toContain("playOnArrival");
   });
 
+  it("is left by the links with the same words as those (C-g3 review): the header's Open the studio, in the bar and in the phone's sheet, and a mode page's looks (Try it and the other looks)", () => {
+    const navbar = read("src/components/site/Navbar.tsx");
+    expect(navbar).toContain('<Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm"');
+    expect(navbar).toContain('<Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })}');
+    const modePage = read("src/app/[locale]/modes/[mode]/page.tsx");
+    expect(modePage.match(/<PlayLink (key=\{look\.id\} )?href=\{look\.href\}/g) ?? []).toHaveLength(2);
+    expect(modePage).not.toMatch(/<Link (key=\{look\.id\} )?href=\{look\.href\}/);
+  });
+
   it("is taken once by the studio when its engine is ready, after the seed effects, and never for a daily challenge, ?make=1, a recording or a Find", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
     const block = sim.slice(sim.indexOf("// --- play-on-arrival --- (round two C2, J-1)"), sim.indexOf("// --- end play-on-arrival ---"));
@@ -152,5 +161,26 @@ describe("the ways into the studio that leave the word, and the studio that take
     expect(block).toMatch(/for \(const type of presses\) window\.addEventListener\(type, wake, true\);/);
     expect(block).toContain('["pointerup", "touchend", "keydown"]');
     expect(sim).toContain("const audio = soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current;");
+  });
+
+  it("begins the run as Start does, and holds a face's chirp with the run's other sounds (C-g3 review)", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const block = sim.slice(sim.indexOf("// --- play-on-arrival --- (round two C2, J-1)"), sim.indexOf("// --- end play-on-arrival ---"));
+    // one place sets what a run's start sets: Start (which a pick in the picker presses) and the arrival both call it
+    const begin = sim.slice(sim.indexOf("const beginRun = useCallback(() => {"), sim.indexOf("const start = useCallback(async () => {"));
+    expect(begin).toMatch(/setIsStarted\(true\);\s*setAudioEnabled\(true\);\s*setIsPaused\(false\);\s*\}, \[\]\);/);
+    const start = sim.slice(sim.indexOf("const start = useCallback(async () => {"), sim.indexOf("// Mode picked from the \"Game Modes\" cards"));
+    expect(start).toMatch(/await audioRef\.current\.start\(\);\s*beginRun\(\);\s*\}, \[beginRun\]\);/);
+    expect(block).toContain("beginRun();");
+    expect(block).not.toMatch(/setIsStarted|setAudioEnabled|setIsPaused/);
+    expect(sim.match(/setIsStarted\(true\)/g) ?? []).toHaveLength(1);
+    // the cat face's chirp: dropped by the held voice while the sound waits, as the frame loop's sounds are
+    expect(sim).toContain("const onCharacterChirp = useCallback((kind: ChirpKind) => (soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current)?.playCharacterChirp(kind), []);");
+    const chirps: string[] = [];
+    const voice = { playCharacterChirp: (kind: string) => chirps.push(kind) };
+    heldVoice(voice).playCharacterChirp("meow");
+    expect(chirps).toEqual([]);
+    voice.playCharacterChirp("meow");
+    expect(chirps).toEqual(["meow"]);
   });
 });

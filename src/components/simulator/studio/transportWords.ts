@@ -2,21 +2,32 @@ import { useLayoutEffect, type RefObject } from "react";
 
 /*
  * --- transport-words --- (Round two, C9) The studio's transport bar keeps to one line and says as much as fits on it. Four of
- * its buttons carry a word beside their icon that can go: Fast export, Copy share link, Restart (while a run plays) and Find.
+ * its buttons carry a word beside their icon that can go: Fast export, Copy share link, Find and Restart (while a run plays).
  * Each gets its word, in that order, when the bar still sits on one line with it; a word that does not fit is read to a
  * screen reader only (the button's name and its title stay). Container widths could not do it: the words are up to twice as
- * long in Polish and Spanish ("Kopiuj link do udostępnienia"), and a run adds the 1x-8x speeds, so the bar measures itself:
- * when its words change (a run starts or ends, a recording, a search, another language) and when its width does.
- * A word is a <span data-word="fast | share | restart | find" className="data-[word-off]:sr-only">; the fitter only sets and
- * removes data-word-off, an attribute React never writes, so a render keeps what the fitter decided until the fitter runs.
+ * long in Polish and Spanish ("Kopiuj link do udostępnienia"), so the bar measures itself: when its words change (a run
+ * starts or ends, a recording, a search, another language) and when its width does.
+ * --- transport-words --- (C-g3 review) The words must not change when a run starts or ends: they moved Find, Record Video,
+ * Fast export and Copy share link 87-221 px sideways at every Start and finish. So before and after a run the bar holds the
+ * room a run's controls take (Pause, Restart without its word and the 1x-8x speeds) unseen, marked data-run-room, under
+ * Start or Restart Simulation: the bar has the same room in every state, and the same words fit. Restart's word comes last,
+ * as it shows only while a run plays. Where even that room does not fit on the line with the rest (a phone, whose bar wraps
+ * while a run plays), the fitter lets it go (data-room-off), as the page did before.
+ * A word is a <span data-word="fast | share | find | restart" className="data-[word-off]:sr-only">; the fitter only sets and
+ * removes data-word-off and data-room-off, attributes React never writes, so a render keeps what the fitter decided until the
+ * fitter runs.
  */
 
-/** The bar's words, best first: the first to show and the last to go. */
-export const TRANSPORT_WORDS = ["fast", "share", "restart", "find"] as const;
+/** The bar's words, best first: the first to show and the last to go (Restart's, a run's own, last of all). */
+export const TRANSPORT_WORDS = ["fast", "share", "find", "restart"] as const;
 export type TransportWord = (typeof TRANSPORT_WORDS)[number];
 
 /** The attribute that turns a word off (the span's `data-[word-off]:sr-only` class reads it). */
 export const WORD_OFF = "data-word-off";
+
+/** --- transport-words --- (C-g3 review) The unseen room of a run's controls before and after a run, and the attribute that lets it go. */
+export const RUN_ROOM = "data-run-room";
+export const ROOM_OFF = "data-room-off";
 
 /** A button (or anything inside one) marked `data-word-steady` changes no word's room: its new words are never longer (Link copied!). */
 export const WORD_STEADY = "data-word-steady";
@@ -60,11 +71,17 @@ const fits = (bar: WordBar) => onOneLine(Array.from(bar.children, (c) => c.getBo
 /**
  * Gives the bar's words, best first, each one that still leaves the bar on one line (a longer one that does not fit lets a
  * later, shorter one try). None while a fast export's progress takes the room, and none where even the icons wrap (a phone).
- * Returns the words shown.
+ * The room of a run's controls (data-run-room, before and after a run) stays when the bar holds it on one line with every
+ * word off, so the words are those a playing run gets; otherwise it goes (data-room-off). Returns the words shown.
  */
 export function fitTransportWords(bar: WordBar): TransportWord[] {
   const labels = Array.from(bar.querySelectorAll("[data-word]")).sort((a, b) => rank(a) - rank(b));
   for (const label of labels) label.setAttribute(WORD_OFF, "");
+  const room = bar.querySelector(`[${RUN_ROOM}]`) as WordLabel | null;
+  if (room) {
+    room.removeAttribute(ROOM_OFF);
+    if (!fits(bar)) room.setAttribute(ROOM_OFF, "");
+  }
   if (bar.querySelector('[data-fast-export="running"]') || !fits(bar)) return [];
   const shown: TransportWord[] = [];
   for (const label of labels) {

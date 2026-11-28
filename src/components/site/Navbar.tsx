@@ -11,6 +11,7 @@ import IconButton from "@/components/ui/IconButton";
 import { IconArrowLeft, IconArrowRight, IconClose, IconMenu, IconUsers } from "@/components/ui/icons";
 import { useAccountHint } from "@/lib/account/hint"; // --- user-accounts ---
 import { cx } from "@/components/ui/cx";
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival --- (C-g3 review) Open the studio plays, as the hero's does
 
 /*
  * --- site-redesign --- The header of every page: a 56 px bar with the wordmark, the destinations, the language switcher
@@ -29,6 +30,8 @@ import { cx } from "@/components/ui/cx";
  * landing page (the installed app has no browser Back, so this arrow is its only way back). A first page (a shared link, a
  * new tab, a reload) and a page the browser stepped back or forward to keep the link: the entry behind them may be another
  * site's.
+ * --- play-on-arrival --- (C-g3 review) Open the studio plays the studio's run as it opens, as the hero's button of the same
+ * words does (lib/playOnArrival.ts): a click on the site's own way into the studio.
  */
 
 export default function Navbar({ variant = "default" }: { variant?: "default" | "studio" }) {
@@ -167,7 +170,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           </div>
           {/* --- site-nav --- (max-[389px]: a variant wins over the button's own inline-flex, which a bare "hidden" did not) */}
           {!studio && (
-            <Link href="/simulator" className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm}>
+            <Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm}>
               {t("nav.openStudio")}
               <IconArrowRight size={16} />
             </Link>
@@ -218,7 +221,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             </nav>
             <LanguageSwitcher isMobileMenu />
             {!studio && (
-              <Link href="/simulator" onClick={() => setMenuOpen(false)} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm}>
+              <Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm}>
                 {t("nav.openStudio")}
               </Link>
             )}

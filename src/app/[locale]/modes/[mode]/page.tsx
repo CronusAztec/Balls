@@ -31,7 +31,7 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * family on it (/modes/#loops), and the BreadcrumbList says Home > All modes > the mode. Its closing "See every mode" leads
  * to the index too (C-g2 review): the header's "Modes" is the wall, so one name never leads to two pages.
  * --- play-on-arrival --- (Round two, C2) Open in the studio (the buttons and the picture) plays its run as the studio opens
- * (PlayLink, lib/playOnArrival.ts).
+ * (PlayLink, lib/playOnArrival.ts). (C-g3 review) So do the looks' Try it and the other looks, as the gallery's Try it does.
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -178,10 +178,10 @@ export default async function ModePage({ params }: Params) {
                           description={preset.description[lang]}
                           headingLevel="h3"
                           footer={
-                            <Link href={look.href} aria-label={gallery("tryAria", { name: presetName })} className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong" data-testid="mode-page-try">
+                            <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong" data-testid="mode-page-try">
                               <IconPlay size={14} />
                               {gallery("tryIt")}
-                            </Link>
+                            </PlayLink>
                           }
                         />
                       </article>
@@ -194,9 +194,9 @@ export default async function ModePage({ params }: Params) {
               <div className="mt-8 flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-sm text-ink-3">{t("otherLooks")}</span>
                 {otherLooks.map((look) => (
-                  <Link key={look.id} href={look.href} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11" data-mode-page-other-look={look.id}>
+                  <PlayLink key={look.id} href={look.href} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11" data-mode-page-other-look={look.id}>
                     {look.name[lang]}
-                  </Link>
+                  </PlayLink>
                 ))}
               </div>
             )}

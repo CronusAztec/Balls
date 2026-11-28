@@ -27,7 +27,7 @@ let left: { query: string; at: number } | null = null;
  * the studio's own address reads it (URLSearchParams), so both spellings of a value compare equal; null for a link that
  * does not lead to the studio.
  */
-export function studioQueryOf(href: string): string | null {
+export function studioLinkQuery(href: string): string | null {
   const [path, query = ""] = href.split("#")[0].split("?");
   if (!/(^|\/)simulator\/?$/.test(path)) return null;
   return new URLSearchParams(query).toString();
@@ -51,7 +51,7 @@ export function opensHere(click: ArrivalClick): boolean {
 /** A click on a studio link `href` (a link's own onClick): leaves the word for the studio it opens, when it opens here. */
 export function playOnArrivalClick(click: ArrivalClick, href: string, at = Date.now()): void {
   if (!opensHere(click)) return;
-  const query = studioQueryOf(href);
+  const query = studioLinkQuery(href);
   if (query !== null) left = { query, at };
 }
 

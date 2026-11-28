@@ -2717,6 +2717,25 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
     wall.ran && !wall.start && wall.mode === "race" && typed.clock === 0 && typed.start && !!daily.active && daily.clock === 0 && daily.start,
     `(${JSON.stringify({ wall, typed, daily })})`,
   );
+  // --- play-on-arrival --- (C-g3 review) the links with the same words as those play too: the header's Open the studio (as the
+  // hero's does) and a mode page's look's Try it (as the gallery's does)
+  const arrival = async (from, link) => {
+    await page.goto(`${BASE}${from}`, { waitUntil: "networkidle" });
+    const a = link();
+    await a.scrollIntoViewIfNeeded();
+    const at = Date.now();
+    await a.click();
+    await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+    const played = await ticking();
+    return { ran: played, ms: Date.now() - at, start: await startShown(), mode: new URL(page.url()).searchParams.get("mode") };
+  };
+  const header = await arrival("/en/gallery/", () => page.locator("header a[data-track-id='nav_cta']").first());
+  const look = await arrival("/en/modes/merge-ring/", () => page.getByTestId("mode-page-try").first());
+  check(
+    "mode card: the header's Open the studio and a mode page's look's Try it play their run as the studio opens, with no Start pressed",
+    header.ran && !header.start && look.ran && !look.start && look.mode === "mergeRing",
+    `(${JSON.stringify({ header, look })})`,
+  );
 }
 // --- make-clip-start --- (round two A7, R8) Make me a clip on a mode without a template keeps the mode: on a bare ?mode=lines (the
 // link base's endless white strings) it puts the start look's string art on (rlines, lns, s), runs the page's own Find at its 23.5 s,
@@ -12341,30 +12360,39 @@ await smokeBlock("studio-fit", async () => {
       stops.push(await p.evaluate(() => (document.activeElement?.closest('[role="toolbar"], .studio-rail') ? "rail" : document.activeElement?.closest('[data-testid="stage-strip"]') ? "strip" : document.activeElement?.closest("#studio-panel") ? "panel" : "other")));
     }
     check("1280 px: the Tab order follows the screen, the rail on the left before the stage and the panel after it", order.railFirst && order.panelLast && order.railLeft === 0 && stops.indexOf("rail") >= 0 && stops.indexOf("rail") < stops.indexOf("strip") && stops.indexOf("strip") < stops.lastIndexOf("panel"), `(${JSON.stringify(order)}, ${stops.join(",")})`);
-    // --- transport-words --- (Round two, C9) at 1280 px the transport bar keeps to one line in every language, before a run
-    // and during it, and says its words where they fit (studio/transportWords.ts): Fast export before a run in all three, Copy
-    // share link too in English; the speeds take no room until the run starts; the stage frame keeps its 16:9 shape
+    // --- transport-words --- (Round two, C9; C-g3 review) at 1280 px the transport bar keeps to one line in every language,
+    // before a run, during it and after it (studio/transportWords.ts), and its right-hand buttons (Find, Record Video, Fast
+    // export, Copy share link) stay where they are when the run starts and when it ends: before and after a run Start and
+    // Restart Simulation stand over the unseen room of a run's controls, so the words are the same in every state. The
+    // speeds show only while the run plays, the bar keeps its height, and the stage frame keeps its 16:9 shape
     const bar = () =>
       p.evaluate(() => {
         const el = document.querySelector(".studio-transport");
         const groups = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
-        const says = (word) => { const r = el.querySelector(`[data-word="${word}"]`)?.getBoundingClientRect(); return !!r && r.width > 2 && r.height > 2; };
+        const right = [...el.querySelectorAll(":scope > .ml-auto button")].map((b) => Math.round(b.getBoundingClientRect().left));
+        const words = [...el.querySelectorAll("[data-word]")].filter((w) => { const r = w.getBoundingClientRect(); return r.width > 2 && r.height > 2; }).map((w) => w.getAttribute("data-word"));
+        const speeds = [...el.querySelectorAll("button")].some((b) => (b.textContent ?? "").trim() === "8x" && b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility === "visible");
         const frame = document.querySelector(".stage-frame").getBoundingClientRect();
-        return { line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && el.scrollWidth <= el.clientWidth + 1, groups: groups.length, fast: says("fast"), share: says("share"), ratio: Math.round((frame.width / frame.height) * 1000) / 1000 };
+        return { line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && el.scrollWidth <= el.clientWidth + 1, right, words, speeds, height: Math.round(el.getBoundingClientRect().height), ratio: Math.round((frame.width / frame.height) * 1000) / 1000 };
       });
     const bars = {};
     for (const lang of ["en", "pl", "es"]) {
-      await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await p.goto(`${BASE}/${lang}/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
       await p.waitForTimeout(300);
       const before = await bar();
       await p.locator(".studio-transport button").first().click();
       await p.waitForTimeout(800);
-      bars[lang] = { before, during: await bar() };
+      const during = await bar();
+      await p.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+      const ended = await p.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      bars[lang] = { before, during, after: ended ? await bar() : null };
     }
+    const same = (a, b) => a.length >= 3 && a.join() === b.join();
     check(
-      "1280 px: the transport bar keeps to one line before and during a run in en, pl and es, Fast export says its word before a run (Copy share link too in English), the speeds show only while a run plays, and the stage frame stays 16:9",
-      Object.values(bars).every(({ before, during }) => before.line && during.line && before.fast && before.groups === 2 && during.groups === 3 && Math.abs(before.ratio - 16 / 9) < 0.01 && during.ratio === before.ratio) && bars.en.before.share,
+      "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame stays 16:9",
+      Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 16 / 9) < 0.01 && during.ratio === before.ratio),
       `(${JSON.stringify(bars)})`,
     );
   } catch (err) {
