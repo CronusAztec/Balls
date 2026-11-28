@@ -57,7 +57,7 @@ run a visitor sees first. The page starts a mode in its start look, the link bas
 (`clipStartSettings` in `src/lib/clipPacing.ts`): a mode picked on the page, Reset, and the site's own links into the mode
 open it. The `modes` tool prints it for every mode as `startQuery`. `mode` alone plays the link base, which for a mode with a
 start look is not the page's first run. To simulate, preview, render or score the page's first run, pass that query as
-`link`, for example `{"link":"mode=race&rcl=6","seed":1}`. A field's `default` in the `modes` tool is the link base too.
+`link`, for example `{"link":"mode=race&rcl=6&rcst=0&rcmm=0","seed":1}`. A field's `default` in the `modes` tool is the link base too.
 
 `simulate` and `fingerprint` are deterministic: the same call gives byte-identical JSON. `simulate` runs the finder's
 nominal 800 × 600 world unless `world` says otherwise. The page's canvas is usually another size, so a seed found on the

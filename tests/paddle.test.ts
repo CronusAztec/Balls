@@ -440,8 +440,9 @@ describe("Paddle Keep-Up settings", () => {
       const params = settingsToSearchParams(d);
       for (const key of ["pda", "pdsk", "pdm", "pdw", "pdsp", "pdu", "pdg"]) expect(params.has(key)).toBe(false);
     }
-    // --- finales-in-clip --- (the page's goal in Paddle: lib/clipPacing.ts, --- pace-as-look --- its start look)
-    expect(resolvePaddleFields(startSettings("paddle"))).toEqual({ ...defaultPaddleFields(), pdGoal: 20 });
+    // --- finales-in-clip --- (the page's goal in Paddle: lib/clipPacing.ts, --- pace-as-look --- its start look; --- paced-start-looks
+    // --- round two A9: with a skill of 0.85 on the pace)
+    expect(resolvePaddleFields(startSettings("paddle"))).toEqual({ ...defaultPaddleFields(), pdSkill: 0.85, pdGoal: 20 });
   });
 
   it("round-trip through the URL and presets; bad values fall back or are clamped", () => {
@@ -600,17 +601,19 @@ describe("Paddle Keep-Up's goal", () => {
     expect(events.filter((e) => e.type === "gap")).toEqual([]); // (the GAME OVER's crash never plays)
   });
 
-  it("answers the question on the page's runs: wins and GAME OVERs, every run over by 29 s (measured: 9 wins of 16)", { timeout: 60_000 }, () => {
+  // (--- paced-start-looks --- round two A9: the start look's skill of 0.85 wins 23 of seeds 1–24, seed 24 a GAME OVER at 17
+  // catches; the pace's own skill, 0.7, won 9 of seeds 1–16)
+  it("answers the question on the page's runs: wins and GAME OVERs, every run over by 29 s (measured: 23 wins of 24)", { timeout: 60_000 }, () => {
     let wins = 0;
     let losses = 0;
-    for (let seed = 1; seed <= 16; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       const { view, endMs } = runOf(seed);
       expect(view.finished, `seed ${seed}`).toBe(true);
       expect(endMs, `seed ${seed}`).toBeLessThan(29_000);
       if (view.won) wins++;
       else losses++;
     }
-    expect(wins).toBe(9);
-    expect(losses).toBe(7);
+    expect(wins).toBe(23);
+    expect(losses).toBe(1);
   });
 });

@@ -454,7 +454,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "runner/daily": 32, // (20; 44) A-g2 review: 1.17.0's deal on the link base
     "vortex/neon-vortex": 22.5, // --- gallery-in-clip --- (round two A6) the ring release, 22.5 s on every seed (its 1.17.0 run: 41.5)
     "vortex/daily": 30, // (0; 82)
-    "bullseye/card": 25, // (round two A5: the card plays the start look's run, the pace's target; its earlier run had 10 of its own)
+    "bullseye/card": 17.5, // (round two A5: the card plays the start look's run, the pace's target; its earlier run had 10 of its own) (--- paced-start-looks --- round two A9: the start look's shot every 1.4 s, its own target; the pace's 25 before)
     "bullseye/candy-darts": 10.5, // (0; 94)
     "race/grand-prix": 24, // --- gallery-in-clip --- (round two A6) ten racers on the pace's 6 screens (39; 44) (its 1.17.0 run: 30)
     "race/daily": 27.5, // (20; 40) A-g2 review: 1.17.0's deal on the link base
@@ -483,6 +483,14 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // clip searched them at these targets, the Find panel at the page's 30
     "drop/start": 14.5, // (0; 37 of 120, seeds 1–60)
     "landClaim/start": 10, // (0; 64 of 120, seeds 1–60)
+    // --- paced-start-looks --- (round two A9) the start looks of four paced modes: the pace with fields on top. Two of them set
+    // run fields beyond the pace and get targets of their own (seeds 1–40 in both worlds, the pace's target's runs in brackets);
+    // the arcs and the track without its standings are draw only and keep the pace's
+    "paddle/start": 25, // (4; 44 of 80) skill 0.85
+    "paddle/card": 25, // (2; 34 of 80; 24.5 s: 36) the card's spin of 1 on the start look (before: the pace's 28)
+    "bullseye/start": 17.5, // (0; 52 of 80) a shot every 1.4 s
+    "polyrhythm/start": 24, // IN PHASE! at 24.0 s on every seed, the pace's
+    "race/start": 22, // the pace's race, its standings and mini-map off
   };
 
   it("gives each look its own target", () => {
@@ -621,3 +629,62 @@ describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", 
   });
 });
 // --- end weak-start-looks ---
+
+// --- paced-start-looks --- (round two A9) four paced modes start in their pace with fields on top (lib/clipPacing.ts): the pace
+// stays the bot's recipe base, the arcs and Race's bare track are draw only, and Paddle Keep-Up's skill and Bullseye's interval
+// make the first visit end on a win and inside 20 s
+describe("--- paced-start-looks --- (round two A9) the start looks of Polyrhythm, Race, Paddle Keep-Up and Bullseye", () => {
+  /** A run of `settings` for `seed` in `world`: its end (s) and its sound events, frame by frame. */
+  const runOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }, maxSec = 40) => {
+    const request = finderRequestOfSettings(settings, world, maxSec);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const sounds: string[] = [];
+    let end = -1;
+    for (let frame = 1; frame <= maxSec * 60 && end < 0; frame++) {
+      engine.update(1000 / 60, 0);
+      for (const event of engine.consumeSoundEvents()) sounds.push(`${frame} ${JSON.stringify(event)}`);
+      if (engine.isSimulationFinished()) end = frame / 60;
+    }
+    return { engine, end, sounds };
+  };
+
+  it("puts its fields on the pace, which stays as it was", () => {
+    expect(clipStartSettings("polyrhythm")).toEqual({ ...clipPacingDefaults("polyrhythm"), prLayout: "arcs" });
+    expect(clipStartSettings("race")).toEqual({ ...clipPacingDefaults("race"), rcStandings: false, rcMiniMap: false });
+    expect(clipStartSettings("paddle")).toEqual({ ...clipPacingDefaults("paddle"), pdSkill: 0.85 });
+    expect(clipStartSettings("bullseye")).toEqual({ ...clipPacingDefaults("bullseye"), byInterval: 1.4 });
+    expect([clipPacingDefaults("polyrhythm"), clipPacingDefaults("race"), clipPacingDefaults("paddle"), clipPacingDefaults("bullseye")]).toEqual([{ prCycleSeconds: 24 }, { rcTrackLength: 6 }, { pdGoal: 20 }, { byShots: 10, byPerfect: -1 }]);
+    // a bare link still plays the link base, and the start look writes its fields out
+    expect([defaultSettings("polyrhythm").prLayout, defaultSettings("race").rcStandings, defaultSettings("race").rcMiniMap, defaultSettings("paddle").pdSkill, defaultSettings("bullseye").byInterval]).toEqual(["rings", true, true, 0.7, 2.2]);
+    expect(["polyrhythm", "race", "paddle", "bullseye"].map((mode) => settingsToSearchParams(startSettings(mode as ModeId)).toString())).toEqual(["mode=polyrhythm&prcs=24&prl=arcs", "mode=race&rcl=6&rcst=0&rcmm=0", "mode=paddle&pdsk=0.85&pdg=20", "mode=bullseye&bys=10&byi=1.4&byp=-1"]);
+  });
+
+  it("plays the pace's very run on the arcs and on Race's track without its standings and mini-map: the same sounds, the same end", { timeout: 60_000 }, () => {
+    for (const mode of ["polyrhythm", "race"] as const) {
+      const pace = { ...defaultSettings(mode), ...clipPacingDefaults(mode) };
+      for (const seed of [1, 2, 3]) {
+        const [a, b] = [runOf(startSettings(mode), seed, WORLDS[seed % 2]), runOf(pace, seed, WORLDS[seed % 2])];
+        expect([mode, seed, a.end > 0, a.end, a.sounds.length > 50]).toEqual([mode, seed, true, b.end, true]);
+        expect(a.sounds, `${mode} seed ${seed}`).toEqual(b.sounds);
+      }
+    }
+  });
+
+  // measured when this was written, seeds 1–12 in both worlds (which play these two modes the same): Paddle Keep-Up's skill 0.85 wins
+  // all 24 at 24.6–28.2 s (at the pace's 0.7: 14 of 24, GAME OVER from 10.6 s); Bullseye's shot every 1.4 s ends at 16.9–19.3 s
+  // with the last shot in the bull (at the pace's 2.2 s: 24.0–26.5 s)
+  it("ends Paddle Keep-Up's first visit on a win and Bullseye's inside 20 s, its last shot in the bull", { timeout: 60_000 }, () => {
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const paddle = runOf(startSettings("paddle"), seed, world);
+        const pv = paddle.engine.getPaddleView();
+        expect([label, pv.won, pv.hits, paddle.end > 24 && paddle.end <= 29]).toEqual([label, true, 20, true]);
+        const bullseye = runOf(startSettings("bullseye"), seed, world);
+        const bv = bullseye.engine.getBullseyeView();
+        expect([label, bv.finished, bv.landed, bv.shotRing[bv.shots - 1], bullseye.end > 16.5 && bullseye.end <= 20]).toEqual([label, true, 10, 0, true]);
+      }
+    }
+  });
+});
+// --- end paced-start-looks ---

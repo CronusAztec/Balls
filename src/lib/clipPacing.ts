@@ -222,6 +222,12 @@ export function isLookOnlyField(key: string): boolean {
  * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
  * seeds), Power Layers' 400 layers 10.8 (its length on every seed, planned at its start; 30 s: "always 10.8 s"), and Grow's fill
  * from 20 % at 3 % 20 (96 of 200; median 19.6 s, 17.8–20.8 s; 30 s: 0; its earlier 19.5: 90).
+ *
+ * --- paced-start-looks --- (round two A9) The start looks of two paced modes whose run fields go beyond their pace, which would
+ * otherwise get the pace's target, seeds 1–40 in both worlds (which play them the same): Paddle Keep-Up's skill 0.85 25 (44 of
+ * 80; median 25.4 s, 24.5–29.0 s; the pace's 28: 4; 30 s: 0 – its card, the spin of 1 on top, lands 34 there and 36 at 24.5),
+ * and Bullseye's shot every 1.4 s 17.5 (52 of 80; median 17.6 s, 16.8–19.4 s; the pace's 25: 0). Polyrhythm's arcs and Race's
+ * track without its standings and mini-map play the pace's run, so they keep its 24 and 22.
  */
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
@@ -241,6 +247,9 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   // --- weak-start-looks --- (round two A8a)
   multipliers: 17.5,
   powerLayers: 10.8,
+  // --- paced-start-looks --- (round two A9)
+  paddle: 25,
+  bullseye: 17.5,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -297,8 +306,8 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   ],
   vortex: [{ look: "link", run: { vxRelease: "stagger", vxBalls: 20 }, sec: 41.5 }], // (98; 0) (--- gallery-in-clip --- 1.17.0's neon-vortex; the preset plays the ring release since round two A6)
   bullseye: [
-    // (--- card-looks --- round two A5: the card plays the start look's run, so the pace's 25; its earlier run, a shot every 0.4 s
-    // and the bull on shot 2, had 10 here)
+    // (--- card-looks --- round two A5: the card plays the start look's run, so the pace's 25 – --- paced-start-looks --- round two
+    // A9: the start look's own 17.5 since; its earlier run, a shot every 0.4 s and the bull on shot 2, had 10 here)
     { look: "candy-darts", run: { byShots: 12, byPerfect: 2, byInterval: 0.4 }, sec: 10.5 }, // (94; 0)
   ],
   journey: [{ look: "card", run: { journeyStages: "rings-l,glass,pegs,home" }, sec: 22.5 }], // the card and Pastel Commute (42; 0)
@@ -381,7 +390,8 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  * share codes are read on `defaultSettings(mode)`, which stays as it was (the crew's role-eval corpus pins Classic's and
  * Accumulation's defaults byte for byte: tests/fixtures/crew; 1.17.0's links of the paced modes replay their runs), so a page
  * in its start look writes these fields into its own link and a shared link replays the run it showed. The bot's plans build
- * on a mode's pace, never on another start look (bot/planner.ts recipeSettings).
+ * on a mode's pace, never on another start look (bot/planner.ts recipeSettings). (--- paced-start-looks --- round two A9: the
+ * start looks of Polyrhythm, Race, Paddle Keep-Up and Bullseye are their pace with fields on top, below.)
  *
  * Measured with the seed finder's own engine, seeds 1–50 in the laptop (800 × 450) and phone (450 × 450) worlds:
  *  - classic: the Ring Ladder card's run (gap 1.0 at ball speed 500, the ring sounds, a light shake, the glow, every break
@@ -493,6 +503,23 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    on the clock: seeds 1–40, the same in the laptop and the phone worlds, 9 of 40 end on TIME! (the link base's two a side at
  *    400: 14), median 20.5 s (24.8 s). Three a side at 400 ran into each other more and scored less: 15 of 24 on the clock. The
  *    link base, its links, the bot's plans and the fingerprint keep two a side.
+ *
+ * --- paced-start-looks --- (round two A9) Four paced modes start in their pace with more on top (`{ ...clipPacingDefaults(mode),
+ * … }`): the pace itself stays as it is, since the bot's plans and the templates' words build on it (bot/planner.ts
+ * recipeSettings) and a bare link plays the link base. Seeds 1–40 in the page's two worlds (800 × 450 and 450 × 450, which play
+ * Paddle Keep-Up and Bullseye the same; Race's races differ between them), through the finder's engine:
+ *  - polyrhythm: the arcs, the voices fanned along their chords as the card shows them (the rings: dots of about 4 px on
+ *    hair-thin hoops). Draw only: the same sound events and IN PHASE! at 24.0 s on every seed. The IN PHASE! banner sits below
+ *    the circle on the arcs too (lane B, B1).
+ *  - race: the track alone, the live standings and the mini-map off, as the card has them (the standings took the left 40 % of
+ *    the square, their rows printed over each other mid-swap). Draw only: the same race, the same ends and sounds on seeds 1–12
+ *    in each world.
+ *  - paddle: a controller of skill 0.85 (the mode's own 0.7) – 39 of 40 runs win at 20 catches, 14 of them after a miss or two,
+ *    one GAME OVER (seed 24, at 17 catches); every run over at 24.5–29.0 s, median 25.4 s (skill 0.7: 27 wins of 40, GAME OVER
+ *    on 5 of seeds 1–12, from 10.6 s; 0.8: 37 wins, the last run at 29.02 s; 0.9: 40 of 40, no GAME OVER left).
+ *  - bullseye: a shot every 1.4 s (the mode's own 2.2 s) – the last shot in the bull on 80 of 80 runs, the run over at
+ *    16.8–19.4 s, median 17.6 s (2.2 s: 23.7–26.5 s, median 24.7 s); about 2.1 sounds a second instead of 1.5, the next ball
+ *    launched before the last one lands (a flight of about 2.2 s). (1.5 s: over at 17.7–20.2 s; 1.2 s: 15.0–17.8 s.)
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -538,6 +565,16 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return CONVEYOR_START; // --- conveyor-count ---
     case "ctf":
       return CTF_START; // --- ctf-flag-run ---
+    // --- paced-start-looks --- (round two A9) four paced modes start in their pace and more: the pace stays the bot's recipe base
+    case "polyrhythm":
+      return POLYRHYTHM_START;
+    case "race":
+      return RACE_START;
+    case "paddle":
+      return PADDLE_START;
+    case "bullseye":
+      return BULLSEYE_START;
+    // --- end paced-start-looks ---
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -601,6 +638,16 @@ const LINES_START: Partial<SimulatorSettings> = Object.freeze({ rainbowLines: tr
 const PAINT_START: Partial<SimulatorSettings> = Object.freeze({ ballRadius: 12, ballSpeed: 600, paintGuide: true } as const);
 /** --- portal-options --- (D3 review) Portal's start look: five pairs of portals that hold three jumps each (out in about 18 s). */
 const PORTAL_START: Partial<SimulatorSettings> = Object.freeze({ ptCount: 5, ptUses: 3 } as const);
+// --- paced-start-looks --- (round two A9) each the mode's pace (`clipPacingDefaults()`, never changed here) with fields on top
+/** Metronomes & Polyrhythms' start look: the pace's 24 s cycle on the arcs, the voices fanned along their chords (the card's look). */
+const POLYRHYTHM_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("polyrhythm"), prLayout: "arcs" } as const);
+/** Race's start look: the pace's 6 screens with the track alone, the live standings and the mini-map off (the card's look). */
+const RACE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("race"), rcStandings: false, rcMiniMap: false });
+/** Paddle Keep-Up's start look: the pace's goal of 20 catches with a controller of skill 0.85, so most first visits end on the win. */
+const PADDLE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("paddle"), pdSkill: 0.85 });
+/** Bullseye's start look: the pace's ten shots, the last one in the bull, a shot every 1.4 s (the mode's own 2.2 s). */
+const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("bullseye"), byInterval: 1.4 });
+// --- end paced-start-looks ---
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

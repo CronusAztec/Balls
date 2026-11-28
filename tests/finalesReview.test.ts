@@ -63,11 +63,16 @@ describe("--- finder-target --- Find Simulation's target on a paced mode's page 
     // --- find-target-follows --- (round two A8a) and the two link bases whose runs have a target of their own: Ball Drop's and Land
     // Claim's wall, modes without a pace or a start look, which their pages start on (lib/clipPacing.ts LOOK_FIND_SEC)
     const linkBase: Partial<Record<ModeId, number>> = { drop: 14.5, landClaim: 10 };
-    const own: Partial<Record<ModeId, number>> = { ...paced, ...linkBase };
+    // --- paced-start-looks --- (round two A9) two start looks put run fields on the pace and have targets of their own: Paddle
+    // Keep-Up's skill of 0.85 and Bullseye's shot every 1.4 s (lib/clipPacing.ts START_FIND_SEC); the pace keeps its own (below)
+    const startLook: Partial<Record<ModeId, number>> = { paddle: 25, bullseye: 17.5 };
+    const own: Partial<Record<ModeId, number>> = { ...paced, ...startLook, ...linkBase };
     for (const mode of MODE_IDS) expect([mode, clipPacingFindSec(atPageOrBase(mode))]).toEqual([mode, own[mode] ?? DEFAULT_FIND_SEC]);
     // every mode with a pace's target is paced, every link base with a target is neither paced nor started in a look of its own
     // (its target is that run's), and Territory (a 30 s countdown) keeps the page's 30
     for (const mode of Object.keys(paced) as ModeId[]) expect(Object.keys(clipPacingDefaults(mode)).length, mode).toBeGreaterThan(0);
+    // (--- paced-start-looks --- round two A9) the pace alone, without a start look's fields on top, has the pace's target
+    for (const mode of Object.keys(paced) as ModeId[]) expect([mode, clipPacingFindSec({ ...defaultSettings(mode), ...clipPacingDefaults(mode) })]).toEqual([mode, paced[mode]]);
     for (const mode of Object.keys(linkBase) as ModeId[]) expect([mode, clipPacingDefaults(mode), clipStartSettings(mode)]).toEqual([mode, {}, {}]);
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=landClaim&lcl=pyramid")))).toBe(30);
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=drop&dbc=16")))).toBe(30);
@@ -125,6 +130,8 @@ describe("--- finder-target --- Find Simulation's target on a paced mode's page 
 
   // measured when this was written (seeds 1–40, the finder's 800 × 600 world): runner 10 runs within 22 ± 0.5 s, paddle 11 within
   // 28, bullseye 11 within 25, journey 6 within 21, maze 6 within 15, race 11 within 22 – none of them had one within 30 ± 0.5
+  // (--- paced-start-looks --- round two A9: the start looks since, paddle 22 within 25 and bullseye 7 within 17.5 here – 52 of
+  // 80 in the page's two worlds –, none within 30)
   it("lands default runs on the target, where the page's 30 found none", { timeout: 240_000 }, () => {
     for (const mode of ["runner", "paddle", "bullseye", "journey", "maze", "race"] as const) {
       const target = clipPacingFindSec(startSettings(mode));

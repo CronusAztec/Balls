@@ -593,8 +593,9 @@ describe("Metronomes & Polyrhythms settings", () => {
 
   it("map to and from the SimulatorSettings fields, with the defaults in every mode", () => {
     for (const mode of MODE_IDS) expect(polyrhythmSettingsOf(defaultSettings(mode))).toEqual(DEFAULT_POLYRHYTHM_SETTINGS);
-    // (--- clip-pacing --- in the polyrhythm the page starts with a 24 s cycle: lib/clipPacing.ts, --- pace-as-look --- its start look)
-    expect(polyrhythmSettingsOf(startSettings("polyrhythm"))).toEqual({ ...DEFAULT_POLYRHYTHM_SETTINGS, cycleSeconds: 24 });
+    // (--- clip-pacing --- in the polyrhythm the page starts with a 24 s cycle: lib/clipPacing.ts, --- pace-as-look --- its start look;
+    // --- paced-start-looks --- round two A9: on the arcs)
+    expect(polyrhythmSettingsOf(startSettings("polyrhythm"))).toEqual({ ...DEFAULT_POLYRHYTHM_SETTINGS, cycleSeconds: 24, layout: "arcs" });
     expect(polyrhythmSettingFields(DEFAULT_POLYRHYTHM_SETTINGS)).toEqual({ prCount: 16, prLayout: "rings", prArcStyle: "chords", prTempos: "harmonic", prCustom: "3,4,5,7", prCycleSeconds: 30, prBaseBpm: 60, prBpmStep: 1, prPolygon: false, prAccentEvery: 0, prPitchBy: "index", prNumbers: false, prCycles: 1, prArms: 1, prAlignMeter: false, prTrail: 0.18, prLoopSound: false, prPalette: "rainbow" /* --- phase-spiral --- */ });
   });
 

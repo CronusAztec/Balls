@@ -178,9 +178,10 @@ describe("mode catalog (--- agent-cli ---)", () => {
       expect(settingsFromSearchParams(new URLSearchParams(m.startQuery)), m.id).toEqual(startSettings(m.id));
     }
     // Race's pace is a track of 6 screens: the start look names it, the field's default is the link base's 8 (a bare ?mode=race)
-    expect(list.find((m) => m.id === "race")?.startQuery).toBe("mode=race&rcl=6");
+    // (--- paced-start-looks --- round two A9: and its track alone, the live standings and the mini-map off)
+    expect(list.find((m) => m.id === "race")?.startQuery).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
     expect(modeDetail("race", en)?.fieldList.find((f) => f.key === "rcTrackLength")).toMatchObject({ default: 8, url: "rcl" });
-    expect(modeDetail("race", en)?.startQuery).toBe("mode=race&rcl=6");
+    expect(modeDetail("race", en)?.startQuery).toBe("mode=race&rcl=6&rcst=0&rcmm=0");
     // a mode without a start look prints its bare link
     expect(list.find((m) => m.id === "drop")?.startQuery).toBe("mode=drop");
   });

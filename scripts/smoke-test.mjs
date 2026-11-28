@@ -2228,18 +2228,20 @@ check("find simulation completes", found, `(${resultText})`);
 // --- pace-as-look --- (round two A4a, the attack's break 3) Reset All on a bare `?mode=paddle` goes back to the page's start
 // look (a goal of 20 catches: lib/clipPacing.ts PADDLE_PACE), and Find's target follows the run: the bare link plays the link
 // base (no goal, a spin of 0.6), which no look's run matches, so it keeps the page's 30 s, and the start look searches for its own
-// 28 s (--- review fix --- round two A-g3: the bare field is checked as 30, as measured, not only as not 28)
+// 28 s (--- review fix --- round two A-g3: the bare field is checked as 30, as measured, not only as not 28). (--- paced-start-looks
+// --- round two A9: the start look is the goal of 20 with a skill of 0.85 on top, and its own target is 25 s: lib/clipPacing.ts
+// START_FIND_SEC)
 {
   await page.goto(`${BASE}/en/simulator/?mode=paddle`, { waitUntil: "networkidle" });
   const field = page.locator("#find-duration");
-  const read = async () => ({ field: await field.inputValue().catch(() => null), label: ((await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).innerText().catch(() => "")) ?? "").trim(), pdg: new URL(page.url()).searchParams.get("pdg") });
+  const read = async () => ({ field: await field.inputValue().catch(() => null), label: ((await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).innerText().catch(() => "")) ?? "").trim(), pdg: new URL(page.url()).searchParams.get("pdg"), pdsk: new URL(page.url()).searchParams.get("pdsk") });
   const bare = await read();
   await page.getByTestId("studio-reset-all").click();
-  await page.waitForFunction(() => document.querySelector("#find-duration")?.value === "28", null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector("#find-duration")?.value === "25", null, { timeout: 15000 }).catch(() => {});
   const reset = await read();
   check(
-    "find simulation: Reset All on a bare Paddle Keep-Up link (the link base's 30 s) goes back to the start look (a goal of 20) and the finder's field reads its 28 s",
-    bare.pdg === null && bare.field !== "28" && bare.field === "30" && /Find 30s Simulation/.test(bare.label) && reset.pdg === "20" && reset.field === "28" && /Find 28s Simulation/.test(reset.label),
+    "find simulation: Reset All on a bare Paddle Keep-Up link (the link base's 30 s) goes back to the start look (a goal of 20, a skill of 0.85) and the finder's field reads its 25 s",
+    bare.pdg === null && bare.pdsk === null && bare.field !== "25" && bare.field === "30" && /Find 30s Simulation/.test(bare.label) && reset.pdg === "20" && reset.pdsk === "0.85" && reset.field === "25" && /Find 25s Simulation/.test(reset.label),
     `(bare ${JSON.stringify(bare)}, after Reset All ${JSON.stringify(reset)})`,
   );
 }
@@ -6021,7 +6023,8 @@ await page.getByRole("button", { name: "8x", exact: true }).click();
 // The finder times races: every seed builds another track, so a run of the target's length is found among the seeds (--- finder-target ---
 // review fix B6: the page's track of 6 screens ends its races at 18–30 s, so the target is the mode's own 22 s – lib/clipPacing.ts).
 // (--- pace-as-look --- round two A4a: the page's start look, lib/studioLooks.ts startQuery; a bare link plays the link base)
-await page.goto(`${BASE}/en/simulator/?mode=race&rcl=6`, { waitUntil: "networkidle" });
+// (--- paced-start-looks --- round two A9: its standings and mini-map off, draw only: the same races and target)
+await page.goto(`${BASE}/en/simulator/?mode=race&rcl=6&rcst=0&rcmm=0`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
 {
   const found = await page.getByText(/Ready to start simulation for (21\.[5-9]|22\.[0-5])/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
@@ -6467,8 +6470,9 @@ const jrToggle = (testId, label) => page.getByTestId(testId).getByRole("switch",
 }
 {
   // A default game at 8×: a note per catch, GAME OVER after the allowed misses, the end screen. (--- pace-as-look --- round two A4a:
-  // the page's start look, its goal of 20 written out; a bare link plays the link base, with no goal)
-  await page.goto(`${BASE}/en/simulator/?mode=paddle&pdg=20`, { waitUntil: "networkidle" });
+  // the page's start look, its goal of 20 written out; a bare link plays the link base, with no goal; --- paced-start-looks --- round
+  // two A9: and its skill of 0.85)
+  await page.goto(`${BASE}/en/simulator/?mode=paddle&pdsk=0.85&pdg=20`, { waitUntil: "networkidle" });
   await jrInstrumentTones();
   await page.getByRole("button", { name: /Start Simulator/ }).click();
   await page.waitForTimeout(1500);
@@ -6505,8 +6509,9 @@ const jrToggle = (testId, label) => page.getByTestId(testId).getByRole("switch",
   // The finder finds a game and the game keeps the promise (--- finder-target --- review fix B6: the page's goal of 20 ends every run
   // by 29 s, on a win or a GAME OVER, so the finder's target is the mode's own 28 s – lib/clipPacing.ts).
   // (--- pace-as-look --- round two A4a: the page's start look, lib/studioLooks.ts startQuery; a bare link plays the link base)
-  await page.goto(`${BASE}/en/simulator/?mode=paddle&pdg=20`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Find 28s Simulation/ }).click();
+  // (--- paced-start-looks --- round two A9: the start look's skill of 0.85 wins most runs at 24.5–29 s, so its own target is 25 s)
+  await page.goto(`${BASE}/en/simulator/?mode=paddle&pdsk=0.85&pdg=20`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Find 25s Simulation/ }).click();
   const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
   const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
@@ -6517,7 +6522,7 @@ const jrToggle = (testId, label) => page.getByTestId(testId).getByRole("switch",
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.pdFinished === "1", null, { timeout: 30000 }).catch(() => {});
     data = await canvasData();
   }
-  check("the finder finds a 28s paddle game and the game keeps the promise", ready && Math.abs(promised - 28) <= 0.5 && Math.abs(Number(data.pdEndSec) - promised) < 0.1, `(ready=${ready}, "${readyText}", game over + hold at ${data.pdEndSec}s)`);
+  check("the finder finds a 25s paddle game and the game keeps the promise", ready && Math.abs(promised - 25) <= 0.5 && Math.abs(Number(data.pdEndSec) - promised) < 0.1, `(ready=${ready}, "${readyText}", game over + hold at ${data.pdEndSec}s)`);
 }
 {
   // 1080×1920 recordings (the default resolution) of both modes.
@@ -8462,8 +8467,9 @@ await smokeBlock("gerald-bullseye", async () => {
   // The finder: the seed moves the run length (the last flight, the bullseyes' slow motion) – a found seed keeps its promise (---
   // finder-target --- review fix B6: the page's ten shots end at 23.6–28 s, so the target is the mode's own 25 s – lib/clipPacing.ts).
   // (--- pace-as-look --- round two A4a: the page's start look, its ten shots written out; a bare link plays the link base)
-  await page.goto(`${BASE}/en/simulator/?mode=bullseye&bys=10&byp=-1`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Find 25s Simulation/ }).click();
+  // (--- paced-start-looks --- round two A9: and its shot every 1.4 s: the runs end at 16.8–19.4 s, so its own target is 17.5 s)
+  await page.goto(`${BASE}/en/simulator/?mode=bullseye&bys=10&byi=1.4&byp=-1`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Find 17\.5s Simulation/ }).click();
   const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
   const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
   const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
@@ -8475,8 +8481,8 @@ await smokeBlock("gerald-bullseye", async () => {
     data = await canvasData();
   }
   check(
-    "the finder finds a bullseye seed for 25s and the run keeps the promise",
-    ready && Math.abs(promised - 25) <= 0.5 && data.bullseyeFinished === "1" && Math.abs(Number(data.bullseyeFinishedMs) / 1000 - promised) < 0.1 && data.bullseyeLanded === "10" /* (--- finales-in-clip --- the page's ten shots) */,
+    "the finder finds a bullseye seed for 17.5s and the run keeps the promise",
+    ready && Math.abs(promised - 17.5) <= 0.5 && data.bullseyeFinished === "1" && Math.abs(Number(data.bullseyeFinishedMs) / 1000 - promised) < 0.1 && data.bullseyeLanded === "10" /* (--- finales-in-clip --- the page's ten shots) */,
     `(ready=${ready}, "${readyText}", finished at ${data.bullseyeFinishedMs} ms, landed ${data.bullseyeLanded})`,
   );
 }

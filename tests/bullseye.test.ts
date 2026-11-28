@@ -134,8 +134,9 @@ describe("settings, URL and presets", () => {
       const params = settingsToSearchParams(d);
       for (const key of ["bys", "byi", "byc", "byr", "bym", "byp"]) expect(params.has(key)).toBe(false);
     }
-    // --- finales-in-clip --- (the page's pace: lib/clipPacing.ts, --- pace-as-look --- its start look; review fix: the last shot, −1)
-    expect(resolveBullseyeFields(startSettings("bullseye"))).toEqual({ ...defaultBullseyeFields(), byShots: 10, byPerfect: -1 });
+    // --- finales-in-clip --- (the page's pace: lib/clipPacing.ts, --- pace-as-look --- its start look; review fix: the last shot, −1;
+    // --- paced-start-looks --- round two A9: a shot every 1.4 s on the pace)
+    expect(resolveBullseyeFields(startSettings("bullseye"))).toEqual({ ...defaultBullseyeFields(), byShots: 10, byInterval: 1.4, byPerfect: -1 });
   });
 
   it("resolve clamps onto the sliders and drops bad values", () => {
