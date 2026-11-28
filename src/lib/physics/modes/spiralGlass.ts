@@ -1,5 +1,6 @@
 import { SCALE_INTERVALS, midiToFrequency } from "@/lib/audio/scales";
 import type { Ball, GameMode, ModeContext } from "../types";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
 
 /**
@@ -841,6 +842,8 @@ export class SpiralGlassMode implements GameMode {
       v.clearedMs = this.clockMs;
       const chord = clearChord(L.turns);
       ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true });
+      // --- end-sting --- (round two, B4) GLASS CLEARED rings on through its hold: the held completion chord under the chord's root
+      ringEndSting(ctx, chord[0]);
       ctx.spawnConfetti(L.cx, L.cy);
       ctx.spawnConfetti(L.cx, L.cy - 0.5 * L.outerRadius);
       ctx.spawnConfetti(L.cx, L.cy + 0.5 * L.outerRadius);

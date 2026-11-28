@@ -1,4 +1,5 @@
-import { GROUND_NOTE, GROUND_RESTITUTION, holdAtDoor, landedOnGround, reachDoor, stepHomeCelebration, walkToDoor, type GlassHome, type GlassView } from "../modes/glass";
+import { GROUND_NOTE, GROUND_RESTITUTION, HOME_CHORD, holdAtDoor, landedOnGround, reachDoor, stepHomeCelebration, walkToDoor, type GlassHome, type GlassView } from "../modes/glass";
+import { endStingEvent } from "../endSting"; // --- end-sting ---
 import { segmentBetween, type SegmentObstacle } from "../obstacles";
 import type { Ball, ObstacleHitResult } from "../types";
 import { stageGlassLevel, stageGlassView, syncField } from "./glassBits";
@@ -100,7 +101,12 @@ export class HomeStage extends BaseStage {
     }
     if (!this.landed && landedOnGround(home, ball)) this.landed = true;
     if (!this.landed) return;
-    if (walkToDoor(home, ball, this.bounds.viewH, dtSec)) reachDoor(this.view, home, ball, env.timeMs, env.sound);
+    if (walkToDoor(home, ball, this.bounds.viewH, dtSec)) {
+      reachDoor(this.view, home, ball, env.timeMs, env.sound);
+      // --- end-sting --- (round two, B4) HOME rings on through the celebration: the held completion chord on the HOME chord's
+      // root (C3), as the clip ended on 2 s of silence under the doorway's light
+      env.sound(endStingEvent(HOME_CHORD[0]), true);
+    }
   }
 
   update(env: StageEnv) {

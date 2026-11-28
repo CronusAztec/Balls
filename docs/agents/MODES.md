@@ -175,6 +175,15 @@ A mode that plays a fixed tune through the loop voices marks its pitched events 
 `src/lib/physics/types.ts`), or a page whose Sound section plays in a scale, as every clip the bot plans does, snaps the tune
 into another one.
 
+A mode whose run ends on a held picture (a banner, a podium, a final form's pulse) rings an end sting on its verdict's step,
+so the clip does not end in silence: `ringEndSting()` of `src/lib/physics/endSting.ts`, the held completion chord on a note
+of the mode's own state, minor for a loss, lower over a quiet run. It is a `SoundEvent` of type "hit" with ringVoice "extra",
+so the crew's moments, the planner's last note and a visitor's own sound leave it out. It is never a "gap": bounce math's
+on-break rule and the camera count gaps, so a gap would play other physics on a link with that rule. It takes no
+`ctx.random()` draw, writes no state and rings after the run's first contact, because the planner's `firstImpactSec` counts
+any event. So no fingerprint, plan or digest moves. A mode with a protected pin that counts or hashes its sounds checks first
+that its verdict lands outside the pin's window. `tests/endSting.test.ts` holds every verdict that rings it.
+
 ## Checking the mode as you go
 
 - `npm run -s agent -- modes --json '{"mode":"<id>"}'` lists the fields with their defaults, ranges, link keys and whether

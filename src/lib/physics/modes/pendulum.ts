@@ -1,6 +1,7 @@
 import { midiToFrequency } from "@/lib/audio/scales";
 import type { Ball, GameMode, ModeContext, SoundEvent } from "../types";
 import { TWO_PI } from "../types";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
 
 /**
@@ -803,7 +804,16 @@ export class PendulumMode implements GameMode {
       v.finished = true;
       v.cyclesDone = s.cycles;
       if (v.field) ctx.spawnConfetti(v.field.cx, v.field.cy);
+      // --- end-sting --- (round two, B4) IN LINE! rings on under its banner: the held completion chord on the row's lowest note
+      ringEndSting(ctx, this.lowestPitch());
     }
+  }
+
+  /** --- end-sting --- The lowest note of the row (its key's tonic; the base note while the row is empty). */
+  private lowestPitch(): number {
+    let low = Infinity;
+    for (const bob of this.bobs) if (bob.pitch < low) low = bob.pitch;
+    return low < Infinity ? low : midiToFrequency(PENDULUM_BASE_MIDI);
   }
 
   /**

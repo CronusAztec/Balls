@@ -1,6 +1,7 @@
 import type { Ball, GameMode, Gap, ModeContext, WallHitResult } from "../types";
 import { arenaRadius, TWO_PI } from "../types";
 import { linesKey, linesKeyFrequency } from "./lines"; // --- portal-charges --- (the ring's keyboard)
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 
 export interface Portal {
   id: number;
@@ -192,6 +193,9 @@ export class PortalMode implements GameMode {
       ctx.getBrokenWalls().add(0);
       ctx.spawnConfetti(ball.x, ball.y);
       ctx.addPendingSoundEvent({ type: "gap", wallIndex: 0 });
+      // --- end-sting --- (round two, B4) ESCAPED! rings on under its banner: the held completion chord on the ring keyboard's
+      // tonic (C3), as the clip ended on 1.6 s of silence after the escape's one break
+      ringEndSting(ctx, linesKeyFrequency(0));
     }
   }
   onConfigChange(ctx: ModeContext, sizeChanged: boolean) {

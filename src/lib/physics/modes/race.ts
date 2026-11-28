@@ -14,6 +14,7 @@ import {
   type RaceTrack,
 } from "../raceTrack";
 import { LeaderClock, rankRacers } from "../raceStandings";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 import type { Ball, GameMode, ModeContext, SoundEvent } from "../types";
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
 
@@ -253,6 +254,12 @@ export const RACE_MS_PER_SCREEN = 8000;
 /** The podium screen, then (with the cup) the cup table, before the run is finished. */
 export const PODIUM_MS = 3500;
 export const CUP_MS = 4000;
+/**
+ * --- end-sting --- (round two, B4) The note the podium's end sting is rooted on: the winner's fanfare's C5, which the sting folds
+ * into its register (C3). It rings as the podium phase starts – everybody home – and again as the cup table comes up, so the
+ * screens the run ends on are heard to its end: they were 3.5–4 s of silence over a still picture.
+ */
+export const RACE_STING_HZ = 523.25;
 /** Pass callouts (and their chime) come at most this often; a lead change always does. A callout shows this long. */
 export const CALLOUT_GAP_MS = 700;
 export const CALLOUT_MS = 1500;
@@ -1095,6 +1102,7 @@ export class RaceMode implements GameMode {
         v.leader = v.order[0];
         v.phase = "podium";
         v.completeAtMs = t;
+        ringEndSting(ctx, RACE_STING_HZ); // --- end-sting --- (round two, B4)
       }
     } else if (v.phase === "podium" || v.phase === "cup") {
       // Confetti over the podium, then the cup table (with the cup on), then the end of the run.
@@ -1108,6 +1116,7 @@ export class RaceMode implements GameMode {
         if (this.settings.cup) {
           v.phase = "cup";
           v.cupAtMs = t;
+          ringEndSting(ctx, RACE_STING_HZ); // --- end-sting --- (round two, B4) the cup table rings in too
         } else {
           v.phase = "done";
           v.finished = true;

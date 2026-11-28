@@ -2,6 +2,7 @@ import { SCALE_INTERVALS, midiToFrequency } from "@/lib/audio/scales";
 import { mergeBalls } from "../interactions";
 import { rebound, segmentBetween, type Obstacle } from "../obstacles";
 import type { Ball, GameMode, ModeContext, ObstacleHitResult } from "../types";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
 
 /**
@@ -1098,6 +1099,9 @@ export class MergeRingMode implements GameMode {
       v.finalId = a.id;
       const chord = finalChord(this.settings.tiers);
       ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true });
+      // --- end-sting --- (round two, B4) FINAL FORM rings on through its hold: the held completion chord under the chord's root
+      // (the overflow has its own minor one, merge-ring-staged)
+      ringEndSting(ctx, chord[0]);
       ctx.spawnConfetti(x, y);
       ctx.noteImpact?.();
     } else ctx.addPendingSoundEvent({ type: "hit", wallIndex: tier, frequency: mergePitch(tier) });

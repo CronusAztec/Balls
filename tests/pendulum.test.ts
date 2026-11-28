@@ -48,6 +48,7 @@ import {
 } from "@/components/simulator/pendulumRenderer";
 import { MODE_IDS, type PhysicsConfig, type SoundEvent } from "@/lib/physics/types";
 import { midiToFrequency } from "@/lib/audio/scales";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import { RANGES, defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (round two A3a: the page's pace is its start look)
 import { createEngineForSettings, findSimulation, fixedRunDurationSec, runNeverFinishes, simulateSeed, type FinderRequest, type ModeSettings } from "@/lib/simulation/finder";
@@ -467,9 +468,12 @@ describe("PendulumMode in the engine", () => {
     const first = events[0];
     expect(first.chord).toHaveLength(5);
     expect(first.accent).toBe(true);
-    const last = events[events.length - 1];
+    // (--- end-sting --- round two, B4: IN LINE!'s held chord, a sound of its own, comes after the row's last contact)
+    const contacts = events.filter((e) => e.ringVoice !== "extra");
+    const last = contacts[contacts.length - 1];
     expect(last.chord).toHaveLength(5);
     expect(view.finished).toBe(true);
+    expect(events[events.length - 1]).toEqual(endStingEvent(Math.min(...view.bobs.map((b) => b.pitch))));
     // In between the slow ball is the highest bouncer.
     const heights = engine.getBalls().map((b) => rig.floorY - rig.bobRadius - b.y);
     expect(Math.max(...heights)).toBeLessThan(1e-6);

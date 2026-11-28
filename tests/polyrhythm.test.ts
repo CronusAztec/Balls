@@ -8,6 +8,8 @@ import {
   MAX_STEP_PITCHES,
   POLYRHYTHM_RANGES,
   POLY_LAYOUTS,
+  POLY_RATIO_BASE_MIDI,
+  POLY_STING_LEVEL,
   alignmentsInStep,
   buildPolyGeometry,
   buildTempoSeries,
@@ -39,6 +41,7 @@ import { DEFAULT_PHASE_SPIRAL_SETTINGS } from "@/lib/physics/phaseSpiral"; // --
 import { MODE_CARD_ORDER, MODE_CATEGORIES, modesInCategory } from "@/lib/modes";
 import { MODE_IDS, type PhysicsConfig, type SoundEvent } from "@/lib/physics/types";
 import { midiToFrequency } from "@/lib/audio/scales";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import { RANGES, defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (round two A3a: the page's pace is its start look)
 import { createEngineForSettings, findSimulation, fixedRunDurationSec, runNeverFinishes, simulateSeed, type FinderRequest, type ModeSettings } from "@/lib/simulation/finder";
@@ -383,7 +386,10 @@ describe("the mode in the engine", () => {
 
   it("plays one note or chord per step, a downbeat and a final alignment chord, and counts every tick", () => {
     const engine = polyEngine({ tempos: "custom", custom: "3,4,5", cycleSeconds: 2, cycles: 2 });
-    const events = run(engine, 400);
+    // (--- end-sting --- round two, B4: IN PHASE!'s held chord, a sound of its own, comes last; the voices' events are the rest)
+    const all = run(engine, 400);
+    const events = all.filter((e) => e.ringVoice !== "extra");
+    expect(all.slice(events.length)).toEqual([endStingEvent(midiToFrequency(POLY_RATIO_BASE_MIDI), { level: POLY_STING_LEVEL })]);
     const view = engine.getPolyrhythmView();
     expect(engine.isSimulationFinished()).toBe(true);
     // Two cycles of 3 + 4 + 5 ticks, plus the final alignment.
