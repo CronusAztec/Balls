@@ -3,7 +3,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
-import { DEFAULT_FIND_SEC, clipPacingDefaults, clipPacingFindSec } from "@/lib/clipPacing";
+import { DEFAULT_FIND_SEC, clipPacingDefaults, clipPacingFindSec, clipStartSettings } from "@/lib/clipPacing"; // (--- find-target-follows --- round two A8a: clipStartSettings)
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { MODE_IDS, type ModeId, type SoundEvent } from "@/lib/physics/types";
 import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
@@ -59,10 +59,18 @@ const atPageOrBase = (mode: ModeId) => (Object.keys(clipPacingDefaults(mode)).le
 // --- finder-target ---
 describe("--- finder-target --- Find Simulation's target on a paced mode's page pace", () => {
   it("is the mode's own run length at its page pace, and the page's 30 everywhere else", () => {
-    const own: Partial<Record<ModeId, number>> = { target: 20, colorMatch: 22, pendulum: 24, polyrhythm: 24, mergeRing: 23, spiralGlass: 24, shatter: 15, runner: 22, vortex: 22.5, bullseye: 25, race: 22, journey: 21, maze: 15, paddle: 28 };
+    const paced: Partial<Record<ModeId, number>> = { target: 20, colorMatch: 22, pendulum: 24, polyrhythm: 24, mergeRing: 23, spiralGlass: 24, shatter: 15, runner: 22, vortex: 22.5, bullseye: 25, race: 22, journey: 21, maze: 15, paddle: 28 };
+    // --- find-target-follows --- (round two A8a) and the two link bases whose runs have a target of their own: Ball Drop's and Land
+    // Claim's wall, modes without a pace or a start look, which their pages start on (lib/clipPacing.ts LOOK_FIND_SEC)
+    const linkBase: Partial<Record<ModeId, number>> = { drop: 14.5, landClaim: 10 };
+    const own: Partial<Record<ModeId, number>> = { ...paced, ...linkBase };
     for (const mode of MODE_IDS) expect([mode, clipPacingFindSec(atPageOrBase(mode))]).toEqual([mode, own[mode] ?? DEFAULT_FIND_SEC]);
-    // every mode with a target is paced, and Territory (a 30 s countdown) keeps the page's 30
-    for (const mode of Object.keys(own) as ModeId[]) expect(Object.keys(clipPacingDefaults(mode)).length, mode).toBeGreaterThan(0);
+    // every mode with a pace's target is paced, every link base with a target is neither paced nor started in a look of its own
+    // (its target is that run's), and Territory (a 30 s countdown) keeps the page's 30
+    for (const mode of Object.keys(paced) as ModeId[]) expect(Object.keys(clipPacingDefaults(mode)).length, mode).toBeGreaterThan(0);
+    for (const mode of Object.keys(linkBase) as ModeId[]) expect([mode, clipPacingDefaults(mode), clipStartSettings(mode)]).toEqual([mode, {}, {}]);
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=landClaim&lcl=pyramid")))).toBe(30);
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=drop&dbc=16")))).toBe(30);
     expect(clipPacingFindSec(startSettings("territory"))).toBe(30);
     // a link that sets its own course keeps the page's 30; the ring modes' glow is a look, not a pace (A-g2 review: Beat Runner's
     // 24 obstacles at 0.6 are the link base now, 1.17.0's course, the run of its Challenge look, which has a target of its own)

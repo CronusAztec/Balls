@@ -216,6 +216,11 @@ export function isLookOnlyField(key: string): boolean {
  * 6.8–32 s; 30 s: 8 – no length stands out below the time limit, so the game's typical one). Spinning Hoops, Drawing Machines and
  * the Wave Tank loop (the finder reads them as endless) and Beat Machines (its search fits whole loops to any target) keep the
  * page's 30.
+ *
+ * --- weak-start-looks --- (round two A8a) The start looks added since, measured the same way: Multipliers' three balls into ten
+ * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
+ * seeds), Power Layers' 400 layers 10.8 (its length on every seed, planned at its start; 30 s: "always 10.8 s"), and Grow's fill
+ * from 20 % at 3 % 20 (96 of 200; median 19.6 s, 17.8–20.8 s; 30 s: 0; its earlier 19.5: 90).
  */
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
@@ -225,13 +230,16 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   classic: 18,
   accumulation: 14.5,
   multiply: 19,
-  grow: 19.5,
+  grow: 20, // (--- weak-start-looks --- round two A8a: 19.5 from 15 % at 4 %)
   illusion: 16,
   collide: 19.5,
   box: 19.5,
   glass: 24,
   conveyor: 24,
   ctf: 20,
+  // --- weak-start-looks --- (round two A8a)
+  multipliers: 17.5,
+  powerLayers: 10.8,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -240,7 +248,8 @@ interface LookFindTarget {
   /**
    * The look of the studio's Looks row it was measured on (src/content/looks.ts): the card, a gallery preset, the daily look;
    * (--- gallery-in-clip --- round two A6) or "link" for a run only a link plays now: a bare `?mode=` (the link base) or a gallery
-   * preset's 1.17.0 link, whose look plays another run since.
+   * preset's 1.17.0 link, whose look plays another run since; (--- find-target-follows --- round two A8a) or the link base of a mode
+   * without a start look, which its page starts on too (Ball Drop's, Land Claim's wall).
    */
   look: string;
   run: Partial<SimulatorSettings>;
@@ -311,6 +320,13 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     { look: "pastel-conveyor", run: { cvInterval: 1, cvMaxBalls: 12 }, sec: 21 }, // (93; 0)
     { look: "bowl-overflow", run: { cvInterval: 0.5, cvMaxBalls: 40, cvArena: "bowl" }, sec: 25.5 }, // (109; 0)
   ],
+  // --- find-target-follows --- (round two A8a, from lib/bot/makeClip.ts, where only Make me a clip searched with them: the Find
+  // panel searched these runs for the page's 30 and found none) the link bases of two modes without a start look, which their
+  // pages start on: every field of the course at its link-base value (tests/clipPacing.test.ts checks them against
+  // defaultSettings), so another Drop course, Land Claim's other rules and its pyramid (17.5 s: 48 of 60; 30 s: 0) keep the page's
+  // 30. Seeds 1–60 in both worlds:
+  drop: [{ look: "link", run: { dropBallCount: 12, dropSizeVariation: 0.5, dropGravityVariation: 0.5, dropRows: 7, dropSpawnInterval: 0.4, dropLoop: false }, sec: 14.5 }], // (37 of 120; 30 s: 0) every run over at 12.5–17.6 s, median 14.5 s
+  landClaim: [{ look: "link", run: { lcLayout: "wall", lcCols: 24, lcRows: 12, lcArena: "square", lcTeams: 4, lcBalls: 3, lcRule: "knock", lcEvery: 8, lcDuration: 60 }, sec: 10 }], // (64 of 120; 0) every battle decided at 9.0–12.4 s, median 10.3 s
 });
 // --- end find-target-follows ---
 
@@ -373,14 +389,18 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *  - accumulation: a 3 s timer, gap 0.35 and ball speed 450 – 76 of 100 runs out by 27 s (the link base: 72), median 17.7 s
  *    (14.3 s), and 8 of 100 out within the first 5 s (14): the first ball's luck with the gap, which only a physics change
  *    removes.
- *  - grow (--- grow-fill-clip ---): the fill-and-finish Grow that was built and switched off – the multiply law from 15 % of the
- *    ring at 4 % a bounce (--- review fix (B5) ---: 8 % from 5 % barely moved for a third of the clip), the run ending at the fill
- *    with the completion chord, the colour by size, the contact markers and a pluck a bounce pitched by size. Seeds 1–12, both
- *    worlds (the ring follows the shorter side): full at 17.6–20.2 s on every seed, median 19.4 s (the link base: not full at
- *    240 s, and from about 85 s a nearly full ball buzzing at about 1,300 sounds a second); 2.5 sounds a second, at most 9 in a
- *    second (the last bounces), never more than 0.92 s without one. The link base stays: the
- *    bot's fill-grow plans and the crew's role-eval corpus run it (their plans read the mode's defaults, and a recorded eval
- *    answers that corpus byte for byte), and so does the gallery's Matrix Growth card.
+ *  - grow (--- grow-fill-clip ---): the fill-and-finish Grow that was built and switched off – the multiply law from 20 % of the
+ *    ring at 3 % a bounce (--- review fix (B5) ---: 8 % from 5 % barely moved for a third of the clip; --- weak-start-looks ---
+ *    round two A8a: from 15 % at 4 % the ball read 16–26 % for the first 8 s and the first chime, 25 %, came at 6.4–7.8 s), the
+ *    run ending at the fill with the completion chord, the colour by size, the contact markers and a pluck a bounce pitched by
+ *    size. Seeds 1–100, both worlds (the ring follows the shorter side, so they play the same): full at 17.8–20.8 s on every
+ *    seed, median 19.6 s (the link base: not full at 240 s, and from about 85 s a nearly full ball buzzing at about 1,300 sounds
+ *    a second); 21 % of the ring at 0.5 s and 31 % at 8 s, the chimes at 3.8–4.5 s (25 %), 13.5–15.7 s and 17.0–19.8 s; about
+ *    3 sounds a second, at most 10 in a second on 93 of 100 seeds, 11–12 on the others (the last bounces; from 15 % at 4 %: 95 of
+ *    100, 11), never more than 0.82 s without one. (A8a measured the plan's 25 % at 5 %: full at 8.6–9.9 s; and a start of 24 %
+ *    or more passes the first chime unheard. 22–24 % at 2.5–3 % filled at 15–20.5 s but crowded 11–13 sounds into a second on 1
+ *    to 5 of 12 seeds.) The link base stays: the bot's fill-grow plans and the crew's role-eval corpus run it (their plans read the
+ *    mode's defaults, and a recorded eval answers that corpus byte for byte), and so does the gallery's Matrix Growth card.
  *  - multiply (--- multiply-race ---): the race to the limit through the page's own gap of 0.3 (--- review fix (B5) --- its
  *    pacer keeps one ball aimed at the gap and its balls pass through each other; the gap of 0.6 it had before the pacer ends at
  *    10–13 s, and without the pacer the count sat still for 4–8 s) – the start ball out at 0.4 s on every seed, the swarm at its
@@ -388,6 +408,13 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    more than 1.6 s in the first 10 s, about 5 sounds a second, never more than 0.42 s without one (the link base: the first
  *    escape at a median 18.3 s, 6 balls at 30 s, never an end). The link base stays for the same reason as Grow's: the bot's
  *    count-multiply plans in the crew's corpus run it.
+ *  - multipliers (--- weak-start-looks --- round two A8a): the card's run, three balls into ten rows of gates – seeds 1–12, both
+ *    worlds: 63–1,253 home on every seed, the first ball home at 2.3–9.0 s, the run over at 12.9–25.9 s; seeds 1–100: over by
+ *    27 s on 190 of 200, median 18.0 s (the link base, one ball into eight rows: 1–1,077 home, 6 or fewer on 4 of 12 seeds, one
+ *    ball home at 6.7 s on seed 3). The link base, the bot's plans and the fingerprint keep one ball.
+ *  - powerLayers (--- weak-start-looks --- round two A8a): the card's run, a stack of 400 layers – nine hits in 10.8 s on every
+ *    seed, the rule pills and the sound badge on (the link base's 120 layers: seven hits in 8.8 s). The length is planned at the
+ *    start, so no seed plays longer.
  *  - box (--- box-finale --- Lane E, E4): the square box that fills the export's square (the tall 0.56 box covered 56 % of its
  *    width, a shape 6 %; square, every shape is 1.8× as big, and ball size 11 makes it 2.5×), the speeds at 4:5:6 (the last
  *    shape alone for about 5 s, at 3:4:5 for 7) and ball speed 575, with the corner finale – seeds 1–12, both worlds (the box
@@ -399,13 +426,15 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    celebration over by 27 s on 24 of 24 (seeds 1–12, both worlds), median 23.6 s (19.8–25.5 s), never more than 0.7 s without a
  *    sound (the link base: 4 of 24, a median 29.6 s, 26.3–32.7 s, HOME cut off on 7). The link base stays: the crew's
  *    role-eval corpus plays Glass Smash at it.
- *  - waveTank (--- wave-chapters ---): the clip opens on the double slit's stripes and climbs to the grating's beams – 2 gaps
- *    for 13 s, 1 gap for 8 s, 7 gaps for 9 s, the first section wrapping 5 s across the loop point, the gaps 2.5 wavelengths
- *    apart (all seven still inside the tank). The loop stays 30 s, so a 30 s clip is one whole loop: the 2-gap fan from the
- *    first frame (5 s of it already behind the wall; its stripes reach the front edge's pillars within a second), the single
- *    gap's even spread from 8 s, the grating's beams and the bells' chords from 16 s to 25 s, and the stripes forming again
- *    into the seam. (The link base: 1 gap for the first 5 s, the beams at 15–25 s, then 1 gap again; its links and the Seven
- *    Gaps card keep it.) The water has no randomness, so every seed plays this run.
+ *  - waveTank (--- wave-chapters ---): the clip opens on the double slit and climbs to the grating's beams, and (--- weak-start-looks
+ *    --- round two A8a) ends on them – 2 gaps for 12 s, 1 gap for 5 s, 7 gaps for 13 s, no wrap across the loop point, the gaps
+ *    2.5 wavelengths apart (all seven still inside the tank). The loop stays 30 s, so a 30 s clip is one whole loop: the 2-gap
+ *    fan from the first frame (its stripes reach the front edge's pillars at 4.5–5 s, past the beams the loop closes on), the
+ *    single gap's even spread from 12 s, and the grating's beams and the bells' chords from 17 s to the clip's last frame. (Before
+ *    A8a: 2 gaps for 13 s, 1 for 8 and 7 for 9, the first section wrapping 5 s across the loop point – the stripes on the screen
+ *    from the first frame, but the clip's last 5 s back on 2 gaps after its climax. The link base: 1 gap for the first 5 s, the
+ *    beams at 15–25 s, then 1 gap again; its links and the Seven Gaps card keep it.) The water has no randomness, so every seed
+ *    plays this run.
  *  - beatMachine (--- beat-machine-tunes ---): the marble xylophone plays Ode to Joy (its first period, 32 beats at 100 BPM, on
  *    five bars tuned to its notes) with the note counter on, and every loop ends on the tune's chord over its bass with its
  *    name on the end banner: a loop of 34 beats, 20.4 s, so a 30 s clip is one whole loop that ends 2.4 s after the chord –
@@ -464,6 +493,12 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return GROW_START; // --- grow-fill-clip ---
     case "multiply":
       return MULTIPLY_START; // --- multiply-race ---
+    // --- weak-start-looks --- (round two A8a)
+    case "multipliers":
+      return MULTIPLIERS_START;
+    case "powerLayers":
+      return POWER_LAYERS_START;
+    // --- end weak-start-looks ---
     case "box":
       return BOX_START; // --- box-finale ---
     case "glass":
@@ -505,11 +540,18 @@ const ACCUMULATION_START: Partial<SimulatorSettings> = Object.freeze({ accumulat
 /**
  * --- grow-fill-clip --- Grow's start look: the multiply law, the run ending at the fill, colour and pitch by size, the markers.
  * (--- review fix (B5) --- the ball starts at 15 % of the ring and grows 4 % a bounce, so the first seconds already move: 8 % from
- * the law's 5 % start read 5–11 % for the first 6 s and did all its visible growing in the last 3.)
+ * the law's 5 % start read 5–11 % for the first 6 s and did all its visible growing in the last 3. --- weak-start-looks --- round
+ * two A8a: from 20 % at 3 %, a bigger ball from the first frame and the first chime by 4.5 s instead of 7.8 s, full as before.)
  */
-const GROW_START: Partial<SimulatorSettings> = Object.freeze({ growLaw: "multiply", growStep: 4, growStart: 15, growOnFill: "finish", growHue: true, growMarkers: true, growPitch: true } as const);
+const GROW_START: Partial<SimulatorSettings> = Object.freeze({ growLaw: "multiply", growStep: 3, growStart: 20, growOnFill: "finish", growHue: true, growMarkers: true, growPitch: true } as const);
 /** --- multiply-race --- Multiply's start look: the race to the limit (through the page's gap of 0.3: --- review fix (B5) ---). */
 const MULTIPLY_START: Partial<SimulatorSettings> = Object.freeze({ multiplyRace: true } as const);
+// --- weak-start-looks --- (round two A8a)
+/** The multipliers board's start look: the card's run, three balls into ten rows of gates (63–1,253 home on seeds 1–12). */
+const MULTIPLIERS_START: Partial<SimulatorSettings> = Object.freeze({ mpStartBalls: 3, mpRows: 10 } as const);
+/** Power Layers' start look: the card's run, a stack of 400 layers – nine hits in 10.8 s on every seed (120 layers: seven in 8.8 s). */
+const POWER_LAYERS_START: Partial<SimulatorSettings> = Object.freeze({ plLayers: 400 } as const);
+// --- end weak-start-looks ---
 /** --- box-finale --- Bouncing Shapes' start look: the square box, bigger shapes, the speeds at 4:5:6 and ball speed 575 (the finale by 27 s). */
 const BOX_START: Partial<SimulatorSettings> = Object.freeze({ boxAspect: 1, boxSpeedRatio: "4:5:6", ballSpeed: 575, ballRadius: 11 } as const);
 /** --- glass-real --- Glass Smash's start look: the leading camera, and gravity 500 so the smash reaches HOME inside the clip. */
@@ -527,8 +569,8 @@ const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, b
  */
 const DRAWING_MACHINE_START: Partial<SimulatorSettings> = Object.freeze({ dmMachine: "orbits" as const, ...drawingMachineLook("orbits") });
 // --- end finales-in-clip ---
-/** --- wave-chapters --- The Wave Tank's start look: stripes first, the beams last (one whole 30 s loop a clip). */
-const WAVE_TANK_START: Partial<SimulatorSettings> = Object.freeze({ wtGaps: "2@13, 1@8, 7@9", wtWrap: 5, wtSpacing: 2.5 } as const);
+/** --- wave-chapters --- The Wave Tank's start look: stripes first, the beams last (one whole 30 s loop a clip, --- weak-start-looks --- ending on the beams: round two A8a). */
+const WAVE_TANK_START: Partial<SimulatorSettings> = Object.freeze({ wtGaps: "2@12, 1@5, 7@13", wtWrap: 0, wtSpacing: 2.5 } as const);
 /** --- beat-machine-tunes --- Beat Machines' start look: Ode to Joy on the marble xylophone, the note counter on, a shorter drop. */
 const BEAT_MACHINE_START: Partial<SimulatorSettings> = Object.freeze({ bmSource: "tune", bmTune: "ode", bmCounter: true, bmDrop: 20 } as const);
 /** --- illusion-stage --- The Circle Illusion's start look: the lines' staged build, revealed at 12 s, over at 16 s (D2 review: 4 cycles). */

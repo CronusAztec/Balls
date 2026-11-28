@@ -769,7 +769,7 @@ export default function Simulator() {
     // --- wave-tank --- "the double slit, in water" with its rule in grey, and the section's label ("2 gaps") in amber
     if (s.mode === "waveTank") {
       const words = waveTankHudKeys(s.wtSource);
-      return { title: s.loopHudTitle || t(words.title), subtitle: s.loopHudSubtitle || t(words.subtitle), counter: String(t.raw(words.counter)), light: isLightColor(s.backgroundColors[0]), locale: hudLocale };
+      return { title: s.loopHudTitle || t(words.title), subtitle: s.loopHudSubtitle || t(words.subtitle), counter: String(t.raw(words.counter)), light: isLightColor(s.backgroundColors[0]), locale: hudLocale, customTitle: !!s.loopHudTitle /* --- wave-chapters --- (round two A8a, lane B's review g4-6: a visitor's own title stays full through the chapters) */ };
     }
     // --- end wave-tank ---
     // --- brick-rebuild --- the variant's words (the smash's, the gold capsules' or the kaleidoscope's "only N of these balls are

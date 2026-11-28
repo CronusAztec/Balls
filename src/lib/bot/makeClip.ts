@@ -1,6 +1,6 @@
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
-import { DEFAULT_FIND_SEC, clipPacingFindSec } from "@/lib/clipPacing"; // --- make-clip-start ---
+import { clipPacingFindSec } from "@/lib/clipPacing"; // --- make-clip-start ---
 import { startSettings } from "@/lib/studioLooks"; // --- make-clip-start ---
 import { availableOutcomes, effectiveOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes"; // --- make-clip-start ---
 import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // --- make-clip-start ---
@@ -81,17 +81,6 @@ export function makeClipAsIs(mode: ModeId, platform: BotPlatform): boolean {
   return MAKE_CLIP_AS_IS.has(mode) && makeClipKind(mode, platform) === "start";
 }
 
-/**
- * A start clip's target (s) where the page's own (`clipPacingFindSec`) is the page's 30 and no run of the start look comes near
- * it: Ball Drop and Land Claim start on their link base, whose runs end far inside 30 s. Seeds 1–60 in the page's two worlds
- * (800 × 450 and 450 × 450), through the page's own request (lib/simulation/pageFinderRequest.ts), as the target at or above
- * the Find slider's 10 s with the most runs within ± 0.5 s (the first of a tie), as lib/clipPacing.ts picks its targets:
- *  - drop 14.5 (37 of 120; 30 s: 0): every run over at 12.5–17.6 s, median 14.5 s;
- *  - landClaim 10 (64 of 120; 30 s: 0): every battle decided at 9.0–12.4 s, median 10.3 s.
- * The page's Find panel keeps its own target: only the press searches here.
- */
-const MAKE_CLIP_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({ drop: 14.5, landClaim: 10 });
-
 /** A start clip's Find: its target and tolerance (s), and the search when it is not the run's length. */
 export interface MakeClipFind {
   targetSec: number;
@@ -112,7 +101,8 @@ export interface MakeClipFind {
 
 /**
  * The Find a start clip runs on `settings` (the mode's start look) on press number `turn` (0 first), or null: a fixed loop, played
- * as it is (`MAKE_CLIP_AS_IS`).
+ * as it is (`MAKE_CLIP_AS_IS`). Its target is the page's own (`clipPacingFindSec`), the one the Find panel searches the look for
+ * (round two A8a: Ball Drop's and Land Claim's measured targets, here before for the press alone, are the panel's too since).
  */
 export function makeClipFind(settings: SimulatorSettings, turn = 0): MakeClipFind | null {
   if (MAKE_CLIP_AS_IS.has(settings.mode)) return null;
@@ -121,7 +111,7 @@ export function makeClipFind(settings: SimulatorSettings, turn = 0): MakeClipFin
   const outcome = effectiveOutcome("duration", availableOutcomes(settings.mode, outcomeContextOfSettings(settings)));
   const at = Math.max(0, Math.floor(turn));
   return {
-    targetSec: own === DEFAULT_FIND_SEC ? (MAKE_CLIP_FIND_SEC[settings.mode] ?? own) : own,
+    targetSec: own,
     toleranceSec: MAKE_CLIP_TOLERANCE_SEC,
     ...(outcome && outcome !== "duration" ? { outcome } : {}),
     ...(outcome === "most-on-floor" && at > 0 ? { seedBase: 1 + at * PF_FINDER_TRIES } : {}), // (A-g4 review) Perfect Fit's next tilings

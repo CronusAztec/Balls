@@ -1473,8 +1473,9 @@ one planner. Everything is client-side or runs on your own machine / runner – 
   does, with its settings, its hook, its melody, its seed pinned and the clip length its run needs. (--- make-clip-start ---
   round two A7) The other 21 modes (no template, like Lines, Paint and Race, or templates that all cut before the payoff, like
   Target, Portal and Shatter) get a start clip: the page's start look (`startSettings`), the page's own Find Simulation at
-  the look's target (`clipPacingFindSec`; Ball Drop and Land Claim, whose runs end far inside the page's 30 s, at their own;
-  Perfect Fit with the panel's own search, the most pieces on the floor), the found seed pinned and the clip length set to the
+  the look's target (`clipPacingFindSec`, the Find panel's own: Ball Drop's and Land Claim's link bases, whose runs end far
+  inside the page's 30 s, have targets of their own there since round two A8a; Perfect Fit with the panel's own search, the most
+  pieces on the floor), the found seed pinned and the clip length set to the
   run and its end hold, as Find does. No hook: the run's own finale ends the clip. The press takes off what the start look has
   not (the melody, and Paint's picture, whose run never ends), and one that finds nothing or is stopped puts the page back as it
   was: its settings, melody, picture and pinned seed (A-g4 review). The Wave Tank's and Beat Machines' start looks are fixed

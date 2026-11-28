@@ -2243,6 +2243,26 @@ check("find simulation completes", found, `(${resultText})`);
     `(bare ${JSON.stringify(bare)}, after Reset All ${JSON.stringify(reset)})`,
   );
 }
+// --- find-target-follows --- (round two A8a) Ball Drop's and Land Claim's pages start on their link bases, whose runs end far
+// inside 30 s (every Drop run at 12.5–17.6 s, every battle at 9.0–12.4 s): the Find panel searches them at their own 14.5 s and
+// 10 s (lib/clipPacing.ts LOOK_FIND_SEC), not the page's 30, which found none, and finds a run there (before, only Make me a clip did)
+{
+  const rows = {};
+  for (const [mode, sec] of [["drop", 14.5], ["landClaim", 10]]) {
+    await page.goto(`${BASE}/en/simulator/?mode=${mode}`, { waitUntil: "networkidle" });
+    const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ });
+    const label = (await button.innerText().catch(() => "")).trim();
+    await button.click().catch(() => {});
+    const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    const text = done ? await page.locator("body").innerText() : "";
+    rows[mode] = { label, sec, found: Number((/Found! ([\d.]+)s/.exec(text) || [])[1]) };
+  }
+  check(
+    "find simulation on Ball Drop's and Land Claim's first runs searches for their own 14.5 s and 10 s and finds a run there",
+    Object.values(rows).every((r) => r.label.includes(`Find ${r.sec}s Simulation`) && Math.abs(r.found - r.sec) <= 0.5),
+    `(${JSON.stringify(rows)})`,
+  );
+}
 });
 await smokeBlock("finder-depth", async () => {
 // --- finder-depth --- A 30 s Classic search whose first 1000 seeds all miss goes on – the same seeds, in order – for up to 25 s

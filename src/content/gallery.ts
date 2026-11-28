@@ -240,18 +240,18 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- grow-fill-clip --- Grow's start look as a card (the page's own defaults stay: the bot's fill-grow plans and the crew's
-  // corpus read them): the multiply law at 4 % a bounce from 15 % of the ring (--- review fix (B5) ---), the run ending at the
-  // fill; seed 7 is full at 19.0 s and over at 19.5 s
+  // corpus read them): the multiply law at 4 % a bounce from 15 % of the ring (--- review fix (B5) ---; --- weak-start-looks ---
+  // round two A8a: at 3 % from 20 %, the start look since), the run ending at the fill; seed 7 is full at 19.6 s
   {
     id: "fill-the-ring",
     mode: "grow",
-    query: "mode=grow&gLaw=multiply&gFill=finish&gStep=4&gStart=15&gHue=1&gMark=1&gPitch=1&seed=7",
-    previewAt: 17.5,
+    query: "mode=grow&gLaw=multiply&gFill=finish&gStep=3&gStart=20&gHue=1&gMark=1&gPitch=1&seed=7",
+    previewAt: 17.6,
     name: { en: "Fill the Ring", pl: "Wypełnij pierścień", es: "Llena el anillo" },
     description: {
-      en: "A small ball grows 4% with every bounce, its note dropping and its colour warming as it swells, until it fills the ring and lands the chord.",
-      pl: "Mała piłka rośnie o 4% z każdym odbiciem, jej nuta opada, a kolor się ociepla, aż wypełni cały pierścień i zabrzmi akord.",
-      es: "Una pelota pequeña crece un 4 % con cada rebote, su nota baja y su color se calienta hasta que llena el anillo y suena el acorde.",
+      en: "A small ball grows 3% with every bounce, its note dropping and its colour warming as it swells, until it fills the ring and lands the chord.",
+      pl: "Mała piłka rośnie o 3% z każdym odbiciem, jej nuta opada, a kolor się ociepla, aż wypełni cały pierścień i zabrzmi akord.",
+      es: "Una pelota pequeña crece un 3 % con cada rebote, su nota baja y su color se calienta hasta que llena el anillo y suena el acorde.",
     },
   },
   // --- multiply-race --- Multiply's start look as a card (the page's own defaults stay, as Grow's): the race to the limit through

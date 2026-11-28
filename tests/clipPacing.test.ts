@@ -431,7 +431,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "classic/neon-escape": 21, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) (7; 29)
     "accumulation/start": 14.5, // (4; 12)
     "multiply/start": 19, // (0; 82)
-    "grow/start": 19.5, // (0; 114)
+    "grow/start": 20, // (0; 96) --- weak-start-looks --- (round two A8a: from 20 % at 3 %; its earlier run from 15 % at 4 %, 19.5: 114)
     "illusion/start": 16, // its four cycles, every seed (30 s: "always 16.0 s")
     "illusion/hidden-heart": 21, // (0; 78)
     "collide/start": 19.5, // (0; 192)
@@ -470,6 +470,13 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "grow/matrix-grow": 14, // --- gallery-in-clip --- (round two A6) the multiply law to the fill (0; 92)
     "collide/squishy-orbs": 21.5, // --- gallery-in-clip --- (round two A6) the pour at 14 s (0; 80 of 80)
     "box/countdown-squares": 16, // --- gallery-in-clip --- (round two A6) ball speed 575 (0; 38)
+    // --- weak-start-looks --- (round two A8a) the start looks added since
+    "multipliers/start": 17.5, // (1; 19) three balls into ten rows (17 s: 23, but none of the 12 seeds below)
+    "powerLayers/start": 10.8, // 400 layers: 10.8 s on every seed (30 s: "always 10.8 s")
+    // --- find-target-follows --- (round two A8a) the link bases two pages start on, without a start look: before, only Make me a
+    // clip searched them at these targets, the Find panel at the page's 30
+    "drop/start": 14.5, // (0; 37 of 120, seeds 1–60)
+    "landClaim/start": 10, // (0; 64 of 120, seeds 1–60)
   };
 
   it("gives each look its own target", () => {
@@ -518,6 +525,27 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       const ends: number[] = [];
       for (let seed = 1; seed <= 12; seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
       expect([id, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([id, true, true]);
+    }
+  });
+
+  // --- find-target-follows --- (round two A8a) Ball Drop's and Land Claim's targets are their link bases' own: every field of the
+  // entry is the link base's value, so the page's own start (and a bare link) gets them, and another course keeps the page's 30
+  it("gives Ball Drop's and Land Claim's link bases their own targets, and their other courses the page's 30", () => {
+    for (const [mode, sec] of [["drop", 14.5], ["landClaim", 10]] as const) {
+      expect([mode, clipStartSettings(mode), clipPacingDefaults(mode)]).toEqual([mode, {}, {}]);
+      expect([mode, clipPacingFindSec(defaultSettings(mode)), clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(`mode=${mode}`)))]).toEqual([mode, sec, sec]);
+      // every field of its run is one the link base has, at that value: changing any one gives the page's 30
+      const base = defaultSettings(mode) as unknown as Record<string, unknown>;
+      const fields = mode === "drop" ? ["dropBallCount", "dropSizeVariation", "dropGravityVariation", "dropRows", "dropSpawnInterval", "dropLoop"] : ["lcLayout", "lcCols", "lcRows", "lcArena", "lcTeams", "lcBalls", "lcRule", "lcEvery", "lcDuration"];
+      for (const key of fields) {
+        const value = base[key];
+        const other = typeof value === "boolean" ? !value : typeof value === "number" ? value + 1 : key === "lcLayout" ? "pyramid" : key === "lcArena" ? "circle" : "claim";
+        expect([mode, key, clipPacingFindSec({ ...defaultSettings(mode), [key]: other } as SimulatorSettings)]).toEqual([mode, key, 30]);
+      }
+    }
+    // the pyramid, Land Claim's other rules and the card's courses keep the page's 30
+    for (const query of ["mode=landClaim&lcl=pyramid", "mode=landClaim&lcm=claim", "mode=landClaim&lcm=steal", "mode=drop&dbc=16&dsi=0.2&dsv=0.7", "mode=drop&dloop=1"]) {
+      expect([query, clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(query)))]).toEqual([query, 30]);
     }
   });
 

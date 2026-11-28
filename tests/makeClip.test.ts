@@ -95,7 +95,9 @@ describe("Make me a clip keeps the page's mode (make-clip-start)", () => {
     }
   });
 
-  it("searches a start look at its own target, the page's own unless that is the page's 30 and no run comes near it", () => {
+  // (round two A8a) Ball Drop's and Land Claim's measured targets moved from lib/bot/makeClip.ts into lib/clipPacing.ts: the Find
+  // panel searches their link bases, which their pages start on, at them too, so the press's target is the page's own on every mode
+  it("searches a start look at the page's own target, which is no longer the page's 30 where no run of the look comes near it", () => {
     for (const mode of START_MODES) {
       const s = startSettings(mode);
       const find = makeClipFind(s);
@@ -107,10 +109,11 @@ describe("Make me a clip keeps the page's mode (make-clip-start)", () => {
       // (the run's length, but Perfect Fit's loop: the Find panel's own search on it, the most pieces on the floor)
       expect(find!.outcome, mode).toBe(mode === "perfectFit" ? "most-on-floor" : undefined);
       const own = clipPacingFindSec(s);
+      expect(find!.targetSec, mode).toBe(own);
       if (mode === "drop" || mode === "landClaim") {
-        expect(own, mode).toBe(DEFAULT_FIND_SEC);
+        expect(own, mode).toBeLessThan(DEFAULT_FIND_SEC);
         expect(find!.targetSec, mode).toBeLessThan(DEFAULT_FIND_SEC);
-      } else expect(find!.targetSec, mode).toBe(own);
+      }
     }
   });
 

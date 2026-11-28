@@ -29,8 +29,9 @@ function engineOf(seed: number, patch: Partial<SimulatorSettings> = {}, world = 
 }
 
 describe("the start look", () => {
-  it("is the multiply law at 4 % from 15 % of the ring, the run ending at the fill, colour, markers and pitch by size – the link base untouched", () => {
-    expect(START).toEqual({ growLaw: "multiply", growStep: 4, growStart: 15, growOnFill: "finish", growHue: true, growMarkers: true, growPitch: true });
+  it("is the multiply law at 3 % from 20 % of the ring, the run ending at the fill, colour, markers and pitch by size – the link base untouched", () => {
+    // (--- weak-start-looks --- round two A8a: at 4 % from 15 % before, the first chime at 6.4–7.8 s; at 3 % from 20 %, by 4.5 s)
+    expect(START).toEqual({ growLaw: "multiply", growStep: 3, growStart: 20, growOnFill: "finish", growHue: true, growMarkers: true, growPitch: true });
     const d = defaultSettings("grow");
     expect([d.growLaw, d.growOnFill, d.growHue, d.growMarkers, d.growPitch]).toEqual(["approach", "stay", false, false, false]);
     expect(settingsToSearchParams(d).toString()).toBe("mode=grow");
@@ -53,7 +54,8 @@ describe("the start look", () => {
           for (const ev of engine.consumeSoundEvents()) events.push({ t: engine.getElapsedMs(), ev });
         }
         const v = engine.getGrowView();
-        // measured when this was written (seeds 1–12, both worlds): full at 17.6–20.2 s (--- review fix (B5) --- from 15 % at 4 %)
+        // measured when this was written (seeds 1–12, both worlds): full at 17.6–20.2 s (--- review fix (B5) --- from 15 % at 4 %);
+        // (--- weak-start-looks --- round two A8a) from 20 % at 3 %: seeds 1–100, full at 17.8–20.8 s
         expect(v.firstFillMs, `seed ${seed}`).toBeGreaterThan(15_000);
         expect(v.firstFillMs, `seed ${seed}`).toBeLessThan(25_000);
         expect(v.phase).toBe("done");
