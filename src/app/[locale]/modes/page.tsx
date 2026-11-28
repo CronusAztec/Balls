@@ -15,8 +15,9 @@ import { IconArrowRight } from "@/components/ui/icons";
  * --- modes-index --- (Round two, C8) The modes index, /<locale>/modes/: every mode page, family by family (the wall's shelves
  * in its Featured order), so an address trimmed back from /modes/<slug>/ lands on a page and a crawler finds the fifty pages
  * from one list. Each row is the mode's card picture at thumbnail size, its name and its one-liner, and opens the mode's page;
- * the chips at the top jump to a family (plain anchors, no script). A mode page's trail leads here: "Modes" to the top, its
- * family to that family's list (/modes/#loops). The words are the modes' own (Modes.<id>.name and .description), the shelves'
+ * the chips at the top jump to a family (plain anchors, no script). A mode page's trail leads here: "All modes" to the top
+ * (the page's own name; the header's "Modes" is the wall), its family to that family's list (/modes/#loops), and so does its
+ * closing "See every mode". The words are the modes' own (Modes.<id>.name and .description), the shelves'
  * names (SiteRedesign.families) and this page's few lines (ModePage.index). Drawn on the server: no client messages.
  */
 
@@ -54,9 +55,11 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
             <p className="mt-4 text-lg leading-relaxed text-ink-2">{t("intro")}</p>
           </header>
 
-          {/* the families as anchors: one line that scrolls sideways on a phone, wrapped from 640 px */}
+          {/* the families as anchors: one line that scrolls sideways on a phone, wrapped from 640 px (under 640 px the line runs
+              past the screen's edge: it fades out there, as the wall's and the landing row's chips do, and its end padding lets
+              the last chip scroll clear of the fade) */}
           <nav aria-label={t("jump")} className="mt-10 min-w-0" data-testid="modes-index-jump">
-            <ul className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+            <ul className="-mx-4 flex min-w-0 gap-2 overflow-x-auto py-1 pl-4 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
               {shelves.map((shelf) => (
                 <li key={shelf.id} className="flex shrink-0">
                   <a href={`#${shelf.id}`} className={chip}>

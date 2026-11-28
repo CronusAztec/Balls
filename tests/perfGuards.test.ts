@@ -236,10 +236,12 @@ const MAX_INITIAL_SCRIPTS_TOTAL_BYTES = 1500 * 1024;
 /**
  * --- html-budget --- (round two, Q6) The HTML of the landing page and the gallery, unpacked and with the RSC payload it
  * carries: both grew two to three times since main (the landing 124 to 249 KB, the gallery 146 to 475 KB) and nothing noticed.
- * Set from the sizes after the icon masks (components/site/MaskIcon.tsx; a /smoke export: 235 and 442 KB) plus about 15 %, so
- * a new card or two passes and the next doubling fails. A new pin: raise it only for a growth that is meant, and say why.
+ * Set from the sizes after the icon masks (components/site/MaskIcon.tsx; a /smoke export: 235 and 442 KB) plus about 5 %, so
+ * a new card or two passes, the next doubling fails, and so does a return of the 50 and 54 inline icon copies the masks
+ * replaced (the sizes before them, 249 and 475 KB, are over both budgets). A new pin: raise it only for a growth that is
+ * meant, and say why.
  */
-const HTML_BUDGETS: Record<string, number> = { en: 270 * 1024, "en/gallery": 510 * 1024 };
+const HTML_BUDGETS: Record<string, number> = { en: 247 * 1024, "en/gallery": 465 * 1024 };
 
 describe.runIf(staleExport && process.env.JBL_GUARD === "1")("built export freshness (the core guard)", () => {
   it("is built from HEAD, not an older commit", () => {

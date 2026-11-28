@@ -544,7 +544,8 @@ for (const locale of ["en", "pl", "es"]) {
 }
 // --- modes-index --- (Round two, C8) The modes index (/<locale>/modes/): in every language a 200 with its own title, canonical and
 // hreflang set, every mode page listed once under its family (each link a page of the export), the family chips jump to their
-// list, no sideways scroll on a 390 px phone; and a mode page's trail leads back to it, "Modes" to the top, its family to its list.
+// list, no sideways scroll on a 390 px phone; and a mode page's trail leads back to it, "All modes" to the top, its family to its
+// list, and so does its closing "See every mode" (the header's "Modes" is the wall).
 {
   const index = {};
   for (const locale of ["en", "pl", "es"]) {
@@ -588,9 +589,12 @@ for (const locale of ["en", "pl", "es"]) {
     const jumped = await p.waitForFunction(() => { const r = document.getElementById("loops")?.getBoundingClientRect(); return !!r && r.top >= 80 && r.top < 140 && location.hash === "#loops"; }, null, { timeout: 5000 }).then(() => true).catch(() => false);
     await p.goto(`${BASE}/pl/modes/pendulum/`, { waitUntil: "networkidle" });
     const trail = await p.evaluate(() => ({ index: document.querySelector('[data-testid="mode-page-index"]')?.getAttribute("href") ?? "", shelf: document.querySelector('[data-testid="mode-page-shelf"]')?.getAttribute("href") ?? "", label: document.querySelector('[data-testid="mode-page-shelf"]')?.closest("nav")?.getAttribute("aria-label") ?? "" }));
+    // (C-g2 review) one name, one page: the trail's first crumb and the closing "See every mode" lead to the index, and the
+    // crumb is not called what the header calls the wall
+    const names = await p.evaluate(() => ({ crumb: (document.querySelector('[data-testid="mode-page-index"]')?.textContent ?? "").trim(), all: document.querySelector('[data-testid="mode-page-all"]')?.getAttribute("href") ?? "", header: [...document.querySelectorAll('header a[href$="/#modes"]')].map((a) => (a.textContent ?? "").trim()) }));
     await p.getByTestId("mode-page-shelf").tap();
     const back = await p.waitForURL(/\/pl\/modes\/#loops$/, { timeout: 10000 }).then(() => true).catch(() => false);
-    tour = { sideways, jumped, trail, back };
+    tour = { sideways, jumped, trail, back, names };
   } finally {
     await phone.close().catch(() => {});
   }
@@ -598,6 +602,11 @@ for (const locale of ["en", "pl", "es"]) {
     "modes index: no sideways scroll on a 390 px phone, a family chip jumps to its list, and a mode page's trail leads back to the index and to its family on it",
     tour.sideways <= 0 && tour.jumped && tour.trail.index === `${BASE_PATH}/pl/modes/` && tour.trail.shelf === `${BASE_PATH}/pl/modes/#loops` && tour.trail.label.length > 4 && tour.back,
     `(${JSON.stringify(tour)})`,
+  );
+  check(
+    "modes index: a mode page's closing link to every mode leads to the index as its trail does, and the trail does not call the index what the header calls the wall",
+    !!tour.names && tour.names.all === `${BASE_PATH}/pl/modes/` && tour.names.crumb.length > 4 && tour.names.header.length > 0 && !tour.names.header.includes(tour.names.crumb),
+    `(${JSON.stringify(tour.names ?? null)})`,
   );
 }
 // --- press --- The press page (/press): in every language a 200 with its own title, canonical and hreflang set, the fact sheet
@@ -869,6 +878,23 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       "hero shelves (390 px): a chip shows the wall on its shelf in place (?family=battle), Back from a card's studio shows that shelf where it was, and Back once more returns to the hero with every shelf",
       start.url === "" && shown.url === "?family=battle" && shown.pressed === "Battle" && shown.wall >= 0 && shown.wall <= 120 && shown.cards === row.counts[1] && back.url === shown.url && back.pressed === "Battle" && Math.abs(back.y - shown.y) <= 2 && hero.url === "" && hero.pressed === "All" && Math.abs(hero.y - start.y) <= 4,
       `(${JSON.stringify({ start, shown, back, hero })})`,
+    );
+    // (C-g2 review) a keyboard press: the wall shows the shelf and focus follows to its chip there, so the next Tab does not
+    // scroll back up to the row; one history entry, written by the wall
+    await hp.locator('[data-testid="hero-shelves"] a[data-hero-shelf="loops"]').focus();
+    await hp.keyboard.press("Enter");
+    await hp.waitForTimeout(900);
+    const keyed = await hp.evaluate(() => {
+      const focused = document.activeElement;
+      return { url: `${location.search}${location.hash}`, wall: Math.round(document.getElementById("modes")?.getBoundingClientRect().top ?? -1), inWall: !!focused?.closest("#modes"), pressed: focused?.getAttribute("aria-pressed") ?? "", word: (focused?.firstChild?.textContent ?? "").trim(), seen: !!focused && focused.getBoundingClientRect().bottom > 0 && focused.getBoundingClientRect().top < window.innerHeight };
+    });
+    await hp.goBack();
+    await hp.waitForTimeout(1200);
+    const keyBack = await at();
+    check(
+      "hero shelves (390 px): a keyboard press shows the wall on its shelf with focus on that shelf's chip, in view, and Back returns to the hero",
+      keyed.url === "?family=loops" && keyed.wall >= 0 && keyed.wall <= 120 && keyed.inWall && keyed.pressed === "true" && keyed.word === row.words[3] && keyed.seen && keyBack.url === "" && keyBack.pressed === "All",
+      `(${JSON.stringify({ keyed, keyBack })})`,
     );
   } finally {
     await phone.close().catch(() => {});

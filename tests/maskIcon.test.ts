@@ -50,4 +50,21 @@ describe("mask icons", () => {
     expect(css).toContain(".jbl-icon-play{");
     expect(renderToStaticMarkup(createElement(mask.MaskIcon, { name: "info", className: "h-4 w-4" }))).toBe('<span aria-hidden="true" class="jbl-icon jbl-icon-info h-4 w-4"></span>');
   });
+
+  // (C-g2 review) the landing page renders two MaskIconStyle, its looks row's and its wall's
+  it("writes every rule once a page, in the head after the stylesheet, however many parts of the page ask for it", async () => {
+    const { createElement, renderToStaticMarkup, mask } = await load();
+    const h = createElement;
+    const page = renderToStaticMarkup(
+      h("html", null, h("head", null, h("link", { rel: "stylesheet", href: "/site.css", precedence: "next" })), h("body", null, h(mask.MaskIconStyle, { icons: ["play"] }), h("main", null, "wall"), h(mask.MaskIconStyle, { icons: ["info"] }), h(mask.MaskIconStyle, { icons: ["play"] }))),
+    );
+    const [head, body] = page.split("<body>");
+    expect(body).not.toContain("<style");
+    expect(head.match(/<style\b/g)).toHaveLength(1);
+    expect(head.indexOf("<style")).toBeGreaterThan(head.indexOf("/site.css"));
+    expect(head.match(/\.jbl-icon\{display:/g)).toHaveLength(1);
+    expect(head.match(/\.jbl-icon-play\{/g)).toHaveLength(1);
+    expect(head.match(/\.jbl-icon-info\{/g)).toHaveLength(1);
+    expect(head.match(/forced-colors:active/g)).toHaveLength(1);
+  });
 });

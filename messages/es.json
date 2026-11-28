@@ -5136,8 +5136,8 @@
     "index": {
       "metaTitle": "Todos los modos de simulación de bolas – {siteName}",
       "metaDescription": "{count} modos de simulación de bolas, familia por familia. Cada uno tiene su página con sus estilos y primeros ajustes, y se juega gratis en tu navegador.",
-      "badge": "Modos",
-      "title": "Todos los modos, familia por familia",
+      "badge": "Todos los modos",
+      "title": "Cada modo, familia por familia",
       "intro": "Cada modo tiene una página con sus estilos y los primeros ajustes que cambiar. Lee cómo se juega y ábrelo en el estudio.",
       "jump": "Ir a una familia",
       "outro": "¿Ya sabes cuál quieres? Abre el estudio y elígelo allí."
@@ -6029,6 +6029,7 @@
       "title": "Física de pelotas satisfactoria para vídeos cortos.",
       "sub": "Elige uno de los {count} modos, ajusta la física y dale al play. Gratis, en tu navegador y sin cuenta. Exporta un clip vertical listo para publicar. Pro quita la marca de agua.",
       "seeModes": "Ver los modos",
+      "shelvesLabel": "Ir a una familia",
       "live": "En vivo",
       "preview": "Vista previa",
       "previewLabel": "Vista previa en vivo: {mode}",

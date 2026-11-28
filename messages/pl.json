@@ -5136,8 +5136,8 @@
     "index": {
       "metaTitle": "Wszystkie tryby symulacji piłek – {siteName}",
       "metaDescription": "{count, plural, one {# tryb} few {# tryby} many {# trybów} other {# trybu}} symulacji piłek, rodzina po rodzinie. Każdy ma stronę ze stylami i pierwszymi ustawieniami i działa za darmo w przeglądarce.",
-      "badge": "Tryby",
-      "title": "Wszystkie tryby, rodzina po rodzinie",
+      "badge": "Wszystkie tryby",
+      "title": "Każdy tryb, rodzina po rodzinie",
       "intro": "Każdy tryb ma stronę ze swoimi stylami i ustawieniami, które warto zmienić najpierw. Przeczytaj, jak działa, a potem otwórz go w studiu.",
       "jump": "Przejdź do rodziny",
       "outro": "Wiesz już, który chcesz? Otwórz studio i wybierz go tam."
@@ -6029,6 +6029,7 @@
       "title": "Satysfakcjonująca fizyka piłek do krótkich filmów.",
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
+      "shelvesLabel": "Przejdź do rodziny",
       "live": "Na żywo",
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",

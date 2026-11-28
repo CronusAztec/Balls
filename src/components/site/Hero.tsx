@@ -101,18 +101,17 @@ export default function Hero() {
  * wall's shelves as chips right under the hero, each with its count: the first scroll past the hero meets a way into the
  * modes, not the looks row and today's challenge first. A chip opens the wall on its shelf (ShelfLink). One line that scrolls
  * sideways on a phone, wrapped from 640 px, like the wall's own chips; the words are the wall's (SiteRedesign.families) and
- * the modes index's "Jump to a family". From 1024 px the hero stands beside its live frame, about a screen high, and the row
- * is not drawn (display: none), so the page there is as it was.
+ * the row's own label (SiteRedesign.hero.shelvesLabel). From 1024 px the hero stands beside its live frame, about a screen
+ * high, and the row is not drawn (display: none), so the page there is as it was.
  */
 export function HeroShelves() {
   const s = useTranslations("SiteRedesign");
-  const index = useTranslations("ModePage.index");
   const chip = "inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11";
   return (
     <nav aria-labelledby="hero-shelves-title" className="border-b border-line lg:hidden" data-testid="hero-shelves">
       <div className="site-container py-6">
         <p id="hero-shelves-title" className="eyebrow text-ink-3">
-          {index("jump")}
+          {s("hero.shelvesLabel")}
         </p>
         {/* (under 640 px the line always runs past the screen's edge: it fades out there, as the wall's chips do, and its end
             padding lets the last chip scroll clear of the fade) */}

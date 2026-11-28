@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { flushSync } from "react-dom"; // --- hero-shelves --- (C-g2 review) the shelf is drawn before focus moves to its chip
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { ModeId } from "@/lib/physics/types";
@@ -202,13 +203,34 @@ export default function ModesOverview({
       return { state, seen: !!kept };
     };
     const show = (e: Event) => {
-      const id = (e as CustomEvent<unknown>).detail;
+      // (the footer's links send a shelf; --- hero-shelves --- the landing row's chips, ShelfLink, send { shelf, push: true })
+      const detail = (e as CustomEvent<unknown>).detail;
+      const asked = typeof detail === "object" && detail !== null ? (detail as { shelf?: unknown; push?: unknown }) : { shelf: detail };
+      const id = asked.shelf;
       if (typeof id !== "string" || !(MODE_SHELF_IDS as readonly string[]).includes(id)) return;
       // The wall answers (the event is cancelled), so the link that asked does not load this page a second time.
       e.preventDefault();
-      setShelf(id as ShelfId);
-      setQuery("");
+      // --- hero-shelves --- (C-g2 review) a link that asks for a history entry gets it here, only once the wall answers (a link
+      // no wall answers is followed, and the browser makes its one entry), and before the wall scrolls, so the browser keeps
+      // the scroll position the visitor left for Back. The shelf's address: the sort kept, the search left out, as the wall
+      // writes it.
+      if (asked.push === true) {
+        try {
+          const search = wallStateToSearch({ ...wallStateFromSearch(window.location.search), shelf: id as ShelfId, query: "" }, window.location.search);
+          if (search !== window.location.search || window.location.hash) window.history.pushState(null, "", `${window.location.pathname}${search}`);
+        } catch {
+          /* an address that cannot be written: the wall still shows the shelf, and Back leaves the page as before */
+        }
+      }
+      flushSync(() => {
+        setShelf(id as ShelfId);
+        setQuery("");
+      });
       sectionRef.current?.scrollIntoView({ behavior: "instant" });
+      // --- hero-shelves --- (C-g2 review) and focus follows to the shelf's chip: a keyboard press on a link far above the wall
+      // (the landing row's, the footer's) would otherwise leave focus there, and the next Tab would scroll the page back to it.
+      // (A pointer's press shows no focus ring there: the browser draws one for a keyboard's.)
+      chipsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
     };
     const onPop = () => void read(false);
     const onHash = () => {

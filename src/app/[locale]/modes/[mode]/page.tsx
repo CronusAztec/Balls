@@ -26,8 +26,9 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * canonical address, hreflang set and social card (public/og/modes/<slug>.jpg, drawn from the card picture). The words on it
  * are the mode's own messages, the panel's and the gallery's, so no page repeats another, and (--- mode-page-words --- Round
  * two, C3) each first setting's line is the page's own, ModePage.setting.<mode>.<n>, in place of the studio's tooltip.
- * --- modes-index --- (Round two, C8) Its trail leads to the modes index (/<locale>/modes/): "Modes", then the mode's family
- * on it (/modes/#loops), and the BreadcrumbList says Home > Modes > the mode.
+ * --- modes-index --- (Round two, C8) Its trail leads to the modes index (/<locale>/modes/): "All modes", then the mode's
+ * family on it (/modes/#loops), and the BreadcrumbList says Home > All modes > the mode. Its closing "See every mode" leads
+ * to the index too (C-g2 review): the header's "Modes" is the wall, so one name never leads to two pages.
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -97,7 +98,7 @@ export default async function ModePage({ params }: Params) {
   const ownSettings = own.length > 0; // (E3 review: a mode with no settings of its own titles the section as the basics)
   const related = relatedModes(mode);
   const studio = cardHref(mode);
-  const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }]); // --- modes-index --- Home > Modes > the mode
+  const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }]); // --- modes-index --- Home > All modes > the mode
   const sectionTitle = "text-xl font-bold text-ink sm:text-2xl";
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -241,7 +242,8 @@ export default async function ModePage({ params }: Params) {
           </section>
 
           <div className="mt-16 flex flex-col items-start gap-5 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
-            <Link href="/#modes" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-all">
+            {/* --- modes-index --- (C-g2 review) every mode: the modes index, as the trail's "All modes" (the header's "Modes" is the wall) */}
+            <Link href={MODE_PAGES_PATH} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-all">
               {t("allModes")}
               <IconArrowRight size={16} />
             </Link>

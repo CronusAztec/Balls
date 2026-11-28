@@ -5136,7 +5136,7 @@
     "index": {
       "metaTitle": "Every ball simulation mode – {siteName}",
       "metaDescription": "{count} ball simulation modes, family by family. Each has a page with its looks and first settings, and plays free in your browser.",
-      "badge": "Modes",
+      "badge": "All modes",
       "title": "Every mode, family by family",
       "intro": "Each mode has a page with its looks and the first settings to change. Read how one plays, then open it in the studio.",
       "jump": "Jump to a family",
@@ -6029,6 +6029,7 @@
       "title": "Satisfying ball physics for short video.",
       "sub": "Pick one of {count} modes, tune the physics and press play. Free, in your browser, no account. Export a vertical clip ready to post. Pro removes the watermark.",
       "seeModes": "See the modes",
+      "shelvesLabel": "Jump to a family",
       "live": "Live",
       "preview": "Preview",
       "previewLabel": "Live preview: {mode}",
