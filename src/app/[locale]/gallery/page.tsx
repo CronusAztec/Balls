@@ -14,7 +14,8 @@ import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo"; // -
 import { MODE_SHELF_IDS, modesOnShelf, shelfOf, type ShelfId } from "@/lib/siteDesign"; // --- site-nav ---
 import type { ModeId } from "@/lib/physics/types"; // --- gallery-every-mode ---
 import { buttonClass } from "@/components/ui/Button";
-import { IconArrowRight, IconPlay } from "@/components/ui/icons";
+import { IconArrowRight } from "@/components/ui/icons";
+import { MaskIcon, MaskIconStyle } from "@/components/site/MaskIcon"; // --- icon-mask ---
 
 /*
  * --- daily-gallery --- The preset gallery: curated setups (src/content/gallery.ts) with their preview images and a "Try it"
@@ -33,6 +34,8 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * one mode chip of fifty). A mode filters only together with its own shelf, so a mode left on under another shelf hides
  * nothing; its rules are this page's own (modeFilterCss: one per mode, not a class each in the site's stylesheet), and the
  * mode goes into the address as ?family=music&mode=songRing.
+ * --- icon-mask --- (round two, Q6) every card's Try it paints the page's one play mask (MaskIcon.tsx): 54 inline <svg> copies
+ * were 19 KB of the HTML and as much again of its RSC payload.
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -101,6 +104,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
       <JsonLd data={breadcrumbs} />
       <Navbar />
       <main id="content">
+        <MaskIconStyle icons={["play"]} />
         <div className="site-container py-12 sm:py-16 lg:py-20">
           <header className="max-w-[680px]">
             <p className="eyebrow text-ink-3">
@@ -182,7 +186,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                             data-track="cta_click"
                             data-track-id="gallery_try"
                           >
-                            <IconPlay size={14} />
+                            <MaskIcon name="play" className="h-3.5 w-3.5" />
                             {t("tryIt")}
                           </Link>
                         }

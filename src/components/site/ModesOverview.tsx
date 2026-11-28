@@ -16,7 +16,8 @@ import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
 import Kbd from "@/components/ui/Kbd";
 import { inputClass } from "@/components/ui/Field";
-import { IconClose, IconInfo, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { IconClose, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
 import { cx } from "@/components/ui/cx";
 import PosterCard from "./PosterCard";
@@ -441,7 +442,8 @@ export default function ModesOverview({
           data-mode-info={id}
         >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-bg/80 [@media(pointer:coarse)]:backdrop-blur-sm">
-            <IconInfo size={16} />
+            {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
+            <MaskIcon name="info" className="h-4 w-4" />
           </span>
         </Link>
       </div>
@@ -568,6 +570,8 @@ export default function ModesOverview({
 
   return (
     <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
+      {/* --- icon-mask --- the info buttons' mask, once (the studio's picker draws no info button) */}
+      {!interactive && <MaskIconStyle icons={["info"]} />}
       {variant === "page" && (
         <div>
           <h2 id="modes-title" className="text-2xl font-bold text-ink">

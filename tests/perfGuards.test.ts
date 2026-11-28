@@ -233,6 +233,13 @@ const LANDING_PAGES = ["en", "pl", "es", "en/download", "en/pricing", "en/accoun
 const MAX_INITIAL_SCRIPT_BYTES = 600 * 1024;
 /** All initial scripts of a page, unpacked (579 KB on the landing today). */
 const MAX_INITIAL_SCRIPTS_TOTAL_BYTES = 1500 * 1024;
+/**
+ * --- html-budget --- (round two, Q6) The HTML of the landing page and the gallery, unpacked and with the RSC payload it
+ * carries: both grew two to three times since main (the landing 124 to 249 KB, the gallery 146 to 475 KB) and nothing noticed.
+ * Set from the sizes after the icon masks (components/site/MaskIcon.tsx; a /smoke export: 235 and 442 KB) plus about 15 %, so
+ * a new card or two passes and the next doubling fails. A new pin: raise it only for a growth that is meant, and say why.
+ */
+const HTML_BUDGETS: Record<string, number> = { en: 270 * 1024, "en/gallery": 510 * 1024 };
 
 describe.runIf(staleExport && process.env.JBL_GUARD === "1")("built export freshness (the core guard)", () => {
   it("is built from HEAD, not an older commit", () => {
@@ -266,6 +273,14 @@ describe.skipIf(!hasExport)(
       }
       expect(found, `${page}: the guard resolved only ${found} of its initial scripts to files in the export`).toBeGreaterThan(5); // never a vacuous pass
       expect(total, `${page}: initial scripts are ${(total / 1024).toFixed(0)} KB`).toBeLessThanOrEqual(MAX_INITIAL_SCRIPTS_TOTAL_BYTES);
+    }
+  });
+
+  // --- html-budget ---
+  it("keeps the landing page's and the gallery's HTML within their budgets, so the next doubling is noticed", () => {
+    for (const [page, budget] of Object.entries(HTML_BUDGETS)) {
+      const bytes = fs.statSync(path.join(OUT, page, "index.html")).size;
+      expect(bytes, `${page}/index.html is ${(bytes / 1024).toFixed(0)} KB, its budget ${budget / 1024} KB`).toBeLessThanOrEqual(budget);
     }
   });
 
