@@ -1079,6 +1079,45 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   const switched = await page.evaluate(() => ({ url: `${location.pathname}${location.search}${location.hash}`, lang: document.documentElement.lang, top: Math.round(document.querySelector("#modes")?.getBoundingClientRect().top ?? -999) }));
   // (as for a fresh visit above: the link opens the wall, which takes "#modes" off the address)
   check("studio: after a language switch the back arrow leads to the wall in the new language", switched.url === `${BASE_PATH}/pl/` && switched.lang === "pl" && switched.top >= 56 && switched.top <= 260, `(${JSON.stringify(switched)})`);
+  // --- back-arrow --- (round two C1) the arrow steps back to any page of the site the visitor came from by a link: a mode
+  // page's Open in the studio and a gallery card's Try it return there, where the visitor left. A studio opened first, then
+  // Pricing by the header and the browser's Back keeps the link to the wall: the entry behind that studio is not known
+  // (here the gallery's; for a shared link another site's)
+  {
+    const arrowBack = async (to) => {
+      await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      await page.locator("header a", { hasText: "Back" }).first().click();
+      await page.waitForURL(to, { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      return page.evaluate(() => ({ url: `${location.pathname}${location.search}${location.hash}`, y: Math.round(window.scrollY) }));
+    };
+    await page.goto(`${BASE}/en/modes/merge-ring/`, { waitUntil: "networkidle" });
+    await page.getByTestId("mode-page-open-bottom").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    const leftModePage = await page.evaluate(() => Math.round(window.scrollY));
+    await page.getByTestId("mode-page-open-bottom").click();
+    const fromModePage = await arrowBack(/\/en\/modes\/merge-ring\/$/);
+    await page.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+    const tryIt = page.getByTestId("gallery-try").nth(9);
+    await tryIt.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(900);
+    const leftGallery = await page.evaluate(() => ({ url: `${location.pathname}${location.search}${location.hash}`, y: Math.round(window.scrollY) }));
+    await tryIt.click();
+    const fromGallery = await arrowBack(/\/en\/gallery\//);
+    await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+    await page.locator('header nav a[href$="/en/pricing/"]').first().click();
+    await page.waitForURL(/\/en\/pricing\//, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    await page.goBack();
+    const steppedHref = await page.locator("header a", { hasText: "Back" }).first().getAttribute("href").catch(() => null);
+    const fromStep = await arrowBack(/\/en\/$/);
+    check(
+      "studio: the back arrow steps back to a mode page and to the gallery, where the visitor left, and is the link to the wall after the browser stepped back to a first studio",
+      fromModePage.url === `${BASE_PATH}/en/modes/merge-ring/` && leftModePage > 300 && Math.abs(fromModePage.y - leftModePage) <= 2 && fromGallery.url === leftGallery.url && leftGallery.y > 300 && Math.abs(fromGallery.y - leftGallery.y) <= 2 && steppedHref === `${BASE_PATH}/en/#modes` && fromStep.url === `${BASE_PATH}/en/`,
+      `(${JSON.stringify({ leftModePage, fromModePage, leftGallery, fromGallery, steppedHref, fromStep })})`,
+    );
+  }
   // (in a context of its own: a 404 is a failed request on the suite's page)
   const miss = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const missErrors = [];
@@ -1405,6 +1444,42 @@ await page.keyboard.press("Space");
 await page.keyboard.press("KeyR");
 await page.waitForTimeout(300);
 check("R restarts (still running)", await page.getByRole("button", { name: /Pause/ }).isVisible());
+// --- picker-keys --- (round two C1) the mode picker invites typing: with it open, "race" typed on the shelf chip the visitor
+// clicked (or on a card, where a touch screen's picker opens) goes into its search, and its "r" does not restart the run
+// behind the picker as it used to. With the picker closed, R restarts the run even while a button has the focus (R presses
+// nothing, unlike Space)
+{
+  await page.waitForTimeout(2500);
+  await page.getByTestId("stage-strip").getByRole("button").first().click();
+  await page.locator("dialog [data-mode-card]").first().waitFor({ timeout: 10000 });
+  await page.locator('dialog [data-testid="modes-bar"] [role="group"] button', { hasText: "Battle" }).click();
+  await page.waitForTimeout(300);
+  const search = page.locator('dialog [data-testid="modes-search"]');
+  const chipAt = await simClock();
+  await page.keyboard.type("race", { delay: 40 });
+  await page.waitForTimeout(500);
+  const onChip = { at: chipAt, after: await simClock(), search: await search.inputValue(), focus: await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null) };
+  await page.keyboard.press("Escape"); // (empties the search; the dialog stays)
+  await page.locator("dialog [data-mode-card]").first().focus();
+  const cardAt = await simClock();
+  await page.keyboard.type("r");
+  await page.waitForTimeout(400);
+  const onCard = { at: cardAt, after: await simClock(), search: await search.inputValue(), open: await page.locator("dialog[open]").count() };
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  await page.getByRole("button", { name: "1x", exact: true }).click();
+  await page.waitForTimeout(600);
+  const buttonAt = await simClock();
+  await page.keyboard.press("KeyR");
+  await page.waitForTimeout(400);
+  const onButton = { at: buttonAt, after: await simClock(), focus: await page.evaluate(() => document.activeElement?.tagName ?? null), open: await page.locator("dialog[open]").count() };
+  check(
+    "mode picker: letters typed on a chip or a card go into its search and R does not restart the run behind it; closed, R restarts with a button focused",
+    onChip.search === "race" && onChip.focus === "modes-search" && onChip.after > onChip.at && onCard.search === "r" && onCard.open === 1 && onCard.after > onCard.at && onButton.open === 0 && onButton.focus === "BUTTON" && onButton.at > 3 && onButton.after < 1.5,
+    `(${JSON.stringify({ onChip, onCard, onButton })})`,
+  );
+}
 // --- studio-play --- Space starts a run that has not started; --- run-link --- a link's seed stays in the address (so a
 // reload, a bookmark and the language switch keep the run); --- run-end --- a finished run leaves the canvas uncovered:
 // Restart Simulation in the bar, the run's length and what to do next under it (New run while the seed is pinned)

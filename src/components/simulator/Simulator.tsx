@@ -2076,7 +2076,9 @@ export default function Simulator() {
     const held = new Set<string>();
     const direction = () => (held.has("ArrowRight") || held.has("KeyD") ? 1 : 0) - (held.has("ArrowLeft") || held.has("KeyA") ? 1 : 0);
     const onDown = (e: KeyboardEvent) => {
-      if (typing(e)) return;
+      // --- picker-keys --- (round two C1) a key pressed in an open dialog (the mode picker, the palette) is the dialog's:
+      // it neither jumps nor steers the run behind it, and Space still presses the dialog's focused card or button
+      if (typing(e) || document.querySelector("dialog[open]")) return;
       if (s.mode === "runner") {
         if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
           e.preventDefault();
@@ -2723,6 +2725,10 @@ export default function Simulator() {
         if (isStarted) setIsPaused((p) => !p);
         else if (!isSearching && !isRecording) start().catch(() => undefined); // (as the Start button would)
       } else if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey) {
+        // --- picker-keys --- (round two C1) not while a dialog is open: the mode picker invites typing (its search, and
+        // letters typed on its cards and chips go there), so an "r" must not restart the run behind it. A focused button or
+        // link keeps R, unlike Space (R presses nothing): a visitor who clicked Pause still restarts with R
+        if (e.defaultPrevented || e.altKey || document.querySelector("dialog[open]")) return;
         e.preventDefault();
         restart();
       }

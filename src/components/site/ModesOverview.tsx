@@ -81,7 +81,8 @@ function wallHistory(): { q: string } | null {
  * stays out of the address: it is kept in this history entry's state, so Back and a reload bring it back (a link may still
  * carry ?q=merge, and the wall takes it over). The address never keeps "#modes" once the wall is shown: with it, Back from
  * the studio would land at the top of the wall and not at the card the visitor left from. In the picker the search takes
- * the focus on open (on a touch screen the current card does, so no keyboard covers the cards), a Recent row under the
+ * the focus on open (on a touch screen the current card does, so no keyboard covers the cards; a letter typed on a card or
+ * a chip goes into the search all the same: --- picker-keys ---), a Recent row under the
  * chips holds the last picks, the shelf, the sort and the scroll position are remembered, the current card is scrolled
  * into view, the arrow keys move between the cards, and "Surprise me" picks a mode at random. On a touch screen the
  * keyboard's search key only closes the keyboard, and on a screen under 500 px high (a phone held sideways) the bar scrolls
@@ -420,6 +421,18 @@ export default function ModesOverview({
       changeQuery("");
     }
   };
+  // --- picker-keys --- (round two C1) in the picker, a letter typed away from its search field (on a card, a shelf chip or a
+  // Recent button: on a touch screen the dialog opens on the current card) goes into the search, as the visitor meant, and "/"
+  // takes the focus there, as on the landing page. Space and Enter still press what has the focus, and the arrows still move
+  const onPickerKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const at = e.target as HTMLElement;
+    const input = inputRef.current;
+    if (!input || at === input || at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
+    e.preventDefault();
+    if (e.key !== "/") changeQuery(query + e.key);
+    input.focus({ preventScroll: true });
+  };
 
   const card = (id: ModeId, headingLevel: "h3" | "h4") => {
     const name = nameOf(id);
@@ -591,7 +604,7 @@ export default function ModesOverview({
   const wallGrid = cx("grid gap-x-4", flat ? "gap-y-8" : "gap-y-12", picker ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5");
 
   return (
-    <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
+    <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} onKeyDown={picker ? onPickerKey : undefined /* --- picker-keys --- */} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
       {/* --- icon-mask --- the info buttons' mask, once (the studio's picker draws no info button) */}
       {!interactive && <MaskIconStyle icons={["info"]} />}
       {variant === "page" && (

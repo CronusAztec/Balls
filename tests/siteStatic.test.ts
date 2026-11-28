@@ -12,7 +12,7 @@ import sitemap from "@/app/sitemap";
 import manifest from "@/app/manifest";
 import { DEEPER_ROUTES, KNOWN_ROUTES, MODE_PAGE_SLUGS, bestLocale, localeOfPath, unprefixedRedirectScript, unprefixedTarget } from "@/lib/localeRedirect"; // --- site-nav --- (--- modes-index --- the mode pages' words)
 import { MODE_PAGES_PATH, modePageModes, modeSlug } from "@/lib/modePages"; // --- modes-index ---
-import { forgetBefore, handOverState, pageBefore, resetTrail, takeHandedState, visitPage } from "@/lib/siteTrail"; // --- site-nav ---
+import { forgetBefore, handOverState, hearHistorySteps, pageBefore, resetTrail, steppedTo, takeHandedState, visitPage } from "@/lib/siteTrail"; // --- site-nav --- (--- back-arrow --- hearHistorySteps, steppedTo)
 import { loadDotEnv } from "../scripts/dotenv.mjs";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -415,11 +415,74 @@ describe("the page before this one (lib/siteTrail.ts)", () => {
     expect(wall).toContain('wallHistoryOf(takeHandedState("/"))');
   });
 
-  it("the header reports every page, and the studio's back arrow goes back in history only to the landing page", () => {
+  /* --- back-arrow --- (round two C1) a page the browser stepped back or forward to has no known page before it */
+  it("knows no page before a page the browser stepped to through its history, and a step that stays on its page changes nothing", () => {
+    resetTrail();
+    visitPage("/", "/en/");
+    visitPage("/modes/merge-ring", "/en/modes/merge-ring/");
+    visitPage("/simulator", "/en/simulator/");
+    expect(pageBefore()).toBe("/modes/merge-ring"); // by links: the arrow steps back to the mode page
+    steppedTo("/en/modes/merge-ring/"); // the arrow (or the browser's Back) steps back to the mode page...
+    visitPage("/modes/merge-ring", "/en/modes/merge-ring/");
+    expect(pageBefore()).toBeNull(); // ... and what lies behind its entry is not known here
+    visitPage("/simulator", "/en/simulator/"); // Open in the studio again: a link
+    expect(pageBefore()).toBe("/modes/merge-ring");
+    // a shared link opens the studio, then Pricing by a link, then the browser's Back: the entry behind the studio is another site's
+    resetTrail();
+    visitPage("/simulator", "/en/simulator/");
+    visitPage("/pricing", "/en/pricing/");
+    expect(pageBefore()).toBe("/simulator");
+    steppedTo("/en/simulator/");
+    visitPage("/simulator", "/en/simulator/");
+    expect(pageBefore()).toBeNull(); // so the arrow is a link to the wall, not a step out of the site
+    visitPage("/pricing", "/en/pricing/"); // the step is forgotten once a page reports: the next page by a link knows the one before
+    expect(pageBefore()).toBe("/simulator");
+    // a step back through the wall's shelves stays on the landing page (no page reports), and a card's link to the studio is a link
+    resetTrail();
+    visitPage("/", "/en/");
+    steppedTo("/en/");
+    visitPage("/simulator", "/en/simulator/");
+    expect(pageBefore()).toBe("/");
+    visitPage("/pricing"); // (a report without its address is a link)
+    expect(pageBefore()).toBe("/simulator");
+    // the step heard after its page reported (React renders a popstate's page inside the router's listener): the same answer
+    resetTrail();
+    visitPage("/simulator", "/en/simulator/");
+    visitPage("/pricing", "/en/pricing/");
+    visitPage("/simulator", "/en/simulator/");
+    expect(pageBefore()).toBe("/pricing");
+    steppedTo("/en/simulator/");
+    expect(pageBefore()).toBeNull();
+    visitPage("/pricing", "/en/pricing/"); // and a link on from there knows its page before
+    expect(pageBefore()).toBe("/simulator");
+    resetTrail();
+    expect(pageBefore()).toBeNull();
+  });
+
+  it("hears the browser's history steps with one popstate listener per document, at the address stepped to", () => {
+    resetTrail();
+    const win = Object.assign(new EventTarget(), { location: { pathname: "/en/simulator/" } }) as unknown as Window;
+    const added = vi.spyOn(win, "addEventListener");
+    hearHistorySteps(win);
+    hearHistorySteps(win); // (every page's header asks: the listener stays the first one)
+    expect(added).toHaveBeenCalledTimes(1);
+    expect(added.mock.calls[0][0]).toBe("popstate");
+    visitPage("/simulator", "/en/simulator/");
+    visitPage("/pricing", "/en/pricing/");
+    visitPage("/simulator", "/en/simulator/");
+    expect(pageBefore()).toBe("/pricing");
+    win.dispatchEvent(new Event("popstate"));
+    expect(pageBefore()).toBeNull();
+    resetTrail();
+  });
+
+  it("the header reports every page, and the studio's back arrow goes back in history to any page of the site the visitor came from", () => {
     const navbar = fs.readFileSync(path.join(ROOT, "src/components/site/Navbar.tsx"), "utf8");
-    expect(navbar).toContain("useEffect(() => visitPage(pathname), [pathname]);");
-    expect(navbar).toMatch(/pageBefore\(\) !== "\/"\) return;\s+e\.preventDefault\(\);\s+window\.history\.back\(\);/);
+    expect(navbar).toContain("useEffect(() => visitPage(pathname, window.location.pathname), [pathname]);");
+    expect(navbar).toMatch(/pageBefore\(\) === null\) return;\s+e\.preventDefault\(\);\s+window\.history\.back\(\);/);
     expect(navbar).toContain('<Link href="/#modes" onClick={goBack}');
+    // --- back-arrow --- the header has the document hear the browser's steps through its history
+    expect(navbar).toContain("useEffect(() => hearHistorySteps(window), []);");
   });
 });
 
