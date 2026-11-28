@@ -1611,7 +1611,7 @@
     "spFixedRunLength": "Zawsze {duration}s przy tych ustawieniach. Zmień liczbę nut albo długość nuty",
     "modeBlueprint": "Laboratorium trybów",
     "blTitle": "Laboratorium trybów",
-    "blDesc": "Każda gra tutaj powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i dostosuj jej ustawienia. Udostępniony link do gry też otworzy się tutaj.",
+    "blDesc": "Każda gra w Laboratorium trybów powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i dostosuj jej ustawienia. Udostępniony link do gry też otworzy się w Laboratorium trybów.",
     "blPreset": "Gra",
     "blFromLink": "Z linku",
     "blLinkNote": "Ta gra przyszła z linkiem. Wybierz grę z listy, żeby wrócić do wbudowanych.",
@@ -4958,7 +4958,7 @@
       },
       "stringBattle": {
         "1": "Zdecyduj, czy życie odbiera przecięta nić, dotknięta nić czy zderzenie.",
-        "2": "Ile kulek walczy, a pierwsze dostają kolory i nazwy twoich drużyn.",
+        "2": "Ile kulek walczy, a skład drużyn nadaje pierwszym swoje kolory i nazwy.",
         "3": "Liczba żyć każdej kulki na start, widoczna na kulce, a przy zerze kulka się roztrzaskuje."
       },
       "ctf": {
@@ -4973,10 +4973,10 @@
       "landClaim": {
         "1": "Wczytaj gotową bitwę krajów z jej zasadą, ścianą i długością klipu.",
         "2": "Uderzenie strąca górny blok, maluje go na kolor uderzającego albo odbiera go rywalowi.",
-        "3": "Ile kolorów walczy o teren, a pierwsze sześć dostaje nazwy i kolory z twojego składu."
+        "3": "Ile kolorów walczy o teren, a skład drużyn nadaje pierwszym sześciu nazwy i kolory."
       },
       "race": {
-        "1": "Ilu zawodników staje na starcie, a pierwszych sześciu dostaje nazwy i kolory twoich drużyn.",
+        "1": "Ilu zawodników staje na starcie, a lista drużyn nadaje pierwszym sześciu nazwy i kolory.",
         "2": "Jak długie jest jedno okrążenie, więc dłuższy tor to dłuższy wyścig.",
         "3": "Zbuduj tor ze wszystkich przeszkód albo wyróżnij jedną, a puchar weźmie od niej nazwę."
       },
@@ -5075,7 +5075,7 @@
         "1": "Wybierz rysunek, od trzech wahadeł z jednym piórem po pięciopłatkowy kwiat Ziemi i Wenus."
       },
       "illusion": {
-        "1": "Piłki suną po prostych, które w sekrecie toczą okrąg, odbijają się w wirujących pierścieniach albo malują wokół ukrytego obrazka.",
+        "1": "Piłki na prostych w sekrecie rysują okrąg, odbijają się w wirujących pierścieniach albo malują wokół ukrytego obrazka.",
         "2": "Ile piłek sunie po prostych, razem rysując mniejszy okrąg toczący się w dużym.",
         "3": "Kształt, w który malujące piłki nigdy nie wjadą, zostawiony na biało do wypatrzenia."
       },

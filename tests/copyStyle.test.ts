@@ -183,9 +183,10 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
   // --- mode-page-words --- (Round two, C3) What a mode page says each first setting does is its own line (ModePage.setting.<mode>.<n>,
   // n from 1 in MODE_FIRST_SETTINGS order), never the studio's tooltip with its slider range and seed: one line per setting, one
   // sentence within 110 characters in English and 140 in Polish and Spanish. Every page of the wall has its lines (C3 the first 25,
-  // C4 the rest), so no page falls back to the studio's tooltip.
+  // C4 the rest), so no page falls back to the studio's tooltip. (C-g1 review) Nor a memory ceiling, in the tips' own phrasings
+  // ("A run builds at most 5,000"), and each line reads on the page exactly as written: the page formats it as an ICU message.
   it("gives every first setting a mode page lists one line: one sentence of what the viewer sees, within 110 characters in English and 140 in Polish and Spanish", () => {
-    const STUDIO_TALK = /slider|typed number|\bseed|Find Simulation|suwak|wpisan|ziarn|Znajdź symulację|deslizador|semilla|Buscar simulación/i;
+    const STUDIO_TALK = /slider|typed number|\bseed|Find Simulation|suwak|wpisan|ziarn|Znajdź symulację|deslizador|semilla|Buscar simulación|builds at most|holds at most|\bmemory\b|buduje najwyżej|mieści najwyżej|pamię|crea como mucho|admite como mucho|tiene como mucho|memoria/i;
     for (const locale of Object.keys(LOCALES) as Locale[]) {
       const lines = (LOCALES[locale] as { ModePage: { setting: Record<string, Record<string, string>> } }).ModePage.setting;
       for (const [mode, byNumber] of Object.entries(lines)) {
@@ -196,6 +197,7 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
           expect(sentences(text), `${locale} ${mode}.${n}: ${text}`).toBe(1);
           expect(text, `${locale} ${mode}.${n}`).toMatch(/\.$/);
           expect(text, `${locale} ${mode}.${n}`).not.toMatch(STUDIO_TALK);
+          expect(String(new IntlMessageFormat(text, locale).format()), `${locale} ${mode}.${n}`).toBe(text); // --- mode-page-words --- (C-g1 review)
         }
       }
       const first = modePageModes().slice(0, 25);

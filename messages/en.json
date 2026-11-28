@@ -1611,7 +1611,7 @@
     "spFixedRunLength": "Always {duration}s with these settings. Change the notes or the note length",
     "modeBlueprint": "Mode Lab",
     "blTitle": "Mode Lab",
-    "blDesc": "Every game here is built from rules that make balls break, merge or multiply. Pick a game and tune its settings. A shared game link opens here too.",
+    "blDesc": "Every game in Mode Lab is built from rules that make balls break, merge or multiply. Pick a game and tune its settings. A shared game link opens in Mode Lab too.",
     "blPreset": "Game",
     "blFromLink": "From a link",
     "blLinkNote": "This game came with a link. Pick one from the list to go back to the built-in games.",
@@ -4912,7 +4912,7 @@
       },
       "multiply": {
         "1": "How many new balls appear every time one slips out through the gap.",
-        "2": "Every escape plays a higher note, and the run ends in a burst when the swarm reaches its limit."
+        "2": "Every escape plays a higher note, and the run ends in a burst at the swarm's limit."
       },
       "target": {
         "1": "How many numbered targets sit round the wall, waiting to be hit in order.",
@@ -4940,8 +4940,8 @@
       },
       "conveyor": {
         "1": "How often the belt drops a new ball into the arena.",
-        "2": "Drop the balls into rings to escape, a bowl that fills up or a field of pegs over bins.",
-        "3": "Each ball freezes where it lands, so the pile grows and gets in the way of the next one."
+        "2": "Drop the balls into rings to escape, a bowl that fills or a peg field over bins.",
+        "3": "Each ball freezes where it lands, so the pile grows and blocks the next one."
       },
       "brickRebuild": {
         "1": "Pick a ready-made smash, from one ball and a paddle to a new ball for every brick."
@@ -4958,7 +4958,7 @@
       },
       "stringBattle": {
         "1": "Pick whether a cut thread, a touched thread or a crash costs a ball a life.",
-        "2": "How many balls fight, the first ones in your team colours and names.",
+        "2": "How many balls fight, and a Teams roster colours and names the first ones.",
         "3": "The lives each ball starts with, shown on the ball, and at zero it shatters."
       },
       "ctf": {
@@ -4972,11 +4972,11 @@
       },
       "landClaim": {
         "1": "Load a ready-made battle of countries, with its rule, its wall and its clip length.",
-        "2": "A hit knocks the top block off, paints it in the hitter's colour or steals it from a rival.",
-        "3": "How many colours fight for the land, the first six named and coloured by your roster."
+        "2": "A hit knocks the top block off, paints it the hitter's colour or steals it from a rival.",
+        "3": "How many colours fight for the land, and a Teams roster names and colours the first six."
       },
       "race": {
-        "1": "How many racers line up on the grid, the first six with your team names and colours.",
+        "1": "How many racers line up on the grid, and a Teams roster names and colours the first six.",
         "2": "How long one lap is, so a longer track makes a longer race.",
         "3": "Build the track from every obstacle or feature one kind, and the cup takes its name."
       },
@@ -4987,7 +4987,7 @@
       },
       "songRing": {
         "1": "Pick the tune on the ring or a surprise, and its name shows only at the end.",
-        "2": "How long the hand takes to go once round the ring, so a shorter lap plays the tune faster.",
+        "2": "How long the hand takes to go round the ring, so a shorter lap plays the tune faster.",
         "3": "How many balls fly in the ring, and more balls light the notes sooner."
       },
       "drop": {
@@ -4996,7 +4996,7 @@
         "3": "Open the floor, and balls that fall out the bottom rain in again from the top."
       },
       "beatDrop": {
-        "1": "Choose what flies in for the ball to land on, from planks and spring pads to big drum pads.",
+        "1": "Choose what flies in under the ball, from planks and spring pads to big drum pads.",
         "2": "The camera follows the ball further and further down, or the ball bounces inside one view.",
         "3": "How high the ball flies between two beats, the same at any tempo."
       },
@@ -5016,11 +5016,11 @@
       "doublePendulum": {
         "1": "Two arms make the classic double pendulum, and a third adds a wild whip at the end.",
         "2": "How many pendulums hang from one pivot, swinging as one at first and then flying apart.",
-        "3": "Two mirrored pendulums hang side by side, and every clash of their bobs flashes and plays a low note."
+        "3": "Two mirrored pendulums hang side by side, and every clash flashes and plays a low note."
       },
       "vortex": {
         "1": "How many balls spiral down the vortex, each playing every ring on its way to the hole.",
-        "2": "How many sound rings lie between the rim and the hole, each a note higher than the one outside it.",
+        "2": "How many sound rings lie between rim and hole, each a note higher than the one outside it.",
         "3": "How hard the centre pulls, and so how many laps a ball makes on its way down."
       },
       "collide": {
@@ -5031,7 +5031,7 @@
       "box": {
         "1": "Squares, circles or a DVD-style logo bounce round the box, and a corner hit flashes.",
         "2": "How many shapes start from the centre, gliding through each other so each keeps its own rhythm.",
-        "3": "The number on each shape drops with every wall hit, and the run ends when they all reach zero."
+        "3": "The number on each shape drops with every wall hit, and the run ends when all reach zero."
       },
       "pendulum": {
         "1": "Hang the pendulums in a row under a bar, round a circle or in a slowly turning galaxy.",
@@ -5040,26 +5040,26 @@
       },
       "polyrhythm": {
         "1": "Dots orbit rings, slide across arcs or swing as a grid of metronomes.",
-        "2": "Voices that all line up at the end of every cycle, voices that drift slowly apart or your own ratios.",
+        "2": "Voices that line up again every cycle, voices that slowly drift apart or your own ratios.",
         "3": "How many voices tick at once, and more voices weave denser patterns up a major scale."
       },
       "orbGrid": {
-        "1": "How many orbs stand across the field, so columns and rows together set how many bounce in the clip.",
+        "1": "How many orbs stand across the field, so columns and rows set how many bounce.",
         "2": "Stand the orbs in a square grid, a disc of rings or a hex grid.",
-        "3": "What changes from orb to orb, such as how bouncy it is, how high it starts or when it drops."
+        "3": "What changes from orb to orb, such as its bounce, how high it starts or when it drops."
       },
       "hoops": {
         "1": "One press sets the hoops, the spin and the look, from eight rainbow hoops to one big hoop.",
         "2": "How many hoops spin together, one inside the next, each carrying one bead.",
-        "3": "How fast the hoops spin as each cycle starts, and too slow leaves the beads resting at the bottom."
+        "3": "How fast the hoops spin as each cycle starts, and too slow leaves the beads at the bottom."
       },
       "starChords": {
-        "1": "One press sets the stars and the look, from five different stars to a duel of two seven-point stars.",
+        "1": "One press sets the stars and the look, from five different stars to a duel of seven-point stars.",
         "2": "How many balls bounce round the circle, each one drawing a star of its own.",
         "3": "Which star each ball draws, set by the points round the rim and how far each bounce jumps."
       },
       "ellipseFoci": {
-        "1": "Pick a starting point, from a whispering gallery to one billiard shot or a volley of a thousand balls.",
+        "1": "Pick a starting point, from a whispering gallery to one billiard shot or a thousand-ball volley.",
         "2": "How many balls fire at once from one focus, all passing through the other one together.",
         "3": "How stretched the pool is, from a plain circle to a long, thin oval."
       },
@@ -5075,22 +5075,22 @@
         "1": "Pick a drawing, from three pendulums swinging one pen to the five-petal flower of Earth and Venus."
       },
       "illusion": {
-        "1": "Balls slide on lines that secretly roll a circle, bounce in turning rings or paint round a hidden picture.",
+        "1": "Balls on straight lines draw a secret circle, bounce in turning rings or paint round a hidden picture.",
         "2": "How many balls slide along the lines, together tracing a smaller circle that rolls inside the big one.",
         "3": "The shape the painting balls can never enter, left white for the viewer to spot."
       },
       "lines": {
-        "1": "The ball also bounces off a small dot in the centre, so the string art takes a new shape.",
+        "1": "The ball also bounces off a small centre dot, so the string art takes a new shape.",
         "2": "How many strings the ball ties before the finished picture flashes with a chord."
       },
       "paint": {
         "1": "Every bounce steers the ball towards the biggest unpainted patch, so the circle fills inside one clip.",
         "2": "Upload a picture and the ball reveals it stroke by stroke, in time with your song.",
-        "3": "How big each dab of paint is next to the ball, and bigger dabs cover the circle sooner."
+        "3": "How big each dab of paint is compared with the ball, and bigger dabs cover the circle sooner."
       },
       "mergeRing": {
         "1": "How many tiers the ladder climbs, and more tiers mean more merges before the final form.",
-        "2": "How long the chute waits between two balls, and short waits fill the ring fast and risk an overflow.",
+        "2": "How long the chute waits between balls, and short waits fill the ring fast and risk an overflow.",
         "3": "The biggest tier the chute drops, and bigger drops reach the final form sooner."
       },
       "perfectFit": {
@@ -7107,7 +7107,7 @@
     "canvasYear": "year [value]",
     "desc": "Two machines that draw one figure and then start over, so every clip loops. Three pendulums swing one pen across paper, or two planets draw a flower with a line every few days.",
     "dmPreset": "Preset",
-    "dmPresetTip": "Three pendulums, one pen: a rotary swing at twice the rate. Lissajous 3:2: two swings, no rotary one. Decay rose: a strong rotary swing and quick friction. Earth and Venus: 13 : 8, the pentagram. Earth and Mars: their real periods, so the pattern creeps round. Jupiter and Saturn: 5 : 2, a triangle.",
+    "dmPresetTip": "Three pendulums, one pen: a rotary swing twice as fast. Lissajous 3:2: two swings, no rotary one. Decay rose: a strong rotary swing and quick friction. Earth and Venus: 13 : 8, the pentagram. Earth and Mars: their real periods, so the pattern creeps round. Jupiter and Saturn: 5 : 2, a triangle.",
     "presetThreePendulums": "Three pendulums, one pen",
     "presetLissajous": "Lissajous 3:2",
     "presetDecayRose": "Decay rose",

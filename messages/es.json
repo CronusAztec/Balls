@@ -1611,7 +1611,7 @@
     "spFixedRunLength": "Siempre {duration}s con estos ajustes. Cambia las notas o la duración de nota",
     "modeBlueprint": "Lab de modos",
     "blTitle": "Lab de modos",
-    "blDesc": "Cada juego de aquí nace de reglas que hacen que las bolas se rompan, se fusionen o se multipliquen. Elige un juego y ajusta sus controles. Un enlace compartido de un juego también se abre aquí.",
+    "blDesc": "Cada juego del Lab de modos nace de reglas que hacen que las bolas se rompan, se fusionen o se multipliquen. Elige un juego y ajusta sus controles. Un enlace compartido de un juego también se abre en el Lab de modos.",
     "blPreset": "Juego",
     "blFromLink": "De un enlace",
     "blLinkNote": "Este juego llegó con un enlace. Elige uno de la lista para volver a los juegos incluidos.",
@@ -4912,7 +4912,7 @@
       },
       "multiply": {
         "1": "Cuántas pelotas nuevas aparecen cada vez que una se escapa por el hueco.",
-        "2": "Cada escape suena una nota más alta y la partida acaba con una explosión cuando el enjambre llega al límite."
+        "2": "Con cada escape suena una nota más alta y la partida acaba con una explosión cuando el enjambre llega al límite."
       },
       "target": {
         "1": "Cuántos objetivos numerados hay en la pared para romperlos en orden.",
@@ -4958,7 +4958,7 @@
       },
       "stringBattle": {
         "1": "Decide si una vida se pierde al cortar un hilo, al tocarlo o al chocar.",
-        "2": "Cuántas bolas luchan, y las primeras llevan los colores y nombres de tus equipos.",
+        "2": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres.",
         "3": "Las vidas con las que empieza cada bola, a la vista sobre ella, y a cero se hace añicos."
       },
       "ctf": {
@@ -4973,10 +4973,10 @@
       "landClaim": {
         "1": "Carga una batalla de países lista, con su regla, su pared y la duración del clip.",
         "2": "Un golpe derriba el bloque de arriba, lo pinta de su color o se lo roba a un rival.",
-        "3": "Cuántos colores luchan por el terreno, y los seis primeros toman nombre y color de tu plantilla."
+        "3": "Cuántos colores luchan por el terreno, y una plantilla de equipos da nombre y color a los seis primeros."
       },
       "race": {
-        "1": "Cuántos corredores salen en la parrilla, y los seis primeros llevan los nombres y colores de tus equipos.",
+        "1": "Cuántos corredores salen en la parrilla, y una lista de equipos da nombre y color a los seis primeros.",
         "2": "Cuánto mide una vuelta, así que una pista más larga da una carrera más larga.",
         "3": "Construye la pista con todos los obstáculos o destaca uno, y la copa toma su nombre."
       },
@@ -5075,7 +5075,7 @@
         "1": "Elige un dibujo, desde tres péndulos con una pluma hasta la flor de cinco pétalos de la Tierra y Venus."
       },
       "illusion": {
-        "1": "Las pelotas dibujan en rectas un círculo secreto, rebotan en anillos que giran o esconden un dibujo al pintar.",
+        "1": "Las pelotas dibujan en rectas un círculo secreto, rebotan en anillos que giran o pintan alrededor de un dibujo oculto.",
         "2": "Cuántas pelotas recorren las rectas, y juntas trazan un círculo menor que rueda dentro del grande.",
         "3": "La forma en la que nunca entran las pelotas que pintan, en blanco para que el espectador la descubra."
       },
@@ -5086,7 +5086,7 @@
       "paint": {
         "1": "Cada rebote dirige la pelota hacia la mayor zona sin pintar, así que el círculo se llena en un clip.",
         "2": "Sube una imagen y la pelota la revela trazo a trazo, al ritmo de tu canción.",
-        "3": "El tamaño de cada pincelada junto a la pelota, y las más grandes cubren antes el círculo."
+        "3": "El tamaño de cada pincelada en relación con la pelota, y las más grandes cubren antes el círculo."
       },
       "mergeRing": {
         "1": "Cuántos niveles tiene la escalera, y con más niveles hacen falta más fusiones antes de la forma final.",
@@ -7107,7 +7107,7 @@
     "canvasYear": "año [value]",
     "desc": "Dos máquinas que dibujan una figura y vuelven a empezar, así que cada clip se repite en bucle. Tres péndulos mueven una pluma sobre el papel, o dos planetas dibujan una flor con una línea cada pocos días.",
     "dmPreset": "Preajuste",
-    "dmPresetTip": "Tres péndulos, una pluma: un péndulo rotatorio al doble de ritmo. Lissajous 3:2: dos péndulos, sin rotatorio. Rosa que se apaga: un péndulo rotatorio fuerte y rozamiento rápido. La Tierra y Venus: 13 : 8, el pentagrama. La Tierra y Marte: sus periodos reales, así que el dibujo va girando. Júpiter y Saturno: 5 : 2, un triángulo.",
+    "dmPresetTip": "Tres péndulos, una pluma: un péndulo rotatorio el doble de rápido. Lissajous 3:2: dos péndulos, sin rotatorio. Rosa que se apaga: un péndulo rotatorio fuerte y rozamiento rápido. La Tierra y Venus: 13 : 8, el pentagrama. La Tierra y Marte: sus periodos reales, así que el dibujo va girando. Júpiter y Saturno: 5 : 2, un triángulo.",
     "presetThreePendulums": "Tres péndulos, una pluma",
     "presetLissajous": "Lissajous 3:2",
     "presetDecayRose": "Rosa que se apaga",
