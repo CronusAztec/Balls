@@ -12,7 +12,7 @@ import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shelfOf } from "@/lib/siteDesign";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
+import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import type { ModeId } from "@/lib/physics/types";
 import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight, IconPlay } from "@/components/ui/icons";
@@ -22,9 +22,10 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * addresses). The mode's card picture and its one-liner, "Open in the studio" as the main action (the card's own look and seed,
  * so the run in the picture is the one that opens), how the mode plays (its panel section's intro), its looks (the gallery's
  * presets with their pictures, then Plain, the card's look and the daily challenge's), the first settings of its own block
- * with their tips and the basics every mode starts with, and the modes next to it on its shelf. Its own title, description,
- * canonical address, hreflang set and social card (public/og/modes/<slug>.jpg, drawn from the card picture). Every word on it
- * is copy that exists elsewhere, so no page repeats another: the mode's own messages, the panel's, the gallery's.
+ * with a line each and the basics every mode starts with, and the modes next to it on its shelf. Its own title, description,
+ * canonical address, hreflang set and social card (public/og/modes/<slug>.jpg, drawn from the card picture). The words on it
+ * are the mode's own messages, the panel's and the gallery's, so no page repeats another, and (--- mode-page-words --- Round
+ * two, C3) each first setting's line is the page's own, ModePage.setting.<mode>.<n>, in place of the studio's tooltip.
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -87,8 +88,9 @@ export default async function ModePage({ params }: Params) {
   const looks = modePageLooks(mode);
   const presets = looks.filter((look) => look.preset);
   const otherLooks = looks.filter((look) => !look.preset);
-  // (each setting's name and tip; one a catalog lacks, a control renamed since, is left out)
-  const own = (await Promise.all((MODE_FIRST_SETTINGS[mode] ?? []).map(async (key) => ({ key, name: await messageOf(locale, key), tip: await messageOf(locale, `${key}Tip`) })))).filter((s): s is { key: string; name: string; tip: string } => !!s.name && !!s.tip);
+  // (each setting's name and its line; one a catalog lacks, a control renamed since, is left out)
+  // --- mode-page-words --- the line is the page's own (ModePage.setting.<mode>.<n>), the studio's tooltip only where none is written yet
+  const own = (await Promise.all((MODE_FIRST_SETTINGS[mode] ?? []).map(async (key, i) => ({ key, name: await messageOf(locale, key), line: (await messageOf(locale, modeSettingLineKey(mode, i))) ?? (await messageOf(locale, `${key}Tip`)) })))).filter((s): s is { key: string; name: string; line: string } => !!s.name && !!s.line);
   const basics = starterSettings(mode).filter((key) => controls.has(key as never));
   const ownSettings = own.length > 0; // (E3 review: a mode with no settings of its own titles the section as the basics)
   const related = relatedModes(mode);
@@ -184,7 +186,7 @@ export default async function ModePage({ params }: Params) {
             )}
           </section>
 
-          {/* the first settings: the mode's own block (each control's name and tip), then the basics every mode starts with */}
+          {/* the first settings: the mode's own block (each control's name and the page's line for it), then the basics every mode starts with */}
           <section className="mt-14 max-w-[760px]" aria-labelledby="mode-settings" data-testid="mode-page-settings">
             <h2 id="mode-settings" className={sectionTitle}>
               {ownSettings ? t("settingsTitle") : t("basicsTitle")}
@@ -194,7 +196,7 @@ export default async function ModePage({ params }: Params) {
                 {own.map((setting) => (
                   <div key={setting.key} className="border-l-2 border-line pl-4">
                     <dt className="text-md font-medium text-ink">{setting.name}</dt>
-                    <dd className="mt-1 text-sm leading-relaxed text-ink-2">{setting.tip}</dd>
+                    <dd className="mt-1 text-sm leading-relaxed text-ink-2">{setting.line}</dd>
                   </div>
                 ))}
               </dl>

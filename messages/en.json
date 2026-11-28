@@ -525,7 +525,7 @@
     "dropLoop": "Rain (Loop)",
     "dropLoopTip": "Opens the floor: balls that fall out of the bottom come back in at the top, so the piece never ends.",
     "picturePaint": "Picture Paint",
-    "picturePaintTip": "Upload any picture and the ball reveals it stroke by stroke – in rhythm with your song, steered so the whole picture appears, paced to finish when the song ends.",
+    "picturePaintTip": "Upload any picture and the ball reveals it stroke by stroke, in rhythm with your song, steered so the whole picture appears and paced to finish when the song ends.",
     "picturePaintDesc": "PNG, JPG, WebP or the first frame of a GIF. The picture is fitted into the circle and stays in your browser. The ball’s brush uncovers it and the run ends at 95% revealed.",
     "choosePictureFile": "Choose picture",
     "dropPictureHere": "Drop your picture here!",
@@ -588,7 +588,7 @@
     "pwPolygonTip": "Maps the bobs of the Circle and Galaxy layouts onto the outline of a polygon that turns once per cycle, instead of a circle.",
     "pwPolygonOff": "Circle",
     "pwCount": "Pendulums",
-    "pwCountTip": "How many pendulums swing side by side. More pendulums make finer waves and richer chords; the notes climb a major scale from the slowest one.",
+    "pwCountTip": "How many pendulums swing side by side. More pendulums make finer waves and richer chords. The notes climb a major scale from the slowest one.",
     "pwBaseOscillations": "Base Swings",
     "pwBaseOscillationsTip": "Swings the slowest pendulum completes per cycle (the classic Harvard wave uses 51). Every next pendulum completes one more, which is what tunes the row to realign exactly once per cycle. Lower numbers give a slow, sparse wave; higher ones a fast, dense one.",
     "pwCycleSeconds": "Cycle Length",
@@ -771,7 +771,7 @@
     "cpCountTip": "How many orbs collide. The slider's usual range is 10 to 2000, and a typed number goes past it. A run builds at most 5,000. They are sized to fill the container, and Ball Size makes them bigger or smaller. On the ring, Bodies on the Ring sets how many lollipops play, 36 by default.",
     "cpCountOnRing": "{count} on the ring",
     "cpSizeSpread": "Size Variety",
-    "cpSizeSpreadTip": "How different the orbs are: 0 makes them all the same size, 100% spreads them from a third to three times the base size. Mass follows the area, so big orbs shove small ones around – and bigger orbs play lower notes.",
+    "cpSizeSpreadTip": "How different the orbs are: 0 makes them all the same size, 100% spreads them from a third to three times the base size. Mass follows the area, so big orbs shove small ones around, and bigger orbs play lower notes.",
     "cpContainer": "Container",
     "cpContainerTip": "The shape the orbs bounce around in: a circle or a square, both filling the centre of the video.",
     "cpContainerCircle": "Circle",
@@ -1040,10 +1040,10 @@
     "dpSegmentsDouble": "Double",
     "dpSegmentsTriple": "Triple",
     "dpCount": "Pendulums",
-    "dpCountTip": "How many pendulums hang from the same pivot. Each one starts a hair (0.05°) further than the last: they swing as one at first and then fly apart – the butterfly effect. Sparring always uses two.",
+    "dpCountTip": "How many pendulums hang from the same pivot. Each one starts a hair (0.05°) further than the last: they swing as one at first and then fly apart. That is the butterfly effect. Sparring always uses two.",
     "dpSparCount": "2 – sparring",
     "dpSpar": "Sparring",
-    "dpSparTip": "Two pendulums hang side by side, start as mirror images and their bobs collide elastically: every hit plays a low, percussive note and flashes – a hard one lights up the whole frame.",
+    "dpSparTip": "Two pendulums hang side by side, start as mirror images and their bobs collide elastically: every hit plays a low, percussive note and flashes. A hard one lights up the whole frame.",
     "dpRandomStart": "Random Start",
     "dpRandomStartTip": "On: every run starts from a high, chaotic position drawn from the seed – Restart for a new one; a found seed or a shared link replays it exactly. Off: the start angles below.",
     "dpAngle1": "Start Angle 1",
@@ -1166,7 +1166,7 @@
     "plLayers": "Layers",
     "plLayersTip": "How many thin rainbow layers the stack holds. The slider's usual range is 20 to 800, and a typed number goes past it. A run builds at most 5,000. With the power doubling on every hit, 120 layers fall in 7 hits and 800 in 10.",
     "plSequence": "Power Sequence",
-    "plSequenceTip": "How the power grows after every hit: doubling (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), the primes (2, 3, 5, 7 …), +1 per hit (1, 2, 3 …) or chaos – every power drawn from the seed between 0 and twice the best so far, so some hits destroy dozens of layers and others change nothing.",
+    "plSequenceTip": "How the power grows after every hit: doubling (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), the primes (2, 3, 5, 7 …), +1 per hit (1, 2, 3 …) or chaos, where every power is drawn from the seed between 0 and twice the best so far, so some hits destroy dozens of layers and others change nothing.",
     "plSeqDouble": "Double (x2)",
     "plSeqFibonacci": "Fibonacci",
     "plSeqPrimes": "Primes",
@@ -1243,7 +1243,7 @@
     "rcShapeCircle": "Circles",
     "rcRosterNote": "Names, colours and emoji of the first six racers come from the Teams & Scoreboard tab.",
     "rcTrackLength": "Track Length",
-    "rcTrackLengthTip": "Length of one lap in screens (the height of the video). A longer track makes a longer race – about two seconds per screen.",
+    "rcTrackLengthTip": "Length of one lap in screens (the height of the video). A longer track makes a longer race, about two seconds per screen.",
     "rcScreens": "{count} screens",
     "rcLaps": "Laps",
     "rcLapsTip": "The lap's rows come round again this many times – a looping track. Every lap ends in the same final sector: a swap zone and a turbo strip.",
@@ -1318,13 +1318,13 @@
     "btArenaBox": "Box",
     "btArenaCircle": "Circle",
     "btShrink": "Shrinking Zone",
-    "btShrinkTip": "From the eighth second the safe zone closes in over 30 s and pushes the squares together – never tighter than the survivors need.",
+    "btShrinkTip": "From the eighth second the safe zone closes in over 30 s and pushes the squares together, never tighter than the survivors need.",
     "btPowerUps": "Power-ups",
     "btPowerUpsTip": "Heal (+35 % HP), shield (blocks the next hit) and speed (1.5× for 5 s) appear at seeded times and places; the square that touches one takes it.",
     "ctfPerTeam": "Squares per Team",
     "ctfPerTeamTip": "How many squares play on each side. 2 against 2 is the classic. The slider's usual range is 1 to 4, and a typed number goes past it. A run builds at most 256 a side.",
     "ctfScoreToWin": "Captures to Win",
-    "ctfScoreToWinTip": "The first team to bring the enemy flag home this many times wins; otherwise the better score wins when the clip ends.",
+    "ctfScoreToWinTip": "The first team to bring the enemy flag home this many times wins. Otherwise the better score wins when the clip ends.",
     "ctfTimeInfo": "Time limit: {seconds}s (the clip length minus the winner banner)",
     "arenaNudge": "Director Nudge",
     "arenaNudgeTip": "How far the director turns a wall rebound toward the action – the nearest opponent, the enemy flag or home with it. 0 is pure physics; it is seeded, so every run stays reproducible.",
@@ -1368,7 +1368,7 @@
     "pdAuto": "Auto Platform",
     "pdAutoTip": "On: a deterministic controller predicts every landing and moves the platform there (the Skill slider decides how well). Off: you move it with the pointer or ← → (A / D).",
     "pdSkill": "Skill",
-    "pdSkillTip": "How well the controller plays. Below 100% it plans some catches a little early or late, aims a little off and reacts later – all from the seed, so the misses and the game over come at the same moments every time for a seed. At 100% it never misses.",
+    "pdSkillTip": "How well the controller plays. Below 100% it plans some catches a little early or late, aims a little off and reacts later. It all comes from the seed, so the misses and the game over come at the same moments every time for a seed. At 100% it never misses.",
     "pdMisses": "Misses Allowed",
     "pdMissesTip": "Misses before the next one ends the game (the hearts above the field).",
     "pdGoal": "Goal",
@@ -1432,7 +1432,7 @@
     "vxDuration": "Spiral Time",
     "vxDurationTip": "Seconds a ball takes from the rim to the hole. The rings are spaced so it crosses them at a steady tempo; the seed nudges that tempo by up to ±8 %, which is what Find Simulation searches.",
     "vxGravity": "Central Pull",
-    "vxGravityTip": "How strongly the centre pulls. It sets the whirl – how many laps a ball makes on the way down – not how long the trip takes.",
+    "vxGravityTip": "How strongly the centre pulls. It sets how many laps a ball makes on the way down, not how long the trip takes.",
     "vxDepthScale": "Depth Cue",
     "vxDepthScaleTip": "A 3-D feel: balls shrink as they sink toward the hole and the throat of the funnel gets darker. 0 keeps everything flat.",
     "vxLoop": "Respawn Loop",
@@ -1801,7 +1801,7 @@
     "ogArrOctagons": "Octagons",
     "ogArrHex": "Hex",
     "ogVaried": "Varied Property",
-    "ogVariedTip": "What differs from orb to orb: how bouncy it is, how high it starts, when it is let go, its size, its gravity – or its period (perfectly elastic orbs that never settle).",
+    "ogVariedTip": "What differs from orb to orb: how bouncy it is, how high it starts, when it is let go, its size, its gravity or its period (perfectly elastic orbs that never settle).",
     "ogPropBounciness": "Bounciness",
     "ogPropHeight": "Drop height",
     "ogPropDelay": "Release delay",
@@ -1899,7 +1899,7 @@
     "flMatchFfa3": "FFA 3",
     "flMatchFfa4": "FFA 4",
     "flFighters": "Fighters",
-    "flFightersTip": "Every slot's fighter, grouped by division. Random lets the seed pick one – Find Simulation then searches the matchup too.",
+    "flFightersTip": "Every slot's fighter, grouped by division. Random lets the seed pick one, and Find Simulation then searches the matchup too.",
     "flFighterN": "Fighter {slot}",
     "flTeamOf": "team {team}",
     "flRandom": "Random (picked by the seed)",
@@ -2168,7 +2168,7 @@
     "growLawMultiply": "Multiply",
     "growLawAdd": "Add",
     "growOnFill": "When it fills",
-    "growOnFillTip": "Stay: the full ball keeps buzzing (the classic Grow). Loop: it holds, shrinks back to its start size and launches again – a seamless loop. Finish: the run ends at the fill, so Find Simulation can search it.",
+    "growOnFillTip": "Stay: the full ball keeps buzzing (the classic Grow). Loop: it holds, shrinks back to its start size and launches again, so the clip loops. Finish: the run ends at the fill, and Find Simulation times that ending to your clip.",
     "growFillStay": "Stay",
     "growFillLoop": "Loop",
     "growFillFinish": "Finish",
@@ -2230,7 +2230,7 @@
     "scBalls": "Balls",
     "scBallsTip": "How many balls draw a star, one star each. The slider's usual range is 1 to 12, and a typed number goes past it. A run builds at most 5,000. Balls past the typed stars take the next free ones.",
     "scStars": "Stars (n/k)",
-    "scStarsTip": "One star per ball as n/k: n points round the rim, the contact point moving k points with every bounce (5/2 is the pentagram). A step sharing a factor with n traces a smaller star several times (10/4 draws 5/2 twice); a step of 1 draws the plain polygon. Press Enter to apply.",
+    "scStarsTip": "One star per ball as n/k: n points round the rim, the contact point moving k points with every bounce (5/2 is the pentagram). A step sharing a factor with n traces a smaller star several times (10/4 draws 5/2 twice), and a step of 1 draws the plain polygon. Press Enter to apply.",
     "scStarsRandom": "Random",
     "scStarsRandomTip": "A random coprime set for the balls: a different point count for each (5 and up, never 6), each with a random step that makes a real star.",
     "scStarsRun": "The stars of the run",
@@ -4899,6 +4899,121 @@
     "looksIntro": "Each look opens the studio with its own settings. A card opens the very run in its picture.",
     "otherLooks": "Or open it as",
     "settingsTitle": "First settings to change",
+    "setting": {
+      "classic": {
+        "1": "One press gives eleven thin rainbow rings on black, their gaps stepping round in a spiral.",
+        "2": "Spread the gaps evenly, line them up in a row or step them round in a spiral.",
+        "3": "Neighbouring rings turn opposite ways, or every ring turns together so a spiral keeps its shape."
+      },
+      "accumulation": {
+        "1": "How long each ball has to find the gap before it freezes on the spot.",
+        "2": "Spikes point in from the outer wall and give every ball more to dodge.",
+        "3": "How many spikes line the outer wall, spread evenly round it."
+      },
+      "multiply": {
+        "1": "How many new balls appear every time one slips out through the gap.",
+        "2": "Every escape plays a higher note, and the run ends in a burst when the swarm reaches its limit."
+      },
+      "target": {
+        "1": "How many numbered targets sit round the wall, waiting to be hit in order.",
+        "2": "Shuffle the numbers round the wall, so the next target can be anywhere."
+      },
+      "grow": {
+        "1": "How much bigger the ball gets with every bounce, and so how soon it fills the ring.",
+        "2": "One press sets the growth, the colours and the look, from a slow burn to an instant fill.",
+        "3": "When the ball fills the ring, it keeps buzzing, shrinks back to start again or ends the run."
+      },
+      "shatter": {
+        "1": "How many hits each segment takes before it breaks, so more hits make a longer demolition.",
+        "2": "How many pieces make up each ring, and smaller pieces take more hits to break a way out."
+      },
+      "colorMatch": {
+        "1": "How many colours the segments share, and fewer colours bring the matches sooner.",
+        "2": "How many segments the ring has, and fewer segments make a shorter run."
+      },
+      "portal": {
+        "1": "How many pairs of portals sit round the ring, and more pairs burn out and open sooner.",
+        "2": "How many jumps a pair of portals takes before it burns out and leaves a gap."
+      },
+      "colourSort": {
+        "1": "Pick a ready-made sort, from a seven-colour rainbow to ten thousand glowing balls."
+      },
+      "conveyor": {
+        "1": "How often the belt drops a new ball into the arena.",
+        "2": "Drop the balls into rings to escape, a bowl that fills up or a field of pegs over bins.",
+        "3": "Each ball freezes where it lands, so the pile grows and gets in the way of the next one."
+      },
+      "brickRebuild": {
+        "1": "Pick a ready-made smash, from one ball and a paddle to a new ball for every brick."
+      },
+      "fightLeague": {
+        "1": "Pick a ready-made matchup, and it sets the fighters and the kind of match.",
+        "2": "Choose a one-on-one duel, a team fight or a bracket that runs until one champion is left.",
+        "3": "Choose each slot's fighter from the divisions, or leave a slot to chance."
+      },
+      "battle": {
+        "1": "How many squares fight, each on its own team and sized to fill the arena.",
+        "2": "The health every square starts with, so more of it makes a longer battle.",
+        "3": "From the eighth second the safe zone closes in and pushes the squares together."
+      },
+      "stringBattle": {
+        "1": "Pick whether a cut thread, a touched thread or a crash costs a ball a life.",
+        "2": "How many balls fight, the first ones in your team colours and names.",
+        "3": "The lives each ball starts with, shown on the ball, and at zero it shatters."
+      },
+      "ctf": {
+        "1": "How many squares play on each side, with two against two as the classic.",
+        "2": "How many captures win the game, or the better score wins when the clip ends."
+      },
+      "territory": {
+        "1": "Two teams split the board into halves and four into quarters, each with the same number of tiles.",
+        "2": "How many balls each team starts with, and more balls move the borders faster.",
+        "3": "Give each team one power, and the bar at the top calls the team by it."
+      },
+      "landClaim": {
+        "1": "Load a ready-made battle of countries, with its rule, its wall and its clip length.",
+        "2": "A hit knocks the top block off, paints it in the hitter's colour or steals it from a rival.",
+        "3": "How many colours fight for the land, the first six named and coloured by your roster."
+      },
+      "race": {
+        "1": "How many racers line up on the grid, the first six with your team names and colours.",
+        "2": "How long one lap is, so a longer track makes a longer race.",
+        "3": "Build the track from every obstacle or feature one kind, and the cup takes its name."
+      },
+      "maze": {
+        "1": "Balls ricochet through, keep one hand on the wall or explore corridors they have not seen yet.",
+        "2": "How many balls race through the maze, dropping in a moment apart.",
+        "3": "A bigger maze has narrower corridors and smaller balls, and takes longer to solve."
+      },
+      "songRing": {
+        "1": "Pick the tune on the ring or a surprise, and its name shows only at the end.",
+        "2": "How long the hand takes to go once round the ring, so a shorter lap plays the tune faster.",
+        "3": "How many balls fly in the ring, and more balls light the notes sooner."
+      },
+      "drop": {
+        "1": "How many balls rain down from the top of the board.",
+        "2": "How many rows of pegs and bars the balls bounce through on the way down.",
+        "3": "Open the floor, and balls that fall out the bottom rain in again from the top."
+      },
+      "beatDrop": {
+        "1": "Choose what flies in for the ball to land on, from planks and spring pads to big drum pads.",
+        "2": "The camera follows the ball further and further down, or the ball bounces inside one view.",
+        "3": "How high the ball flies between two beats, the same at any tempo."
+      },
+      "beatMachine": {
+        "1": "Pick a machine, from a ball hopping down a staircase to marbles playing your own melody."
+      },
+      "runner": {
+        "1": "How many obstacles stand between the square and the finish line.",
+        "2": "How fast the square runs, and faster means longer jumps over wider obstacles.",
+        "3": "How high the square jumps over every obstacle."
+      },
+      "paddle": {
+        "1": "How well the platform plays, and below 100% it starts to miss now and then.",
+        "2": "How many misses the hearts above the field allow before the game is over.",
+        "3": "How hard a hit off the platform's centre kicks the ball sideways and spins it."
+      }
+    },
     "basicsAlso": "Every mode also starts with the basics.",
     "basicsOnly": "The studio's first block holds the basics every mode starts with.",
     "basicsTitle": "Start with the basics",
@@ -6795,7 +6910,7 @@
     "canvasBalls": "{count, plural, one {# ball} other {# balls}}",
     "desc": "A picture of bricks fills the top of the box. Every brick a ball touches breaks, and every few breaks add a ball. At 0 bricks the picture flies back together colour by colour, and it all starts again.",
     "brPreset": "Preset",
-    "brPresetTip": "Smash the emblem: 30 × 30 bricks, 3 balls, a new ball every 4 breaks, at the reference clip's pace. Avalanche: a new ball every break. Big picture: 100 × 100 bricks from your upload. Classic breakout: 1 ball and a paddle, no multiplying. Gold capsules: the paddle catches capsules that triple every ball. Kaleidoscope: 2 real balls and their mirror images in a mosaic.",
+    "brPresetTip": "Smash the emblem: 30 × 30 bricks, 3 balls, a new ball every 4 breaks. Avalanche: a new ball every break. Big picture: your upload in 100 × 100 bricks. Classic breakout: 1 ball and a paddle. Gold capsules: caught capsules triple every ball. Kaleidoscope: 2 balls and their mirror images.",
     "presetEmblem": "Smash the emblem",
     "presetAvalanche": "Avalanche",
     "presetBigPicture": "Big picture",
@@ -6879,7 +6994,7 @@
     "canvasYear": "year [value]",
     "desc": "Two machines that draw one figure and then start over, so every clip loops. Three pendulums swing one pen across paper, or two planets draw a flower with a line every few days.",
     "dmPreset": "Preset",
-    "dmPresetTip": "Three pendulums, one pen: the reference harmonograph (1.5 Hz, 2% apart, a rotary swing at twice the rate). Lissajous 3:2: two swings at 2:3, no rotary one. Decay rose: a strong rotary swing and quick friction. Earth and Venus: 13 : 8, eight years, the pentagram. Earth and Mars: their real periods, so the pattern creeps round. Jupiter and Saturn: 5 : 2, a triangle.",
+    "dmPresetTip": "Three pendulums, one pen: a rotary swing at twice the rate. Lissajous 3:2: two swings, no rotary one. Decay rose: a strong rotary swing and quick friction. Earth and Venus: 13 : 8, the pentagram. Earth and Mars: their real periods, so the pattern creeps round. Jupiter and Saturn: 5 : 2, a triangle.",
     "presetThreePendulums": "Three pendulums, one pen",
     "presetLissajous": "Lissajous 3:2",
     "presetDecayRose": "Decay rose",

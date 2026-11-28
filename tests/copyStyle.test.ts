@@ -5,6 +5,8 @@ import { GALLERY } from "@/content/gallery";
 import { CHANGELOG } from "@/content/changelog"; // --- changelog ---
 import { FAQ_KEYS } from "@/lib/faq";
 import { MODE_CARD_ORDER } from "@/lib/modes";
+import { MODE_FIRST_SETTINGS, modePageModes } from "@/lib/modePages"; // --- mode-page-words ---
+import type { ModeId } from "@/lib/physics/types";
 import { IntlMessageFormat } from "intl-messageformat"; // --- seo --- (plural forms in a meta string)
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -155,6 +157,29 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
     const description = /<p [^>]*data-poster-description[^>]*>/.exec(card)?.[0] ?? "";
     expect(description).not.toBe("");
     expect(description).not.toMatch(/line-clamp|truncate|overflow-hidden|max-h-/);
+  });
+
+  // --- mode-page-words --- (Round two, C3) What a mode page says each first setting does is its own line (ModePage.setting.<mode>.<n>,
+  // n from 1 in MODE_FIRST_SETTINGS order), never the studio's tooltip with its slider range and seed: one line per setting, one
+  // sentence within 110 characters in English and 140 in Polish and Spanish. The first 25 pages of the wall have theirs (C4: the rest).
+  it("gives every first setting a mode page lists one line: one sentence of what the viewer sees, within 110 characters in English and 140 in Polish and Spanish", () => {
+    const STUDIO_TALK = /slider|typed number|\bseed|Find Simulation|suwak|wpisan|ziarn|Znajdź symulację|deslizador|semilla|Buscar simulación/i;
+    for (const locale of Object.keys(LOCALES) as Locale[]) {
+      const lines = (LOCALES[locale] as { ModePage: { setting: Record<string, Record<string, string>> } }).ModePage.setting;
+      for (const [mode, byNumber] of Object.entries(lines)) {
+        const settings = MODE_FIRST_SETTINGS[mode as ModeId] ?? [];
+        expect([locale, mode, Object.keys(byNumber)]).toEqual([locale, mode, settings.map((_, i) => String(i + 1))]);
+        for (const [n, text] of Object.entries(byNumber)) {
+          expect(length(text), `${locale} ${mode}.${n}: ${text}`).toBeLessThanOrEqual(locale === "en" ? 110 : 140);
+          expect(sentences(text), `${locale} ${mode}.${n}: ${text}`).toBe(1);
+          expect(text, `${locale} ${mode}.${n}`).toMatch(/\.$/);
+          expect(text, `${locale} ${mode}.${n}`).not.toMatch(STUDIO_TALK);
+        }
+      }
+      const first = modePageModes().slice(0, 25);
+      expect(first.length).toBe(25);
+      for (const mode of first) expect([locale, mode, Object.keys(lines[mode] ?? {}).length]).toEqual([locale, mode, (MODE_FIRST_SETTINGS[mode] ?? []).length]);
+    }
   });
 
   it("keeps the simulator's section intros and long tips within their budgets", () => {
