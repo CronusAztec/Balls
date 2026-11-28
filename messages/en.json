@@ -5131,7 +5131,17 @@
     "basicsOnly": "The studio's first block holds the basics every mode starts with.",
     "basicsTitle": "Start with the basics",
     "relatedTitle": "Related modes",
-    "allModes": "See every mode"
+    "allModes": "See every mode",
+    "crumbLabel": "Breadcrumb",
+    "index": {
+      "metaTitle": "Every ball simulation mode – {siteName}",
+      "metaDescription": "{count} ball simulation modes, family by family. Each has a page with its looks and first settings, and plays free in your browser.",
+      "badge": "Modes",
+      "title": "Every mode, family by family",
+      "intro": "Each mode has a page with its looks and the first settings to change. Read how one plays, then open it in the studio.",
+      "jump": "Jump to a family",
+      "outro": "Know the one you want? Open the studio and pick it there."
+    }
   },
   "Pwa": {
     "installApp": "Install app",

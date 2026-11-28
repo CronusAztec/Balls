@@ -424,17 +424,18 @@ check("root redirects to a locale", /\/(en|pl|es)\/$/.test(page.url()), `(${page
   // --- site-nav --- an address typed without its language is no dead end: a known page moves on to the same page in the
   // browser's language with the query and the hash kept, and an unknown one stays a 404 in that language
   const visits = {};
-  for (const [name, locale, link] of [["pricing", "en-US", "/pricing/"], ["studio", "pl-PL", "/simulator/?mode=fightLeague#stage"], ["noSlash", "es-ES", "/gallery"], ["unknown", "pl-PL", "/no-such-page/"]]) {
+  for (const [name, locale, link] of [["pricing", "en-US", "/pricing/"], ["studio", "pl-PL", "/simulator/?mode=fightLeague#stage"], ["noSlash", "es-ES", "/gallery"], ["unknown", "pl-PL", "/no-such-page/"], ["modePage", "en-US", "/modes/race/"] /* --- modes-index --- */, ["modesIndex", "pl-PL", "/modes/"], ["noModePage", "es-ES", "/modes/no-such-mode/"]]) {
     const typed = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
     try {
       const tp = await typed.newPage();
       const res = await tp.goto(`${BASE}${link}`, { waitUntil: "domcontentloaded" });
-      if (name !== "unknown") await tp.waitForURL(/\/(en|pl|es)\/(simulator|pricing|gallery)\//, { timeout: 10000 }).catch(() => {});
+      if (name !== "unknown" && name !== "noModePage") await tp.waitForURL(/\/(en|pl|es)\/(simulator|pricing|gallery|modes)\//, { timeout: 10000 }).catch(() => {});
       // (the address as the redirect left it, before the page it leads to tidies its own query)
       const url = tp.url().slice(BASE.length);
       await tp.waitForLoadState("networkidle").catch(() => {});
       await tp.waitForFunction(() => document.querySelectorAll("h1").length > 0, null, { timeout: 10000 }).catch(() => {});
       if (name === "unknown") await tp.waitForFunction(() => document.documentElement.lang === "pl", null, { timeout: 5000 }).catch(() => {});
+      if (name === "noModePage") await tp.waitForFunction(() => document.documentElement.lang === "es", null, { timeout: 5000 }).catch(() => {});
       visits[name] = { first: res.status(), url, lang: await tp.evaluate(() => document.documentElement.lang), exits: await tp.$$eval("main a", (links) => links.map((a) => a.getAttribute("href") ?? "")) };
     } finally {
       await typed.close().catch(() => {});
@@ -444,6 +445,12 @@ check("root redirects to a locale", /\/(en|pl|es)\/$/.test(page.url()), `(${page
     "an address without a language moves on to that page in the browser's language, query and hash kept (/pricing/, /simulator/?mode=…, /gallery)",
     visits.pricing.url === "/en/pricing/" && visits.pricing.lang === "en" && visits.studio.url === "/pl/simulator/?mode=fightLeague#stage" && visits.studio.lang === "pl" && visits.noSlash.url === "/es/gallery/" && Object.values(visits).every((v) => v.first === 404),
     `(${JSON.stringify(Object.fromEntries(Object.entries(visits).map(([k, v]) => [k, `${v.first} ${v.url} ${v.lang}`])))})`,
+  );
+  // --- modes-index --- (Round two, C8) a mode page's address and the index's go on too; an unknown mode stays a 404
+  check(
+    "an address without a language moves on for a mode page and the modes index (/modes/race/, /modes/), and an unknown mode stays a 404 in the browser's language",
+    visits.modePage.url === "/en/modes/race/" && visits.modePage.lang === "en" && visits.modesIndex.url === "/pl/modes/" && visits.modesIndex.lang === "pl" && visits.noModePage.url === "/modes/no-such-mode/" && visits.noModePage.lang === "es",
+    `(${visits.modePage.url} ${visits.modePage.lang}, ${visits.modesIndex.url} ${visits.modesIndex.lang}, ${visits.noModePage.url} ${visits.noModePage.lang})`,
   );
   check(
     "an unknown address without a language stays a 404 in the browser's language, with three ways back: home, the studio and the modes wall",
@@ -508,7 +515,7 @@ for (const asset of ["/notes/fur-elise.mid", "/wallBreak/pop.wav", "/hitSounds/c
 await smokeBlock("pages", async () => {
 // 1. Static pages in every locale
 for (const locale of ["en", "pl", "es"]) {
-  for (const p of ["", "/simulator" /* --- review fix (site-static) --- its sr-only heading */, "/about", "/tiktok-ball-videos", "/feedback", "/privacy", "/terms", "/disclaimer", "/gallery" /* --- daily-gallery --- */, "/changelog" /* --- changelog --- */, "/press" /* --- press --- */]) {
+  for (const p of ["", "/simulator" /* --- review fix (site-static) --- its sr-only heading */, "/about", "/tiktok-ball-videos", "/feedback", "/privacy", "/terms", "/disclaimer", "/gallery" /* --- daily-gallery --- */, "/changelog" /* --- changelog --- */, "/press" /* --- press --- */, "/modes" /* --- modes-index --- */]) {
     const res = await page.goto(`${BASE}/${locale}${p}/`, { waitUntil: "networkidle" });
     const h1 = await page.locator("h1").first().innerText().catch(() => "");
     check(`GET /${locale}${p}`, res.status() === 200 && h1.length > 0, `(${res.status()}, h1="${h1.slice(0, 40)}")`);
@@ -534,6 +541,64 @@ for (const locale of ["en", "pl", "es"]) {
   }
   const clean = Object.values(pages).every((v) => !v.dash && !v.semi && !v.names && v.chars > 200);
   check("copy-pass: the landing, pricing, about, tiktok, gallery, download, feedback, changelog and press pages carry no sentence dashes, semicolons or creator names", clean, `(${JSON.stringify(pages)})`);
+}
+// --- modes-index --- (Round two, C8) The modes index (/<locale>/modes/): in every language a 200 with its own title, canonical and
+// hreflang set, every mode page listed once under its family (each link a page of the export), the family chips jump to their
+// list, no sideways scroll on a 390 px phone; and a mode page's trail leads back to it, "Modes" to the top, its family to its list.
+{
+  const index = {};
+  for (const locale of ["en", "pl", "es"]) {
+    const res = await page.goto(`${BASE}/${locale}/modes/`, { waitUntil: "networkidle" });
+    index[locale] = {
+      status: res.status(),
+      ...(await page.evaluate(() => ({
+        lang: document.documentElement.lang,
+        title: document.title,
+        h1: document.querySelectorAll("h1").length,
+        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+        alternates: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => l.getAttribute("hreflang")).sort(),
+        links: [...document.querySelectorAll("[data-modes-index-mode]")].map((a) => ({ mode: a.getAttribute("data-modes-index-mode"), href: a.getAttribute("href") ?? "", shelf: a.closest("[data-modes-index-shelf]")?.getAttribute("data-modes-index-shelf") ?? "" })),
+        shelves: [...document.querySelectorAll("[data-modes-index-shelf]")].map((s) => s.id),
+        chips: [...document.querySelectorAll('[data-testid="modes-index-jump"] a')].map((a) => a.getAttribute("href") ?? ""),
+        raw: /\{(count|siteName|name)\}/.test(document.querySelector("main")?.innerText ?? ""),
+        // (docs/COPY-STYLE.md: no sentence dashes or semicolons in what a visitor reads)
+        dash: / – |—|;/.test(document.querySelector("main")?.innerText ?? ""),
+      }))),
+    };
+  }
+  const en = index.en;
+  const pageOk = [];
+  for (const link of en.links.slice(0, 3).concat(en.links.slice(-2))) pageOk.push((await page.request.get(new URL(link.href, BASE).href)).status());
+  check(
+    "modes index: /en/, /pl/ and /es/modes/ answer 200 with their own title, canonical and hreflang set, one h1, every mode page once under its family (the links answer 200), a chip for each family, and no sentence dash or semicolon",
+    ["en", "pl", "es"].every((l) => {
+      const x = index[l];
+      return x.status === 200 && x.lang === l && x.h1 === 1 && x.title.length <= 60 && x.canonical === `${BASE}/${l}/modes/` && x.alternates.join() === "en,es,pl,x-default" && x.links.length >= 50 && new Set(x.links.map((k) => k.mode)).size === x.links.length && x.links.every((k) => k.href.startsWith(`${BASE_PATH}/${l}/modes/`) && k.shelf) && x.chips.join() === x.shelves.map((id) => `#${id}`).join() && !x.raw && !x.dash;
+    }) && pageOk.every((st) => st === 200),
+    `(${JSON.stringify(Object.fromEntries(Object.entries(index).map(([l, v]) => [l, [v.status, v.title, v.canonical, v.links.length, v.shelves.join("/")]])))}, pages ${pageOk.join(",")})`,
+  );
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  let tour = {};
+  try {
+    const p = await phone.newPage();
+    await p.goto(`${BASE}/pl/modes/`, { waitUntil: "networkidle" });
+    const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await p.locator('[data-testid="modes-index-jump"] a[href="#loops"]').tap();
+    // (the site scrolls smoothly: wait for the family's heading to settle under the header, 96 px from the top)
+    const jumped = await p.waitForFunction(() => { const r = document.getElementById("loops")?.getBoundingClientRect(); return !!r && r.top >= 80 && r.top < 140 && location.hash === "#loops"; }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+    await p.goto(`${BASE}/pl/modes/pendulum/`, { waitUntil: "networkidle" });
+    const trail = await p.evaluate(() => ({ index: document.querySelector('[data-testid="mode-page-index"]')?.getAttribute("href") ?? "", shelf: document.querySelector('[data-testid="mode-page-shelf"]')?.getAttribute("href") ?? "", label: document.querySelector('[data-testid="mode-page-shelf"]')?.closest("nav")?.getAttribute("aria-label") ?? "" }));
+    await p.getByTestId("mode-page-shelf").tap();
+    const back = await p.waitForURL(/\/pl\/modes\/#loops$/, { timeout: 10000 }).then(() => true).catch(() => false);
+    tour = { sideways, jumped, trail, back };
+  } finally {
+    await phone.close().catch(() => {});
+  }
+  check(
+    "modes index: no sideways scroll on a 390 px phone, a family chip jumps to its list, and a mode page's trail leads back to the index and to its family on it",
+    tour.sideways <= 0 && tour.jumped && tour.trail.index === `${BASE_PATH}/pl/modes/` && tour.trail.shelf === `${BASE_PATH}/pl/modes/#loops` && tour.trail.label.length > 4 && tour.back,
+    `(${JSON.stringify(tour)})`,
+  );
 }
 // --- press --- The press page (/press): in every language a 200 with its own title, canonical and hreflang set, the fact sheet
 // with the build label and the Windows app version, the prices of the billing config, the description in three lengths (each

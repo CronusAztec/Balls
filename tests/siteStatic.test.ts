@@ -10,7 +10,8 @@ import { MODE_IDS, isModeId } from "@/lib/physics/types";
 import { MODE_CARD_ORDER } from "@/lib/modes";
 import sitemap from "@/app/sitemap";
 import manifest from "@/app/manifest";
-import { KNOWN_ROUTES, bestLocale, localeOfPath, unprefixedRedirectScript, unprefixedTarget } from "@/lib/localeRedirect"; // --- site-nav ---
+import { DEEPER_ROUTES, KNOWN_ROUTES, MODE_PAGE_SLUGS, bestLocale, localeOfPath, unprefixedRedirectScript, unprefixedTarget } from "@/lib/localeRedirect"; // --- site-nav --- (--- modes-index --- the mode pages' words)
+import { MODE_PAGES_PATH, modePageModes, modeSlug } from "@/lib/modePages"; // --- modes-index ---
 import { forgetBefore, handOverState, pageBefore, resetTrail, takeHandedState, visitPage } from "@/lib/siteTrail"; // --- site-nav ---
 import { loadDotEnv } from "../scripts/dotenv.mjs";
 import en from "../messages/en.json";
@@ -283,6 +284,70 @@ describe("an address without a language (lib/localeRedirect.ts)", () => {
     expect(page.indexOf("unprefixedRedirectScript(BASE_PATH)")).toBeGreaterThan(0);
     expect(page.indexOf("unprefixedRedirectScript(BASE_PATH)")).toBeLessThan(page.indexOf("<NotFoundContent />"));
     expect(unprefixedRedirectScript("")).not.toMatch(/=>|\b(let|const)\b/);
+  });
+
+  // --- modes-index --- (Round two, C8) a mode page's address without its language, and the modes index's
+  it("sends a mode page's address on, for the fifty mode pages' words only, and the modes index too", () => {
+    expect(MODE_PAGE_SLUGS).toEqual(modePageModes().map(modeSlug));
+    expect(MODE_PAGE_SLUGS).toHaveLength(modePageModes().length);
+    expect(MODE_PAGES_PATH).toBe("/modes");
+    expect(Object.keys(DEEPER_ROUTES)).toEqual(["modes"]);
+    expect(unprefixedTarget({ pathname: "/modes/race/" }, ["en-US"])).toBe("/en/modes/race/");
+    expect(unprefixedTarget({ pathname: "/modes/fight-league" }, ["es-ES"])).toBe("/es/modes/fight-league/");
+    expect(unprefixedTarget({ pathname: "/modes/double-pendulum/", search: "?a=1", hash: "#looks" }, ["pl-PL"])).toBe("/pl/modes/double-pendulum/?a=1#looks");
+    expect(unprefixedTarget({ pathname: "/Balls/modes/sand-plate/" }, ["pl"], "/Balls")).toBe("/Balls/pl/modes/sand-plate/");
+    expect(unprefixedTarget({ pathname: "/modes/" }, ["pl"])).toBe("/pl/modes/");
+    expect(unprefixedTarget({ pathname: "/modes", hash: "#loops" }, ["de"])).toBe("/en/modes/#loops");
+    for (const slug of MODE_PAGE_SLUGS) expect(unprefixedTarget({ pathname: `/modes/${slug}/` }, ["es"]), slug).toBe(`/es/modes/${slug}/`);
+    // an unknown word, a picture of the wall (public/modes/<id>.webp), a deeper path, another route with a second segment, the id instead of the word
+    for (const pathname of ["/modes/nope/", "/modes/classic.webp", "/modes/race/extra/", "/modes/Race/", "/modes/fightLeague/", "/pricing/race/", "/simulator/race/", "/en/modes/race/", "/modes/modes/"]) {
+      expect(unprefixedTarget({ pathname }, ["pl"]), pathname).toBeNull();
+    }
+    expect(unprefixedTarget({ pathname: "/Balls/modes/nope/" }, ["pl"], "/Balls")).toBeNull();
+  });
+
+  it("the 404 page's inline script sends a mode page's address on exactly as the function does", () => {
+    const places = [
+      { pathname: "/modes/race/" },
+      { pathname: "/modes/fight-league", search: "?seed=3", hash: "#looks" },
+      { pathname: "/modes/" },
+      { pathname: "/modes" },
+      { pathname: "/modes/nope/" },
+      { pathname: "/modes/classic.webp" },
+      { pathname: "/modes/race/extra/" },
+      { pathname: "/pricing/race/" },
+      { pathname: "/Balls/modes/sand-plate/", search: "?a=1" },
+      { pathname: "/Balls/modes/nope/" },
+    ];
+    for (const languages of [["pl-PL", "en"], ["es"], ["de", "fr"], [], undefined]) {
+      for (const base of ["", "/Balls"]) {
+        for (const at of places) expect(scripted(at, languages, base), `${JSON.stringify(at)} ${JSON.stringify(languages)} ${base}`).toBe(unprefixedTarget(at, languages, base));
+      }
+    }
+    for (const slug of MODE_PAGE_SLUGS) expect(scripted({ pathname: `/modes/${slug}/` }, ["pl"]), slug).toBe(`/pl/modes/${slug}/`);
+    expect(scripted({ pathname: "/modes/race/" }, undefined, "", "es-ES")).toBe("/es/modes/race/");
+    // still plain ES5 with the words in it
+    expect(unprefixedRedirectScript("")).not.toMatch(/=>|\b(let|const)\b/);
+  });
+
+  it("the modes index is a page with its own head, a sitemap entry and a trail back from every mode page", () => {
+    const index = fs.readFileSync(path.join(ROOT, "src/app/[locale]/modes/page.tsx"), "utf8");
+    expect(index).toContain("export async function generateMetadata");
+    expect(index).toContain("pageMetadata({ locale, path: MODE_PAGES_PATH,");
+    expect(index).toContain("modeShelves()");
+    expect(index).toContain("href={modePagePath(mode)}");
+    expect(index).not.toMatch(/^\s*["']use client["']/);
+    expect(sitemap().filter((e) => /\/(en|pl|es)\/modes\/$/.test(e.url))).toHaveLength(3);
+    const page = fs.readFileSync(path.join(ROOT, "src/app/[locale]/modes/[mode]/page.tsx"), "utf8");
+    expect(page).toContain('breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }])');
+    expect(page).toContain('<nav aria-label={t("crumbLabel")}');
+    expect(page).toContain('<Link href={MODE_PAGES_PATH} ');
+    expect(page).toContain("<Link href={`${MODE_PAGES_PATH}#${shelf}`} ");
+    for (const catalog of [en, pl, es]) {
+      const index = catalog.ModePage.index;
+      for (const key of ["metaTitle", "metaDescription", "badge", "title", "intro", "jump", "outro"] as const) expect(index[key].length, key).toBeGreaterThan(4);
+      expect(catalog.ModePage.crumbLabel.length).toBeGreaterThan(4);
+    }
   });
 
   it("the 404 page speaks the browser's language at an address without one, and offers the wall as a third way back", () => {

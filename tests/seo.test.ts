@@ -420,6 +420,17 @@ describe("sitemap", () => {
     for (const locale of LOCALES) expect(listed.has(pageUrl(locale, "/press")), `${locale} /press`).toBe(PAGE_NAMES.includes("press"));
   });
 
+  // --- modes-index --- (Round two, C8) the modes index: a page of the site (its head is held to the rules above), then the mode pages
+  it("lists the modes index in every language, right before the page of every mode", () => {
+    expect(PAGE_NAMES).toContain("modes");
+    expect(pages.find((p) => p.name === "modes")?.path).toBe("/modes");
+    const urls = sitemap().map((e) => e.url);
+    for (const locale of LOCALES) expect(urls, locale).toContain(pageUrl(locale, "/modes"));
+    const first = urls.findIndex((u) => /\/modes\/[a-z-]+\/$/.test(u));
+    expect(first).toBeGreaterThan(0);
+    expect(urls.slice(first - LOCALES.length, first)).toEqual(LOCALES.map((l) => pageUrl(l, "/modes")));
+  });
+
   it("dates the changelog by its newest release, the download page by the newest Windows app release and the legal pages by their update date", () => {
     vi.stubEnv("SITEMAP_LASTMOD", "2026-09-30T12:34:56+02:00");
     const dateOf = (locale: string, p: string) => sitemap().find((e) => e.url === pageUrl(locale, p))?.lastModified;

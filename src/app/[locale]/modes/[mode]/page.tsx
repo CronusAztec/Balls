@@ -12,7 +12,7 @@ import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { shelfOf } from "@/lib/siteDesign";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
+import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import type { ModeId } from "@/lib/physics/types";
 import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight, IconPlay } from "@/components/ui/icons";
@@ -26,6 +26,8 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * canonical address, hreflang set and social card (public/og/modes/<slug>.jpg, drawn from the card picture). The words on it
  * are the mode's own messages, the panel's and the gallery's, so no page repeats another, and (--- mode-page-words --- Round
  * two, C3) each first setting's line is the page's own, ModePage.setting.<mode>.<n>, in place of the studio's tooltip.
+ * --- modes-index --- (Round two, C8) Its trail leads to the modes index (/<locale>/modes/): "Modes", then the mode's family
+ * on it (/modes/#loops), and the BreadcrumbList says Home > Modes > the mode.
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -95,7 +97,7 @@ export default async function ModePage({ params }: Params) {
   const ownSettings = own.length > 0; // (E3 review: a mode with no settings of its own titles the section as the basics)
   const related = relatedModes(mode);
   const studio = cardHref(mode);
-  const breadcrumbs = await breadcrumbJsonLd(locale, [{ name, path: modePagePath(mode) }]);
+  const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }]); // --- modes-index --- Home > Modes > the mode
   const sectionTitle = "text-xl font-bold text-ink sm:text-2xl";
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -106,11 +108,21 @@ export default async function ModePage({ params }: Params) {
           {/* the mode: its shelf, name and one-liner, the main action, and its card picture beside them from 768 px */}
           <header className="grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-14">
             <div className="min-w-0">
-              <p className="eyebrow text-ink-3">
-                <Link href={`/?family=${shelf}#modes`} className="inline-flex items-center hover:text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-shelf">
-                  {shelfName}
-                </Link>
-              </p>
+              {/* --- modes-index --- the trail: every mode (the modes index), then this mode's family on it */}
+              <nav aria-label={t("crumbLabel")} className="eyebrow text-ink-3">
+                <ol className="flex flex-wrap items-center gap-x-2">
+                  <li className="flex">
+                    <Link href={MODE_PAGES_PATH} className="inline-flex items-center hover:text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-index">
+                      {t("index.badge")}
+                    </Link>
+                  </li>
+                  <li className="flex items-center before:mr-2 before:text-ink-3 before:content-['/']">
+                    <Link href={`${MODE_PAGES_PATH}#${shelf}`} className="inline-flex items-center hover:text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-shelf">
+                      {shelfName}
+                    </Link>
+                  </li>
+                </ol>
+              </nav>
               <h1 className="mt-3 break-words text-2xl font-bold text-ink sm:text-3xl lg:text-4xl">{name}</h1>
               <p className="mt-4 max-w-[56ch] text-lg leading-relaxed text-ink-2">{modes(`${mode}.description`)}</p>
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">

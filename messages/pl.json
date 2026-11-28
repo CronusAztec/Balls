@@ -5131,7 +5131,17 @@
     "basicsOnly": "Pierwszy blok studia ma podstawy, od których zaczyna każdy tryb.",
     "basicsTitle": "Zacznij od podstaw",
     "relatedTitle": "Podobne tryby",
-    "allModes": "Zobacz wszystkie tryby"
+    "allModes": "Zobacz wszystkie tryby",
+    "crumbLabel": "Ścieżka nawigacji",
+    "index": {
+      "metaTitle": "Wszystkie tryby symulacji piłek – {siteName}",
+      "metaDescription": "{count, plural, one {# tryb} few {# tryby} many {# trybów} other {# trybu}} symulacji piłek, rodzina po rodzinie. Każdy ma stronę ze stylami i pierwszymi ustawieniami i działa za darmo w przeglądarce.",
+      "badge": "Tryby",
+      "title": "Wszystkie tryby, rodzina po rodzinie",
+      "intro": "Każdy tryb ma stronę ze swoimi stylami i ustawieniami, które warto zmienić najpierw. Przeczytaj, jak działa, a potem otwórz go w studiu.",
+      "jump": "Przejdź do rodziny",
+      "outro": "Wiesz już, który chcesz? Otwórz studio i wybierz go tam."
+    }
   },
   "Pwa": {
     "installApp": "Zainstaluj aplikację",

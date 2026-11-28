@@ -5131,7 +5131,17 @@
     "basicsOnly": "El primer bloque del estudio tiene lo básico con lo que empieza cada modo.",
     "basicsTitle": "Empieza por lo básico",
     "relatedTitle": "Modos parecidos",
-    "allModes": "Ver todos los modos"
+    "allModes": "Ver todos los modos",
+    "crumbLabel": "Ruta de navegación",
+    "index": {
+      "metaTitle": "Todos los modos de simulación de bolas – {siteName}",
+      "metaDescription": "{count} modos de simulación de bolas, familia por familia. Cada uno tiene su página con sus estilos y primeros ajustes, y se juega gratis en tu navegador.",
+      "badge": "Modos",
+      "title": "Todos los modos, familia por familia",
+      "intro": "Cada modo tiene una página con sus estilos y los primeros ajustes que cambiar. Lee cómo se juega y ábrelo en el estudio.",
+      "jump": "Ir a una familia",
+      "outro": "¿Ya sabes cuál quieres? Abre el estudio y elígelo allí."
+    }
   },
   "Pwa": {
     "installApp": "Instalar la aplicación",
