@@ -9299,7 +9299,7 @@ await smokeBlock("daily-gallery", async () => {
   }
   check(
     "daily: a finished daily run shows the end-of-run panel (number, run length, streak) and copies the challenge link",
-    panel && /#\d+/.test(panelText) && /\d+\.\d s/.test(panelText) && /1 day in a row/.test(panelText) && copied === `${new URL(BASE).origin}${basePath}/en/simulator/?daily=${daily.date}`,
+    panel && /#\d+/.test(panelText) && /\d+\.\ds/.test(panelText) /* (C-g4 review: "28.9s", as the run-end card and the strip write it) */ && /1 day in a row/.test(panelText) && copied === `${new URL(BASE).origin}${basePath}/en/simulator/?daily=${daily.date}`,
     `(${panelText.replace(/\s+/g, " ").slice(0, 120)} → ${copied})`,
   );
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
@@ -12144,7 +12144,8 @@ await smokeBlock("studio-fit", async () => {
 // pick puts the sheet away. --- tablet-sheet --- (round two C7) Portrait tablets (768, 820, 834 and 899 px wide) have the
 // phone's sheet: a tap on the tab strip and a slider moved leave the page where it is and 250 px or more of the canvas in
 // view, the frame and its world as they were, and a resize across 900 px keeps the canvas sharp; a phone held sideways
-// (844×390) keeps its stage whole on the first screen. From 900 px the desk is a column beside
+// (844×390) keeps its stage whole on the first screen, beside the desk's column (C-g4 review: a slider moved keeps it so).
+// From 900 px the desk is a column beside
 // the stage (tab strip on top, panel scrolling in it). The strip's TIME opens the clip length in Recording, its arrows step
 // to the wall's next mode, an info tip opens by keyboard (Escape closes it) and by a tap that leaves its switch alone, the
 // palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage.
@@ -12157,10 +12158,12 @@ await smokeBlock("studio-fit", async () => {
   const hydrated = (p) => p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
   // --- strip-names --- (round two C6) the 50 mode names of a language, each written into the stage strip's name in turn: the
   // ones it cuts (an ellipsis, a clamped line, or a strip pushed wider than the stage), the ones on two lines, and the size of
-  // the mode arrows. The page's own text node goes back afterwards, so React keeps writing the mode's name into it
+  // the mode arrows. The page's own text node goes back afterwards, so React keeps writing the mode's name into it.
+  // --- strip-fit --- (C-g4 review) the strip picks its readouts for the name it shows (StageStrip.tsx: a MutationObserver on
+  // the name), so each name is measured after a microtask has let it do so, as it does before a mode's first paint
   const stripNamesOf = (lang) => Object.values(JSON.parse(fs.readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), "utf8")).Modes).map((m) => m?.name).filter(Boolean);
   const stripFit = (p, names) =>
-    p.evaluate((names) => {
+    p.evaluate(async (names) => {
       const strip = document.querySelector('[data-testid="stage-strip"]');
       const name = strip.querySelector('[data-testid="stage-mode-name"]');
       const own = [...name.childNodes];
@@ -12168,6 +12171,7 @@ await smokeBlock("studio-fit", async () => {
       const twoLines = [];
       for (const n of names) {
         name.textContent = n;
+        await Promise.resolve();
         if (name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1 || strip.scrollWidth > strip.clientWidth + 1) cut.push(n);
         else if (name.getBoundingClientRect().height > parseFloat(getComputedStyle(name).lineHeight) * 1.5) twoLines.push(n);
       }
@@ -12428,8 +12432,9 @@ await smokeBlock("studio-fit", async () => {
   // slider moved leave the page at its top with 250 px or more of the canvas in view above the sheet, the slider on screen;
   // the stage frame keeps its size and its 16:9 world (a seeded link plays the same run as before); 900 px keeps the desk
   // column. A resize across 900 px with the sheet open keeps the canvas' bitmap at its full size (sharp, not the scaled box).
-  // Held sideways (a phone of 844×390) 768-899 px keeps the panel under the stage: the sheet's strip and bar would cover
-  // 100 px of the first screen's canvas there
+  // Held sideways (a phone of 844×390) 768-899 px has no sheet: the sheet's strip and bar would cover 100 px of the first
+  // screen's canvas there. --- tablet-sheet --- (C-g4 review) There the desk is the column beside the stage it is from
+  // 900 px: the panel under the stage scrolled the page 959-1,047 px off the canvas with one tap on the tab strip
   const portrait = await browser.newContext({ viewport: { width: 768, height: 1024 }, hasTouch: true, deviceScaleFactor: 2 });
   try {
     const p = await portrait.newPage();
@@ -12488,15 +12493,27 @@ await smokeBlock("studio-fit", async () => {
       across.every((a) => a.sharp && a.world === "800x450" && a.seen >= 250) && across[0].sheet && !across[1].sheet && across[1].column && across[2].sheet && across[3].sheet,
       `(${JSON.stringify(across.map((a) => ({ seen: a.seen, frame: a.frame, world: a.world, sharp: a.sharp, sheet: a.sheet, column: a.column })))})`,
     );
-    // held sideways: no sheet, the whole canvas on the first screen
-    await p.setViewportSize({ width: 844, height: 390 });
-    await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
-    await hydrated(p);
-    await p.waitForTimeout(300);
-    const sideways = await look();
+    // held sideways: no sheet, the whole canvas on the first screen (--- tablet-sheet --- C-g4 review: the desk a column beside
+    // the stage, and the whole canvas still in view after a tap on the tab strip and a slider moved, its frame and world kept)
+    const sideways = [];
+    for (const [width, height] of [[844, 390], [800, 600]]) {
+      await p.setViewportSize({ width, height });
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      const first = await look();
+      await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).tap();
+      await p.waitForTimeout(500);
+      const slider = p.locator('#studio-panel input[type="range"]').filter({ visible: true }).first();
+      await slider.focus();
+      await p.keyboard.press("ArrowRight");
+      await p.keyboard.press("ArrowRight");
+      await p.waitForTimeout(400);
+      sideways.push({ size: `${width}x${height}`, first, moved: await look() });
+    }
     check(
-      "a phone held sideways (844×390) keeps the panel under the stage and its whole canvas on the first screen (no sheet over it)",
-      !sideways.sheet && sideways.world === "800x450" && sideways.sharp && sideways.seen >= sideways.h - 1,
+      "held sideways (844×390, 800×600) the desk is a column beside the stage: no sheet, the whole canvas on the first screen, and a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world kept",
+      sideways.length === 2 && sideways.every(({ first, moved }) => !first.sheet && first.column && first.world === "800x450" && first.sharp && first.seen >= first.h - 1 && !moved.sheet && moved.column && moved.scrollY === 0 && moved.seen >= moved.h - 1 && moved.frame === first.frame && moved.world === "800x450" && moved.sharp && moved.slider === true),
       `(${JSON.stringify(sideways)})`,
     );
   } catch (err) {
@@ -12544,6 +12561,7 @@ await smokeBlock("studio-fit", async () => {
     const bars = {};
     const names = {}; // --- one-name --- (round two, C5)
     const deskNames = {}; // --- strip-names --- (round two C6)
+    const deskSeeds = {}; // --- strip-fit --- (C-g4 review)
     for (const lang of ["en", "pl", "es"]) {
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
@@ -12556,6 +12574,14 @@ await smokeBlock("studio-fit", async () => {
         return { themes: themes.length, themesCut: themes.filter(cut).map((l) => l.textContent), railCut: rail.filter(cut).map((l) => l.closest("[data-section]").getAttribute("data-section")), arenas: [...arenas.querySelectorAll("[data-label]")].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" "), arenasName: arenas.getAttribute("aria-label") };
       });
       deskNames[lang] = await stripFit(p, stripNamesOf(lang)); // --- strip-names ---
+      // --- strip-fit --- (C-g4 review) the readouts beside the page's own name, once the strip has its name back
+      await p.waitForTimeout(100);
+      deskSeeds[lang] = await p.evaluate(() => {
+        const strip = document.querySelector('[data-testid="stage-strip"]');
+        const shown = (sel) => { const el = strip.querySelector(sel); return !!el && getComputedStyle(el).display !== "none"; };
+        const name = strip.querySelector('[data-testid="stage-mode-name"]');
+        return { name: name.textContent, fit: strip.dataset.fit ?? null, seed: shown('[data-strip="seed"]') ? strip.querySelector('[data-strip="seed"] .num').textContent : null, pinned: !!strip.querySelector('[data-strip="seed"] [role="img"]'), whole: name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1 && strip.scrollWidth <= strip.clientWidth + 1 };
+      });
       const before = await bar();
       await p.locator(".studio-transport button").first().click();
       await p.waitForTimeout(800);
@@ -12584,6 +12610,13 @@ await smokeBlock("studio-fit", async () => {
       "1280 px: the stage strip shows each of the 50 mode names whole on one line in en, pl and es",
       Object.values(deskNames).every((n) => n.names >= 50 && n.cut.length === 0 && n.twoLines === 0),
       `(${JSON.stringify(deskNames)})`,
+    );
+    // --- strip-fit --- (C-g4 review) a name that leaves room for it keeps the seed on the strip: Classic in a 1280 × 800
+    // window shows its pinned seed (it was hidden there for every mode, the readouts' widths set by the longest name)
+    check(
+      "1280 px: beside Classic's name the stage strip shows the run's pinned seed in en, pl and es, the name whole",
+      deskSeeds.en?.name === "Classic" && Object.keys(deskSeeds).length === 3 && Object.values(deskSeeds).every((d) => d.seed === "7" && d.pinned && d.whole),
+      `(${JSON.stringify(deskSeeds)})`,
     );
   } catch (err) {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
@@ -12914,11 +12947,23 @@ await smokeBlock("studio-looks", async () => {
       const tMake = t.getByTestId("make-clip");
       if (!(await tMake.isVisible())) await t.getByRole("toolbar").getByRole("button", { name: "Mode", exact: true }).tap();
       await tMake.scrollIntoViewIfNeeded();
-      const below = await t.evaluate(() => { const r = document.querySelector("main canvas")?.getBoundingClientRect(); return r ? Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) : null; });
+      // (--- tablet-sheet --- C-g4 review) the stage seen: on screen, under the header, above the fixed sheet and the bar over it
+      const seenOf = () => t.evaluate(() => {
+        const r = document.querySelector("main canvas")?.getBoundingClientRect();
+        if (!r) return null;
+        const desk = document.querySelector(".studio-desk");
+        const bar = document.querySelector(".studio-transport")?.getBoundingClientRect();
+        let floor = innerHeight;
+        if (desk && getComputedStyle(desk).position === "fixed") floor = Math.min(floor, desk.getBoundingClientRect().top);
+        if (bar && bar.top > r.top) floor = Math.min(floor, bar.top);
+        const ceil = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+        return { seen: Math.round(Math.max(0, Math.min(r.bottom, floor) - Math.max(r.top, ceil))), height: Math.round(r.height) };
+      });
+      const below = (await seenOf())?.seen ?? null;
       await tMake.tap();
       const tMade = await t.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 45000 }).then(() => true).catch(() => false);
       await t.waitForTimeout(1200);
-      const stage = await t.evaluate(() => { const r = document.querySelector("main canvas")?.getBoundingClientRect(); return r ? { seen: Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)), height: Math.round(r.height) } : null; });
+      const stage = await seenOf();
       check(
         "make a clip: at 768 portrait a tap on Make me a clip in the open sheet plays the clip with the stage in view above it",
         tMade && below !== null && stage !== null && stage.seen >= Math.min(stage.height, 1024) / 2,

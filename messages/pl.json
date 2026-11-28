@@ -4846,7 +4846,7 @@
     "cardLoading": "Dzisiejsze wyzwanie",
     "cardText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich. Naciśnij play, obejrzyj dzisiejszy przebieg i wyślij wyzwanie znajomemu.",
     "cardSeed": "Ziarno {seed}",
-    "cardPlayed": "Zagrane dziś · {seconds} s",
+    "cardPlayed": "Zagrane dziś · {seconds}s",
     "cardImageAlt": "{mode}, tryb dzisiejszego wyzwania",
     "play": "Zagraj dzisiejsze ziarno",
     "nextIn": "Następne wyzwanie za {time}",
@@ -4854,7 +4854,7 @@
     "barActive": "Wyzwanie dnia #{number} · {mode} · ziarno {seed}",
     "barIdle": "Wyzwanie dnia: jeden tryb, jedno ziarno, dziś takie same dla wszystkich",
     "resultTitle": "Wyzwanie dnia #{number} ukończone",
-    "resultTime": "{seconds} s",
+    "resultTime": "{seconds}s",
     "resultInvite": "Wyślij znajomym to samo ziarno i porównajcie swoje przebiegi.",
     "copyResult": "Kopiuj link do wyzwania",
     "copied": "Skopiowano. Wklej, gdzie chcesz."

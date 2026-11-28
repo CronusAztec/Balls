@@ -144,8 +144,8 @@ keyboard hints and the uppercase `eyebrow` labels. The `num` utility gives tabul
 | Width | Studio | Site |
 | --- | --- | --- |
 | ≥ 1536 px | rail with icons and labels (240 px) · stage · panel (380 px) | 1200 px container, reading column 680 px with a sticky table of contents on the legal pages |
-| 1280–1535 px | icon rail (64 px, labels as tooltips) · stage · panel | as above |
-| 768–1279 px | from 900 px: stage · the desk, a sticky column of 340 px (the tab strip on top, the panel scrolling under it); under 900 px held sideways: stage, then the rail as a sticky tab strip, then the panel; held upright: as below | the reading column alone |
+| 1280–1535 px | rail with icons and labels (200 px) · stage · panel (340 px) | as above |
+| 768–1279 px | from 900 px: stage · the desk, a sticky column of 340 px (the tab strip on top, the panel scrolling under it); under 900 px held sideways: the same; held upright: as below | the reading column alone |
 | < 768 px | (and 768–899 px held upright: portrait tablets) stage with the transport bar pinned to the bottom; the tab strip is the peek of a bottom sheet that opens to half the height, the stage scaled down to stay in view above it (a press on the open tab puts it away and keeps its blocks) | a menu sheet from the header |
 
 The canvas frame is sized from the viewport only (the stage column's width and the screen height), so it changes size

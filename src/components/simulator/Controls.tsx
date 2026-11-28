@@ -450,8 +450,8 @@ export default function Controls(props: ControlsProps) {
   const [focusTick, setFocusTick] = useState(0);
   // --- tablet-sheet --- (round two C7) the bottom sheet up to 899.98 px held upright too (globals.css): a portrait tablet
   // (768, 810, 820, 834 px wide) keeps its canvas in view above the open sheet, where the panel under the stage scrolled it
-  // off the screen. A phone held sideways (844 × 390) keeps the stage whole on its first screen with the panel under it:
-  // the sheet's tab strip and bar would cover 100 px of its canvas there.
+  // off the screen. A phone held sideways (844 × 390) has no sheet: the sheet's tab strip and bar would cover 100 px of its
+  // canvas there, so (C-g4 review) its desk is the column beside the stage it has from 900 px.
   const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
   const railColumn = useMediaQuery("(min-width: 1280px)"); // --- site-nav --- the rail is a column from 1280 px (globals.css): its toolbar says so
   const mod = useModifierKey();
@@ -610,7 +610,8 @@ export default function Controls(props: ControlsProps) {
 
   // --- site-redesign --- the rail's groups, with their icons (the Recording group moved after the Arenas, before the presets)
   // --- one-name --- (round two, C5) two groups carry a short label for the tab strip of a phone and of the desk column, where
-  // a label has two short lines (TabStrip shows it there, the full label everywhere else and as the button's name)
+  // a label has two short lines (TabStrip shows it there, the full label everywhere else and as the button's name). (C-g4
+  // review) English and Spanish give Teams their whole label as its short one, which fits those two lines: only Polish shortens it
   const sections: { id: ControlSection; icon: ReactNode; label: string; shortLabel?: string }[] = [
     { id: "ball", icon: <IconBall />, label: t("ballPhysicsTab") },
     { id: "wall", icon: <IconRings />, label: t("wallSettingsTab") },
@@ -2394,8 +2395,8 @@ export default function Controls(props: ControlsProps) {
 /**
  * --- studio-fit --- Brings `el` to the middle of the panel's own scroll box where the panel scrolls on its own (beside the
  * stage, in the desk column, in the phone's sheet), so the page and its stage stay where they are; where the panel does
- * not scroll on its own (its blocks fit) or scrolls with the page (768–899 px held sideways, the panel under the stage:
- * --- tablet-sheet --- round two C7, upright it is the sheet), the page scrolls.
+ * not scroll on its own (its blocks fit), the page scrolls. (--- tablet-sheet --- round two C7 and its review: 768–899 px
+ * has the sheet held upright and the desk column held sideways, so no width scrolls the panel with the page any more.)
  */
 function scrollIntoPanel(el: HTMLElement): void {
   const body = el.closest<HTMLElement>("#studio-panel-body");

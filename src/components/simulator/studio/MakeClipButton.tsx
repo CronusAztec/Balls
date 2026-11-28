@@ -69,19 +69,26 @@ export default function MakeClipButton({ make, variant = "primary", size = "md",
  * always is (Simulator.tsx, beside the stage strip): the buttons come and go with the starter block and the ready screen, and
  * a region added together with its words is not read. Each made clip is announced once, and a second clip with the same words
  * is read again (the words go for a moment first). Nothing is announced on arrival, a mode change or a new clip length.
+ * (C-g4 review) The words go, unannounced, once the page moves to another mode: the clip is no longer on the page, and a
+ * screen reader that reads the region later would name a clip of another mode.
  */
-export function MakeClipStatus({ made, seconds }: { made: { mode: ModeId } | null; seconds: number }) {
+export function MakeClipStatus({ made, seconds, mode }: { made: { mode: ModeId } | null; seconds: number; mode: ModeId }) {
   const t = useTranslations("SiteRedesign.studio");
   const modes = useTranslations("Modes");
   const [words, setWords] = useState("");
   const length = useRef(seconds);
+  const shown = useRef(mode); // --- make-clip-status --- (C-g4 review) the page's mode, for the announcement's timer
   useEffect(() => {
     length.current = seconds;
   }, [seconds]);
   useEffect(() => {
+    shown.current = mode;
+    if (made && mode !== made.mode) setWords("");
+  }, [mode, made]);
+  useEffect(() => {
     if (!made) return;
     setWords("");
-    const id = window.setTimeout(() => setWords(t("makeClipReady", { mode: modes(`${made.mode}.name`), seconds: length.current })), 150);
+    const id = window.setTimeout(() => shown.current === made.mode && setWords(t("makeClipReady", { mode: modes(`${made.mode}.name`), seconds: length.current })), 150);
     return () => window.clearTimeout(id);
   }, [made, t, modes]);
   return (

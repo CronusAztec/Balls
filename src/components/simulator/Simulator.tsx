@@ -4696,7 +4696,7 @@ export default function Simulator() {
         fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />}
       />
       {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
-      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} />
+      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} />
       <div className="studio-stage-area stage-vignette relative">
         {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
         {shareCopied && (

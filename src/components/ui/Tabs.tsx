@@ -20,7 +20,8 @@ import { scrollBehavior } from "@/lib/reducedMotion"; // --- studio-fit ---
  * --- one-name --- (round two, C5) An item may carry a short label too: its label then holds both words, `data-label="full"`
  * and `data-label="short"`, and the strip's own stylesheet shows one of them (globals.css: the studio's tab strip shows the
  * short one where its labels are two short lines, "Arenas" for "Arenas & Split Screen"). The button keeps the full label as
- * its name (aria-label) and its title, so a screen reader and a hover read the whole name at every width.
+ * its name (aria-label) and its title, so a screen reader and a hover read the whole name at every width. (C-g4 review) A short
+ * label the same as the label is none: a language whose whole label fits the strip gives it as its short one.
  */
 export interface TabStripItem {
   id: string;
@@ -96,6 +97,7 @@ export default function TabStrip({
     <div role="toolbar" aria-label={label} aria-orientation={orientation} className={className}>
       {items.map((item, index) => {
         const on = isOn(item.id);
+        const short = item.shortLabel && item.shortLabel !== item.label ? item.shortLabel : null; // --- one-name --- (C-g4 review)
         return (
           <button
             key={item.id}
@@ -117,15 +119,15 @@ export default function TabStrip({
             onFocus={(e) => focusVisible(e.currentTarget) && showTip(item, e.currentTarget)}
             onBlur={hideTip}
             title={item.label}
-            aria-label={item.shortLabel ? item.label : undefined /* --- one-name --- the full label, whichever word shows */}
+            aria-label={short ? item.label : undefined /* --- one-name --- the full label, whichever word shows */}
             data-section={item.id}
             className={cx("group/tab relative cursor-pointer", itemClassName, item.className)}
           >
             {item.icon}
-            {item.shortLabel ? (
+            {short ? (
               <span className={labelClassName} /* --- one-name --- */>
                 <span data-label="full">{item.label}</span>
-                <span data-label="short">{item.shortLabel}</span>
+                <span data-label="short">{short}</span>
               </span>
             ) : (
               <span className={labelClassName}>{item.label}</span>
