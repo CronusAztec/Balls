@@ -185,7 +185,11 @@ counts any event. So no fingerprint, plan or digest moves. A mode with a protect
 first that its verdict lands outside the pin's window. `tests/endSting.test.ts` holds every verdict that rings it. A mode that
 holds its verdict with a constant of its own (Bullseye's `FINAL_HOLD_MS`, Paddle Keep-Up's `GAME_OVER_HOLD_SEC`) rings it
 there, and a verdict that lands on a beat closes on `endCrashEvent()` instead, the impact accent under the same rules (Beat
-Drop, whose hold's landings sound as extras too).
+Drop, whose hold's landings sound as extras too). Set its level as a tail against the body: the loudest 3 s of the fast
+export's last 3.5 s stay within about 1 LU of the loudest 3 s before them, or of the clip's own ending without the sting, so a
+sparse run rings it far under `END_STING_LEVEL`. A new extra sound also updates every smoke check of `scripts/smoke-test.mjs`
+that counts the mode's oscillators (their types, pitches or note ladder), and the mode's smoke blocks run with `SMOKE_ONLY`
+before the commit.
 
 ## Checking the mode as you go
 

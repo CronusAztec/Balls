@@ -36,7 +36,9 @@ export function endStingRoot(hz: number): number {
  * climax. Measured on the fast export of the seven start looks it was built for (seed 7): at level 1 the held chord came 4–13 LU
  * over the run before it, so the export's loudness normalisation pulled that run down by up to 7 LU (Portal's 7.0, Journey's 5.1,
  * Polyrhythm's 4.4, the race's 4.1) to make room for its last 2 s; at 0.3 every run keeps its loudness within 0.6 LU and no clip
- * ends in silence. A mode whose run is quieter rings it lower (`EndStingOptions.level`: Polyrhythm's POLY_STING_LEVEL).
+ * ends in silence. A mode whose run is quieter rings it lower (`EndStingOptions.level`: Polyrhythm's POLY_STING_LEVEL; and, measured
+ * as a tail against the body – the loudest 3 s of the clip's last 3.5 s within about 1 LU of the loudest 3 s before them –
+ * Bullseye's, Paddle Keep-Up's and the Beat Runner's, B-g5 review).
  */
 export const END_STING_LEVEL = 0.3;
 

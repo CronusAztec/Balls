@@ -250,10 +250,13 @@ export const PD_KICK_ACCENT_LEVEL = 0.95;
 export const PD_HAT_LEVEL = 0.55;
 export const PD_SERVE_HAT_LEVEL = 0.5;
 /**
- * --- end-sting --- (round two, B5a) The end sting's level (the win card's chord, GAME OVER's minor one): a hair under
- * END_STING_LEVEL, so it is not a level the walls play at either – each of the game's voices keeps a level of its own.
+ * --- end-sting --- (round two, B5a) The end sting's level (the win card's chord, GAME OVER's minor one), not a level the walls
+ * play at either – each of the game's voices keeps a level of its own. (B-g5 review) Measured as a tail against the body (the
+ * loudest 3 s of the clip's last 3.5 s against the loudest 3 s before them, Chromium's fast export): at 0.28 the held chord came
+ * 5.5–6.6 LU over a game this sparse – the clip's loudest moment – so it rings far under END_STING_LEVEL, under the win or GAME
+ * OVER accent it holds on from.
  */
-export const PD_STING_LEVEL = 0.28;
+export const PD_STING_LEVEL = 0.08;
 
 /**
  * The ball radius (field heights) for a Ball Size (px at the default 8), from 0.012 – --- review fix (uncap-all) --- no

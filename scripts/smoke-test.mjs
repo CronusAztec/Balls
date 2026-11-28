@@ -347,6 +347,22 @@ const uploadMusicBed = async (seconds) => {
 const sliderValue = (label) => page.locator(`input[aria-label="${label}"]`).inputValue();
 /** The canvas' data-* attributes: what the run mirrors there for the checks. */
 const canvasData = () => page.evaluate(() => ({ ...document.querySelector("main canvas").dataset }));
+// --- end-sting --- (B-g5 review)
+/**
+ * Whether an instrumented oscillator `o` ({ f, type, at }) is a voice of the end sting (lib/physics/endSting.ts, played by
+ * loopTones.ts `scheduleCompletionChord()`) that started at `at` on the root `rootHz` (folded into G2–G3): its five voices (the
+ * root, its fifth, octave and twelfth, the 10th) as sines of f and 2f, the ding's three partials (LOOP_CHORD.dingHz × LOOP_DING),
+ * the sub's 110 Hz body and 1400 Hz click, and the 1.7 Hz tremolo – every one started together. A mode's own voice sounding at
+ * that moment is none of them, so the checks that count a mode's voices leave the sting out and pin it on its own.
+ */
+const isStingVoice = (o, at, rootHz, minor = false) => {
+  if (o.at !== at) return false;
+  const voices = [1, 1.5, 2, 3, 2 ** ((minor ? 15 : 16) / 12)].flatMap((k) => [k * rootHz, 2 * k * rootHz]);
+  return [...voices, 932, 932 * 2.76, 932 * 5.4, 110, 1400, 1.7].some((g) => Math.abs(o.f / g - 1) < 0.005);
+};
+/** The sting's 1.7 Hz tremolos among `tones`: one per sting. */
+const stingTremolos = (tones) => tones.filter((o) => o.type === "sine" && Math.abs(o.f - 1.7) < 1e-3);
+// --- end end-sting ---
 /**
  * The clean slate between two blocks of a narrowed run (a shard, SMOKE_ONLY; the full suite never calls it): the pages and
  * contexts a block left open are closed, the main page leaves its document (its run, its audio, whatever a check instrumented
@@ -5041,7 +5057,8 @@ await smokeBlock("odd-string-battle", async () => {
     window.__sbBuffers = buffers;
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function () {
-      if (this.frequency.value !== 1) osc.push(this.frequency.value);
+      // (--- end-sting --- B-g5 review) with its type and the audio time it starts at: the verdict's sting shares its tremolo's
+      if (this.frequency.value !== 1) osc.push({ f: this.frequency.value, type: this.type, at: arguments[0] ?? this.context.currentTime });
       return start.apply(this, arguments);
     };
     const play = AudioBufferSourceNode.prototype.start;
@@ -5106,15 +5123,33 @@ await smokeBlock("odd-string-battle", async () => {
     ended && data.seed === "4" && data.sbAlive === "1" && winner >= 0 && lives[winner] > 0 && lives.filter((l) => l === 0).length === 3 && Number(data.sbCuts) >= 12 && Number(data.sbLivesLost) >= 12 && data.sbSlowMos === "1" && data.sbBanner === "1" && !!data.sbWinnerName && held && endScreen,
     `(${JSON.stringify({ seed: data.seed, alive: data.sbAlive, winner: data.sbWinner, name: data.sbWinnerName, lives: data.sbLives, kills: data.sbKills, cuts: data.sbCuts, lost: data.sbLivesLost, finale: data.sbFinale, speed: data.sbSpeed, strobe: data.sbStrobe })}, held=${held}, end screen=${endScreen})`,
   );
-  const pitches = await page.evaluate(() => window.__sbOsc);
+  const tones = await page.evaluate(() => window.__sbOsc);
   const buffers = await page.evaluate(() => window.__sbBuffers);
-  const notes = pitches.filter((f) => f < 1100).map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
+  const midi = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+  // --- end-sting --- (B-g5 review) the verdict's sting (lib/physics/endSting.ts: the held completion chord, its 1.7 Hz tremolo
+  // and every voice started together) rings once, on the winner's own bounce note folded into G2–G3; every other voice under
+  // 1100 Hz is a bounce note on the ladder
   const ladder = [72, 74, 76, 79, 81, 84];
+  /** A MIDI note folded by octaves into the sting's register, G2 (98 Hz) up to G3 (196 Hz) – endStingRoot(). */
+  const stingRoot = (m) => {
+    let f = 440 * 2 ** ((m - 69) / 12);
+    while (f >= 196) f /= 2;
+    while (f < 98) f *= 2;
+    return midi(f);
+  };
+  const root = winner >= 0 ? stingRoot(ladder[winner % ladder.length]) : NaN;
+  const tremolos = stingTremolos(tones);
+  const stingAt = tremolos.length === 1 ? tremolos[0].at : NaN;
+  const sting = tones.filter((o) => isStingVoice(o, stingAt, 440 * 2 ** ((root - 69) / 12)));
+  const pitches = tones.filter((o) => !sting.includes(o)).map((o) => o.f);
+  const notes = pitches.filter((f) => f < 1100).map(midi);
+  const stingMidi = new Set(sting.filter((o) => o.type === "sine" && o !== tremolos[0]).map((o) => midi(o.f)));
+  const stingOk = tremolos.length === 1 && [0, 7, 12, 19].every((d) => stingMidi.has(root + d));
   const tinkles = pitches.filter((f) => Math.abs(f - 2637.02) < 1 || Math.abs(f - 3520) < 1 || Math.abs(f - 4186.01) < 1).length;
   check(
     "string battle bounces play one pentatonic degree per ball, cuts pluck and shatters burst",
-    notes.length > 10 && notes.every((m) => ladder.includes(m)) && new Set(notes).size >= 3 && tinkles >= 9 && buffers.length >= 3 + 1,
-    `(${notes.length} notes, MIDI ${[...new Set(notes)].sort((a, b) => a - b).join("/")}, ${tinkles} shard tinkles, ${buffers.length} buffer sources)`,
+    notes.length > 10 && notes.every((m) => ladder.includes(m)) && new Set(notes).size >= 3 && tinkles >= 9 && buffers.length >= 3 + 1 && stingOk,
+    `(${notes.length} notes, MIDI ${[...new Set(notes)].sort((a, b) => a - b).join("/")}, ${tinkles} shard tinkles, ${buffers.length} buffer sources; the sting: ${tremolos.length} tremolo(s), ${sting.length} voices, MIDI ${[...stingMidi].sort((a, b) => a - b).join("/")} for the winner's root ${root})`,
   );
 }
 {
@@ -8348,14 +8383,19 @@ await smokeBlock("gerald-bullseye", async () => {
     window.__byOsc = log;
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function () {
-      if (this.frequency.value !== 1) log.push({ f: this.frequency.value, type: this.type });
+      // (--- end-sting --- B-g5 review) with the audio time each one starts at: the closing chord's voices share its tremolo's
+      window.__byCtx = this.context;
+      if (this.frequency.value !== 1) log.push({ f: this.frequency.value, type: this.type, at: arguments[0] ?? this.context.currentTime });
       return start.apply(this, arguments);
     };
-    // The slowest the world clock ran, polled every frame.
+    // The slowest the world clock ran, polled every frame; (--- flight-roll --- B-g5 review) and the audio time the last shot was
+    // first seen launched, which the roll may not sound before
     window.__byMinScale = 1;
+    window.__byLastLaunchAt = -1;
     const poll = () => {
       const d = document.querySelector("main canvas")?.dataset;
       if (d?.bullseyeTimeScale) window.__byMinScale = Math.min(window.__byMinScale, Number(d.bullseyeTimeScale));
+      if (window.__byLastLaunchAt < 0 && window.__byCtx && d?.bullseyeShots && d.bullseyeLaunched === d.bullseyeShots) window.__byLastLaunchAt = window.__byCtx.currentTime;
       requestAnimationFrame(poll);
     };
     requestAnimationFrame(poll);
@@ -8373,17 +8413,38 @@ await smokeBlock("gerald-bullseye", async () => {
   const data = await canvasData();
   const tones = await page.evaluate(() => window.__byOsc);
   const minScale = await page.evaluate(() => window.__byMinScale);
+  const lastLaunchAt = await page.evaluate(() => window.__byLastLaunchAt);
   const scores = (data.bullseyeScores || "").split(",").map(Number);
-  // A thud is a sine body followed by a triangle knock at 3 / 2.2 of its start; the sine is the mode's only sine voice.
-  let thuds = 0;
-  for (let i = 0; i + 1 < tones.length; i++) if (tones[i].type === "sine" && tones[i + 1].type === "triangle" && Math.abs(tones[i + 1].f / tones[i].f - 3 / 2.2) < 0.01) thuds++;
-  const sines = tones.filter((o) => o.type === "sine").length;
+  const midi = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+  // A thud is a sine body followed by a triangle knock at 3 / 2.2 of its start; besides the closing chord's, the sine is the
+  // mode's only sine voice. (--- end-sting --- B-g5 review) TOTAL's closing chord (lib/physics/endSting.ts) starts, with its
+  // 1.7 Hz tremolo, once after the last landing: its 14 sines (5 voices × f and 2f, the ding's 3 partials, the sub's body) share
+  // the tremolo's start, on the fanfare's tonic C3 (MIDI 48, a fifth over it 55). (--- flight-roll ---) The last shot's roll, Beat
+  // Drop snares (a 190 Hz triangle body), sounds only from the last launch (as the page first shows it: 0.3 s of slack for a
+  // frame or two late) to its landing, the last thud.
+  const thudAt = [];
+  const thudBody = new Set();
+  for (let i = 0; i + 1 < tones.length; i++)
+    if (tones[i].type === "sine" && tones[i + 1].type === "triangle" && Math.abs(tones[i + 1].f / tones[i].f - 3 / 2.2) < 0.01) {
+      thudAt.push(tones[i].at);
+      thudBody.add(i);
+    }
+  const thuds = thudAt.length;
+  const lastThudAt = thuds ? Math.max(...thudAt) : Infinity;
+  const tremolos = stingTremolos(tones);
+  const chordAt = tremolos.length === 1 ? tremolos[0].at : NaN;
+  const inChord = (o, i) => !thudBody.has(i) && isStingVoice(o, chordAt, 130.81);
+  const chordSines = tones.filter((o, i) => o.type === "sine" && inChord(o, i) && o !== tremolos[0]);
+  const sines = tones.filter((o, i) => o.type === "sine" && !inChord(o, i)).length;
+  const chordOk = tremolos.length === 1 && chordAt >= lastThudAt && chordSines.length === 14 && [48, 55, 60, 67].every((m) => chordSines.some((o) => midi(o.f) === m));
+  const snares = tones.filter((o) => o.type === "triangle" && o.f === 190).map((o) => o.at);
+  const rollOk = snares.length >= 3 && lastLaunchAt >= 0 && snares.every((t) => t >= lastLaunchAt - 0.3 && t <= lastThudAt + 1e-6);
   // The fanfare climbs to C6 (MIDI 84), above every peg note and below the stuck-ball tick.
-  const fanfare = tones.some((o) => o.type !== "sine" && Math.round(69 + 12 * Math.log2(o.f / 440)) === 84);
+  const fanfare = tones.some((o) => o.type !== "sine" && midi(o.f) === 84);
   check(
     "bullseye: the rigged shot scores 10 with a fanfare and slow motion, every landing thuds, the final banner holds, then the run ends",
-    banner && done && data.bullseyeLanded === "3" && scores.length === 3 && scores[1] === 10 && Number(data.bullseyeTotal) === scores.reduce((a, b) => a + b, 0) && Number(data.bullseyeBullseyes) >= 1 && Number(data.bullseyeSlowMos) >= 1 && minScale <= 0.35 && thuds === 3 && sines === 3 && data.bullseyeThuds === "3" && fanfare && data.bullseyeFinished === "1" && data.face === "cute",
-    `(banner=${banner}, finished=${done}, ${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith("bullseye"))))}, slowest ${minScale}, ${thuds} thuds / ${sines} sines, fanfare=${fanfare}, ${tones.length} tones)`,
+    banner && done && data.bullseyeLanded === "3" && scores.length === 3 && scores[1] === 10 && Number(data.bullseyeTotal) === scores.reduce((a, b) => a + b, 0) && Number(data.bullseyeBullseyes) >= 1 && Number(data.bullseyeSlowMos) >= 1 && minScale <= 0.35 && thuds === 3 && sines === 3 && chordOk && rollOk && data.bullseyeThuds === "3" && fanfare && data.bullseyeFinished === "1" && data.face === "cute",
+    `(banner=${banner}, finished=${done}, ${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith("bullseye"))))}, slowest ${minScale}, ${thuds} thuds / ${sines} sines besides the closing chord, chord: ${tremolos.length} tremolo(s) at ${chordAt} after the last thud at ${lastThudAt}, ${chordSines.length} sines MIDI ${[...new Set(chordSines.map((o) => midi(o.f)))].sort((a, b) => a - b).join("/")}, roll: ${snares.length} snares ${snares.length ? `${Math.min(...snares).toFixed(3)}-${Math.max(...snares).toFixed(3)}` : ""} from the last launch at ${lastLaunchAt}, fanfare=${fanfare}, ${tones.length} tones)`,
   );
 }
 {
@@ -8492,7 +8553,10 @@ await smokeBlock("gerald-bullseye", async () => {
 {
   // ⚡ Fast export of a short rigged run (2 shots over a clear field, the first in the bull, about 5 s): every landing thuds
   // through the export's own audio (OscillatorNode.start is instrumented), the clip ends with the run instead of at the 10 s clip
-  // length, and a second export renders the same frames.
+  // length, and a second export renders the same frames. (--- end-sting --- B-g5 review) A thud is a sine body followed by a
+  // triangle knock at 3 / 2.2 of its start, as in the live run above; besides them the only sine voice is TOTAL's closing chord –
+  // once, with its 1.7 Hz tremolo, after the last landing, its 14 sines sharing the tremolo's start on the export clock – and the
+  // last shot's roll (190 Hz triangle snares) ends at its landing.
   await page.goto(`${BASE}/en/simulator/?mode=bullseye&bys=2&byi=0.5&byc=0&byp=1&dur=10&res=500x500&xfps=30`, { waitUntil: "networkidle" });
   const webCodecs = await page.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
   if (webCodecs) {
@@ -8501,10 +8565,28 @@ await smokeBlock("gerald-bullseye", async () => {
       window.__byFastOsc = log;
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function () {
-        if (this.frequency.value !== 1) log.push(this.type);
+        if (this.frequency.value !== 1) log.push({ f: this.frequency.value, type: this.type, at: arguments[0] ?? this.context.currentTime });
         return start.apply(this, arguments);
       };
     });
+    /** The export's voices: its thuds, the sines besides them and the closing chord, the chord's tremolos and voices, the roll. */
+    const byVoices = (tones) => {
+      const thudAt = [];
+      const thudBody = new Set();
+      for (let i = 0; i + 1 < tones.length; i++)
+        if (tones[i].type === "sine" && tones[i + 1].type === "triangle" && Math.abs(tones[i + 1].f / tones[i].f - 3 / 2.2) < 0.01) {
+          thudAt.push(tones[i].at);
+          thudBody.add(i);
+        }
+      const lastThudAt = thudAt.length ? Math.max(...thudAt) : Infinity;
+      const tremolos = stingTremolos(tones);
+      const chordAt = tremolos.length === 1 ? tremolos[0].at : NaN;
+      const inChord = (o, i) => !thudBody.has(i) && isStingVoice(o, chordAt, 130.81);
+      const chordSines = tones.filter((o, i) => o.type === "sine" && inChord(o, i) && o !== tremolos[0]).length;
+      const otherSines = tones.filter((o, i) => o.type === "sine" && !thudBody.has(i) && !inChord(o, i)).length;
+      const snares = tones.filter((o) => o.type === "triangle" && o.f === 190).map((o) => o.at);
+      return { thuds: thudAt.length, otherSines, tremolos: tremolos.length, chordAfterLanding: chordAt >= lastThudAt, chordSines, snares: snares.length, rollEndsAtLanding: snares.every((t) => t <= lastThudAt + 1e-6) };
+    };
     const panel = page.locator("[data-fast-export]");
     const exportOnce = async () => {
       const downloadWait = page.waitForEvent("download", { timeout: 120000 }).catch(() => null);
@@ -8518,14 +8600,15 @@ await smokeBlock("gerald-bullseye", async () => {
         bytes = fs.statSync(file).size;
       }
       const line = await page.getByText(/Exported a .* s (MP4|WEBM) in/).first().innerText().catch(() => "");
-      const thuds = await page.evaluate(() => window.__byFastOsc.splice(0).filter((t) => t === "sine").length);
-      return { status: await panel.getAttribute("data-fast-export"), digest: await panel.getAttribute("data-fast-digest"), bytes, seconds: Number(/Exported a ([\d.]+) s/.exec(line)?.[1] ?? NaN), thuds };
+      const voices = byVoices(await page.evaluate(() => window.__byFastOsc.splice(0)));
+      return { status: await panel.getAttribute("data-fast-export"), digest: await panel.getAttribute("data-fast-digest"), bytes, seconds: Number(/Exported a ([\d.]+) s/.exec(line)?.[1] ?? NaN), ...voices };
     };
     const a = await exportOnce();
     const b = await exportOnce();
+    const voicesOk = (x) => x.thuds === 2 && x.otherSines === 0 && x.tremolos === 1 && x.chordAfterLanding && x.chordSines === 14 && x.snares >= 1 && x.rollEndsAtLanding;
     check(
       "a bullseye fast export thuds through the export's audio, ends with the run and replays the same frames",
-      a.status === "done" && a.bytes > 10000 && a.thuds === 2 && a.seconds > 3 && a.seconds < 8 && b.status === "done" && b.thuds === 2 && !!a.digest && a.digest === b.digest,
+      a.status === "done" && a.bytes > 10000 && voicesOk(a) && a.seconds > 3 && a.seconds < 8 && b.status === "done" && voicesOk(b) && a.snares === b.snares && !!a.digest && a.digest === b.digest,
       `(${JSON.stringify(a)}, ${JSON.stringify(b)})`,
     );
   } else check("without WebCodecs the bullseye has no fast export to check (Record Video is covered above)", true);
@@ -8586,10 +8669,15 @@ const bdData = () => page.evaluate(() => ({ ...document.querySelector("main canv
 const bdInstrument = () =>
   page.evaluate(() => {
     const log = [];
+    const timed = [];
     window.__bdOsc = log;
+    window.__bdOscAt = timed; // --- end-sting --- (B-g5 review) each one's frequency and the audio time it starts at
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function () {
-      if (this.frequency.value !== 1) log.push(this.frequency.value);
+      if (this.frequency.value !== 1) {
+        log.push(this.frequency.value);
+        timed.push({ f: this.frequency.value, at: arguments[0] ?? this.context.currentTime });
+      }
       return start.apply(this, arguments);
     };
   });
@@ -8709,6 +8797,9 @@ const bdInstrument = () =>
   // goes through the export's own audio, the clip ends with the run and a second export of the same seed renders the same frames.
   // --- end-banner --- (B1 review) the run ends at 9.6 s, its verdict is up from the last landing (9 s) and holds the end screen
   // END_BANNER_HOLD_MS (1.5 s), then the recorder's 0.5 s: the clip is 11.0 s (it was 10.1 s, the run's end and the 0.5 s)
+  // (--- end-sting --- B-g5 review) eleven 150 Hz kicks on the export clock: the landings' nine (eight before the last one), the
+  // crash's (lib/physics/endSting.ts endCrashEvent(): the impact accent's loop kick) on the last landing with its own kick, and
+  // the hold's one (beatDrop.ts holdLanding(): the 10 s landing, inside HOLD_SOUND_SEC 1.5 s of the last one), then none
   await page.goto(`${BASE}/en/simulator/?mode=beatDrop&bdsn=drums&dur=10&res=500x500&xfps=30`, { waitUntil: "networkidle" });
   const webCodecs = await page.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
   if (webCodecs) {
@@ -8726,14 +8817,23 @@ const bdInstrument = () =>
         bytes = fs.statSync(file).size;
       }
       const line = await page.getByText(/Exported a .* s (MP4|WEBM) in/).first().innerText().catch(() => "");
-      const kicks = await page.evaluate(() => window.__bdOsc.splice(0).filter((f) => f === 150).length);
-      return { status: await panel.getAttribute("data-fast-export"), digest: await panel.getAttribute("data-fast-digest"), bytes, seconds: Number(/Exported a ([\d.]+) s/.exec(line)?.[1] ?? NaN), kicks };
+      const at = await page.evaluate(() => {
+        window.__bdOsc.splice(0);
+        return window.__bdOscAt.splice(0).filter((o) => o.f === 150).map((o) => o.at);
+      });
+      at.sort((x, y) => x - y);
+      // the last landing: the one kick time a second kick shares (within 50 ms; the landings are 500 ms apart)
+      const pairs = at.flatMap((t, i) => (i + 1 < at.length && at[i + 1] - t < 0.05 ? [t] : []));
+      const last = pairs.length === 1 ? pairs[0] : NaN;
+      const kicks = { kicks: at.length, pairs: pairs.length, lastAt: Number(last.toFixed(3)), before: at.filter((t) => t < last - 0.05).length, atLast: at.filter((t) => Math.abs(t - last) < 0.05).length, hold: at.filter((t) => t > last + 0.05 && t <= last + 1.5 + 0.05).length, after: at.filter((t) => t > last + 1.5 + 0.05).length };
+      return { status: await panel.getAttribute("data-fast-export"), digest: await panel.getAttribute("data-fast-digest"), bytes, seconds: Number(/Exported a ([\d.]+) s/.exec(line)?.[1] ?? NaN), ...kicks };
     };
     const a = await exportOnce();
     const b = await exportOnce();
+    const kicksOk = (x) => x.kicks === 11 && x.pairs === 1 && Math.abs(x.lastAt - 9) < 0.1 && x.before === 8 && x.atLast === 2 && x.hold === 1 && x.after === 0;
     check(
       "a beat drop fast export plays the kicks through the export's audio, ends with the run and replays the same frames",
-      a.status === "done" && a.bytes > 10000 && a.kicks === 9 && a.seconds > 10 && a.seconds < 12 && b.status === "done" && b.kicks === 9 && !!a.digest && a.digest === b.digest,
+      a.status === "done" && a.bytes > 10000 && kicksOk(a) && a.seconds > 10 && a.seconds < 12 && b.status === "done" && kicksOk(b) && !!a.digest && a.digest === b.digest,
       `(${JSON.stringify(a)}, ${JSON.stringify(b)})`,
     );
   } else check("without WebCodecs the beat drop has no fast export to check (Record Video is covered above)", true);

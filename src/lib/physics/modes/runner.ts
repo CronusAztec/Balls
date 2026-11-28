@@ -363,6 +363,12 @@ export const JUMP_BUFFER_SEC = 0.12;
 /** Seconds of running from the last landing to the finish line, and of celebration after it. */
 export const FINISH_RUN_SEC = 1;
 export const FINISH_HOLD_SEC = 1.6;
+/**
+ * --- end-sting --- (B-g5 review) LEVEL COMPLETE!'s sting level, under END_STING_LEVEL: at 0.3 the held chord came 3.2 LU over
+ * the run's loudest 3 s (the loudest 3 s of the clip's last 3.5 s against those before them, Chromium's fast export of the start
+ * look) – the clip's climax instead of its tail.
+ */
+export const RUNNER_STING_LEVEL = 0.13;
 /** Below this height the square has fallen into a pit for good. */
 export const PIT_DEATH_Y = -1.4;
 /** Floor laid behind the start (cube lengths), so the first frames have ground under the camera. */
@@ -1300,7 +1306,7 @@ export class RunnerMode implements GameMode {
     const event: SoundEvent = { type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true };
     ctx.addPendingSoundEvent(event);
     ctx.addPendingSoundEvent({ type: "multiplier", wallIndex: 0, multiplier: 16 });
-    ringEndSting(ctx, chord[0]); // --- end-sting --- (round two, B5a) LEVEL COMPLETE!: the finale chord's root held to the clip's end
+    ringEndSting(ctx, chord[0], { level: RUNNER_STING_LEVEL }); // --- end-sting --- (round two, B5a) LEVEL COMPLETE!: the finale chord's root held to the clip's end
     const f = v.field;
     ctx.spawnConfetti(f.left + v.course.finishX * f.unit, f.floorY - 2 * f.unit);
     this.spawnSparks(v.course.finishX, sim);

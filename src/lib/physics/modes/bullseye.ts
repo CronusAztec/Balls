@@ -514,8 +514,10 @@ export const FINAL_HOLD_MS = 2500;
 /**
  * The closing chord's level: under END_STING_LEVEL, as a run this sparse (its shots seconds apart, most of it quiet) reads a
  * held chord at 0.3 as its loudest part and the export's loudness normalisation pulled the run before it down 1.9 LU (B5a's notes).
+ * (B-g5 review) At 0.15 the chord, with the roll's last swell, still made the clip's last 3.5 s its loudest by 4.5 LU (they were
+ * 1.9 LU over with the last shot's fanfare alone), so it rings lower: a tail under the card, not its climax.
  */
-export const BULLSEYE_STING_LEVEL = 0.15;
+export const BULLSEYE_STING_LEVEL = 0.09;
 /**
  * --- finales-in-clip --- (review fix) The final card and a BULLSEYE! of the last shots never share the field (the page's last shot is
  * the bull's: they came up together, the callout over the card's top edge). Once every shot has landed the callout holds and fades
@@ -566,8 +568,9 @@ export const TYPICAL_FLIGHT_SEC = 1.6;
  */
 export const ROLL_START_MS = 150;
 export const ROLL_END_MS = 70;
-export const ROLL_START_LEVEL = 0.1;
-export const ROLL_END_LEVEL = 0.3;
+/** (B-g5 review) The swell's levels, 0.1 → 0.3 before: its last bars, under the landing's fanfare, lifted the clip's last 3.5 s too. */
+export const ROLL_START_LEVEL = 0.06;
+export const ROLL_END_LEVEL = 0.18;
 export const ROLL_MAX_MS = 3000;
 
 /** The roll's spacing (world ms) and level `ageMs` (world ms) into the last shot's flight. */

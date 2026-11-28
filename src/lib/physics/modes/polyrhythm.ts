@@ -1028,8 +1028,7 @@ export class PolyrhythmMode implements GameMode {
       v.alignCount++;
       v.lastAlignStep = after;
       // --- phase-spiral --- the loop voices' completion chord (with its ding and sub) on every alignment
-      // (--- end-sting --- round two, B4: the last one, IN PHASE!'s, held with its tremolo through the banner)
-      if (plucks) ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false, ...(last ? { loopTremolo: true } : {}) });
+      if (plucks) ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false });
     }
     if (last) {
       v.finished = true;
@@ -1037,8 +1036,10 @@ export class PolyrhythmMode implements GameMode {
       const g = v.geometry;
       if (g) ctx.spawnConfetti(g.cx, g.cy);
       // --- end-sting --- (round two, B4) IN PHASE! rings on under its banner: the held completion chord on C3, the voices' own
-      // fundamental (their pitches are its harmonics, or C major from C4) – unless the phase spiral's own chord is already held
-      if (!(plucks && aligned)) ringEndSting(ctx, plucks ? PS_CHORD_HZ : midiToFrequency(POLY_RATIO_BASE_MIDI), { level: POLY_STING_LEVEL });
+      // fundamental (their pitches are its harmonics, or C major from C4). (B-g5 review) With the phase spiral's loop sound its
+      // own last alignment chord rings as every one before it, unheld – held at level 1 it made the clip's last 3.5 s its
+      // loudest by 3.1 LU – and the sting rings under it on the chord's root, as on the plain path
+      ringEndSting(ctx, plucks ? PS_CHORD_HZ : midiToFrequency(POLY_RATIO_BASE_MIDI), { level: POLY_STING_LEVEL });
     }
     this.placeAll();
     this.updateMeter(ctx, step); // --- phase-spiral --- (the meter of the new state, its crossings and their risers)

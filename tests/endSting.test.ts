@@ -21,6 +21,7 @@ import { PS_CHORD_HZ } from "@/lib/physics/phaseSpiral";
 import { BULLSEYE_STING_LEVEL, bullseyeCardShown, fanfareRoot } from "@/lib/physics/modes/bullseye";
 import { rhythmChord } from "@/lib/physics/modes/jdmRhythm";
 import { PD_STING_LEVEL } from "@/lib/physics/modes/paddle";
+import { RUNNER_STING_LEVEL } from "@/lib/physics/modes/runner";
 import { HOLD_SOUND_SEC, beatDropCrash, holdLandingLevel, holdLandingSound, landingSounds } from "@/lib/physics/modes/beatDrop";
 import { BEAT_DROP_KINDS } from "@/lib/simulation/beatDropPlan";
 import { closingChordEvent } from "@/lib/physics/modes/doublePendulum";
@@ -194,13 +195,16 @@ describe("the end sting (lib/physics/endSting.ts)", () => {
     expect(endCrashEvent([110], { level: Number.NaN }).level).toBe(END_CRASH_LEVEL);
   });
 
-  it("holds the phase spiral's own IN PHASE! chord instead of doubling it", () => {
+  it("rings the phase spiral's own IN PHASE! chord as every alignment before it, and the sting under it on its root", () => {
+    // (B-g5 review) held at level 1 with its tremolo, the phase spiral's last alignment chord made the clip's last 3.5 s its loudest
+    // by 3.1 LU: it rings unheld, as every alignment's, and the sting holds IN PHASE! on at POLY_STING_LEVEL, as on the plain path
     const e = startEngine("polyrhythm", 1, { prLoopSound: true });
     const { log, endSec } = runToEnd(e, (x) => x.getPolyrhythmProgress().finished);
     const last = log.filter((l) => l.sec >= endSec - 1e-9 && l.ev.loop === "chord");
-    expect(last.map((l) => l.ev)).toEqual([{ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false, loopTremolo: true }]);
-    // every alignment before it rings its chord as before: not held
+    expect(last.map((l) => l.ev)).toEqual([{ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false }, endStingEvent(PS_CHORD_HZ, { level: POLY_STING_LEVEL })]);
+    // every alignment before it rings its chord as before: not held, and no sting
     expect(log.filter((l) => l.sec < endSec - 1e-9 && l.ev.loop === "chord").every((l) => !l.ev.loopTremolo && !l.ev.ringVoice)).toBe(true);
+    expect(log.filter((l) => l.ev.ringVoice === "extra").map((l) => l.sec)).toEqual([endSec]);
   }, 120_000);
 });
 
@@ -246,7 +250,7 @@ const GAME_VERDICTS: GameVerdict[] = [
     at: (e) => e.getRunnerView().crossed,
     sting: (e) => {
       const { scale, rootNote } = e.getRunnerView().settings;
-      return endStingEvent(rhythmChord(7, scale, rootNote)[0]);
+      return endStingEvent(rhythmChord(7, scale, rootNote)[0], { level: RUNNER_STING_LEVEL });
     },
   },
   {
