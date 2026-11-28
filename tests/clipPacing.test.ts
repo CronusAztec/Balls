@@ -17,6 +17,8 @@ import { createEngineForSettings, fixedRunDurationSec, simulateSeed } from "@/li
 import { lookPatch, lookRow, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (the page's pace: what the page itself starts a mode in) --- find-target-follows --- (the Looks row)
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings"; // --- find-target-follows ---
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- find-target-follows --- (the page's own Find request)
+import { chaosFanClipSec } from "@/lib/physics/chaosFan"; // --- weak-start-looks --- (round two A8b)
+import { hoopsClipSec } from "@/lib/physics/hoopsFields"; // --- weak-start-looks --- (round two A8b)
 
 /*
  * --- clip-pacing --- The page's own defaults of the modes whose default run did not end inside the default 30 s clip
@@ -255,7 +257,7 @@ describe("--- finales-in-clip --- the finale inside the default clip", () => {
     expect(clipPacingDefaults("paddle")).toEqual({ pdGoal: 20 });
     expect(clipPacingDefaults("hoops")).toEqual({});
     expect(clipPacingDefaults("drawingMachine")).toEqual({});
-    expect(clipStartSettings("hoops")).toEqual({ backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", rainbowWalls: true, showWallGlow: true, loopHud: true, hpOmegaStart: 0.5 });
+    expect(clipStartSettings("hoops")).toEqual({ backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", rainbowWalls: true, showWallGlow: true, loopHud: true, hpOmegaStart: 0.56, hpRamp: 24, hpHold: 6, hpReturn: false, hpBed: true }); // (--- weak-start-looks --- round two A8b: ending on all eight up)
     expect(clipStartSettings("drawingMachine")).toEqual({ dmMachine: "orbits", backgroundType: "solid", backgroundColors: ["#05060c", "#05060c"], loopHud: true });
     for (const mode of ["hoops", "drawingMachine"] as const) {
       const start: SimulatorSettings = startSettings(mode);
@@ -473,6 +475,11 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // --- weak-start-looks --- (round two A8a) the start looks added since
     "multipliers/start": 17.5, // (1; 19) three balls into ten rows (17 s: 23, but none of the 12 seeds below)
     "powerLayers/start": 10.8, // 400 layers: 10.8 s on every seed (30 s: "always 10.8 s")
+    // --- weak-start-looks --- (round two A8b) Spinning Hoops' start look ends at 30.0 s on every seed, the page's 30; the Double
+    // Pendulum's chaos fan and Drawing Machines' orbits loop (no length to search: the page's 30, the clip of one loop)
+    "hoops/start": 30,
+    "doublePendulum/start": 30,
+    "drawingMachine/start": 30,
     // --- find-target-follows --- (round two A8a) the link bases two pages start on, without a start look: before, only Make me a
     // clip searched them at these targets, the Find panel at the page's 30
     "drop/start": 14.5, // (0; 37 of 120, seeds 1–60)
@@ -570,3 +577,81 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
   });
 });
 // --- end find-target-follows ---
+
+// --- weak-start-looks --- (round two A8b) Spinning Hoops' and the Double Pendulum's start looks, measured; Conveyor Belt keeps its
+// rings (the gallery's Bowl Overflow, measured as its start look, spills nothing before 13 s: lib/clipPacing.ts)
+describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up, the Double Pendulum swings its chaos fan", () => {
+  it("starts the Double Pendulum on the chaos fan's preset in one 30 s loop, and Conveyor Belt on its rings", () => {
+    expect(clipStartSettings("doublePendulum")).toEqual({ dpFan: true, dpFanCount: 200, dpSpreadDeg: 0.001, dpColourBy: "index", dpPalindrome: true, dpForwardSec: 15, dpDivergePx: 30, dpLength1: 1, dpLength2: 1, dpMass1: 1, dpMass2: 1, dpGravity: 1, dpDamping: 0, dpRandomStart: true, dpEndless: false, backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", loopHud: true });
+    const start = startSettings("doublePendulum");
+    expect(settingsFromSearchParams(settingsToSearchParams(start))).toMatchObject(clipStartSettings("doublePendulum"));
+    // one palindrome loop is the page's clip: the start look leaves the clip at 30 s, and Find records a found seed for that loop
+    expect([start.recordingDuration, chaosFanClipSec(start)]).toEqual([30, 30]);
+    expect(clipStartSettings("conveyor")).toEqual({ cvInterval: 2 });
+  });
+
+  // measured when this was written: seeds 1–12 in both worlds (the hoops follow the shorter side; their physics is in metres) –
+  // the first bead up at 1.33–1.47 s, all eight at 21.42 s, the run over at 30.0 s (before: all eight at 18.5 s, then the return
+  // wound them down to 6 at 26 s and 0 at 29 s)
+  it("ends Spinning Hoops' start look on all eight beads up at 30.0 s on every seed, the first one up by 1.5 s with the bed", () => {
+    expect(hoopsClipSec(startSettings("hoops"))).toBe(30);
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const request = finderRequestOfSettings(startSettings("hoops"), world, 40);
+        const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+        let firstLift = -1;
+        let bedAt = -1;
+        let end = -1;
+        let upAt26 = -1;
+        for (let frame = 1; frame <= 40 * 60; frame++) {
+          engine.update(1000 / 60, 0);
+          const t = frame / 60;
+          for (const event of engine.consumeSoundEvents()) if (event.loop === "bed" && bedAt < 0) bedAt = t;
+          const view = engine.getHoopsView();
+          if (firstLift < 0 && view.lifts > 0) firstLift = t;
+          if (frame === 26 * 60) upAt26 = view.upCount;
+          if (engine.isSimulationFinished()) {
+            end = t;
+            break;
+          }
+        }
+        const view = engine.getHoopsView();
+        const label = `seed ${seed} ${world.width}`;
+        expect([label, Math.round(end * 100) / 100, view.upCount, upAt26, view.settles, view.orderOk]).toEqual([label, 30, 8, 8, 0, true]);
+        expect([label, firstLift > 0 && firstLift <= 1.5, bedAt === firstLift, view.firstAllUpMs > 0 && view.firstAllUpMs <= 21_500]).toEqual([label, true, true, true]);
+      }
+    }
+  });
+
+  // measured when this was written: seeds 1–200 (the fan plays the same in every world) split within the 15 s forward run on 192,
+  // by 8 s on 171, under 3 s on 3; seeds 1–12: 9 by 8 s, all 12 within the forward run
+  it("splits the Double Pendulum's fan by 8 s on most seeds, within its forward run on every one, and brings it home inside the loop", { timeout: 120_000 }, () => {
+    const settings = startSettings("doublePendulum");
+    const request = finderRequestOfSettings(settings, WORLDS[0], 40);
+    const splits: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+      let at = -1;
+      for (let frame = 1; frame <= 15 * 60 && at < 0; frame++) {
+        engine.update(1000 / 60, 0);
+        engine.consumeSoundEvents();
+        const fan = engine.getDoublePendulumView().fan;
+        if (fan && fan.divergeMs >= 0) at = fan.divergeMs / 1000;
+      }
+      splits.push(at);
+    }
+    expect(splits.filter((at) => at >= 3).length, `${splits}`).toBe(12);
+    expect(splits.filter((at) => at >= 3 && at <= 8).length, `${splits}`).toBeGreaterThanOrEqual(9);
+    // one whole loop on two seeds: the split, the turn and the way home, then the seam at 30 s (the loop never finishes)
+    for (const seed of [1, 2]) {
+      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+      for (let frame = 1; frame <= 30 * 60; frame++) {
+        engine.update(1000 / 60, 0);
+        engine.consumeSoundEvents();
+      }
+      const fan = engine.getDoublePendulumView().fan;
+      expect([seed, fan?.cycles, fan?.splits, fan?.reverses, fan?.homes, engine.isSimulationFinished()]).toEqual([seed, 1, 1, 1, 1, false]);
+    }
+  });
+});
+// --- end weak-start-looks ---

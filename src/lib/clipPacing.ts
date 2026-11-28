@@ -3,6 +3,7 @@ import type { SimulatorSettings } from "@/lib/settings";
 import { HOOPS_LOOK } from "@/lib/physics/hoopsFields"; // --- finales-in-clip ---
 import { drawingMachineLook } from "@/lib/physics/drawingMachineFields"; // --- finales-in-clip ---
 import { BULLSEYE_LAST_SHOT } from "@/lib/physics/modes/bullseye"; // --- finales-in-clip --- (review fix)
+import { CHAOS_FAN_LOOK, CHAOS_FAN_RIG, chaosFanPresetFields } from "@/lib/physics/chaosFan"; // --- weak-start-looks --- (round two A8b)
 
 /*
  * --- clip-pacing --- The paces of the modes whose default run did not end inside the default 30 s clip: a visitor who opened
@@ -215,7 +216,9 @@ export function isLookOnlyField(key: string): boolean {
  * box 19.5 (46; 21.5 s; 0), Glass Smash 24 (50; 23.5 s; 0), Conveyor Belt 24 (69; 23.9 s; 0) and Capture the Flag 20 (12; 21.9 s,
  * 6.8–32 s; 30 s: 8 – no length stands out below the time limit, so the game's typical one). Spinning Hoops, Drawing Machines and
  * the Wave Tank loop (the finder reads them as endless) and Beat Machines (its search fits whole loops to any target) keep the
- * page's 30.
+ * page's 30. (--- weak-start-looks --- round two A8b: Spinning Hoops' start look ends since, at 30.0 s on every seed, a fixed
+ * length the page's 30 already names; the Double Pendulum's chaos fan loops, so its Find searches the split's second, Splits at,
+ * and records a found seed for its whole 30 s loop.)
  *
  * --- weak-start-looks --- (round two A8a) The start looks added since, measured the same way: Multipliers' three balls into ten
  * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
@@ -415,6 +418,16 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *  - powerLayers (--- weak-start-looks --- round two A8a): the card's run, a stack of 400 layers – nine hits in 10.8 s on every
  *    seed, the rule pills and the sound badge on (the link base's 120 layers: seven hits in 8.8 s). The length is planned at the
  *    start, so no seed plays longer.
+ *  - doublePendulum (--- weak-start-looks --- round two A8b): the chaos fan – the preset 200 pendulums, a hair apart (a
+ *    thousandth of a degree, a rainbow by index, the navy page and the loop HUD's "200 pendulums, a hair apart") – with a forward
+ *    run of 15 s, so the palindrome's loop is the 30 s clip: one thin line, the split with its ding, the rainbow fan, the wash at
+ *    15 s as the tape runs backwards, the completion chord as the fan comes home under the split, and the reset glide onto the
+ *    seam, the clip's first frame again. Seeds 1–200 (the fan plays the same in every world): split within the forward run on
+ *    192, by 8 s on 171, median 5.5 s (1.4–12.7 s), under 3 s on 3; seeds 1–12: 300 px wide at a median 8.6 s, about 1.7 s at
+ *    most without a sound. (The link base, the harp: TIME! over a still rig from 28.5 s, its last 1.5 s silent, the final
+ *    review's m2-13. The preset's own 10 s forward run is a 20 s loop, which a 30 s clip cut on its second split; a hundredth of
+ *    a degree split by 8 s on 185 of 200, but under 3 s on 29, and none within the Find panel's Splits at 10 s ± 0.5 s, where
+ *    this spread has 8.) The harp's links, its card picture, the gallery's look and the bot's line-up plans keep their own.
  *  - box (--- box-finale --- Lane E, E4): the square box that fills the export's square (the tall 0.56 box covered 56 % of its
  *    width, a shape 6 %; square, every shape is 1.8× as big, and ball size 11 makes it 2.5×), the speeds at 4:5:6 (the last
  *    shape alone for about 5 s, at 3:4:5 for 7) and ball speed 575, with the corner finale – seeds 1–12, both worlds (the box
@@ -498,6 +511,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return MULTIPLIERS_START;
     case "powerLayers":
       return POWER_LAYERS_START;
+    case "doublePendulum":
+      return DOUBLE_PENDULUM_START; // (round two A8b)
     // --- end weak-start-looks ---
     case "box":
       return BOX_START; // --- box-finale ---
@@ -551,6 +566,11 @@ const MULTIPLY_START: Partial<SimulatorSettings> = Object.freeze({ multiplyRace:
 const MULTIPLIERS_START: Partial<SimulatorSettings> = Object.freeze({ mpStartBalls: 3, mpRows: 10 } as const);
 /** Power Layers' start look: the card's run, a stack of 400 layers – nine hits in 10.8 s on every seed (120 layers: seven in 8.8 s). */
 const POWER_LAYERS_START: Partial<SimulatorSettings> = Object.freeze({ plLayers: 400 } as const);
+/**
+ * (round two A8b) The Double Pendulum's start look: what the chaos fan's preset 200 pendulums, a hair apart puts on the page (its
+ * fields, the rig and the look: ChaosFanSection's preset button), with a 15 s forward run – one palindrome loop a 30 s clip.
+ */
+const DOUBLE_PENDULUM_START: Partial<SimulatorSettings> = Object.freeze({ ...chaosFanPresetFields("hairApart"), dpForwardSec: 15, ...CHAOS_FAN_RIG, ...CHAOS_FAN_LOOK, backgroundColors: [...CHAOS_FAN_LOOK.backgroundColors] });
 // --- end weak-start-looks ---
 /** --- box-finale --- Bouncing Shapes' start look: the square box, bigger shapes, the speeds at 4:5:6 and ball speed 575 (the finale by 27 s). */
 const BOX_START: Partial<SimulatorSettings> = Object.freeze({ boxAspect: 1, boxSpeedRatio: "4:5:6", ballSpeed: 575, ballRadius: 11 } as const);
@@ -560,9 +580,16 @@ const GLASS_START: Partial<SimulatorSettings> = Object.freeze({ glassLead: true,
 /**
  * Spinning Hoops' start look: the look its presets put on the page – the navy page, the rainbow hoops and the loop HUD's title
  * and live counter – and a spin that starts at 0.5 turns a second: the first bead up at 4 s, all eight by 19 s, back down by
- * 29 s (the link base, 0.13: nothing for 11 s, 5 sounds in the first 11, a clip without a word).
+ * 29 s (the link base, 0.13: nothing for 11 s, 5 sounds in the first 11, a clip without a word). (--- weak-start-looks --- round
+ * two A8b: the clip ends on all eight up – final review modes-missed-21: the return wound them down to 6 at 26 s and 0 at 29 s,
+ * the clip ending where it began. A spin from 0.56 turns a second, just under the outer hoop's critical 0.58, up over 24 s and
+ * held 6 s at the top, without the return, the groove bed on: seeds 1–12 in both worlds (the hoops follow the shorter side, their
+ * physics is in metres), the first bead up and the bed in at 1.3–1.5 s, all eight in strict size order by 21.4 s with the chord,
+ * eight of eight up from there to the run's end at 30.0 s, a fixed length on every seed – the page's 30 s clip –, never more than
+ * 1.5 s without a sound. From 0.5 over 20.5 s and a 9.5 s hold, all up by 18.5 s and 11.5 s held; from 0.5 over 24 s, the first
+ * bead not before 4.1 s.)
  */
-const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, backgroundColors: [...HOOPS_LOOK.backgroundColors], hpOmegaStart: 0.5 });
+const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, backgroundColors: [...HOOPS_LOOK.backgroundColors], hpOmegaStart: 0.56, hpRamp: 24, hpHold: 6, hpReturn: false, hpBed: true });
 /**
  * Drawing Machines' start look: Earth and Venus on their dark sky – the five-petal rose and its star drawn in 14 s, with its chord
  * bed and plucks (the link base, the harmonograph: one pale figure in 22.5 s over a drone, then the same one again).

@@ -17812,6 +17812,27 @@ await smokeBlock("bead-hoops", async () => {
   check("the Twin hoops preset: two hoops in two steps, both beads up in order, the navy page, the loop HUD and a clip of one cycle", query.get("hpn") === "2" && query.get("hprn") === "0.4" && query.get("hps") === "steps" && query.get("bg1") === "#0b1020" && query.get("lh") === "1" && query.get("dur") === "29" && twin.hoopsCount === "2" && twin.hoopsOrder === "0,1" && twin.loopHud === "1", `(${query.toString()}, ${JSON.stringify({ count: twin.hoopsCount, order: twin.hoopsOrder, lifts: twin.hoopsLifts })})`);
 }
 {
+  // --- weak-start-looks --- (round two A8b) The page's own start of the mode (picked on a bare studio visit) plays its start look,
+  // whose clip ends on all eight beads up: a spin from 0.56 turns a second up over 24 s, held 6 s, without the return, the groove
+  // bed on – the run over at 30.0 s with every bead up (before: the return wound them down to 0 by 29 s, the final review's
+  // modes-missed-21)
+  await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: "hoops" })));
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("mode") === "hoops", null, { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const query = new URLSearchParams(page.url().split("?")[1] || "");
+  const start = page.getByRole("button", { name: /Start Simulator/ }); // (a pick on the page plays on arrival: press only a stopped page)
+  if (await start.count()) await start.first().click().catch(() => {});
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const done = await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.hoopsDone === "1", null, { timeout: 40_000 }).then(() => true).catch(() => false);
+  const end = await canvasData();
+  check(
+    "Spinning Hoops picked on a bare studio visit starts in its start look, whose run ends on all eight beads up (no return, the bed on)",
+    query.get("hpw0") === "0.56" && query.get("hpr") === "24" && query.get("hph") === "6" && query.get("hprt") === "0" && query.get("hpb") === "1" && query.get("lh") === "1" && done && end.hoopsUp === "8" && end.hoopsSettles === "0" && end.hoopsOrdered === "1" && Number(end.hoopsAllUp) > 20 && Number(end.hoopsAllUp) < 22,
+    `(${query.toString()}, ${JSON.stringify({ done, up: end.hoopsUp, settles: end.hoopsSettles, allUp: end.hoopsAllUp, ordered: end.hoopsOrdered, phase: end.hoopsPhase })})`,
+  );
+}
+{
   // Find Simulation on a looping run: no length to find, but the lift order and "all up within" – found and played back.
   await page.goto(`${BASE}/en/simulator/?mode=hoops`, { waitUntil: "networkidle" });
   const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value)).catch(() => []);
@@ -18449,6 +18470,26 @@ await smokeBlock("chaos-fan", async () => {
     "the 200 pendulums, a hair apart preset: the fan, the navy page, the HUD and a clip of one whole loop; a whole palindrome at 4× – split, turn, home, seam – under the title and the grey forwards / backwards label, the single swing voice heard",
     query.get("dpf") === "1" && query.get("lh") === "1" && query.get("bg1") === "#0b1020" && query.get("dur") === "20" && early.dpFan === "1" && early.dpFanCount === "200" && early.dpFanRunning === "forwards" && looped && Number(after.dpFanSplits) >= 1 && Number(after.dpFanReverses) >= 1 && Number(after.dpFanHomes) >= 1 && Math.abs(Number(after.loopCycle) - 20) < 0.002 && Number(after.loopSeams) >= 1 && after.dpFanTape === "1" && title && labels.includes("running forwards|#9a9a9a") && labels.includes("running backwards|#9a9a9a") && single >= 1,
     `(${query.toString()}, ${JSON.stringify({ early: { fan: early.dpFan, count: early.dpFanCount, running: early.dpFanRunning }, splits: after.dpFanSplits, reverses: after.dpFanReverses, homes: after.dpFanHomes, cycles: after.dpFanCycles, cycle: after.loopCycle, seams: after.loopSeams, tape: after.dpFanTape, title, labels, single, osc: heard.osc.length })})`,
+  );
+}
+{
+  // --- weak-start-looks --- (round two A8b) The page's own start of the mode (picked on a bare studio visit) swings the chaos fan:
+  // the preset's 200 pendulums a hair apart with a 15 s forward run, one palindrome loop the page's 30 s clip, under the loop HUD,
+  // and Find searches its split (Splits at), the fan having no length to find
+  await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: "doublePendulum" })));
+  await page.waitForFunction(() => new URL(location.href).searchParams.get("mode") === "doublePendulum", null, { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const query = new URLSearchParams(page.url().split("?")[1] || "");
+  const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value)).catch(() => []);
+  const start = page.getByRole("button", { name: /Start Simulator/ }); // (a pick on the page plays on arrival: press only a stopped page)
+  if (await start.count()) await start.first().click().catch(() => {});
+  await page.waitForTimeout(1000);
+  const d = await canvasData();
+  check(
+    "the Double Pendulum picked on a bare studio visit starts on the chaos fan in one 30 s loop under the loop HUD, and Find offers its split",
+    query.get("dpf") === "1" && query.get("dpff") === "15" && query.get("lh") === "1" && query.get("bg1") === "#0b1020" && !query.has("dur") && d.dpFan === "1" && d.dpFanCount === "200" && Math.abs(Number(d.loopCycle) - 30) < 0.002 && options.includes("diverges-at") && !options.includes("duration"),
+    `(${query.toString()}, ${JSON.stringify({ fan: d.dpFan, count: d.dpFanCount, cycle: d.loopCycle, options })})`,
   );
 }
 {
