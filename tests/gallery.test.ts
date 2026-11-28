@@ -80,18 +80,24 @@ describe("preset gallery (src/content/gallery.ts)", () => {
 
   // --- gallery-in-clip --- (round two A6) the looks whose runs went past their clip (final review R10 and site-missed-8: Paint the
   // Circle's counter reached 100 % at 60.5 s, Neon Escape, Rainbow String Art and Matrix Growth never ended) end inside it: the
-  // pinned seed in a laptop's world (800 × 450, the world of the pictures) is over by 27 s, so the end card's 2 s fit a 30 s clip
+  // pinned seed is over by 27 s, so the end card's 2 s fit a 30 s clip, (A-g5 review) in a laptop's world (800 × 450, the world of
+  // the pictures) and in a phone's (450 × 450)
   it("ends the runs of the looks that used to run past their clip inside it", { timeout: 120_000 }, () => {
     const ENDS_BY_27: readonly string[] = ["neon-escape", "galaxy-pendulum", "sunset-shatter", "string-art", "rainbow-paint", "grand-prix", "matrix-grow", "neon-vortex", "countdown-squares", "squishy-orbs", "aurora-portals"];
-    for (const id of ENDS_BY_27) {
-      const preset = GALLERY.find((p) => p.id === id)!;
-      const params = new URLSearchParams(preset.query);
-      const seed = parseSeed(params.get("seed"))!;
-      params.delete("seed");
-      const run = simulate({ settings: settingsFromSearchParams(params), seed, seconds: 30, world: { width: 800, height: 450 } });
-      expect([id, run.finished, (run.finishSec ?? Infinity) <= 27]).toEqual([id, true, true]);
-      expect(preset.previewAt, id).toBeLessThan(run.finishSec!);
+    for (const world of [{ width: 800, height: 450 }, { width: 450, height: 450 }]) {
+      for (const id of ENDS_BY_27) {
+        const preset = GALLERY.find((p) => p.id === id)!;
+        const params = new URLSearchParams(preset.query);
+        const seed = parseSeed(params.get("seed"))!;
+        params.delete("seed");
+        const run = simulate({ settings: settingsFromSearchParams(params), seed, seconds: 30, world });
+        expect([id, world.width, run.finished, (run.finishSec ?? Infinity) <= 27]).toEqual([id, world.width, true, true]);
+        expect(preset.previewAt, `${id} ${world.width}`).toBeLessThan(run.finishSec!);
+      }
     }
+    // (A-g5 review) Aurora Galaxy Wave plays the page's 24 s cycle, written out (1.17.0's link keeps its 60 s: tests/clipPacing.test.ts)
+    const pendulum = settingsFromSearchParams(new URLSearchParams(GALLERY.find((p) => p.id === "galaxy-pendulum")!.query));
+    expect([pendulum.pwCycleSeconds, pendulum.pwBaseOscillations]).toEqual([24, 20]);
   });
 
   it("has a preview image for every preset, taken inside the run", () => {

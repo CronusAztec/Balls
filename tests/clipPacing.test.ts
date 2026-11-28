@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { GALLERY } from "@/content/gallery";
 import { DAILY_POOL } from "@/lib/dailyCore";
 import { FINGERPRINT_CONFIG, FINGERPRINT_MODE_SETTINGS } from "@/lib/agentKit/fingerprint";
 import { finderRequestOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest"; // --- find-target-follows --- (physicsConfigOfSettings: the page's world)
@@ -36,6 +35,14 @@ const WORLDS = [
   { width: 800, height: 450 },
   { width: 450, height: 450 },
 ];
+
+// --- gallery-in-clip --- (A-g5 review) three of 1.17.0's gallery links as it wrote them (literals of its src/content/gallery.ts,
+// never read from today's, whose looks play other runs since round two A6): their old runs and the Find targets of those runs stay
+const GALLERY_1_17_0 = {
+  "galaxy-pendulum": "mode=pendulum&pwn=30&pwtr=0.6&glow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&pwl=galaxy&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&seed=132967117",
+  "neon-vortex": "mode=vortex&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&face=cute&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&vxn=20&seed=199343859",
+  "rainbow-paint": "mode=paint&g=100&r=14&glow=1&seed=914903224",
+} as const;
 
 /** The default run of `mode` for `seed` in `world`: when it ends (s), or −1 when it has not by `maxSec`. */
 function endOf(mode: ModeId, seed: number, world: { width: number; height: number }, maxSec = 45): number {
@@ -187,10 +194,11 @@ describe("what was measured on the old defaults keeps them", () => {
     }
   });
 
-  it("keeps the gallery's Pendulum Wave preset and the daily Countdown deals on the runs they were picked for", () => {
-    // (--- gallery-in-clip --- round two A6: the preset was picked for the page's 24 s cycle, written out; 1.17.0's link keeps 60 s)
-    const pendulum = settingsFromSearchParams(new URLSearchParams(GALLERY.find((p) => p.id === "galaxy-pendulum")!.query));
-    expect([pendulum.pwCycleSeconds, pendulum.pwBaseOscillations]).toEqual([24, 20]);
+  it("keeps 1.17.0's Pendulum Wave preset and the daily Countdown deals on the runs they were picked for", () => {
+    // (--- gallery-in-clip --- A-g5 review: 1.17.0's link of the preset, which today's gallery plays on the page's 24 s cycle since
+    // round two A6, tests/gallery.test.ts)
+    const pendulum = settingsFromSearchParams(new URLSearchParams(GALLERY_1_17_0["galaxy-pendulum"]));
+    expect([pendulum.pwCycleSeconds, pendulum.pwBaseOscillations]).toEqual([60, 51]);
     const deal = DAILY_POOL.find((entry) => entry.mode === "target")!;
     const daily = settingsFromSearchParams(new URLSearchParams(`mode=target&${deal.look}`));
     expect([daily.targetCount, daily.ballSpeed, daily.showGlow]).toEqual([6, 400, true]);
@@ -397,6 +405,11 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // Challenge looks (1.17.0's deals), Pendulum Wave's 60 s cycle (1.17.0's galaxy-pendulum); a race of its own keeps the page's 30
     expect(["race", "runner", "pendulum"].map((mode) => clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(`mode=${mode}`))))).toEqual([27.5, 32, 60]);
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=race&rcn=10")))).toBe(30);
+    // (--- gallery-in-clip --- A-g5 review) 1.17.0's gallery links play the runs they played then, and keep those runs' targets:
+    // Neon Vortex's stagger of twenty, Paint the Circle without the guide, Aurora Galaxy Wave's 60 s cycle
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(GALLERY_1_17_0["neon-vortex"])))).toBe(41.5);
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(GALLERY_1_17_0["rainbow-paint"])))).toBe(67.5);
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(GALLERY_1_17_0["galaxy-pendulum"])))).toBe(60);
     // the start look before the page's 30, with every field of its run; its sounds, effects and glow are its look
     expect(clipPacingFindSec(startSettings("classic"))).toBe(18);
     expect(clipPacingFindSec(defaultSettings("classic"))).toBe(30);
@@ -450,7 +463,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "maze/red-maze-race": 30, // (6; 10)
     "paddle/sunset-keep-up": 19.5, // (8; 12)
     "paddle/daily": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run
-    "paint/rainbow-paint": 24, // --- gallery-in-clip --- (round two A6) Guide to the Gaps (10; 34) (its 1.17.0 run: 67.5)
+    "paint/rainbow-paint": 16, // --- gallery-in-clip --- (round two A6, A-g5 review) Guide to the Gaps at speed 600 (0; 44) (at speed 400: 24; its 1.17.0 run: 67.5)
     "portal/aurora-portals": 16.5, // --- gallery-in-clip --- (round two A6) the start look's run and target (its 1.17.0 run: 30)
     "portal/daily": 30, // (6; 4: Portal's link base, which keeps the page's 30)
     "lines/string-art": 21, // --- gallery-in-clip --- (round two A6) 64 strings (0; 112) (its 1.17.0 run, endless: 30)
@@ -486,6 +499,25 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       const ends: number[] = [];
       for (let seed = 1; seed <= (SEEDS_OF[key] ?? 12); seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
       expect([key, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([key, true, true]);
+    }
+  });
+
+  // --- gallery-in-clip --- (A-g5 review) the targets kept for the runs only 1.17.0's gallery links play now (LOOK_FIND_SEC's "link"
+  // entries) land those runs the same way: seeds 1–12 of the laptop world, the page's own request (before round two A6 the looks'
+  // own rows of TARGETS checked them)
+  const LINK_TARGETS: Record<string, number> = { "neon-vortex": 41.5, "rainbow-paint": 67.5 };
+  it("lands the runs of 1.17.0's gallery links on the targets it keeps for them", { timeout: 120_000 }, () => {
+    const world = { width: 800, height: 450 };
+    const near = (ends: number[], t: number) => ends.filter((end) => Math.abs(end - t) <= 0.5 + 1e-9).length;
+    for (const [id, sec] of Object.entries(LINK_TARGETS)) {
+      const params = new URLSearchParams(GALLERY_1_17_0[id as keyof typeof GALLERY_1_17_0]);
+      params.delete("seed");
+      const settings = settingsFromSearchParams(params);
+      expect([id, clipPacingFindSec(settings)]).toEqual([id, sec]);
+      const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: sec, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: sec, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
+      const ends: number[] = [];
+      for (let seed = 1; seed <= 12; seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
+      expect([id, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([id, true, true]);
     }
   });
 

@@ -159,13 +159,15 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Doce cuadrados con barras de vida en una arena circular que se encoge: el más rápido hace el daño y gana el último que quede en pie.",
     },
   },
-  // --- gallery-in-clip --- (round two A6) Guide to the Gaps (--- paint-full ---), so the counter reaches its 100 % inside the clip and
-  // FULL CANVAS! holds: 146 of 200 runs full by 27 s (before: seeds 1–12 full at 57–72 s); seed 2 full at 21.6 s in both worlds
+  // --- gallery-in-clip --- (round two A6, A-g5 review) Guide to the Gaps (--- paint-full ---) at the start look's ball speed of 600,
+  // so the counter reaches its 100 % inside the clip and FULL CANVAS! holds on any seed the Looks row keeps: 200 of 200 runs full at
+  // 12.9–21.2 s (seeds 1–100 in both worlds; before: seeds 1–12 full at 57–72 s, then at speed 400 with the guide 146 of 200 by
+  // 27 s); seed 2 full at 17.8 s in both worlds, its picture at 12 s (86 % painted)
   {
     id: "rainbow-paint",
     mode: "paint",
-    query: "mode=paint&g=100&r=14&glow=1&pgu=1&seed=2",
-    previewAt: 14,
+    query: "mode=paint&g=100&s=600&r=14&glow=1&pgu=1&seed=2",
+    previewAt: 12,
     name: { en: "Paint the Circle", pl: "Zamaluj koło", es: "Pinta el círculo" },
     description: {
       en: "A big soft brush under low gravity sweeps the arena in thick rainbow strokes while the counter races to 100 %.",
@@ -214,7 +216,7 @@ export const GALLERY: readonly GalleryPreset[] = [
   {
     id: "grand-prix",
     mode: "race",
-    query: "mode=race&glow=1&rcn=10&rcl=6&seed=3" /* --- finales-in-clip --- (B6: the 8-screen track; --- pace-as-look --- the link base's, the start look has 6) --- gallery-in-clip --- (round two A6: the start look's 6 screens written out, 190 of 200 runs over by 27 s; seed 3 at 22.9 s in both worlds, the podium on screen by 20 s; its old seed on 8 screens ran 31.2 s) */,
+    query: "mode=race&glow=1&rcn=10&rcl=6&seed=3" /* --- gallery-in-clip --- (round two A6) the start look's 6 screens written out: 190 of 200 runs over by 27 s, seed 3 at 22.9 s in both worlds, the podium on screen by 20 s (before: --- finales-in-clip --- B6's 8-screen track, the link base's since --- pace-as-look ---, where its old seed ran 31.2 s) */,
     previewAt: 6,
     name: { en: "Ten-Racer Grand Prix", pl: "Grand Prix dziesięciu", es: "Gran Premio de diez" },
     description: {
@@ -271,12 +273,12 @@ export const GALLERY: readonly GalleryPreset[] = [
   {
     id: "neon-vortex",
     mode: "vortex",
-    query: "mode=vortex&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&vxrl=rings&seed=199343859" /* --- finales-in-clip --- (B6: the stagger release; --- pace-as-look --- the link base's, the start look plays the rings) */,
+    query: "mode=vortex&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&vxrl=rings&seed=199343859" /* --- gallery-in-clip --- (round two A6) the start look's ring release written out (before: --- finales-in-clip --- B6's stagger release of twenty, the link base's since --- pace-as-look ---) */,
     previewAt: 13,
     name: { en: "Neon Vortex", pl: "Neonowy wir", es: "Vórtice de neón" },
     description: {
       en: "Rainbow marbles drop into a magenta whirlpool in waves of 6, 12 and 24, each wave a perfect ring. Every lap plays a chime that climbs as the ring spins faster.",
-      pl: "Tęczowe kulki wpadają do purpurowego wiru falami po 6, 12 i 24, a każda fala to idealny pierścień. Każde okrążenie gra dzwonek, który idzie w górę, gdy pierścień przyspiesza.",
+      pl: "Tęczowe kulki wpadają do purpurowego wiru falami po 6, 12 i 24, a każda fala to idealny pierścień. Każde okrążenie wybija dzwonek, tym wyższy, im szybciej kręci się pierścień.",
       es: "Canicas arcoíris caen a un remolino magenta en oleadas de 6, 12 y 24, cada una un anillo perfecto. Cada vuelta toca una campanita que sube cuando el anillo acelera.",
     },
   },
@@ -361,10 +363,10 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Los objetivos numerados brillan en anillos color atardecer. La bola debe darles en orden y cada acierto rompe uno.",
     },
   },
-  // --- gallery-every-mode --- seed 7: the run ends at 25.1 s of its 30 s clip in the 800 × 450 world (25.1 s in a phone's 450 × 450)
-  // --- gallery-in-clip --- (round two A6) the start look's run (--- portal-options --- five pairs of three jumps, the page's ball and
-  // wall, as the card since round two A5): 182 of 200 runs out by 27 s (the ball of 11 and wall of 5 with the old pairs: 4 of 12);
-  // seed 5 out at 16.9 s in both worlds, after 11 teleports
+  // --- gallery-every-mode --- · --- gallery-in-clip --- (round two A6) the start look's run (--- portal-options --- five pairs of three
+  // jumps, the page's ball and wall, as the card since round two A5): 182 of 200 runs out by 27 s; seed 5 out at 16.9 s in both
+  // worlds, after 11 teleports (before: a ball of 11 and a wall of 5 with the old pairs, 4 of 12 seeds out by 27 s; seed 7 ended at
+  // 25.1 s of its 30 s clip in both worlds)
   {
     id: "aurora-portals",
     mode: "portal",

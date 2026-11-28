@@ -298,7 +298,7 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   paddle: [{ look: "sunset-keep-up", run: { pdGoal: 0, pdSpin: 1 }, sec: 19.5 }], // (12; 2) game over at 10–54 s
   paint: [
     { look: "link", run: { ballRadius: 14, ballSpeed: 400, paintGuide: false, gravity: 100 }, sec: 67.5 }, // (20; 0) full at 47–86 s (--- gallery-in-clip --- 1.17.0's rainbow-paint)
-    { look: "rainbow-paint", run: { ballRadius: 14, ballSpeed: 400, paintGuide: true, gravity: 100 }, sec: 24 }, // --- gallery-in-clip --- (34; 30 s: 10) full at 17.9–36.9 s
+    { look: "rainbow-paint", run: { ballRadius: 14, ballSpeed: 600, paintGuide: true, gravity: 100 }, sec: 16 }, // --- gallery-in-clip --- (44; 30 s: 0) full at 12.9–21.2 s (A-g5 review: at speed 400, 24 s: 34; full at 17.9–36.9 s)
   ],
   // --- gallery-in-clip --- (round two A6)
   lines: [{ look: "string-art", run: { ballSpeed: 800, ballRadius: 6, lnStrings: 64 }, sec: 21 }], // (112; 30 s: 0) over at 19.0–22.4 s
