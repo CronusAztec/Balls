@@ -20,7 +20,8 @@ import {
   type BeatDropScroll,
 } from "@/lib/simulation/beatDropPlan";
 import type { Ball, GameMode, ModeContext, SoundEvent } from "../types";
-import { clampNumber, formatNumber, rhythmPitch, toStep } from "./jdmRhythm";
+import { clampNumber, formatNumber, rhythmChord, rhythmPitch, toStep } from "./jdmRhythm";
+import { endCrashEvent } from "../endSting"; // --- end-sting ---
 
 /**
  * Beat Drop ("beatDrop" mode, feature beat-drop). A portrait scene on a dark gradient: one ball falls under gravity and
@@ -114,6 +115,18 @@ export const BEAT_DROP_RANGES = {
 export const BEAT_DROP_BALL_RADIUS = 14;
 /** The run ends this long after its last landing (the bounce off the last pad plays out). */
 export const END_HOLD_SEC = 0.6;
+// --- end-sting --- (round two, B5a)
+/**
+ * The hold's landings: the ball goes on landing on its planned pads under ON BEAT! (through END_HOLD_SEC and the recorder's
+ * half-second stop after the finish), so each landing up to HOLD_SOUND_SEC after the clip's last one sounds as before – the
+ * pad's drum and accent, the melody's next note – but as a sound of its own (ringVoice "extra", melody false, counted nowhere),
+ * the first at HOLD_LEVEL and each next one HOLD_FADE of the one before: the beat plays out under the crash instead of falling
+ * silent while the ball still lands. Later landings (a page left open on the finished run) stay silent.
+ */
+export const HOLD_SOUND_SEC = 1.5;
+export const HOLD_LEVEL = 0.6;
+export const HOLD_FADE = 0.6;
+// --- end end-sting ---
 /** The run is planned this far ahead (the longest clip, 120 s, and a little more). */
 export const PLAN_HORIZON_SEC = 125;
 /** The widest tempo the adapter accepts (the BPM slider is narrower; a detected or marked grid may not be). */
@@ -420,6 +433,23 @@ export function hatSound(): SoundEvent {
   return { type: "hit", wallIndex: 0, bdDrum: "hat", melody: false, level: 0.7 };
 }
 
+// --- end-sting --- (round two, B5a)
+/** The level of the `n`-th landing of the hold (1-based) after the clip's last one: HOLD_LEVEL, then HOLD_FADE of the one before. */
+export function holdLandingLevel(n: number): number {
+  return HOLD_LEVEL * HOLD_FADE ** Math.max(0, n - 1);
+}
+
+/** A landing's sound (`landingSounds()`) as the hold plays it: a sound of its own at `level` (ringVoice "extra", melody false). */
+export function holdLandingSound(ev: SoundEvent, level: number): SoundEvent {
+  return { ...ev, level, melody: false, ringVoice: "extra" };
+}
+
+/** The crash of the clip's last landing (ON BEAT!): the impact accent on the tonic triad and its octave from C3. */
+export function beatDropCrash(scale: ScaleId, rootNote: number): SoundEvent {
+  return endCrashEvent(rhythmChord(-7, scale, rootNote));
+}
+// --- end end-sting ---
+
 /* ------------------------------------------------------------------ view */
 
 /** Where in the exported square the landing the camera aims at sits (fraction of its height from the top). */
@@ -711,10 +741,14 @@ export class BeatDropMode implements GameMode {
     const plan = v.plan;
     const s = v.settings;
     const now = this.clockMs;
-    // The landings of this step (the clip's: none after its last one): counters, the log, the drum and the note, the downbeat's thump.
+    // The landings of this step (the clip's: none after its last one – --- end-sting --- the hold's sound as extras, holdLanding()):
+    // counters, the log, the drum and the note, the downbeat's thump.
     while (this.nextLanding < plan.count && 1000 * plan.t[this.nextLanding] <= now + 1e-6) {
       const k = this.nextLanding++;
-      if (v.finished || 1000 * plan.t[k] > v.lastLandingMs + 1e-6) continue;
+      if (v.finished || 1000 * plan.t[k] > v.lastLandingMs + 1e-6) {
+        this.holdLanding(ctx, k); // --- end-sting ---
+        continue;
+      }
       v.landed++;
       // --- bounce-math --- a landing on an obstruction is the ball's bounce
       if (ctx.noteBounce) for (const ball of ctx.getBalls()) if (ball.id === this.ballId) ctx.noteBounce(ball);
@@ -734,6 +768,7 @@ export class BeatDropMode implements GameMode {
         else if (ev.bdDrum === "snare") v.snares++;
         else if (ev.bdDrum === undefined) v.notes++;
       }
+      if (v.landed === v.plannedLandings) ctx.addPendingSoundEvent(beatDropCrash(s.scale, s.rootNote)); // --- end-sting --- ON BEAT!: the crash
       if (downbeat) {
         v.downbeats++;
         this.camera.v += DOWNBEAT_KICK;
@@ -760,6 +795,21 @@ export class BeatDropMode implements GameMode {
       v.finishedMs = now;
     }
   }
+
+  // --- end-sting --- (round two, B5a)
+  /** Landing `k` after the clip's last one (the hold): its sounds as extras, fading, up to HOLD_SOUND_SEC after the last one. */
+  private holdLanding(ctx: ModeContext, k: number) {
+    const v = this.view;
+    const plan = v.plan;
+    const s = v.settings;
+    const n = k - v.lastLanding;
+    if (v.plannedLandings <= 0 || v.landed < v.plannedLandings || n < 1 || 1000 * plan.t[k] > v.lastLandingMs + 1000 * HOLD_SOUND_SEC + 1e-6) return;
+    this.events.length = 0;
+    landingSounds(s.sound, BEAT_DROP_KINDS[plan.kind[k]] ?? "plank", plan.drum[k], plan.downbeat[k] === 1, v.landed - 1 + n, s.scale, s.rootNote, this.events);
+    const level = holdLandingLevel(n);
+    for (const ev of this.events) ctx.addPendingSoundEvent(holdLandingSound(ev, level));
+  }
+  // --- end end-sting ---
 
   onWallHit() {}
   onGapPass() {

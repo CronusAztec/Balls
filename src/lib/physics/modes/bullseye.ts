@@ -2,6 +2,7 @@ import { SCALE_INTERVALS, isScaleId, midiToFrequency, normalizeRootNote, type Sc
 import { circleObstacle, resolveBallCircle, segmentBetween, type CircleObstacle, type Obstacle } from "../obstacles";
 import type { Ball, GameMode, ModeContext, ObstacleHitResult, SoundEvent } from "../types";
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 
 /**
  * Bullseye ("bullseye" mode, feature gerald-bullseye – the geraldbounces "bulleye!!" clips). No rings to escape: a portrait
@@ -508,6 +509,28 @@ export const MAX_NOTES_PER_STEP = 6;
 export const MAX_BULLSEYE_SHOTS = 30;
 /** Simulation ms the final banner holds after the last landing before the run finishes. */
 export const FINAL_HOLD_MS = 2500;
+// --- end-sting --- (round two, B5a) the TOTAL card's moment, which the closing chord rings on: here, so the mode and the canvas
+// read one rule (bullseyeRenderer.ts re-exports both)
+/**
+ * The closing chord's level: under END_STING_LEVEL, as a run this sparse (its shots seconds apart, most of it quiet) reads a
+ * held chord at 0.3 as its loudest part and the export's loudness normalisation pulled the run before it down 1.9 LU (B5a's notes).
+ */
+export const BULLSEYE_STING_LEVEL = 0.15;
+/**
+ * --- finales-in-clip --- (review fix) The final card and a BULLSEYE! of the last shots never share the field (the page's last shot is
+ * the bull's: they came up together, the callout over the card's top edge). Once every shot has landed the callout holds and fades
+ * out by `BULLSEYE_CARD_MS` (world ms after its bullseye) and the card comes up then – about 1.5 s of the run's 2.5 s hold, the
+ * bullseye's slow motion included, before the clip's end.
+ */
+export const BULLSEYE_CARD_MS = 1100;
+
+/** Whether the final card is up (Canvas.tsx; the closing chord): every shot landed, and no BULLSEYE! of the last shots still on the field. */
+export function bullseyeCardShown(view: Pick<BullseyeView, "allLanded" | "timeMs" | "bullseyeMs">): boolean {
+  if (!view.allLanded) return false;
+  const age = view.timeMs - view.bullseyeMs;
+  return !(age >= 0 && age < BULLSEYE_CARD_MS);
+}
+// --- end end-sting ---
 /**
  * A flying ball slower than this (world px/s) for `REST_MS` of world time is at rest: on stuck balls it sticks there; perched
  * on a peg or a bumper it is nudged off sideways (`PERCH_KICK` world px/s toward the middle) – the perfect shot always, the
@@ -532,6 +555,32 @@ export const MIN_GRAVITY = 120;
 
 /** A typical flight from the launcher to the target at the default gravity (s). */
 export const TYPICAL_FLIGHT_SEC = 1.6;
+
+// --- flight-roll --- (round two, B5a)
+/**
+ * The last shot's drum roll: while the run's last shot flies, a snare roll builds under it – a soft Beat Drop snare, a sound of
+ * its own (ringVoice "extra", melody false) – one every ROLL_START_MS of world time at its launch, closing in to every
+ * ROLL_END_MS and swelling from ROLL_START_LEVEL to ROLL_END_LEVEL over a typical flight, until it lands (BULLSEYE! or not). It
+ * never starts before the run's first contact has sounded (the planner's firstImpactSec counts any event), takes no random draw,
+ * moves nothing, and stops ROLL_MAX_MS into a long flight.
+ */
+export const ROLL_START_MS = 150;
+export const ROLL_END_MS = 70;
+export const ROLL_START_LEVEL = 0.1;
+export const ROLL_END_LEVEL = 0.3;
+export const ROLL_MAX_MS = 3000;
+
+/** The roll's spacing (world ms) and level `ageMs` (world ms) into the last shot's flight. */
+export function rollStep(ageMs: number): { spacingMs: number; level: number } {
+  const u = Math.max(0, Math.min(1, ageMs / (1000 * TYPICAL_FLIGHT_SEC)));
+  return { spacingMs: ROLL_START_MS + (ROLL_END_MS - ROLL_START_MS) * u, level: ROLL_START_LEVEL + (ROLL_END_LEVEL - ROLL_START_LEVEL) * u };
+}
+
+/** One hit of the roll at `level`. */
+export function rollEvent(level: number): SoundEvent {
+  return { type: "hit", wallIndex: 0, bdDrum: "snare", level, melody: false, ringVoice: "extra" };
+}
+// --- end flight-roll ---
 
 /**
  * About how long a run lasts (s) at the default gravity on a desktop canvas: the last launch, a typical flight and the
@@ -706,6 +755,10 @@ export class BullseyeMode implements GameMode {
   private perfectSpot = 0;
   private notesThisStep = 0;
   private lastLandMs = 0;
+  /** --- end-sting --- (round two, B5a) The closing chord has rung (as the TOTAL card came up): once a run. */
+  private totalRung = false;
+  /** --- flight-roll --- (round two, B5a) The world ms of the roll's next hit (−1 before it starts). */
+  private rollNextMs = -1;
 
   getSettings(): BullseyeSettings {
     return this.settings;
@@ -761,6 +814,8 @@ export class BullseyeMode implements GameMode {
     this.timeScale = 1;
     this.notesThisStep = 0;
     this.lastLandMs = 0;
+    this.totalRung = false; // --- end-sting ---
+    this.rollNextMs = -1; // --- flight-roll ---
     this.slotOfId.clear();
     this.ballId.fill(-1);
     this.restMs.fill(0);
@@ -1235,6 +1290,23 @@ export class BullseyeMode implements GameMode {
         this.restMs[k] = 0;
         if (this.perches[k] < 255) this.perches[k]++;
       }
+    }
+    // --- flight-roll --- (round two, B5a) the last shot's drum roll, once a contact has sounded, until it lands
+    const lastShot = v.shots - 1;
+    if (lastShot >= 0 && v.shotState[lastShot] === SHOT_FLYING && v.notes + v.thuds > 0) {
+      const age = this.worldMs - v.shotLaunchMs[lastShot];
+      if (this.rollNextMs < 0) this.rollNextMs = this.worldMs;
+      if (age <= ROLL_MAX_MS && this.worldMs + 1e-6 >= this.rollNextMs) {
+        const { spacingMs, level } = rollStep(age);
+        ctx.addPendingSoundEvent(rollEvent(level));
+        this.rollNextMs = Math.max(this.rollNextMs + spacingMs, this.worldMs + 0.5 * spacingMs);
+      }
+    }
+    // --- end-sting --- (round two, B5a) TOTAL: the closing chord on the fanfare's tonic as the card comes up (after a last-shot
+    // BULLSEYE! has had its moment), held under the card to the clip's end
+    if (!this.totalRung && bullseyeCardShown(v)) {
+      this.totalRung = true;
+      ringEndSting(ctx, fanfareRoot(v.settings.rootNote), { level: BULLSEYE_STING_LEVEL });
     }
     if (!v.finished && v.allLanded && this.timeScale === 1 && this.clockMs >= this.lastLandMs + FINAL_HOLD_MS - 1e-6) {
       v.finished = true;

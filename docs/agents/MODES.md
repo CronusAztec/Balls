@@ -180,9 +180,12 @@ so the clip does not end in silence: `ringEndSting()` of `src/lib/physics/endSti
 of the mode's own state, minor for a loss, lower over a quiet run. It is a `SoundEvent` of type "hit" with ringVoice "extra",
 so the crew's moments, the planner's last note and a visitor's own sound leave it out. It is never a "gap": bounce math's
 on-break rule and the camera count gaps, so a gap would play other physics on a link with that rule. It takes no
-`ctx.random()` draw, writes no state and rings after the run's first contact, because the planner's `firstImpactSec` counts
-any event. So no fingerprint, plan or digest moves. A mode with a protected pin that counts or hashes its sounds checks first
-that its verdict lands outside the pin's window. `tests/endSting.test.ts` holds every verdict that rings it.
+`ctx.random()` draw, writes no physics state and rings after the run's first contact, because the planner's `firstImpactSec`
+counts any event. So no fingerprint, plan or digest moves. A mode with a protected pin that counts or hashes its sounds checks
+first that its verdict lands outside the pin's window. `tests/endSting.test.ts` holds every verdict that rings it. A mode that
+holds its verdict with a constant of its own (Bullseye's `FINAL_HOLD_MS`, Paddle Keep-Up's `GAME_OVER_HOLD_SEC`) rings it
+there, and a verdict that lands on a beat closes on `endCrashEvent()` instead, the impact accent under the same rules (Beat
+Drop, whose hold's landings sound as extras too).
 
 ## Checking the mode as you go
 

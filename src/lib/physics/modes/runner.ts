@@ -4,6 +4,7 @@ import { beatTimeSec, firstBeatAtOrAfter, followsSongGrid, sameBeatSchedule, sch
 import type { Ball, GameMode, ModeContext, SoundEvent } from "../types";
 import { clampNumber, formatNumber, mulberry32, rhythmChord, rhythmPitch, toStep } from "./jdmRhythm";
 import { memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 
 /**
  * Beat Runner ("runner" mode, feature jdm-rhythm-runner – the project.jdm "Added realistic gravity to Geometry Dash"
@@ -1299,6 +1300,7 @@ export class RunnerMode implements GameMode {
     const event: SoundEvent = { type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true };
     ctx.addPendingSoundEvent(event);
     ctx.addPendingSoundEvent({ type: "multiplier", wallIndex: 0, multiplier: 16 });
+    ringEndSting(ctx, chord[0]); // --- end-sting --- (round two, B5a) LEVEL COMPLETE!: the finale chord's root held to the clip's end
     const f = v.field;
     ctx.spawnConfetti(f.left + v.course.finishX * f.unit, f.floorY - 2 * f.unit);
     this.spawnSparks(v.course.finishX, sim);

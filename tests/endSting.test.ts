@@ -9,7 +9,7 @@ import { endBannerHoldMs } from "@/lib/endHold";
 import { END_STOP_DELAY_MS } from "@/lib/recording/fastRenderPlan";
 import { LOOP_CHORD } from "@/lib/audio/loopTones";
 import { midiToFrequency } from "@/lib/audio/scales";
-import { END_STING_HIGH_HZ, END_STING_LEVEL, END_STING_LOW_HZ, endStingEvent, endStingRoot, ringEndSting } from "@/lib/physics/endSting";
+import { END_CRASH_LEVEL, END_STING_HIGH_HZ, END_STING_LEVEL, END_STING_LOW_HZ, endCrashEvent, endStingEvent, endStingRoot, ringEndSting } from "@/lib/physics/endSting";
 import { PODIUM_MS, CUP_MS, RACE_STING_HZ } from "@/lib/physics/modes/race";
 import { POLY_RATIO_BASE_MIDI, POLY_STING_LEVEL } from "@/lib/physics/modes/polyrhythm";
 import { HOME_CHORD } from "@/lib/physics/modes/glass";
@@ -17,6 +17,13 @@ import { linesKeyFrequency } from "@/lib/physics/modes/lines";
 import { clearChord } from "@/lib/physics/modes/spiralGlass";
 import { finalChord, OVERFLOW_STING_HZ } from "@/lib/physics/modes/mergeRing";
 import { PS_CHORD_HZ } from "@/lib/physics/phaseSpiral";
+// --- end-sting --- (round two, B5a) the games and fixed-length modes
+import { BULLSEYE_STING_LEVEL, bullseyeCardShown, fanfareRoot } from "@/lib/physics/modes/bullseye";
+import { rhythmChord } from "@/lib/physics/modes/jdmRhythm";
+import { PD_STING_LEVEL } from "@/lib/physics/modes/paddle";
+import { HOLD_SOUND_SEC, beatDropCrash, holdLandingLevel, holdLandingSound, landingSounds } from "@/lib/physics/modes/beatDrop";
+import { BEAT_DROP_KINDS } from "@/lib/simulation/beatDropPlan";
+import { closingChordEvent } from "@/lib/physics/modes/doublePendulum";
 
 /*
  * --- end-sting --- (round two, B4) The end sting (lib/physics/endSting.ts): the held completion chord a verdict rings on its own
@@ -171,6 +178,16 @@ describe("the end sting (lib/physics/endSting.ts)", () => {
     }
   }, 120_000);
 
+  it("closes a drum ending on a crash: the impact accent on the mode's chord, a 'hit' of its own (ringVoice 'extra'), never a 'gap'", () => {
+    expect(endCrashEvent([130.81, 164.81, 196, 261.63, 329.63])).toEqual({ type: "hit", wallIndex: 0, loop: "impact", frequency: 130.81, chord: [130.81, 164.81, 196, 261.63], level: END_CRASH_LEVEL, melody: false, ringVoice: "extra" });
+    expect(END_CRASH_LEVEL).toBeGreaterThan(0);
+    expect(END_CRASH_LEVEL).toBeLessThanOrEqual(0.6);
+    // bad notes are left out (G2 alone if none is left), a bad level is clamped into 0–1
+    expect(endCrashEvent([Number.NaN, -1, 0]).chord).toEqual([END_STING_LOW_HZ]);
+    expect(endCrashEvent([110], { level: 3 }).level).toBe(1);
+    expect(endCrashEvent([110], { level: Number.NaN }).level).toBe(END_CRASH_LEVEL);
+  });
+
   it("holds the phase spiral's own IN PHASE! chord instead of doubling it", () => {
     const e = startEngine("polyrhythm", 1, { prLoopSound: true });
     const { log, endSec } = runToEnd(e, (x) => x.getPolyrhythmProgress().finished);
@@ -178,6 +195,152 @@ describe("the end sting (lib/physics/endSting.ts)", () => {
     expect(last.map((l) => l.ev)).toEqual([{ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false, loopTremolo: true }]);
     // every alignment before it rings its chord as before: not held
     expect(log.filter((l) => l.sec < endSec - 1e-9 && l.ev.loop === "chord").every((l) => !l.ev.loopTremolo && !l.ev.ringVoice)).toBe(true);
+  }, 120_000);
+});
+
+/*
+ * (round two, B5a) The games and the fixed-length modes, each from its own hold: Bullseye's TOTAL (FINAL_HOLD_MS) as its card comes
+ * up, the Beat Runner's LEVEL COMPLETE! (FINISH_HOLD_SEC), Paddle Keep-Up's win card or GAME OVER (GAME_OVER_HOLD_SEC; minor for
+ * the loss), Beat Drop's last landing under ON BEAT! (END_HOLD_SEC; a crash) and Double Pendulum's TIME! (its finale). The page and
+ * the fast export keep stepping a finished run to the clip's end, so the run is followed there.
+ */
+
+/** Runs to the clip's end (the run's end, the canvas' banner hold, the recorder's stop), logging every sound and the verdict's first step. */
+function runToClipEnd(mode: ModeId, e: PhysicsEngine, verdict: (e: PhysicsEngine) => boolean, capSec = 120): { log: Logged[]; verdictSec: number; endSec: number; clipEnd: number } {
+  const log: Logged[] = [];
+  let verdictSec = -1;
+  let endSec = -1;
+  let clipEnd = capSec;
+  for (let frame = 0; frame < capSec * 60; frame++) {
+    e.update(STEP_MS, 0);
+    const sec = e.getElapsedMs() / 1000;
+    for (const ev of e.consumeSoundEvents()) log.push({ sec, ev });
+    if (verdictSec < 0 && verdict(e)) verdictSec = sec;
+    if (endSec < 0 && e.isSimulationFinished()) {
+      endSec = sec;
+      clipEnd = clipEndSec(mode, endSec);
+    }
+    if (endSec >= 0 && sec >= clipEnd - 1e-9) break;
+  }
+  return { log, verdictSec, endSec, clipEnd };
+}
+
+interface GameVerdict {
+  mode: ModeId;
+  /** The verdict's first step. */
+  at: (e: PhysicsEngine) => boolean;
+  /** The sting it rings, from the run's state on that step. */
+  sting: (e: PhysicsEngine) => SoundEvent;
+}
+
+const GAME_VERDICTS: GameVerdict[] = [
+  { mode: "bullseye", at: (e) => bullseyeCardShown(e.getBullseyeView()), sting: (e) => endStingEvent(fanfareRoot(e.getBullseyeView().settings.rootNote), { level: BULLSEYE_STING_LEVEL }) },
+  {
+    mode: "runner",
+    at: (e) => e.getRunnerView().crossed,
+    sting: (e) => {
+      const { scale, rootNote } = e.getRunnerView().settings;
+      return endStingEvent(rhythmChord(7, scale, rootNote)[0]);
+    },
+  },
+  {
+    mode: "paddle",
+    at: (e) => e.getPaddleView().over,
+    sting: (e) => {
+      const v = e.getPaddleView();
+      const { scale, rootNote } = v.settings;
+      return v.won ? endStingEvent(rhythmChord(7, scale, rootNote)[0], { level: PD_STING_LEVEL }) : endStingEvent(rhythmChord(-7, scale, rootNote)[0], { minor: true, level: PD_STING_LEVEL });
+    },
+  },
+  {
+    mode: "beatDrop",
+    at: (e) => {
+      const v = e.getBeatDropView();
+      return v.plannedLandings > 0 && v.landed >= v.plannedLandings;
+    },
+    sting: (e) => {
+      const { scale, rootNote } = e.getBeatDropView().settings;
+      return beatDropCrash(scale, rootNote);
+    },
+  },
+  { mode: "doublePendulum", at: (e) => e.getDoublePendulumView().finale, sting: (e) => endStingEvent(closingChordEvent(e.getDoublePendulumView().settings).frequency!) },
+];
+
+/** A sting of the B5a modes: the held chord or the crash (the hold's landings are extras too, but plain hits). */
+const isSting = (ev: SoundEvent) => ev.ringVoice === "extra" && (ev.loop === "chord" || ev.loop === "impact");
+
+describe("the end sting, part 2: the games and fixed-length modes, from their own holds (B5a)", () => {
+  for (const v of GAME_VERDICTS) {
+    it(`rings on ${v.mode}'s verdict step, and its start look's clip never goes quiet for 1.5 s after it (seeds 1-3)`, () => {
+      for (const seed of [1, 2, 3]) {
+        const e = startEngine(v.mode, seed);
+        let expected: SoundEvent | null = null;
+        const { log, verdictSec, endSec, clipEnd } = runToClipEnd(v.mode, e, (x) => {
+          const now = v.at(x);
+          if (now && !expected) expected = v.sting(x);
+          return now;
+        });
+        expect([v.mode, seed, endSec > 0, verdictSec > 0]).toEqual([v.mode, seed, true, true]);
+        const stings = log.filter((l) => isSting(l.ev));
+        // one sting, on the verdict's step, as the state names it
+        expect([v.mode, seed, stings.map((l) => l.sec)]).toEqual([v.mode, seed, [verdictSec]]);
+        expect(stings[0].ev).toEqual(expected);
+        // a sound of its own, after the run's first sound (the planner's firstImpactSec counts any event); no extra is a gap
+        expect(log[0].sec).toBeLessThan(verdictSec);
+        expect(log.every((l) => l.ev.type !== "gap" || l.ev.ringVoice !== "extra")).toBe(true);
+        const quiet = longestQuiet(log, verdictSec, clipEnd);
+        expect([v.mode, seed, quiet <= MAX_QUIET_SEC]).toEqual([v.mode, seed, true]);
+      }
+    }, 120_000);
+  }
+
+  it("rings Paddle Keep-Up's win card on the tonic and its GAME OVER on the low tonic's minor chord", () => {
+    const outcomes: string[] = [];
+    for (const [patch, seed] of [[{ pdGoal: 5, pdSkill: 1 }, 1] as const, [{ pdGoal: 0 }, 2] as const]) {
+      const e = startEngine("paddle", seed, patch);
+      const { log, verdictSec } = runToClipEnd("paddle", e, (x) => x.getPaddleView().over);
+      const view = e.getPaddleView();
+      const { scale, rootNote } = view.settings;
+      outcomes.push(view.won ? "won" : "over");
+      const stings = log.filter((l) => isSting(l.ev));
+      expect(stings.map((l) => l.sec)).toEqual([verdictSec]);
+      expect(stings[0].ev).toEqual(view.won ? endStingEvent(rhythmChord(7, scale, rootNote)[0], { level: PD_STING_LEVEL }) : endStingEvent(rhythmChord(-7, scale, rootNote)[0], { minor: true, level: PD_STING_LEVEL }));
+    }
+    expect(outcomes).toEqual(["won", "over"]);
+  }, 120_000);
+
+  it("plays Beat Drop's hold out: the landings after the clip's last one sound as extras, fading, then nothing", () => {
+    for (const seed of [1, 2]) {
+      const e = startEngine("beatDrop", seed);
+      const view = e.getBeatDropView();
+      // the page keeps stepping a finished run: follow it 3 s past its end
+      const log: Logged[] = [];
+      for (let frame = 0; frame < 120 * 60; frame++) {
+        e.update(STEP_MS, 0);
+        const sec = e.getElapsedMs() / 1000;
+        for (const ev of e.consumeSoundEvents()) log.push({ sec, ev });
+        if (e.isSimulationFinished() && sec > view.finishMs / 1000 + 3) break;
+      }
+      const { plan, settings: s } = view;
+      const last = view.lastLanding;
+      const lastSec = plan.t[last];
+      expect([seed, view.landed, last >= 0]).toEqual([seed, view.plannedLandings, true]);
+      // every landing after the clip's last one, up to HOLD_SOUND_SEC, sounds on its own step as before – extras, fading
+      let heard = 0;
+      for (let k = last + 1; k < plan.count && plan.t[k] <= lastSec + HOLD_SOUND_SEC + 1e-9; k++) {
+        const n = k - last;
+        const expected = landingSounds(s.sound, BEAT_DROP_KINDS[plan.kind[k]] ?? "plank", plan.drum[k], plan.downbeat[k] === 1, view.landed - 1 + n, s.scale, s.rootNote, []).map((ev) => holdLandingSound(ev, holdLandingLevel(n)));
+        const at = log.filter((l) => l.ev.ringVoice === "extra" && !isSting(l.ev) && Math.abs(l.sec - plan.t[k]) < STEP_MS / 1000 + 1e-6);
+        expect([seed, k, at.map((l) => l.ev)]).toEqual([seed, k, expected]);
+        heard++;
+      }
+      expect(heard).toBeGreaterThanOrEqual(2);
+      expect(holdLandingLevel(2)).toBeLessThan(holdLandingLevel(1));
+      // nothing after the hold's window; the counters and the ON BEAT! card read the clip's landings only
+      expect(log.filter((l) => l.sec > lastSec + HOLD_SOUND_SEC + STEP_MS / 1000 + 1e-6)).toEqual([]);
+      expect(log.filter((l) => l.sec > lastSec + 1e-9).every((l) => l.ev.ringVoice === "extra" || l.ev.bdDrum === "hat")).toBe(true);
+      expect(view.landed).toBe(view.plannedLandings);
+    }
   }, 120_000);
 });
 // --- end end-sting ---

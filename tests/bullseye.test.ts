@@ -49,6 +49,8 @@ import { playSoundEvent } from "@/lib/recording/fastRender";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { BullseyeLayer, RING_DONE_ALPHA, RING_FLASH_MS, RING_LIT_ALPHA, RING_NEWEST_ALPHA, bullseyeLitRings, scoreColor } from "@/components/simulator/bullseyeRenderer"; // --- bullseye-lit ---
 import { fakeCanvas } from "./fakeCanvas"; // --- bullseye-lit ---
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
+import { BULLSEYE_STING_LEVEL, ROLL_END_LEVEL, ROLL_END_MS, ROLL_MAX_MS, ROLL_START_LEVEL, ROLL_START_MS, rollEvent, rollStep } from "@/lib/physics/modes/bullseye"; // --- flight-roll ---
 
 /**
  * Bullseye (feature gerald-bullseye): the settings / URL / presets, the scoring geometry (rings, scores, the bull), the
@@ -336,7 +338,10 @@ describe("a run", () => {
     expect(scores.sort((a, b) => a - b)).toEqual(scoresOf(engine).sort((a, b) => a - b));
     for (let s = 1; s <= 10; s++) expect(thudPitch(s, "chromatic", 0)).toBeGreaterThan(thudPitch(s - 1, "chromatic", 0));
     const keyboard = new Set(Array.from({ length: 40 }, (_, slot) => pegPitch(slot, "chromatic", 0).toFixed(6)));
-    const pegNotes = events.filter((e) => !e.ev.thud && !e.ev.race && e.ev.wallIndex !== 2);
+    // --- end-sting --- (round two, B5a) TOTAL's closing chord is a sound of its own (ringVoice "extra"), pinned on its own
+    const pegNotes = events.filter((e) => !e.ev.thud && !e.ev.race && e.ev.wallIndex !== 2 && e.ev.ringVoice !== "extra");
+    expect(events.filter((e) => e.ev.ringVoice === "extra" && e.ev.loop).map((e) => e.ev)).toEqual([endStingEvent(fanfareRoot(0), { level: BULLSEYE_STING_LEVEL })]);
+    expect(events.filter((e) => e.ev.ringVoice === "extra" && !e.ev.loop).every((e) => e.ev.bdDrum === "snare")).toBe(true); // --- flight-roll --- (the last shot's roll: below)
     expect(pegNotes.length).toBeGreaterThan(0);
     for (const e of pegNotes) expect(keyboard.has(e.ev.frequency!.toFixed(6))).toBe(true);
     expect(pegNotes.some((e) => e.ev.accent)).toBe(true); // a bumper
@@ -443,6 +448,45 @@ function thudPitchInverse(frequency: number): number {
 }
 
 /* ------------------------------------------------------------------ slow motion */
+
+// --- flight-roll --- (round two, B5a)
+describe("the last shot's drum roll", () => {
+  it("swells under the last shot from its launch to its landing, a sound of its own, after the run's first contact", () => {
+    expect(rollStep(0)).toEqual({ spacingMs: ROLL_START_MS, level: ROLL_START_LEVEL });
+    expect(rollStep(1e6)).toEqual({ spacingMs: ROLL_END_MS, level: ROLL_END_LEVEL });
+    expect(rollEvent(0.3)).toEqual({ type: "hit", wallIndex: 0, bdDrum: "snare", level: 0.3, melody: false, ringVoice: "extra" });
+    for (const seed of [1, 2, 7]) {
+      // (Slow motion off: the roll keeps world time, which a bullseye's slow motion would stretch here)
+      const engine = bullseyeEngine({ shots: 6, interval: 1.5 }, seed, { ...config, slowMotion: false });
+      let lastLaunchMs = -1;
+      const { events, finishedAt } = run(engine, 60, (e) => {
+        const v = e.getBullseyeView();
+        if (lastLaunchMs < 0 && v.launched === v.shots) lastLaunchMs = e.getElapsedMs();
+      });
+      expect(finishedAt).toBeGreaterThan(0);
+      const lastThud = events.filter((e) => e.ev.thud).at(-1)!;
+      const roll = events.filter((e) => e.ev.bdDrum === "snare");
+      expect(roll.length).toBeGreaterThan(3);
+      expect(roll.every((e) => e.ev.ringVoice === "extra" && e.ev.melody === false)).toBe(true);
+      // from the last shot's launch to its landing, swelling and closing in
+      expect(roll[0].t).toBeGreaterThanOrEqual(lastLaunchMs / 1000 - 1e-9);
+      expect(roll.at(-1)!.t).toBeLessThan(lastThud.t);
+      expect(roll.length).toBeLessThanOrEqual(Math.ceil(ROLL_MAX_MS / ROLL_END_MS) + 1); // (it stops ROLL_MAX_MS of world time into a flight)
+      for (let i = 1; i < roll.length; i++) {
+        expect(roll[i].ev.level!).toBeGreaterThanOrEqual(roll[i - 1].ev.level!);
+        expect(roll[i].t - roll[i - 1].t).toBeLessThanOrEqual(ROLL_START_MS / 1000 + 1 / 60 + 1e-9);
+      }
+      // after the run's first contact (the planner's firstImpactSec counts any event)
+      expect(events[0].ev.ringVoice).toBeUndefined();
+    }
+    // a lone shot through a clear field: its first sound is its own thud, so no roll comes before it
+    const lone = bullseyeEngine({ shots: 1, chaos: 0 }, 3);
+    const { events } = run(lone, 30);
+    expect(events.filter((e) => e.ev.bdDrum === "snare")).toEqual([]);
+    expect(events[0].ev.thud).toBe(true);
+  });
+});
+// --- end flight-roll ---
 
 describe("a bullseye", () => {
   it("the slow-motion profile: ramps down, holds, ramps back up within half a second", () => {

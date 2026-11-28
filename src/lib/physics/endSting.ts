@@ -59,4 +59,22 @@ export function endStingEvent(rootHz: number, opts: EndStingOptions = {}): Sound
 export function ringEndSting(ctx: Pick<ModeContext, "addPendingSoundEvent">, rootHz: number, opts?: EndStingOptions): void {
   ctx.addPendingSoundEvent(endStingEvent(rootHz, opts));
 }
+
+/*
+ * (round two, B5a) The drum ending: a verdict that lands on a beat (Beat Drop's last landing under ON BEAT!) closes on a crash
+ * instead of a held chord – the loop voices' impact accent (lib/audio/loopTones.ts `scheduleImpactAccent()`: a kick, an 80 ms
+ * high-passed noise crack and up to four chord stabs ringing out over 1.2 s) on a chord of the mode's own key, under the sting's
+ * rules: a "hit" with ringVoice "extra", melody false, never a "gap", no random draw, on or after the run's first contact.
+ */
+
+/** The crash's level: over the landing's own drum and note, under the clip's loudest bars (measured: B5a's notes). */
+export const END_CRASH_LEVEL = 0.5;
+
+/** The crash's sound event on the chord `chordHz` (its first four positive notes; G2 alone if none). */
+export function endCrashEvent(chordHz: readonly number[], opts: Pick<EndStingOptions, "level"> = {}): SoundEvent {
+  const level = opts.level !== undefined && Number.isFinite(opts.level) ? Math.max(0, Math.min(1, opts.level)) : END_CRASH_LEVEL;
+  const chord = chordHz.filter((f) => f > 0 && Number.isFinite(f)).slice(0, 4);
+  if (chord.length === 0) chord.push(END_STING_LOW_HZ);
+  return { type: "hit", wallIndex: 0, loop: "impact", frequency: chord[0], chord, level, melody: false, ringVoice: "extra" };
+}
 // --- end end-sting ---

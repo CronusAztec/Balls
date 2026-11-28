@@ -7,6 +7,7 @@ import { CHAIN_BOB_CEILING, CHAIN_WORK_CEILING, atLeastMin, memoryCeiling, signe
 import type { LoopSeams } from "../types";
 import { CHAOS_FAN_RANGES, ChaosFanRun, DEFAULT_CHAOS_FAN_SETTINGS, FAN_BOB_PER_BALL_PX, FAN_REACH_SHARE, readChaosFanParams, resolveChaosFanInto, writeChaosFanParams, type ChaosFanView, type DpColourBy } from "../chaosFan";
 // --- end chaos-fan ---
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 
 /**
  * Double Pendulum ("doublePendulum" mode, the project.jdm "Double Pendulum HARP" and "2 Pendulums SPAR with Each
@@ -1325,7 +1326,9 @@ export class DoublePendulumMode implements GameMode {
   private startFinale(ctx: ModeContext) {
     const v = this.view;
     v.finale = true;
-    ctx.addPendingSoundEvent(closingChordEvent(v.settings));
+    const closing = closingChordEvent(v.settings);
+    ringEndSting(ctx, closing.frequency ?? 0); // --- end-sting --- (round two, B5a) TIME!: under the closing chord, its root held to the clip's end
+    ctx.addPendingSoundEvent(closing);
     if (v.field) ctx.spawnConfetti(v.field.cx, v.field.cy);
   }
 
