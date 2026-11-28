@@ -10,7 +10,7 @@ import { MODE_IDS, isModeId } from "@/lib/physics/types";
 import { MODE_CARD_ORDER } from "@/lib/modes";
 import sitemap from "@/app/sitemap";
 import manifest from "@/app/manifest";
-import { DEEPER_ROUTES, KNOWN_ROUTES, MODE_PAGE_SLUGS, bestLocale, localeOfPath, unprefixedRedirectScript, unprefixedTarget } from "@/lib/localeRedirect"; // --- site-nav --- (--- modes-index --- the mode pages' words)
+import { DEEPER_ROUTES, KNOWN_ROUTES, MODE_PAGE_SLUGS, bestLocale, localeOfPath, pagePathOf, unprefixedRedirectScript, unprefixedTarget } from "@/lib/localeRedirect"; // --- site-nav --- (--- modes-index --- the mode pages' words; --- not-found-languages --- pagePathOf)
 import { MODE_PAGES_PATH, modePageModes, modeSlug } from "@/lib/modePages"; // --- modes-index ---
 import { forgetBefore, handOverState, hearHistorySteps, pageBefore, resetTrail, steppedTo, takeHandedState, visitPage } from "@/lib/siteTrail"; // --- site-nav --- (--- back-arrow --- hearHistorySteps, steppedTo)
 import { loadDotEnv } from "../scripts/dotenv.mjs";
@@ -189,6 +189,28 @@ describe("static 404 page", () => {
     const bare = [...code.matchAll(/\b(en|pl|es)\b(?!\s*[.:])/g)].map((m) => code.slice(Math.max(0, (m.index ?? 0) - 30), (m.index ?? 0) + 30));
     expect(bare).toEqual([]);
     expect(code).toContain("studio: { search: es.SiteRedesign.studio.search }");
+  });
+
+  // --- not-found-languages --- (Round two, C9) the 404 page's HTML is rendered for /404, and its footer's language links once
+  // pointed at /<locale>/404/, which is no page in any language (the only broken links of the export's crawl)
+  it("--- not-found-languages --- the footer's language links lead to each language's home in the HTML and to the address asked for in the browser", () => {
+    expect(pagePathOf("/Balls/pl/no-such-page/", "/Balls")).toBe("/no-such-page");
+    expect(pagePathOf("/Balls/en/modes/no-such-mode/", "/Balls")).toBe("/modes/no-such-mode");
+    expect(pagePathOf("/Balls/no-such-page/", "/Balls")).toBe("/no-such-page");
+    expect(pagePathOf("/Balls/es/", "/Balls")).toBe("/");
+    expect(pagePathOf("/Balls/", "/Balls")).toBe("/");
+    expect(pagePathOf("/pl/nope/")).toBe("/nope");
+    // (only segments: an address never turns into another site's, //host/ or a scheme)
+    expect(pagePathOf("/Balls//evil.example//x/", "/Balls")).toBe("/evil.example/x");
+    expect(pagePathOf("/Balls/en/javascript:alert(1)/", "/Balls")).toBe("/javascript:alert(1)");
+    const page = fs.readFileSync(path.join(ROOT, "src/components/site/NotFoundStatic.tsx"), "utf8");
+    expect(page).toContain('const [pagePath, setPagePath] = useState("/");');
+    expect(page).toContain("setPagePath(pagePathOf(window.location.pathname, BASE_PATH));");
+    expect(page).toMatch(/<LanguageLinksPath\.Provider value=\{pagePath[^}]*\}>\s*<NotFoundContent \/>\s*<\/LanguageLinksPath\.Provider>/);
+    const footer = fs.readFileSync(path.join(ROOT, "src/components/site/Footer.tsx"), "utf8");
+    expect(footer).toContain("const languagePath = useContext(LanguageLinksPath);");
+    expect(footer).toMatch(/href=\{languagePath \?\? pathname/);
+    expect(footer.match(/href=\{pathname\}/g) ?? []).toHaveLength(0);
   });
 
   it("the (static) layout sets no title (a metadata <title> would overwrite the localised one); the root page sets its own", () => {

@@ -57,6 +57,16 @@ export function localeOfPath(pathname: string, basePath = ""): Locale | null {
 }
 
 /**
+ * --- not-found-languages --- (Round two, C9) The page an address names, without the base path and without its language
+ * ("/Balls/pl/no-such-page/" with base "/Balls" → "/no-such-page", "/Balls/no-such-page/" → "/no-such-page", "/Balls/" → "/"):
+ * the 404 page's language links open it in each language. Only its path segments are kept, so it is always a path of this site.
+ */
+export function pagePathOf(pathname: string, basePath = ""): string {
+  const segments = segmentsOf(pathname, basePath);
+  return `/${(localeOfPath(pathname, basePath) ? segments.slice(1) : segments).join("/")}`;
+}
+
+/**
  * Where an address without a language belongs: "/<base>/<language>/<route>/" with the query and the hash, when its first
  * segment is a known route and nothing follows it, or (--- modes-index ---) "/<base>/<language>/modes/<slug>/" for a mode
  * page. Anything else gives null: an address with a language (a real 404), an unknown first segment, a deeper path.

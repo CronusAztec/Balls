@@ -391,6 +391,16 @@ check("root redirects to a locale", /\/(en|pl|es)\/$/.test(page.url()), `(${page
   await page.goto(`${BASE}/en/nothing-here/`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
   check("the English 404 page keeps its title", (await page.title()).startsWith("Page not found"), `(title "${await page.title()}")`);
+  // --- not-found-languages --- (Round two, C9) the footer's language links open the address asked for in each language (they
+  // pointed at /<locale>/404/, no page at all), and the page's HTML, rendered for /404, holds each language's home page
+  const langLinks = await page.$$eval("footer a[lang]", (links) => links.map((a) => a.getAttribute("href") ?? ""));
+  const notFoundHtml = await (await page.request.get(`${BASE}/404.html`)).text();
+  const htmlLangLinks = [...notFoundHtml.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((tag) => / lang="(en|pl|es)"/.test(tag)).map((tag) => (/ href="([^"]+)"/.exec(tag) ?? [])[1]);
+  check(
+    "the 404 page's language links open the address asked for in each language, and its HTML holds each language's home page (never /<locale>/404/)",
+    langLinks.join() === ["en", "pl", "es"].map((l) => `${BASE_PATH}/${l}/nothing-here/`).join() && htmlLangLinks.join() === ["en", "pl", "es"].map((l) => `${BASE_PATH}/${l}/`).join() && !/\/(en|pl|es)\/404\//.test(notFoundHtml),
+    `(${langLinks.join(" ")}; HTML ${htmlLangLinks.join(" ")})`,
+  );
   await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
   await page.waitForURL(/\/(en|pl|es)\/$/, { timeout: 10000 }).catch(() => {});
 }
@@ -12331,6 +12341,32 @@ await smokeBlock("studio-fit", async () => {
       stops.push(await p.evaluate(() => (document.activeElement?.closest('[role="toolbar"], .studio-rail') ? "rail" : document.activeElement?.closest('[data-testid="stage-strip"]') ? "strip" : document.activeElement?.closest("#studio-panel") ? "panel" : "other")));
     }
     check("1280 px: the Tab order follows the screen, the rail on the left before the stage and the panel after it", order.railFirst && order.panelLast && order.railLeft === 0 && stops.indexOf("rail") >= 0 && stops.indexOf("rail") < stops.indexOf("strip") && stops.indexOf("strip") < stops.lastIndexOf("panel"), `(${JSON.stringify(order)}, ${stops.join(",")})`);
+    // --- transport-words --- (Round two, C9) at 1280 px the transport bar keeps to one line in every language, before a run
+    // and during it, and says its words where they fit (studio/transportWords.ts): Fast export before a run in all three, Copy
+    // share link too in English; the speeds take no room until the run starts; the stage frame keeps its 16:9 shape
+    const bar = () =>
+      p.evaluate(() => {
+        const el = document.querySelector(".studio-transport");
+        const groups = [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0);
+        const says = (word) => { const r = el.querySelector(`[data-word="${word}"]`)?.getBoundingClientRect(); return !!r && r.width > 2 && r.height > 2; };
+        const frame = document.querySelector(".stage-frame").getBoundingClientRect();
+        return { line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && el.scrollWidth <= el.clientWidth + 1, groups: groups.length, fast: says("fast"), share: says("share"), ratio: Math.round((frame.width / frame.height) * 1000) / 1000 };
+      });
+    const bars = {};
+    for (const lang of ["en", "pl", "es"]) {
+      await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      const before = await bar();
+      await p.locator(".studio-transport button").first().click();
+      await p.waitForTimeout(800);
+      bars[lang] = { before, during: await bar() };
+    }
+    check(
+      "1280 px: the transport bar keeps to one line before and during a run in en, pl and es, Fast export says its word before a run (Copy share link too in English), the speeds show only while a run plays, and the stage frame stays 16:9",
+      Object.values(bars).every(({ before, during }) => before.line && during.line && before.fast && before.groups === 2 && during.groups === 3 && Math.abs(before.ratio - 16 / 9) < 0.01 && during.ratio === before.ratio) && bars.en.before.share,
+      `(${JSON.stringify(bars)})`,
+    );
   } catch (err) {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {

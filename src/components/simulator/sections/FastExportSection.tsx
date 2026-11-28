@@ -88,8 +88,9 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
 /**
  * The "Fast export" button of the studio's transport bar – while it runs, a compact progress readout with Cancel in its
  * place. --- site-redesign --- the line saying how it went is FastExportStatus, under the transport bar.
+ * --- transport-words --- (Round two, C9) `labelWord` names its word for the bar's fitter (studio/transportWords.ts).
  */
-export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName }: FastExportPanelProps & { labelClassName?: string }) {
+export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord }: FastExportPanelProps & { labelClassName?: string; labelWord?: string }) {
   const t = useTranslations("FastExport");
   const running = state.status === "running";
   const pct = running ? Math.round(100 * state.progress) : 0;
@@ -131,7 +132,7 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
       ) : (
         <button type="button" onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size: "sm" })}>
           <IconBolt size={16} />
-          <span className={labelClassName}>{t("button")}</span>
+          <span className={labelClassName} data-word={labelWord /* --- transport-words --- */}>{t("button")}</span>
           <WatermarkBadge compact /* --- free-watermark --- */ />
         </button>
       )}

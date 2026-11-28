@@ -23,6 +23,7 @@ import Tooltip from "./Tooltip";
 import StageStrip from "./studio/StageStrip";
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
+import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
 import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
@@ -2961,6 +2962,23 @@ export default function Simulator() {
   const [batchActive, setBatchActive] = useState(false);
   const batchActiveRef = useRef(false);
   batchActiveRef.current = batchActive;
+  // --- transport-words --- (Round two, C9) a finished fast export's card under the bar (its file and Publish) shows whole: the
+  // page scrolls just enough to lift it above the window's bottom edge, or above a phone's tab strip, never its top under
+  // the header; not for a batch's clips (one after the other) nor with a phone's sheet open (the stage is fitted above it)
+  useEffect(() => {
+    if (fastExport.status !== "done" || batchActiveRef.current) return;
+    // (a frame on: the phone's fixed tab strip is placed anew as the export hands the page back)
+    const frame = requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="fast-export-result"]');
+      if (!card || document.querySelector(".studio-sheet-open")) return;
+      const desk = document.querySelector<HTMLElement>(".studio-desk");
+      const floor = window.innerHeight - (desk && getComputedStyle(desk).position === "fixed" ? desk.offsetHeight : 0);
+      const box = card.getBoundingClientRect();
+      const by = Math.min(box.bottom + 8 - floor, box.top - 72);
+      if (by > 0) window.scrollBy({ top: by, behavior: scrollBehavior() });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fastExport.status]);
   const startFastExport = useCallback(async () => {
     const batchJob = batchExportRef.current; // --- batch-render ---
     batchExportRef.current = null;
@@ -4005,6 +4023,7 @@ export default function Simulator() {
   // speeds hide and Pause goes at the finish, and the keyboard would drop to the page and skip Restart on the next Tab. Only a
   // focus the finish took away moves (a Find or Record button that still shows keeps it), and a click elsewhere forgets the bar.
   const transportRef = useRef<HTMLDivElement>(null);
+  useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
   useEffect(() => {
@@ -4842,17 +4861,20 @@ export default function Simulator() {
           )}
           {isStarted && !isRecording && !finished && (
             <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-              <span className="sr-only @[40rem]:not-sr-only">{t("Simulator.restart")}</span>
+              <span data-word="restart" className="data-[word-off]:sr-only">{t("Simulator.restart")}</span>
             </Button>
           )}
         </div>
-        <div className={isStarted && !finished /* --- run-end --- (no speeds for a run that is over: the bar keeps to one line on a phone) */ ? "flex items-center" : "invisible hidden items-center @[40rem]:flex"}>
+        {/* --- transport-words --- (Round two, C9) the speeds take no room before a run starts either (they held 140 px unseen): the
+            bar's words fit there. Restart, Find, Fast export and Copy share link say their word wherever the bar keeps to one
+            line with it (studio/transportWords.ts measures it, in every language); a word without room is read out only */}
+        <div className={isStarted && !finished /* --- run-end --- (no speeds for a run that is over: the bar keeps to one line on a phone) */ ? "flex items-center" : "hidden"}>
           <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
         </div>
         <div className="ml-auto flex items-center gap-1.5">
           {finderShown && (
             <Button variant="secondary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
-              <span className="sr-only @[52rem]:not-sr-only">
+              <span data-word="find" className="data-[word-off]:sr-only">
                 {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
             </Button>
@@ -4869,9 +4891,9 @@ export default function Simulator() {
             <span>{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
             {!isRecording && <WatermarkBadge compact /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
-          <FastExportButton {...fastExportPanel} labelClassName="sr-only @[50rem]:not-sr-only" /* --- fast-render --- */ />
-          <Button variant="ghost" size="sm" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />}>
-            <span className="sr-only @[68rem]:not-sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
+          <FastExportButton {...fastExportPanel} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
+          <Button variant="ghost" size="sm" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+            <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>
       </div>
