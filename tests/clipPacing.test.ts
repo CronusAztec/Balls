@@ -430,7 +430,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "classic/card": 18, // (0; 26)
     "classic/daily": 36, // (3; 13)
     "classic/neon-escape": 21, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) (7; 29)
-    "accumulation/start": 14.5, // (4; 12)
+    "accumulation/start": 15.5, // (5; 20 of 400, seeds 1–200) --- aimed-launch --- (round two A10a: the aimed launch at speed 500; 14.5 before, 12 of 200)
     "multiply/start": 19, // (0; 82)
     "grow/start": 20, // (0; 96) --- weak-start-looks --- (round two A8a: from 20 % at 3 %; its earlier run from 15 % at 4 %, 19.5: 114)
     "illusion/start": 16, // its four cycles, every seed (30 s: "always 16.0 s")
@@ -580,7 +580,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
         expect([mode, key, lengths(off)]).toEqual([mode, key, lengths(start)]);
       }
     }
-    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines"].sort());
+    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines"].sort());
   });
 });
 // --- end find-target-follows ---

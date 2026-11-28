@@ -509,6 +509,7 @@ export default function Simulator() {
     engine.setBrickRebuildPicture(brickPictureRef.current); // --- brick-rebuild --- (the uploaded picture's bricks, when loaded)
     engine.setDrawingMachineSettings(drawingMachineSettingsOf(s)); // --- drawing-machine --- (before the init: the machine and its numbers apply there)
     engine.setPerfectFitSettings(perfectFitSettingsOf(s)); // --- perfect-fit --- (before the init: the plan is made there, on the page's tempo)
+    engine.accumulationMode.setAimedLaunch(s.accumulationAim); // --- aimed-launch --- (round two A10a; before the init: Accumulation's first ball leaves there)
     engine.initMode(s.mode);
     engine.setAccumulationTimerMax(1000 * s.accumulationTime);
     engine.setSpikesEnabled(s.spikesEnabled);
@@ -663,6 +664,24 @@ export default function Simulator() {
   useEffect(() => {
     engineRef.current?.setSpikeCount(s.spikeCount);
   }, [s.spikeCount]);
+  // --- aimed-launch --- (round two A10a) the aimed first launch switched restarts an Accumulation run and drops a found seed (the
+  // first ball leaves at the start)
+  const accumulationAimRef = useRef(s.accumulationAim);
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.accumulationMode.setAimedLaunch(s.accumulationAim);
+    if (accumulationAimRef.current === s.accumulationAim) return;
+    accumulationAimRef.current = s.accumulationAim;
+    engine.setSeed(null);
+    setSearchResult((r) => (r?.found ? null : r));
+    if (s.mode === "accumulation" && engine.getCurrentModeName() === "accumulation") {
+      engine.initMode("accumulation");
+      setFinished(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.accumulationAim]);
+  // --- end aimed-launch ---
   useEffect(() => {
     engineRef.current?.setMultiplySpawnCount(s.multiplySpawnCount);
   }, [s.multiplySpawnCount]);
@@ -2182,7 +2201,7 @@ export default function Simulator() {
   useEffect(() => {
     engineRef.current?.setSeed(null);
     setSearchResult((r) => (r?.found ? null : r));
-  }, [s.mode, s.bouncierEnabled, s.bounciness /* --- uncap-all --- */, s.gravity, s.bounce, s.ballSpeed, s.rotationSpeed, s.rotationEnabled, s.circleColor, s.ballColor, s.ballRadius, s.wallCount, s.wallThickness, s.gapSize, s.spikesEnabled, s.spikeCount, s.multiplySpawnCount, s.targetCount, s.colorMatchColorCount, s.colorMatchSegments /* --- colour-match-segments --- */, s.shatterHits, s.shatterSegments /* --- shatter-demolition --- */, s.shatterEvenBricks /* --- shatter-even-bricks --- */, s.growRate, s.airDrag, s.windX, s.windY, s.spinStrength, s.wallBounciness, s.breathingAmplitude, s.breathingSpeed, s.rotatingGravity, s.ballInteraction, s.splitMinRadius, s.maxBalls, s.dropBallCount, s.dropSizeVariation, s.dropGravityVariation, s.dropRows, s.dropSpawnInterval, s.dropLoop, s.boxShapeCount, s.boxShape, s.boxAspect, s.boxGravity, s.boxCountdown, s.boxGrowPerHit, s.boxSpeedRatio, s.pwCount, s.pwBaseOscillations, s.pwCycleSeconds, s.pwAmplitude, s.pwLayout, s.pwPolygon, s.pwPhasing, s.pwSoundOn, s.pwPitchDirection, s.pwWaveChord, s.pwCycles, s.cinematicEnabled]); // --- review fix (modes-rhythm) --- (the Cinematic switch)
+  }, [s.mode, s.bouncierEnabled, s.bounciness /* --- uncap-all --- */, s.gravity, s.bounce, s.ballSpeed, s.rotationSpeed, s.rotationEnabled, s.circleColor, s.ballColor, s.ballRadius, s.wallCount, s.wallThickness, s.gapSize, s.spikesEnabled, s.spikeCount, s.accumulationAim /* --- aimed-launch --- */, s.multiplySpawnCount, s.targetCount, s.colorMatchColorCount, s.colorMatchSegments /* --- colour-match-segments --- */, s.shatterHits, s.shatterSegments /* --- shatter-demolition --- */, s.shatterEvenBricks /* --- shatter-even-bricks --- */, s.growRate, s.airDrag, s.windX, s.windY, s.spinStrength, s.wallBounciness, s.breathingAmplitude, s.breathingSpeed, s.rotatingGravity, s.ballInteraction, s.splitMinRadius, s.maxBalls, s.dropBallCount, s.dropSizeVariation, s.dropGravityVariation, s.dropRows, s.dropSpawnInterval, s.dropLoop, s.boxShapeCount, s.boxShape, s.boxAspect, s.boxGravity, s.boxCountdown, s.boxGrowPerHit, s.boxSpeedRatio, s.pwCount, s.pwBaseOscillations, s.pwCycleSeconds, s.pwAmplitude, s.pwLayout, s.pwPolygon, s.pwPhasing, s.pwSoundOn, s.pwPitchDirection, s.pwWaveChord, s.pwCycles, s.cinematicEnabled]); // --- review fix (modes-rhythm) --- (the Cinematic switch)
 
   // --- teams --- Live add/remove of balls when the ball count (the old "two balls" switch) or the team roster changes – only in the
   // multi-ball modes (Ball Drop starts with many balls of its own; see engine.setBallCount()). A new count invalidates a found seed.

@@ -1,9 +1,121 @@
 import type { Ball, GameMode, ModeContext, WallHitResult } from "../types";
-import { arenaRadius, passableGap, TWO_PI } from "../types";
+import { arenaRadius, normalizeAngle, passableGap, TWO_PI } from "../types";
 import { ringPassRadius } from "../ballStats";
 import { cruiseSpeed } from "../multipliers"; // --- gerald-multipliers ---
 import { RING_CHORD_HZ } from "../ringEscape";
 import { freezeThumpHz, icePlinkHz, timerPluckHz } from "../ringVoices"; // --- ring-voices ---
+
+// --- aimed-launch --- (round two A10a)
+/** How far (radians) the aimed first launch stays from either edge of the gap: 60 degrees. */
+export const AIMED_LAUNCH_CLEARANCE = Math.PI / 3;
+/** The first ball's next bounce keeps this far (radians) from the gap's edges, as the ring will have turned by then … */
+const STEER_MARGIN = 0.12;
+/** … plus this much per second of flight (the prediction drifts with time). */
+const STEER_MARGIN_PER_SEC = 0.1;
+/** Its rebound is turned this far at a time (3 degrees) … */
+const STEER_STEP = Math.PI / 60;
+/** … and stays within this of the wall's inward normal (80 degrees), so it always leaves the wall. */
+const STEER_FAN = (4 * Math.PI) / 9;
+/** The flight is followed in steps of this many seconds, for at most `STEER_HORIZON_SEC`. */
+const FLIGHT_DT = 1 / 120;
+const STEER_HORIZON_SEC = 3;
+
+/**
+ * The aimed first launch's angle for the draw `u` (0 to 1): spread evenly over the ring outside the gap and 60 degrees either
+ * side of it, where the gap is now, so the first ball cannot leave on its first flight (final review m1-accumulation-duds: 1 in
+ * 6 first visits was over in under a second, "after 0 frozen balls"). A gap too wide to leave that arc aims straight away from
+ * its middle.
+ */
+export function aimedLaunchAngle(u: number, ctx: ModeContext): number {
+  const wall = ctx.getCircularWalls()[0];
+  const gap = wall?.gaps[0];
+  if (!gap) return u * Math.PI * 2;
+  const rotation = ctx.getWallRotations()[0] || 0;
+  let width = gap.endAngle - gap.startAngle;
+  if (width < 0) width += TWO_PI;
+  const arc = TWO_PI - width - 2 * AIMED_LAUNCH_CLEARANCE;
+  if (arc <= 0) return gap.startAngle + rotation + width / 2 + Math.PI;
+  return gap.endAngle + rotation + AIMED_LAUNCH_CLEARANCE + u * arc;
+}
+
+/**
+ * Where a rebound at `angle` meets the ring next: the contact's angle and the seconds of flight, followed in small steps as the
+ * engine moves a ball – gravity (scaled by the ball speed, as the engine scales it), the wind, the drag and the boost back to
+ * the cruising speed; not the frozen balls, for there are none while the first ball flies – or null when it does not within
+ * the horizon.
+ */
+function nextContact(ctx: ModeContext, ball: Ball, angle: number, speed: number, radius: number): { angle: number; sec: number } | null {
+  const extras = ctx.getPhysicsExtras();
+  const base = ctx.config.ballSpeed || 400;
+  const ax = extras.windX * base;
+  const ay = (ctx.config.gravity || 0) * (base / 300) * (ball.gravityScale ?? 1) + extras.windY * base;
+  const keep = extras.airDrag > 0 ? Math.pow(Math.max(0, 1 - extras.airDrag), 60 * FLIGHT_DT) : 1;
+  const cruise = cruiseSpeed(ball, base);
+  const boost = 1 + 0.5 * FLIGHT_DT;
+  let x = ball.x - ctx.config.width / 2;
+  let y = ball.y - ctx.config.height / 2;
+  let vx = Math.cos(angle) * speed;
+  let vy = Math.sin(angle) * speed;
+  const reach = radius - ball.radius - 2;
+  const steps = Math.ceil(STEER_HORIZON_SEC / FLIGHT_DT);
+  for (let i = 1; i <= steps; i++) {
+    vx = (vx + ax * FLIGHT_DT) * keep;
+    vy = (vy + ay * FLIGHT_DT) * keep;
+    const now = Math.hypot(vx, vy);
+    if (now > 0 && now < cruise) {
+      vx *= boost;
+      vy *= boost;
+    }
+    x += vx * FLIGHT_DT;
+    y += vy * FLIGHT_DT;
+    if (x * vx + y * vy > 0 && Math.hypot(x, y) >= reach) return { angle: Math.atan2(y, x), sec: i * FLIGHT_DT };
+  }
+  return null;
+}
+
+/** How far (radians) `angle` lies outside the gap's span of `start` to `start + width` (0 inside it). */
+function outsideGap(angle: number, start: number, width: number): number {
+  const into = normalizeAngle(angle - start);
+  return into <= width ? 0 : Math.min(TWO_PI - into, into - width);
+}
+
+/**
+ * The first ball's rebound as the engine just set it, turned by the least that will do (3 degrees at a time, either way, within
+ * 80 degrees of the wall's inward normal, at its own speed) so that its next bounce misses the gap where the turning ring will
+ * carry it (`ringRate`, rad/s): the ball never heads for the way out, and the run cannot end before a ball freezes. A rebound
+ * already clear, or one that no turn clears, stays as it is. Draws nothing.
+ */
+export function steerFromGap(ctx: ModeContext, ball: Ball, ringRate: number): void {
+  const wall = ctx.getCircularWalls()[0];
+  const gap = wall?.gaps[0];
+  const speed = Math.hypot(ball.vx, ball.vy);
+  if (!gap || !(speed > 0)) return;
+  let width = gap.endAngle - gap.startAngle;
+  if (width < 0) width += TWO_PI;
+  const rotation = ctx.getWallRotations()[0] || 0;
+  const inward = Math.atan2(ctx.config.height / 2 - ball.y, ctx.config.width / 2 - ball.x);
+  const clear = (angle: number) => {
+    const hit = nextContact(ctx, ball, angle, speed, wall.radius);
+    if (!hit) return true;
+    const margin = STEER_MARGIN + Math.atan2(ball.radius, wall.radius) + STEER_MARGIN_PER_SEC * hit.sec;
+    return outsideGap(hit.angle, gap.startAngle + rotation + ringRate * hit.sec, width) > margin;
+  };
+  const natural = Math.atan2(ball.vy, ball.vx);
+  if (clear(natural)) return;
+  for (let k = 1; k * STEER_STEP <= 2 * STEER_FAN; k++) {
+    for (const sign of [1, -1]) {
+      const angle = natural + sign * k * STEER_STEP;
+      let off = normalizeAngle(angle - inward);
+      if (off > Math.PI) off = TWO_PI - off;
+      if (off <= STEER_FAN && clear(angle)) {
+        ball.vx = Math.cos(angle) * speed;
+        ball.vy = Math.sin(angle) * speed;
+        return;
+      }
+    }
+  }
+}
+// --- end aimed-launch ---
 
 export interface FrozenBall {
   x: number;
@@ -17,7 +129,8 @@ export interface FrozenBall {
 /**
  * Accumulation: the ball has a limited time to escape. When the timer runs out it freezes
  * in place and becomes an obstacle for the next ball. Optional spikes on the outer wall
- * freeze the ball on contact.
+ * freeze the ball on contact. (--- aimed-launch --- round two A10a) The aimed first launch, off at
+ * the link base, keeps the first ball from the gap until it freezes.
  */
 export class AccumulationMode implements GameMode {
   readonly name = "accumulation";
@@ -29,11 +142,21 @@ export class AccumulationMode implements GameMode {
   private spikeCount = 6;
   private spikeAngles: number[] = [];
   private spikeLength = 0;
+  // --- aimed-launch --- (round two A10a: off, the link base)
+  private aimedLaunch = false;
+  /** The ring's turn (rad/s) over the last step and where it stood: the steering's forecast of the gap. */
+  private ringRate = 0;
+  private lastRotation = 0;
+  /** The first ball bounced off the ring this sub-step: its rebound is checked once the engine has set it. */
+  private reboundToSteer = false;
 
   init(ctx: ModeContext) {
     this.frozenBalls = [];
     this.escaped = false;
     this.timer = this.timerMax;
+    this.ringRate = 0; // --- aimed-launch ---
+    this.lastRotation = ctx.getWallRotations()[0] || 0;
+    this.reboundToSteer = false;
     ctx.setDestructionMode(false);
     ctx.setInfiniteMode(false);
     ctx.setBounceSpeedMultiplier(1);
@@ -43,6 +166,12 @@ export class AccumulationMode implements GameMode {
 
   onPreUpdate(ctx: ModeContext, dtMs: number) {
     if (this.escaped) return;
+    // --- aimed-launch --- the ring's turn this step (the engine turned it just before), for the steering's forecast
+    const rotation = ctx.getWallRotations()[0] || 0;
+    let turned = normalizeAngle(rotation - this.lastRotation);
+    if (turned > Math.PI) turned -= TWO_PI;
+    if (dtMs > 0) this.ringRate = turned / (dtMs / 1000);
+    this.lastRotation = rotation;
     this.timer -= dtMs;
     if (this.timer <= 0 && !this.escaped) {
       const balls = ctx.getBalls();
@@ -64,6 +193,11 @@ export class AccumulationMode implements GameMode {
     if (this.escaped) return;
     let balls = ctx.getBalls();
     let active = balls.find((b) => !b.frozen);
+    // --- aimed-launch --- (round two A10a) the first ball's rebound, as the engine set it, kept from the gap until it freezes
+    if (this.reboundToSteer) {
+      this.reboundToSteer = false;
+      if (active && this.frozenBalls.length === 0) steerFromGap(ctx, active, this.ringRate);
+    }
 
     // Spike collisions on the outer wall.
     if (active && this.spikesEnabled && this.spikeAngles.length > 0) {
@@ -137,6 +271,7 @@ export class AccumulationMode implements GameMode {
   /** --- ring-voices --- A bounce off the ring: a pluck that climbs as the ball's timer runs down, instead of the engine's tone. */
   onWallHit(ctx?: ModeContext, _ball?: Ball, wallIndex = 0): WallHitResult | void {
     if (!ctx || this.escaped) return;
+    if (this.aimedLaunch && this.frozenBalls.length === 0 && wallIndex === 0) this.reboundToSteer = true; // --- aimed-launch ---
     ctx.addPendingSoundEvent({ type: "hit", wallIndex, loop: "pluck", frequency: timerPluckHz(this.timer, this.timerMax), level: 0.7, melody: false, ringVoice: "contact" });
     return { suppressSound: true };
   }
@@ -228,6 +363,15 @@ export class AccumulationMode implements GameMode {
     this.spikeCount = count;
     if (ctx) this.generateSpikeAngles(ctx);
   }
+  // --- aimed-launch --- (round two A10a)
+  /** The aimed first launch: the run's first ball leaves at least `AIMED_LAUNCH_CLEARANCE` from the gap (read at the next init), and its rebounds miss the gap until it freezes. */
+  setAimedLaunch(on: boolean) {
+    this.aimedLaunch = on;
+  }
+  getAimedLaunch() {
+    return this.aimedLaunch;
+  }
+  // --- end aimed-launch ---
   repositionFrozenBalls(sx: number, sy: number, oldCx: number, oldCy: number, newCx: number, newCy: number) {
     for (const f of this.frozenBalls) {
       f.x = newCx + (f.x - oldCx) * sx;
@@ -247,7 +391,9 @@ export class AccumulationMode implements GameMode {
   }
 
   private spawnBall(ctx: ModeContext) {
-    const a = ctx.random() * Math.PI * 2;
+    const draw = ctx.random();
+    // --- aimed-launch --- (round two A10a) the same one draw either way; off (the link base) it is the launch angle as it always was
+    const a = this.aimedLaunch && this.frozenBalls.length === 0 ? aimedLaunchAngle(draw, ctx) : draw * Math.PI * 2;
     const speed = ctx.config.ballSpeed || 400;
     ctx.addBall({
       x: ctx.config.width / 2,

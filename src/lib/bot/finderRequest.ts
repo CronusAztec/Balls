@@ -138,6 +138,7 @@ export function modeSettingsOfSettings(s: SimulatorSettings): ModeSettings {
     accumulationTimerMax: 1000 * s.accumulationTime,
     spikesEnabled: s.spikesEnabled,
     spikeCount: s.spikeCount,
+    ...(s.accumulationAim ? { accumulationAim: true } : {}), // --- aimed-launch --- (round two A10a; absent when off: a plan's request is what it was)
     multiplySpawnCount: s.multiplySpawnCount,
     ...(s.multiplyRace ? { multiplyRace: true } : {}), // --- multiply-race --- (absent when off: a plan's request is what it was)
     shatterSegmentsPerWall: s.shatterSegments, // --- shatter-demolition --- (settings now: the mode's own 18 and 1 unless the page says otherwise)

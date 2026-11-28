@@ -102,6 +102,8 @@ export interface ModeSettings {
   accumulationTimerMax: number;
   spikesEnabled: boolean;
   spikeCount: number;
+  /** --- aimed-launch --- (round two A10a) Accumulation's first ball leaves at least 60 degrees from the gap and is kept from it until it freezes (absent: off). */
+  accumulationAim?: boolean;
   multiplySpawnCount: number;
   /** --- multiply-race --- Multiply's race to the limit: the start ball aimed at the gap, the swarm's voice, the end at its limit (absent: off). */
   multiplyRace?: boolean;
@@ -630,6 +632,7 @@ export function createEngineForSettings(config: PhysicsConfig, mode: ModeId, set
     engine.setAccumulationTimerMax(settings.accumulationTimerMax);
     engine.setSpikesEnabled(settings.spikesEnabled);
     engine.setSpikeCount(settings.spikeCount);
+    engine.accumulationMode.setAimedLaunch(settings.accumulationAim === true); // --- aimed-launch --- (round two A10a; before the init, where the first ball leaves)
   }
   if (mode === "multiply") {
     engine.setMultiplySpawnCount(settings.multiplySpawnCount);

@@ -226,6 +226,8 @@ export interface SimulatorSettings {
   accumulationTime: number;
   spikesEnabled: boolean;
   spikeCount: number;
+  /** --- aimed-launch --- (round two A10a) Accumulation: the first ball leaves at least 60 degrees from the gap and is kept from it until it freezes (URL `aim`). */
+  accumulationAim: boolean;
   multiplySpawnCount: number;
   /** --- multiply-race --- Multiply's race to the limit: the start ball aimed at the gap, the swarm's voice, the run ending at the Swarm Limit (URL `mrace`). */
   multiplyRace: boolean;
@@ -1541,6 +1543,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
     ...blueprintModeDefaults(mode),
     slowMotion: true, // --- slow-motion --- (on: every slow-motion moment, as always; out here, past the core literal's fast-path limit)
     multiplyRace: false, // --- multiply-race --- (off: the link base plays as it did; the studio's start look and the Swarm Race card turn it on)
+    accumulationAim: false, // --- aimed-launch --- (round two A10a: off, the link base plays as it did; the start look and the card turn it on)
     // --- templates --- (AI studio step 4b) the Journey's and Spiral Glass's own overlays, shown as always (out here too)
     journeyHud: true,
     sgHud: true,
@@ -1566,7 +1569,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
 
 
 /** The core of defaultSettings() – one object literal, kept under about 550 properties (see above). --- ring-escape --- */
-function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
+function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "accumulationAim" /* --- aimed-launch --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
   return {
     mode,
     gravity: 300,
@@ -1945,6 +1948,7 @@ const BOOLEAN_URL_KEYS: Record<string, BooleanKey> = {
   gdot: "growCenterDot",
   glines: "growLines",
   mrace: "multiplyRace", // --- multiply-race ---
+  aim: "accumulationAim", // --- aimed-launch --- (round two A10a)
   ldot: "linesCenterDot",
   pgu: "paintGuide", // --- paint-full ---
   cine: "cinematicEnabled",
@@ -2490,7 +2494,7 @@ const RING_ENGINE_KEYS: readonly string[] = [...rangeKeys(OBSTACLE_EDITOR_RANGES
 /** Each mode's own settings its engine reads (a key of another mode, or of the recording, the text, the sound or the picture, never). */
 const MODE_ENGINE_KEYS: Readonly<Record<ModeId, readonly string[]>> = {
   classic: ["respawnEvery", "swarmLimit"], // --- gerald-conveyor --- (the respawn timer; --- unlimited-sizes --- and its swarm ceiling)
-  accumulation: ["accumulationTime", "spikeCount"],
+  accumulation: ["accumulationTime", "spikeCount", "accumulationAim" /* --- aimed-launch --- (a switch: it passes no slider, so it engages nothing, and the modes tool lists it) */],
   multiply: ["multiplySpawnCount", "respawnEvery", "swarmLimit", "multiplyRace" /* --- multiply-race --- */], // --- gerald-conveyor --- (the respawn timer; --- unlimited-sizes --- the swarm's ceiling)
   lines: ["lnStrings" /* --- string-art --- */],
   paint: [...rangeKeys(PICTURE_PAINT_RANGES), "paintGuide" /* --- paint-full --- */],
@@ -2761,6 +2765,7 @@ export function presetToSettings(preset: Partial<SimulatorSettings>): SimulatorS
   merged.ptCount = isPortalCount(preset.ptCount) ? preset.ptCount : defaults.ptCount; // --- portal-options --- (one of the picks)
   merged.ptUses = isPortalUses(preset.ptUses) ? preset.ptUses : defaults.ptUses;
   merged.multiplyRace = typeof preset.multiplyRace === "boolean" ? preset.multiplyRace : defaults.multiplyRace; // --- review fix (B5) --- (a real boolean, like the link's mrace: 1 or "false" falls back to the default)
+  merged.accumulationAim = typeof preset.accumulationAim === "boolean" ? preset.accumulationAim : defaults.accumulationAim; // --- aimed-launch --- (round two A10a: a real boolean, like the link's aim)
   merged.growCenterDot = typeof preset.growCenterDot === "boolean" ? preset.growCenterDot : defaults.growCenterDot; // --- review fix (B5) --- (Grow's two switches too)
   merged.growLines = typeof preset.growLines === "boolean" ? preset.growLines : defaults.growLines;
   merged.countdownRandom = typeof preset.countdownRandom === "boolean" ? preset.countdownRandom : defaults.countdownRandom; // --- agent-cli --- (round two A-g3 review: Target's random order, a real boolean like the link's random=1)

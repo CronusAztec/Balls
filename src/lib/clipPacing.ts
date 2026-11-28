@@ -185,6 +185,7 @@ const PACED_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
  */
 const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "showGlow",
+  "wallThickness", // --- aimed-launch --- (round two A10a: Accumulation's start look draws the card's thicker ring; the physics never reads it)
   // --- find-target-follows --- (round two A2b)
   "screenShake", "wallBreakStyle", "ringSound", // classic
   "growHue", "growMarkers", "growPitch", // grow
@@ -210,7 +211,9 @@ export function isLookOnlyField(key: string): boolean {
  * worlds, through the page's own request, lib/simulation/pageFinderRequest.ts; A-g1 review: the target at or above the Find
  * slider's 10 s with the most runs within ± 0.5 s, so Accumulation's peak at 7.5 s, 18 of 200, is left out), where the page's 30
  * found almost none: Classic's Ring Ladder 18 (27 of 200; median 17.8 s; 30 s: 1), Accumulation 14.5 (12; 15.5 s, 0.4–88 s;
- * 30 s: 4), Multiply's race 19 (82; 19.4 s; 0), Grow's fill 19.5 (114; 19.2 s; 0), the Circle Illusion's staged build 16 (its
+ * 30 s: 4; --- aimed-launch --- round two A10a: 15.5 on the aimed launch at speed 500, seeds 1–200 in both worlds – 20 of 400,
+ * median 13.7 s, 3.4–60 s; 30 s: 5; 10 s holds 28 and 17 s 24, but neither lands one of tests/clipPacing.test.ts's 12 seeds),
+ * Multiply's race 19 (82; 19.4 s; 0), Grow's fill 19.5 (114; 19.2 s; 0), the Circle Illusion's staged build 16 (its
  * four cycles on every seed; 30 s: "always 16.0 s"), Collision Playground's pour 19.5 (192; 19.4 s; 0), Bouncing Shapes' square
  * box 19.5 (46; 21.5 s; 0), Glass Smash 24 (50; 23.5 s; 0), Conveyor Belt 24 (69; 23.9 s; 0) and Capture the Flag 20 (12; 21.9 s,
  * 6.8–32 s; 30 s: 8 – no length stands out below the time limit, so the game's typical one). Spinning Hoops, Drawing Machines and
@@ -235,7 +238,7 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   portal: 16.5,
   // --- find-target-follows --- (round two A2b)
   classic: 18,
-  accumulation: 14.5,
+  accumulation: 15.5, // (--- aimed-launch --- round two A10a: 14.5 before, at speed 450 without the aimed launch)
   multiply: 19,
   grow: 20, // (--- weak-start-looks --- round two A8a: 19.5 from 15 % at 4 %)
   illusion: 16,
@@ -399,7 +402,14 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    60 s), a note per ring and the chord at the way out, so a first visit sees and hears its ending inside the clip.
  *  - accumulation: a 3 s timer, gap 0.35 and ball speed 450 – 76 of 100 runs out by 27 s (the link base: 72), median 17.7 s
  *    (14.3 s), and 8 of 100 out within the first 5 s (14): the first ball's luck with the gap, which only a physics change
- *    removes.
+ *    removes. (--- aimed-launch --- round two A10a: that change, an option off at the link base – the first ball leaves at least
+ *    60 degrees from the gap and its rebounds are turned off it until it freezes –, with ball speed 500 and the card's ring of 4
+ *    px. Seeds 1–200 in both worlds, which play it the same: none out before the first freeze at 3 s, 22 of 400 by 5 s (the
+ *    earliest 3.4 s), 340 by 27 s, 50 past 30 s, median 13.7 s; before, at speed 450 without the option, 68 out before 3 s
+ *    (the earliest 0.37 s, "after 0 frozen balls"), 74 by 5 s, 318 by 27 s, 69 past 30 s, median 13.1 s. The option alone, at
+ *    speed 450: none before 3 s but 100 past 30 s; aimed at the launch only, without the turned rebounds, 60 still out before
+ *    3 s, on the second or third flight; the card's spikes on top, 62 before 3 s – a spike freezes the first ball in the first
+ *    second and the next one leaves as before –, so the start look keeps them off.)
  *  - grow (--- grow-fill-clip ---): the fill-and-finish Grow that was built and switched off – the multiply law from 20 % of the
  *    ring at 3 % a bounce (--- review fix (B5) ---: 8 % from 5 % barely moved for a third of the clip; --- weak-start-looks ---
  *    round two A8a: from 15 % at 4 % the ball read 16–26 % for the first 8 s and the first chime, 25 %, came at 6.4–7.8 s), the
@@ -584,7 +594,7 @@ const CONVEYOR_START: Partial<SimulatorSettings> = Object.freeze({ cvInterval: 2
 /** --- ctf-flag-run --- (Lane E, E6) Capture the Flag's start look: three squares a side at ball speed 600. */
 const CTF_START: Partial<SimulatorSettings> = Object.freeze({ ctfPerTeam: 3, ballSpeed: 600 } as const);
 const CLASSIC_START: Partial<SimulatorSettings> = Object.freeze({ gapSize: 1, ballSpeed: 500, screenShake: 0.3, showGlow: true, wallBreakStyle: "all", ringSound: true } as const);
-const ACCUMULATION_START: Partial<SimulatorSettings> = Object.freeze({ accumulationTime: 3, gapSize: 0.35, ballSpeed: 450, showGlow: true } as const);
+const ACCUMULATION_START: Partial<SimulatorSettings> = Object.freeze({ accumulationTime: 3, gapSize: 0.35, ballSpeed: 500, showGlow: true, wallThickness: 4, accumulationAim: true /* --- aimed-launch --- (round two A10a) */ } as const);
 /**
  * --- grow-fill-clip --- Grow's start look: the multiply law, the run ending at the fill, colour and pitch by size, the markers.
  * (--- review fix (B5) --- the ball starts at 15 % of the ring and grows 4 % a bounce, so the first seconds already move: 8 % from

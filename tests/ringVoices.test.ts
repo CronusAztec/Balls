@@ -410,7 +410,7 @@ describe("Color Match's colours (review fix B2)", () => {
 describe("the page's start look (review fix B2)", () => {
   it("starts a bare studio visit and a mode picked on the page in Classic's Ring Ladder pace and Accumulation's quicker timer, never a link", () => {
     expect(clipStartSettings("classic")).toEqual({ gapSize: 1, ballSpeed: 500, screenShake: 0.3, showGlow: true, wallBreakStyle: "all", ringSound: true });
-    expect(clipStartSettings("accumulation")).toEqual({ accumulationTime: 3, gapSize: 0.35, ballSpeed: 450, showGlow: true });
+    expect(clipStartSettings("accumulation")).toEqual({ accumulationTime: 3, gapSize: 0.35, ballSpeed: 500, showGlow: true, wallThickness: 4, accumulationAim: true }); // --- aimed-launch --- (round two A10a: the aimed first launch at speed 500, the card's ring)
     expect(clipStartSettings("target")).toEqual(clipPacingDefaults("target")); // --- pace-as-look --- (round two A3a) a paced mode's start look is its pace
     expect(clipStartSettings("drop")).toEqual({}); // and a mode with neither has none
     // the link base is what it was: the start look is written into the page's own link

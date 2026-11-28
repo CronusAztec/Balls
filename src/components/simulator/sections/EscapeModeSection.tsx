@@ -22,12 +22,12 @@ export interface EscapeModeSectionProps {
  * keys only (so a search for "Spikes" in Classic still says "no results").
  */
 export const ESCAPE_MODE_KEYS_BY_MODE: Partial<Record<ModeId, string[]>> = {
-  accumulation: ["accumulationEscape", "spikes", "spikeCount"],
+  accumulation: ["accumulationEscape", "accumulationAim" /* --- aimed-launch --- */, "spikes", "spikeCount"],
   multiply: ["spawnCount", "swarmRace" /* --- multiply-race --- */],
   lines: ["lineColor", "centerDot", "lnStrings" /* --- string-art --- */],
   target: ["targetCount", "randomOrder"],
   colorMatch: ["colorCount", "segmentCount"],
-  shatter: ["shatterHits", "shatterSegments"], // --- shatter-demolition ---
+  shatter: ["shatterHits", "shatterSegments", "shatterEvenBricks" /* --- shatter-even-bricks --- */], // --- shatter-demolition ---
   portal: ["ptCount", "ptUses"], // --- portal-options ---
   grow: ["growthRate", "centerDot", "growLines", "lineColor"],
 };
@@ -59,6 +59,12 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
       return (
         <div className="space-y-3 pt-2">
           <Slider t={t} search={search} matches={matches} labelKey="accumulationEscape" tipKey="accumulationEscapeTip" value={s.accumulationTime} range={RANGES.accumulationTime} onChange={(v) => update({ accumulationTime: v })} display={`${s.accumulationTime}s`} />
+          {/* --- aimed-launch --- (round two A10a) the first ball leaves away from the gap and is kept from it until it freezes */}
+          <Searchable search={search} matches={matches} labelKey="accumulationAim">
+            <div data-testid="accumulation-aim" data-accumulation-aim={s.accumulationAim ? "1" : "0"}>
+              <Toggle t={t} labelKey="accumulationAim" tipKey="accumulationAimTip" value={s.accumulationAim} onChange={(v) => update({ accumulationAim: v })} />
+            </div>
+          </Searchable>
           <Searchable search={search} matches={matches} labelKey="spikes">
             <Toggle t={t} labelKey="spikes" tipKey="spikesTip" value={s.spikesEnabled} onChange={(v) => update({ spikesEnabled: v })} onClass="bg-danger text-ink" />
           </Searchable>
@@ -183,6 +189,12 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
               </div>
             </Searchable>
           ))}
+          {/* --- shatter-even-bricks --- (round two A10a) the inner rings in bricks as long as the outer ring's */}
+          <Searchable search={search} matches={matches} labelKey="shatterEvenBricks">
+            <div data-testid="shatter-even-bricks" data-shatter-even-bricks={s.shatterEvenBricks ? "1" : "0"}>
+              <Toggle t={t} labelKey="shatterEvenBricks" tipKey="shatterEvenBricksTip" value={s.shatterEvenBricks} onChange={(v) => update({ shatterEvenBricks: v })} />
+            </div>
+          </Searchable>
         </div>
       );
     case "grow":
