@@ -17,6 +17,7 @@ import {
   anchorPoint,
   battleForcedWinner,
   bounceFrequency,
+  sbStingRoot, // --- end-sting ---
   cuttableSpan,
   cutsThread,
   finaleDue,
@@ -37,6 +38,7 @@ import {
 import { NOISE_SECONDS, NoiseCache, SHATTER_BURST, noiseSamples, scheduleShatterBurst, scheduleStringPluck } from "@/lib/audio/stringBattleTones";
 import { ToneGenerator } from "@/lib/audio/toneGenerator";
 import { midiToFrequency } from "@/lib/audio/scales";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import { MODE_CARD_ORDER, MODE_CATEGORIES, MODE_CATEGORY_IDS, modesInCategory } from "@/lib/modes";
 import { MODE_IDS, arenaRadius, type Ball, type ModeContext, type NewBall, type PhysicsConfig, type SoundEvent } from "@/lib/physics/types";
 import { BATTLE_WINNER_MODES, forcedWinnerApplies } from "@/lib/physics/rigged";
@@ -699,11 +701,13 @@ describe("the String Battle in the engine", () => {
     const events: SoundEvent[] = [];
     runBattle(engine, 120_000, events);
     const view = engine.getStringBattleView();
-    const notes = events.filter((e) => e.type === "hit" && !e.sbSound && !e.sbDuel); // (--- string-battle-alive --- the duel's soundtrack apart)
+    const notes = events.filter((e) => e.type === "hit" && !e.sbSound && !e.sbDuel && e.ringVoice !== "extra"); // (--- string-battle-alive --- the duel's soundtrack apart; --- end-sting --- and the verdict's sting)
     expect(notes.length).toBe(view.bounces);
     expect(new Set(notes.map((e) => e.frequency))).toEqual(new Set([0, 1, 2, 3].map(bounceFrequency)));
     expect(events.filter((e) => e.sbSound === "shatter").length).toBe(view.count - 1);
     expect(events.filter((e) => e.sbSound === "pluck").length).toBeGreaterThan(0);
+    // --- end-sting --- (round two, B5b) the verdict's held chord, once, on the winner's bounce note
+    expect(events.filter((e) => e.ringVoice === "extra")).toEqual([endStingEvent(sbStingRoot(view.winner, false))]);
   });
 
   it("is deterministic for a seed, and every rule and style ends", () => {

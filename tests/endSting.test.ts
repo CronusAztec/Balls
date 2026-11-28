@@ -24,6 +24,12 @@ import { PD_STING_LEVEL } from "@/lib/physics/modes/paddle";
 import { HOLD_SOUND_SEC, beatDropCrash, holdLandingLevel, holdLandingSound, landingSounds } from "@/lib/physics/modes/beatDrop";
 import { BEAT_DROP_KINDS } from "@/lib/simulation/beatDropPlan";
 import { closingChordEvent } from "@/lib/physics/modes/doublePendulum";
+// --- end-sting --- (round two, B5b) the modes with sound-counting protected pins, and Colour Sort's wait
+import { settingsFromSearchParams } from "@/lib/settings";
+import { cardQuery } from "@/lib/thumbnails/heroMoments";
+import { spawnFrequency } from "@/lib/physics/modes/landClaim";
+import { SB_CIRCLE_STING_LEVEL, sbStingRoot } from "@/lib/physics/modes/stringBattle";
+import { CS_RISER_LEVEL, CS_RISER_SEC, CS_TICK_IDLE_SEC, CS_TICK_LEVEL, CS_TICK_SEC, colourSortPitch, colourSortTickPitch } from "@/lib/physics/modes/colourSort";
 
 /*
  * --- end-sting --- (round two, B4) The end sting (lib/physics/endSting.ts): the held completion chord a verdict rings on its own
@@ -341,6 +347,228 @@ describe("the end sting, part 2: the games and fixed-length modes, from their ow
       expect(log.filter((l) => l.sec > lastSec + 1e-9).every((l) => l.ev.ringVoice === "extra" || l.ev.bdDrum === "hat")).toBe(true);
       expect(view.landed).toBe(view.plannedLandings);
     }
+  }, 120_000);
+});
+
+/*
+ * (round two, B5b) The modes whose protected pins count their sounds: Land Claim's verdict (the wall's finish(), after its KO)
+ * and String Battle's (every style's finish()), each held through the page's own finish hold (Simulator.tsx
+ * LAND_CLAIM_FINISH_HOLD_MS, STRING_BATTLE_FINISH_HOLD_MS: 3 s, then the recorder's stop). Their pins count every sound of a
+ * seed-7 run's first 6 s at 30, 60 and 120 fps, so the sting rings only where the verdict lands after that window: every pinned
+ * run's does (tests/landClaim.test.ts `pinned`, tests/stringCircle.test.ts PIN_DEFAULT and PIN_HEXAGON). And Colour Sort's
+ * wait for its last stragglers, which ran up to 8.6 s with no sound before its completion chord.
+ */
+
+/** The page's finish hold of Land Claim and String Battle (s): Simulator.tsx LAND_CLAIM_FINISH_HOLD_MS and STRING_BATTLE_FINISH_HOLD_MS. */
+const ARENA_FINISH_HOLD_SEC = 3;
+
+/** The engine of `settings` for `seed` in `world` (the pins' own worlds), as the finder builds it. */
+function engineOf(settings: SimulatorSettings, seed: number, world = WORLD): PhysicsEngine {
+  const f = finderRequestOfSettings(settings, world, 60);
+  return createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, seed) as PhysicsEngine;
+}
+
+/** String Battle's sting from its verdict's state: the winner's note (the first slot's, minor, when shared), lower in the circle style. */
+function stringBattleSting(e: PhysicsEngine): SoundEvent {
+  const v = e.getStringBattleView();
+  const circle = v.circle !== null;
+  return endStingEvent(sbStingRoot(Math.max(0, v.winner), circle), { minor: v.winner < 0, level: circle ? SB_CIRCLE_STING_LEVEL : undefined });
+}
+
+interface ArenaVerdict {
+  label: string;
+  mode: ModeId;
+  settings: () => SimulatorSettings;
+  at: (e: PhysicsEngine) => boolean;
+  sting: (e: PhysicsEngine) => SoundEvent;
+}
+
+const ARENA_VERDICTS: ArenaVerdict[] = [
+  {
+    label: "Land Claim's start look",
+    mode: "landClaim",
+    settings: () => ({ ...defaultSettings("landClaim"), ...clipStartSettings("landClaim") }) as SimulatorSettings,
+    at: (e) => e.getLandClaimView().finished,
+    sting: (e) => {
+      const w = e.getLandClaimView().verdict.winner;
+      return endStingEvent(spawnFrequency(Math.max(0, w)), { minor: w < 0 });
+    },
+  },
+  {
+    label: "Land Claim's card",
+    mode: "landClaim",
+    settings: () => settingsFromSearchParams(new URLSearchParams(cardQuery("landClaim"))) as SimulatorSettings,
+    at: (e) => e.getLandClaimView().finished,
+    sting: (e) => {
+      const w = e.getLandClaimView().verdict.winner;
+      return endStingEvent(spawnFrequency(Math.max(0, w)), { minor: w < 0 });
+    },
+  },
+  {
+    label: "String Battle's start look",
+    mode: "stringBattle",
+    settings: () => ({ ...defaultSettings("stringBattle"), ...clipStartSettings("stringBattle") }) as SimulatorSettings,
+    at: (e) => e.getStringBattleView().finished,
+    sting: (e) => stringBattleSting(e),
+  },
+  {
+    label: "String Battle's card (String Circle, its clip limit)",
+    mode: "stringBattle",
+    settings: () => settingsFromSearchParams(new URLSearchParams(cardQuery("stringBattle"))) as SimulatorSettings,
+    at: (e) => e.getStringBattleView().finished && e.getStringBattleView().circle !== null,
+    sting: (e) => stringBattleSting(e),
+  },
+];
+
+describe("the end sting, part 3: the modes whose protected pins count their sounds (B5b)", () => {
+  for (const v of ARENA_VERDICTS) {
+    it(`rings on ${v.label} verdict step, and its finish hold never goes quiet for 1.5 s (seeds 1-3)`, () => {
+      for (const seed of [1, 2, 3]) {
+        const e = engineOf(v.settings(), seed);
+        let expected: SoundEvent | null = null;
+        const log: Logged[] = [];
+        let verdictSec = -1;
+        // the page and the fast export step a finished run through its finish hold, then the recorder's stop
+        for (let frame = 0; frame < 150 * 60; frame++) {
+          e.update(STEP_MS, 0);
+          const sec = e.getElapsedMs() / 1000;
+          for (const ev of e.consumeSoundEvents()) log.push({ sec, ev });
+          if (verdictSec < 0 && v.at(e)) {
+            verdictSec = sec;
+            expected = v.sting(e);
+          }
+          if (verdictSec >= 0 && sec >= verdictSec + ARENA_FINISH_HOLD_SEC + END_STOP_DELAY_MS / 1000 - 1e-9) break;
+        }
+        expect([v.label, seed, verdictSec > 0, e.isSimulationFinished()]).toEqual([v.label, seed, true, true]);
+        const stings = log.filter((l) => l.ev.ringVoice === "extra");
+        // one sting, on the verdict's step, as the state names it (Land Claim's: right after its KO, still the run's last contact sound)
+        expect([v.label, seed, stings.map((l) => l.sec)]).toEqual([v.label, seed, [verdictSec]]);
+        expect(stings[0].ev).toEqual(expected);
+        if (v.mode === "landClaim") {
+          const onStep = log.filter((l) => l.sec === verdictSec);
+          expect(onStep.slice(-2).map((l) => l.ev)).toEqual([expect.objectContaining({ lcSound: "ko", accent: true }), expected]);
+        }
+        expect(log[0].sec).toBeLessThan(verdictSec);
+        expect(log.every((l) => l.ev.type !== "gap" || l.ev.ringVoice !== "extra")).toBe(true);
+        const quiet = longestQuiet(log, verdictSec, verdictSec + ARENA_FINISH_HOLD_SEC + END_STOP_DELAY_MS / 1000);
+        expect([v.label, seed, quiet <= MAX_QUIET_SEC]).toEqual([v.label, seed, true]);
+      }
+    }, 120_000);
+  }
+
+  it("rings no pinned run's sting inside the 6 s its protected pin counts sounds over, at 30, 60 and 120 fps", () => {
+    // the pinned configs of tests/landClaim.test.ts (`pinned`, 800 × 800) and tests/stringCircle.test.ts (PIN_DEFAULT, PIN_HEXAGON, 800 × 450), seed 7
+    const lc = (patch: Partial<SimulatorSettings>) => ({ ...defaultSettings("landClaim"), ...patch }) as SimulatorSettings;
+    const sc = (patch: Partial<SimulatorSettings>) => ({ ...defaultSettings("stringBattle"), sbStyle: "circle", sbLife: "lives", ...patch }) as SimulatorSettings;
+    const pins: [string, SimulatorSettings, { width: number; height: number }][] = [
+      ["landClaim {}", lc({}), { width: 800, height: 800 }],
+      ["landClaim claim hexagon", lc({ lcRule: "claim", lcArena: "hexagon" }), { width: 800, height: 800 }],
+      ["landClaim steal circle 10 s", lc({ lcRule: "steal", lcArena: "circle", lcDuration: 10 }), { width: 800, height: 800 }],
+      ["PIN_DEFAULT", sc({}), { width: 800, height: 450 }],
+      ["PIN_HEXAGON", sc({ sbArena: "hexagon", sbBalls: 6, sbLives: 2, sbRate: 20, sbCut: 80 }), { width: 800, height: 450 }],
+    ];
+    for (const [name, settings, world] of pins) {
+      for (const fps of [30, 60, 120]) {
+        const e = engineOf(settings, 7, world);
+        const frameMs = 1000 / fps;
+        let extras = 0;
+        for (let i = 0; i < Math.round(6000 / frameMs); i++) {
+          e.update(frameMs, 0);
+          extras += e.consumeSoundEvents().filter((ev) => ev.ringVoice === "extra").length;
+        }
+        expect([name, fps, e.isSimulationFinished(), extras]).toEqual([name, fps, false, 0]);
+      }
+    }
+  }, 120_000);
+});
+
+describe("Colour Sort's wait for its last stragglers: the gates' tick and the time limit's riser (B5b)", () => {
+  it("ticks while the sort waits, climbing to the chord, so its first visit never goes quiet for 1 s from the first pass to the chord (seeds 1-3)", () => {
+    let ticked = 0;
+    for (const seed of [1, 2, 3]) {
+      const e = startEngine("colourSort", seed);
+      const v = e.getColourSortView();
+      const log: Logged[] = [];
+      let completeSec = -1;
+      for (let frame = 0; frame < 90 * 60 && completeSec < 0; frame++) {
+        e.update(STEP_MS, 0);
+        const sec = e.getElapsedMs() / 1000;
+        for (const ev of e.consumeSoundEvents()) log.push({ sec, ev });
+        if (v.completions > 0) completeSec = sec;
+      }
+      expect([seed, completeSec > 0, v.firstEnd]).toEqual([seed, true, "sorted"]);
+      // the run's first sound is a gate pass's pluck, as before (the planner's firstImpactSec counts any event)
+      expect(log[0].ev.loop).toBe("pluck");
+      expect(log[0].ev.ringVoice).toBeUndefined();
+      const ticks = log.filter((l) => l.ev.ringVoice === "extra");
+      ticked += ticks.length;
+      for (const t of ticks) {
+        expect(t.ev).toMatchObject({ type: "hit", wallIndex: 0, loop: "step", level: CS_TICK_LEVEL, melody: false, ringVoice: "extra" });
+        // each tick comes CS_TICK_IDLE_SEC after the last pass at the earliest, and no pass's pluck shares its step
+        const before = log.filter((l) => l.sec < t.sec + 1e-9 && l.ev.loop === "pluck");
+        const lastPass = before[before.length - 1].sec;
+        expect(t.sec - lastPass).toBeGreaterThanOrEqual(CS_TICK_IDLE_SEC - STEP_MS / 1000 - 1e-6);
+        expect(log.some((l) => l.sec === t.sec && l.ev.loop === "pluck")).toBe(false);
+      }
+      // the ticks of one wait climb, CS_TICK_SEC apart (whole steps), on the colour of the stragglers
+      const waits: Logged[][] = [];
+      for (const t of ticks) {
+        const prev = waits[waits.length - 1];
+        if (prev && t.sec - prev[prev.length - 1].sec < CS_TICK_SEC + STEP_MS / 1000 + 1e-6) prev.push(t);
+        else waits.push([t]);
+      }
+      for (const w of waits) {
+        for (let k = 1; k < w.length; k++) {
+          expect(w[k].sec - w[k - 1].sec).toBeCloseTo(CS_TICK_SEC, 1);
+          expect(w[k].ev.frequency!).toBeGreaterThanOrEqual(w[k - 1].ev.frequency!);
+        }
+        const pitches = [0, 1, 2, 3].map((c) => colourSortTickPitch(c, v.colours, 0));
+        expect(pitches.some((p) => Math.abs(p - w[0].ev.frequency!) < 1e-9)).toBe(true);
+      }
+      // from the cycle's first pass to its completion chord, nothing is quiet for 1 s
+      expect([seed, longestQuiet(log, log[0].sec, completeSec) <= 1]).toEqual([seed, true]);
+    }
+    expect(ticked).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("plays every cycle's wait alike: the loop's second cycle sounds as its first", () => {
+    const e = startEngine("colourSort", 2);
+    const v = e.getColourSortView();
+    const cycles: string[][] = [[], []];
+    for (let frame = 0; frame < 120 * 60 && v.seams < 2; frame++) {
+      e.update(STEP_MS, 0);
+      const at = v.seams;
+      const t = Math.round(e.getElapsedMs() - v.cycleStartMs);
+      for (const ev of e.consumeSoundEvents()) if (at < 2) cycles[at].push(`${t} ${ev.loop} ${ev.frequency ?? ""} ${ev.level ?? ""} ${ev.ringVoice ?? ""}`);
+    }
+    expect(v.seams).toBe(2);
+    expect(cycles[0].filter((x) => x.endsWith("extra")).length).toBeGreaterThan(0);
+    // (the seam's cut opens the second cycle; the first has none)
+    const sounds = (c: string[]) => c.filter((x) => !x.includes(" cut "));
+    expect(cycles[1].filter((x) => x.includes(" cut "))).toHaveLength(1);
+    expect(sounds(cycles[1])).toEqual(sounds(cycles[0]));
+  }, 120_000);
+
+  it("rises into a timed-out sort's chord: one riser, its last CS_RISER_SEC, from the outer colour's note", () => {
+    const e = startEngine("colourSort", 1, { csLimit: 5 } as Partial<SimulatorSettings>);
+    const v = e.getColourSortView();
+    const log: Logged[] = [];
+    let completeSec = -1;
+    for (let frame = 0; frame < 30 * 60 && completeSec < 0; frame++) {
+      e.update(STEP_MS, 0);
+      const sec = e.getElapsedMs() / 1000;
+      for (const ev of e.consumeSoundEvents()) log.push({ sec, ev });
+      if (v.completions > 0) completeSec = sec;
+    }
+    expect(v.firstEnd).toBe("limit");
+    const risers = log.filter((l) => l.ev.loop === "riser");
+    expect(risers).toHaveLength(1);
+    const r = risers[0];
+    expect(r.ev).toMatchObject({ type: "hit", wallIndex: 0, frequency: colourSortPitch(v.colours - 1, v.colours), level: CS_RISER_LEVEL, melody: false, ringVoice: "extra" });
+    expect(r.sec).toBeGreaterThanOrEqual(5 - CS_RISER_SEC - 1e-6);
+    expect(r.sec).toBeLessThan(5 - CS_RISER_SEC + STEP_MS / 1000 + 1e-6);
+    expect(r.sec + r.ev.loopSec!).toBeCloseTo(completeSec, 1);
+    expect(log.find((l) => l.ev.loop === "chord")!.ev.loopMinor).toBe(true);
   }, 120_000);
 });
 // --- end end-sting ---

@@ -52,6 +52,11 @@ import { ENTITY_CEILING, atLeastMin, memoryCeiling } from "@/lib/uncap";
  * of A major pentatonic (`colourSortPitch()`; at most `LOOP_NOTES_PER_TICK` colours a step, a colour's passes of a step in one
  * note at √n), the completion the chord on A2 with its 1.7 Hz tremolo, ding and sub (minor when the time limit or the
  * equilibrium ended the sort), the remix a noise wash over its length, and the seam the loop voices' hard cut.
+ * --- sort-wait --- (round two, B5b) While the sort waits on its last stragglers – no gate pass for `CS_TICK_IDLE_SEC` – the
+ * gates tick (`colourSortTickPitch()`): a soft step every `CS_TICK_SEC` on the note of the colour most balls of which are still
+ * out, climbing a degree a tick up to an octave – the rise into the chord – until the next pass; and the last `CS_RISER_SEC`
+ * before the time limit (the one end of the sort a step can foresee) rise into its chord. Both are extras (ringVoice "extra",
+ * never a "gap"), after the cycle's first pass, with no random draw and nothing the physics reads, and every cycle replays them.
  */
 
 export const CS_RULES = ["outwardNotOwn", "outwardOwnOnly", "bothWaysNotOwn"] as const;
@@ -167,6 +172,22 @@ export const CS_TOP_DEGREE = 15;
 export const CS_DEGREE_SPAN = 10;
 /** The completion chord's root (A2, the key's tonic). */
 export const CS_CHORD_HZ = 110;
+// --- sort-wait --- (round two, B5b)
+/**
+ * The gates' tick while the sort waits (`colourSortTickPitch()`): after this long with no gate pass (s) – the plucks' own ring has
+ * died away – a step every `CS_TICK_SEC`, at `CS_TICK_LEVEL`, climbing `CS_TICK_CLIMB` degrees (an octave of the pentatonic) at
+ * most. Measured on the first visit (seeds 1–12, 800 × 450 and 450 × 450): the wait for the last ball ran up to 8.6 s with no
+ * sound at all (the review's card clip: 4.6 s). On the card's fast export the ticks peak about 6 dB under the last single passes'
+ * plucks (at 0.3 they were 12 dB under: barely there).
+ */
+export const CS_TICK_IDLE_SEC = 0.75;
+export const CS_TICK_SEC = 0.5;
+export const CS_TICK_LEVEL = 0.6;
+export const CS_TICK_CLIMB = 5;
+/** The riser into a timed-out sort's chord: its last this many seconds, at this level, from the outer colour's note. */
+export const CS_RISER_SEC = 2;
+export const CS_RISER_LEVEL = 0.6;
+// --- end sort-wait ---
 /** The settle test of a rule that lets balls back in (`csSortSettles()`): the census averaged over blocks of this many seconds
  * of the cycle, and the sort settled once the last `CS_SETTLE_BLOCKS` blocks average no higher than the `CS_SETTLE_BLOCKS` before
  * them (6 s against 6 s: the earliest settle is 12 s in; the reference 360 settle at 18–36 s, median ~24 s, 51–63 % sorted). */
@@ -359,6 +380,14 @@ export function colourDegree(colour: number, colours: number): number {
 export function colourSortPitch(colour: number, colours: number): number {
   return midiToFrequency(degreeToMidi(colourDegree(colour, colours), CS_ROOT_MIDI, "majorPentatonic"));
 }
+
+// --- sort-wait --- (round two, B5b)
+/** The `tick`-th (0 first) tick of a wait for colour `colour` (Hz): an octave over its pluck, a degree higher a tick, `CS_TICK_CLIMB` at most. */
+export function colourSortTickPitch(colour: number, colours: number, tick: number): number {
+  const climb = Math.max(0, Math.min(CS_TICK_CLIMB, Math.floor(Number.isFinite(tick) ? tick : 0)));
+  return midiToFrequency(degreeToMidi(colourDegree(colour, colours) + 5 + climb, CS_ROOT_MIDI, "majorPentatonic"));
+}
+// --- end sort-wait ---
 
 /** The colours of a run of K colours ("#rrggbb", inner ring outward): the reference four, the rainbow, hues past eight. */
 export function colourSortPalette(colours: number): string[] {
@@ -614,6 +643,11 @@ export class ColourSortMode implements GameMode {
   // The step's gate passes per colour (the plucks), and their speeds.
   private passCount = EMPTY_I32;
   private passSpeed = EMPTY_F64;
+  // --- sort-wait --- the cycle's last step with a gate pass's pluck (simulation ms; −1 before its first), the ticks of the wait
+  // since, and whether the time limit's riser has played (sound only: the physics never reads them; reset every cycle)
+  private lastPluckMs = -1;
+  private waitTicks = 0;
+  private riserQueued = false;
   // Contacts: the broad phase over the bodies.
   private readonly hash = new SpatialHash();
   private readonly pairs: PairBuffer = createPairBuffer(1024);
@@ -787,6 +821,10 @@ export class ColourSortMode implements GameMode {
     v.refusals = 0;
     this.holdEndMs = -1;
     this.seamMs = -1;
+    // --- sort-wait ---
+    this.lastPluckMs = -1;
+    this.waitTicks = 0;
+    this.riserQueued = false;
     for (let k = 0; k < this.K; k++) {
       v.ringAngle[k] = 0;
       this.remixDelta[k] = 0;
@@ -1251,7 +1289,11 @@ export class ColourSortMode implements GameMode {
   onPostUpdate(ctx: ModeContext) {
     const v = this.view;
     const now = ctx.getElapsedMs();
-    this.flushPlucks(ctx);
+    if (this.flushPlucks(ctx) > 0 && v.phase === "sort") {
+      // --- sort-wait --- a pass: the wait (and its ticks) starts again from here
+      this.lastPluckMs = now;
+      this.waitTicks = 0;
+    }
     // the outer wall holds every ball (counted for the smoke test: always 0)
     let escaped = 0;
     const limit = v.outer + 0.5;
@@ -1262,7 +1304,39 @@ export class ColourSortMode implements GameMode {
     const timedOut = !done && now - v.cycleStartMs >= 1000 * this.settings.limit - PHASE_EPS_MS;
     const settled = !done && !timedOut && v.settles && this.sampleSettle();
     if (done || timedOut || settled) this.complete(ctx, now, done ? "sorted" : timedOut ? "limit" : "settled");
+    else this.waitSounds(ctx, now); // --- sort-wait ---
   }
+
+  // --- sort-wait --- (round two, B5b)
+  /**
+   * The sort's wait, after a step that did not end it: the gates' tick once no gate pass has plucked for `CS_TICK_IDLE_SEC` (one
+   * a step at most, every `CS_TICK_SEC` on whole steps), and the riser of the time limit's last `CS_RISER_SEC`. Never before the
+   * cycle's first pass, so the run's first sound is still its first contact's.
+   */
+  private waitSounds(ctx: ModeContext, now: number) {
+    const v = this.view;
+    if (this.lastPluckMs < 0) return;
+    const quiet = now - this.lastPluckMs - 1000 * CS_TICK_IDLE_SEC;
+    if (quiet >= 1000 * CS_TICK_SEC * this.waitTicks - PHASE_EPS_MS) {
+      let colour = -1;
+      let most = 0;
+      for (let c = 0; c < this.K; c++) {
+        const out = v.perColour - v.sortedByColour[c];
+        if (out > most) {
+          most = out;
+          colour = c;
+        }
+      }
+      if (colour >= 0) ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "step", frequency: colourSortTickPitch(colour, this.K, this.waitTicks), level: CS_TICK_LEVEL, melody: false, ringVoice: "extra" });
+      this.waitTicks = Math.floor(quiet / (1000 * CS_TICK_SEC) + PHASE_EPS_MS / 1000) + 1;
+    }
+    const left = 1000 * this.settings.limit - (now - v.cycleStartMs);
+    if (!this.riserQueued && left <= 1000 * CS_RISER_SEC + PHASE_EPS_MS && left > 100) {
+      this.riserQueued = true;
+      ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "riser", frequency: colourSortPitch(this.K - 1, this.K), loopSec: left / 1000, level: CS_RISER_LEVEL, melody: false, ringVoice: "extra" });
+    }
+  }
+  // --- end sort-wait ---
 
   /**
    * The settle test's step (a rule that lets balls back in): the census summed over the step into the current block on the
@@ -1373,8 +1447,8 @@ export class ColourSortMode implements GameMode {
     this.startCycle(ctx, at);
   }
 
-  /** The step's gate passes as plucks: one note per colour (√n for n passes), the busiest `LOOP_NOTES_PER_TICK` colours. */
-  private flushPlucks(ctx: ModeContext) {
+  /** The step's gate passes as plucks: one note per colour (√n for n passes), the busiest `LOOP_NOTES_PER_TICK` colours; how many it played. */
+  private flushPlucks(ctx: ModeContext): number {
     const K = this.K;
     let emitted = 0;
     while (emitted < LOOP_NOTES_PER_TICK) {
@@ -1392,6 +1466,7 @@ export class ColourSortMode implements GameMode {
       this.passCount.fill(0);
       this.passSpeed.fill(0);
     }
+    return emitted;
   }
 
   /* -------------------------------------------------------------- the rest of the GameMode contract */
