@@ -125,6 +125,11 @@ export default function StringBattleSection({ t, search, matches, settings: s, u
       {(!strings || all) && <Slider t={t} search={search} matches={matches} labelKey="sbLives" tipKey="sbLivesTip" value={s.sbLives} range={RANGES.sbLives} onChange={(v) => update({ sbLives: v })} display={String(s.sbLives)} /> /* --- string-battle-alive --- (the lives rule's) */}
       {(!circle || all) && <Slider t={t} search={search} matches={matches} labelKey="sbMaxStrings" tipKey="sbMaxStringsTip" value={s.sbMaxStrings} range={RANGES.sbMaxStrings} onChange={(v) => update({ sbMaxStrings: v })} display={String(s.sbMaxStrings)} />}
       <Slider t={t} search={search} matches={matches} labelKey="sbDuration" tipKey="sbDurationTip" value={s.sbDuration} range={RANGES.sbDuration} onChange={(v) => update({ sbDuration: v })} display={s.sbDuration === 0 ? t("sbDurationOff") : `${s.sbDuration}s`} />
+      {/* --- steady-verdict --- (round two Z1c) the web and neon styles' steady verdict: the clip limit crowns the most live threads of
+          the last seconds, not of one frame (lib/physics/modes/stringBattle.ts steadyThreadsPlay()). Shown with a Clip Limit under the
+          strings rule only – the lives rule's lives and kills do not flicker –; the circle's own switch is StringCircleSection's,
+          the one the settings search shows */}
+      {!circle && !all && strings && s.sbDuration > 0 && <Toggle t={t} labelKey="scSteady" tipKey="sbSteadyTip" value={s.sbSteady} onChange={(v) => update({ sbSteady: v })} />}
       <Slider t={t} search={search} matches={matches} labelKey="sbFinaleSpeed" tipKey="sbFinaleSpeedTip" value={s.sbFinaleSpeed} range={RANGES.sbFinaleSpeed} onChange={(v) => update({ sbFinaleSpeed: v })} display={`${s.sbFinaleSpeed.toFixed(1)}×`} />
       {/* --- string-battle-alive --- the final duel's extras */}
       <Searchable search={search} matches={matches} labelKey="sbDuel">

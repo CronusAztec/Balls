@@ -21,7 +21,8 @@ import type { SbFighter } from "./stringBattle";
  *    ball faces (`rimHit()`), the rim point at a bearing (`rimAt()`), the cut test written for thousands of strings
  *    (`scCuts()`), the anchor cadence (`anchorsDue()`) and the coverage maths (`updateCoverage()`: the fans' arcs on the rim,
  *    the newest string winning where fans overlap) and the steady verdict's average of it (`updateSteadyShare()`,
- *    `steadyLeaders()`; --- steady-verdict --- behind the battle's `steady` flag, which no link sets);
+ *    `steadyLeaders()`, and `rimShares()` for its banner; --- steady-verdict --- behind the battle's `steady` flag, off at the link
+ *    base: the Steady Verdict switch, `sbSteady`, link key `sbv`);
  *  - the line-up: the countries the balls past a team roster play (`circleLineup()`: the clips' flags first, the two-letter
  *    code as the name, a colour no earlier ball wears) and the sounds' pitches (a twang per anchor by team, the cut's snap).
  *
@@ -178,8 +179,8 @@ export const SC_TITLE_BAND = 0.11;
 export const SC_HEX_APOTHEM = Math.cos(Math.PI / 6);
 // --- steady-verdict ---
 /**
- * The steady verdict's memory (simulation ms). With the battle's `steady` flag on (off unless a setting turns it on: no link
- * sets it), a clip-limit verdict of the circle style goes to the ball whose share of the rim, averaged exponentially with
+ * The steady verdict's memory (simulation ms). With the battle's `steady` flag on (off at the link base: the Steady Verdict
+ * switch, link key `sbv`, turns it on), a clip-limit verdict of the circle style goes to the ball whose share of the rim, averaged exponentially with
  * this time constant (86 % of the weight on the last 3 s), is the highest among the survivors with the most lives – not to
  * the most live strings and then the rim of one step, which a pass through a fan in the last frames can hand to the other
  * ball. Measured on the String Battle card (`sbst=circle&sbh=0&sbd=25`, seeds 1–12, both worlds): the leader by this
@@ -563,6 +564,19 @@ export function steadyLeaders(leaders: readonly number[], average: ArrayLike<num
   let best = -Infinity;
   for (const slot of leaders) if ((average[slot] ?? 0) > best) best = average[slot] ?? 0;
   return leaders.filter((slot) => (average[slot] ?? 0) === best);
+}
+
+/**
+ * (round two Z1c) Every slot's share of a rim of `owner` bins (`verdictRim()`), as `updateCoverage()` counts it: the shares a
+ * steady verdict's banner and strip read, so "[pct]% OF THE RIM" is the share its frozen arcs show – the averaged share only
+ * picks the winner (A-g7 review: the banner read the average, 41 % against arcs at 60 % on the card's seed 1). View only.
+ */
+export function rimShares(owner: Int16Array, slots: number): Float64Array {
+  const bins = new Int32Array(Math.max(1, slots));
+  for (let b = 0; b < owner.length; b++) if (owner[b] >= 0 && owner[b] < bins.length) bins[owner[b]]++;
+  const out = new Float64Array(bins.length);
+  for (let i = 0; i < bins.length; i++) out[i] = bins[i] / SC_RIM_BINS;
+  return out;
 }
 // --- end steady-verdict ---
 

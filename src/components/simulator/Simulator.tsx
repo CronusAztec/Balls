@@ -1257,8 +1257,9 @@ export default function Simulator() {
     engineRef.current?.setSeed(null);
   }, [s.sbLife, s.sbDuel]);
   // --- end string-battle-alive ---
-  // --- steady-verdict --- (round two A10b) the circle style's steady verdict is a rule of the fight: switching it restarts the
-  // battle (its average starts with the battle) and drops a found seed (a clip-limit battle may crown another flag)
+  // --- steady-verdict --- (round two A10b) the steady verdict is a rule of the fight: switching it restarts the battle (its
+  // average starts with the battle) and drops a found seed (a clip-limit battle may crown another flag; round two Z1c: or, in
+  // the web and neon styles, another ball)
   const sbSteadyRef = useRef(s.sbSteady);
   useEffect(() => {
     const engine = engineRef.current;

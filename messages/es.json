@@ -1153,6 +1153,7 @@
     "sbMaxStringsTip": "Cuántos hilos arrastra una bola como máximo. A partir de ahí el más antiguo se suelta y se desvanece. El rango habitual del deslizador es de 3 a 40, y un número escrito puede superarlo. Una bola guarda como mucho 1024 hilos.",
     "sbDuration": "Límite del clip",
     "sbDurationTip": "Decide la batalla tras estos segundos: ganan las supervivientes con más hilos, o con más vidas con la regla de vidas (después, las de más eliminaciones y después, las de más rebotes). Desactivado: la batalla sigue hasta que quede una bola.",
+    "sbSteadyTip": "En el límite del clip gana la bola que tuvo más hilos durante los últimos segundos, no la que va primera en el último fotograma. Cambiarlo empieza la batalla otra vez.",
     "sbDurationOff": "Hasta que quede una",
     "sbFinaleSpeed": "Velocidad del final",
     "sbFinaleSpeedTip": "Cuando quedan dos bolas, o faltan 6 s para el límite del clip, las bolas aceleran hasta este valor y sus halos laten. Un punto muerto largo las acelera aún más.",

@@ -405,6 +405,9 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // (A-g2 review) a bare link plays the link base, and gets the target of the look whose run that is: Race's and Beat Runner's
     // Challenge looks (1.17.0's deals), Pendulum Wave's 60 s cycle (1.17.0's galaxy-pendulum); a race of its own keeps the page's 30
     expect(["race", "runner", "pendulum"].map((mode) => clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(`mode=${mode}`))))).toEqual([27.5, 32, 60]);
+    // --- steady-verdict --- (round two Z1c) String Battle's start look carries the steady verdict; a 1.17.0 link with its clip limit
+    // of 25 s, which plays the same battle to the frame without it, keeps the start look's 25 (a link row), another limit the page's 30
+    expect(["mode=stringBattle&sbv=1&sbd=25", "mode=stringBattle&sbd=25", "mode=stringBattle&sbd=40", "mode=stringBattle"].map((q) => clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(q))))).toEqual([25, 25, 30, 30]);
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=race&rcn=10")))).toBe(30);
     // (--- gallery-in-clip --- A-g5 review) 1.17.0's gallery links play the runs they played then, and keep those runs' targets:
     // Neon Vortex's stagger of twenty, Paint the Circle without the guide, Aurora Galaxy Wave's 60 s cycle
@@ -494,8 +497,8 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "race/start": 22, // the pace's race, its standings and mini-map off
     // --- steady-verdict --- (round two A10b) String Battle judged at its clip limit of 25 s (seeds 1–100 in both worlds; before,
     // the page's 30: no run of the start look or the card comes near it)
-    "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s
-    "stringBattle/card": 25, // (0; 198 of 200) the circle style (A-g7 review: without the steady verdict again; 25 with it or without)
+    "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s (round two Z1c: with the steady verdict again, the same runs)
+    "stringBattle/card": 25, // (0; 198 of 200) the circle style (A-g7 review: without the steady verdict again; round two Z1c: with it again; 25 with it or without)
   };
 
   it("gives each look its own target", () => {
@@ -585,7 +588,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
         expect([mode, key, lengths(off)]).toEqual([mode, key, lengths(start)]);
       }
     }
-    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines"].sort());
+    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */].sort());
   });
 });
 // --- end find-target-follows ---

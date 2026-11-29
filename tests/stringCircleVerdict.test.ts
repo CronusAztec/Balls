@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { resolveStringBattleSettings, stringBattleSettingsOf, timeoutLeaders, type StringBattleSettings } from "@/lib/physics/modes/stringBattle";
-import { DEFAULT_STRING_CIRCLE_SETTINGS, SC_RIM_BINS, SC_STEADY_MS, createCircleState, steadyLeaders, updateSteadyShare } from "@/lib/physics/modes/stringCircle";
+import { resolveStringBattleSettings, steadyThreadsPlay, stringBattleSettingsOf, timeoutLeaders, type StringBattleSettings } from "@/lib/physics/modes/stringBattle";
+import { DEFAULT_STRING_CIRCLE_SETTINGS, SC_RIM_BINS, SC_STEADY_MS, createCircleState, rimShares, steadyLeaders, updateSteadyShare } from "@/lib/physics/modes/stringCircle";
+import { clipStartSettings } from "@/lib/clipPacing";
+import { cardQuery } from "@/lib/thumbnails/heroMoments";
 import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer, verdictRimOwner, verdictShares, type StringCircleRenderOptions } from "@/components/simulator/stringCircleRenderer";
 import { DEFAULT_STRING_BATTLE_LABELS, SB_FINALE_PULSE, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
 
@@ -14,7 +16,8 @@ import { DEFAULT_STRING_BATTLE_LABELS, SB_FINALE_PULSE, StringBattleLayer, type 
  *    while the winner's fan goes on painting the rim (it read 73 % -> 46 % on the card before);
  *  - the steady clip-limit verdict behind the battle's `steady` flag: off at the link base (no link, preset or plan sets it, so
  *    the card's seeds name today's winners), and with it on the averaged rim decides a verdict that holds through the clip's
- *    last 0.5 s;
+ *    last 0.5 s; (round two Z1c) its banner and strip read the share of the frozen rim its arcs show, and the web style's
+ *    steady verdict averages the live threads instead;
  *  - the finale's halos and ring pulse smoothly, slower than 3 times a second (a hard ~12 Hz strobe and a ~7 Hz ring before).
  */
 
@@ -217,11 +220,43 @@ describe("--- steady-verdict --- String Circle's steady clip-limit verdict", () 
       const last = leads.slice(-30); // the last 0.5 s of the clip (30 steps)
       expect([seed, new Set(last).size]).toEqual([seed, 1]);
       expect([seed, v.winner]).toEqual([seed, Number(last[last.length - 1])]);
-      // the banner shows the averaged share the verdict was taken on
-      expect(Array.from(v.circle!.verdictShares!)).toEqual(Array.from(v.circle!.steadyShare!));
+      // (round two Z1c) the banner and the strip show the share of the frozen rim the arcs draw, every slot's; the averaged
+      // share only picked the winner (A-g7 review: the banner showed the average, 41 % against arcs at 60 % on seed 1)
+      const frozen = Array.from(v.circle!.verdictOwner!);
+      expect(Array.from(v.circle!.verdictShares!)).toEqual(v.fighters.map((f) => frozen.filter((t) => t === f.slot).length / SC_RIM_BINS));
       if (v.winner !== CARD_WINNERS[seed - 1]) differs++;
     }
     expect(differs).toBeGreaterThan(0); // (seeds 2, 5 and 12: today's verdict went to the most live strings or one step's rim)
+  });
+
+  // (round two Z1c) the A-g7 review's F1: with the flag on, the banner's "[pct]% OF THE RIM" read the averaged share while the
+  // arcs showed the final rim – 10 points or more apart on 113 of 200 runs of the card; now the drawn banner names the arcs' share
+  it("with the flag on, draws the banner's and the strip's shares from the rim its frozen arcs show, through the end hold", { timeout: 120_000 }, () => {
+    let averaged = 0;
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const engine = card(seed, world, { steady: true });
+        const v = engine.getStringBattleView();
+        while (!v.finished) step(engine);
+        const c = v.circle!;
+        const arcsOf = (slot: number) => Array.from(c.verdictOwner!).filter((t) => t === slot).length / SC_RIM_BINS;
+        expect(Array.from(rimShares(c.verdictOwner!, v.fighters.length))).toEqual(v.fighters.map((f) => arcsOf(f.slot)));
+        if (v.winner >= 0 && Math.round(100 * c.steadyShare![v.winner]) !== Math.round(100 * arcsOf(v.winner))) averaged++;
+        const layer = new StringCircleLayer();
+        const ctx = noopCtx();
+        const o: StringCircleRenderOptions = { dpr: 1, roster: [], showNames: false, wallThickness: 2, labels: DEFAULT_STRING_CIRCLE_LABELS, nowMs: 0, width: world.width, height: world.height };
+        for (const at of [250, 1500, 2900]) {
+          while (engine.getElapsedMs() - v.finishedMs < at) step(engine);
+          layer.drawStage(ctx, v, engine.getBalls(), { ...o, nowMs: engine.getElapsedMs() });
+          layer.drawOverlay(ctx, v, { ...o, nowMs: engine.getElapsedMs() }, { inset: 0, dtMs: STEP, teamBanner: false });
+          expect(layer.bannerDrawn).toBe(true);
+          expect([world.width, seed, at, layer.verdictLine]).toEqual([world.width, seed, at, v.winner >= 0 ? DEFAULT_STRING_CIRCLE_LABELS.rim(Math.round(100 * arcsOf(v.winner))) : ""]);
+          for (const f of v.fighters) if (f.alive) expect([seed, f.slot, verdictShares(v)[f.slot]]).toEqual([seed, f.slot, arcsOf(f.slot)]);
+        }
+      }
+    }
+    // the average and the frozen rim name other numbers on most of these battles: the number the banner showed before
+    expect(averaged).toBeGreaterThanOrEqual(12);
   });
 
   it("keeps the rig's hard constraint: the chosen ball takes a steady verdict", { timeout: 60_000 }, () => {
@@ -247,6 +282,115 @@ describe("--- steady-verdict --- String Circle's steady clip-limit verdict", () 
     expect(steadyLeaders([0, 1], avg)).toEqual([0]);
     expect(steadyLeaders([1], avg)).toEqual([1]);
     expect(steadyLeaders([0, 1], new Float64Array([0.3, 0.3]))).toEqual([0, 1]);
+  });
+});
+
+// --- steady-verdict --- (round two Z1c) the A-g7 review's F2: the start look the page opens on is the web style, where the steady
+// flag played nothing; the web and neon styles now average the live threads, behind the same flag
+const START = "mode=stringBattle&sbd=25";
+/** The start look's winners on seeds 1–12 with the flag off (both worlds alike): 1.17.0's clip-limit verdict, measured before the change. */
+const START_WINNERS = [3, 0, 1, 0, 0, 2, 1, 0, 3, 2, 3, 2];
+
+function web(seed: number, world = WORLDS[0], patch: Partial<StringBattleSettings> = {}, forcedWinner?: number) {
+  const s = settingsFromSearchParams(new URLSearchParams(START));
+  const ms = modeSettingsOfSettings(s);
+  ms.stringBattle = { ...ms.stringBattle, ...patch };
+  const cfg = physicsConfigOfSettings(s, world);
+  return createEngineForSettings(forcedWinner === undefined ? cfg : { ...cfg, forcedWinner }, "stringBattle", ms, seed);
+}
+
+describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-limit verdict", () => {
+  it("averages the live threads only with the flag, a clip limit and the strings rule, in the web and neon styles", () => {
+    const base = resolveStringBattleSettings({ duration: 25 });
+    expect(steadyThreadsPlay(base)).toBe(false);
+    expect(steadyThreadsPlay({ ...base, steady: true })).toBe(true);
+    expect(steadyThreadsPlay({ ...base, steady: true, style: "neon" })).toBe(true);
+    expect(steadyThreadsPlay({ ...base, steady: true, style: "circle" })).toBe(false); // (the circle averages its rim)
+    expect(steadyThreadsPlay({ ...base, steady: true, duration: 0 })).toBe(false);
+    expect(steadyThreadsPlay({ ...base, steady: true, life: "lives" })).toBe(false);
+    const off = web(1);
+    for (let i = 0; i < 60; i++) step(off);
+    expect(off.getStringBattleView().steadyThreads).toBeNull();
+    const on = web(1, WORLDS[0], { steady: true });
+    for (let i = 0; i < 60; i++) step(on);
+    expect(on.getStringBattleView().steadyThreads).not.toBeNull();
+    expect(on.getStringBattleView().circle).toBeNull();
+    const circle = card(1, WORLDS[0], { steady: true });
+    for (let i = 0; i < 60; i++) step(circle);
+    expect(circle.getStringBattleView().steadyThreads).toBeNull();
+    expect(circle.getStringBattleView().circle!.steadyShare).not.toBeNull();
+  });
+
+  it("is what the start look and the card play, and 1.17.0's links do not", () => {
+    expect(clipStartSettings("stringBattle")).toEqual({ sbDuration: 25, sbSteady: true });
+    expect(new URLSearchParams(cardQuery("stringBattle")).get("sbv")).toBe("1");
+    expect(settingsFromSearchParams(new URLSearchParams(START)).sbSteady).toBe(false);
+    expect(settingsFromSearchParams(new URLSearchParams(`${START}&sbv=1`)).sbSteady).toBe(true);
+  });
+
+  it("with the flag off, the start look's seeds 1–12 name 1.17.0's winners in both worlds", { timeout: 120_000 }, () => {
+    for (const world of WORLDS) {
+      const winners: number[] = [];
+      for (let seed = 1; seed <= 12; seed++) {
+        const engine = web(seed, world);
+        const v = engine.getStringBattleView();
+        while (!v.finished) step(engine);
+        expect(v.steadyThreads).toBeNull();
+        winners.push(v.winner);
+      }
+      expect(winners).toEqual(START_WINNERS);
+    }
+  });
+
+  it("with the flag on, plays the same battles and crowns the most live threads of the last seconds, the crown changing late less often and never a draw", { timeout: 120_000 }, () => {
+    let flipsOn = 0;
+    let flipsOff = 0;
+    let tiesOff = 0;
+    let differs = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const runs = [false, true].map((steady) => {
+        const engine = web(seed, WORLDS[0], steady ? { steady: true } : {});
+        const v = engine.getStringBattleView();
+        const leads: string[] = [];
+        const ends: number[] = [];
+        while (!v.finished) {
+          step(engine);
+          if (!v.finished && engine.getElapsedMs() >= 24_500) leads.push((v.steadyThreads ? steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), v.steadyThreads) : timeoutLeaders(v.fighters, v.forcedWinner, v.settings.life)).join("+"));
+          ends.push(v.liveStrings);
+        }
+        return { v, leads, ends, at: v.finishedMs };
+      });
+      const [off, on] = runs;
+      // the same battle to the frame: the average reads the threads and nothing else
+      expect([seed, on.at, on.ends]).toEqual([seed, off.at, off.ends]);
+      if (on.at < 25_000 - 1e-6) {
+        expect([seed, on.v.winner]).toEqual([seed, off.v.winner]); // a knockout: the last ball standing either way
+        continue;
+      }
+      const avg = on.v.steadyThreads!;
+      // the crown goes to the survivor whose averaged threads lead (the strings rule: every survivor's lives are its 1)
+      const alive = on.v.fighters.filter((f) => f.alive).map((f) => f.slot);
+      expect([seed, on.v.winner]).toEqual([seed, alive.reduce((best, slot) => (avg[slot] > avg[best] ? slot : best), alive[0])]);
+      expect([seed, on.v.tie]).toEqual([seed, false]);
+      if (new Set(on.leads).size > 1) flipsOn++;
+      if (new Set(off.leads).size > 1) flipsOff++;
+      if (off.v.tie) tiesOff++;
+      if (on.v.winner !== off.v.winner) differs++;
+    }
+    // measured: the crown changed in the last 0.5 s on 3 of these battles without the flag (seeds 8, 19 and 24, a draw) and on 1
+    // with it (seed 8, two averages crossing); 18 and 2 of the 108 battles judged at the limit on seeds 1–100 in both worlds
+    expect(flipsOn).toBeLessThan(flipsOff);
+    expect(tiesOff).toBeGreaterThan(0);
+    expect(differs).toBeGreaterThan(0);
+  });
+
+  it("keeps the rig's hard constraint: the chosen ball takes a steady verdict in the web style", { timeout: 60_000 }, () => {
+    for (const chosen of [1, 2, 3]) {
+      const engine = web(1, WORLDS[0], { steady: true }, chosen);
+      const v = engine.getStringBattleView();
+      while (!v.finished) step(engine);
+      expect([chosen, v.winner]).toEqual([chosen, chosen]);
+    }
   });
 });
 

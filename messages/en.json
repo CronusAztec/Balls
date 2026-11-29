@@ -1153,6 +1153,7 @@
     "sbMaxStringsTip": "How many threads a ball drags at most. Past that the oldest one detaches and fades. The slider's usual range is 3 to 40, and a typed number goes past it. A ball keeps at most 1,024 threads.",
     "sbDuration": "Clip Limit",
     "sbDurationTip": "Judge the battle after this many seconds: the survivors with the most threads win, or the most lives under the lives rule (then the most kills, then the most bounces). Off: the battle goes on until one ball remains.",
+    "sbSteadyTip": "At the Clip Limit, the ball that held the most threads over the last seconds wins, not the one ahead on the final frame. Switching it starts the battle again.",
     "sbDurationOff": "Until one is left",
     "sbFinaleSpeed": "Finale Speed",
     "sbFinaleSpeedTip": "When two balls are left, or the clip limit is 6 s away, the balls speed up to this and their halos pulse. A long stalemate speeds them up even more.",

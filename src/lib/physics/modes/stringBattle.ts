@@ -35,6 +35,7 @@ import {
   scCuts,
   snapFrequency,
   snapLevel,
+  rimShares,
   steadyLeaders,
   twangFrequency,
   updateCoverage,
@@ -99,8 +100,8 @@ import {
  * it takes no collision damage), so one slash through a fan costs one life and the battle gets its rhythm. A
  * ball at 0 lives shatters (a glass-like burst, a noise burst) and its threads dissolve; the last ball standing wins –
  * or, with a clip limit (`duration`), the survivors with the most lives when it runs out (then the most kills, the most
- * bounces; --- steady-verdict --- the circle style with its `steady` flag on: then the most rim of the last seconds, before
- * kills and bounces). When the battle is down to two balls and one of them is one cut from elimination (or the clip limit is 6 s
+ * bounces; --- steady-verdict --- with its `steady` flag on: then the most rim, in the circle style, or the most live threads,
+ * in the others under the strings rule, of the last seconds, before kills and bounces). When the battle is down to two balls and one of them is one cut from elimination (or the clip limit is 6 s
  * away) the finale starts: every ball's cruising speed ramps up to `finaleSpeed`× and the canvas pulses the halos.
  *
  * The ring is the mode's own ("none" ring layout, like the other modes that own their playfield): `onBallStep()`
@@ -169,9 +170,10 @@ export interface StringBattleSettings {
   // extras – the defaults when left out (resolveStringBattleSettings() always fills them)
   life?: SbLife;
   duel?: boolean;
-  // --- steady-verdict --- the circle style's steady clip-limit verdict (stringCircle.ts `SC_STEADY_MS`): the survivors with the
-  // most lives, then the highest share of the rim averaged over the last seconds. Off when left out, and no link, preset or
-  // plan sets it yet, so every battle plays today's verdict (the most lives or live strings, then one step's rim)
+  // --- steady-verdict --- the steady clip-limit verdict (stringCircle.ts `SC_STEADY_MS`): the survivors with the most lives,
+  // then the highest share of the rim (the circle style) or the most live threads (round two Z1c: the web and neon styles under
+  // the strings rule, `steadyThreadsPlay()`) averaged over the last seconds. Off when left out – the link base: only `sbv=1` (the Steady Verdict switch) sets it –, so
+  // every other battle plays 1.17.0's verdict (the most lives or live strings, then one step's rim, or kills and bounces)
   steady?: boolean;
 }
 
@@ -614,6 +616,19 @@ export function finaleDue(alive: number, elapsedMs: number, durationSec: number)
   return durationSec > 0 && elapsedMs >= 1000 * durationSec - SB_FINALE_LAST_MS;
 }
 
+// --- steady-verdict ---
+/**
+ * (round two Z1c) Whether a battle of these settings takes the web and neon styles' steady verdict, its live threads averaged
+ * (`StringBattleView.steadyThreads`): the `steady` flag on, a clip limit, the strings rule – the live threads are its verdict;
+ * the lives rule's lives and kills change only at a hit, and its balls and HUD show them – and any style but the circle, whose
+ * rim is averaged instead (`createCircleState()`). Seeds 1–100 in both worlds of the start look (`sbd=25`, the web style): the
+ * crown changes in the clip's last 0.5 s on 2 of the 108 battles judged at the limit (18 without), no tie (2), the same runs.
+ */
+export function steadyThreadsPlay(s: Pick<StringBattleSettings, "steady" | "duration" | "style" | "life">): boolean {
+  return s.steady === true && s.duration > 0 && s.style !== "circle" && (s.life ?? DEFAULT_SB_LIFE) === "strings";
+}
+// --- end steady-verdict ---
+
 /** The effective forced winner of a battle of `balls` balls: the rigged slot when it plays, else −1. */
 export function battleForcedWinner(forcedWinner: number | undefined, balls: number): number {
   const w = forcedWinner ?? -1;
@@ -797,6 +812,13 @@ export interface StringBattleView {
   lastKoMs: number;
   threadCap: number;
   // --- end string-battle-alive ---
+  /**
+   * --- steady-verdict --- (round two Z1c) The web and neon styles' steady verdict: per slot, its live threads averaged over the
+   * last seconds (`updateSteadyShare()`, the circle's `SC_STEADY_MS`), which a clip-limit verdict is taken on. Null – the verdict
+   * of one step, the most live threads (or lives) then kills – unless `steadyThreadsPlay()` (the circle averages its rim instead:
+   * `StringCircleState.steadyShare`).
+   */
+  steadyThreads: Float64Array | null;
 }
 
 function createView(): StringBattleView {
@@ -830,6 +852,7 @@ function createView(): StringBattleView {
     slowMos: 0,
     impacts: 0,
     circle: null, // --- string-circle ---
+    steadyThreads: null, // --- steady-verdict ---
     // --- string-battle-alive ---
     threadsLost: 0,
     twoLeftMs: -1,
@@ -969,6 +992,7 @@ export class StringBattleMode implements GameMode {
       v.fighters.push({ slot: i, id, color, lives: s.life === "strings" ? 1 : s.lives /* --- string-battle-alive --- (the strings rule counts no lives: 1 while it stands) */, kills: 0, alive: true, eliminatedMs: -1, hurtMs: -Infinity, cruise, preSpeed: base * cruise, x, y, px: x, py: y, radius, strings: [], stats: emptyStats() });
     }
     v.circle = s.style === "circle" ? this.initCircle(ctx) : null; // --- string-circle ---
+    v.steadyThreads = steadyThreadsPlay(s) ? new Float64Array(s.balls) : null; // --- steady-verdict --- (round two Z1c)
     // --- string-battle-alive --- the duel's state, and under the strings rule every ball's lifeline
     v.threadsLost = 0;
     v.twoLeftMs = -1;
@@ -1290,10 +1314,11 @@ export class StringBattleMode implements GameMode {
 
   /**
    * The battle is over: `leaders` take the win (an escape in the team stats) and the verdict is ranked like the scoreboard.
-   * (--- verdict-freeze --- the circle style keeps the rim shares the verdict was taken on – `shares`, else the rim now – for
-   * the banner and the strip to draw through the end hold, and the rim's bins for its arcs.)
+   * (--- verdict-freeze --- the circle style keeps the rim the verdict left – its bins for the arcs, its shares for the banner
+   * and the strip – to draw through the end hold. --- steady-verdict --- round two Z1c: a `steady` verdict too, whose averaged
+   * shares only picked the winner: the banner's "[pct]% OF THE RIM" is the share its frozen arcs show.)
    */
-  private finish(ctx: ModeContext, leaders: readonly number[], now: number, shares?: ArrayLike<number>) {
+  private finish(ctx: ModeContext, leaders: readonly number[], now: number, steady = false) {
     const v = this.view;
     for (const slot of leaders) {
       const f = v.fighters[slot];
@@ -1308,8 +1333,9 @@ export class StringBattleMode implements GameMode {
     v.tie = result.tie;
     v.winner = result.tie ? -1 : result.winner;
     if (v.circle) {
-      v.circle.verdictShares = Float64Array.from(shares ?? v.circle.coverage.share); // --- verdict-freeze --- (view only)
       v.circle.verdictOwner = verdictRim(v.circle.coverage.owner, v.fighters); // --- verdict-freeze --- (B-g1 review: the rim arcs too; view only)
+      // --- verdict-freeze --- (view only) --- steady-verdict --- (round two Z1c: a steady verdict's shares are its frozen rim's, not the average)
+      v.circle.verdictShares = steady ? rimShares(v.circle.verdictOwner, v.fighters.length) : Float64Array.from(v.circle.coverage.share);
     }
     // --- end-sting --- (round two, B5b) the verdict held through the page's STRING_BATTLE_FINISH_HOLD_MS: the winner's note as a
     // held chord (the first slot's, minor, for a shared verdict). PIN_DEFAULT and PIN_HEXAGON count the sounds of their first
@@ -1321,13 +1347,14 @@ export class StringBattleMode implements GameMode {
     const v = this.view;
     const now = ctx.getElapsedMs();
     if (v.circle) this.circleStep(ctx, stepMs); // --- string-circle --- the step's anchors, the rim's coverage, the twangs and snaps
+    else if (v.steadyThreads && !v.finished) this.steadyThreadStep(v.steadyThreads, stepMs); // --- steady-verdict --- (round two Z1c)
     if (!v.finished) {
       // The clip limit: the survivors with the most lives take the verdict.
       if (v.settings.duration > 0 && now >= 1000 * v.settings.duration) {
         for (const f of v.fighters) this.ballOf[f.slot] = f.alive ? (ctx.getBalls().find((b) => b.id === f.id) ?? null) : null;
         const leaders = timeoutLeaders(v.fighters, v.forcedWinner, v.settings.life); // (--- string-battle-alive --- the strings rule: the most live threads)
-        const steady = v.circle ? v.circle.steadyShare : null; // --- steady-verdict ---
-        if (steady) this.finish(ctx, steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), steady), now, steady); // --- steady-verdict --- (the most lives – every survivor under the strings rule –, then the most rim of the last seconds)
+        const steady = v.circle ? v.circle.steadyShare : v.steadyThreads; // --- steady-verdict --- (round two Z1c: the web and neon styles' live threads too)
+        if (steady) this.finish(ctx, steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), steady), now, true); // --- steady-verdict --- (the most lives – every survivor under the strings rule –, then the most rim, or live threads, of the last seconds)
         else this.finish(ctx, v.circle ? coverageLeaders(leaders, v.circle.coverage.bins) : leaders, now); // --- string-circle --- (level lives: the most rim)
         if (v.duel) this.duelSound(ctx, "stop"); // --- string-battle-alive --- (the clip ran out mid-duel: the soundtrack fades)
       } else if (!v.finale) {
@@ -1714,6 +1741,22 @@ export class StringBattleMode implements GameMode {
       }
     }
   }
+
+  // --- steady-verdict ---
+  /**
+   * (round two Z1c) Once a step in the web and neon styles with the steady flag on, before the clip limit is judged: every
+   * slot's live threads (0 once it is out) folded into its average, as the circle folds in its share of the rim. Reads the
+   * threads only (no random number, no sound), so the battle plays as it did; only the verdict at the limit reads the average.
+   */
+  private steadyThreadStep(average: Float64Array, stepMs: number) {
+    const fighters = this.view.fighters;
+    let threads = this.steadyScratch;
+    if (threads.length !== average.length) threads = this.steadyScratch = new Float64Array(average.length);
+    for (let i = 0; i < threads.length; i++) threads[i] = fighters[i]?.alive ? fighters[i].strings.length : 0;
+    updateSteadyShare(average, threads, stepMs);
+  }
+  private steadyScratch = new Float64Array(0);
+  // --- end steady-verdict ---
 
   /**
    * Once a step in the circle style: every ball still in the battle (the winner too, once it is over: its victory lap paints

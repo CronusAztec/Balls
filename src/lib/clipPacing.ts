@@ -235,7 +235,8 @@ export function isLookOnlyField(key: string): boolean {
  *
  * --- steady-verdict --- (round two A10b) String Battle's clip limit of 25 s, seeds 1–100 in both worlds (which play it the same):
  * 25 (110 of 200: the 108 battles judged at the limit and two knocked out after 24.5 s; median 25.0 s, 6.8–25.0 s; 30 s: 0). 24.5
- * holds 112, two more knockouts, but 25 is the Clip Limit's own second, the number the panel shows next to it.
+ * holds 112, two more knockouts, but 25 is the Clip Limit's own second, the number the panel shows next to it. (Round two Z1c:
+ * with the steady verdict on again, the same runs to the frame – it judges at the same second – so the same 25.)
  */
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
@@ -326,8 +327,13 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   ],
   journey: [{ look: "card", run: { journeyStages: "rings-l,glass,pegs,home" }, sec: 22.5 }], // the card and Pastel Commute (42; 0)
   // --- steady-verdict --- (round two A10b) the String Circle judged at its clip limit, with the steady verdict or without: every
-  // battle over at 25.0 s but four knocked out at 22.8–24.9 s (198 of 200 within ± 0.5 s; 30 s: 0, so Find on the card found nothing)
-  stringBattle: [{ look: "card", run: { sbStyle: "circle", sbDuration: 25 }, sec: 25 }],
+  // battle over at 25.0 s but four knocked out at 22.8–24.9 s (198 of 200 within ± 0.5 s; 30 s: 0, so Find on the card found nothing).
+  // (Round two Z1c) and the start look's battle without the steady verdict, the run of every 1.17.0 link with sbd=25: the start
+  // look's 25 (the steady verdict judges at the same second, so the runs are the same; 30 s: 0)
+  stringBattle: [
+    { look: "card", run: { sbStyle: "circle", sbDuration: 25 }, sec: 25 },
+    { look: "link", run: { sbDuration: 25 }, sec: 25 },
+  ],
   maze: [{ look: "card", run: { mzFirstOut: true, mzDuration: 25, mzCols: 12, mzBalls: 4 }, sec: 10.5 }], // (20; 0)
   // (A-g2 review) the Challenge look (pdsp=1 on the link base, 1.17.0's deal: lib/dailyCore.ts) plays this run too, and 19.5 s is
   // its best target as well (12 of 200; 30 s: 2), median 28.8 s
@@ -547,18 +553,20 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    16.8–19.4 s, median 17.6 s (2.2 s: 23.7–26.5 s, median 24.7 s); about 2.1 sounds a second instead of 1.5, the next ball
  *    launched before the last one lands (a flight of about 2.2 s). (1.5 s: over at 17.7–20.2 s; 1.2 s: 15.0–17.8 s.)
  *
- * --- steady-verdict --- (round two A10b) String Battle starts with the card's clip limit of 25 s. Seeds 1–100 in both worlds,
- * which play it the same, through the finder's engine:
+ * --- steady-verdict --- (round two A10b) String Battle starts with the card's clip limit of 25 s and (round two Z1c) the steady
+ * verdict on (`sbSteady`, link key `sbv`: an option off at the link base, since 1.17.0's clip-limit links name one step's leader).
+ * Seeds 1–100 in both worlds, which play it the same, through the finder's engine:
  *  - the web style the page opens on: every battle over by 25.0 s, median 25.0 s – 108 of 200 judged at the limit, the others
  *    knocked out from 6.8 s (the link base: 74 past 30 s, the clip cut before the winner, and 92 past 27 s; the longest 88.4 s).
- *    The limit crowns the survivor with the most live threads, then kills, then bounces: a tie on 2 of 200, and the leader
- *    changed within the last 0.5 s on 18 (a thread cut or anchored; seed 8 of 1–12), a residual accepted for now: the steady
- *    verdict (`sbSteady`, lane B's B2 `steady` flag) is the circle style's only.
- *  - (A-g7 review) the start look does not turn the steady verdict on: in the web style it plays nothing (the same runs, an
- *    invisible key in every first-visit link), and in the circle style (the card) its banner and strip show the share averaged
- *    over the last seconds while the rim arcs show the final rim (10 points or more apart on 113 of 200 runs). The Steady
- *    Verdict switch stays, off; the circle at its clip limit plays 1.17.0's verdict, the crown changing in the last 0.5 s on 99
- *    of 200 (the steady verdict: 40).
+ *    Without the steady verdict the limit crowns the survivor with the most live threads, then kills, then bounces: a tie on 2
+ *    of 200, and the crown changed within the last 0.5 s on 18 (a thread cut or anchored; seed 8 of 1–12). With it (round two
+ *    Z1c: the web and neon styles average the live threads over the circle's SC_STEADY_MS) the same runs to the frame, no tie,
+ *    the crown changing in the last 0.5 s on 2 (seed 8 in both worlds, two averages crossing), and on 2 the HUD's THREADS
+ *    column shows another ball one thread ahead of the crowned one at the verdict (seed 66: 5 against 6; averages 4.64 and
+ *    4.59). Seeds 1–12 crown another ball on 3 (seeds 5, 10 and 12).
+ *  - the circle style (the card): every battle over at 22.8–25.0 s; the steady verdict leaves the crown changing in the last
+ *    0.5 s on 40 of 200 (one step's leader: 99), and its banner and strip read the frozen rim the arcs show (A-g7 review: they
+ *    read the average, 10 points or more apart from the arcs on 113 of 200 runs; Z1c: 0).
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -691,9 +699,10 @@ const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacing
 // --- end paced-start-looks ---
 /**
  * --- steady-verdict --- (round two A10b) String Battle's start look: the battle judged at a clip limit of 25 s, so its winner and
- * banner land inside the clip. (A-g7 review: without the steady verdict, which played nothing in the web style the page opens on.)
+ * banner land inside the clip, by the steady verdict (round two Z1c: the A-g7 review took it off, for it played nothing in the web
+ * style the page opens on; the web style averages its live threads now).
  */
-const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25 } as const);
+const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

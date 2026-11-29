@@ -1153,6 +1153,7 @@
     "sbMaxStringsTip": "Ile nici kulka ciągnie najwyżej. Ponad to najstarsza odczepia się i gaśnie. Zwykły zakres suwaka to 3–40, a wpisana liczba może go przekroczyć. Kulka trzyma najwyżej 1024 nici.",
     "sbDuration": "Limit klipu",
     "sbDurationTip": "Rozstrzygnij walkę po tylu sekundach: wygrywają ocalali z największą liczbą nici, a przy zasadzie żyć z największą liczbą żyć (potem z największą liczbą eliminacji, potem odbić). Wyłączony: walka trwa do ostatniej kulki.",
+    "sbSteadyTip": "Przy limicie klipu wygrywa kulka, która przez ostatnie sekundy miała najwięcej nici, a nie ta, która prowadzi w ostatniej klatce. Przełączenie zaczyna walkę od nowa.",
     "sbDurationOff": "Do ostatniej kulki",
     "sbFinaleSpeed": "Prędkość finału",
     "sbFinaleSpeedTip": "Gdy zostaną dwie kulki albo do limitu klipu zostanie 6 s, kulki przyspieszają do tej wartości, a ich poświaty pulsują. Długi pat przyspiesza je jeszcze bardziej.",
