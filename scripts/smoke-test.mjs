@@ -12152,19 +12152,24 @@ await smokeBlock("review-fix-site-redesign", async () => {
     await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
     await railButton(p, "Visual Effects").hover();
     await p.waitForTimeout(400);
+    // --- one-name --- (round two Z4) an item with a short label holds both words in its label (data-label="full" and
+    // "short", the stylesheet shows one): its text is the words that show, the way the one-name checks below read them.
+    // Before, the check read both words run together ("Arenas & Split ScreenArenas") against the title, and failed.
     const labels = await p.evaluate(() => {
       const rail = document.querySelector(".studio-rail")?.getBoundingClientRect();
       return [...document.querySelectorAll('[role="toolbar"] button')].map((b) => {
         const l = b.querySelector("span");
         const r = l?.getBoundingClientRect();
         const hit = r ? document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + r.height / 2) : null;
-        return { text: l?.textContent ?? "", shown: !!r && r.width > 20 && r.left >= rail.left && r.right <= rail.right && !!l && l.contains(hit), full: !!l && l.scrollWidth <= l.clientWidth + 1 };
+        const parts = l ? [...l.querySelectorAll("[data-label]")] : [];
+        const text = parts.length ? parts.filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" ") : (l?.textContent ?? "");
+        return { text, title: b.title, shown: !!r && r.width > 20 && r.left >= rail.left && r.right <= rail.right && !!l && l.contains(hit), full: !!l && l.scrollWidth <= l.clientWidth + 1 };
       });
     });
-    const titles = await p.$$eval('[role="toolbar"] button', (bs) => bs.every((b) => !!b.title && b.title === (b.querySelector("span")?.textContent ?? "")));
+    const titles = labels.length > 0 && labels.every((l) => !!l.title && l.title === l.text);
     await p.screenshot({ path: path.join(outDir, "rail-labels-1280.png"), clip: { x: 0, y: 0, width: 420, height: 520 } }).catch(() => {});
     const noHoverLabel = (await p.locator("[data-tab-tip]").count()) === 0;
-    check("rail at 1280 px: every item shows its label beside its icon, in full and inside the rail, with no hover label; every item has a title", labels.length >= 11 && labels.some((l) => l.text === "Visual Effects") && labels.every((l) => l.shown && l.full) && titles && noHoverLabel, `(${JSON.stringify(labels.filter((l) => !l.shown || !l.full))}, titles ${titles}, no hover label ${noHoverLabel})`);
+    check("rail at 1280 px: every item shows its label beside its icon, in full and inside the rail, with no hover label; every item has a title", labels.length >= 11 && labels.some((l) => l.text === "Visual Effects") && labels.every((l) => l.shown && l.full) && titles && noHoverLabel, `(${JSON.stringify(labels.filter((l) => !l.shown || !l.full))}, titles ${titles}${titles ? "" : ` ${JSON.stringify(labels.filter((l) => l.title !== l.text).map((l) => [l.text, l.title]))}`}, no hover label ${noHoverLabel})`);
 
     // 4. Hit targets at 1280 px: the speeds (once started), the number fields, the Outcome picker, Change mode, the Face and
     // Rainbow choices, Play today's seed – 32 px at least.
