@@ -926,7 +926,7 @@ stay in the record, as no brief asks them now), and round 1d's run stays above a
 ### claude-opus-5-5-2026-10-30-round2c
 
 <!-- crew-eval:run claude-opus-5-5-2026-10-30-round2c -->
-Model: claude-opus-5-5. Date: 2026-10-30. Roles played in one context. 378 briefs answered (382 replies, refused ones included). Corpus 999af7bf7157a335.
+Model: claude-opus-5-5. Date: 2026-10-30. Roles played in one context. 378 briefs answered (382 replies, refused ones included). Corpus 999af7bf7157a335 (an older corpus or older briefs: kept as history, not replayed).
 
 Corpus: 40 clean clips, 27 planted (9 classes).
 
@@ -968,3 +968,55 @@ skeptic objected to that "Bullseye!" alone (endingConfusing), the reviewers kept
 three pitches are round 2b's, which every menu line still offers at the lengths pitched. One answer, the reviewer-alone brief of
 the "Bullseye!" clip, was first written as a keep by a slip and corrected to the drop its brief calls for, as round 2b's, before
 the run was recorded. Every other answer is round 2b's, to briefs that did not change by a byte, and the tables are round 2b's.
+
+### 2026-11-29-round2d
+
+<!-- crew-eval:run 2026-11-29-round2d -->
+Model: claude. Date: 2026-11-29. Roles played in one context. 381 briefs answered (385 replies, refused ones included). Corpus 999af7bf7157a335.
+
+Corpus: 40 clean clips, 27 planted (9 classes).
+
+| Run | Who is asked | Defects caught | Defects named | Clean dropped | Clean changed | Clean objected to | Clean misread | Fixes kept / asked | Calls per kept clip |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rules | no model: the rules alone | 12 of 27 (44%) | 12 of 27 (44%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | none asked | 0 |
+| skeptic | the skeptic; the rules decide | 17 of 27 (63%) | 27 of 27 (100%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | none asked | 1.1 |
+| viewer | the viewer; the rules decide | 12 of 27 (44%) | 18 of 27 (67%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 3 of 40 (8%) | none asked | 1 |
+| reviewer | the reviewer alone | 23 of 27 (85%) | 12 of 27 (44%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 9 / 13 (4 need the seed search) | 1.04 |
+| quick | Quick: the skeptic, the reviewer where in doubt | 25 of 27 (93%) | 27 of 27 (100%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 9 / 13 (4 need the seed search) | 1.39 |
+| all | Thorough: the viewer, the skeptic, the reviewer | 25 of 27 (93%) | 27 of 27 (100%) | 0 of 40 (0%) | 3 of 40 (8%) | 0 of 40 (0%) | 3 of 40 (8%) | 12 / 16 (4 need the seed search) | 3.24 |
+
+| Defect (3 each) | Gate | rules | skeptic | viewer | reviewer | quick | all |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| slowStart | G1 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| payoffCut | G2 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| hookUntrue | G4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| textUnreadable | G5 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| payoffLate | none | 0/3 | 2/3 | 0/3 | 0/3 | 2/3 | 2/3 |
+| tooBusy | none | 0/3 | 3/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| hookMismatch | none | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| twoIdeas | none | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| endingConfusing | none | 0/3 | 0/3 | 0/3 | 2/3 | 2/3 | 2/3 |
+
+| Ideas for open requests | Requests | Ideas | Planned | Pass every gate | Formats a request | Calls | Valid first time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| by code (ideasByCode) | 3 | 18 | 18 | 18 of 18 (100%) | 6 | 0 | - |
+| the brainstormer | 3 | 18 | 18 | 18 of 18 (100%) | 4 | 3 | 3 of 3 |
+<!-- /crew-eval:run 2026-11-29-round2d -->
+
+Model: claude (the exact model id is not recorded for this run). Date: 2026-11-29. The round-2c run, carried over to the crew's
+inputs as the site's second round of improvements left them, once its last lane was merged. The corpus did not move
+(999af7bf7157a335: `npm run crew:fixtures -- --check` found it current, no clean or planted clip changed), and no viewer, skeptic
+or reviewer brief changed by a byte: that round changed no template data line, no plan timing the corpus reads and no word of
+`src/lib/crew/hudFlags.ts`. Only the brainstormer's three briefs had changed, and the first round had moved them: the menu gained
+on-the-beat-song-ring (Song Ring, 875eabf) and reveal-sand-plate (Sand Plate, c0ab91d), both trial, resolved and at the standard
+length only, while Thin Ice (the battle family) and Hot Potato (hidden) left it as it was. The three briefs are byte for byte the
+ones dumped when the merge was triaged on 21 November. The run was seeded with round 2c's 378 answers, whose record names its own
+model, and the three new answers were written in this run's one context, the brainstormer played there with no subagent, so the
+record does not say whether one model gave all 381. The pitches take the new templates where the request fits them: Sand Plate's
+figures for "Three satisfying clips for Reels" in place of the second line-up idea (polyrhythm), and Sand Plate and Song Ring for
+"Something calm with music" in place of Hoops and Collision Playground; "Clips where something gets out or breaks" pitches round
+2c's six again, as neither new template gets out or breaks. All 18 ideas are planned and pass every gate, valid first time on 3 of
+3 at 3 calls, and the formats a request rose from 3.67 to 4, as the first request now spans six. Every clip run's table is round
+2c's, as every answer to those briefs is round 2c's, byte for byte. Round 2c's brainstormer answers, its own three and those it
+carried from earlier menus, stay in the record, as no brief asks them now (381 briefs answered), and round 2c's run stays above as
+history.
