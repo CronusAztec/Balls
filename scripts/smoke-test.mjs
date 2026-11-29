@@ -22069,13 +22069,40 @@ await smokeBlock("changelog", async () => {
   }
 
   // an anchor lands the section clear of the sticky 56 px header
+  // --- changelog-anchor-settle --- (round two Z-g4 review) html scrolls smoothly (globals.css), so 600 ms after the load the
+  // page can still be on its way to a release far down: behind 1.18.0's long entry the second release read 929 px at 300 ms,
+  // 203 px at 600 ms and 96 px from 1.2 s at 1280 × 720. The top is read where the section comes to rest: unchanged for 150 ms
+  // and three frames (or after 5 s, whatever it reads then). A race fix: the 56-200 px bounds stay as they were.
+  const restingTop = (pg, id) =>
+    pg.evaluate(async (anchor) => {
+      const top = () => Math.round(document.getElementById(anchor)?.getBoundingClientRect().top ?? -999);
+      let frames = 0;
+      let done = false;
+      const tick = () => {
+        frames++;
+        if (!done) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      const start = performance.now();
+      let last = top();
+      let since = start;
+      let framesAt = 0;
+      while (performance.now() - start < 5000) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        const now = top();
+        if (now !== last) [last, since, framesAt] = [now, performance.now(), frames];
+        else if (performance.now() - since >= 150 && frames - framesAt >= 3) break;
+      }
+      done = true;
+      return last;
+    }, id);
   await page.goto(`${BASE}/en/changelog/`, { waitUntil: "networkidle" });
   const firstId = await page.locator('[data-testid="changelog-list"] section[id]').first().getAttribute("id");
   // the second release (the last one cannot scroll to the top of a page that ends below it)
   const anchorId = await page.locator('[data-testid="changelog-list"] section[id]').nth(1).getAttribute("id");
   await page.goto(`${BASE}/en/changelog/#${anchorId}`, { waitUntil: "networkidle" });
   await page.waitForTimeout(600);
-  const landed = await page.evaluate((id) => Math.round(document.getElementById(id)?.getBoundingClientRect().top ?? -999), anchorId);
+  const landed = await restingTop(page, anchorId);
   check("changelog: a release anchor scrolls the section below the sticky header", landed >= 56 && landed <= 200, `(#${anchorId} top ${landed}px, first ${firstId})`);
 
   // --- site-nav --- an item that announces modes offers each one in the studio ("Try it"), by its name in the page's language

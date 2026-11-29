@@ -14,9 +14,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "Song Ring is a new mode in the Music family. A ball lights up a tune one bounce at a time, and the ring names the tune at the end.",
-            "pl": "Pierścień melodii to nowy tryb z rodziny Muzyka. Kulka zapala melodię nuta po nucie, z każdym odbiciem, a na końcu pierścień zdradza jej tytuł.",
-            "es": "Anillo de melodías es un nuevo modo de la familia Música. Una bola enciende una melodía nota a nota, rebote a rebote, y al final el anillo dice cuál es."
+            "en": "Song Ring is a new mode in the Music family. A ball lights up a tune one bounce at a time. At the end the ring names the tune.",
+            "pl": "Pierścień melodii to nowy tryb z rodziny Muzyka. Kulka zapala melodię nuta po nucie, z każdym odbiciem. Na końcu pierścień zdradza jej tytuł.",
+            "es": "Anillo de melodías es un nuevo modo de la familia Música. Una bola enciende una melodía nota a nota, rebote a rebote. Al final, el anillo dice cuál es."
           },
           "modes": [
             "songRing"
@@ -25,9 +25,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "Sand Plate is a new mode in the Loops family. Every note shakes the sand on a ringing plate into a finer shape, and the last one floods it with colour.",
-            "pl": "Piaskowa płyta to nowy tryb z rodziny Pętle. Każda nuta układa piasek na dźwięczącej płycie w coraz drobniejszy wzór, a ostatnia zalewa go kolorem.",
-            "es": "Placa de arena es un nuevo modo de la familia Bucles. Cada nota sacude la arena de una placa que vibra hasta una figura más fina, y la última la llena de color."
+            "en": "Sand Plate is a new mode in the Loops family. Every note shakes the sand on a ringing plate into a finer shape. The last note floods it with colour.",
+            "pl": "Piaskowa płyta to nowy tryb z rodziny Pętle. Każda nuta układa piasek na dźwięczącej płycie w coraz drobniejszy wzór. Ostatnia zalewa go kolorem.",
+            "es": "Placa de arena es un nuevo modo de la familia Bucles. Cada nota sacude la arena de una placa que vibra hasta una figura más fina. La última nota la llena de color."
           },
           "modes": [
             "sandPlate"
@@ -36,9 +36,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "A click on a mode card, a look or Open in the studio now plays the run as the studio opens. A card opens the look its picture shows. A link someone shares with you still waits for you to start it.",
-            "pl": "Kliknięta karta trybu, styl albo przycisk Otwórz w studiu uruchamia przebieg, gdy tylko studio się otworzy. Karta otwiera styl ze swojego obrazka. Link, który ktoś ci wyśle, nadal czeka, aż go uruchomisz.",
-            "es": "Al pulsar una tarjeta de modo, un estilo o Abrir en el estudio, la partida empieza nada más abrirse el estudio. Cada tarjeta abre el estilo de su imagen. Un enlace que te compartan espera a que lo inicies."
+            "en": "Click a mode card, a look or Open in the studio, and the run starts at once. A card opens the look its picture shows. A link someone shares with you still waits for you to start it.",
+            "pl": "Kliknięta karta trybu, styl albo przycisk Otwórz w studiu od razu uruchamia przebieg. Karta otwiera styl ze swojego obrazka. Link, który ktoś ci wyśle, nadal czeka, aż go uruchomisz.",
+            "es": "Pulsa una tarjeta de modo, un estilo o Abrir en el estudio, y la partida empieza al momento. Cada tarjeta abre el estilo de su imagen. Un enlace que te compartan espera a que lo inicies."
           }
         },
         {
@@ -52,9 +52,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "Every mode has a page of its own that says how it plays, shows its looks and opens it in the studio. The modes index lists every page, family by family.",
-            "pl": "Każdy tryb ma własną stronę, która mówi, jak działa, pokazuje jego style i otwiera go w studiu. Spis trybów zbiera wszystkie strony, rodzina po rodzinie.",
-            "es": "Cada modo tiene su propia página, que cuenta cómo se juega, muestra sus estilos y lo abre en el estudio. El índice de modos las reúne todas, familia por familia."
+            "en": "Every mode has a page of its own. It says how the mode plays, shows its looks and opens it in the studio. The modes index lists every page, family by family.",
+            "pl": "Każdy tryb ma własną stronę. Mówi, jak tryb działa, pokazuje jego style i otwiera go w studiu. Spis trybów zbiera wszystkie strony, rodzina po rodzinie.",
+            "es": "Cada modo tiene su propia página. Cuenta cómo se juega, muestra sus estilos y lo abre en el estudio. El índice de modos las reúne todas, familia por familia."
           }
         },
         {
@@ -68,9 +68,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "Mode Lab has two new games. In Thin Ice every bounce cracks the ice, and in Hot Potato whoever holds the bomb when its fuse runs out is out.",
-            "pl": "Laboratorium trybów ma dwie nowe gry. W Cienkim lodzie każde odbicie kruszy lód, a w Gorącym ziemniaku odpada ten, kto trzyma bombę, gdy dopali się lont.",
-            "es": "El Lab de modos tiene dos juegos nuevos. En Hielo fino cada rebote agrieta el hielo, y en Patata caliente queda fuera quien tenga la bomba cuando se acaba la mecha."
+            "en": "Mode Lab has two new games. In Thin Ice every bounce cracks the ice. In Hot Potato, whoever holds the bomb when its fuse runs out is out.",
+            "pl": "Laboratorium trybów ma dwie nowe gry. W Cienkim lodzie każde odbicie kruszy lód. W Gorącym ziemniaku odpada ten, kto trzyma bombę, gdy dopali się lont.",
+            "es": "El Lab de modos tiene dos juegos nuevos. En Hielo fino cada rebote agrieta el hielo. En Patata caliente queda fuera quien tenga la bomba cuando se acaba la mecha."
           }
         },
         {
@@ -82,19 +82,27 @@
           }
         },
         {
-          "kind": "improved",
+          "kind": "new",
           "text": {
-            "en": "Pick a mode on the site and most now open on a look whose finish lands inside a 30 s clip. Bullseye, Sound Vortex and Paddle Keep-Up reach their end in time, and Reset brings that look back.",
-            "pl": "Tryb wybrany na stronie zwykle otwiera się teraz w stylu, którego finał mieści się w 30-sekundowym klipie. W dziesiątkę, Dźwiękowy wir i Piłka na platformie kończą się na czas, a reset przywraca ten styl.",
-            "es": "Si eliges un modo en la web, casi todos abren ahora con un estilo cuyo final cabe en un clip de 30 s. Diana, Vórtice sonoro y Pelota en la plataforma llegan a su final a tiempo, y Restablecer vuelve a ese estilo."
+            "en": "Accumulation can keep its first ball away from the gap until it freezes. Shatter can cut its inner rings into even bricks, so a broken one lets the ball through.",
+            "pl": "Akumulacja może trzymać pierwszą piłkę z dala od szczeliny, aż zamarznie. Rozbicie może pociąć wewnętrzne pierścienie na równe cegły, więc rozbita cegła przepuszcza piłkę.",
+            "es": "Acumulación puede mantener su primera pelota lejos del hueco hasta que se congele. Fragmentación puede cortar sus anillos interiores en ladrillos iguales, así que uno roto deja pasar la pelota."
           }
         },
         {
           "kind": "improved",
           "text": {
-            "en": "Every ending sits on a dark plate you can read over the balls. Many endings now ring on with a closing chord to the end of the clip instead of falling silent.",
-            "pl": "Każdy napis końcowy ma ciemne tło i dobrze go widać nad piłkami. Wiele zakończeń brzmi teraz akordem aż do końca klipu, zamiast zapadać w ciszę.",
-            "es": "Cada final aparece en un rótulo oscuro que se lee bien sobre las bolas. Muchos finales suenan ahora con un acorde hasta el final del clip en vez de quedarse en silencio."
+            "en": "Opened from the site, most modes now start on a look that ends inside a 30 s clip. Bullseye, Sound Vortex and Paddle Keep-Up reach their end in time, and Reset brings that look back.",
+            "pl": "Tryb wybrany na stronie zwykle otwiera się teraz w stylu, którego finał mieści się w 30-sekundowym klipie. W dziesiątkę, Dźwiękowy wir i Piłka na platformie kończą się na czas, a reset przywraca ten styl.",
+            "es": "Desde la web, la mayoría de los modos abre con un estilo que acaba antes de 30 s. Diana, Vórtice sonoro y Pelota en la plataforma llegan a su final a tiempo. Restablecer vuelve a ese estilo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Every ending sits on a dark plate you can read over the balls. Many endings no longer fall silent. A closing chord rings on to the end of the clip.",
+            "pl": "Każdy napis końcowy ma ciemne tło i dobrze go widać nad piłkami. Wiele zakończeń nie zapada już w ciszę. Akord brzmi aż do końca klipu.",
+            "es": "Cada final aparece en un rótulo oscuro que se lee bien sobre las bolas. Muchos finales ya no se quedan en silencio. Un acorde suena hasta el final del clip."
           }
         },
         {
@@ -102,7 +110,7 @@
           "text": {
             "en": "Shatter cracks a brick with every bounce, and the whole wall falls apart once the ball is out. Merge Ring ends on its final form or an overflow, and Territory's board swings both ways.",
             "pl": "Rozbicie kruszy cegłę przy każdym odbiciu, a gdy piłka się wydostanie, cały mur się rozpada. Pierścień fuzji kończy się ostateczną formą albo przepełnieniem, a na planszy Terytorium przewaga przechodzi z rąk do rąk.",
-            "es": "Fragmentación agrieta un ladrillo con cada rebote, y todo el muro se viene abajo cuando sale la bola. Anillo de fusión acaba en su forma final o en un desborde, y el tablero de Territorio cambia de manos una y otra vez."
+            "es": "Fragmentación agrieta un ladrillo con cada rebote, y todo el muro se viene abajo cuando sale la bola. Anillo de fusión acaba en su forma final o en un desborde. El tablero de Territorio cambia de manos una y otra vez."
           }
         },
         {
@@ -118,15 +126,15 @@
           "text": {
             "en": "Circle Illusion builds its trick ball by ball before it shows the circle. Collision Playground pours its jar out in plain sight, and Portal shows the charges each portal has left.",
             "pl": "Iluzja okręgu buduje swój trik kulka po kulce, zanim pokaże okrąg. Poligon zderzeń wysypuje słój na oczach widza, a Portal pokazuje, ile ładunków zostało każdemu portalowi.",
-            "es": "Ilusión del círculo monta su truco bola a bola antes de mostrar el círculo. Parque de colisiones vacía su tarro a la vista, y Portal muestra las cargas que le quedan a cada portal."
+            "es": "Ilusión del círculo monta su truco bola a bola antes de mostrar el círculo. Parque de colisiones vacía su tarro a la vista. Portal muestra las cargas que le quedan a cada portal."
           }
         },
         {
           "kind": "improved",
           "text": {
-            "en": "Multiply can race one ball to a swarm, Grow fills its ring to the brim and Paint covers its whole canvas, each inside a 30 s clip.",
-            "pl": "Mnożenie potrafi w wyścigu zmienić jedną kulkę w rój, Rośnij wypełnia pierścień po brzegi, a Malowanie pokrywa całe płótno, każde w 30-sekundowym klipie.",
-            "es": "Multiplicar puede convertir una bola en un enjambre a toda carrera, Crecer llena su anillo hasta el borde y Pintar cubre todo el lienzo, cada uno en un clip de 30 s."
+            "en": "Multiply can race one ball to a swarm. Grow fills its ring to the brim, and Paint covers its whole canvas. Each one finishes inside a 30 s clip.",
+            "pl": "Mnożenie potrafi w wyścigu zmienić jedną kulkę w rój. Rośnij wypełnia pierścień po brzegi, a Malowanie pokrywa całe płótno. Każdy z nich kończy się w 30-sekundowym klipie.",
+            "es": "Multiplicar puede convertir una bola en un enjambre a toda carrera. Crecer llena su anillo hasta el borde, y Pintar cubre todo el lienzo. Cada uno acaba dentro de un clip de 30 s."
           }
         },
         {
@@ -134,7 +142,7 @@
           "text": {
             "en": "Glass Smash looks and sounds like glass, and Bouncing Shapes ends on a corner with confetti. Beat Runner runs a neon course to its own drum beat.",
             "pl": "Rozbijanie szkła wygląda i brzmi jak prawdziwe szkło, a Odbijające się kształty kończą w rogu, z konfetti. Bieg w rytmie pędzi po neonowej trasie w takt własnej perkusji.",
-            "es": "Rompecristales se ve y suena como cristal de verdad, y Formas que rebotan acaba en una esquina con confeti. Carrera al ritmo recorre un circuito de neón al compás de su propia batería."
+            "es": "Rompecristales se ve y suena como cristal de verdad. Formas que rebotan acaba en una esquina con confeti. Carrera al ritmo recorre un circuito de neón al compás de su propia batería."
           }
         },
         {
@@ -142,7 +150,7 @@
           "text": {
             "en": "Conveyor Belt counts its balls out in big numbers, and Capture the Flag flies a big flag home. Ball Drop colours each ball by its note and ends on a chord.",
             "pl": "Taśmociąg liczy wydostające się piłki dużymi cyframi, a w Zdobądź flagę duża flaga leci do bazy. Tryb Spadające piłki barwi każdą piłkę kolorem jej nuty i kończy się akordem.",
-            "es": "Cinta transportadora cuenta en grande las pelotas que salen, y en Captura la bandera una gran bandera vuela a casa. Caída de pelotas colorea cada pelota según su nota y acaba con un acorde."
+            "es": "Cinta transportadora cuenta en grande las pelotas que salen. En Captura la bandera, una gran bandera vuela a casa. Caída de pelotas colorea cada pelota según su nota y acaba con un acorde."
           }
         },
         {
@@ -164,17 +172,17 @@
         {
           "kind": "improved",
           "text": {
-            "en": "Every mode has a finished look in the gallery, and every look ends inside its clip. The gallery filters by mode, and the home page offers six looks to start from.",
-            "pl": "Każdy tryb ma w galerii gotowy styl, a każdy styl kończy się w swoim klipie. Galerię można filtrować po trybie, a strona główna podsuwa sześć stylów na start.",
-            "es": "Cada modo tiene un estilo terminado en la galería, y cada estilo acaba dentro de su clip. La galería filtra por modo, y la página de inicio ofrece seis estilos para empezar."
+            "en": "Every mode has a finished look in the gallery. Neon Escape, Paint the Circle and Matrix Growth now end inside a 30 s clip. The gallery filters by mode, and the home page offers six looks to start from.",
+            "pl": "Każdy tryb ma w galerii gotowy styl. Neonowa ucieczka, Zamaluj koło i Wzrost w Matriksie kończą się teraz w 30-sekundowym klipie. Galerię można filtrować po trybie, a strona główna podsuwa sześć stylów na start.",
+            "es": "Cada modo tiene un estilo terminado en la galería. Escape de neón, Pinta el círculo y Crecimiento Matrix ya acaban en un clip de 30 s. La galería filtra por modo, y la página de inicio ofrece seis estilos para empezar."
           }
         },
         {
           "kind": "improved",
           "text": {
-            "en": "Every page has a Modes link in the header and the phone menu. Switching language keeps your page and your place, and the studio's Back arrow returns to the page you came from.",
-            "pl": "Każda strona ma link Tryby w nagłówku i w menu na telefonie. Zmiana języka zostawia cię na tej samej stronie i w tym samym miejscu, a strzałka powrotu w studiu wraca na stronę, z której otwarto studio.",
-            "es": "Cada página tiene un enlace Modos en la cabecera y en el menú del móvil. Cambiar de idioma te deja en la misma página y en el mismo punto, y la flecha de volver del estudio regresa a la página de la que venías."
+            "en": "Every page has a Modes link in the header and the phone menu. Switching language keeps your page and your place. The studio's Back arrow returns to the page you came from.",
+            "pl": "Każda strona ma link Tryby w nagłówku i w menu na telefonie. Zmiana języka zostawia cię na tej samej stronie i w tym samym miejscu. Strzałka powrotu w studiu wraca na stronę, z której otwarto studio.",
+            "es": "Cada página tiene un enlace Modos en la cabecera y en el menú del móvil. Cambiar de idioma te deja en la misma página y en el mismo punto. La flecha de volver del estudio regresa a la página de la que venías."
           }
         },
         {
@@ -188,9 +196,9 @@
         {
           "kind": "improved",
           "text": {
-            "en": "On a phone or an upright tablet, the stage stays in view and keeps playing while you change a setting. On a laptop the settings sit beside the stage.",
-            "pl": "Na telefonie i na tablecie trzymanym pionowo scena zostaje na widoku i gra dalej, gdy zmieniasz ustawienie. Na laptopie ustawienia stoją obok sceny.",
-            "es": "En un móvil o una tableta en vertical, el escenario sigue a la vista y en marcha mientras cambias un ajuste. En un portátil los ajustes quedan junto al escenario."
+            "en": "On a phone or an upright tablet, the stage stays in view while you change a setting. The run keeps playing. On a laptop the settings sit beside the stage.",
+            "pl": "Na telefonie i na tablecie trzymanym pionowo scena zostaje na widoku, gdy zmieniasz ustawienie. Przebieg toczy się dalej. Na laptopie ustawienia stoją obok sceny.",
+            "es": "En un móvil o una tableta en vertical, el escenario sigue a la vista mientras cambias un ajuste. La partida no se detiene. En un portátil los ajustes quedan junto al escenario."
           }
         },
         {
@@ -206,7 +214,7 @@
           "text": {
             "en": "Your link and the address bar keep the run you found, and a phone opens its share sheet. When a run ends, you can export it, copy its link or start a new one.",
             "pl": "Twój link i pasek adresu zachowują znaleziony przebieg, a telefon otwiera swoje menu udostępniania. Gdy przebieg się skończy, możesz go wyeksportować, skopiować do niego link albo zacząć nowy.",
-            "es": "Tu enlace y la barra de direcciones guardan la partida que encontraste, y un móvil abre su menú de compartir. Al acabar una partida puedes exportarla, copiar su enlace o empezar otra."
+            "es": "Tu enlace y la barra de direcciones guardan la partida que encontraste. Un móvil abre su menú de compartir. Al acabar una partida puedes exportarla, copiar su enlace o empezar otra."
           }
         },
         {
@@ -220,33 +228,33 @@
         {
           "kind": "improved",
           "text": {
-            "en": "A link shared before this version keeps its settings, even where the studio now opens a mode on a new look. Shatter and Territory play differently now, so their old links play a new run.",
+            "en": "Links shared before this version keep their settings, even where a mode now opens on a new look. Shatter and Territory play differently now, so their old links play a new run.",
             "pl": "Link udostępniony przed tą wersją zachowuje swoje ustawienia, także tam, gdzie studio otwiera teraz tryb w nowym stylu. Rozbicie i Terytorium grają teraz inaczej, więc ich stare linki dają nowy przebieg.",
-            "es": "Un enlace compartido antes de esta versión conserva sus ajustes, aunque el estudio abra ahora ese modo con un estilo nuevo. Fragmentación y Territorio cambiaron, así que sus enlaces antiguos dan otra partida."
+            "es": "Los enlaces compartidos antes de esta versión conservan sus ajustes, aunque el modo abra con otro estilo. Fragmentación y Territorio cambiaron, así que sus enlaces antiguos dan otra partida."
           }
         },
         {
           "kind": "fixed",
           "text": {
-            "en": "Rings no longer blink out for a frame in ring clips, and every dropdown shows its arrow again.",
-            "pl": "Pierścienie nie znikają już na jedną klatkę w klipach z pierścieniami, a każda lista rozwijana znów ma swoją strzałkę.",
-            "es": "Los anillos ya no desaparecen un fotograma en los clips de anillos, y cada lista desplegable vuelve a mostrar su flecha."
+            "en": "Rings no longer blink out for a frame in ring clips. Every dropdown shows its arrow again.",
+            "pl": "Pierścienie nie znikają już na jedną klatkę w klipach z pierścieniami. Każda lista rozwijana znów ma swoją strzałkę.",
+            "es": "Los anillos ya no desaparecen un fotograma en los clips de anillos. Cada desplegable vuelve a tener su flecha."
           }
         },
         {
           "kind": "fixed",
           "text": {
-            "en": "Fight League's Make a clip no longer ends on a double knockout with a question mark for the winner. It now looks for a fight that someone wins.",
+            "en": "Fight League's Make a clip no longer crowns a question mark after a double knockout. It now looks for a fight that someone wins.",
             "pl": "Przycisk Zrób klip w Lidze walk nie kończy się już podwójnym nokautem ze znakiem zapytania zamiast zwycięzcy. Teraz szuka walki, w której ktoś wygrywa.",
-            "es": "El botón Crear un clip de la Liga de combate ya no acaba en un doble KO con un signo de interrogación como ganador. Ahora busca una pelea que alguien gane."
+            "es": "En la Liga de combate, Crear un clip ya no corona un interrogante tras un doble KO. Ahora busca una pelea que alguien gane."
           }
         },
         {
           "kind": "fixed",
           "text": {
-            "en": "The pricing table scrolls with the keyboard, and a screen reader names each Fight League fighter button by what it shows.",
-            "pl": "Tabelę cen można przewijać klawiaturą, a czytnik ekranu nazywa każdy przycisk wojownika w Lidze walk tym, co na nim widać.",
-            "es": "La tabla de precios se desplaza con el teclado, y un lector de pantalla nombra cada botón de luchador de la Liga de combate por lo que muestra."
+            "en": "The pricing table scrolls with the keyboard. A screen reader names each Fight League fighter button by what it shows.",
+            "pl": "Tabelę cen można przewijać klawiaturą. Czytnik ekranu nazywa każdy przycisk wojownika w Lidze walk tym, co na nim widać.",
+            "es": "La tabla de precios se desplaza con el teclado. Un lector de pantalla nombra cada botón de luchador de la Liga de combate por lo que muestra."
           }
         }
       ]
