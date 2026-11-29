@@ -994,6 +994,41 @@ describe("the String Battle block", () => {
     expect(found.html).toContain(`aria-label="${found.t("scCut")}"`);
   });
 
+  // --- steady-verdict --- (Z-g2 review) the Steady Verdict switch shows where the flag plays (stringBattle.ts steadyThreadsPlay(),
+  // the circle's averaged rim), with the tip of the style it plays in, and once in the settings search
+  it("shows the Steady Verdict switch where it changes the verdict, with its style's tip, and once in the search", () => {
+    const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+    const look = (patch: Partial<SimulatorSettings>, query = "", locale = "en") => {
+      const { html, t } = render(patch, query, locale);
+      return { switches: html.split(`>${esc(t("scSteady"))}</span>`).length - 1, web: html.includes(esc(t("sbSteadyTip"))), circle: html.includes(esc(t("scSteadyTip"))) };
+    };
+    const WEB = { switches: 1, web: true, circle: false };
+    const CIRCLE = { switches: 1, web: false, circle: true };
+    const NONE = { switches: 0, web: false, circle: false };
+    for (const locale of ["en", "pl", "es"]) {
+      // the web and neon styles: with a Clip Limit under the strings rule (the live threads averaged)
+      expect([locale, look({ sbStyle: "web", sbDuration: 25 }, "", locale)]).toEqual([locale, WEB]);
+      expect([locale, look({ sbStyle: "neon", sbDuration: 25 }, "", locale)]).toEqual([locale, WEB]);
+      // the circle style: its own switch and tip, under either life rule (its rim is averaged under both)
+      expect([locale, look({ sbStyle: "circle", sbDuration: 25 }, "", locale)]).toEqual([locale, CIRCLE]);
+      expect([locale, look({ sbStyle: "circle", sbDuration: 25, sbLife: "lives" }, "", locale)]).toEqual([locale, CIRCLE]);
+    }
+    // nothing to steady: the lives rule's lives and kills in the web and neon styles, and any battle without a Clip Limit
+    expect(look({ sbStyle: "web", sbDuration: 25, sbLife: "lives" })).toEqual(NONE);
+    expect(look({ sbStyle: "neon", sbDuration: 25, sbLife: "lives" })).toEqual(NONE);
+    expect(look({ sbStyle: "web", sbDuration: 0 })).toEqual(NONE);
+    expect(look({ sbStyle: "neon", sbDuration: 0 })).toEqual(NONE);
+    expect(look({ sbStyle: "circle", sbDuration: 0 })).toEqual(NONE);
+    // the settings search: one switch (the circle section's), with the tip of the style in play – and none where it plays no part
+    expect(look({ sbStyle: "web" }, "steady")).toEqual(WEB);
+    expect(look({ sbStyle: "web", sbDuration: 25 }, "steady")).toEqual(WEB);
+    expect(look({ sbStyle: "neon", sbDuration: 25 }, "steady")).toEqual(WEB);
+    expect(look({ sbStyle: "circle" }, "steady")).toEqual(CIRCLE);
+    expect(look({ sbStyle: "circle", sbLife: "lives" }, "steady")).toEqual(CIRCLE);
+    expect(look({ sbStyle: "web", sbDuration: 25, sbLife: "lives" }, "steady")).toEqual(NONE);
+    expect(look({ sbStyle: "neon", sbDuration: 25, sbLife: "lives" }, "steady")).toEqual(NONE);
+  });
+
   it("speaks Polish and Spanish too: the same keys, nothing left in English", () => {
     const keys = ["sbLife", "sbLifeTip", "sbLifeStrings", "sbLifeLives", "sbLifeHintStrings", "sbLifeHintLives", "sbHintCutStrings", "sbHintTouchStrings", "sbHintCollideStrings", "sbDuel", "sbDuelTip"];
     const enC = en.Controls as Record<string, string>;

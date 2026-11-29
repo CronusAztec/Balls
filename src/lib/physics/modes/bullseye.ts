@@ -516,9 +516,10 @@ export const FINAL_HOLD_MS = 2500;
  * held chord at 0.3 as its loudest part and the export's loudness normalisation pulled the run before it down 1.9 LU (B5a's notes).
  * (B-g5 review) At 0.15 the chord, with the roll's last swell, still made the clip's last 3.5 s its loudest by 4.5 LU (they were
  * 1.9 LU over with the last shot's fanfare alone), so it rings lower: a tail under the card, not its climax. Those clips shot every
- * 2.2 s (the link base, seed 7: still +2.8 LU, +1.8 without the chord and the roll). (round two, Z1e) Measured again on the clips
- * a visit now plays, a shot every 1.4 s (A9): the start look's seed 7 at 390 and 1280 px ends +1.5 LU over its body (+0.6 without
- * the chord and the roll) and the card's seed 1 +0.2 (−0.8 without), so the level stays.
+ * 2.2 s (the pace before A9, bys=10&byp=-1, seed 7: still +2.8 LU, +1.8 without the chord and the roll; the link base's 12 shots
+ * measured +1.6 in B-g5). (round two, Z1e) Measured again on the clips a visit now plays, a shot every 1.4 s (A9): the start look's
+ * seed 7 at 390 and 1280 px ends +1.5 LU over its body (+0.6 without the chord and the roll) and the card's seed 1 +0.2 (−0.8
+ * without), so the level stays.
  */
 export const BULLSEYE_STING_LEVEL = 0.09;
 /**

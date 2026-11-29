@@ -103,8 +103,9 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
       {(s.sbLife === "lives" || !!search) && <Slider t={t} search={search} matches={matches} labelKey="scCut" tipKey="scCutTip" value={s.sbCut} range={RANGES.sbCut} onChange={(v) => update({ sbCut: v })} display={String(s.sbCut)} /> /* --- string-battle-alive --- (strings per life: the lives rule's) */}
       {/* --- steady-verdict --- (round two A10b) the clip limit's verdict from the rim of the last seconds, not one frame's (off at the link base);
           (A-g7 review) shown with a Clip Limit only, as the strings per life are with the lives rule: without one the last flag standing wins;
-          (round two Z1c) the settings search shows this one switch in every style, with the tip of the style it plays in */}
-      {(s.sbDuration > 0 || !!search) && (
+          (round two Z1c) the settings search shows this one switch in every style, with the tip of the style it plays in;
+          (Z-g2 review) but not in the web and neon styles under the lives rule, where it changes nothing (steadyThreadsPlay()) */}
+      {(s.sbDuration > 0 || !!search) && (s.sbStyle === "circle" || s.sbLife !== "lives") && (
         <Searchable search={search} matches={matches} labelKey="scSteady">
           <Toggle t={t} labelKey="scSteady" tipKey={s.sbStyle === "circle" ? "scSteadyTip" : "sbSteadyTip"} value={s.sbSteady} onChange={(v) => update({ sbSteady: v })} />
         </Searchable>

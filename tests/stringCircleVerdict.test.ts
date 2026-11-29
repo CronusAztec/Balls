@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { resolveStringBattleSettings, steadyThreadsPlay, stringBattleSettingsOf, timeoutLeaders, type StringBattleSettings } from "@/lib/physics/modes/stringBattle";
+import { resolveStringBattleSettings, steadyThreadCandidates, steadyThreadsPlay, stringBattleSettingsOf, timeoutLeaders, type StringBattleSettings } from "@/lib/physics/modes/stringBattle";
 import { DEFAULT_STRING_CIRCLE_SETTINGS, SC_RIM_BINS, SC_STEADY_MS, createCircleState, rimShares, steadyLeaders, updateSteadyShare } from "@/lib/physics/modes/stringCircle";
 import { clipStartSettings } from "@/lib/clipPacing";
 import { cardQuery } from "@/lib/thumbnails/heroMoments";
@@ -355,7 +355,7 @@ describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-lim
         const ends: number[] = [];
         while (!v.finished) {
           step(engine);
-          if (!v.finished && engine.getElapsedMs() >= 24_500) leads.push((v.steadyThreads ? steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), v.steadyThreads) : timeoutLeaders(v.fighters, v.forcedWinner, v.settings.life)).join("+"));
+          if (!v.finished && engine.getElapsedMs() >= 24_500) leads.push((v.steadyThreads ? steadyLeaders(steadyThreadCandidates(v.fighters, v.forcedWinner), v.steadyThreads) : timeoutLeaders(v.fighters, v.forcedWinner, v.settings.life)).join("+"));
           ends.push(v.liveStrings);
         }
         return { v, leads, ends, at: v.finishedMs };
@@ -368,7 +368,8 @@ describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-lim
         continue;
       }
       const avg = on.v.steadyThreads!;
-      // the crown goes to the survivor whose averaged threads lead (the strings rule: every survivor's lives are its 1)
+      // the crown goes to the survivor whose averaged threads lead (the strings rule: every survivor's lives are its 1; on these
+      // battles that one is always within one live thread of the most, steadyThreadCandidates(): the Z-g2 review's case is below)
       const alive = on.v.fighters.filter((f) => f.alive).map((f) => f.slot);
       expect([seed, on.v.winner]).toEqual([seed, alive.reduce((best, slot) => (avg[slot] > avg[best] ? slot : best), alive[0])]);
       expect([seed, on.v.tie]).toEqual([seed, false]);
@@ -378,7 +379,8 @@ describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-lim
       if (on.v.winner !== off.v.winner) differs++;
     }
     // measured: the crown changed in the last 0.5 s on 3 of these battles without the flag (seeds 8, 19 and 24, a draw) and on 1
-    // with it (seed 8, two averages crossing); 18 and 2 of the 108 battles judged at the limit on seeds 1–100 in both worlds
+    // with it (seed 8, two averages crossing); 18 and 2 of the 108 battles judged at the limit on seeds 1–100 in both worlds (4 with
+    // the Z-g2 review's pick, steadyThreadCandidates(): seed 66 too, its winner the same)
     expect(flipsOn).toBeLessThan(flipsOff);
     expect(tiesOff).toBeGreaterThan(0);
     expect(differs).toBeGreaterThan(0);
@@ -391,6 +393,34 @@ describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-lim
       while (!v.finished) step(engine);
       expect([chosen, v.winner]).toEqual([chosen, chosen]);
     }
+  });
+
+  // (Z-g2 review) the average picks among the survivors within one live thread of the most at the limit: a 15 s limit's seed 16
+  // read 0,4,0,2 on the HUD and crowned the 2 on its average. Seeds 1–100 in both worlds: such a crown on 4 of 200 runs at 15 s,
+  // 6 at 10 s and 2 under the collide rule, none at 25 s, and no other winner moves (Z-g2-fix notes)
+  it("crowns no ball two live threads or more behind another at the limit", { timeout: 120_000 }, () => {
+    const fighters = (threads: number[]) => threads.map((n) => ({ alive: n > 0, lives: n > 0 ? 1 : 0, strings: new Array<number>(n).fill(0) }));
+    expect(steadyThreadCandidates(fighters([0, 4, 0, 2]), -1)).toEqual([1]);
+    expect(steadyThreadCandidates(fighters([3, 0, 0, 4]), -1)).toEqual([0, 3]);
+    expect(steadyThreadCandidates(fighters([5, 2, 6, 5]), -1)).toEqual([0, 2, 3]);
+    expect(steadyThreadCandidates(fighters([0, 4, 0, 2]), 3)).toEqual([3]); // (the rig's chosen ball, whatever it holds)
+    const s = settingsFromSearchParams(new URLSearchParams(`${START}&sbv=1`.replace("sbd=25", "sbd=15")));
+    expect([s.sbDuration, s.sbSteady]).toEqual([15, true]);
+    let judged = 0;
+    let narrowed = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const engine = createEngineForSettings(physicsConfigOfSettings(s, WORLDS[0]), "stringBattle", modeSettingsOfSettings(s), seed);
+      const v = engine.getStringBattleView();
+      while (!v.finished) step(engine);
+      if (v.finishedMs < 15_000 - 1e-6) continue; // a knockout: the last ball standing
+      judged++;
+      const threads = v.fighters.map((f) => (f.alive ? f.strings.length : 0));
+      expect([seed, threads[v.winner] >= Math.max(...threads) - 1]).toEqual([seed, true]);
+      expect([seed, v.winner, v.tie]).toEqual([seed, steadyLeaders(steadyThreadCandidates(v.fighters, v.forcedWinner), v.steadyThreads!)[0], false]);
+      if (steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), v.steadyThreads!)[0] !== v.winner) narrowed++;
+    }
+    expect(judged).toBeGreaterThan(12);
+    expect(narrowed).toBeGreaterThan(0); // (seed 16: the ball with 4 threads, not the one with 2)
   });
 });
 

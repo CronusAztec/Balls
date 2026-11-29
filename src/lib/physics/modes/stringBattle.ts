@@ -622,10 +622,25 @@ export function finaleDue(alive: number, elapsedMs: number, durationSec: number)
  * (`StringBattleView.steadyThreads`): the `steady` flag on, a clip limit, the strings rule – the live threads are its verdict;
  * the lives rule's lives and kills change only at a hit, and its balls and HUD show them – and any style but the circle, whose
  * rim is averaged instead (`createCircleState()`). Seeds 1–100 in both worlds of the start look (`sbd=25`, the web style): the
- * crown changes in the clip's last 0.5 s on 2 of the 108 battles judged at the limit (18 without), no tie (2), the same runs.
+ * crown changes in the clip's last 0.5 s on 2 of the 108 battles judged at the limit (18 without), no tie (2), the same runs. (Z-g2
+ * review: 4 with `steadyThreadCandidates()`, seed 66 too, whose winner stays; the 200 winners are the same with it and without.)
  */
 export function steadyThreadsPlay(s: Pick<StringBattleSettings, "steady" | "duration" | "style" | "life">): boolean {
   return s.steady === true && s.duration > 0 && s.style !== "circle" && (s.life ?? DEFAULT_SB_LIFE) === "strings";
+}
+
+/**
+ * (Z-g2 review) The survivors a web or neon steady verdict picks from by their averaged live threads (`steadyLeaders()`): every
+ * survivor – the strings rule's lives are 1 each – within one live thread of the most at the limit, so the HUD's THREADS column
+ * never shows the crowned ball two or more behind (a 15 s limit crowned 2 threads over 4 on seed 16); just the rig's chosen ball
+ * when it is one of them. Reads the threads only.
+ */
+export function steadyThreadCandidates(fighters: readonly { alive: boolean; lives: number; strings: readonly unknown[] }[], forcedWinner: number): number[] {
+  const out = timeoutLeaders(fighters, forcedWinner, "lives");
+  if (out.length <= 1) return out;
+  let most = 0;
+  for (const slot of out) if (fighters[slot].strings.length > most) most = fighters[slot].strings.length;
+  return out.filter((slot) => fighters[slot].strings.length >= most - 1);
 }
 // --- end steady-verdict ---
 
@@ -1354,7 +1369,7 @@ export class StringBattleMode implements GameMode {
         for (const f of v.fighters) this.ballOf[f.slot] = f.alive ? (ctx.getBalls().find((b) => b.id === f.id) ?? null) : null;
         const leaders = timeoutLeaders(v.fighters, v.forcedWinner, v.settings.life); // (--- string-battle-alive --- the strings rule: the most live threads)
         const steady = v.circle ? v.circle.steadyShare : v.steadyThreads; // --- steady-verdict --- (round two Z1c: the web and neon styles' live threads too)
-        if (steady) this.finish(ctx, steadyLeaders(timeoutLeaders(v.fighters, v.forcedWinner, "lives"), steady), now, true); // --- steady-verdict --- (the most lives – every survivor under the strings rule –, then the most rim, or live threads, of the last seconds)
+        if (steady) this.finish(ctx, steadyLeaders(v.circle ? timeoutLeaders(v.fighters, v.forcedWinner, "lives") : steadyThreadCandidates(v.fighters, v.forcedWinner), steady), now, true); // --- steady-verdict --- (the most lives – every survivor under the strings rule –, then the most rim, or live threads, of the last seconds; Z-g2 review: of the survivors within one live thread of the most)
         else this.finish(ctx, v.circle ? coverageLeaders(leaders, v.circle.coverage.bins) : leaders, now); // --- string-circle --- (level lives: the most rim)
         if (v.duel) this.duelSound(ctx, "stop"); // --- string-battle-alive --- (the clip ran out mid-duel: the soundtrack fades)
       } else if (!v.finale) {
