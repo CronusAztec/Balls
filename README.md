@@ -2670,7 +2670,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `battle` | squares clashing with HP bars, a KO blast | 1 | 5.8 s | `btn=12` | – |
 | `ctf` | CAPTURE!: a flag carried home, the score ticking over | 2 | 11 s | `ctfn=3&s=600` | – |
 | `runner` | the runner in the air over the spikes, on the beat | 1 | 3.6 s | `rrn=18&rrd=1&face=cute` | x 0.43 · y 0.52 · zoom 1.8 |
-| `paddle` | a catch on the platform, sparks flying, the score of 10 big behind the ball | 1 | 11.85 s | `pdsk=0.85&pdsp=1&pdg=20` | x 0.5 · y 0.7 · zoom 1.6 |
+| `paddle` | a catch on the platform, sparks flying, the score of 10 big behind the ball | 1 | 11.85 s | `pdsk=0.85&pdsp=1&pdg=20` | x 0.5 · y 0.55 · zoom 1.4 |
 | `vortex` | a full funnel: two rings of balls circling down the glowing rings | 1 | 14 s | `face=cute&vxrl=rings` | zoom 1.4 |
 | `journey` | Gerald bursting the first ring of a rings stage, the field still closed around him | 1 | 2 s | `js=rings-l,glass,pegs,home&face=cute` | x 0.5 · y 0.53 · zoom 1.4 |
 | `bullseye` | BULLSEYE on the last shot: the ball stuck in the bull, the starburst | 1 | 16.5 s | `face=cute&bys=10&byi=1.4&byp=-1` | x 0.5 · y 0.56 · zoom 1.2 |

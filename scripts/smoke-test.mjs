@@ -12278,7 +12278,7 @@ await smokeBlock("studio-fit", async () => {
 // to the wall's next mode, an info tip opens by keyboard (Escape closes it) and by a tap that leaves its switch alone, the
 // palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage. --- transport-words ---
 // (round two Z1d) A phone's transport bar, upright and sideways, keeps the skeleton's height when the studio takes over and
-// when a run starts.
+// when a run starts, and (Z-g3 review) a card tap opens the studio where the browser blocks site storage.
 {
   const fitErrors = [];
   const watchFit = (p) => {
@@ -12810,6 +12810,44 @@ await smokeBlock("studio-fit", async () => {
       "phone (390×844) and phone held sideways (844×390): the skeleton's transport bar is as tall as the studio's that takes over from it in en, pl and es, Wave Tank (no Find) too, for a free visitor and one with a licence, and a free visitor's run that starts leaves it as tall",
       rows.length === 10 && !heights.error && rows.every(([, r]) => r.skeleton.length === 1 && r.skeleton[0] === r.studio && (r.playing === null || r.playing === r.studio)),
       `(${JSON.stringify(heights)})`,
+    );
+  }
+  // --- transport-words --- (Z-g3 review) a browser that blocks site data (all cookies blocked, a per-site block, a sandboxed
+  // frame) throws on reading localStorage or sessionStorage at all: a tap on a mode card of the landing page still opens the
+  // studio, through the layout's React-drawn skeleton (whose licence read crashed the page with "Application error"), with no
+  // page error and the studio's transport bar in place.
+  {
+    const seen = { errors: [] };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+    try {
+      await c.addInitScript(() => {
+        const deny = () => {
+          throw new DOMException("Failed to read the 'localStorage' property from 'Window': Access is denied for this document.", "SecurityError");
+        };
+        Object.defineProperty(window, "localStorage", { get: deny, configurable: true });
+        Object.defineProperty(window, "sessionStorage", { get: deny, configurable: true });
+      });
+      const p = await c.newPage();
+      watchFit(p);
+      p.on("pageerror", (e) => seen.errors.push(e.message.slice(0, 160)));
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      const card = p.locator('a[href*="/simulator"][href*="mode=target"]').first();
+      await card.scrollIntoViewIfNeeded();
+      await card.tap();
+      await hydrated(p);
+      await p.waitForTimeout(600);
+      seen.url = new URL(p.url()).pathname;
+      seen.bar = await p.evaluate(() => Math.round(document.querySelector(".studio-transport")?.getBoundingClientRect().height ?? 0));
+      seen.crashed = await p.evaluate(() => /Application error/.test(document.body.innerText));
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    check(
+      "phone (390×844) with site storage blocked: a tap on a mode card of the landing page opens the studio, with no page error and its transport bar in place",
+      !seen.error && /\/simulator\/?$/.test(seen.url ?? "") && seen.bar > 0 && !seen.crashed && seen.errors.length === 0,
+      `(${JSON.stringify(seen)})`,
     );
   }
   check("studio-fit: no page errors", fitErrors.length === 0, fitErrors.length ? `\n   ${fitErrors.slice(0, 5).join("\n   ")}` : "");

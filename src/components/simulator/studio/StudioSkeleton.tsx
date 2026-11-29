@@ -56,10 +56,15 @@ export function skeletonModeOf(search: string, names: Readonly<Record<string, st
   return query.get("c") || query.get("daily") ? null : "classic";
 }
 
-/** --- transport-words --- (round two Z1d) Whether this browser holds a licence (the studio's transport buttons then carry no watermark tag at first: none while it is checked, none for Pro). */
-export function storedLicence(storage: Pick<Storage, "getItem"> | null | undefined): boolean {
+/**
+ * --- transport-words --- (round two Z1d) Whether this browser holds a licence (the studio's transport buttons then carry no
+ * watermark tag at first: none while it is checked, none for Pro). The storage comes as a getter (`() => window.localStorage`)
+ * that runs inside the try (Z-g3 review): where a browser blocks site data, reading the localStorage property itself throws,
+ * and read as an argument, outside the try, it crashed a card click into the studio.
+ */
+export function storedLicence(storage: () => Pick<Storage, "getItem"> | null | undefined): boolean {
   try {
-    return !!storage?.getItem(LICENSE_STORAGE_KEY);
+    return !!storage()?.getItem(LICENSE_STORAGE_KEY);
   } catch {
     return false;
   }

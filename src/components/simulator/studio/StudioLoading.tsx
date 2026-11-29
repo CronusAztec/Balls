@@ -29,7 +29,7 @@ export function SkeletonModeFill({ names, base }: { names: Readonly<Record<strin
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const root = ref.current?.closest("[data-studio-skeleton]");
-    if (root && storedLicence(window.localStorage)) root.setAttribute("data-licensed", "");
+    if (root && storedLicence(() => window.localStorage)) root.setAttribute("data-licensed", "");
     const img = root?.querySelector<HTMLImageElement>("img[data-skeleton-poster]");
     const name = root?.querySelector("[data-skeleton-name]");
     const id = skeletonModeOf(window.location.search, names);

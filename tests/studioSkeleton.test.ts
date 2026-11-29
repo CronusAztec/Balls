@@ -263,12 +263,41 @@ describe("the studio skeleton's script", () => {
     expect(at).toBeLessThan(skeleton.indexOf('<div className="studio-transport">'));
     expect(skeleton.slice(root, at + 80)).not.toMatch(/\{\s*fill\s*(\?|&&|\?\?)/);
     // the React-drawn skeleton asks the same question (StudioLoading.tsx)
-    expect(storedLicence({ getItem: (k) => (k === LICENSE_STORAGE_KEY ? "a.b.c" : null) })).toBe(true);
-    expect(storedLicence({ getItem: () => null })).toBe(false);
-    expect(storedLicence({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
-    expect(storedLicence(null)).toBe(false);
+    expect(storedLicence(() => ({ getItem: (k) => (k === LICENSE_STORAGE_KEY ? "a.b.c" : null) }))).toBe(true);
+    expect(storedLicence(() => ({ getItem: () => null }))).toBe(false);
+    expect(storedLicence(() => ({ getItem: () => { throw new Error("blocked"); } }))).toBe(false);
+    expect(storedLicence(() => null)).toBe(false);
     const fill = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "studio", "StudioLoading.tsx"), "utf8");
-    expect(fill).toContain('if (root && storedLicence(window.localStorage)) root.setAttribute("data-licensed", "");');
+    expect(fill).toContain('if (root && storedLicence(() => window.localStorage)) root.setAttribute("data-licensed", "");');
+  });
+
+  // --- transport-words --- (Z-g3 review) where a browser blocks site data (all cookies blocked, a per-site block, a sandboxed
+  // frame), reading the localStorage property itself throws a SecurityError: read outside a try, it crashed a card click
+  // into the studio ("Application error"), so both licence reads take the property inside their try
+  it("reads the licence where the browser blocks site storage without throwing, in the inline script and in the React-drawn skeleton", () => {
+    let reads = 0;
+    const win = {} as { localStorage: Storage };
+    Object.defineProperty(win, "localStorage", {
+      get: (): never => {
+        reads++;
+        throw new DOMException("Failed to read the 'localStorage' property from 'Window': Access is denied for this document.", "SecurityError");
+      },
+    });
+    expect(() => storedLicence(() => win.localStorage)).not.toThrow();
+    expect(storedLicence(() => win.localStorage)).toBe(false);
+    expect(reads).toBe(2);
+    // the inline script, in a page whose localStorage getter throws (defined inside the page, where the script reads it)
+    const attrs = new Map<string, string>();
+    const page = vm.createContext({ document: { currentScript: { parentNode: { setAttribute: (k: string, v: string) => void attrs.set(k, v) } } }, reads: 0 });
+    vm.runInContext('Object.defineProperty(globalThis, "localStorage", { get() { reads++; throw new Error("SecurityError"); } });', page);
+    expect(() => vm.runInContext(skeletonLicenceScript(), page)).not.toThrow();
+    expect(page.reads).toBeGreaterThan(0); // (the script did read the property, and caught its throw)
+    expect(attrs.has("data-licensed")).toBe(false);
+    // the fill touches the storage only through storedLicence's getter
+    const fill = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "studio", "StudioLoading.tsx"), "utf8");
+    const code = fill.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    expect(code.split(/\b(?:localStorage|sessionStorage)\b/).length - 1).toBe(1);
+    expect(code).toContain("storedLicence(() => window.localStorage)");
   });
 
   it("names every mode, has a poster for each, and its strings exist in every language", () => {

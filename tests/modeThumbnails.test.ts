@@ -200,20 +200,47 @@ describe("the card pictures show the card's run (card-pictures)", () => {
     expect([...used].sort()).toEqual([...HERO_DRESSING_KEYS].sort());
   });
 
-  it("a dressed picture plays its card's run: both stepped side by side, the balls and the sounds agree", () => {
-    /** The balls every 15 steps and the sound events' types over `steps` steps of a link's run (the finder's engine). */
-    const trace = (query: string, seed: number, steps: number) => {
-      const r = finderRequestOfSettings(settingsFromSearchParams(new URLSearchParams(query)));
-      const engine = createEngineForSettings(r.physicsConfig, r.mode, r.modeSettings, seed);
-      const out: string[] = [];
-      for (let i = 1; i <= steps; i++) {
-        engine.update(1000 / 60, 0);
-        const sounds = engine.consumeSoundEvents().map((s) => s.type);
-        if (sounds.length) out.push(`${i}:${sounds.join(",")}`);
-        if (i % 15 === 0) out.push(engine.getBalls().map((b) => `${b.x.toFixed(3)},${b.y.toFixed(3)}`).join(" "));
-      }
+  /** The balls every 15 steps and the sound events' types over `steps` steps of a link's run (the finder's engine). */
+  const trace = (query: string, seed: number, steps: number) => {
+    const r = finderRequestOfSettings(settingsFromSearchParams(new URLSearchParams(query)));
+    const engine = createEngineForSettings(r.physicsConfig, r.mode, r.modeSettings, seed);
+    const out: string[] = [];
+    for (let i = 1; i <= steps; i++) {
+      engine.update(1000 / 60, 0);
+      const sounds = engine.consumeSoundEvents().map((s) => s.type);
+      if (sounds.length) out.push(`${i}:${sounds.join(",")}`);
+      if (i % 15 === 0) out.push(engine.getBalls().map((b) => `${b.x.toFixed(3)},${b.y.toFixed(3)}`).join(" "));
+    }
+    return out;
+  };
+  /** --- card-pictures --- (Z-g3 review) The modes whose HUD switch hands their mode a field of its own settings (below). */
+  const HUD_REACHING: readonly ModeId[] = ["landClaim", "maze", "orbGrid", "powerLayers", "stringBattle"];
+
+  // (Z-g3 review) What it proves, said plainly. The request the finder, the bot and the toolbox build from a picture's link is
+  // its card's, but for the HUD fields five modes' switches hand their mode (String Battle's, Power Layers' two, the Maze's,
+  // Orb Grid's and Land Claim's): for the loop HUD's pictures the two runs are one by construction, and a dressing key that set
+  // any other mode setting or a physics field fails here. Where a HUD field does reach the mode, both runs are stepped to the
+  // pictured second (the tests after this one), not one second, so a HUD switch the mode read in its play would show. A HUD
+  // switch's effect on the page itself is the browser's to see (the toolbox's previews of the card links against the pictures).
+  it("a dressed picture plays its card's run: the same engine request but for the HUD fields a switch hands its mode, whose runs step alike to the pictured second", () => {
+    const request = (query: string) => finderRequestOfSettings(settingsFromSearchParams(new URLSearchParams(query)));
+    /** A request as flat "path" -> JSON pairs, so two can be compared field by field. */
+    const flat = (o: unknown, at = "", out: Record<string, string> = {}): Record<string, string> => {
+      if (o && typeof o === "object" && !Array.isArray(o)) for (const [k, v] of Object.entries(o)) flat(v, at ? `${at}.${k}` : k, out);
+      else out[at] = JSON.stringify(o);
       return out;
     };
+    /** The mode-settings fields a HUD switch of HERO_DRESSING_KEYS hands its mode (the mode draws them; it plays the same). */
+    const HUD_FIELDS = ["modeSettings.stringBattle.hud", "modeSettings.powerLayers.badge", "modeSettings.powerLayers.pills", "modeSettings.maze.hud", "modeSettings.orbGrid.hud", "modeSettings.landClaim.hud"];
+    const reaching: ModeId[] = [];
+    for (const id of MODE_IDS.filter((m) => heroDressing(m).length > 0)) {
+      const picture = flat(request(heroQuery(id)));
+      const card = flat(request(seededCard(id)));
+      const differ = [...new Set([...Object.keys(picture), ...Object.keys(card)])].filter((k) => picture[k] !== card[k]);
+      expect(differ.filter((k) => !HUD_FIELDS.includes(k)), `${id}: the picture's engine request beside the card's`).toEqual([]);
+      if (differ.length > 0) reaching.push(id);
+    }
+    expect(reaching.sort()).toEqual([...HUD_REACHING]);
     const dressed = MODE_IDS.filter((id) => JSON.stringify(read(heroQuery(id))) !== JSON.stringify(read(seededCard(id))));
     expect(dressed.length).toBeGreaterThan(5);
     for (const id of dressed) {
@@ -223,6 +250,17 @@ describe("the card pictures show the card's run (card-pictures)", () => {
       expect(picture, `${id}: the picture's run beside the card's`).toEqual(trace(seededCard(id), seed, 60));
     }
   });
+
+  // (Z-g3 review) where a HUD field reaches the mode: the whole run up to the pictured second, one mode per test
+  for (const id of HUD_REACHING) {
+    it(`${id}'s dressed picture plays its card's run to the pictured second: the balls and the sounds agree`, () => {
+      const { seed, atSec } = HERO_MOMENTS[id];
+      const steps = Math.ceil(60 * atSec);
+      const picture = trace(heroQuery(id), seed, steps);
+      expect(picture.length, id).toBeGreaterThan(steps / 15);
+      expect(picture, `${id}: the picture's run beside the card's, to ${atSec} s`).toEqual(trace(seededCard(id), seed, steps));
+    });
+  }
 });
 // --- end card-pictures ---
 
