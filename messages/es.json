@@ -4966,8 +4966,8 @@
         "3": "Desde el octavo segundo la zona segura se cierra y empuja a los cuadrados unos contra otros."
       },
       "stringBattle": {
-        "1": "Una bola sigue en la pelea mientras le quede un hilo, o empieza con un número fijo de vidas.",
-        "2": "Decide si cortar un hilo, tocarlo o chocar le cuesta a una bola un hilo o una vida.",
+        "1": "Una bola sigue luchando mientras le quede un hilo, o durante un número fijo de vidas.",
+        "2": "Decide si una bola paga por un hilo cortado, un hilo tocado o un choque.",
         "3": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres."
       },
       "ctf": {
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "Cuántas esferas hay a lo ancho del campo, así que columnas y filas juntas deciden cuántas botan en el clip.",
         "2": "Coloca las esferas en una cuadrícula, en un disco de anillos o en una red hexagonal.",
-        "3": "El dibujo que forman los botes, como una ola de péndulos, 3 contra 2 o una ola del centro hacia fuera."
+        "3": "El dibujo que forman los botes, como una ola de péndulos o 3 contra 2."
       },
       "hoops": {
         "1": "Un clic ajusta los aros, el giro y el aspecto, desde ocho aros arcoíris hasta un solo aro grande.",

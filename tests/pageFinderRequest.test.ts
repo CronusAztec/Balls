@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it } from "vitest";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
@@ -218,5 +220,22 @@ describe("what a press searches: the Find button, Make me a clip's start clip an
     const made = pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1, outcome: "most-on-floor", seedBase: 7 });
     expect(made).toEqual({ targetSec: 12, toleranceSec: 1, outcome: { kind: "most-on-floor", clipSec: 12, atSec: 10, team: 1, count: 2 }, solutionSeedBase: 7 });
     expect(pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1 })).toEqual({ targetSec: 12, toleranceSec: 1 });
+  });
+
+  // --- page-finder-search --- (round two Z-g1 review) the tests above prove pageFinderSearch; this pins that the page asks it:
+  // runFinderWith hands it the press's own plan (flClip, made), and its whole answer reaches the request with nothing after it
+  // writing a target, a tolerance, an outcome or the crowned answer back from the panel
+  it("is what the page's press searches: runFinderWith hands pageFinderSearch its plan and spreads the answer into the request (Simulator.tsx)", () => {
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "Simulator.tsx"), "utf8");
+    const start = src.indexOf("const runFinderWith = useCallback(");
+    expect(start).toBeGreaterThan(0);
+    const body = src.slice(start, src.indexOf("\n  }, [", start));
+    const searched = body.match(/const (\w+) = pageFinderSearch\(\{[^\n]*\}, flClip, made\);/);
+    expect(searched).not.toBeNull();
+    const request = body.slice(body.indexOf("pageFinderRequest(settings, {"));
+    const spread = request.indexOf(`...${searched![1]},`);
+    expect(spread).toBeGreaterThan(0);
+    const after = request.slice(spread, request.indexOf("}),"));
+    for (const key of ["targetSec", "toleranceSec", "outcome", "crowned", "solutionSeedBase"]) expect(after, key).not.toMatch(new RegExp(`\\b${key}:`));
   });
 });

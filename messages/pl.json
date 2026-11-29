@@ -4966,8 +4966,8 @@
         "3": "Od ósmej sekundy bezpieczna strefa się zamyka i spycha kwadraty do siebie."
       },
       "stringBattle": {
-        "1": "Kulka walczy, dopóki trzyma się choć jedna jej nić, albo zaczyna ze stałą liczbą żyć.",
-        "2": "Zdecyduj, czy kulka traci nić albo życie przez przeciętą nić, dotkniętą nić czy zderzenie.",
+        "1": "Kulka walczy, dopóki trzyma się choć jedna jej nić, albo przez ustaloną liczbę żyć.",
+        "2": "Zdecyduj, czy kulka płaci za przeciętą nić, dotkniętą nić czy zderzenie.",
         "3": "Ile kulek walczy, a skład drużyn nadaje pierwszym swoje kolory i nazwy."
       },
       "ctf": {
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "Ile kul stoi w poprzek pola, więc kolumny i rzędy razem ustalają, ile ich podskakuje w klipie.",
         "2": "Ustaw kule w kwadratową siatkę, w dysk z pierścieni albo w siatkę heksagonalną.",
-        "3": "Wzór, jaki tworzą podskoki, na przykład fala wahadeł, 3 na 2 albo fala od środka na zewnątrz."
+        "3": "Wzór, jaki tworzą podskoki, na przykład fala wahadeł albo 3 na 2."
       },
       "hoops": {
         "1": "Jedno kliknięcie ustawia obręcze, obroty i wygląd, od ośmiu tęczowych obręczy po jedną dużą.",

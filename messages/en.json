@@ -4966,8 +4966,8 @@
         "3": "From the eighth second the safe zone closes in and pushes the squares together."
       },
       "stringBattle": {
-        "1": "A ball stays in the fight while one of its threads holds, or starts with a set number of lives.",
-        "2": "Pick whether a cut thread, a touched thread or a crash costs a ball a thread or a life.",
+        "1": "A ball fights on while one of its threads holds, or for a set number of lives.",
+        "2": "Pick whether a ball pays for a cut thread, a touched thread or a crash.",
         "3": "How many balls fight, and a Teams roster colours and names the first ones."
       },
       "ctf": {
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "How many orbs stand across the field, so columns and rows set how many bounce.",
         "2": "Stand the orbs in a square grid, a disc of rings or a hex grid.",
-        "3": "The pattern the bounces make, such as a pendulum wave, 3 against 2 or a wave from the centre outwards."
+        "3": "The pattern the bounces make, such as a pendulum wave or 3 against 2."
       },
       "hoops": {
         "1": "One press sets the hoops, the spin and the look, from eight rainbow hoops to one big hoop.",
