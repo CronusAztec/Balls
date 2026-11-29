@@ -429,7 +429,7 @@ export default function Controls(props: ControlsProps) {
   const t = useTranslations("Controls");
   // --- site-redesign --- the rail opens blocks in the panel the way the old panel's headers did: the Mode block (open at
   // first) and Saved Presets toggle on their own, and one of the other groups is open at a time below the Mode block; a
-  // press on an open item closes it. On phones the panel is a bottom sheet.
+  // press on an open item closes it. On phones and portrait tablets the panel is a bottom sheet.
   const [modeOpen, setModeOpen] = useState(true);
   const [section, setSection] = useState<ControlSection | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -448,7 +448,11 @@ export default function Controls(props: ControlsProps) {
    */
   const pendingFocus = useRef<{ label: string; key: string; block: string; results: string | null; searched: boolean } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
-  const phone = useMediaQuery("(max-width: 767.98px)");
+  // --- tablet-sheet --- (round two C7) the bottom sheet up to 899.98 px held upright too (globals.css): a portrait tablet
+  // (768, 810, 820, 834 px wide) keeps its canvas in view above the open sheet, where the panel under the stage scrolled it
+  // off the screen. A phone held sideways (844 × 390) has no sheet: the sheet's tab strip and bar would cover 100 px of its
+  // canvas there, so (C-g4 review) its desk is the column beside the stage it has from 900 px.
+  const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
   const railColumn = useMediaQuery("(min-width: 1280px)"); // --- site-nav --- the rail is a column from 1280 px (globals.css): its toolbar says so
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
@@ -605,18 +609,21 @@ export default function Controls(props: ControlsProps) {
   };
 
   // --- site-redesign --- the rail's groups, with their icons (the Recording group moved after the Arenas, before the presets)
-  const sections: { id: ControlSection; icon: ReactNode; label: string }[] = [
+  // --- one-name --- (round two, C5) two groups carry a short label for the tab strip of a phone and of the desk column, where
+  // a label has two short lines (TabStrip shows it there, the full label everywhere else and as the button's name). (C-g4
+  // review) English and Spanish give Teams their whole label as its short one, which fits those two lines: only Polish shortens it
+  const sections: { id: ControlSection; icon: ReactNode; label: string; shortLabel?: string }[] = [
     { id: "ball", icon: <IconBall />, label: t("ballPhysicsTab") },
     { id: "wall", icon: <IconRings />, label: t("wallSettingsTab") },
     { id: "visual", icon: <IconSparkle />, label: t("visualEffectsTab") },
     { id: "sound", icon: <IconWave />, label: t("customSoundTab") },
-    { id: "teams", icon: <IconUsers />, label: t("teamsTab") }, // --- teams ---
+    { id: "teams", icon: <IconUsers />, label: t("teamsTab"), shortLabel: t("teamsTabShort") }, // --- teams --- (--- one-name ---)
   ];
   // --- obstacle-editor --- the Obstacles section, in the ring modes (the layout is kept, unused, in the others)
   if (supportsObstacles(s.mode)) sections.push({ id: "obstacles", icon: <IconObstacle />, label: t("obstaclesTab") });
   sections.push({ id: "captions", icon: <IconCaptions />, label: t("captionsTab") }); // --- captions --- (every mode, after the playfield sections)
   sections.push({ id: "timeline", icon: <IconKeyframes />, label: t("timelineTab") }); // --- timeline --- (every mode)
-  sections.push({ id: "arenas", icon: <IconSplit />, label: t("splitTab") }); // --- split-screen --- (every mode)
+  sections.push({ id: "arenas", icon: <IconSplit />, label: t("splitTab"), shortLabel: t("splitTabShort") }); // --- split-screen --- (every mode; --- one-name ---)
   sections.push({ id: "recording", icon: <IconVideo />, label: t("recordingTab") });
 
   /* ------------------------------------------------------------ sections */
@@ -2387,8 +2394,9 @@ export default function Controls(props: ControlsProps) {
 
 /**
  * --- studio-fit --- Brings `el` to the middle of the panel's own scroll box where the panel scrolls on its own (beside the
- * stage, in the desk column, in the phone's sheet), so the page and its stage stay where they are; where the page scrolls
- * the panel along (768–899 px), the page scrolls.
+ * stage, in the desk column, in the phone's sheet), so the page and its stage stay where they are; where the panel does
+ * not scroll on its own (its blocks fit), the page scrolls. (--- tablet-sheet --- round two C7 and its review: 768–899 px
+ * has the sheet held upright and the desk column held sideways, so no width scrolls the panel with the page any more.)
  */
 function scrollIntoPanel(el: HTMLElement): void {
   const body = el.closest<HTMLElement>("#studio-panel-body");

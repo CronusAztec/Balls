@@ -104,7 +104,7 @@
     "shareLink": "Copiar enlace para compartir",
     "shareLinkCopied": "¡Enlace copiado!",
     "recordTooltip": "Graba el escenario mientras se reproduce, con su sonido, y guarda el clip al acabar su duración.",
-    "runOver": "Fin de la partida · {seconds} s",
+    "runOver": "Fin de la partida · {seconds}s",
     "exportThisRun": "Exportar esta partida",
     "copyRunLink": "Copiar enlace a esta partida",
     "newRun": "Nueva partida",
@@ -529,7 +529,7 @@
     "dropLoop": "Lluvia (bucle)",
     "dropLoopTip": "Abre el suelo: las pelotas que caen por abajo vuelven a entrar por arriba, así que la pieza no termina nunca.",
     "picturePaint": "Pintar una imagen",
-    "picturePaintTip": "Sube cualquier imagen y la pelota la revela trazo a trazo – al ritmo de tu canción, guiada para que aparezca entera y con el ritmo justo para terminar cuando acabe la canción.",
+    "picturePaintTip": "Sube cualquier imagen y la pelota la revela trazo a trazo, al ritmo de tu canción, guiada para que aparezca entera y con el ritmo justo para terminar cuando acabe la canción.",
     "picturePaintDesc": "PNG, JPG, WebP o el primer fotograma de un GIF. La imagen se ajusta al círculo y se queda en tu navegador. El pincel de la pelota la descubre y la partida termina al 95% revelado.",
     "choosePictureFile": "Elegir imagen",
     "dropPictureHere": "¡Suelta tu imagen aquí!",
@@ -592,7 +592,7 @@
     "pwPolygonTip": "Proyecta las bolas de las disposiciones Círculo y Galaxia sobre el contorno de un polígono que gira una vez por ciclo, en lugar de un círculo.",
     "pwPolygonOff": "Círculo",
     "pwCount": "Péndulos",
-    "pwCountTip": "Cuántos péndulos oscilan uno junto a otro. Más péndulos dan ondas más finas y acordes más ricos; las notas suben por una escala mayor desde el más lento.",
+    "pwCountTip": "Cuántos péndulos oscilan uno junto a otro. Más péndulos dan ondas más finas y acordes más ricos. Las notas suben por una escala mayor desde el más lento.",
     "pwBaseOscillations": "Oscilaciones base",
     "pwBaseOscillationsTip": "Oscilaciones que completa el péndulo más lento por ciclo (la clásica onda de Harvard usa 51). Cada péndulo siguiente completa una más, que es lo que afina la fila para realinearse exactamente una vez por ciclo. Números bajos dan una onda lenta y abierta; altos, una rápida y densa.",
     "pwCycleSeconds": "Duración del ciclo",
@@ -684,8 +684,8 @@
     "geraldPersona": "Conoce a Gerald",
     "geraldPersonaDesc": "Gerald siempre escapa. La libertad dura unos 4 segundos. Un clic pone su cara, su nombre y el aplastamiento.",
     "theme": "Tema",
-    "themeTip": "Estilos con un clic: un tema ajusta los colores de las paredes, las pelotas, las líneas, el fondo y el rastro, además del estilo de partículas. Cada color sigue siendo editable – vuelve a pulsar el tema para restaurarlo.",
-    "themeDefault": "Predeterminado",
+    "themeTip": "Colores con un clic: un tema ajusta los colores de las paredes, las pelotas, las líneas, el fondo y el rastro, además del estilo de partículas. Cada color sigue siendo editable – vuelve a pulsar el tema para restaurarlo.",
+    "themeDefault": "Por defecto",
     "themeEdited": "modificado – púlsalo de nuevo para restaurarlo",
     "themeNeon": "Neón",
     "themePastel": "Pastel",
@@ -800,6 +800,7 @@
     "cpRingCount": "Cuerpos en el anillo",
     "cpRingCountTip": "El máximo de piruletas que caben en el anillo. Los discos se encogen para hacer sitio, y el resto de los orbes se queda fuera.",
     "teamsTab": "Equipos y marcador",
+    "teamsTabShort": "Equipos y marcador",
     "ballCount": "Número de pelotas",
     "ballCountTip": "Cuántas pelotas empiezan en la arena, saliendo en direcciones repartidas por igual. Las seis primeras son pelotas con física completa, dos en Crecer, y las demás se suman a la multitud ligera. En Multiplicar es el número inicial. Dos es el antiguo modo de dos pelotas, y con equipos cada pelota es un equipo.",
     "teams": "Equipos",
@@ -1047,7 +1048,7 @@
     "dpCountTip": "Cuántos péndulos cuelgan del mismo pivote. Cada uno sale un pelín (0,05°) más allá que el anterior: al principio oscilan como uno solo y luego se separan: el efecto mariposa. El combate siempre usa dos.",
     "dpSparCount": "2 – combate",
     "dpSpar": "Combate",
-    "dpSparTip": "Dos péndulos cuelgan uno al lado del otro, empiezan como imágenes especulares y sus bolas chocan elásticamente: cada golpe suena como una nota grave de percusión y destella; uno fuerte ilumina todo el encuadre.",
+    "dpSparTip": "Dos péndulos cuelgan uno al lado del otro, empiezan como imágenes especulares y sus bolas chocan elásticamente: cada golpe suena como una nota grave de percusión y destella. Uno fuerte ilumina todo el encuadre.",
     "dpRandomStart": "Inicio aleatorio",
     "dpRandomStartTip": "Activado: cada simulación empieza desde una posición alta y caótica sacada de la semilla; Reiniciar da una nueva, y una semilla encontrada o un enlace compartido la reproduce exactamente. Desactivado: los ángulos iniciales de abajo.",
     "dpAngle1": "Ángulo inicial 1",
@@ -1328,7 +1329,7 @@
     "ctfPerTeam": "Cuadrados por equipo",
     "ctfPerTeamTip": "Cuántos cuadrados juegan en cada bando. El 2 contra 2 es el clásico. El rango habitual del deslizador es de 1 a 4, y un número escrito puede superarlo. Una partida crea como mucho 256 por bando.",
     "ctfScoreToWin": "Capturas para ganar",
-    "ctfScoreToWinTip": "Gana el primer equipo que lleve la bandera rival a su base tantas veces; si no, gana la mejor puntuación cuando termina el clip.",
+    "ctfScoreToWinTip": "Gana el primer equipo que lleve la bandera rival a su base tantas veces. Si no, gana la mejor puntuación cuando termina el clip.",
     "ctfTimeInfo": "Límite de tiempo: {seconds} s (la duración del clip menos el cartel del ganador)",
     "arenaNudge": "Empujón del director",
     "arenaNudgeTip": "Cuánto gira el director un rebote en la pared hacia la acción: el rival más cercano, la bandera enemiga o, con ella, la propia base. 0 es física pura; depende de la semilla, así que cada partida se puede reproducir.",
@@ -1390,6 +1391,7 @@
     "pdInfoAuto": "{lives} vidas: los fallos del controlador salen de la semilla, así que Buscar simulación puede cronometrar el fin del juego.",
     "pdInfoManual": "Mueve la plataforma con el puntero o con ← →. Buscar simulación necesita la plataforma automática.",
     "splitTab": "Arenas y pantalla dividida",
+    "splitTabShort": "Arenas",
     "splitIntro": "Haz competir 2 o 4 arenas a la vez en un solo lienzo y en una sola grabación. Cada arena usa los ajustes de arriba; ponle una etiqueta a cada una y, si quieres, su propia semilla, gravedad, velocidad de la bola, color de la bola o modo.",
     "splitArenaCount": "Arenas",
     "splitArenaCountTip": "Cuántas arenas compiten a la vez. 1 es la vista única clásica; 2 y 4 se reparten el cuadrado exportado.",
@@ -1436,7 +1438,7 @@
     "vxDuration": "Tiempo de espiral",
     "vxDurationTip": "Segundos que tarda una bola del borde al agujero. Los anillos están espaciados para que los cruce a un tempo constante; la semilla varía ese tempo hasta un ±8 %, y eso es lo que busca Buscar simulación.",
     "vxGravity": "Atracción central",
-    "vxGravityTip": "Con qué fuerza tira el centro. Marca el giro –cuántas vueltas da una bola al bajar–, no cuánto tarda el viaje.",
+    "vxGravityTip": "Con qué fuerza tira el centro. Marca cuántas vueltas da una bola al bajar, no cuánto tarda el viaje.",
     "vxDepthScale": "Efecto de profundidad",
     "vxDepthScaleTip": "Sensación 3D: las bolas se encogen al hundirse hacia el agujero y la garganta del embudo se oscurece. Con 0 todo queda plano.",
     "vxLoop": "Bucle de reaparición",
@@ -1501,7 +1503,7 @@
     "viralBotTip": "Planifica clips según la receta de las cuentas que se vuelven virales (un gancho de una frase, una cuenta atrás, el desenlace en los últimos segundos, finales alternos), puntúa cada uno, los renderiza todos con la exportación rápida y descarga un ZIP con los vídeos, los textos, un manifiesto y un calendario de publicación.",
     "modeJourney": "Viaje",
     "journeyTitle": "Viaje",
-    "journeyDesc": "La bola supera una etapa tras otra de camino a CASA mientras la cámara baja. Construye la ruta abajo o deja que la semilla dibuje una.",
+    "journeyDesc": "La bola supera una etapa tras otra de camino a CASA mientras la cámara baja. Construye tu propia ruta o juega una al azar.",
     "journeyAutoStages": "Etapas aleatorias",
     "journeyAutoStagesTip": "0 reproduce tu lista de etapas. Cualquier otro número crea una ruta al azar con ese número de etapas y CASA al final. El rango habitual del deslizador termina en 12, y un número escrito puede superarlo. Una partida crea como mucho 500.",
     "journeyHud": "HUD de etapas",
@@ -1615,7 +1617,7 @@
     "spFixedRunLength": "Siempre {duration}s con estos ajustes. Cambia las notas o la duración de nota",
     "modeBlueprint": "Lab de modos",
     "blTitle": "Lab de modos",
-    "blDesc": "Cada juego de aquí nace de reglas que hacen que las bolas se rompan, se fusionen o se multipliquen. Elige un juego y ajusta sus controles. Un enlace compartido de un juego también se abre aquí.",
+    "blDesc": "Cada juego del Lab de modos nace de reglas que hacen que las bolas se rompan, se fusionen o se multipliquen. Elige un juego y ajusta sus controles. Un enlace compartido de un juego también se abre en el Lab de modos.",
     "blPreset": "Juego",
     "blFromLink": "De un enlace",
     "blLinkNote": "Este juego llegó con un enlace. Elige uno de la lista para volver a los juegos incluidos.",
@@ -1651,7 +1653,7 @@
     "modeTerritory": "Territorio",
     "tyDesc": "Dos o cuatro equipos de bolas que rebotan pintan un mapa de casillas. Una bola atraviesa su propio color y rebota en cualquier otro, convirtiendo la casilla que golpea. Cuando acaba la cuenta atrás, gana el equipo con más casillas.",
     "tyTeams": "Equipos",
-    "tyTeamsTip": "2 equipos dividen el tablero en mitad superior e inferior; 4 equipos, en cuadrantes. Todos los equipos empiezan con el mismo número de casillas.",
+    "tyTeamsTip": "2 equipos dividen el tablero en mitad superior e inferior, y 4 equipos lo dividen en cuadrantes. Todos los equipos empiezan con el mismo número de casillas.",
     "tyTeams2": "2 equipos",
     "tyTeams4": "4 equipos",
     "tyRosterNote": "Los primeros equipos ({count} de {teams}) llevan los colores y nombres de la plantilla de «Equipos y marcador»; los demás usan la paleta neón.",
@@ -1752,7 +1754,7 @@
     "cvMaxBalls": "Pelotas",
     "cvMaxBallsTip": "Cuántas pelotas carga la cinta. El rango habitual del deslizador es de 1 a 200, y un número escrito puede superarlo. Una partida crea como mucho 2000. Termina cuando la última sale de los anillos o la arena se asienta.",
     "cvFreeze": "Congelar al aterrizar",
-    "cvFreezeTip": "Una pelota que aterriza se congela en su sitio y se convierte en un obstáculo, así que el montón crece a la vista (como en Acumulación). En los anillos la libertad de una pelota dura cuatro segundos; después se congela donde esté.",
+    "cvFreezeTip": "Una pelota que aterriza se congela en su sitio y se convierte en un obstáculo, así que el montón crece a la vista (como en Acumulación). En los anillos la libertad de una pelota dura cuatro segundos y después se congela donde esté.",
     "cvVariety": "Variedad",
     "cvVarietyTip": "Cuánto varían los tamaños y los colores de las pelotas: 0 manda por la cinta copias idénticas de Gerald; 100 %, una mezcla de tamaños y colores. La primera pelota siempre es Gerald.",
     "cvRunInfo": "{balls, plural, one {# pelota} other {# pelotas}}: unos {seconds} s con el cartel final. La semilla decide cada rebote (y cuánto tarda la última pelota), así que Buscar simulación puede acertar la duración de tu clip.",
@@ -1903,7 +1905,7 @@
     "flMatchFfa3": "Todos (3)",
     "flMatchFfa4": "Todos (4)",
     "flFighters": "Luchadores",
-    "flFightersTip": "El luchador de cada hueco, agrupados por división. Aleatorio deja que la semilla elija – Buscar simulación busca entonces también el enfrentamiento.",
+    "flFightersTip": "El luchador de cada hueco, agrupados por división. Aleatorio deja que la semilla elija, y Buscar simulación busca entonces también el enfrentamiento.",
     "flFighterN": "Luchador {slot}",
     "flTeamOf": "equipo {team}",
     "flRandom": "Aleatorio (lo elige la semilla)",
@@ -2174,7 +2176,7 @@
     "growLawMultiply": "Multiplicar",
     "growLawAdd": "Sumar",
     "growOnFill": "Al llenarse",
-    "growOnFillTip": "Quedarse: la pelota llena sigue vibrando (el Crecer clásico). Repetir: se mantiene, se encoge a su tamaño inicial y sale de nuevo: un bucle sin cortes. Terminar: la partida acaba en el llenado, así que Buscar simulación puede buscarla.",
+    "growOnFillTip": "Quedarse: la pelota llena sigue vibrando (el Crecer clásico). Repetir: se mantiene, se encoge a su tamaño inicial y sale de nuevo, así que el clip se repite. Terminar: la partida acaba en el llenado y Buscar simulación ajusta ese final a tu clip.",
     "growFillStay": "Quedarse",
     "growFillLoop": "Repetir",
     "growFillFinish": "Terminar",
@@ -2236,7 +2238,7 @@
     "scBalls": "Bolas",
     "scBallsTip": "Cuántas bolas dibujan una estrella, una cada una. El rango habitual del deslizador es de 1 a 12, y un número escrito puede superarlo. Una partida crea como mucho 5000. Las bolas que pasan de las estrellas escritas toman las siguientes libres.",
     "scStars": "Estrellas (n/k)",
-    "scStarsTip": "Una estrella por bola como n/k: n puntos en el borde y el punto de contacto avanza k puntos en cada rebote (5/2 es el pentagrama). Un paso con un divisor común con n traza varias veces una estrella menor (10/4 dibuja 5/2 dos veces); un paso de 1 dibuja el polígono simple. Pulsa Intro para aplicar.",
+    "scStarsTip": "Una estrella por bola como n/k: n puntos en el borde y el punto de contacto avanza k puntos en cada rebote (5/2 es el pentagrama). Un paso con un divisor común con n traza varias veces una estrella menor (10/4 dibuja 5/2 dos veces), y un paso de 1 dibuja el polígono simple. Pulsa Intro para aplicar.",
     "scStarsRandom": "Aleatorio",
     "scStarsRandomTip": "Un conjunto aleatorio de estrellas coprimas para las bolas: un número de puntas distinto para cada una (desde 5, nunca 6), cada una con un paso aleatorio que da una estrella de verdad.",
     "scStarsRun": "Las estrellas de la partida",
@@ -4850,7 +4852,7 @@
     "cardLoading": "El reto de hoy",
     "cardText": "Un modo y una semilla al día, los mismos para todos. Dale al play, mira la partida de hoy y envía el reto a un amigo.",
     "cardSeed": "Semilla {seed}",
-    "cardPlayed": "Jugado hoy · {seconds} s",
+    "cardPlayed": "Jugado hoy · {seconds}s",
     "cardImageAlt": "{mode}, el modo del reto de hoy",
     "play": "Jugar la semilla de hoy",
     "nextIn": "Próximo reto en {time}",
@@ -4858,7 +4860,7 @@
     "barActive": "Reto diario n.º {number} · {mode} · semilla {seed}",
     "barIdle": "Reto diario: un modo, una semilla, hoy los mismos para todos",
     "resultTitle": "Reto diario n.º {number} completado",
-    "resultTime": "{seconds} s",
+    "resultTime": "{seconds}s",
     "resultInvite": "Envía la misma semilla a tus amigos y comparad vuestras partidas.",
     "copyResult": "Copiar enlace del reto",
     "copied": "Copiado. Pégalo donde quieras."
@@ -4868,16 +4870,16 @@
     "metaTitle": "Simulaciones de pelotas ya hechas – {siteName}",
     "metaDescription": "{count} configuraciones de pelotas rebotando, listas para usar. Escapes de neón, galaxias de péndulos, arte de hilos, batallas y carreras. Ábrelas y hazlas tuyas.",
     "badge": "Galería",
-    "title": "Galería de presets",
-    "intro": "{count} configuraciones ajustadas a mano para empezar. Cada tarjeta abre el simulador con el preset aplicado, el mismo aspecto y la misma semilla, listo para grabar o remezclar.",
-    "imageAlt": "Vista previa del preset {name}",
+    "title": "Galería de estilos",
+    "intro": "{count} estilos ajustados a mano para empezar. Cada tarjeta abre el estudio con ese estilo y justo la partida de su imagen, lista para grabar o remezclar.",
+    "imageAlt": "Vista previa del estilo {name}",
     "tryIt": "Pruébalo",
     "tryAria": "Pruébalo: {name}",
     "outro": "¿Has cambiado algo y te encanta el resultado? Copia el enlace para compartir bajo el lienzo y tu configuración irá con él.",
     "cta": "Empezar desde cero",
-    "filterLabel": "Filtrar presets por familia",
-    "modeFilterLabel": "Filtrar los presets de la familia por modo",
-    "homeTitle": "Empieza con un preset listo",
+    "filterLabel": "Filtrar estilos por familia",
+    "modeFilterLabel": "Filtrar los estilos de la familia por modo",
+    "homeTitle": "Empieza con un estilo listo",
     "homeAll": "Ver toda la galería"
   },
   "ModePage": {
@@ -4904,12 +4906,251 @@
     "looksTitle": "Empieza con un estilo",
     "looksIntro": "Cada estilo abre el estudio con sus propios ajustes. Una tarjeta abre justo la partida de su imagen.",
     "otherLooks": "O ábrelo como",
+    "otherLookAria": "Abrir {mode} en el estudio: {look}",
     "settingsTitle": "Qué cambiar primero",
+    "setting": {
+      "classic": {
+        "1": "Un clic pone once anillos finos de arcoíris sobre negro, con los huecos escalonados en espiral.",
+        "2": "Reparte los huecos por igual, ponlos en fila o escalónalos en espiral.",
+        "3": "Los anillos vecinos giran en sentidos opuestos, o todos a la vez para que la espiral no pierda su forma."
+      },
+      "accumulation": {
+        "1": "Cuánto tiempo tiene cada pelota para encontrar el hueco antes de congelarse en su sitio.",
+        "2": "Unas púas apuntan hacia dentro desde la pared exterior y cada pelota tiene más que esquivar.",
+        "3": "Cuántas púas hay en la pared exterior, repartidas por igual alrededor."
+      },
+      "multiply": {
+        "1": "Cuántas pelotas nuevas aparecen cada vez que una se escapa por el hueco.",
+        "2": "Con cada escape suena una nota más alta y la partida acaba con una explosión cuando el enjambre llega al límite."
+      },
+      "target": {
+        "1": "Cuántos objetivos numerados hay en la pared para romperlos en orden.",
+        "2": "Mezcla los números por la pared y el siguiente objetivo puede estar en cualquier sitio."
+      },
+      "grow": {
+        "1": "Cuánto crece la pelota en cada rebote y, por tanto, lo pronto que llena el anillo.",
+        "2": "Un clic fija el crecimiento, los colores y el aspecto, desde una combustión lenta hasta un llenado instantáneo.",
+        "3": "Cuando la pelota llena el anillo, sigue vibrando, se encoge para empezar de nuevo o termina la partida."
+      },
+      "shatter": {
+        "1": "Cuántos golpes aguanta cada segmento antes de romperse, así que más golpes alargan la demolición.",
+        "2": "Cuántas piezas forman cada anillo, y con piezas más pequeñas hacen falta más golpes para abrir una salida."
+      },
+      "colorMatch": {
+        "1": "Cuántos colores tienen los segmentos, y con menos colores las coincidencias llegan antes.",
+        "2": "Cuántos segmentos tiene el anillo, y con menos segmentos la partida es más corta."
+      },
+      "portal": {
+        "1": "Cuántos pares de portales hay en el anillo, y con más pares se agotan y abren la salida antes.",
+        "2": "Cuántos saltos aguanta un par de portales antes de agotarse y dejar una salida."
+      },
+      "colourSort": {
+        "1": "Elige una clasificación lista, desde un arcoíris de siete colores hasta diez mil bolas brillantes."
+      },
+      "conveyor": {
+        "1": "Cada cuánto la cinta deja caer una pelota nueva en la arena.",
+        "2": "Las pelotas caen en anillos para escapar, en un cuenco que se llena o en clavos sobre casillas.",
+        "3": "Cada pelota se congela donde aterriza, así que el montón crece y estorba a la siguiente."
+      },
+      "brickRebuild": {
+        "1": "Elige una demolición lista, desde una bola con pala hasta una bola nueva por cada ladrillo."
+      },
+      "fightLeague": {
+        "1": "Elige un enfrentamiento listo, con sus luchadores y su tipo de combate.",
+        "2": "Elige un duelo uno contra uno, una pelea por equipos o un cuadro que sigue hasta que queda un campeón.",
+        "3": "Elige el luchador de cada hueco entre las divisiones, o deja uno al azar."
+      },
+      "battle": {
+        "1": "Cuántos cuadrados luchan, cada uno en su equipo y con el tamaño justo para llenar la arena.",
+        "2": "La vida con la que empieza cada cuadrado, así que con más vida la batalla dura más.",
+        "3": "Desde el octavo segundo la zona segura se cierra y empuja a los cuadrados unos contra otros."
+      },
+      "stringBattle": {
+        "1": "Decide si una vida se pierde al cortar un hilo, al tocarlo o al chocar.",
+        "2": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres.",
+        "3": "Las vidas con las que empieza cada bola, a la vista sobre ella, y a cero se hace añicos."
+      },
+      "ctf": {
+        "1": "Cuántos cuadrados juegan en cada bando, y el clásico es dos contra dos.",
+        "2": "Cuántas capturas ganan el partido, y si nadie llega, gana la mejor puntuación al final del clip."
+      },
+      "territory": {
+        "1": "Dos equipos dividen el tablero en mitades y cuatro en cuartos, cada uno con las mismas casillas.",
+        "2": "Cuántas bolas tiene cada equipo al empezar, y más bolas mueven las fronteras más rápido.",
+        "3": "Da a cada equipo un poder, y el marcador de arriba llama al equipo por su poder."
+      },
+      "landClaim": {
+        "1": "Carga una batalla de países lista, con su regla, su pared y la duración del clip.",
+        "2": "Un golpe derriba el bloque de arriba, lo pinta de su color o se lo roba a un rival.",
+        "3": "Cuántos colores luchan por el terreno, y una plantilla de equipos da nombre y color a los seis primeros."
+      },
+      "race": {
+        "1": "Cuántos corredores salen en la parrilla, y una lista de equipos da nombre y color a los seis primeros.",
+        "2": "Cuánto mide una vuelta, así que una pista más larga da una carrera más larga.",
+        "3": "Construye la pista con todos los obstáculos o destaca uno, y la copa toma su nombre."
+      },
+      "maze": {
+        "1": "Las bolas rebotan por los pasillos, siguen la pared con una mano o exploran los pasillos que aún no conocen.",
+        "2": "Cuántas bolas compiten por el laberinto, entrando con un momento de diferencia.",
+        "3": "Un laberinto más grande tiene pasillos más estrechos y bolas más pequeñas, y se tarda más en resolver."
+      },
+      "songRing": {
+        "1": "Elige la melodía del anillo o una sorpresa, y su título solo aparece al final.",
+        "2": "El tiempo de una vuelta de la aguja, y una vuelta más corta acelera la melodía.",
+        "3": "Cuántas bolas vuelan en el anillo, y más bolas encienden las notas antes."
+      },
+      "drop": {
+        "1": "Cuántas pelotas llueven desde lo alto del tablero.",
+        "2": "Cuántas filas de clavijas y barras atraviesan las pelotas rebotando en su caída.",
+        "3": "Abre el suelo y las pelotas que caen por abajo vuelven a llover desde arriba."
+      },
+      "beatDrop": {
+        "1": "Elige qué entra volando para que la pelota aterrice, desde tablas y muelles hasta grandes tambores.",
+        "2": "La cámara sigue a la pelota cada vez más abajo, o la pelota rebota dentro de un mismo encuadre.",
+        "3": "Cuánto sube la pelota entre dos pulsos, lo mismo a cualquier tempo."
+      },
+      "beatMachine": {
+        "1": "Elige una máquina, desde una bola que baja una escalera a saltos hasta canicas que tocan tu melodía."
+      },
+      "runner": {
+        "1": "Cuántos obstáculos hay entre el cuadrado y la meta.",
+        "2": "La velocidad del cuadrado, y a más velocidad, saltos más largos sobre obstáculos más anchos.",
+        "3": "Qué altura alcanza el cuadrado al saltar cada obstáculo."
+      },
+      "paddle": {
+        "1": "Lo bien que juega la plataforma, y por debajo del 100% empieza a fallar de vez en cuando.",
+        "2": "Cuántos fallos permiten los corazones sobre el campo antes de que acabe el juego.",
+        "3": "Cuánto un golpe fuera del centro de la plataforma lanza la pelota de lado y le da efecto."
+      },
+      "doublePendulum": {
+        "1": "Dos brazos forman el clásico doble péndulo, y un tercero añade un latigazo salvaje en la punta.",
+        "2": "Cuántos péndulos cuelgan del mismo pivote, que al principio oscilan como uno solo y luego se separan.",
+        "3": "Dos péndulos simétricos cuelgan uno junto al otro, y cada choque de sus bolas destella y suena grave."
+      },
+      "vortex": {
+        "1": "Cuántas bolas bajan en espiral por el vórtice, y cada una toca todos los anillos camino del agujero.",
+        "2": "Cuántos anillos sonoros hay entre el borde y el agujero, cada uno una nota más alta que el anterior.",
+        "3": "Con qué fuerza tira el centro y, por tanto, cuántas vueltas da una bola al bajar."
+      },
+      "collide": {
+        "1": "Cuántas esferas chocan entre sí, con el tamaño justo para llenar juntas el recipiente.",
+        "2": "Cuánto varía el tamaño de las esferas, y las grandes empujan a las pequeñas y suenan más graves.",
+        "3": "Cada impacto aplasta la esfera durante un instante, como una pelota de gelatina."
+      },
+      "box": {
+        "1": "Por la caja rebotan cuadrados, círculos o un logo estilo DVD, y un golpe en la esquina destella.",
+        "2": "Cuántas formas salen del centro y se atraviesan entre sí, así que cada una mantiene su ritmo.",
+        "3": "El número de cada forma baja con cada rebote, y la partida acaba cuando todas llegan a cero."
+      },
+      "pendulum": {
+        "1": "Cuelga los péndulos en fila bajo una barra, en círculo o en una galaxia que gira despacio.",
+        "2": "Cuántos péndulos oscilan uno junto a otro, y con más hay ondas más finas y acordes más ricos.",
+        "3": "Cuántos segundos pasan hasta que toda la fila vuelve a alinearse."
+      },
+      "polyrhythm": {
+        "1": "Los puntos orbitan anillos, cruzan arcos o se balancean como una cuadrícula de metrónomos.",
+        "2": "Voces que coinciden al final de cada ciclo, voces que se separan despacio o tus propias proporciones.",
+        "3": "Cuántas voces suenan a la vez, y más voces tejen patrones más densos sobre una escala mayor."
+      },
+      "orbGrid": {
+        "1": "Cuántas esferas hay a lo ancho del campo, así que columnas y filas juntas deciden cuántas botan en el clip.",
+        "2": "Coloca las esferas en una cuadrícula, en un disco de anillos o en una red hexagonal.",
+        "3": "En qué cambian las esferas, como cuánto rebotan, a qué altura empiezan o cuándo caen."
+      },
+      "hoops": {
+        "1": "Un clic ajusta los aros, el giro y el aspecto, desde ocho aros arcoíris hasta un solo aro grande.",
+        "2": "Cuántos aros giran juntos, uno dentro de otro, y cada uno lleva una cuenta.",
+        "3": "Lo rápido que giran los aros al empezar cada ciclo, y si van despacio las cuentas se quedan abajo."
+      },
+      "starChords": {
+        "1": "Un clic fija las estrellas y el aspecto, desde cinco estrellas distintas hasta un duelo de dos de siete puntas.",
+        "2": "Cuántas bolas rebotan en el círculo, y cada una dibuja su propia estrella.",
+        "3": "Qué estrella dibuja cada bola, según los puntos del borde y cuántos salta cada rebote."
+      },
+      "ellipseFoci": {
+        "1": "Elige un ajuste, desde la galería de los susurros hasta un tiro de billar o una ráfaga de mil bolas.",
+        "2": "Cuántas bolas salen a la vez de un foco para pasar todas juntas por el otro.",
+        "3": "Cuánto se alarga la mesa, desde un círculo simple hasta un óvalo largo y estrecho."
+      },
+      "waveTank": {
+        "1": "Elige un experimento, desde ondas que cruzan una, dos y luego siete rendijas hasta dos fuentes sin barrera."
+      },
+      "sandPlate": {
+        "1": "Cuántas notas toca la placa, y cada una sacude la arena en una figura nueva y más fina.",
+        "2": "Cuánta arena hay sobre la placa, y más granos dibujan líneas más llenas.",
+        "3": "Con qué fuerza vibra la placa, y si vibra más fuerte encuentra antes las líneas, pero menos limpias."
+      },
+      "drawingMachine": {
+        "1": "Elige un dibujo, desde tres péndulos con una pluma hasta la flor de cinco pétalos de la Tierra y Venus."
+      },
+      "illusion": {
+        "1": "Las pelotas dibujan en rectas un círculo secreto, rebotan en anillos que giran o pintan alrededor de un dibujo oculto.",
+        "2": "Cuántas pelotas recorren las rectas, y juntas trazan un círculo menor que rueda dentro del grande.",
+        "3": "La forma en la que nunca entran las pelotas que pintan, en blanco para que el espectador la descubra."
+      },
+      "lines": {
+        "1": "Un pequeño punto en el centro hace rebotar la pelota, así que el dibujo de hilos cambia de forma.",
+        "2": "Cuántos hilos ata la pelota antes de que el dibujo terminado destelle con un acorde."
+      },
+      "paint": {
+        "1": "Cada rebote dirige la pelota hacia la mayor zona sin pintar, así que el círculo se llena en un clip.",
+        "2": "Sube una imagen y la pelota la revela trazo a trazo, al ritmo de tu canción.",
+        "3": "El tamaño de cada pincelada en relación con la pelota, y las más grandes cubren antes el círculo."
+      },
+      "mergeRing": {
+        "1": "Cuántos niveles tiene la escalera, y con más niveles hacen falta más fusiones antes de la forma final.",
+        "2": "Cuánto espera el conducto entre dos bolas, y las esperas cortas llenan rápido el anillo y arriesgan un desborde.",
+        "3": "El nivel más alto que suelta el conducto, y con salidas más altas la forma final llega antes."
+      },
+      "perfectFit": {
+        "1": "Elige un rompecabezas, desde tres rectángulos de pentominós hasta un speedrun o Tetris en un pozo grande.",
+        "2": "Llena tres rectángulos con las doce formas de cinco cuadrados, o completa y limpia líneas de un pozo de Tetris."
+      },
+      "bullseye": {
+        "1": "Cuántas bolas vuelan hacia la diana, y el cartel final muestra el total y el mejor tiro.",
+        "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
+        "3": "La diana se desliza a izquierda y derecha y arrastra las bolas clavadas en ella."
+      },
+      "spiralGlass": {
+        "1": "Cuántas vueltas da la espiral de cristal, y con más vueltas la partida dura más.",
+        "2": "Cuántos golpes aguanta una loseta antes de romperse, y el cristal grueso deja a las bolas fuera más tiempo.",
+        "3": "Cuántas bolas caben a la vez en la espiral, y la insignia sigue contando cuando ya está llena."
+      },
+      "glass": {
+        "1": "Cuántos paneles tiene la primera etapa, y las etapas más hondas tienen más, así que los golpes se aceleran.",
+        "2": "Cuántos aterrizajes aguanta un panel antes de romperse, y cada golpe abre una grieta nueva.",
+        "3": "Cuántas etapas de cristal atraviesa la pelota antes de llegar a CASA."
+      },
+      "powerLayers": {
+        "1": "Cuántas capas finas de arcoíris hay entre la pelota y la libertad.",
+        "2": "Cómo crece el poder de la pelota tras cada golpe, duplicándose, subiendo como Fibonacci o saltando al azar.",
+        "3": "Cuántas veces por segundo rebota la pelota, y con rebotes más rápidos la partida es más corta."
+      },
+      "multipliers": {
+        "1": "Cuántas filas de puertas hay entre la salida y CASA, y la cámara sigue a la pelota más baja.",
+        "2": "Cuántas pelotas entran por arriba antes de que las puertas empiecen a clonarlas.",
+        "3": "Con qué frecuencia aparece cada tipo de puerta, y un tipo puesto a cero no aparece nunca."
+      },
+      "journey": {
+        "1": "Construye la ruta de arriba abajo, etapa a etapa, con CASA siempre al final.",
+        "2": "Juega una ruta al azar con tantas etapas, o elige cero para jugar la tuya."
+      }
+    },
     "basicsAlso": "Todos los modos empiezan también con lo básico.",
     "basicsOnly": "El primer bloque del estudio tiene lo básico con lo que empieza cada modo.",
     "basicsTitle": "Empieza por lo básico",
     "relatedTitle": "Modos parecidos",
-    "allModes": "Ver todos los modos"
+    "allModes": "Ver todos los modos",
+    "crumbLabel": "Ruta de navegación",
+    "index": {
+      "metaTitle": "Todos los modos de simulación de bolas – {siteName}",
+      "metaDescription": "{count} modos de simulación de bolas, familia por familia. Cada uno tiene su página con sus estilos y primeros ajustes, y se juega gratis en tu navegador.",
+      "badge": "Todos los modos",
+      "title": "Cada modo, familia por familia",
+      "intro": "Cada modo tiene una página con sus estilos y los primeros ajustes que cambiar. Lee cómo se juega y ábrelo en el estudio.",
+      "jump": "Ir a una familia",
+      "outro": "¿Ya sabes cuál quieres? Abre el estudio y elígelo allí."
+    }
   },
   "Pwa": {
     "installApp": "Instalar la aplicación",
@@ -5797,6 +6038,7 @@
       "title": "Física de pelotas satisfactoria para vídeos cortos.",
       "sub": "Elige uno de los {count} modos, ajusta la física y dale al play. Gratis, en tu navegador y sin cuenta. Exporta un clip vertical listo para publicar. Pro quita la marca de agua.",
       "seeModes": "Ver los modos",
+      "shelvesLabel": "Ir a una familia",
       "live": "En vivo",
       "preview": "Vista previa",
       "previewLabel": "Vista previa en vivo: {mode}",
@@ -5830,6 +6072,8 @@
       "modePicker": "Elige un modo",
       "mode": "Modo",
       "changeMode": "Cambiar modo",
+      "prevMode": "Modo anterior: {name}",
+      "nextMode": "Modo siguiente: {name}",
       "seed": "Semilla",
       "seedPinned": "Semilla fijada: cada simulación la repite",
       "time": "Tiempo",
@@ -5857,6 +6101,7 @@
       "makeClipNote": "Con un toque planifica una partida que termina a tiempo, añade un gancho y ajusta la duración.",
       "makeClipStartNote": "Con un toque encuentra una partida de este modo que termina a tiempo y ajusta la duración.",
       "makeClipLoopNote": "Con un toque reproduce el bucle propio de este modo desde el inicio, listo para grabar.",
+      "makeClipReady": "Clip listo: {mode}, {seconds, plural, one {# segundo} other {# segundos}}",
       "aboutMode": "Sobre este modo"
     },
     "dialog": {
@@ -6801,7 +7046,7 @@
     "canvasBalls": "{count, plural, one {# bola} other {# bolas}}",
     "desc": "Una imagen de ladrillos llena la parte de arriba de la caja. Cada ladrillo que toca una bola se rompe y cada pocos ladrillos rotos aparece una bola más. Con 0 ladrillos la imagen se recompone color a color y todo vuelve a empezar.",
     "brPreset": "Preajuste",
-    "brPresetTip": "Rompe el emblema: 30 × 30 ladrillos, 3 bolas, una bola nueva cada 4 ladrillos rotos, al ritmo del clip de referencia. Avalancha: una bola nueva por cada ladrillo. Imagen grande: 100 × 100 ladrillos con tu imagen. Breakout clásico: 1 bola y una pala, sin multiplicarse. Cápsulas doradas: la pala atrapa cápsulas que triplican cada bola. Caleidoscopio: 2 bolas reales y sus reflejos en un mosaico.",
+    "brPresetTip": "Rompe el emblema: 30 × 30 ladrillos, 3 bolas, una bola nueva cada 4 ladrillos rotos. Avalancha: una bola nueva por cada ladrillo. Imagen grande: 100 × 100 ladrillos con tu imagen. Breakout clásico: 1 bola y una pala. Cápsulas doradas: la pala atrapa cápsulas que triplican cada bola. Caleidoscopio: 2 bolas y sus reflejos.",
     "presetEmblem": "Rompe el emblema",
     "presetAvalanche": "Avalancha",
     "presetBigPicture": "Imagen grande",
@@ -6885,7 +7130,7 @@
     "canvasYear": "año [value]",
     "desc": "Dos máquinas que dibujan una figura y vuelven a empezar, así que cada clip se repite en bucle. Tres péndulos mueven una pluma sobre el papel, o dos planetas dibujan una flor con una línea cada pocos días.",
     "dmPreset": "Preajuste",
-    "dmPresetTip": "Tres péndulos, una pluma: el armonógrafo de referencia (1,5 Hz, 2% de diferencia, un péndulo rotatorio al doble de ritmo). Lissajous 3:2: dos péndulos a 2:3, sin rotatorio. Rosa que se apaga: un péndulo rotatorio fuerte y rozamiento rápido. La Tierra y Venus: 13 : 8, ocho años, el pentagrama. La Tierra y Marte: sus periodos reales, así que el dibujo va girando. Júpiter y Saturno: 5 : 2, un triángulo.",
+    "dmPresetTip": "Tres péndulos, una pluma: un péndulo rotatorio el doble de rápido. Lissajous 3:2: dos péndulos, sin rotatorio. Rosa que se apaga: un péndulo rotatorio fuerte y rozamiento rápido. La Tierra y Venus: 13 : 8, el pentagrama. La Tierra y Marte: sus periodos reales, así que el dibujo va girando. Júpiter y Saturno: 5 : 2, un triángulo.",
     "presetThreePendulums": "Tres péndulos, una pluma",
     "presetLissajous": "Lissajous 3:2",
     "presetDecayRose": "Rosa que se apaga",
@@ -7195,7 +7440,7 @@
       },
       "gallery": {
         "title": "Simulaciones de pelotas ya hechas",
-        "sub": "Abre un preset, hazlo tuyo y exporta el clip."
+        "sub": "Abre un estilo, hazlo tuyo y exporta el clip."
       },
       "download": {
         "title": "El simulador como app de Windows",

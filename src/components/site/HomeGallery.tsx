@@ -6,7 +6,9 @@ import PosterCard from "./PosterCard";
 import HomeGalleryRow from "./HomeGalleryRow"; // --- home-looks --- (E2 review)
 import { GALLERY, galleryHref, homeGallery } from "@/content/gallery";
 import { assetPath } from "@/lib/site";
-import { IconArrowRight, IconPlay } from "@/components/ui/icons";
+import { IconArrowRight } from "@/components/ui/icons";
+import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
+import PlayLink from "./PlayLink"; // --- play-on-arrival ---
 
 /*
  * --- home-looks --- The landing page's row under the hero: "Start from a finished look", six presets of the gallery
@@ -16,6 +18,8 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * in squares of a fixed shape, so nothing moves while they come in.
  * (E2 review) The pictures are the 360 px squares a card shows and come after the page's other requests (`low`), and the row
  * keeps its sideways position for Back (HomeGalleryRow).
+ * --- icon-mask --- (Q6) the six Try it links paint the row's one play mask (MaskIcon.tsx).
+ * --- play-on-arrival --- (round two C2) a Try it plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  */
 export default function HomeGallery() {
   const t = useTranslations("Gallery");
@@ -25,6 +29,7 @@ export default function HomeGallery() {
   const presets = homeGallery();
   return (
     <section className="border-b border-line" aria-labelledby="home-gallery-title" data-testid="home-gallery">
+      <MaskIconStyle icons={["play"]} />
       <div className="site-container py-12 sm:py-16">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
           <div className="max-w-[680px]">
@@ -52,15 +57,15 @@ export default function HomeGallery() {
                     headingLevel="h3"
                     low
                     footer={
-                      <Link
+                      <PlayLink
                         href={galleryHref(preset)}
                         aria-label={t("tryAria", { name })}
                         className="mt-2 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong"
                         data-testid="home-gallery-try"
                       >
-                        <IconPlay size={14} />
+                        <MaskIcon name="play" className="h-3.5 w-3.5" />
                         {t("tryIt")}
-                      </Link>
+                      </PlayLink>
                     }
                   />
                 </article>

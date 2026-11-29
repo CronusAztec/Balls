@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { OPEN_SETTING_EVENT, aspectRatioLabel, modeNeighbours } from "@/lib/siteDesign";
 import { rememberRecentMode } from "@/lib/modeRecent";
@@ -20,9 +20,66 @@ import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components
  * and the fast export keep (lib/recording/recorder.ts drawRecordingFrame), the rest of the stage dimmed. It marks the studio
  * (data-frame-guide) and globals.css draws the guide over the stage frame: a page overlay, never on the canvas, so never
  * recorded. The choice is a per-visitor convenience kept in this browser (read after mounting, never needed).
+ * --- strip-names --- (round two C6, Q2, site-missed-10, Q7) The mode's name takes the strip's free width before anything
+ * else gives way: it has no cap of its own, and the seed, the frame rate and the format's long form show only where the
+ * stage column has room for them beside the longest name of the three languages (the container queries below, measured
+ * with the running clock and a ten-digit pinned seed). Below 46rem the MODE eyebrow goes and the name may take two lines of
+ * small text, below 26rem the TIME word is left to screen readers (the clock "1:14.0 / 30s" says what it is), below 24rem
+ * the chevron goes too, so all 50 names show whole from a 360 px phone up while a run plays, a clock under ten minutes
+ * against a clip of up to 120 s; a longer one still ends in an ellipsis, its title the whole name. On a touch screen every
+ * button of the strip is 44 px wide and tall (the site's own rule), and the arrows are named for what they do: "Next mode:
+ * Wave Tank". The strip keeps its height, so the stage frame, and with it the world a seed plays in
+ * (lib/simulation/world.ts), keeps its shape.
+ * --- strip-fit --- (round two C-g4 review) Those widths are the worst name's of three languages, so they hid the seed and
+ * the frame rate in 1280 × 800 and 1366 × 768 windows for every mode, where most names leave room for them. The strip now
+ * measures the name it shows (fitStrip): it marks itself data-fit="wide" when the name stays whole with the readouts at
+ * their earlier widths (the seed from 46rem, the frame rate from 50rem, the format's long form from 60rem), "seed" when it
+ * does with the seed alone, and nothing when neither fits, which leaves the widths above (globals.css draws all three).
+ * It measures with the readouts at their widest while a run plays (a clock of 9:59.9, a ten-digit seed, a three-digit
+ * rate), so a readout never comes or goes during a run, only with the mode, the clip length, the format, the strip's width
+ * or the fonts. With a mouse the MODE word and the one-line name come from 42.5rem (a 1024 px window), where a touch
+ * screen's 44 px buttons leave them room only from 46rem.
  */
 
 const FRAME_GUIDE_KEY = "jumpingballslive_frame_guide";
+
+/** --- strip-fit --- The strip's looks, roomiest first: every readout at its earlier width, then the seed alone (none: neither fits). */
+const STRIP_FITS = ["wide", "seed"] as const;
+
+/**
+ * --- strip-fit --- Marks `strip` with the roomiest look (STRIP_FITS) in which its mode name stays whole and the strip does not
+ * scroll, measured with the readouts at their widest while a run plays: the clock at six characters ("9:59.9"), the seed at
+ * ten (4294967295), the frame rate at three. All in one task, before the browser paints: the looks it tries are never seen.
+ */
+function fitStrip(strip: HTMLElement, clock: HTMLElement | null): void {
+  const name = strip.querySelector<HTMLElement>('[data-testid="stage-mode-name"]');
+  if (!name) return;
+  const widest: [HTMLElement | null, string][] = [
+    [clock, "6ch"],
+    [strip.querySelector<HTMLElement>('[data-strip="seed"] > .num'), "10ch"],
+    [strip.querySelector<HTMLElement>('[data-strip="fps"] > :first-child'), "3ch"],
+  ];
+  for (const [el, width] of widest) {
+    if (!el) continue;
+    el.style.display = "inline-block";
+    el.style.minWidth = width;
+  }
+  const cut = () => name.scrollWidth > name.clientWidth + 1 || name.scrollHeight > name.clientHeight + 1 || strip.scrollWidth > strip.clientWidth + 1;
+  let fit: string | null = null;
+  for (const look of STRIP_FITS) {
+    strip.dataset.fit = look;
+    if (!cut()) {
+      fit = look;
+      break;
+    }
+  }
+  if (fit === null) delete strip.dataset.fit;
+  for (const [el] of widest) {
+    if (!el) continue;
+    el.style.display = "";
+    el.style.minWidth = "";
+  }
+}
 
 /** The studio's current mode, provided by the panel (Controls.tsx) around the stage; null leaves the arrows out. */
 export const StageModeContext = createContext<ModeId | null>(null);
@@ -78,6 +135,35 @@ export default function StageStrip({
     studio.toggleAttribute("data-frame-guide", guide);
     return () => studio.removeAttribute("data-frame-guide");
   }, [guide]);
+  // --- strip-fit --- the look is measured again when the name changes (React's text, or any other writer of it), when the
+  // strip's width changes, when the fonts arrive, and when the readouts' own words change (the clip length, the format, a
+  // pinned seed's dot, the arrows)
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const fit = () => fitStrip(strip, timeLabelRef.current);
+    const name = strip.querySelector('[data-testid="stage-mode-name"]');
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
+    resized?.observe(strip);
+    const renamed = name && typeof MutationObserver !== "undefined" ? new MutationObserver(fit) : null;
+    if (name) renamed?.observe(name, { characterData: true, childList: true, subtree: true });
+    // (a face that arrives later, the latin-ext one a Polish name asks for, measures again too)
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    let live = true;
+    fonts?.ready.then(() => live && fit()).catch(() => {});
+    fonts?.addEventListener?.("loadingdone", fit);
+    return () => {
+      live = false;
+      resized?.disconnect();
+      renamed?.disconnect();
+      fonts?.removeEventListener?.("loadingdone", fit);
+    };
+  }, [timeLabelRef]);
+  const pinned = !!seed?.pinned;
+  const hasArrows = !!near;
+  useLayoutEffect(() => {
+    if (stripRef.current) fitStrip(stripRef.current, timeLabelRef.current);
+  }, [modeName, clipSec, resolution, pinned, hasArrows, timeLabelRef]);
   const toggleGuide = () => {
     const next = !guide;
     setGuide(next);
@@ -89,31 +175,35 @@ export default function StageStrip({
   };
   const ratio = aspectRatioLabel(resolution);
   const readout = "flex shrink-0 items-baseline gap-2 whitespace-nowrap";
+  const fitReadout = "shrink-0 items-baseline gap-2 whitespace-nowrap"; // --- strip-fit --- (shown by globals.css: data-strip)
   // --- studio-fit --- a readout that opens its setting: the same line, in a button with a hover plate
   const readoutButton = "-mx-1.5 h-8 shrink-0 items-center rounded-md px-1.5 hover:bg-surface-2 cursor-pointer [@media(pointer:coarse)]:h-11";
-  const arrow = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9";
+  const arrow = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"; // --- strip-names --- (44 px on touch: was 36)
   const step = (to: ModeId) => {
     if (mode) rememberRecentMode(to, mode);
     window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: to }));
   };
   const openSetting = (key: "videoDuration" | "videoResolution") => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: key }));
   return (
-    <div ref={stripRef} className="flex h-11 shrink-0 items-center gap-3 overflow-x-auto border-b border-line px-3 sm:gap-5 sm:px-4 [@media(pointer:coarse)]:h-12" data-testid="stage-strip">
+    <div ref={stripRef} className="stage-strip flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 sm:gap-5 sm:px-4 [@media(pointer:coarse)]:h-12" data-testid="stage-strip">
       {/* --- studio-fit --- the mode button stays the strip's first button (the picker's way in), the arrows follow it */}
       {/* --- review fix (studio-fit) --- a long mode name gives way (it ends in an ellipsis, its title the whole name): the
           readouts after it keep their width, the clip length and the format are never pushed off the strip */}
+      {/* --- strip-names --- the name has no cap: the readouts below show only where the longest name fits beside them, and
+          a phone's strip (below 46rem) leaves out the eyebrow and lets the name take two lines of small text */}
       <div className="-ml-1.5 flex min-w-0 shrink items-center gap-0.5">
         <button type="button" onClick={onOpenModePicker} aria-haspopup="dialog" className="group flex h-8 min-w-0 shrink items-center gap-2 rounded-md px-1.5 text-left hover:bg-surface-2 cursor-pointer [@media(pointer:coarse)]:h-11" title={t("studio.changeMode")}>
-          <span className="eyebrow shrink-0 text-ink-3 max-sm:hidden">{t("studio.mode")}</span>
-          <span className="min-w-0 max-w-[9rem] truncate text-sm font-medium text-ink sm:max-w-[12rem]" title={modeName}>{modeName}</span>
-          <IconChevronDown size={16} className="shrink-0 text-ink-3 group-hover:text-ink-2" />
+          {/* --- strip-fit --- (C-g4 review) with a mouse the eyebrow and the one-line name from 42.5rem (StudioSkeleton.tsx too) */}
+          <span className="eyebrow hidden shrink-0 text-ink-3 @[46rem]:inline [@media(pointer:fine)]:@[42.5rem]:inline">{t("studio.mode")}</span>
+          <span className="line-clamp-2 min-w-0 break-words text-xs leading-tight font-medium text-ink @[46rem]:line-clamp-1 @[46rem]:text-sm @[46rem]:leading-5 [@media(pointer:fine)]:@[42.5rem]:line-clamp-1 [@media(pointer:fine)]:@[42.5rem]:text-sm [@media(pointer:fine)]:@[42.5rem]:leading-5" title={modeName} data-testid="stage-mode-name">{modeName}</span>
+          <IconChevronDown size={16} className="hidden shrink-0 text-ink-3 group-hover:text-ink-2 @[24rem]:block" />
         </button>
         {near && (
           <>
-            <button type="button" onClick={() => step(near.prev)} aria-label={modes(`${near.prev}.name`)} title={modes(`${near.prev}.name`)} className={arrow} data-testid="stage-mode-prev">
+            <button type="button" onClick={() => step(near.prev)} aria-label={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} title={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} className={arrow} data-testid="stage-mode-prev">
               <IconChevronLeft size={16} />
             </button>
-            <button type="button" onClick={() => step(near.next)} aria-label={modes(`${near.next}.name`)} title={modes(`${near.next}.name`)} className={arrow} data-testid="stage-mode-next">
+            <button type="button" onClick={() => step(near.next)} aria-label={t("studio.nextMode", { name: modes(`${near.next}.name`) })} title={t("studio.nextMode", { name: modes(`${near.next}.name`) })} className={arrow} data-testid="stage-mode-next">
               <IconChevronRight size={16} />
             </button>
           </>
@@ -122,14 +212,19 @@ export default function StageStrip({
       <span className="h-4 w-px shrink-0 bg-line" aria-hidden="true" />
       {/* --- studio-fit --- the seed, the format and the frame rate show where the stage column has room for them (container
           queries: the stage is narrower beside the desk column and the labelled rail), so the time is never cut */}
-      <span className={`${readout} hidden @[46rem]:flex`} title={seed?.pinned ? t("studio.seedPinned") : undefined}>
+      {/* --- strip-names --- (round two C6) and the longest mode name with them: the seed from 56rem (was 46rem), the frame
+          rate from 62rem (was 50rem), the format's long form from 68rem (was 60rem); the time and the format's ratio stay */}
+      {/* --- strip-fit --- (C-g4 review) or from their earlier widths, where the name the strip shows leaves room for them:
+          globals.css shows each data-strip readout by the strip's data-fit (fitStrip above) */}
+      <span className={fitReadout} data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
         <span className="eyebrow text-ink-3">{t("studio.seed")}</span>
         <span className="num text-sm text-ink-2">{seed ? seed.seed : "—"}</span>
         {seed?.pinned && <span role="img" className="h-1.5 w-1.5 rounded-full bg-accent" aria-label={t("studio.seedPinned")} />}
       </span>
       <button type="button" onClick={() => openSetting("videoDuration")} title={controls("videoDuration")} className={`${readoutButton} flex`} data-testid="stage-time">
         <span className={readout}>
-          <span className="eyebrow text-ink-3">{t("studio.time")}</span>
+          {/* --- strip-names --- (round two C6) below 26rem the word is for screen readers only: the name keeps its room */}
+          <span className="eyebrow text-ink-3 @max-[26rem]:sr-only">{t("studio.time")}</span>
           <span className="num text-sm text-ink">
             <span ref={timeLabelRef} className="tabular-nums">
               0.0s
@@ -141,13 +236,14 @@ export default function StageStrip({
       <button type="button" onClick={() => openSetting("videoResolution")} title={controls("videoResolution")} className={`${readoutButton} hidden @[38rem]:flex`} data-testid="stage-format">
         <span className={readout}>
           <span className="eyebrow text-ink-3">{t("studio.format")}</span>
-          {/* --- frame-guide --- (review fix) below 60rem a format with a ratio shows the ratio alone (9:16), so the guide's
-              toggle beside it never takes the mode name's room, a found run's long seed shown too */}
+          {/* --- frame-guide --- (review fix) below 68rem (--- strip-names --- was 60rem) a format with a ratio shows the ratio
+              alone (9:16), so the guide's toggle beside it never takes the mode name's room, a found run's long seed shown too */}
+          {/* --- strip-fit --- (the long form and the ratio's colour by data-strip, as the seed) */}
           <span className="num text-sm text-ink-2">
-            <span className={ratio ? "hidden @[60rem]:inline" : undefined}>{resolution.replace("x", "×")}</span>
+            <span data-strip={ratio ? "format-long" : undefined}>{resolution.replace("x", "×")}</span>
             {ratio && (
-              <span className="text-ink-2 @[60rem]:text-ink-3">
-                <span className="hidden @[60rem]:inline"> · </span>
+              <span data-strip="ratio">
+                <span data-strip="format-long"> · </span>
                 {ratio}
               </span>
             )}
@@ -155,13 +251,13 @@ export default function StageStrip({
         </span>
       </button>
       {/* --- frame-guide --- the guide's toggle, right after the format it shows */}
-      <button type="button" onClick={toggleGuide} aria-pressed={guide} aria-label={t("studio.frameGuide")} title={t("studio.frameGuide")} className={`-ml-2 hidden h-8 w-7 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 hover:text-ink cursor-pointer sm:-ml-4 @[38rem]:inline-flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 ${guide ? "bg-surface-2 text-accent" : "text-ink-3"}`} data-testid="stage-frame-guide">
+      <button type="button" onClick={toggleGuide} aria-pressed={guide} aria-label={t("studio.frameGuide")} title={t("studio.frameGuide")} className={`-ml-2 hidden h-8 w-7 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 hover:text-ink cursor-pointer sm:-ml-4 @[38rem]:inline-flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${guide ? "bg-surface-2 text-accent" : "text-ink-3"}`} data-testid="stage-frame-guide">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true" focusable="false">
           <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
           <rect x="7" y="7" width="6" height="6" rx="1" />
         </svg>
       </button>
-      <span className={`${readout} ml-auto hidden @[50rem]:flex`}>
+      <span className={`${fitReadout} ml-auto`} data-strip="fps">
         {fpsReadout}
         <span className="eyebrow text-ink-3">{sim("fps")}</span>
       </span>

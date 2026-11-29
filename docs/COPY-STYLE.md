@@ -29,6 +29,7 @@ Every string a visitor reads follows this page: messages/*.json (site namespaces
 - Section intro on a marketing page (hero sub, modes wall intro, gallery intro, about paragraphs): at most two sentences for a sub, at most four short sentences for a paragraph, never over 300 characters.
 - FAQ answers and troubleshooting answers: at most three short sentences, at most 200 characters in English.
 - How it works steps: one sentence, at most 110 characters.
+- Mode page setting line (ModePage.setting.<mode>.<n>, what a mode page says each first setting does): one sentence of what the viewer sees, at most 110 characters in English, 140 in Polish and Spanish. Never the slider's range, a memory ceiling, the seed or Find Simulation: those stay in the studio's tooltip.
 - Simulator section intro (Controls.*Desc): at most three sentences, at most 220 characters in English, 280 in Polish and Spanish.
 - Simulator tooltip: at most 300 characters in English, 380 in Polish and Spanish.
 - Meta description: 70 to 160 characters as rendered, with the site name and the numbers filled in.

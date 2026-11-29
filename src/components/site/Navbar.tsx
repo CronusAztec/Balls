@@ -4,13 +4,14 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useWarmUp } from "@/i18n/navigation";
 import { SITE_NAME } from "@/lib/site";
-import { pageBefore, visitPage } from "@/lib/siteTrail"; // --- site-nav ---
+import { hearHistorySteps, pageBefore, visitPage } from "@/lib/siteTrail"; // --- site-nav --- (--- back-arrow --- hearHistorySteps)
 import LanguageSwitcher from "./LanguageSwitcher";
 import { buttonClass } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { IconArrowLeft, IconArrowRight, IconClose, IconMenu, IconUsers } from "@/components/ui/icons";
 import { useAccountHint } from "@/lib/account/hint"; // --- user-accounts ---
 import { cx } from "@/components/ui/cx";
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival --- (C-g3 review) Open the studio plays, as the hero's does
 
 /*
  * --- site-redesign --- The header of every page: a 56 px bar with the wordmark, the destinations, the language switcher
@@ -23,8 +24,14 @@ import { cx } from "@/components/ui/cx";
  * the primary action: on a phone under 390 px it leaves the bar to the wordmark, which never shrinks, and the sheet
  * keeps it. The full bar starts at 1024 px: between 768 and 1023 px its links wrapped and squeezed the wordmark to "J…".
  * While the sheet is open the page behind it is inert and does not scroll, Escape closes it and the focus returns to the
- * menu button. The studio's back arrow goes back in the browser's history when the visitor came from the landing page
- * (they return to the card they left), else it is a link to the wall.
+ * menu button. The studio's back arrow goes back in the browser's history when the visitor came from another page of this
+ * site (they return to the card or the place they left), else it is a link to the wall.
+ * --- back-arrow --- (round two C1) Any page of the site, by a link: a mode page, the gallery and Pricing as well as the
+ * landing page (the installed app has no browser Back, so this arrow is its only way back). A first page (a shared link, a
+ * new tab, a reload) and a page the browser stepped back or forward to keep the link: the entry behind them may be another
+ * site's.
+ * --- play-on-arrival --- (C-g3 review) Open the studio plays the studio's run as it opens, as the hero's button of the same
+ * words does (lib/playOnArrival.ts): a click on the site's own way into the studio.
  */
 
 export default function Navbar({ variant = "default" }: { variant?: "default" | "studio" }) {
@@ -77,10 +84,13 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   }, [menuOpen]);
 
   // --- site-nav --- every page's header says which page is shown, so the studio's back arrow knows where the visitor came from
-  useEffect(() => visitPage(pathname), [pathname]);
-  /** The studio's back arrow: back in history to the landing page the visitor came from; any other click follows the link. */
+  // (--- back-arrow --- and at which address: one the browser stepped to through its history has no known page before it)
+  useEffect(() => visitPage(pathname, window.location.pathname), [pathname]);
+  // --- back-arrow --- (round two C1) and the steps the browser takes through its history (one listener for the document)
+  useEffect(() => hearHistorySteps(window), []);
+  /** The studio's back arrow: back in history to the page of this site the visitor came from; any other click follows the link. */
   const goBack = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pageBefore() !== "/") return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || pageBefore() === null) return;
     e.preventDefault();
     window.history.back();
   };
@@ -160,7 +170,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           </div>
           {/* --- site-nav --- (max-[389px]: a variant wins over the button's own inline-flex, which a bare "hidden" did not) */}
           {!studio && (
-            <Link href="/simulator" className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm}>
+            <Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm}>
               {t("nav.openStudio")}
               <IconArrowRight size={16} />
             </Link>
@@ -211,7 +221,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             </nav>
             <LanguageSwitcher isMobileMenu />
             {!studio && (
-              <Link href="/simulator" onClick={() => setMenuOpen(false)} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm}>
+              <Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm}>
                 {t("nav.openStudio")}
               </Link>
             )}

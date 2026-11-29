@@ -1,16 +1,19 @@
 "use client";
 
-import type { Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import Button, { type ButtonSize, type ButtonVariant } from "@/components/ui/Button";
 import { IconSparkle } from "@/components/ui/icons";
 import type { MakeClipKind } from "@/lib/bot/makeClip"; // --- make-clip-start ---
+import type { ModeId } from "@/lib/physics/types"; // --- make-clip-status ---
 
 /*
  * --- make-clip --- The "Make me a clip" button of the studio (the Mode block's starter area and the ready screen): one press
  * makes a clip of the mode on the page and opens it (useViralBot.ts makeClip). It says "Making your clip…" while it plans and
  * "Another clip" while the page shows the clip it made (--- make-clip-start --- A-g4 review: but a fixed loop's, which has no other
  * clip), and is off while the page records, renders a batch, races in split screen or plays a daily challenge.
+ * --- make-clip-status --- (round two C6, Q7) A screen reader hears the clip a press made: MakeClipStatus, the studio's one polite
+ * live region for it, says "Clip ready: Race, 30 seconds" once the clip is on the page, its mode and its length.
  */
 
 /** What the page tells the studio about "Make me a clip". */
@@ -57,5 +60,40 @@ export default function MakeClipButton({ make, variant = "primary", size = "md",
     >
       {make.busy ? t("makeClipBusy") : make.made && !make.asIs ? t("makeClipAnother") : t("makeClip")}
     </Button>
+  );
+}
+
+/**
+ * --- make-clip-status --- The polite live region that announces a made clip (useViralBot.ts lastMade): its mode, which a
+ * template's clip may change, and the clip length on the page once the press has set it. The page mounts it once, where it
+ * always is (Simulator.tsx, beside the stage strip): the buttons come and go with the starter block and the ready screen, and
+ * a region added together with its words is not read. Each made clip is announced once, and a second clip with the same words
+ * is read again (the words go for a moment first). Nothing is announced on arrival, a mode change or a new clip length.
+ * (C-g4 review) The words go, unannounced, once the page moves to another mode: the clip is no longer on the page, and a
+ * screen reader that reads the region later would name a clip of another mode.
+ */
+export function MakeClipStatus({ made, seconds, mode }: { made: { mode: ModeId } | null; seconds: number; mode: ModeId }) {
+  const t = useTranslations("SiteRedesign.studio");
+  const modes = useTranslations("Modes");
+  const [words, setWords] = useState("");
+  const length = useRef(seconds);
+  const shown = useRef(mode); // --- make-clip-status --- (C-g4 review) the page's mode, for the announcement's timer
+  useEffect(() => {
+    length.current = seconds;
+  }, [seconds]);
+  useEffect(() => {
+    shown.current = mode;
+    if (made && mode !== made.mode) setWords("");
+  }, [mode, made]);
+  useEffect(() => {
+    if (!made) return;
+    setWords("");
+    const id = window.setTimeout(() => shown.current === made.mode && setWords(t("makeClipReady", { mode: modes(`${made.mode}.name`), seconds: length.current })), 150);
+    return () => window.clearTimeout(id);
+  }, [made, t, modes]);
+  return (
+    <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="make-clip-status">
+      {words}
+    </p>
   );
 }

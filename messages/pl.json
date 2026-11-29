@@ -104,7 +104,7 @@
     "shareLink": "Kopiuj link do udostępnienia",
     "shareLinkCopied": "Link skopiowany!",
     "recordTooltip": "Nagrywa scenę na żywo, razem z dźwiękiem, i zapisuje klip, gdy minie jego długość.",
-    "runOver": "Koniec przebiegu · {seconds} s",
+    "runOver": "Koniec przebiegu · {seconds}s",
     "exportThisRun": "Eksportuj ten przebieg",
     "copyRunLink": "Kopiuj link do tego przebiegu",
     "newRun": "Nowy przebieg",
@@ -529,7 +529,7 @@
     "dropLoop": "Deszcz (pętla)",
     "dropLoopTip": "Otwiera podłogę: piłki, które wypadną dołem, wracają na górę, więc utwór nigdy się nie kończy.",
     "picturePaint": "Malowanie obrazka",
-    "picturePaintTip": "Wgraj dowolny obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu – w rytm twojej piosenki, prowadzona tak, by pojawił się cały, w tempie dobranym do końca utworu.",
+    "picturePaintTip": "Wgraj dowolny obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu, w rytm twojej piosenki, prowadzona tak, by pojawił się cały, w tempie dobranym do końca utworu.",
     "picturePaintDesc": "PNG, JPG, WebP albo pierwsza klatka GIF-a. Obrazek jest dopasowany do okręgu i zostaje w Twojej przeglądarce. Pędzel piłki go odkrywa, a przebieg kończy się przy 95% odsłonięcia.",
     "choosePictureFile": "Wybierz obrazek",
     "dropPictureHere": "Upuść obrazek tutaj!",
@@ -592,7 +592,7 @@
     "pwPolygonTip": "Nakłada kulki układów Okrąg i Galaktyka na obrys wielokąta, który obraca się raz na cykl, zamiast na okrąg.",
     "pwPolygonOff": "Okrąg",
     "pwCount": "Wahadła",
-    "pwCountTip": "Ile wahadeł kołysze się obok siebie. Więcej wahadeł to drobniejsze fale i bogatsze akordy; nuty wspinają się po skali durowej od najwolniejszego.",
+    "pwCountTip": "Ile wahadeł kołysze się obok siebie. Więcej wahadeł to drobniejsze fale i bogatsze akordy. Nuty wspinają się po skali durowej od najwolniejszego.",
     "pwBaseOscillations": "Wahnięcia bazowe",
     "pwBaseOscillationsTip": "Ile wahnięć na cykl wykonuje najwolniejsze wahadło (klasyczna fala z Harvardu używa 51). Każde kolejne wahadło wykonuje o jedno więcej – to właśnie stroi rząd tak, że wraca do linii dokładnie raz na cykl. Niższe wartości dają wolną, rzadką falę; wyższe szybką i gęstą.",
     "pwCycleSeconds": "Długość cyklu",
@@ -775,7 +775,7 @@
     "cpCountTip": "Ile kul się zderza. Zwykły zakres suwaka to 10–2000, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Ich rozmiar dobiera się sam, tak by wypełniły pojemnik, a Rozmiar piłki je powiększa lub zmniejsza. Na pierścieniu liczbę lizaków ustala opcja Ciała na pierścieniu, domyślnie 36.",
     "cpCountOnRing": "{count} na pierścieniu",
     "cpSizeSpread": "Różnorodność rozmiarów",
-    "cpSizeSpreadTip": "Jak bardzo kule się różnią: 0 to wszystkie jednakowe, 100% rozrzuca je od jednej trzeciej do trzykrotności rozmiaru bazowego. Masa rośnie z polem, więc duże kule rozpychają małe – a większe kule grają niższe nuty.",
+    "cpSizeSpreadTip": "Jak bardzo kule się różnią: 0 to wszystkie jednakowe, 100% rozrzuca je od jednej trzeciej do trzykrotności rozmiaru bazowego. Masa rośnie z polem, więc duże kule rozpychają małe, a większe kule grają niższe nuty.",
     "cpContainer": "Pojemnik",
     "cpContainerTip": "Kształt, w którym odbijają się kule: okrąg albo kwadrat, oba wypełniają środek filmu.",
     "cpContainerCircle": "Okrąg",
@@ -800,6 +800,7 @@
     "cpRingCount": "Ciała na pierścieniu",
     "cpRingCountTip": "Najwięcej lizaków, ile zmieści pierścień. Krążki zmniejszają się, by zrobić miejsce, a reszta kul czeka z boku.",
     "teamsTab": "Drużyny i tablica wyników",
+    "teamsTabShort": "Drużyny",
     "ballCount": "Liczba piłek",
     "ballCountTip": "Ile piłek startuje na arenie, rozlatując się w równomiernie rozłożonych kierunkach. Pierwsze sześć to piłki z pełną fizyką, w trybie Rośnij dwie, a kolejne dołączają do lekkiego tłumu. W Mnożeniu to liczba startowa. Dwie to dawny tryb dwóch piłek, a z drużynami każda piłka jest drużyną.",
     "teams": "Drużyny",
@@ -1044,10 +1045,10 @@
     "dpSegmentsDouble": "Podwójne",
     "dpSegmentsTriple": "Potrójne",
     "dpCount": "Wahadła",
-    "dpCountTip": "Ile wahadeł wisi na wspólnym punkcie zawieszenia. Każde startuje odrobinę (0,05°) dalej niż poprzednie: najpierw kołyszą się jak jedno, a potem się rozbiegają – efekt motyla. Sparing zawsze używa dwóch.",
+    "dpCountTip": "Ile wahadeł wisi na wspólnym punkcie zawieszenia. Każde startuje odrobinę (0,05°) dalej niż poprzednie: najpierw kołyszą się jak jedno, a potem się rozbiegają. To efekt motyla. Sparing zawsze używa dwóch.",
     "dpSparCount": "2 – sparing",
     "dpSpar": "Sparing",
-    "dpSparTip": "Dwa wahadła wiszą obok siebie, startują jako lustrzane odbicia, a ich kulki zderzają się sprężyście: każde uderzenie gra niski, perkusyjny dźwięk i błyska – mocne rozświetla cały kadr.",
+    "dpSparTip": "Dwa wahadła wiszą obok siebie, startują jako lustrzane odbicia, a ich kulki zderzają się sprężyście: każde uderzenie gra niski, perkusyjny dźwięk i błyska. Mocne rozświetla cały kadr.",
     "dpRandomStart": "Losowy start",
     "dpRandomStartTip": "Włączony: każdy przebieg startuje z wysokiej, chaotycznej pozycji wylosowanej z ziarna – Uruchom ponownie daje nową; znalezione ziarno albo udostępniony link odtwarza ją dokładnie. Wyłączony: kąty startowe poniżej.",
     "dpAngle1": "Kąt startowy 1",
@@ -1170,7 +1171,7 @@
     "plLayers": "Warstwy",
     "plLayersTip": "Ile cienkich tęczowych warstw ma stos. Zwykły zakres suwaka to 20–800, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Gdy moc podwaja się przy każdym uderzeniu, 120 warstw znika w 7 uderzeniach, a 800 w 10.",
     "plSequence": "Ciąg mocy",
-    "plSequenceTip": "Jak rośnie moc po każdym uderzeniu: podwajanie (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), liczby pierwsze (2, 3, 5, 7 …), +1 za uderzenie (1, 2, 3 …) albo chaos – każda moc losowana z ziarna od 0 do dwukrotności dotychczasowego rekordu, więc jedne uderzenia niszczą dziesiątki warstw, a inne niczego nie zmieniają.",
+    "plSequenceTip": "Jak rośnie moc po każdym uderzeniu: podwajanie (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), liczby pierwsze (2, 3, 5, 7 …), +1 za uderzenie (1, 2, 3 …) albo chaos, w którym każda moc jest losowana z ziarna od 0 do dwukrotności dotychczasowego rekordu, więc jedne uderzenia niszczą dziesiątki warstw, a inne niczego nie zmieniają.",
     "plSeqDouble": "Podwajanie (x2)",
     "plSeqFibonacci": "Fibonacci",
     "plSeqPrimes": "Liczby pierwsze",
@@ -1247,7 +1248,7 @@
     "rcShapeCircle": "Koła",
     "rcRosterNote": "Nazwy, kolory i emoji pierwszych sześciu zawodników pochodzą z zakładki Drużyny i tablica wyników.",
     "rcTrackLength": "Długość toru",
-    "rcTrackLengthTip": "Długość jednego okrążenia w ekranach (wysokościach wideo). Dłuższy tor to dłuższy wyścig – około dwóch sekund na ekran.",
+    "rcTrackLengthTip": "Długość jednego okrążenia w ekranach (wysokościach wideo). Dłuższy tor to dłuższy wyścig, około dwóch sekund na ekran.",
     "rcScreens": "ekrany: {count}",
     "rcLaps": "Okrążenia",
     "rcLapsTip": "Rzędy okrążenia wracają tyle razy – tor jest zapętlony. Każde okrążenie kończy ten sam finałowy sektor: strefa zamiany i pas turbo.",
@@ -1322,13 +1323,13 @@
     "btArenaBox": "Pudełko",
     "btArenaCircle": "Koło",
     "btShrink": "Kurcząca się strefa",
-    "btShrinkTip": "Od ósmej sekundy bezpieczna strefa zamyka się przez 30 s i spycha kwadraty do siebie – nigdy ciaśniej, niż potrzebują ci, którzy przetrwali.",
+    "btShrinkTip": "Od ósmej sekundy bezpieczna strefa zamyka się przez 30 s i spycha kwadraty do siebie, nigdy ciaśniej, niż potrzebują ci, którzy przetrwali.",
     "btPowerUps": "Bonusy",
     "btPowerUpsTip": "Leczenie (+35 % HP), tarcza (blokuje następne trafienie) i przyspieszenie (1,5× przez 5 s) pojawiają się w miejscach i chwilach wyznaczonych przez ziarno; bierze je kwadrat, który ich dotknie.",
     "ctfPerTeam": "Kwadraty w drużynie",
     "ctfPerTeamTip": "Ile kwadratów gra po każdej stronie. 2 na 2 to klasyka. Zwykły zakres suwaka to 1–4, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 256 na stronę.",
     "ctfScoreToWin": "Punkty do wygranej",
-    "ctfScoreToWinTip": "Wygrywa drużyna, która pierwsza tyle razy doniesie flagę rywala do swojej bazy; w przeciwnym razie na koniec klipu wygrywa lepszy wynik.",
+    "ctfScoreToWinTip": "Wygrywa drużyna, która pierwsza tyle razy doniesie flagę rywala do swojej bazy. W przeciwnym razie na koniec klipu wygrywa lepszy wynik.",
     "ctfTimeInfo": "Limit czasu: {seconds} s (długość klipu minus baner zwycięzcy)",
     "arenaNudge": "Pchnięcie reżysera",
     "arenaNudgeTip": "Jak mocno reżyser skręca odbicie od ściany w stronę akcji – najbliższego rywala, flagi przeciwnika albo, z flagą, własnej bazy. 0 to czysta fizyka; wszystko zależy od ziarna, więc każdy przebieg da się odtworzyć.",
@@ -1346,7 +1347,7 @@
     "rrObstacles": "Przeszkody",
     "rrObstaclesTip": "Ile przeszkód ma trasa przed metą (przy domyślnym tempie bieg trwa około półtorej sekundy na przeszkodę).",
     "rrSpeed": "Prędkość biegu",
-    "rrSpeedTip": "Prędkość pozioma kwadratu w długościach kostki na sekundę. Szybciej – dłuższe skoki i szersze przeszkody.",
+    "rrSpeedTip": "Prędkość pozioma kwadratu w długościach kostki na sekundę. Im szybciej, tym dłuższe skoki i szersze przeszkody.",
     "rrJump": "Wysokość skoku",
     "rrJumpTip": "Jak wysoko sięga skok, w długościach kostki. Razem z Grawitacją z sekcji Piłka i fizyka wyznacza prędkość wybicia i czas lotu, według którego solver ustawia każdy skok.",
     "rrDensity": "Gęstość",
@@ -1372,7 +1373,7 @@
     "pdAuto": "Automatyczna platforma",
     "pdAutoTip": "Włączone: deterministyczny sterownik przewiduje każde lądowanie i przesuwa tam platformę (jak dobrze – decyduje suwak Umiejętność). Wyłączone: przesuwasz ją wskaźnikiem albo ← → (A / D).",
     "pdSkill": "Umiejętność",
-    "pdSkillTip": "Jak dobrze gra sterownik. Poniżej 100% planuje niektóre złapania odrobinę za wcześnie lub za późno, celuje trochę obok i reaguje później – wszystko z ziarna, więc pudła i koniec gry wypadają dla danego ziarna zawsze w tych samych chwilach. Przy 100% nigdy nie pudłuje.",
+    "pdSkillTip": "Jak dobrze gra sterownik. Poniżej 100% planuje niektóre złapania odrobinę za wcześnie lub za późno, celuje trochę obok i reaguje później. Wszystko to wynika z ziarna, więc pudła i koniec gry wypadają dla danego ziarna zawsze w tych samych chwilach. Przy 100% nigdy nie pudłuje.",
     "pdMisses": "Dozwolone pudła",
     "pdMissesTip": "Ile pudeł, zanim następne zakończy grę (serca nad polem).",
     "pdGoal": "Cel",
@@ -1390,6 +1391,7 @@
     "pdInfoAuto": "Życia: {lives} – pudła sterownika wynikają z ziarna, więc Znajdź symulację może trafić w chwilę końca gry.",
     "pdInfoManual": "Przesuwaj platformę wskaźnikiem albo ← →. Znajdź symulację wymaga automatycznej platformy.",
     "splitTab": "Areny i podzielony ekran",
+    "splitTabShort": "Areny",
     "splitIntro": "Ścigaj 2 lub 4 areny naraz na jednym płótnie i w jednym nagraniu. Każda arena gra według powyższych ustawień; nadaj każdej etykietę i, jeśli chcesz, własne ziarno, grawitację, prędkość piłki, kolor piłki lub tryb.",
     "splitArenaCount": "Areny",
     "splitArenaCountTip": "Ile aren ściga się jednocześnie. 1 to klasyczny pojedynczy widok; 2 i 4 dzielą między siebie eksportowany kwadrat.",
@@ -1436,7 +1438,7 @@
     "vxDuration": "Czas spirali",
     "vxDurationTip": "Ile sekund kulka leci od krawędzi do dziury. Pierścienie są rozmieszczone tak, żeby mijała je w równym tempie; ziarno zmienia to tempo najwyżej o ±8 % – i właśnie tego szuka Znajdź symulację.",
     "vxGravity": "Przyciąganie środka",
-    "vxGravityTip": "Jak mocno ciągnie środek. Ustala szybkość wirowania – ile okrążeń kulka zrobi w drodze na dno – a nie to, ile ta droga trwa.",
+    "vxGravityTip": "Jak mocno ciągnie środek. Ustala, ile okrążeń kulka zrobi w drodze na dno, a nie to, ile ta droga trwa.",
     "vxDepthScale": "Efekt głębi",
     "vxDepthScaleTip": "Wrażenie trójwymiaru: kulki maleją, opadając ku dziurze, a gardziel lejka ciemnieje. 0 zostawia wszystko płaskie.",
     "vxLoop": "Pętla odrodzeń",
@@ -1501,7 +1503,7 @@
     "viralBotTip": "Planuje klipy według przepisu kont, które robią zasięgi (hook w jednym zdaniu, odliczanie, finał w ostatnich sekundach, naprzemienne zakończenia), ocenia każdy z nich, renderuje wszystkie szybkim eksportem i pobiera ZIP z filmami, opisami, manifestem i harmonogramem publikacji.",
     "modeJourney": "Podróż",
     "journeyTitle": "Podróż",
-    "journeyDesc": "Kulka pokonuje etap za etapem w drodze do DOMU, a kamera zjeżdża razem z nią. Ułóż trasę poniżej albo pozwól, by ziarno ją wylosowało.",
+    "journeyDesc": "Kulka pokonuje etap za etapem w drodze do DOMU, a kamera zjeżdża razem z nią. Ułóż własną trasę albo zagraj losową.",
     "journeyAutoStages": "Losowe etapy",
     "journeyAutoStagesTip": "0 odtwarza twoją listę etapów. Każda inna liczba buduje losową trasę z tyloma etapami, a na końcu DOM. Zwykły zakres suwaka kończy się na 12, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 500.",
     "journeyHud": "HUD etapów",
@@ -1615,7 +1617,7 @@
     "spFixedRunLength": "Zawsze {duration}s przy tych ustawieniach. Zmień liczbę nut albo długość nuty",
     "modeBlueprint": "Laboratorium trybów",
     "blTitle": "Laboratorium trybów",
-    "blDesc": "Każda gra tutaj powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i ustaw jej suwaki. Udostępniony link do gry też otworzy się tutaj.",
+    "blDesc": "Każda gra w Laboratorium trybów powstaje z reguł, przez które kulki pękają, łączą się albo mnożą. Wybierz grę i dostosuj jej ustawienia. Udostępniony link do gry też otworzy się w Laboratorium trybów.",
     "blPreset": "Gra",
     "blFromLink": "Z linku",
     "blLinkNote": "Ta gra przyszła z linkiem. Wybierz grę z listy, żeby wrócić do wbudowanych.",
@@ -1651,7 +1653,7 @@
     "modeTerritory": "Terytorium",
     "tyDesc": "Dwie albo cztery drużyny odbijających się kulek malują mapę z kafelków. Kulka przelatuje przez swój kolor i odbija się od każdego innego, przemalowując kafelek, w który trafi. Gdy skończy się odliczanie, wygrywa drużyna z największą liczbą kafelków.",
     "tyTeams": "Drużyny",
-    "tyTeamsTip": "2 drużyny dzielą planszę na górną i dolną połowę, 4 – na ćwiartki. Każda drużyna zaczyna z taką samą liczbą kafelków.",
+    "tyTeamsTip": "2 drużyny dzielą planszę na górną i dolną połowę, a 4 na ćwiartki. Każda drużyna zaczyna z taką samą liczbą kafelków.",
     "tyTeams2": "2 drużyny",
     "tyTeams4": "4 drużyny",
     "tyRosterNote": "Pierwsze drużyny ({count} z {teams}) biorą barwy i nazwy ze składu w sekcji „Drużyny i tablica wyników”; pozostałe – z neonowej palety.",
@@ -1660,7 +1662,7 @@
     "tyBallsPerTeam": "Kulki na drużynę",
     "tyBallsPerTeamTip": "Ile kulek każda drużyna ma na starcie w swoim obszarze. Zwykły zakres suwaka to 1–8, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 500 na drużynę. Więcej kulek to szybciej zmieniające się granice. 4 drużyny × 8 kulek to 32 kulki na planszy.",
     "tyPowers": "Moce",
-    "tyPowersTip": "Jedna moc na drużynę. Pasek u góry nazywa drużynę jej mocą (WIR 52% VS BOMBOWIEC 48%), a drużynę bez mocy – jej nazwą.",
+    "tyPowersTip": "Jedna moc na drużynę. Pasek u góry nazywa drużynę jej mocą (WIR 52% VS BOMBOWIEC 48%), a drużynę bez mocy jej nazwą.",
     "tyPowerOf": "Moc drużyny {team}",
     "tyPowerNone": "Brak",
     "tyPowerVortex": "Wir",
@@ -1805,7 +1807,7 @@
     "ogArrOctagons": "Ośmiokąty",
     "ogArrHex": "Heksy",
     "ogVaried": "Zmienna cecha",
-    "ogVariedTip": "Czym różnią się kule: sprężystością, wysokością startu, chwilą puszczenia, rozmiarem, grawitacją – albo okresem (idealnie sprężyste kule, które nigdy się nie zatrzymują).",
+    "ogVariedTip": "Czym różnią się kule: sprężystością, wysokością startu, chwilą puszczenia, rozmiarem, grawitacją albo okresem (idealnie sprężyste kule, które nigdy się nie zatrzymują).",
     "ogPropBounciness": "Sprężystość",
     "ogPropHeight": "Wysokość zrzutu",
     "ogPropDelay": "Opóźnienie puszczenia",
@@ -1903,7 +1905,7 @@
     "flMatchFfa3": "Każdy na każdego (3)",
     "flMatchFfa4": "Każdy na każdego (4)",
     "flFighters": "Zawodnicy",
-    "flFightersTip": "Zawodnik każdego slotu, pogrupowani według dywizji. Losowy zostawia wybór seedowi – Znajdź symulację przeszukuje wtedy także zestawienie.",
+    "flFightersTip": "Zawodnik każdego slotu, pogrupowani według dywizji. Losowy zostawia wybór seedowi, a Znajdź symulację przeszukuje wtedy także zestawienie.",
     "flFighterN": "Zawodnik {slot}",
     "flTeamOf": "drużyna {team}",
     "flRandom": "Losowy (wybiera seed)",
@@ -2174,7 +2176,7 @@
     "growLawMultiply": "Mnożenie",
     "growLawAdd": "Dodawanie",
     "growOnFill": "Po wypełnieniu",
-    "growOnFillTip": "Zostań: pełna piłka dalej drga (klasyczny tryb). Pętla: zatrzymuje się, kurczy do rozmiaru startowego i startuje znowu – płynna pętla. Zakończ: przebieg kończy się przy wypełnieniu, więc Znajdź symulację może go szukać.",
+    "growOnFillTip": "Zostań: pełna piłka dalej drga (klasyczny tryb). Pętla: zatrzymuje się, kurczy do rozmiaru startowego i startuje znowu, więc klip się zapętla. Zakończ: przebieg kończy się przy wypełnieniu, a Znajdź symulację dopasowuje ten koniec do klipu.",
     "growFillStay": "Zostań",
     "growFillLoop": "Pętla",
     "growFillFinish": "Zakończ",
@@ -2236,7 +2238,7 @@
     "scBalls": "Kulki",
     "scBallsTip": "Ile kulek rysuje gwiazdę, każda swoją. Zwykły zakres suwaka to 1–12, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Kulki ponad wpisane gwiazdy dostają kolejne wolne.",
     "scStars": "Gwiazdy (n/k)",
-    "scStarsTip": "Jedna gwiazda na kulkę w postaci n/k: n punktów na obwodzie, a punkt styku przesuwa się o k punktów przy każdym odbiciu (5/2 to pentagram). Krok mający wspólny dzielnik z n rysuje mniejszą gwiazdę kilka razy (10/4 rysuje 5/2 dwa razy); krok 1 rysuje zwykły wielokąt. Naciśnij Enter, aby zastosować.",
+    "scStarsTip": "Jedna gwiazda na kulkę w postaci n/k: n punktów na obwodzie, a punkt styku przesuwa się o k punktów przy każdym odbiciu (5/2 to pentagram). Krok mający wspólny dzielnik z n rysuje mniejszą gwiazdę kilka razy (10/4 rysuje 5/2 dwa razy), a krok 1 rysuje zwykły wielokąt. Naciśnij Enter, aby zastosować.",
     "scStarsRandom": "Losuj",
     "scStarsRandomTip": "Losowy zestaw względnie pierwszych gwiazd dla kulek: każda z inną liczbą punktów (od 5, nigdy 6) i losowym krokiem, który daje prawdziwą gwiazdę.",
     "scStarsRun": "Gwiazdy przebiegu",
@@ -4850,7 +4852,7 @@
     "cardLoading": "Dzisiejsze wyzwanie",
     "cardText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich. Naciśnij play, obejrzyj dzisiejszy przebieg i wyślij wyzwanie znajomemu.",
     "cardSeed": "Ziarno {seed}",
-    "cardPlayed": "Zagrane dziś · {seconds} s",
+    "cardPlayed": "Zagrane dziś · {seconds}s",
     "cardImageAlt": "{mode}, tryb dzisiejszego wyzwania",
     "play": "Zagraj dzisiejsze ziarno",
     "nextIn": "Następne wyzwanie za {time}",
@@ -4858,7 +4860,7 @@
     "barActive": "Wyzwanie dnia #{number} · {mode} · ziarno {seed}",
     "barIdle": "Wyzwanie dnia: jeden tryb, jedno ziarno, dziś takie same dla wszystkich",
     "resultTitle": "Wyzwanie dnia #{number} ukończone",
-    "resultTime": "{seconds} s",
+    "resultTime": "{seconds}s",
     "resultInvite": "Wyślij znajomym to samo ziarno i porównajcie swoje przebiegi.",
     "copyResult": "Kopiuj link do wyzwania",
     "copied": "Skopiowano. Wklej, gdzie chcesz."
@@ -4868,16 +4870,16 @@
     "metaTitle": "Galeria gotowych symulacji piłek – {siteName}",
     "metaDescription": "{count, plural, one {# gotowe ustawienie} few {# gotowe ustawienia} other {# gotowych ustawień}} z piłkami. Neonowe ucieczki, galaktyki wahadeł, string art, bitwy i wyścigi. Otwórz w darmowym symulatorze i dopasuj do siebie.",
     "badge": "Galeria",
-    "title": "Galeria presetów",
-    "intro": "{count, plural, one {# ręcznie dopracowane ustawienie} few {# ręcznie dopracowane ustawienia} many {# ręcznie dopracowanych ustawień} other {# ręcznie dopracowanego ustawienia}} na start. Każda karta otwiera symulator z tym presetem, tym samym wyglądem i tym samym ziarnem, gotowy do nagrania albo remiksu.",
-    "imageAlt": "Podgląd presetu {name}",
+    "title": "Galeria stylów",
+    "intro": "{count, plural, one {# ręcznie dopracowany styl} few {# ręcznie dopracowane style} many {# ręcznie dopracowanych stylów} other {# ręcznie dopracowanego stylu}} na start. Każda karta otwiera studio z tym stylem i dokładnie tym przebiegiem, który widać na obrazku. Od razu możesz go nagrać albo zremiksować.",
+    "imageAlt": "Podgląd stylu {name}",
     "tryIt": "Wypróbuj",
     "tryAria": "Wypróbuj: {name}",
     "outro": "Zmieniłeś coś i efekt Ci się podoba? Skopiuj link do udostępnienia pod płótnem, a Twoje ustawienia pójdą razem z nim.",
     "cta": "Zacznij od zera",
-    "filterLabel": "Filtruj presety według rodziny",
-    "modeFilterLabel": "Filtruj presety tej rodziny według trybu",
-    "homeTitle": "Zacznij od gotowego presetu",
+    "filterLabel": "Filtruj style według rodziny",
+    "modeFilterLabel": "Filtruj style tej rodziny według trybu",
+    "homeTitle": "Zacznij od gotowego stylu",
     "homeAll": "Zobacz całą galerię"
   },
   "ModePage": {
@@ -4904,12 +4906,251 @@
     "looksTitle": "Zacznij od gotowego stylu",
     "looksIntro": "Każdy styl otwiera studio z własnymi ustawieniami. Karta otwiera dokładnie ten przebieg, który widać na obrazku.",
     "otherLooks": "Albo otwórz jako",
+    "otherLookAria": "Otwórz tryb {mode} w studiu: {look}",
     "settingsTitle": "Co zmienić najpierw",
+    "setting": {
+      "classic": {
+        "1": "Jedno kliknięcie daje jedenaście cienkich tęczowych pierścieni na czerni, ze szczelinami ułożonymi w spiralę.",
+        "2": "Rozłóż szczeliny równo, ustaw je w jednej linii albo poprowadź je spiralą.",
+        "3": "Sąsiednie pierścienie kręcą się w przeciwne strony albo wszystkie razem, a wtedy spirala nie traci kształtu."
+      },
+      "accumulation": {
+        "1": "Ile czasu ma każda piłka na znalezienie szczeliny, zanim zamarznie w miejscu.",
+        "2": "Kolce sterczą do środka z zewnętrznej ściany, więc każda piłka ma więcej do omijania.",
+        "3": "Ile kolców stoi na zewnętrznej ścianie, rozłożonych równo dookoła."
+      },
+      "multiply": {
+        "1": "Ile nowych piłek pojawia się za każdym razem, gdy jedna wymknie się przez szczelinę.",
+        "2": "Każda ucieczka gra wyższą nutę, a gdy rój dojdzie do limitu, przebieg kończy się wybuchem."
+      },
+      "target": {
+        "1": "Ile ponumerowanych celów stoi na ścianie i czeka na trafienie po kolei.",
+        "2": "Przetasuj numery na ścianie, a następny cel może być wszędzie."
+      },
+      "grow": {
+        "1": "O ile piłka rośnie przy każdym odbiciu, a więc jak szybko wypełni pierścień.",
+        "2": "Jedno kliknięcie ustawia wzrost, kolory i wygląd, od powolnego spalania po natychmiastowe wypełnienie.",
+        "3": "Gdy piłka wypełni pierścień, dalej drga, kurczy się i startuje od nowa albo kończy przebieg."
+      },
+      "shatter": {
+        "1": "Ile uderzeń wytrzyma każdy segment, zanim pęknie, więc więcej uderzeń to dłuższa rozbiórka.",
+        "2": "Z ilu kawałków składa się każdy pierścień, a mniejsze kawałki wymagają więcej uderzeń, by wybić wyjście."
+      },
+      "colorMatch": {
+        "1": "Ile kolorów mają segmenty, a przy mniejszej liczbie kolorów trafienia w kolor przychodzą szybciej.",
+        "2": "Ile segmentów ma pierścień, a mniej segmentów to krótszy przebieg."
+      },
+      "portal": {
+        "1": "Ile par portali stoi na pierścieniu, a więcej par szybciej się wypala i otwiera drogę.",
+        "2": "Ile skoków wytrzyma para portali, zanim się wypali i zostawi wyjście."
+      },
+      "colourSort": {
+        "1": "Wybierz gotowe sortowanie, od tęczy w siedmiu kolorach po dziesięć tysięcy świecących kulek."
+      },
+      "conveyor": {
+        "1": "Jak często taśma zrzuca nową piłkę na arenę.",
+        "2": "Piłki spadają w pierścienie do ucieczki, do misy, która się zapełnia, albo na kołki nad przegródkami.",
+        "3": "Każda piłka zamarza tam, gdzie wyląduje, więc stos rośnie i przeszkadza następnej."
+      },
+      "brickRebuild": {
+        "1": "Wybierz gotowe rozbijanie, od jednej piłki z paletką po nową piłkę za każdą cegłę."
+      },
+      "fightLeague": {
+        "1": "Wybierz gotowy pojedynek, a on ustawi zawodników i rodzaj meczu.",
+        "2": "Wybierz pojedynek jeden na jeden, walkę drużyn albo drabinkę, która trwa, aż zostanie jeden mistrz.",
+        "3": "Wybierz zawodnika do każdego slotu spośród dywizji albo zostaw slot losowi."
+      },
+      "battle": {
+        "1": "Ile kwadratów walczy, każdy jako osobna drużyna, w rozmiarze dobranym do areny.",
+        "2": "Zdrowie, z którym startuje każdy kwadrat, więc im go więcej, tym dłuższa bitwa.",
+        "3": "Od ósmej sekundy bezpieczna strefa się zamyka i spycha kwadraty do siebie."
+      },
+      "stringBattle": {
+        "1": "Zdecyduj, czy życie odbiera przecięta nić, dotknięta nić czy zderzenie.",
+        "2": "Ile kulek walczy, a skład drużyn nadaje pierwszym swoje kolory i nazwy.",
+        "3": "Liczba żyć każdej kulki na start, widoczna na kulce, a przy zerze kulka się roztrzaskuje."
+      },
+      "ctf": {
+        "1": "Ile kwadratów gra po każdej stronie, a klasyka to dwa na dwa.",
+        "2": "Ile razy trzeba donieść flagę do bazy, by wygrać, a inaczej na koniec klipu wygrywa lepszy wynik."
+      },
+      "territory": {
+        "1": "Dwie drużyny dzielą planszę na połowy, a cztery na ćwiartki, każda z tą samą liczbą kafelków.",
+        "2": "Ile kulek ma na starcie każda drużyna, a więcej kulek szybciej przesuwa granice.",
+        "3": "Daj każdej drużynie jedną moc, a pasek u góry nazwie drużynę jej mocą."
+      },
+      "landClaim": {
+        "1": "Wczytaj gotową bitwę krajów z jej zasadą, ścianą i długością klipu.",
+        "2": "Uderzenie strąca górny blok, maluje go na kolor uderzającego albo odbiera go rywalowi.",
+        "3": "Ile kolorów walczy o teren, a skład drużyn nadaje pierwszym sześciu nazwy i kolory."
+      },
+      "race": {
+        "1": "Ilu zawodników staje na starcie, a lista drużyn nadaje pierwszym sześciu nazwy i kolory.",
+        "2": "Jak długie jest jedno okrążenie, więc dłuższy tor to dłuższy wyścig.",
+        "3": "Zbuduj tor ze wszystkich przeszkód albo wyróżnij jedną, a puchar weźmie od niej nazwę."
+      },
+      "maze": {
+        "1": "Kulki rykoszetują po korytarzach, trzymają rękę na ścianie albo szukają korytarzy, w których jeszcze nie były.",
+        "2": "Ile kulek ściga się przez labirynt, wpadając jedna chwilę po drugiej.",
+        "3": "Większy labirynt ma węższe korytarze i mniejsze kulki, a jego przejście trwa dłużej."
+      },
+      "songRing": {
+        "1": "Wybierz melodię na pierścieniu albo niespodziankę, a jej tytuł pojawi się dopiero na końcu.",
+        "2": "Ile trwa jedno okrążenie wskazówki, więc krótsze okrążenie gra melodię szybciej.",
+        "3": "Ile kulek lata w pierścieniu, a więcej kulek szybciej zapala nuty."
+      },
+      "drop": {
+        "1": "Ile piłek spada deszczem z góry planszy.",
+        "2": "Przez ile rzędów kołków i belek piłki odbijają się w drodze na dół.",
+        "3": "Otwórz podłogę, a piłki, które wypadną dołem, znów spadną z góry."
+      },
+      "beatDrop": {
+        "1": "Wybierz, co wlatuje pod kulkę, od desek i sprężyn po duże bębny.",
+        "2": "Kamera jedzie za kulką coraz niżej albo kulka odbija się w jednym kadrze.",
+        "3": "Jak wysoko kulka leci między dwoma bitami, tak samo przy każdym tempie."
+      },
+      "beatMachine": {
+        "1": "Wybierz maszynę, od piłki skaczącej po schodach po kulki grające twoją melodię."
+      },
+      "runner": {
+        "1": "Ile przeszkód dzieli kwadrat od mety.",
+        "2": "Jak szybko biegnie kwadrat, a im szybciej, tym dłuższe skoki nad szerszymi przeszkodami.",
+        "3": "Jak wysoko kwadrat skacze nad każdą przeszkodą."
+      },
+      "paddle": {
+        "1": "Jak dobrze gra platforma, a poniżej 100% zaczyna czasem pudłować.",
+        "2": "Na ile pudeł pozwalają serca nad polem, zanim gra się skończy.",
+        "3": "Jak mocno uderzenie poza środkiem platformy wybija piłkę w bok i ją podkręca."
+      },
+      "doublePendulum": {
+        "1": "Dwa ramiona to klasyczne wahadło podwójne, a trzecie dodaje na końcu dziki bicz.",
+        "2": "Ile wahadeł wisi na jednym zaczepie, najpierw kołysząc się jak jedno, a potem rozbiegając się na boki.",
+        "3": "Dwa lustrzane wahadła wiszą obok siebie, a każde zderzenie ich kulek błyska i gra niski dźwięk."
+      },
+      "vortex": {
+        "1": "Ile kulek spływa wirem do dziury, a każda gra po drodze wszystkie pierścienie.",
+        "2": "Ile pierścieni dźwiękowych leży między krawędzią a dziurą, a każdy gra o nutę wyżej niż poprzedni.",
+        "3": "Jak mocno ciągnie środek, a więc ile okrążeń kulka zrobi w drodze na dno."
+      },
+      "collide": {
+        "1": "Ile kul się zderza, a ich rozmiar dobiera się tak, by razem wypełniły pojemnik.",
+        "2": "Jak bardzo kule różnią się rozmiarem, a duże rozpychają małe i grają niższe nuty.",
+        "3": "Każde uderzenie na ułamek sekundy zgniata kulę jak galaretkę."
+      },
+      "box": {
+        "1": "Po pudełku odbijają się kwadraty, koła albo logo w stylu DVD, a trafienie w róg błyska.",
+        "2": "Ile kształtów startuje ze środka, a przenikają się nawzajem, więc każdy trzyma własny rytm.",
+        "3": "Liczba na każdym kształcie spada z każdym uderzeniem w ściankę, a przebieg kończy się, gdy wszystkie dojdą do zera."
+      },
+      "pendulum": {
+        "1": "Zawieś wahadła w rzędzie pod belką, po okręgu albo w wolno obracającej się galaktyce.",
+        "2": "Ile wahadeł kołysze się obok siebie, a im ich więcej, tym drobniejsze fale i bogatsze akordy.",
+        "3": "Ile sekund mija, zanim cały rząd znów stanie w jednej linii."
+      },
+      "polyrhythm": {
+        "1": "Kropki krążą po okręgach, suną po łukach albo kołyszą się jako siatka metronomów.",
+        "2": "Głosy, które zgrywają się na końcu każdego cyklu, głosy, które powoli się rozjeżdżają, albo twoje własne proporcje.",
+        "3": "Ile głosów tyka naraz, a więcej głosów tka gęstsze wzory na skali durowej."
+      },
+      "orbGrid": {
+        "1": "Ile kul stoi w poprzek pola, więc kolumny i rzędy razem ustalają, ile ich podskakuje w klipie.",
+        "2": "Ustaw kule w kwadratową siatkę, w dysk z pierścieni albo w siatkę heksagonalną.",
+        "3": "Czym różnią się kule, na przykład sprężystością, wysokością startu albo chwilą puszczenia."
+      },
+      "hoops": {
+        "1": "Jedno kliknięcie ustawia obręcze, obroty i wygląd, od ośmiu tęczowych obręczy po jedną dużą.",
+        "2": "Ile obręczy wiruje razem, jedna w drugiej, a każda niesie jeden koralik.",
+        "3": "Jak szybko obręcze wirują na początku cyklu, a przy zbyt wolnych obrotach koraliki leżą na dnie."
+      },
+      "starChords": {
+        "1": "Jedno kliknięcie ustawia gwiazdy i wygląd, od pięciu różnych gwiazd po pojedynek dwóch siedmioramiennych.",
+        "2": "Ile kulek odbija się w kole, a każda rysuje własną gwiazdę.",
+        "3": "Jaką gwiazdę rysuje każda kulka, czyli ile punktów ma obwód i o ile przeskakuje każde odbicie."
+      },
+      "ellipseFoci": {
+        "1": "Wybierz punkt wyjścia, od szepczącej galerii po jeden strzał bilardowy albo salwę tysiąca piłek.",
+        "2": "Ile piłek wylatuje naraz z jednego ogniska, by razem przelecieć przez drugie.",
+        "3": "Jak bardzo wydłużony jest stół, od zwykłego koła po długi, wąski owal."
+      },
+      "waveTank": {
+        "1": "Wybierz doświadczenie, od fal przechodzących przez jedną, dwie i siedem szczelin po dwa źródła bez przegrody."
+      },
+      "sandPlate": {
+        "1": "Ile nut zagra płyta, a każda układa piasek w nowy, drobniejszy wzór.",
+        "2": "Ile piasku leży na płycie, a więcej drobinek rysuje pełniejsze linie.",
+        "3": "Jak mocno drga płyta, a mocniejsze drgania szybciej znajdują linie, ale mniej równe."
+      },
+      "drawingMachine": {
+        "1": "Wybierz rysunek, od trzech wahadeł z jednym piórem po pięciopłatkowy kwiat Ziemi i Wenus."
+      },
+      "illusion": {
+        "1": "Piłki na prostych w sekrecie rysują okrąg, odbijają się w wirujących pierścieniach albo malują wokół ukrytego obrazka.",
+        "2": "Ile piłek sunie po prostych, razem rysując mniejszy okrąg toczący się w dużym.",
+        "3": "Kształt, w który malujące piłki nigdy nie wjadą, zostawiony na biało do wypatrzenia."
+      },
+      "lines": {
+        "1": "Na środku stoi mała kropka, od której odbija się piłka, więc wzór z nici wychodzi inny.",
+        "2": "Ile nici zawiąże piłka, zanim gotowy obraz błyśnie z akordem."
+      },
+      "paint": {
+        "1": "Każde odbicie kieruje piłkę ku największej niepomalowanej plamie, więc koło zapełnia się w jednym klipie.",
+        "2": "Wgraj obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu, w rytm twojej piosenki.",
+        "3": "Jak duży jest każdy ślad pędzla w porównaniu z piłką, a większe ślady szybciej pokrywają koło."
+      },
+      "mergeRing": {
+        "1": "Ile poziomów ma drabinka, a więcej poziomów to więcej fuzji przed ostateczną formą.",
+        "2": "Ile rynna czeka między dwiema kulkami, a krótkie przerwy szybko zapełniają pierścień i grożą przepełnieniem.",
+        "3": "Najwyższy poziom, jaki zrzuca rynna, a wyższe zrzuty szybciej prowadzą do ostatecznej formy."
+      },
+      "perfectFit": {
+        "1": "Wybierz łamigłówkę, od trzech prostokątów z pentomin po speedrun albo Tetris w dużej studni.",
+        "2": "Wypełnij trzy prostokąty dwunastoma kształtami z pięciu kwadratów albo zapełniaj i zbijaj całe linie studni Tetrisa."
+      },
+      "bullseye": {
+        "1": "Ile kulek leci w tarczę, a końcowy baner pokazuje sumę i najlepszy strzał.",
+        "2": "Ile punktowanych pierścieni ma tarcza, a im mniej pierścieni, tym każdy szerszy.",
+        "3": "Tarcza jeździ w lewo i w prawo i wozi kulki, które w niej utkwiły."
+      },
+      "spiralGlass": {
+        "1": "Ile zwojów ma szklana spirala, a więcej zwojów to dłuższy przebieg.",
+        "2": "Ile uderzeń wytrzyma szklana płytka, zanim pęknie, więc grube szkło dłużej trzyma kulki na zewnątrz.",
+        "3": "Ile kulek spirala mieści naraz, a odznaka liczy dalej, gdy jest już pełna."
+      },
+      "glass": {
+        "1": "Ile tafli ma pierwszy etap, a głębsze etapy mają ich więcej, więc uderzenia przyspieszają.",
+        "2": "Ile lądowań wytrzyma tafla, zanim się roztrzaska, a każde uderzenie dokłada nowe pęknięcie.",
+        "3": "Przez ile etapów szkła piłka się przebija, zanim dotrze do DOMU."
+      },
+      "powerLayers": {
+        "1": "Ile cienkich tęczowych warstw dzieli piłkę od wolności.",
+        "2": "Jak rośnie moc piłki po każdym uderzeniu, podwajając się, rosnąc jak ciąg Fibonacciego albo skacząc losowo.",
+        "3": "Ile razy na sekundę odbija się piłka, a szybsze odbicia to krótszy przebieg."
+      },
+      "multipliers": {
+        "1": "Ile rzędów bramek dzieli start od DOMU, a kamera jedzie za najniższą piłką.",
+        "2": "Ile piłek wpada na górze, zanim bramki zaczną je klonować.",
+        "3": "Jak często pojawia się każdy rodzaj bramki, a rodzaj ustawiony na zero nie pojawia się wcale."
+      },
+      "journey": {
+        "1": "Ułóż trasę z góry na dół, etap po etapie, a DOM zawsze na końcu.",
+        "2": "Zagraj losową trasę z tyloma etapami albo ustaw zero, by zagrać własną."
+      }
+    },
     "basicsAlso": "Każdy tryb zaczyna się też od podstaw.",
     "basicsOnly": "Pierwszy blok studia ma podstawy, od których zaczyna każdy tryb.",
     "basicsTitle": "Zacznij od podstaw",
     "relatedTitle": "Podobne tryby",
-    "allModes": "Zobacz wszystkie tryby"
+    "allModes": "Zobacz wszystkie tryby",
+    "crumbLabel": "Ścieżka nawigacji",
+    "index": {
+      "metaTitle": "Wszystkie tryby symulacji piłek – {siteName}",
+      "metaDescription": "{count, plural, one {# tryb} few {# tryby} many {# trybów} other {# trybu}} symulacji piłek, rodzina po rodzinie. Każdy ma stronę ze stylami i pierwszymi ustawieniami i działa za darmo w przeglądarce.",
+      "badge": "Wszystkie tryby",
+      "title": "Każdy tryb, rodzina po rodzinie",
+      "intro": "Każdy tryb ma stronę ze swoimi stylami i ustawieniami, które warto zmienić najpierw. Przeczytaj, jak działa, a potem otwórz go w studiu.",
+      "jump": "Przejdź do rodziny",
+      "outro": "Wiesz już, który chcesz? Otwórz studio i wybierz go tam."
+    }
   },
   "Pwa": {
     "installApp": "Zainstaluj aplikację",
@@ -5797,6 +6038,7 @@
       "title": "Satysfakcjonująca fizyka piłek do krótkich filmów.",
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
+      "shelvesLabel": "Przejdź do rodziny",
       "live": "Na żywo",
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",
@@ -5830,6 +6072,8 @@
       "modePicker": "Wybierz tryb",
       "mode": "Tryb",
       "changeMode": "Zmień tryb",
+      "prevMode": "Poprzedni tryb: {name}",
+      "nextMode": "Następny tryb: {name}",
       "seed": "Ziarno",
       "seedPinned": "Przypięte ziarno: każda symulacja je powtarza",
       "time": "Czas",
@@ -5857,6 +6101,7 @@
       "makeClipNote": "Jednym kliknięciem planuje przebieg, który kończy się na czas, dodaje hook i ustawia długość.",
       "makeClipStartNote": "Jednym kliknięciem znajduje przebieg tego trybu, który kończy się na czas, i ustawia długość.",
       "makeClipLoopNote": "Jednym kliknięciem odtwarza od początku własną pętlę tego trybu, gotową do nagrania.",
+      "makeClipReady": "Klip gotowy: {mode}, {seconds, plural, one {# sekunda} few {# sekundy} many {# sekund} other {# sekundy}}",
       "aboutMode": "O tym trybie"
     },
     "dialog": {
@@ -6801,7 +7046,7 @@
     "canvasBalls": "{count, plural, one {# piłka} few {# piłki} many {# piłek} other {# piłki}}",
     "desc": "Górę pudełka wypełnia obraz z cegieł. Każda cegła, której dotknie piłka, pęka, a co kilka rozbitych cegieł pojawia się nowa piłka. Przy 0 cegieł obraz składa się z powrotem kolor po kolorze i wszystko zaczyna się od nowa.",
     "brPreset": "Gotowe ustawienie",
-    "brPresetTip": "Rozbij emblemat: 30 × 30 cegieł, 3 piłki, nowa piłka co 4 rozbite cegły, w tempie klipu wzorcowego. Lawina: nowa piłka za każdą cegłę. Duży obraz: 100 × 100 cegieł z Twojego obrazu. Klasyczny breakout: 1 piłka i paletka, bez mnożenia. Złote kapsuły: paletka łapie kapsuły, które potrajają każdą piłkę. Kalejdoskop: 2 prawdziwe piłki i ich lustrzane odbicia w mozaice.",
+    "brPresetTip": "Rozbij emblemat: 30 × 30 cegieł, 3 piłki, nowa piłka co 4 rozbite cegły. Lawina: nowa piłka za każdą cegłę. Duży obraz: 100 × 100 cegieł z Twojego obrazu. Klasyczny breakout: 1 piłka i paletka. Złote kapsuły: paletka łapie kapsuły, które potrajają każdą piłkę. Kalejdoskop: 2 piłki i ich lustrzane odbicia.",
     "presetEmblem": "Rozbij emblemat",
     "presetAvalanche": "Lawina",
     "presetBigPicture": "Duży obraz",
@@ -6885,7 +7130,7 @@
     "canvasYear": "rok [value]",
     "desc": "Dwie maszyny, które rysują jedną figurę i zaczynają od nowa, więc każdy klip się zapętla. Trzy wahadła prowadzą jedno pióro po papierze albo dwie planety rysują kwiat linią co kilka dni.",
     "dmPreset": "Ustawienie",
-    "dmPresetTip": "Trzy wahadła, jedno pióro: wzorcowy harmonograf (1,5 Hz, 2% różnicy, wahadło obrotowe dwa razy szybsze). Lissajous 3:2: dwa wahadła w stosunku 2:3, bez obrotowego. Gasnąca róża: silne wahadło obrotowe i szybkie tarcie. Ziemia i Wenus: 13 : 8, osiem lat, pentagram. Ziemia i Mars: ich prawdziwe okresy, więc wzór powoli się obraca. Jowisz i Saturn: 5 : 2, trójkąt.",
+    "dmPresetTip": "Trzy wahadła, jedno pióro: wahadło obrotowe dwa razy szybsze. Lissajous 3:2: dwa wahadła, bez obrotowego. Gasnąca róża: silne wahadło obrotowe i szybkie tarcie. Ziemia i Wenus: 13 : 8, pentagram. Ziemia i Mars: ich prawdziwe okresy, więc wzór powoli się obraca. Jowisz i Saturn: 5 : 2, trójkąt.",
     "presetThreePendulums": "Trzy wahadła, jedno pióro",
     "presetLissajous": "Lissajous 3:2",
     "presetDecayRose": "Gasnąca róża",
@@ -7195,7 +7440,7 @@
       },
       "gallery": {
         "title": "Gotowe symulacje piłek",
-        "sub": "Otwórz preset, dopasuj go do siebie i wyeksportuj klip."
+        "sub": "Otwórz styl, dopasuj go do siebie i wyeksportuj klip."
       },
       "download": {
         "title": "Symulator jako aplikacja na Windows",

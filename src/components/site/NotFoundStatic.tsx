@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { routing, type Locale } from "@/i18n/routing";
 import { BASE_PATH, SITE_NAME } from "@/lib/site";
-import { bestLocale, localeOfPath, unprefixedRedirectScript } from "@/lib/localeRedirect"; // --- site-nav ---
+import { bestLocale, localeOfPath, pagePathOf, unprefixedRedirectScript } from "@/lib/localeRedirect"; // --- site-nav --- (--- not-found-languages --- pagePathOf)
 import NotFoundContent from "@/components/site/NotFoundContent";
+import { LanguageLinksPath } from "@/components/site/Footer"; // --- not-found-languages ---
 import en from "../../../messages/en.json";
 import pl from "../../../messages/pl.json";
 import es from "../../../messages/es.json";
@@ -48,9 +49,13 @@ function localeFromLocation(): Locale {
  */
 export default function NotFoundStatic() {
   const [locale, setLocale] = useState<Locale>(routing.defaultLocale);
+  // --- not-found-languages --- (Round two, C9) where the footer's language links lead: in the HTML (rendered for /404, and
+  // /<locale>/404/ is no page) each language's home page, in the browser the address asked for, in each language
+  const [pagePath, setPagePath] = useState("/");
   useEffect(() => {
     const detected = localeFromLocation();
     setLocale(detected);
+    setPagePath(pagePathOf(window.location.pathname, BASE_PATH)); // --- not-found-languages ---
     document.documentElement.lang = detected;
   }, []);
   return (
@@ -60,7 +65,9 @@ export default function NotFoundStatic() {
       <NextIntlClientProvider key={locale} locale={locale} messages={MESSAGES[locale]} timeZone="UTC">
         {/* --- review fix (ui-i18n) --- React owns the page's single <title> (hoisted into <head>), in the detected language */}
         <title>{`${MESSAGES[locale].NotFound.title} – ${SITE_NAME}`}</title>
-        <NotFoundContent />
+        <LanguageLinksPath.Provider value={pagePath /* --- not-found-languages --- */}>
+          <NotFoundContent />
+        </LanguageLinksPath.Provider>
       </NextIntlClientProvider>
     </>
   );

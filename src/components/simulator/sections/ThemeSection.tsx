@@ -68,7 +68,9 @@ function ThemeCard({ label, selected, edited, onClick, children }: { label: stri
       className={`flex flex-col items-stretch gap-1 p-1 rounded-lg transition-all cursor-pointer bg-surface-2/60 hover:bg-surface-3/70 ${selected ? (edited ? "ring-2 ring-accent/50" : "ring-2 ring-accent") : "ring-1 ring-transparent"}`}
     >
       {children}
-      <span className={`block text-xs leading-tight truncate ${selected ? "text-accent font-semibold" : "text-ink-2"}`}>{label}</span>
+      {/* --- one-name --- (round two, C5) a name takes a second line rather than an ellipsis ("Zachód słońca" on the first
+          screen's cards); a word too long for a line of its own still breaks rather than spill past the card */}
+      <span className={`text-xs leading-tight line-clamp-2 break-words ${selected ? "text-accent font-semibold" : "text-ink-2"}`}>{label}</span>
     </button>
   );
 }

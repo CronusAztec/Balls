@@ -5,6 +5,9 @@ import { GALLERY } from "@/content/gallery";
 import { CHANGELOG } from "@/content/changelog"; // --- changelog ---
 import { FAQ_KEYS } from "@/lib/faq";
 import { MODE_CARD_ORDER } from "@/lib/modes";
+import { MODE_FIRST_SETTINGS, MODE_INTROS, modePageModes, modeSettingLineKey, starterSettings } from "@/lib/modePages"; // --- mode-page-words ---
+import { LOOK_NAMES } from "@/content/looks"; // --- mode-page-words --- (C4) the looks' names a mode page shows
+import type { ModeId } from "@/lib/physics/types";
 import { IntlMessageFormat } from "intl-messageformat"; // --- seo --- (plural forms in a meta string)
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -14,7 +17,8 @@ import es from "../messages/es.json";
  * --- copy-pass --- The house style of docs/COPY-STYLE.md, enforced on every string a visitor reads: the site namespaces of
  * messages/*.json, the /download page's keys, the simulator's section intros (Controls.*Desc) and its longest tooltips, and
  * the preset gallery (src/content/gallery.ts). No sentence dashes, semicolons, parentheses in running copy, other creators'
- * account names or engine lectures; the budgets of the style guide; the shape of the studio guide and the FAQ.
+ * account names or engine lectures; the budgets of the style guide; the shape of the studio guide and the FAQ. (--- mode-page-words
+ * --- Round two, C4: and every studio string a mode page shows, with the looks' names, read from what the page renders.)
  */
 
 type Locale = "en" | "pl" | "es";
@@ -41,10 +45,23 @@ function covered(key: string): boolean {
   if (/^(Privacy|Terms|Disclaimer|Account|Press)\.meta(Title|Description)$/.test(key)) return true; // --- seo --- the search snippets of the pages whose body text is legal copy
   if (DOWNLOAD_PREFIXES.some((p) => key === p || key.startsWith(p))) return true;
   if (VIRAL_TEMPLATE_PREFIXES.some((p) => key.startsWith(p))) return true; // --- templates ---
+  if (MODE_PAGE_KEYS.has(key)) return true; // --- mode-page-words --- (C4) the studio's strings a mode page shows
   return SECTION_INTRO.test(key) || TIPS.includes(key) || RANGE_TIPS.has(key) || key === COLOUR_SORT_INTRO;
 }
 
 const FLAT: Record<Locale, Record<string, string>> = { en: flatten(en), pl: flatten(pl), es: flatten(es) };
+/**
+ * --- mode-page-words --- (Round two, C4) The studio's messages a mode page shows (src/app/[locale]/modes/[mode]/page.tsx), read
+ * from the tables the page renders: its "How it plays" (MODE_INTROS), its first settings' names (MODE_FIRST_SETTINGS), with the
+ * studio's tooltip wherever the page's own line (ModePage.setting.<mode>.<n>) is missing, as the page then shows the tip, and the
+ * basics every page lists (starterSettings). So a studio string never reaches a site page unchecked. The looks' names live in
+ * src/content/looks.ts (coveredStrings).
+ */
+const MODE_PAGE_KEYS: ReadonlySet<string> = new Set([
+  ...Object.values(MODE_INTROS),
+  ...Object.entries(MODE_FIRST_SETTINGS).flatMap(([mode, keys]) => keys.flatMap((key, i) => (typeof FLAT.en[modeSettingLineKey(mode as ModeId, i)] === "string" ? [key] : [key, `${key}Tip`]))),
+  ...modePageModes().flatMap((mode) => starterSettings(mode).map((key) => `Controls.${key}`)),
+]);
 /**
  * --- unlimited-sizes --- (review fix) The tips that say a typed number goes past the slider's usual range (the usual-range
  * sentence of tests/wideSliders.test.ts), and the Wide sliders switch's and a value past the slider's notes on that range.
@@ -63,6 +80,8 @@ function coveredStrings(locale: Locale): [string, string][] {
     out.push([`Changelog:${release.id}.headline`, release.headline[locale]]);
     release.items.forEach((item, i) => out.push([`Changelog:${release.id}.${i}`, item.text[locale]]));
   }
+  // --- mode-page-words --- (C4) the names of the looks every mode page offers (Plain, the card's, the challenge's): `Looks:<kind>`
+  for (const [kind, name] of Object.entries(LOOK_NAMES)) out.push([`Looks:${kind}`, name[locale]]);
   return out;
 }
 
@@ -107,6 +126,10 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
       for (const key of [...TIPS, COLOUR_SORT_INTRO, "SiteRedesign.hero.sub", "Desktop.intro", "DesktopAiFix.downloadModelNote", "Controls.sbDesc", "Desktop.update.available", "Desktop.update.ready" /* --- low-findings-2 --- */, "Changelog.title", "WhatsNew.body", `Changelog:${CHANGELOG[0].id}.headline`, `Changelog:${CHANGELOG[0].id}.0` /* --- changelog --- */]) expect(keys, `${locale} ${key}`).toContain(key);
       for (const key of RANGE_TIPS) expect(keys, `${locale} ${key}`).toContain(key); // --- unlimited-sizes --- (review fix)
       for (const key of ["ViralBot.formats.getOut.hook", "ViralBot.things.classic", "ViralBot.looks.simple.line"]) expect(keys, `${locale} ${key}`).toContain(key); // --- templates ---
+      // --- mode-page-words --- (C4) every studio string a mode page shows, among them the intros outside Controls.*Desc, and the looks' names
+      expect(MODE_PAGE_KEYS.size, locale).toBeGreaterThan(150);
+      for (const key of MODE_PAGE_KEYS) expect(keys, `${locale} ${key}`).toContain(key);
+      for (const key of ["WaveTank.desc", "PerfectFit.desc", "Controls.pwLayout", "WaveTank.wtPreset", "Controls.theme", "Controls.ballColor", "Looks:plain", "Looks:card", "Looks:daily"]) expect(keys, `${locale} ${key}`).toContain(key);
     }
   });
 
@@ -155,6 +178,35 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
     const description = /<p [^>]*data-poster-description[^>]*>/.exec(card)?.[0] ?? "";
     expect(description).not.toBe("");
     expect(description).not.toMatch(/line-clamp|truncate|overflow-hidden|max-h-/);
+  });
+
+  // --- mode-page-words --- (Round two, C3) What a mode page says each first setting does is its own line (ModePage.setting.<mode>.<n>,
+  // n from 1 in MODE_FIRST_SETTINGS order), never the studio's tooltip with its slider range and seed: one line per setting, one
+  // sentence within 110 characters in English and 140 in Polish and Spanish. Every page of the wall has its lines (C3 the first 25,
+  // C4 the rest), so no page falls back to the studio's tooltip. (C-g1 review) Nor a memory ceiling, in the tips' own phrasings
+  // ("A run builds at most 5,000"), and each line reads on the page exactly as written: the page formats it as an ICU message.
+  it("gives every first setting a mode page lists one line: one sentence of what the viewer sees, within 110 characters in English and 140 in Polish and Spanish", () => {
+    const STUDIO_TALK = /slider|typed number|\bseed|Find Simulation|suwak|wpisan|ziarn|Znajdź symulację|deslizador|semilla|Buscar simulación|builds at most|holds at most|\bmemory\b|buduje najwyżej|mieści najwyżej|pamię|crea como mucho|admite como mucho|tiene como mucho|memoria/i;
+    for (const locale of Object.keys(LOCALES) as Locale[]) {
+      const lines = (LOCALES[locale] as { ModePage: { setting: Record<string, Record<string, string>> } }).ModePage.setting;
+      for (const [mode, byNumber] of Object.entries(lines)) {
+        const settings = MODE_FIRST_SETTINGS[mode as ModeId] ?? [];
+        expect([locale, mode, Object.keys(byNumber)]).toEqual([locale, mode, settings.map((_, i) => String(i + 1))]);
+        for (const [n, text] of Object.entries(byNumber)) {
+          expect(length(text), `${locale} ${mode}.${n}: ${text}`).toBeLessThanOrEqual(locale === "en" ? 110 : 140);
+          expect(sentences(text), `${locale} ${mode}.${n}: ${text}`).toBe(1);
+          expect(text, `${locale} ${mode}.${n}`).toMatch(/\.$/);
+          expect(text, `${locale} ${mode}.${n}`).not.toMatch(STUDIO_TALK);
+          expect(String(new IntlMessageFormat(text, locale).format()), `${locale} ${mode}.${n}`).toBe(text); // --- mode-page-words --- (C-g1 review)
+        }
+      }
+      const first = modePageModes().slice(0, 25);
+      expect(first.length).toBe(25);
+      for (const mode of first) expect([locale, mode, Object.keys(lines[mode] ?? {}).length]).toEqual([locale, mode, (MODE_FIRST_SETTINGS[mode] ?? []).length]);
+      // --- mode-page-words --- (C4) and the rest of the wall: every mode with first settings has a line for each
+      for (const mode of modePageModes()) expect([locale, mode, Object.keys(lines[mode] ?? {}).length]).toEqual([locale, mode, (MODE_FIRST_SETTINGS[mode] ?? []).length]);
+      expect(Object.keys(lines).sort()).toEqual(Object.keys(MODE_FIRST_SETTINGS).sort());
+    }
   });
 
   it("keeps the simulator's section intros and long tips within their budgets", () => {

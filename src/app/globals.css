@@ -368,12 +368,16 @@ dialog.ui-dialog[open] {
  *  ≥ 1280 px  rail with its labels, 200 px (240 px from 1536 px) | stage | panel 340 px (380 px from 1536 px), rail and
  *             panel sticky under the header
  *  900–1279   stage | the desk, a sticky column of 340 px: the tab strip on top, the panel scrolling under it
- *  768–899    the stage, then the rail as a horizontal tab strip (sticky under the header) and the panel below it
- *  < 768      the stage first, the transport bar sticky at the bottom, the tab strip as the peek of a bottom sheet that
- *             opens to half the height with the panel; the stage stays in view above it (scaled down to fit)
+ *  768–899    held sideways (landscape): as 900–1279 (--- tablet-sheet --- C-g4 review: the panel under the stage, the
+ *             page scrolling it along, took the canvas off the screen with one tap on the tab strip; the sheet's strip and
+ *             bar would cover 100 px of a sideways phone's first screen of canvas, 844 × 390)
+ *  < 768      (and 768–899 held upright) the stage first, the transport bar sticky at the bottom, the tab strip as the peek
+ *             of a bottom sheet that opens to half the height with the panel; the stage stays in view above it (scaled down
+ *             to fit). --- tablet-sheet --- (round two C7) portrait tablets (768, 810, 820, 834 px) have the sheet: the panel
+ *             under the stage, the page scrolling it along, took the canvas off the screen with one tap on the tab strip
  * The canvas frame is sized from the viewport only (svh, the stage column's width), never from the content around it, so
  * the canvas changes size exactly when the window does – the moment the canvas re-measures itself.
- * --- studio-fit --- The tab strip of the phone and of the desk column stacks each item's icon over its label (five or six
+ * --- studio-fit --- The tab strip of the sheet and of the desk column stacks each item's icon over its label (five or six
  * show at once) and fades out at its right edge, the sign that it scrolls on.
  */
 @layer components {
@@ -415,15 +419,23 @@ dialog.ui-dialog[open] {
     aspect-ratio: 1 / 1;
     width: min(calc(100cqw - 24px), max(240px, calc(var(--studio-h) - var(--studio-chrome))));
   }
+  /* --- transport-words --- (C-g3 review) the bar is as tall as its 1x-8x speeds' row (38 px, 50 px on a touch screen, with
+     the padding and the top line) with the speeds and without them: before a run, after it and in the studio's skeleton, so
+     neither Start nor the studio taking over from its skeleton moves what is under the bar (it was 56 px, 59 px with them) */
   .studio-transport {
     display: flex;
-    min-height: 56px;
+    min-height: 59px;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
     border-top: 1px solid var(--color-line);
     background: var(--color-bg);
     padding: 10px 12px;
+  }
+  @media (pointer: coarse) {
+    .studio-transport {
+      min-height: 71px;
+    }
   }
   .studio-finder {
     display: flex;
@@ -499,6 +511,11 @@ dialog.ui-dialog[open] {
   .studio-rail-search .studio-rail-label {
     display: none;
   }
+  /* --- one-name --- (round two, C5) an item with a short label (TabStrip's data-label words): the full one here, the
+     short one in the two-line labels of the tab strip below */
+  .studio-rail-label [data-label="short"] {
+    display: none;
+  }
 
   /* The panel. */
   .studio-panel {
@@ -542,8 +559,10 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* Phones: the desk is a bottom sheet – the tab strip its peek, the panel its body. */
-  @media (width < 768px) {
+  /* Phones and portrait tablets: the desk is a bottom sheet – the tab strip its peek, the panel its body. (--- tablet-sheet ---
+     round two C7: up to 899.98 px held upright, with the query of Controls.tsx; the stage frame keeps its 16:9 from 640 px,
+     so a seeded link plays the same run on a tablet as before) */
+  @media (width < 768px), (width < 900px) and (orientation: portrait) {
     .studio-main {
       padding-bottom: var(--studio-rail-h);
     }
@@ -620,8 +639,13 @@ dialog.ui-dialog[open] {
   }
 
   /* --- studio-fit --- 900–1279 px: stage | desk. The desk is a sticky column the height of the screen under the header:
-     the tab strip on top, the panel under it scrolling on its own, so the canvas stays in view while a slider moves. */
-  @media (900px <= width < 1280px) {
+     the tab strip on top, the panel under it scrolling on its own, so the canvas stays in view while a slider moves.
+     --- tablet-sheet --- (round two C-g4 review) 768–899 px held sideways too: there the panel under the stage scrolled the
+     canvas off the screen with one tap on the tab strip (a phone of 844 × 390, an 800 × 600 window), and the sheet's strip
+     and bar would cover 100 px of its first screen. The frame keeps its 16:9 (its world 800 × 450). The column keeps its
+     340 px: at 300 px a Spanish Fight League's sound rows stuck out of it by 18 px, and a sideways phone's canvas is the
+     same 426 × 240 with either */
+  @media (900px <= width < 1280px), (768px <= width < 900px) and (orientation: landscape) {
     .studio {
       grid-template-columns: minmax(0, 1fr) 340px;
       grid-template-areas: "stage desk";
@@ -774,10 +798,11 @@ dialog.ui-dialog[open] {
     }
   }
 
-  /* --- studio-fit --- the tab strip of a phone (the sheet's peek) and of the desk column (900–1279 px): each item's icon
-     over its label in two short lines, so five or six items show at once, and a fade at the right edge where the strip
-     scrolls on (an empty end of the strip's own width lets the last item leave the fade) */
-  @media (width < 768px), (900px <= width < 1280px) {
+  /* --- studio-fit --- the tab strip of a phone or a portrait tablet (the sheet's peek: --- tablet-sheet ---) and of the desk
+     column (900–1279 px, and 768–899 px held sideways: C-g4 review), so every width under 1280 px: each item's icon over its
+     label in two short lines, so five or six items show at once, and a fade at the right edge where the strip scrolls on (an
+     empty end of the strip's own width lets the last item leave the fade) */
+  @media (width < 1280px) {
     .studio {
       --studio-rail-h: 62px;
     }
@@ -821,6 +846,14 @@ dialog.ui-dialog[open] {
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
     }
+    /* --- one-name --- (round two, C5) a label longer than two of these lines shows its short word instead of an ellipsis:
+       "Arenas" for "Arenas & Split Screen", "Drużyny" for "Drużyny i tablica wyników" (the button keeps the whole name) */
+    .studio-rail-label [data-label="full"] {
+      display: none;
+    }
+    .studio-rail-label [data-label="short"] {
+      display: inline;
+    }
     .studio-rail-item[aria-pressed="true"] {
       background: var(--color-surface-2);
     }
@@ -853,6 +886,51 @@ dialog.ui-dialog[open] {
     outline-offset: -1px;
     box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.5);
     pointer-events: none;
+  }
+
+  /* --- strip-fit --- (round two C-g4 review) the stage strip's readouts by the stage column's width and the look the strip
+     measured for the name it shows (StageStrip.tsx fitStrip, data-fit): "wide" keeps the earlier widths (the seed from
+     46rem, the frame rate from 50rem, the format's long form from 60rem), "seed" the seed's alone, and with neither the
+     widths at which the longest name of every language fits (56rem, 62rem, 68rem) */
+  .stage-strip :is([data-strip="seed"], [data-strip="fps"]),
+  .stage-strip [data-strip="format-long"] {
+    display: none;
+  }
+  @container (width >= 46rem) {
+    .stage-strip:is([data-fit="wide"], [data-fit="seed"]) [data-strip="seed"] {
+      display: flex;
+    }
+  }
+  @container (width >= 50rem) {
+    .stage-strip[data-fit="wide"] [data-strip="fps"] {
+      display: flex;
+    }
+  }
+  @container (width >= 56rem) {
+    .stage-strip [data-strip="seed"] {
+      display: flex;
+    }
+  }
+  @container (width >= 60rem) {
+    .stage-strip[data-fit="wide"] [data-strip="format-long"] {
+      display: inline;
+    }
+    .stage-strip[data-fit="wide"] [data-strip="ratio"] {
+      color: var(--color-ink-3);
+    }
+  }
+  @container (width >= 62rem) {
+    .stage-strip [data-strip="fps"] {
+      display: flex;
+    }
+  }
+  @container (width >= 68rem) {
+    .stage-strip [data-strip="format-long"] {
+      display: inline;
+    }
+    .stage-strip [data-strip="ratio"] {
+      color: var(--color-ink-3);
+    }
   }
 
   /* --- studio-first-open --- the studio skeleton's load bar (StudioSkeleton.tsx): it fills most of the strip while the page's

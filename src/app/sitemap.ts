@@ -10,7 +10,7 @@ import { modePageModes, modePagePath } from "@/lib/modePages"; // --- mode-pages
  * Rendered at build time into out/sitemap.xml. Add new static routes here – only indexable ones: a page whose metadata says
  * `robots: { index: false }` (the feedback form, the account page) stays out (--- review fix (site-static) ---).
  */
-const STATIC_PATHS: readonly string[] = ["", "/simulator", "/about", "/tiktok-ball-videos", "/privacy", "/terms", "/disclaimer", "/gallery" /* --- daily-gallery --- the preset gallery */, "/download" /* --- desktop-exe --- the Windows app */, "/pricing" /* --- paywall-gate --- Free and Pro */, "/changelog" /* --- changelog --- what changed, newest first */, "/press" /* --- press --- the press page */, "/licences" /* --- legal-audit --- the third-party licences */];
+const STATIC_PATHS: readonly string[] = ["", "/simulator", "/about", "/tiktok-ball-videos", "/privacy", "/terms", "/disclaimer", "/gallery" /* --- daily-gallery --- the preset gallery */, "/download" /* --- desktop-exe --- the Windows app */, "/pricing" /* --- paywall-gate --- Free and Pro */, "/changelog" /* --- changelog --- what changed, newest first */, "/press" /* --- press --- the press page */, "/licences" /* --- legal-audit --- the third-party licences */, "/modes" /* --- modes-index --- every mode page, family by family */];
 
 export const dynamic = "force-static";
 

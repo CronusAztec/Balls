@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { pageClientNamespaces, pickMessages } from "@/i18n/clientMessages"; // --- review fix (performance) ---
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
-import Hero from "@/components/site/Hero";
+import Hero, { HeroShelves } from "@/components/site/Hero"; // --- hero-shelves ---
 import ModesOverview from "@/components/site/ModesOverview";
 import HowItWorks from "@/components/site/HowItWorks";
 import FAQ from "@/components/site/FAQ";
@@ -42,7 +42,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     featureList: [layout("featuresModes", { count: MODE_CARD_ORDER.length }), ...(layout.raw("features") as string[])],
   });
 
-  // --- site-redesign --- hero (with the live preview), --- home-looks --- the gallery's row, today's challenge, the modes wall, how it works, the FAQ
+  // --- site-redesign --- hero (with the live preview), --- hero-shelves --- the wall's shelves below 1024 px, --- home-looks --- the gallery's row, today's challenge, the modes wall, how it works, the FAQ
   return (
     <NextIntlClientProvider messages={clientMessages}>
       <div className="min-h-screen bg-bg text-ink">
@@ -53,6 +53,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <Navbar />
         <main id="content">
           <Hero />
+          {/* --- hero-shelves --- below 1024 px, the wall's shelves right under the hero (Round two, C10) */}
+          <HeroShelves />
           {/* --- home-looks --- six finished looks of the gallery, right under the hero */}
           <HomeGallery />
           {/* --- daily-gallery --- today's challenge, below the hero */}

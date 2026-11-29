@@ -3,13 +3,15 @@ import { Link } from "@/i18n/navigation";
 import StudioLink from "./StudioLink"; // --- link-warm-up ---
 import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/icons";
-import { modesForFilter } from "@/lib/siteDesign";
+import { modeShelves, modesForFilter } from "@/lib/siteDesign";
 import DownloadAppButton from "./DownloadAppButton"; // --- desktop-exe ---
 import LivePreview from "./LivePreview";
 import { PLANS, formatUsd } from "@/lib/billing/config"; // --- paywall-gate ---
 import { assetPath } from "@/lib/site"; // --- studio-first-open ---
 import type { ModeId } from "@/lib/physics/types";
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
+import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
+import PlayLink from "./PlayLink"; // --- play-on-arrival ---
 
 /*
  * --- site-redesign --- The landing hero: the headline (at most eight words), one sentence, the primary action, the way
@@ -19,6 +21,8 @@ import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
  * well-known modes' pictures sits right under the buttons there: the first screen of a phone shows pictures, not only text,
  * and each opens its mode in the studio. (Background pictures, like the live frame's, not <img>: the mode cards stay the
  * page's only <img> of each preview, and a hidden row loads none.)
+ * --- play-on-arrival --- (round two C2) The call to action and the pictures play their run as the studio opens (PlayLink,
+ * lib/playOnArrival.ts).
  */
 
 /** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
@@ -58,10 +62,10 @@ export default function Hero() {
               const name = modes(`${id}.name`);
               return (
                 <li key={id} className="min-w-0">
-                  <Link href={cardHref(id) /* --- card-looks --- the look its picture shows */} className="group block rounded-lg" aria-label={t("hero.previewOpen", { mode: name })}>
+                  <PlayLink href={cardHref(id) /* --- card-looks --- the look its picture shows */} className="group block rounded-lg" aria-label={t("hero.previewOpen", { mode: name })}>
                     <span aria-hidden="true" className="block aspect-square rounded-lg border border-line bg-surface-2 bg-cover bg-center transition-colors duration-150 group-hover:border-line-strong" style={{ backgroundImage: `url("${assetPath(`/modes/${id}.webp`)}")` }} />
                     <span className="mt-1.5 block text-xs leading-tight text-ink-2 group-hover:text-ink">{name}</span>
-                  </Link>
+                  </PlayLink>
                 </li>
               );
             })}
@@ -92,5 +96,39 @@ export default function Hero() {
         <LivePreview />
       </div>
     </section>
+  );
+}
+
+/**
+ * --- hero-shelves --- (Round two, C10) Below 1024 px, where the hero stacks and its live frame comes after the text, the modes
+ * wall's shelves as chips right under the hero, each with its count: the first scroll past the hero meets a way into the
+ * modes, not the looks row and today's challenge first. A chip opens the wall on its shelf (ShelfLink). One line that scrolls
+ * sideways on a phone, wrapped from 640 px, like the wall's own chips; the words are the wall's (SiteRedesign.families) and
+ * the row's own label (SiteRedesign.hero.shelvesLabel). From 1024 px the hero stands beside its live frame, about a screen
+ * high, and the row is not drawn (display: none), so the page there is as it was.
+ */
+export function HeroShelves() {
+  const s = useTranslations("SiteRedesign");
+  const chip = "inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11";
+  return (
+    <nav aria-labelledby="hero-shelves-title" className="border-b border-line lg:hidden" data-testid="hero-shelves">
+      <div className="site-container py-6">
+        <p id="hero-shelves-title" className="eyebrow text-ink-3">
+          {s("hero.shelvesLabel")}
+        </p>
+        {/* (under 640 px the line always runs past the screen's edge: it fades out there, as the wall's chips do, and its end
+            padding lets the last chip scroll clear of the fade) */}
+        <ul className="-mx-4 mt-3 flex min-w-0 gap-2 overflow-x-auto py-1 pl-4 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
+          {modeShelves().map((shelf) => (
+            <li key={shelf.id} className="flex shrink-0">
+              <ShelfLink shelf={shelf.id} className={chip}>
+                {s(`families.${shelf.id}`)}
+                <span className="num text-xs text-ink-3">{shelf.modes.length}</span>
+              </ShelfLink>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
   );
 }

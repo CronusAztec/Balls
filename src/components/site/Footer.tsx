@@ -1,5 +1,6 @@
 "use client";
 
+import { createContext, useContext } from "react"; // --- not-found-languages ---
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { LOCALE_OPTIONS } from "@/i18n/routing";
@@ -25,7 +26,12 @@ import { cx } from "@/components/ui/cx";
  * it is on: the studio's three in the studio, "/" for the mode search on the landing page, and nothing anywhere else. The
  * studio says so itself (`shortcuts="studio"`): a path prefix also matched a 404 under /simulator/, whose static HTML is
  * rendered for another path, so its client render differed and threw.
+ * --- not-found-languages --- (Round two, C9) The static 404 page names the page its language links lead to
+ * (LanguageLinksPath): its HTML is rendered for /404, so the path read here would be /404, which is no page in any language.
  */
+
+/** --- not-found-languages --- The page the language links lead to, where the page says so (null: the page itself). */
+export const LanguageLinksPath = createContext<string | null>(null);
 
 const FAMILY_HEADINGS: Record<string, string> = { escape: "modesEscape", battle: "modesBattle", music: "modesMusic", loops: "modesLoops", smash: "modesSmash", journey: "modesJourney", lab: "modesLab" /* --- blueprint --- */ };
 
@@ -37,6 +43,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
   const desktop = useTranslations("DesktopLink"); // --- desktop-exe --- (a small namespace: every page hands it to the client)
   const locale = useLocale();
   const pathname = usePathname();
+  const languagePath = useContext(LanguageLinksPath); // --- not-found-languages ---
   const mod = useModifierKey();
   const switchLocale = useSwitchLocale();
   const inStudio = shortcuts === "studio";
@@ -121,7 +128,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
             {LOCALE_OPTIONS.map((opt) => (
               <li key={opt.code}>
                 <Link
-                  href={pathname}
+                  href={languagePath ?? pathname /* --- not-found-languages --- */}
                   locale={opt.code}
                   lang={opt.code}
                   aria-current={opt.code === locale ? "true" : undefined}

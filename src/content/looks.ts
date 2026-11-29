@@ -27,7 +27,9 @@ export interface StudioLook {
 export const LOOK_NAMES: Readonly<Record<Exclude<LookKind, "gallery">, LocalizedText>> = {
   plain: { en: "Plain", pl: "Zwykły", es: "Sencillo" },
   card: { en: "As pictured", pl: "Jak na obrazku", es: "Como en la imagen" },
-  daily: { en: "Challenge look", pl: "Wygląd wyzwania", es: "Estilo del reto" }, // (E1 review: names a look, not the challenge itself)
+  // (E1 review: names a look, not the challenge itself. --- one-name --- Round two, C5: with the word the gallery and the Looks
+  // row use for a look in each language, look, styl and estilo)
+  daily: { en: "Challenge look", pl: "Styl wyzwania", es: "Estilo del reto" },
 };
 
 /** A link's query without its mode and seed: the settings alone. */

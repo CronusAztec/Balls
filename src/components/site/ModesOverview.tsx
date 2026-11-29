@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { flushSync } from "react-dom"; // --- hero-shelves --- (C-g2 review) the shelf is drawn before focus moves to its chip
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { ModeId } from "@/lib/physics/types";
@@ -16,8 +17,10 @@ import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
 import Kbd from "@/components/ui/Kbd";
 import { inputClass } from "@/components/ui/Field";
-import { IconClose, IconInfo, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { IconClose, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { cx } from "@/components/ui/cx";
 import PosterCard from "./PosterCard";
 
@@ -79,7 +82,8 @@ function wallHistory(): { q: string } | null {
  * stays out of the address: it is kept in this history entry's state, so Back and a reload bring it back (a link may still
  * carry ?q=merge, and the wall takes it over). The address never keeps "#modes" once the wall is shown: with it, Back from
  * the studio would land at the top of the wall and not at the card the visitor left from. In the picker the search takes
- * the focus on open (on a touch screen the current card does, so no keyboard covers the cards), a Recent row under the
+ * the focus on open (on a touch screen the current card does, so no keyboard covers the cards; a letter typed on a card or
+ * a chip goes into the search all the same: --- picker-keys ---), a Recent row under the
  * chips holds the last picks, the shelf, the sort and the scroll position are remembered, the current card is scrolled
  * into view, the arrow keys move between the cards, and "Surprise me" picks a mode at random. On a touch screen the
  * keyboard's search key only closes the keyboard, and on a screen under 500 px high (a phone held sideways) the bar scrolls
@@ -87,6 +91,8 @@ function wallHistory(): { q: string } | null {
  * --- card-looks --- A card opens the look its picture shows (lib/thumbnails/heroMoments.ts cardQuery: the picture's settings,
  * or its look on the page's start pace, and its seed where that run ends inside the clip): the landing page's card links there,
  * and the picker's card of another mode sends it with the mode. The current mode's card switches to it as before.
+ * --- play-on-arrival --- (round two C2) The landing page's card plays its run as the studio opens (lib/playOnArrival.ts), as
+ * the picker's card plays at once.
  */
 export default function ModesOverview({
   interactive = false,
@@ -201,13 +207,34 @@ export default function ModesOverview({
       return { state, seen: !!kept };
     };
     const show = (e: Event) => {
-      const id = (e as CustomEvent<unknown>).detail;
+      // (the footer's links send a shelf; --- hero-shelves --- the landing row's chips, ShelfLink, send { shelf, push: true })
+      const detail = (e as CustomEvent<unknown>).detail;
+      const asked = typeof detail === "object" && detail !== null ? (detail as { shelf?: unknown; push?: unknown }) : { shelf: detail };
+      const id = asked.shelf;
       if (typeof id !== "string" || !(MODE_SHELF_IDS as readonly string[]).includes(id)) return;
       // The wall answers (the event is cancelled), so the link that asked does not load this page a second time.
       e.preventDefault();
-      setShelf(id as ShelfId);
-      setQuery("");
+      // --- hero-shelves --- (C-g2 review) a link that asks for a history entry gets it here, only once the wall answers (a link
+      // no wall answers is followed, and the browser makes its one entry), and before the wall scrolls, so the browser keeps
+      // the scroll position the visitor left for Back. The shelf's address: the sort kept, the search left out, as the wall
+      // writes it.
+      if (asked.push === true) {
+        try {
+          const search = wallStateToSearch({ ...wallStateFromSearch(window.location.search), shelf: id as ShelfId, query: "" }, window.location.search);
+          if (search !== window.location.search || window.location.hash) window.history.pushState(null, "", `${window.location.pathname}${search}`);
+        } catch {
+          /* an address that cannot be written: the wall still shows the shelf, and Back leaves the page as before */
+        }
+      }
+      flushSync(() => {
+        setShelf(id as ShelfId);
+        setQuery("");
+      });
       sectionRef.current?.scrollIntoView({ behavior: "instant" });
+      // --- hero-shelves --- (C-g2 review) and focus follows to the shelf's chip: a keyboard press on a link far above the wall
+      // (the landing row's, the footer's) would otherwise leave focus there, and the next Tab would scroll the page back to it.
+      // (A pointer's press shows no focus ring there: the browser draws one for a keyboard's.)
+      chipsRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
     };
     const onPop = () => void read(false);
     const onHash = () => {
@@ -397,6 +424,18 @@ export default function ModesOverview({
       changeQuery("");
     }
   };
+  // --- picker-keys --- (round two C1) in the picker, a letter typed away from its search field (on a card, a shelf chip or a
+  // Recent button: on a touch screen the dialog opens on the current card) goes into the search, as the visitor meant, and "/"
+  // takes the focus there, as on the landing page. Space and Enter still press what has the focus, and the arrows still move
+  const onPickerKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key.length !== 1 || e.key === " " || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    const at = e.target as HTMLElement;
+    const input = inputRef.current;
+    if (!input || at === input || at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) return;
+    e.preventDefault();
+    if (e.key !== "/") changeQuery(query + e.key);
+    input.focus({ preventScroll: true });
+  };
 
   const card = (id: ModeId, headingLevel: "h3" | "h4") => {
     const name = nameOf(id);
@@ -430,7 +469,15 @@ export default function ModesOverview({
       // --- mode-pages --- (Lane E, E3) beside the card, an info button over its picture's top-right corner opens the mode's page;
       // the card itself still opens the studio (a link cannot hold another, so the two are siblings)
       <div key={id} className="relative min-w-0">
-        <Link href={cardHref(id) /* --- card-looks --- */} data-mode-card={id} className={cardClass} onClick={() => rememberRecentMode(id)}>
+        <Link
+          href={cardHref(id) /* --- card-looks --- */}
+          data-mode-card={id}
+          className={cardClass}
+          onClick={(e) => {
+            rememberRecentMode(id);
+            playOnArrivalClick(e, cardHref(id)); // --- play-on-arrival --- (round two C2) the run plays as the studio opens
+          }}
+        >
           {content}
         </Link>
         <Link
@@ -441,7 +488,8 @@ export default function ModesOverview({
           data-mode-info={id}
         >
           <span className="inline-flex h-8 w-8 items-center justify-center rounded-full [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-bg/80 [@media(pointer:coarse)]:backdrop-blur-sm">
-            <IconInfo size={16} />
+            {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
+            <MaskIcon name="info" className="h-4 w-4" />
           </span>
         </Link>
       </div>
@@ -567,7 +615,9 @@ export default function ModesOverview({
   const wallGrid = cx("grid gap-x-4", flat ? "gap-y-8" : "gap-y-12", picker ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5");
 
   return (
-    <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
+    <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} onKeyDown={picker ? onPickerKey : undefined /* --- picker-keys --- */} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
+      {/* --- icon-mask --- the info buttons' mask, once (the studio's picker draws no info button) */}
+      {!interactive && <MaskIconStyle icons={["info"]} />}
       {variant === "page" && (
         <div>
           <h2 id="modes-title" className="text-2xl font-bold text-ink">

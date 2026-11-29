@@ -23,8 +23,10 @@ import Tooltip from "./Tooltip";
 import StageStrip from "./studio/StageStrip";
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
+import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
 import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
+import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
 import Button from "@/components/ui/Button";
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
 import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
@@ -154,7 +156,7 @@ import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOv
 import { clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
-import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
+import MakeClipButton, { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
 import type { SplitScreenCanvasOptions, SplitScreenLabels } from "./splitScreenCanvas";
 import { vortexSettingsOf } from "@/lib/physics/modes/vortex"; // --- gerald-vortex ---
 import { FUNNEL_SPIN_RESTART_FIELDS } from "@/lib/physics/funnelSpin"; // --- funnel-spin ---
@@ -2115,7 +2117,9 @@ export default function Simulator() {
     const held = new Set<string>();
     const direction = () => (held.has("ArrowRight") || held.has("KeyD") ? 1 : 0) - (held.has("ArrowLeft") || held.has("KeyA") ? 1 : 0);
     const onDown = (e: KeyboardEvent) => {
-      if (typing(e)) return;
+      // --- picker-keys --- (round two C1) a key pressed in an open dialog (the mode picker, the palette) is the dialog's:
+      // it neither jumps nor steers the run behind it, and Space still presses the dialog's focused card or button
+      if (typing(e) || document.querySelector("dialog[open]")) return;
       if (s.mode === "runner") {
         if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
           e.preventDefault();
@@ -2480,6 +2484,14 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ start / pause / loop */
 
+  // --- play-on-arrival --- (C-g3 review) what a run's start sets on the page, in one place: Start (and a pick in the picker,
+  // which presses it) and a run that plays on arrival (its block below starts the sound itself, as a refused sound must not
+  // leave that run waiting) both begin the run here
+  const beginRun = useCallback(() => {
+    setIsStarted(true);
+    setAudioEnabled(true);
+    setIsPaused(false);
+  }, []);
   const start = useCallback(async () => {
     if (!audioRef.current) {
       audioRef.current = new ToneGenerator();
@@ -2487,10 +2499,8 @@ export default function Simulator() {
       audioRef.current.getMusicBed().setPlayingListener(setMusicPlaying);
     }
     await audioRef.current.start();
-    setIsStarted(true);
-    setAudioEnabled(true);
-    setIsPaused(false);
-  }, []);
+    beginRun();
+  }, [beginRun]);
 
   // Mode picked from the "Game Modes" cards further down the page (custom DOM event).
   // --- studio-play --- every sender of the event is a visitor's pick (the picker, the palette, the stage strip's arrows, a
@@ -2527,6 +2537,9 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --- play-on-arrival --- (round two C2) a run that started on arrival while the browser kept its sound off: its sounds go to
+  // a held voice until the first tap brings the sound in (the arrival's block, after make-clip below)
+  const soundWaitsRef = useRef(false);
   // Sound events + audio analyser + finished detection, polled once per frame.
   useEffect(() => {
     let raf = 0;
@@ -2534,7 +2547,7 @@ export default function Simulator() {
     let tick = 0;
     const loop = () => {
       const engine = engineRef.current;
-      const audio = audioRef.current;
+      const audio = soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current; // --- play-on-arrival ---
       if (engine && audio) {
         const ownSound = audio.hasOwnSound(); // --- ring-voices --- (review fix B2)
         for (const raw of engine.consumeSoundEvents()) {
@@ -2762,6 +2775,10 @@ export default function Simulator() {
         if (isStarted) setIsPaused((p) => !p);
         else if (!isSearching && !isRecording) start().catch(() => undefined); // (as the Start button would)
       } else if (e.code === "KeyR" && !e.metaKey && !e.ctrlKey) {
+        // --- picker-keys --- (round two C1) not while a dialog is open: the mode picker invites typing (its search, and
+        // letters typed on its cards and chips go there), so an "r" must not restart the run behind it. A focused button or
+        // link keeps R, unlike Space (R presses nothing): a visitor who clicked Pause still restarts with R
+        if (e.defaultPrevented || e.altKey || document.querySelector("dialog[open]")) return;
         e.preventDefault();
         restart();
       }
@@ -2990,6 +3007,23 @@ export default function Simulator() {
   const [batchActive, setBatchActive] = useState(false);
   const batchActiveRef = useRef(false);
   batchActiveRef.current = batchActive;
+  // --- transport-words --- (Round two, C9) a finished fast export's card under the bar (its file and Publish) shows whole: the
+  // page scrolls just enough to lift it above the window's bottom edge, or above a phone's tab strip, never its top under
+  // the header; not for a batch's clips (one after the other) nor with a phone's sheet open (the stage is fitted above it)
+  useEffect(() => {
+    if (fastExport.status !== "done" || batchActiveRef.current) return;
+    // (a frame on: the phone's fixed tab strip is placed anew as the export hands the page back)
+    const frame = requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>('[data-testid="fast-export-result"]');
+      if (!card || document.querySelector(".studio-sheet-open")) return;
+      const desk = document.querySelector<HTMLElement>(".studio-desk");
+      const floor = window.innerHeight - (desk && getComputedStyle(desk).position === "fixed" ? desk.offsetHeight : 0);
+      const box = card.getBoundingClientRect();
+      const by = Math.min(box.bottom + 8 - floor, box.top - 72);
+      if (by > 0) window.scrollBy({ top: by, behavior: scrollBehavior() });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fastExport.status]);
   const startFastExport = useCallback(async () => {
     const batchJob = batchExportRef.current; // --- batch-render ---
     batchExportRef.current = null;
@@ -3742,6 +3776,58 @@ export default function Simulator() {
   }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad]);
   // --- end make-clip ---
 
+  // --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio (lib/playOnArrival.ts: a
+  // mode card, a picture of the hero, a look, a mode page's Open in the studio, the gallery's Try it, the hero's Open the studio)
+  // plays its run as soon as the engine is ready, as a pick in the picker does: the run the address names, on its seed (pinned
+  // by the effects above, in this same commit), as a press of Start would play it. A shared, typed or pasted link, another
+  // site's, a new tab and a reload keep waiting for Start (no click left a word for them), and so do a daily challenge (its own
+  // Play), ?make=1 (it sets its clip up), a recording and a Find. A browser that keeps the sound off without a press on this
+  // page (the click was on the one before) still plays the run, its sounds held (the frame loop above): the first tap or key
+  // brings the sound in. The address is the one the page opened at, read in the first render as the link's seed is.
+  const [arrivalQuery] = useState(() => searchParams.toString());
+  const arrivalAskedRef = useRef(false);
+  const soundWakeRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!engineReady || arrivalAskedRef.current) return;
+    arrivalAskedRef.current = true;
+    const audio = audioRef.current;
+    if (!takePlayOnArrival(arrivalQuery) || !audio || dailyAtLoad || makeAtLoad || isRecording || isSearching || isStarted || batchActiveRef.current) return;
+    let alive = true;
+    const heard = () => {
+      soundWaitsRef.current = false;
+      soundWakeRef.current?.();
+      soundWakeRef.current = null;
+    };
+    soundWaitsRef.current = true;
+    const inTime = audio.start().then(
+      () => {
+        heard();
+        return true;
+      },
+      () => false,
+    );
+    const waited = new Promise<boolean>((done) => window.setTimeout(() => done(false), ARRIVAL_SOUND_WAIT_MS));
+    void Promise.race([inTime, waited]).then((soundOn) => {
+      if (!alive) return;
+      if (!soundOn && soundWaitsRef.current) {
+        // (each tap or key asks again, in the press itself, until the sound is on)
+        const wake = () => void audio.start().then(heard, () => undefined);
+        const presses = ["pointerup", "touchend", "keydown"] as const;
+        for (const type of presses) window.addEventListener(type, wake, true);
+        soundWakeRef.current = () => {
+          for (const type of presses) window.removeEventListener(type, wake, true);
+        };
+      }
+      beginRun(); // (C-g3 review: as start() does)
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engineReady]);
+  useEffect(() => () => soundWakeRef.current?.(), []);
+  // --- end play-on-arrival ---
+
   const onResetSection = useCallback(
     (section: ControlSection) => {
       update(sectionDefaults(section, settings.mode, themeLookRef.current)); // --- pace-as-look --- (A-g1 review) the run the rest of the page is on: the start look's or the link base's
@@ -3980,6 +4066,8 @@ export default function Simulator() {
   // speeds hide and Pause goes at the finish, and the keyboard would drop to the page and skip Restart on the next Tab. Only a
   // focus the finish took away moves (a Find or Record button that still shows keeps it), and a click elsewhere forgets the bar.
   const transportRef = useRef<HTMLDivElement>(null);
+  useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
+  const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
   useEffect(() => {
@@ -4490,7 +4578,9 @@ export default function Simulator() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [s.ballFace, s.faceOverImage, s.ballName, s.nameLabel, s.ballSquash, s.faceSounds, s.hitSoundMode],
   );
-  const onCharacterChirp = useCallback((kind: ChirpKind) => audioRef.current?.playCharacterChirp(kind), []);
+  // (--- play-on-arrival --- (C-g3 review) through the held voice too, while a run that started on arrival waits for its first
+  // tap: a suspended context would keep each chirp and play them all at once on that tap)
+  const onCharacterChirp = useCallback((kind: ChirpKind) => (soundWaitsRef.current && audioRef.current ? heldVoice(audioRef.current) : audioRef.current)?.playCharacterChirp(kind), []);
   // --- end gerald-faces ---
 
   // --- teams --- the roster, names, scoreboard and translated labels the canvas draws with (null without a roster)
@@ -4644,6 +4734,8 @@ export default function Simulator() {
         resolution={s.recordingResolution}
         fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />}
       />
+      {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
+      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} />
       <div className="studio-stage-area stage-vignette relative">
         {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
         {shareCopied && (
@@ -4797,37 +4889,60 @@ export default function Simulator() {
         </div>
       )}
       <div ref={transportRef} className="studio-transport @container" role="group" aria-label={t("SiteRedesign.studio.transport")}>
-        <div className="flex items-center gap-1.5">
-          {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
-          {!isStarted && !isSearching && (
-            <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
-              {t("Simulator.startSimulator")}
-            </Button>
-          )}
-          {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
-          {isStarted && finished && !isRecording && (
-            <Button ref={restartButtonRef} variant="primary" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-              {t("Simulator.restartSimulation")}
-            </Button>
-          )}
-          {isStarted && !finished && (
-            <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
-              {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
-            </Button>
-          )}
-          {isStarted && !isRecording && !finished && (
-            <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-              <span className="sr-only @[40rem]:not-sr-only">{t("Simulator.restart")}</span>
-            </Button>
-          )}
-        </div>
-        <div className={isStarted && !finished /* --- run-end --- (no speeds for a run that is over: the bar keeps to one line on a phone) */ ? "flex items-center" : "invisible hidden items-center @[40rem]:flex"}>
-          <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
-        </div>
+        {/* --- transport-words --- (Round two, C9; C-g3 review) while a run plays: Pause, Restart and the 1x-8x speeds. Before and
+            after it, Start or Restart Simulation stands over the room those controls take, held unseen (data-run-room: the
+            room of Pause and of Restart without its word, and the speeds themselves), so the bar has the same room for its
+            words in every state: the fitter gives Find, Fast export and Copy share link the same words before, during and
+            after a run (studio/transportWords.ts), they never move when a run starts or ends, and the bar keeps its height.
+            Where a run's controls do not fit on the line with the rest (a phone, whose bar wraps while a run plays) the fitter
+            lets the room go, as before. Restart's word comes last: only while a run plays, in what room is left */}
+        {runPlays ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+                {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
+              </Button>
+              {!isRecording && (
+                <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  <span data-word="restart" className="data-[word-off]:sr-only">{t("Simulator.restart")}</span>
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center">
+              <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+            </div>
+          </>
+        ) : (
+          <div className="grid items-center">
+            <div className="col-start-1 row-start-1 flex items-center gap-1.5">
+              {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
+              {!isStarted && !isSearching && (
+                <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
+                  {t("Simulator.startSimulator")}
+                </Button>
+              )}
+              {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
+              {isStarted && finished && !isRecording && (
+                <Button ref={restartButtonRef} variant="primary" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  {t("Simulator.restartSimulation")}
+                </Button>
+              )}
+            </div>
+            <div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">
+              {/* (after Start in the page, as the speeds were: the bar's first button is Start. Pause's room is its min-w-[6.5rem],
+                  Restart's without its word px-3 around a 16 px icon) */}
+              <div className="flex items-center gap-1.5">
+                <span className="w-[6.5rem]" />
+                <span className="w-10" />
+              </div>
+              <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+            </div>
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-1.5">
           {finderShown && (
             <Button variant="secondary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
-              <span className="sr-only @[52rem]:not-sr-only">
+              <span data-word="find" className="data-[word-off]:sr-only">
                 {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
             </Button>
@@ -4844,9 +4959,9 @@ export default function Simulator() {
             <span>{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
             {!isRecording && <WatermarkBadge compact /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
-          <FastExportButton {...fastExportPanel} labelClassName="sr-only @[50rem]:not-sr-only" /* --- fast-render --- */ />
-          <Button variant="ghost" size="sm" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />}>
-            <span className="sr-only @[68rem]:not-sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
+          <FastExportButton {...fastExportPanel} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
+          <Button variant="ghost" size="sm" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+            <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>
       </div>
