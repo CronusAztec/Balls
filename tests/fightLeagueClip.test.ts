@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -9,6 +9,7 @@ import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { findSimulation, simulateOutcomeRun, simulateSeed, type FinderRequest } from "@/lib/simulation/finder";
 import { clipConstraintsMet, finishWindowMiss, outcomeMatches, outcomeMiss, type RunSummary } from "@/lib/simulation/outcomes";
 import { createEngineForSettings } from "@/lib/simulation/finder";
+import { findSimulationBudgeted, usesBudgetedSearch } from "@/lib/simulation/unlimitedFinder";
 import { FL_INTRO_MS, flRunSummary } from "@/lib/physics/modes/fightLeague";
 import { FL_FINALE_SEC } from "@/lib/physics/modes/fightLeagueFx";
 import { FL_WIN_HOLD_SEC } from "@/lib/physics/modes/fightLeague";
@@ -257,7 +258,8 @@ describe("Make a clip end to end (Thor vs Loki)", () => {
     const plan = planFlClip({ kind: "single", bucket: "standard", story: "any", hp: base.flHp, baseKoSec: measureFlKoSec(base, WORLD), bossWaves: 6, showEstimateSec: 0 });
     expect(plan.hp).toBeGreaterThan(100); // Thor vs Loki at 100 HP is over well before 20 s
     const s = fight({ flHp: plan.hp });
-    const request: FinderRequest = { ...finderRequestOfSettings(s, WORLD, 60), targetDurationSec: plan.targetSec, toleranceSec: plan.toleranceSec, maxSeeds: 200 };
+    // (the page's Make a clip request: the plan's target and tolerance, and its answer – a run that crowns a side, Simulator.tsx runFinderWith)
+    const request: FinderRequest = { ...finderRequestOfSettings(s, WORLD, 60), targetDurationSec: plan.targetSec, toleranceSec: plan.toleranceSec, maxSeeds: 200, crowned: plan.crowned };
     const found = await withFrames(() => findSimulation(request, () => undefined));
     expect(found.found).toBe(true);
     expect(flClipKoInWindow(plan, found.duration)).toBe(true);
@@ -277,6 +279,58 @@ describe("Make a clip end to end (Thor vs Loki)", () => {
     expect(["Thor", "Loki"]).toContain(winner);
     expect(flClipNamesOf(v)).toMatchObject({ a: "Thor", b: "Loki" });
     expect(flRunSummary(v).bouts).toBe(1);
+  });
+
+  // --- fl-overhaul --- (Stage 6) a run can end naming nobody (README "The verdict": a double KO, both down within FL_KO_GRACE_MS):
+  // the length search took it, and the clip answered "Who wins?" with "? wins!" (about 1 % of the runs that end in the KO window)
+  it("never answers 'Who wins?' with nobody: the crowned length search passes over a double KO, while the Find panel's own search keeps it", { timeout: 120_000 }, async () => {
+    const base = fight();
+    const plan = planFlClip({ kind: "single", bucket: "standard", story: "any", hp: base.flHp, baseKoSec: measureFlKoSec(base, WORLD), bossWaves: 6, showEstimateSec: 0 });
+    expect(plan.crowned).toBe(true);
+    expect(single("standard", "cliffhanger").crowned).toBe(false); // (it never answers)
+    const s = fight({ flHp: plan.hp });
+    const paced: FinderRequest = { ...finderRequestOfSettings(s, WORLD, 60), targetDurationSec: plan.targetSec, toleranceSec: plan.toleranceSec, maxSeeds: 1 };
+    // the first seed from 1 whose paced run names nobody within 3 s of the clip's KO (about 1 run in 80; one in the KO window
+    // itself is about 1 in 600, too rare to find by a short scan after a retune, so the search below aims at this run's own length)
+    let nobody = -1;
+    let nobodySec = 0;
+    for (let seed = 1; seed <= 1000 && nobody < 0; seed++) {
+      let named = true;
+      const ms = simulateSeed(seed, paced, 60_000, (e) => {
+        named = flClipWinnerName(e.getFightLeagueView()) !== "";
+      });
+      if (!named && Math.abs(ms - 1000 * plan.targetSec) <= 3000) {
+        nobody = seed;
+        nobodySec = ms / 1000;
+      }
+    }
+    expect(nobody).toBeGreaterThan(0);
+    // the length search at that run's length with the clip's tolerance: the finder's seed base is the clock, so it tests that run first
+    const panel: FinderRequest = { ...paced, targetDurationSec: nobodySec };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(nobody);
+    try {
+      const asPanel = await withFrames(() => findSimulation(panel, () => undefined));
+      expect([asPanel.found, asPanel.seed]).toEqual([true, nobody]);
+      const clip = await withFrames(() => findSimulation({ ...panel, maxSeeds: 200, crowned: plan.crowned }, () => undefined));
+      expect(clip.found).toBe(true);
+      expect(clip.seed).not.toBe(nobody);
+      expect(Math.abs(clip.duration - nobodySec)).toBeLessThanOrEqual(plan.toleranceSec + 1e-9);
+      const engine = createEngineForSettings(panel.physicsConfig, "fightLeague", panel.modeSettings, clip.seed);
+      while (!engine.isSimulationFinished()) engine.update(1000 / 60, 0);
+      expect(["Thor", "Loki"]).toContain(flClipWinnerName(engine.getFightLeagueView()));
+      // the No limits search (time-sliced by whole steps) keeps the same rule; within the sliders' ranges No limits plays the same
+      // runs (its clock stands still here, so a slow step never cuts its seeds: the same seeds in the same order as above)
+      const free: FinderRequest = { ...panel, physicsConfig: { ...panel.physicsConfig, unlimited: true } };
+      expect(usesBudgetedSearch(free)).toBe(true);
+      const still = () => 0;
+      const later = (fn: () => void) => void setTimeout(fn, 0);
+      const asFreePanel = await findSimulationBudgeted(free, () => undefined, undefined, still, later);
+      expect([asFreePanel.found, asFreePanel.seed]).toEqual([true, nobody]);
+      const freeClip = await findSimulationBudgeted({ ...free, maxSeeds: 200, crowned: plan.crowned }, () => undefined, undefined, still, later);
+      expect([freeClip.found, freeClip.seed]).toEqual([true, clip.seed]);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("finds a clutch win with its KO in the window (the story's outcome plus finishWithin)", { timeout: 120_000 }, async () => {

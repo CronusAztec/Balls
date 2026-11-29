@@ -65,7 +65,7 @@ import { MULTI_BALL_MODES } from "@/lib/physics/ballStats";
 import { effectiveBallCount, teamCarryOver, teamRenderOptions } from "@/lib/teams";
 import { uncapConfigOf } from "@/lib/physics/limits"; // --- unlimited --- (--- uncap-all --- engaged by the values, not a switch)
 import { findSimulationBudgeted } from "@/lib/simulation/unlimitedFinder"; // --- unlimited ---
-import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- page-finder-request ---
+import { pageFinderRequest, pageFinderSearch } from "@/lib/simulation/pageFinderRequest"; // --- page-finder-request --- (--- page-finder-search --- round two Z1a)
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest"; // --- page-finder-request --- (A-g1 review: whether Find shows)
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
 import { visualValue } from "@/lib/unlimited"; // --- unlimited ---
@@ -83,7 +83,7 @@ import { captionCarryOver, captionRenderOptions } from "@/lib/captions";
 // --- rigged ---
 import FinderOutcomeFields, { FinderOutcomeSelect, divergeTargetUnreachable, outcomeButtonText, outcomeFoundText, outcomeMissText, outcomeOverlayText, outcomeProgressText, teamChoiceNames } from "./FinderOutcomeFields";
 import { BATTLE_WINNER_MODES, forcedWinnerApplies, neverEscapeApplies, riggedConfigOf } from "@/lib/physics/rigged"; // --- odd-string-battle --- (BATTLE_WINNER_MODES)
-import { availableOutcomes, effectiveOutcome, type FinderOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes";
+import { availableOutcomes, effectiveOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes";
 import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // --- outcome-context ---
 // --- timeline ---
 import TimelineBar from "./TimelineBar";
@@ -3856,23 +3856,10 @@ export default function Simulator() {
     setSearchProgress(null);
     const controller = new AbortController();
     finderAbortRef.current = controller;
-    // --- rigged --- an outcome search (never escapes, escapes at, winner) instead of the run length
-    // (a first escape later than the clip gets a clip that runs a few seconds past it)
-    const clipSec = finderOutcome === "escapes-at" || finderOutcome === "resolves-at" /* --- orb-grid --- (the first resolve) */ ? Math.max(findDuration, Math.ceil(findEscapeAt + 3)) : findDuration;
-    let outcome: FinderOutcome | undefined = finderOutcome && finderOutcome !== "duration" ? { kind: finderOutcome, clipSec, atSec: findEscapeAt, team: findWinnerTeam, count: findCount /* --- fl-overhaul --- (Stage 5) */ } : undefined;
-    if (outcome?.kind === "fill-on-bar") outcome.atSec = barSeconds(settings.bpm); // --- loop-foundation --- (a bar of four beats at the page's BPM)
-    if (outcome?.kind === "converge-on-beat") outcome.atSec = barSeconds(settings.bpm); // --- ellipse-foci --- (the transit: whole bars at the page's BPM)
-    if (outcome?.kind === "ring-on-bar") outcome.atSec = barSeconds(settings.bpm); // --- funnel-spin --- (the last ring's vanish on a bar line at the page's BPM)
-    if (outcome?.kind === "sorted-on-bar") outcome.atSec = barSeconds(settings.bpm); // --- colour-sort --- (the final ball sorted on a bar line, ±20 ms)
-    if (outcome?.kind === "last-brick-on-bar") outcome.atSec = barSeconds(settings.bpm); // --- brick-rebuild --- (the last brick on a bar line, ±20 ms)
-    // --- fl-overhaul --- (Stage 6) Make a clip searches its own plan: a story's outcome with the KO window, or the run length
-    // that puts the KO at 85 % of the clip (a show: any finished show), through this same search and its strip
-    if (flClip) outcome = flClip.outcome ?? undefined;
-    // --- make-clip-start --- (round two A7) a start clip searches at its own target with the search the Find panel starts its look on:
-    // the run's length, or Perfect Fit's most pieces on the floor (an outcome the visitor picked in the panel is their own search)
-    if (made) outcome = made.outcome ? { kind: made.outcome, clipSec: made.targetSec, atSec: findEscapeAt, team: findWinnerTeam, count: findCount } : undefined;
-    const findSec = flClip ? flClip.targetSec : made ? made.targetSec : findDuration;
-    const findTol = flClip ? flClip.toleranceSec : made ? made.toleranceSec : findTolerance;
+    // --- page-finder-search --- (round two Z1a) the press's search: the panel's outcome (--- rigged ---) and target, or Make me a
+    // clip's start clip (--- make-clip-start ---), or Make a clip's plan with its answer (--- fl-overhaul --- Stage 6), in one pure place
+    const search = pageFinderSearch({ outcome: finderOutcome, targetSec: findDuration, toleranceSec: findTolerance, escapeAtSec: findEscapeAt, team: findWinnerTeam, count: findCount, bpm: settings.bpm }, flClip, made);
+    // --- fl-overhaul --- (Stage 6) Make a clip searches its own plan through this same search and its strip
     if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip });
     // --- end fl-overhaul ---
     setSearchOutcome(flClip ? (flClip.outcome?.kind ?? "duration") : made ? (made.outcome ?? "duration") : (finderOutcome ?? "duration"));
@@ -3882,8 +3869,7 @@ export default function Simulator() {
       // what only the page has: the song's beat grid, the melody, On beat, CTF's widened limit and Paint's picture
       pageFinderRequest(settings, {
         physicsConfig: { ...engine.config },
-        targetSec: findSec, // (--- fl-overhaul --- Stage 6: Make a clip's target)
-        toleranceSec: findTol,
+        ...search, // --- page-finder-search --- (the target, the tolerance, the outcome, Perfect Fit's next tilings and Make a clip's answer)
         maxSeeds: findMaxSeeds,
         depthBudgetMs: FINDER_DEPTH_BUDGET_MS, // --- finder-depth ---
         panelTargetSec: findDuration,
@@ -3892,8 +3878,6 @@ export default function Simulator() {
         melody: audioRef.current?.getCustomNotes() ?? [], // --- beat-machine ---
         onBeat: videoBeatsRef.current.onBeatConfig, // --- video-beats ---
         paintPicture: !!paintPicture, // --- review fix (modes-rhythm) ---
-        outcome, // --- rigged ---
-        ...(made?.seedBase !== undefined ? { solutionSeedBase: made.seedBase } : {}), // --- make-clip-start --- (A-g4 review) Perfect Fit's next tilings
       }),
       // --- end page-finder-request ---
       (p) => setSearchProgress(p),

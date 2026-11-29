@@ -60,6 +60,7 @@ import { orbGridNeverSettles, type OrbGridSettings } from "@/lib/physics/modes/o
 import { orbRhythmFinderAnswer } from "@/lib/physics/modes/orbGrid"; // --- orb-rhythm --- (a rhythm field's "in phase at", by the cycle maths)
 import type { FightLeagueSettings } from "@/lib/physics/modes/fightLeague"; // --- fight-league ---
 import { flBothLowNow, flFinderBatch, flRunSummary, flShowHorizonMs, flSideEliminated, resolveFightLeagueSettings } from "@/lib/physics/modes/fightLeague"; // --- fl-overhaul --- (Stage 5)
+import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer (`runCrowned()`)
 import { resolveLandClaimSettings, type LandClaimSettings } from "@/lib/physics/modes/landClaim"; // --- land-claim ---
 import { lcPyramidLoops, type LcPyramidView } from "@/lib/physics/landClaimPyramid"; // --- land-claim-pyramid ---
 import { MAX_TEAMS } from "@/lib/physics/ballStats"; // --- land-claim ---
@@ -512,6 +513,13 @@ export interface FinderRequest {
    * "Another clip" starts after the solution seeds the last press tested (lib/bot/makeClip.ts), so it finds another tiling.
    */
   solutionSeedBase?: number;
+  // --- fl-overhaul --- (Stage 6) Make a clip's answer
+  /**
+   * Fight League: the run the length search finds must crown a side – Make a clip's "Who wins?" is answered "[winner] wins!"
+   * (`flClipWinnerName()`), so a run that ends in a double KO or a draw at the time cap is no find (`runCrowned()`). Absent: any
+   * ending, as the Find panel's own length search always took (a double KO is its own outcome, "double-ko").
+   */
+  crowned?: boolean;
 }
 
 export interface FinderProgress {
@@ -719,8 +727,11 @@ export function stepPlaybackMs(engine: PhysicsEngine, step: number): number {
 }
 // --- end slow-motion ---
 
-/** Simulates one seed headlessly and returns how long it ran (ms) before finishing. */
-export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: number): number {
+/**
+ * Simulates one seed headlessly and returns how long it ran (ms) before finishing. `onEnd` (--- fl-overhaul --- Stage 6) gets
+ * the engine of a run that finished, at its last step: the length search reads its verdict there (`runCrowned()`).
+ */
+export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: number, onEnd?: (engine: PhysicsEngine) => void): number {
   const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
   // --- odd-power-layers --- the run length is known as soon as the seed's plan is drawn: the hit count × the bounce period + the celebration
   if (request.mode === "powerLayers") return Math.min(maxSimMs, engine.getPowerLayersProgress().plannedMs);
@@ -735,10 +746,28 @@ export function simulateSeed(seed: number, request: FinderRequest, maxSimMs: num
   while (elapsed < maxSimMs) {
     engine.update(step, 0);
     elapsed += stepPlaybackMs(engine, step); // --- slow-motion ---
-    if (engine.isSimulationFinished()) return elapsed;
+    if (engine.isSimulationFinished()) {
+      onEnd?.(engine); // --- fl-overhaul --- (Stage 6)
+      return elapsed;
+    }
   }
   return maxSimMs;
 }
+
+// --- fl-overhaul --- (Stage 6) Make a clip's answer
+/** Whether a length search must find a run that crowns a side (`FinderRequest.crowned`): Fight League's Make a clip. */
+export function needsCrownedRun(request: Pick<FinderRequest, "mode" | "crowned">): boolean {
+  return request.crowned === true && request.mode === "fightLeague";
+}
+
+/**
+ * Whether the Fight League run in `engine` ended crowning a side: the name the question's "[winner]" shows once the run is
+ * over (`flClipWinnerName()`, as the canvas reads it) – not a double KO, not a draw at the time cap, not a run still going.
+ */
+export function runCrowned(engine: PhysicsEngine): boolean {
+  return engine.isSimulationFinished() && flClipWinnerName(engine.getFightLeagueView()) !== "";
+}
+// --- end fl-overhaul ---
 
 // --- review fix (uncap-all) ---
 /** The least simulated time (s) a seed that outlived the search's horizon is followed before a search says the run never ends. */
@@ -1003,6 +1032,7 @@ export function findSimulation(
     let shorter = false;
     let longer = false;
     let deeper = false; // past the first pass
+    const crownedOnly = needsCrownedRun(request); // --- fl-overhaul --- (Stage 6) Make a clip's "Who wins?": a run that names its winner
 
     const runBatch = () => {
       if (signal?.aborted) {
@@ -1015,7 +1045,8 @@ export function findSimulation(
       let i = tested;
       while (i < end) {
         const seed = seedAt(i);
-        const durationMs = simulateSeed(seed, request, maxSimMs);
+        let crowned = !crownedOnly; // --- fl-overhaul --- (Stage 6)
+        const durationMs = simulateSeed(seed, request, maxSimMs, crownedOnly ? (engine) => { crowned = runCrowned(engine); } : undefined);
         i++;
         if (durationMs >= maxSimMs) unfinished++; // --- uncap-all ---
         const diff = Math.abs(durationMs - targetMs);
@@ -1024,7 +1055,7 @@ export function findSimulation(
           bestDuration = durationMs;
           bestSeed = seed;
         }
-        if (diff <= toleranceMs) {
+        if (diff <= toleranceMs && crowned) {
           resolve({ found: true, seed, duration: durationMs / 1000, seedsTested: i, ...beatCoverage(seed, request, durationMs) }); // --- video-beats ---
           return;
         }

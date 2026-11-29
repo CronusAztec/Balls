@@ -8,7 +8,9 @@ import { fightLeagueSettingsOf, flShowHorizonMs, flShowKind } from "@/lib/physic
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest";
 import type { SimulatorSettings } from "@/lib/settings";
 import type { FinderRequest, ModeSettings } from "@/lib/simulation/finder";
-import type { FinderOutcome } from "@/lib/simulation/outcomes";
+import { barSeconds, type FinderOutcome, type FinderOutcomeKind } from "@/lib/simulation/outcomes"; // --- page-finder-search --- (barSeconds)
+import type { FlClipPlan } from "@/lib/physics/modes/fightLeagueClip"; // --- page-finder-search --- (Fight League's Make a clip)
+import type { MakeClipFind } from "@/lib/bot/makeClip"; // --- page-finder-search --- (Make me a clip's start clip)
 
 /*
  * --- page-finder-request --- (round two A2a) The page's Find Simulation request, built in one place. Its mode settings are
@@ -49,6 +51,8 @@ export interface PageFinderInputs {
   outcome?: FinderOutcome;
   /** --- make-clip-start --- (A-g4 review) Perfect Fit's first solution seed to test: Make me a clip's next tilings (absent: 1). */
   solutionSeedBase?: number;
+  /** --- fl-overhaul --- (Stage 6) Fight League's Make a clip answers "Who wins?": the run found must crown a side (absent: any ending). */
+  crowned?: boolean;
 }
 
 /** The page's mode settings for Find: the bot's and the export's for these settings, plus the page's own inputs. */
@@ -79,6 +83,58 @@ export function pageFinderRequest(settings: SimulatorSettings, page: PageFinderI
     modeSettings: pageFinderModeSettings(settings, page),
     ...(page.outcome ? { outcome: page.outcome } : {}), // --- rigged ---
     ...(page.solutionSeedBase !== undefined ? { solutionSeedBase: page.solutionSeedBase } : {}), // --- make-clip-start --- (A-g4 review)
+    ...(page.crowned ? { crowned: true } : {}), // --- fl-overhaul --- (Stage 6) Make a clip's answer
   };
 }
 // --- end page-finder-request ---
+
+// --- page-finder-search --- (round two Z1a) What one press searches for, built in one place: the Find panel's own search, a start
+// clip's (Make me a clip, `MakeClipFind`) or Fight League's Make a clip plan (`FlClipPlan`). Simulator.tsx's runFinderWith spreads it
+// into `pageFinderRequest()`, so the clip's answer ("[winner] wins!": a run that crowns a side, `FlClipPlan.crowned`) travels with
+// the clip's own target and cannot be left behind by the page (task #79: a double KO captioned "? wins!").
+
+/** The Find panel's own search: its outcome (`effectiveOutcome()`; null or "duration": the run's length) and the panel's fields. */
+export interface PanelFinderSearch {
+  outcome: FinderOutcomeKind | null;
+  /** The panel's target and tolerance (s). */
+  targetSec: number;
+  toleranceSec: number;
+  /** "Escapes at" and the other timed outcomes: when (s). */
+  escapeAtSec: number;
+  /** "Winner": the team slot that must win. */
+  team: number;
+  /** --- fl-overhaul --- (Stage 5) the fewest lead changes, the wave the boss falls at. */
+  count: number;
+  /** The page's BPM: the outcomes on a bar line search a bar of four beats at it. */
+  bpm: number;
+}
+
+/** What a press searches: its target and tolerance, and what the run must also do (absent: nothing more). */
+export type PageFinderSearch = Pick<PageFinderInputs, "targetSec" | "toleranceSec" | "outcome" | "solutionSeedBase" | "crowned">;
+
+/** The search of the Find button (`flClip` and `made` null), of Make me a clip's start clip (`made`) or of Make a clip (`flClip`). */
+export function pageFinderSearch(panel: PanelFinderSearch, flClip: FlClipPlan | null, made: MakeClipFind | null): PageFinderSearch {
+  // --- rigged --- an outcome search (never escapes, escapes at, winner) instead of the run length
+  // (a first escape later than the clip gets a clip that runs a few seconds past it)
+  const clipSec = panel.outcome === "escapes-at" || panel.outcome === "resolves-at" /* --- orb-grid --- (the first resolve) */ ? Math.max(panel.targetSec, Math.ceil(panel.escapeAtSec + 3)) : panel.targetSec;
+  let outcome: FinderOutcome | undefined = panel.outcome && panel.outcome !== "duration" ? { kind: panel.outcome, clipSec, atSec: panel.escapeAtSec, team: panel.team, count: panel.count /* --- fl-overhaul --- (Stage 5) */ } : undefined;
+  if (outcome?.kind === "fill-on-bar") outcome.atSec = barSeconds(panel.bpm); // --- loop-foundation --- (a bar of four beats at the page's BPM)
+  if (outcome?.kind === "converge-on-beat") outcome.atSec = barSeconds(panel.bpm); // --- ellipse-foci --- (the transit: whole bars at the page's BPM)
+  if (outcome?.kind === "ring-on-bar") outcome.atSec = barSeconds(panel.bpm); // --- funnel-spin --- (the last ring's vanish on a bar line at the page's BPM)
+  if (outcome?.kind === "sorted-on-bar") outcome.atSec = barSeconds(panel.bpm); // --- colour-sort --- (the final ball sorted on a bar line, ±20 ms)
+  if (outcome?.kind === "last-brick-on-bar") outcome.atSec = barSeconds(panel.bpm); // --- brick-rebuild --- (the last brick on a bar line, ±20 ms)
+  // --- fl-overhaul --- (Stage 6) Make a clip searches its own plan: a story's outcome with the KO window, or the run length
+  // that puts the KO at 85 % of the clip (a show: any finished show), through this same search and its strip
+  if (flClip) outcome = flClip.outcome ?? undefined;
+  // --- make-clip-start --- (round two A7) a start clip searches at its own target with the search the Find panel starts its look on:
+  // the run's length, or Perfect Fit's most pieces on the floor (an outcome the visitor picked in the panel is their own search)
+  if (made) outcome = made.outcome ? { kind: made.outcome, clipSec: made.targetSec, atSec: panel.escapeAtSec, team: panel.team, count: panel.count } : undefined;
+  return {
+    targetSec: flClip ? flClip.targetSec : made ? made.targetSec : panel.targetSec, // (--- fl-overhaul --- Stage 6: Make a clip's target)
+    toleranceSec: flClip ? flClip.toleranceSec : made ? made.toleranceSec : panel.toleranceSec,
+    ...(outcome ? { outcome } : {}),
+    ...(made?.seedBase !== undefined ? { solutionSeedBase: made.seedBase } : {}), // --- make-clip-start --- (A-g4 review) Perfect Fit's next tilings
+    ...(flClip?.crowned ? { crowned: true } : {}), // --- fl-overhaul --- (Stage 6) "[winner] wins!" names someone: no double KO, no draw
+  };
+}
+// --- end page-finder-search ---

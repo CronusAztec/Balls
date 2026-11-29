@@ -7,7 +7,11 @@ import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finde
 import { FINDER_DEPTH_BUDGET_MS, runNeverFinishes, simulateSeed, type FinderRequest } from "@/lib/simulation/finder";
 import { arenaFinderRequest } from "@/lib/simulation/multi";
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings";
-import { PAGE_FINDER_OVERRIDES, pageFinderRequest, type PageFinderInputs } from "@/lib/simulation/pageFinderRequest";
+import { PAGE_FINDER_OVERRIDES, pageFinderRequest, pageFinderSearch, type PageFinderInputs, type PanelFinderSearch } from "@/lib/simulation/pageFinderRequest";
+import { needsCrownedRun } from "@/lib/simulation/finder"; // --- page-finder-search ---
+import { barSeconds } from "@/lib/simulation/outcomes"; // --- page-finder-search ---
+import { FL_CLIP_BUCKETS, FL_CLIP_STORIES, planFlClip } from "@/lib/physics/modes/fightLeagueClip"; // --- page-finder-search ---
+import { FL_SHOW_KINDS } from "@/lib/physics/modes/fightLeagueShow"; // --- page-finder-search ---
 
 /*
  * --- page-finder-request --- (round two A2a, code-1) The page's Find Simulation request (lib/simulation/pageFinderRequest.ts)
@@ -74,6 +78,14 @@ describe("the page's Find request builds on the bot's and the export's mode sett
     const show = pageFinderRequest({ ...defaultSettings("fightLeague"), flBestOf: 3 }, { ...inputs, targetSec: 30 }).maxSimTimeSec;
     expect(single).toBe(60);
     expect(show).toBeGreaterThan(single);
+  });
+
+  // --- fl-overhaul --- (Stage 6) Make a clip's "Who wins?" (FlClipPlan.crowned): the length search then needs a run that crowns a side
+  it("asks for a crowned run only when Fight League's Make a clip answers its question", () => {
+    const s = defaultSettings("fightLeague");
+    expect("crowned" in pageFinderRequest(s, plainPage(s))).toBe(false);
+    expect(pageFinderRequest(s, { ...plainPage(s), crowned: false }).crowned).toBeUndefined();
+    expect(pageFinderRequest(s, { ...plainPage(s), crowned: true }).crowned).toBe(true);
   });
 
   it("adds only the page's own inputs, each where the page's engine reads it", () => {
@@ -156,5 +168,55 @@ describe("code-1: Lines' Strings to Finish and Paint's Guide to the Gaps reach t
       const arena = arenaFinderRequest(request, { shared: { gravity: s.gravity, ballSpeed: s.ballSpeed, ballColor: s.ballColor }, arenas: [{ label: "A" }, { label: "B" }], worlds: [WORLDS[0], WORLDS[1]] }, 1);
       expect(arena.modeSettings, mode).toBe(request.modeSettings);
     }
+  });
+});
+
+// --- page-finder-search --- (round two Z1a, task #79) What a press searches is pure (`pageFinderSearch()`), and Simulator.tsx's
+// runFinderWith spreads it into the request: Make a clip's answer (a run that crowns a side, so "Who wins?" is never answered
+// "? wins!") travels with the clip's own target, so the page cannot pass the one and drop the other (the fl-make-clip smoke check
+// proves the target: the replay's KO lands at 80-90 % of the clip)
+describe("what a press searches: the Find button, Make me a clip's start clip and Fight League's Make a clip", () => {
+  const PANEL: PanelFinderSearch = { outcome: null, targetSec: 30, toleranceSec: 0.5, escapeAtSec: 10, team: 1, count: 2, bpm: 100 };
+
+  it("asks every Make a clip plan that answers 'Who wins?' for a crowned run, with the plan's own target, tolerance and outcome", () => {
+    const fl = defaultSettings("fightLeague");
+    const uncrowned: string[] = [];
+    for (const kind of FL_SHOW_KINDS) {
+      for (const bucket of FL_CLIP_BUCKETS) {
+        for (const story of FL_CLIP_STORIES) {
+          const plan = planFlClip({ kind, bucket, story, hp: 100, baseKoSec: kind === "single" ? 16 : null, bossWaves: 6, showEstimateSec: kind === "single" ? 0 : 60 });
+          // the panel's own pick (an outcome, a target) never reaches the clip's search
+          const search = pageFinderSearch({ ...PANEL, outcome: "winner" }, plan, null);
+          const at = `${kind} ${bucket} ${story}`;
+          expect(search.targetSec, at).toBe(plan.targetSec);
+          expect(search.toleranceSec, at).toBe(plan.toleranceSec);
+          expect(search.outcome, at).toEqual(plan.outcome ?? undefined);
+          const request = pageFinderRequest(fl, { ...plainPage(fl), ...search });
+          expect(request.crowned === true, at).toBe(plan.crowned);
+          expect(needsCrownedRun(request), at).toBe(plan.crowned);
+          if (!plan.crowned) uncrowned.push(at);
+        }
+      }
+    }
+    // only the cliffhanger leaves the question open: it is cut while the fight is on
+    expect(uncrowned).toEqual(FL_CLIP_BUCKETS.map((bucket) => `single ${bucket} cliffhanger`));
+  });
+
+  it("leaves the Find button's and Make me a clip's searches uncrowned (any ending, as the Find panel always took), each with its own target", () => {
+    const fl = defaultSettings("fightLeague");
+    expect(pageFinderSearch(PANEL, null, null)).toEqual({ targetSec: 30, toleranceSec: 0.5 });
+    expect(pageFinderSearch({ ...PANEL, outcome: "duration" }, null, null)).toEqual({ targetSec: 30, toleranceSec: 0.5 });
+    expect("crowned" in pageFinderRequest(fl, { ...plainPage(fl), ...pageFinderSearch(PANEL, null, null) })).toBe(false);
+    // --- rigged --- the panel's outcome with its fields; a first escape later than the clip records a few seconds past it
+    expect(pageFinderSearch({ ...PANEL, outcome: "escapes-at", escapeAtSec: 40 }, null, null)).toEqual({ targetSec: 30, toleranceSec: 0.5, outcome: { kind: "escapes-at", clipSec: 43, atSec: 40, team: 1, count: 2 } });
+    expect(pageFinderSearch({ ...PANEL, outcome: "double-ko" }, null, null)).toEqual({ targetSec: 30, toleranceSec: 0.5, outcome: { kind: "double-ko", clipSec: 30, atSec: 10, team: 1, count: 2 } });
+    // the outcomes on a bar line search a bar of four beats at the page's BPM
+    for (const kind of ["fill-on-bar", "converge-on-beat", "ring-on-bar", "sorted-on-bar", "last-brick-on-bar"] as const) {
+      expect(pageFinderSearch({ ...PANEL, outcome: kind }, null, null).outcome?.atSec, kind).toBe(barSeconds(100));
+    }
+    // --- make-clip-start --- a start clip's own target and search, and Perfect Fit's next tilings
+    const made = pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1, outcome: "most-on-floor", seedBase: 7 });
+    expect(made).toEqual({ targetSec: 12, toleranceSec: 1, outcome: { kind: "most-on-floor", clipSec: 12, atSec: 10, team: 1, count: 2 }, solutionSeedBase: 7 });
+    expect(pageFinderSearch({ ...PANEL, outcome: "winner" }, null, { targetSec: 12, toleranceSec: 1 })).toEqual({ targetSec: 12, toleranceSec: 1 });
   });
 });

@@ -14,6 +14,7 @@
  */
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { createEngineForSettings, findSimulation, runNeverFinishes, settleUnfound, stepPlaybackMs, type FinderProgress, type FinderRequest, type FinderResult } from "./finder";
+import { needsCrownedRun, runCrowned } from "./finder"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 
 /** Wall-clock ms the search simulates per animation frame. */
 export const FINDER_FRAME_BUDGET_MS = 12;
@@ -76,6 +77,7 @@ export function findSimulationBudgeted(
     let stepsTimed = 0;
     let timeSpent = 0;
     let unfinished = 0; // --- uncap-all --- seeds that ran to the horizon without ending
+    const crownedOnly = needsCrownedRun(request); // --- fl-overhaul --- (Stage 6) Make a clip's "Who wins?": a run that names its winner
     const result = (found: boolean, s: number, durationMs: number): FinderResult => ({
       found,
       seed: s,
@@ -93,8 +95,9 @@ export function findSimulationBudgeted(
       if (durationMs >= maxSimMs) unfinished++; // --- uncap-all ---
       const diff = Math.abs(durationMs - targetMs);
       if (diff < best.diff) best = { seed, durationMs, diff };
+      const crowned = !crownedOnly || (engine !== null && runCrowned(engine)); // --- fl-overhaul --- (Stage 6)
       engine = null;
-      if (diff <= toleranceMs) {
+      if (diff <= toleranceMs && crowned) {
         resolve(result(true, seed, durationMs));
         return true;
       }

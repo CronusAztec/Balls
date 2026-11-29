@@ -156,6 +156,12 @@ export interface FlClipPlan {
   toleranceSec: number;
   /** The cliffhanger: the clip ends with every side low and the fight on, the question unanswered. */
   cliffhanger: boolean;
+  /**
+   * The question is answered ("[winner] wins!" – every plan but the cliffhanger): the run found must crown a side, so the length
+   * search ("any KO", any finished show) passes over a double KO or a draw (`FinderRequest.crowned`; a story's outcome crowns its
+   * winner itself).
+   */
+  crowned: boolean;
 }
 
 /** Plans a clip (pure): the window, the pace, the finder's outcome or duration target. */
@@ -171,13 +177,13 @@ export function planFlClip(input: FlClipInput): FlClipPlan {
       outcomeKind === null || outcomeKind === "both-low-at"
         ? null
         : { kind: outcomeKind, clipSec, ...(outcomeKind === "champion" ? { team: 0 } : {}), ...(outcomeKind === "boss-falls-at" ? { count: Math.max(1, Math.round(input.bossWaves)) } : {}) };
-    return { bucket: input.bucket, story, kind, clipSec, window: null, hp: input.hp, outcome, targetSec: estimate, toleranceSec: estimate, cliffhanger: false };
+    return { bucket: input.bucket, story, kind, clipSec, window: null, hp: input.hp, outcome, targetSec: estimate, toleranceSec: estimate, cliffhanger: false, crowned: true };
   }
   if (story === "cliffhanger") {
     // every side low within the clip's last second, the fight still on at its end – the clip is cut there
     const hp = flPacedHp(input.hp, input.baseKoSec, FL_CLIP_CLIFF_PACE * clipSec);
     const outcome: FinderOutcome = { kind: "both-low-at", clipSec, atSec: clipSec - 0.5, toleranceSec: 0.5, cutWhileOn: true };
-    return { bucket: input.bucket, story, kind, clipSec, window: null, hp, outcome, targetSec: clipSec, toleranceSec: 0.5, cliffhanger: true };
+    return { bucket: input.bucket, story, kind, clipSec, window: null, hp, outcome, targetSec: clipSec, toleranceSec: 0.5, cliffhanger: true, crowned: false };
   }
   const fromSec = round3(FL_CLIP_KO_WINDOW.from * clipSec);
   const toSec = round3(FL_CLIP_KO_WINDOW.to * clipSec);
@@ -186,7 +192,7 @@ export function planFlClip(input: FlClipInput): FlClipPlan {
   const hp = flPacedHp(input.hp, input.baseKoSec, targetSec);
   const outcomeKind = flClipStoryOutcome(story);
   const outcome: FinderOutcome | null = outcomeKind === null || outcomeKind === "champion" || outcomeKind === "boss-falls-at" ? null : { kind: outcomeKind, clipSec, finishWithin: { fromSec, toSec } };
-  return { bucket: input.bucket, story, kind, clipSec, window: { fromSec, toSec }, hp, outcome, targetSec, toleranceSec, cliffhanger: false };
+  return { bucket: input.bucket, story, kind, clipSec, window: { fromSec, toSec }, hp, outcome, targetSec, toleranceSec, cliffhanger: false, crowned: true };
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
