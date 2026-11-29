@@ -1,6 +1,7 @@
 import { buttonClass } from "@/components/ui/Button";
 import type { ReactNode } from "react";
 import { IconPlay } from "@/components/ui/icons";
+import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-words --- (round two Z1d) a stored licence: no tags
 
 /*
  * --- studio-first-open --- What the studio page shows while its script loads (the Suspense fallback of the simulator page, a
@@ -24,7 +25,23 @@ import { IconPlay } from "@/components/ui/icons";
  * once again. Drawn by React in the browser (the simulator layout's skeleton, shown on a client-side navigation into the
  * studio), the skeleton has no inline script, which would not run: the layout hands it `fill`, the client part that puts in
  * the mode instead (StudioLoading.tsx; imported there and not here, so the page's scripts are not what it waits for).
+ * --- transport-words --- (round two Z1d) The transport bar holds the studio's right-hand buttons unseen (Find, Record Video
+ * with its word, Fast export and Copy share link, as icons, each video button with the free watermark's tag), so it wraps
+ * onto a second row exactly where the studio's does before a run: a phone (390 px), a phone held sideways (844 × 390) and
+ * an 800 × 600 window, where the bar was 71 px (59 px with a mouse) and the studio's 117 px (93 px), and the notes under it
+ * moved down when the studio took over. The fitter gives the studio's bar no word where the icons wrap
+ * (transportWords.ts), so the icons are what it draws there, and the studio holds Find's room unseen in a mode or a look
+ * without Find (Simulator.tsx), so the bar wraps at the same width for every mode. The boxes are plain spans with what sizes
+ * the buttons and nothing that draws (16 px for an icon, Record Video's word): no button, no word read out. The tags go
+ * where the browser holds a licence (a small script at the skeleton's start, or the layout's fill, marks it data-licensed):
+ * the studio shows none then, while it checks the licence and for Pro. The bar's first group is as tall as the speeds' row
+ * (globals.css), so a run that starts keeps the bar's height too.
  */
+
+/** --- transport-words --- (round two Z1d) What sizes a transport button (Button sm, Button.tsx: its box, its gap, its type); a secondary one adds its border. */
+export const SKELETON_BUTTON_CLASS = "inline-flex h-8 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap [@media(pointer:coarse)]:min-h-11";
+/** --- transport-words --- (round two Z1d) What sizes the free watermark's tag on a video button (WatermarkBadge compact: its border and padding around an 11 px drop; a client module, so not imported here, see above). */
+export const SKELETON_TAG_CLASS = "inline-flex shrink-0 border px-1";
 
 /** The sessionStorage flag of the one automatic reload. */
 export const STUDIO_RELOAD_KEY = "jumpingballslive_studio_reload";
@@ -37,6 +54,25 @@ export function skeletonModeOf(search: string, names: Readonly<Record<string, st
   const id = query.get("mode");
   if (id && Object.prototype.hasOwnProperty.call(names, id)) return id;
   return query.get("c") || query.get("daily") ? null : "classic";
+}
+
+/** --- transport-words --- (round two Z1d) Whether this browser holds a licence (the studio's transport buttons then carry no watermark tag at first: none while it is checked, none for Pro). */
+export function storedLicence(storage: Pick<Storage, "getItem"> | null | undefined): boolean {
+  try {
+    return !!storage?.getItem(LICENSE_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * --- transport-words --- (round two Z1d) The skeleton's first child, an inline script: it marks the skeleton data-licensed
+ * where the browser holds a licence, before the transport bar is parsed, so no frame draws the tags the studio will not
+ * show. In the layout's skeleton too, which a visit by address draws first: the script at the page skeleton's end runs only
+ * once the page's own has taken its place.
+ */
+export function skeletonLicenceScript(): string {
+  return `try{if(localStorage.getItem(${JSON.stringify(LICENSE_STORAGE_KEY)}))document.currentScript.parentNode.setAttribute("data-licensed","");}catch(e){}`;
 }
 
 /** The inline script: the mode's poster and name, then the watch over the load (see above). */
@@ -60,9 +96,20 @@ timer=setTimeout(check,d.wait);watch=setInterval(function(){if(!root.isConnected
 if(broken())chunkFailed();})();`;
 }
 
-export default function StudioSkeleton({ names, base, labels, fill }: { names: Readonly<Record<string, string>>; base: string; labels: { mode: string; start: string; failed: string; reload: string; noScript: string }; fill?: ReactNode }) {
+export default function StudioSkeleton({ names, base, labels, fill }: { names: Readonly<Record<string, string>>; base: string; labels: { mode: string; start: string; record: string; failed: string; reload: string; noScript: string }; fill?: ReactNode }) {
+  // --- transport-words --- (round two Z1d) a transport button's box (secondary: with its border), a 16 px icon's, the tag's
+  const secondary = `${SKELETON_BUTTON_CLASS} border`;
+  const icon = <span className="size-4" />;
+  const tag = (
+    <span className={`${SKELETON_TAG_CLASS} group-data-[licensed]:hidden`}>
+      <span className="size-[11px]" />
+    </span>
+  );
   return (
     <div className="studio-main group min-h-[calc(100svh-56px)]" data-studio-skeleton="" aria-busy="true">
+      {/* --- transport-words --- (round two Z1d) in the page's HTML and in the layout's (which a visit by address draws first,
+          before the page's own takes over); drawn by React on a client-side navigation it does not run, and the fill marks it */}
+      <script dangerouslySetInnerHTML={{ __html: skeletonLicenceScript() }} />
       <div className="studio">
         <div className="studio-stage">
           <div className="studio-stage-column">
@@ -95,10 +142,28 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
               </div>
             </div>
             <div className="studio-transport">
-              <button type="button" disabled className={buttonClass({ variant: "primary", size: "sm" })}>
-                <IconPlay size={16} />
-                {labels.start}
-              </button>
+              {/* (in a group of its own, as the studio's Start: the bar's first group is as tall as the speeds' row, globals.css) */}
+              <div className="flex items-center">
+                <button type="button" disabled className={buttonClass({ variant: "primary", size: "sm" })}>
+                  <IconPlay size={16} />
+                  {labels.start}
+                </button>
+              </div>
+              {/* --- transport-words --- (round two Z1d) the studio's right-hand buttons, unseen (Simulator.tsx: Find, Record Video,
+                  FastExportButton, Copy share link), so the bar takes the rows the studio's takes */}
+              <div aria-hidden="true" className="invisible ml-auto flex items-center gap-1.5" data-skeleton-buttons="">
+                <span className={secondary}>{icon}</span>
+                <span className={secondary}>
+                  {icon}
+                  <span>{labels.record}</span>
+                  {tag}
+                </span>
+                <span className={secondary}>
+                  {icon}
+                  {tag}
+                </span>
+                <span className={SKELETON_BUTTON_CLASS}>{icon}</span>
+              </div>
             </div>
           </div>
         </div>

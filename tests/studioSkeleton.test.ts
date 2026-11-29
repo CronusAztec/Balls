@@ -2,7 +2,8 @@ import vm from "vm";
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { STUDIO_LOAD_TIMEOUT_MS, STUDIO_RELOAD_KEY, skeletonModeOf, skeletonScript } from "@/components/simulator/studio/StudioSkeleton";
+import { STUDIO_LOAD_TIMEOUT_MS, STUDIO_RELOAD_KEY, skeletonLicenceScript, skeletonModeOf, skeletonScript, storedLicence } from "@/components/simulator/studio/StudioSkeleton";
+import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-words --- (round two Z1d)
 import { MODE_IDS } from "@/lib/physics/types";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -240,6 +241,34 @@ describe("the studio skeleton's script", () => {
     expect(locale).toMatch(/<SiteMessages locale=\{locale\} timeZone=\{timeZone\} messages=\{pickMessages\(messages, SHARED_CLIENT_NAMESPACES\)\}>/);
     expect(locale).not.toContain("NextIntlClientProvider");
     expect(src("components", "site", "SiteMessages.tsx")).toMatch(/^"use client";/);
+  });
+
+  // --- transport-words --- (round two Z1d)
+  it("marks the skeleton licensed where the browser holds a licence (its transport bar then holds no watermark tags), from its first child, before the bar", () => {
+    const run = (local?: Record<string, string> | "throws") => {
+      const attrs = new Map<string, string>();
+      const root = { setAttribute: (k: string, v: string) => void attrs.set(k, v) };
+      const localStorage = local === "throws" ? { getItem: () => { throw new Error("blocked"); } } : local ? { getItem: (k: string) => local[k] ?? null } : undefined;
+      vm.runInNewContext(skeletonLicenceScript(), { document: { currentScript: { parentNode: root } }, ...(localStorage ? { localStorage } : {}) });
+      return attrs.has("data-licensed");
+    };
+    expect(run({ [LICENSE_STORAGE_KEY]: "a.b.c" })).toBe(true);
+    for (const local of [{}, { other: "x" }, { [LICENSE_STORAGE_KEY]: "" }, "throws", undefined] as const) expect(run(local as Record<string, string> | "throws" | undefined), JSON.stringify(local)).toBe(false);
+    const skeleton = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "studio", "StudioSkeleton.tsx"), "utf8");
+    const root = skeleton.indexOf('data-studio-skeleton="" aria-busy="true">');
+    // (the skeleton's first child, in the layout's skeleton too: a visit by address draws that one first)
+    const at = skeleton.indexOf("<script dangerouslySetInnerHTML={{ __html: skeletonLicenceScript() }} />");
+    expect(at).toBeGreaterThan(root);
+    expect(skeleton.slice(root, at)).not.toMatch(/<(div|span|img|button)\b/);
+    expect(at).toBeLessThan(skeleton.indexOf('<div className="studio-transport">'));
+    expect(skeleton.slice(root, at + 80)).not.toMatch(/\{\s*fill\s*(\?|&&|\?\?)/);
+    // the React-drawn skeleton asks the same question (StudioLoading.tsx)
+    expect(storedLicence({ getItem: (k) => (k === LICENSE_STORAGE_KEY ? "a.b.c" : null) })).toBe(true);
+    expect(storedLicence({ getItem: () => null })).toBe(false);
+    expect(storedLicence({ getItem: () => { throw new Error("blocked"); } })).toBe(false);
+    expect(storedLicence(null)).toBe(false);
+    const fill = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "studio", "StudioLoading.tsx"), "utf8");
+    expect(fill).toContain('if (root && storedLicence(window.localStorage)) root.setAttribute("data-licensed", "");');
   });
 
   it("names every mode, has a poster for each, and its strings exist in every language", () => {

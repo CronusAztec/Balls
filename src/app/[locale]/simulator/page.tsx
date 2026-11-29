@@ -34,7 +34,7 @@ export default async function SimulatorPage({ params }: { params: Promise<{ loca
   // studio does not load (StudioSkeleton.tsx)
   const messages = await getMessages();
   const modeNames = Object.fromEntries(MODE_IDS.map((id) => [id, t(`Modes.${id}.name`)]));
-  const skeletonLabels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
+  const skeletonLabels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), record: t("Controls.recordVideo") /* --- transport-words --- (round two Z1d) */, failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
   return (
     <NextIntlClientProvider messages={pickMessages(messages, studioClientNamespaces(Object.keys(messages)))}>
       <div className="min-h-screen bg-bg text-ink">

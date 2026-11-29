@@ -437,6 +437,18 @@ dialog.ui-dialog[open] {
       min-height: 71px;
     }
   }
+  /* --- transport-words --- (round two Z1d) ... and so is its first group (Start or Restart Simulation, Pause and Restart while
+     a run plays, the skeleton's Start): where the bar wraps (a phone, a phone held sideways, an 800 × 600 window) its first
+     row keeps the speeds' height before a run too, so a run that starts (on its own, as a click on the site's pictures plays
+     it, or at Start) leaves the bar as tall as it was (it made a wrapped bar 6 px taller) */
+  .studio-transport > :first-child {
+    min-height: 38px;
+  }
+  @media (pointer: coarse) {
+    .studio-transport > :first-child {
+      min-height: 50px;
+    }
+  }
   .studio-finder {
     display: flex;
     flex-direction: column;
@@ -635,6 +647,11 @@ dialog.ui-dialog[open] {
       padding-right: 32px;
       scrollbar-width: none;
       mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    /* --- transport-words --- (round two Z1d) on its one line over the open sheet the bar does not wrap: Find's unseen room
+       (a mode with nothing to find, Simulator.tsx) would only lengthen its scroll */
+    .studio-sheet-open [data-find-room] {
+      display: none;
     }
   }
 

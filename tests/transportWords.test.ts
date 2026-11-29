@@ -10,6 +10,8 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { ROOM_OFF, RUN_ROOM, TRANSPORT_WORDS, WORD_OFF, fitTransportWords, onOneLine, type TransportWord, type WordBar, type WordLabel } from "@/components/simulator/studio/transportWords";
+import { SKELETON_BUTTON_CLASS, SKELETON_TAG_CLASS } from "@/components/simulator/studio/StudioSkeleton"; // --- transport-words --- (round two Z1d)
+import { buttonClass } from "@/components/ui/Button";
 
 /**
  * A button: its width with its icon alone, and what its word adds (the word and the 8 px gap), when it has one. Start and
@@ -200,6 +202,93 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(css).toMatch(/\.studio-transport \{\s*display: flex;\s*min-height: 59px;/);
     expect(css).toMatch(/@media \(pointer: coarse\) \{\s*\.studio-transport \{\s*min-height: 71px;/);
     expect(fs.readFileSync(path.join(process.cwd(), "src/components/simulator/studio/StudioSkeleton.tsx"), "utf8")).toContain('<div className="studio-transport">');
+  });
+
+  // --- transport-words --- (round two Z1d) the studio's skeleton holds the right-hand buttons unseen, as icons (Record Video
+  // with its word): the fitter shows a word only while the bar stays on one line, so the skeleton's bar wraps exactly where
+  // the studio's does before a run, and a mode without Find holds its room, so it wraps there too
+  it("the skeleton's bar (Start and the right-hand buttons as icons) takes as many rows as the studio's before a run, at every width from a phone up, in every language, with Find or its unseen room", () => {
+    const icons = (l: Lang): ModelButton[] => [{ w: 42 }, { w: BAR[l].record }, { w: 71 }, { w: 40 }];
+    const noFind = (l: Lang): ModelButton[][] => [[{ w: BAR[l].start, room: RUN_ROOM_W }], [{ w: 42 }, ...right(l).slice(1)]];
+    const wraps = { one: 0, two: 0 };
+    for (const l of LANGS) {
+      for (let content = 300; content <= 1400; content += 2) {
+        const skeleton = modelBar(content, [[{ w: BAR[l].start }], icons(l)]);
+        for (const state of [idle, noFind]) {
+          const studio = modelBar(content, state(l));
+          fitTransportWords(studio.bar);
+          expect(studio.lines(), `${l} ${content} ${state.name}`).toBe(skeleton.lines());
+        }
+        wraps[skeleton.lines() > 1 ? "two" : "one"]++;
+      }
+    }
+    // (both kinds of bar are met: the phone's wrapped one and the one-line bar of a wider screen)
+    expect(wraps.two).toBeGreaterThan(100);
+    expect(wraps.one).toBeGreaterThan(1000);
+  });
+
+  it("the skeleton holds the studio's right-hand buttons unseen with what sizes them (their boxes, 16 px icons, Record Video's word, the tags), and the studio holds Find's room where there is nothing to find", () => {
+    const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+    const skeleton = read("src/components/simulator/studio/StudioSkeleton.tsx");
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{/* --- run-end --- what to do next once the run is over"));
+    const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
+    const held = skeleton.slice(skeleton.indexOf("data-skeleton-buttons"), skeleton.indexOf("{/* the desk's places, empty"));
+    expect(held.length).toBeGreaterThan(200);
+    expect(skeleton).toContain('<div aria-hidden="true" className="invisible ml-auto flex items-center gap-1.5" data-skeleton-buttons="">');
+    // the studio's right-hand group, in its order: Find (secondary), Record Video (secondary, its word, the tag), Fast export
+    // (secondary, the tag), Copy share link (ghost), each icon at 16 px; the skeleton's, in the same order, with the boxes
+    const order = (src: string, names: (string | RegExp)[]) => names.map((n) => (typeof n === "string" ? src.indexOf(n) : (src.match(n)?.index ?? -1)));
+    const studioIcons = order(right, ["<IconTarget size={16} />", "<IconRecord size={16}", "<FastExportButton", "<IconLink size={16} />"]);
+    expect(studioIcons.every((at, i) => at > 0 && (i === 0 || at > studioIcons[i - 1])), JSON.stringify(studioIcons)).toBe(true);
+    const skeletonBoxes = order(held, [
+      "<span className={secondary}>{icon}</span>",
+      /<span className=\{secondary\}>\s*\{icon\}\s*<span>\{labels\.record\}<\/span>\s*\{tag\}\s*<\/span>/,
+      /<span className=\{secondary\}>\s*\{icon\}\s*\{tag\}\s*<\/span>/,
+      "<span className={SKELETON_BUTTON_CLASS}>{icon}</span>",
+    ]);
+    expect(skeletonBoxes.every((at, i) => at > 0 && (i === 0 || at > skeletonBoxes[i - 1])), JSON.stringify(skeletonBoxes)).toBe(true);
+    expect(held.match(/<span className=\{(secondary|SKELETON_BUTTON_CLASS)\}>/g)?.length).toBe(4);
+    expect(skeleton).toContain("const secondary = `${SKELETON_BUTTON_CLASS} border`;");
+    expect(skeleton).toContain('const icon = <span className="size-4" />;');
+    // ... what sizes Button sm (its box, its gap, its type): every class of the skeleton's box is one of the button's, and the
+    // border is a secondary button's alone
+    const tokens = (cls: string) => cls.split(/\s+/).filter(Boolean);
+    for (const variant of ["secondary", "ghost"] as const) for (const c of tokens(SKELETON_BUTTON_CLASS)) expect(tokens(buttonClass({ variant, size: "sm" })), `${variant} ${c}`).toContain(c);
+    expect(tokens(buttonClass({ variant: "secondary", size: "sm" }))).toContain("border");
+    expect(tokens(buttonClass({ variant: "ghost", size: "sm" }))).not.toContain("border");
+    for (const c of ["inline-flex", "h-8", "px-3", "gap-2", "text-sm", "font-medium", "whitespace-nowrap", "[@media(pointer:coarse)]:min-h-11"]) expect(tokens(SKELETON_BUTTON_CLASS), c).toContain(c);
+    expect(right).toMatch(/<Button variant="secondary" size="sm" onClick=\{isSearching \? cancelFinder : runFinder\}/);
+    expect(right).toMatch(/<Button\s+variant=\{isRecording \? "danger" : "secondary"\}\s+size="sm"/);
+    expect(right).toContain("<span>{isRecording ? t(\"Controls.stopExport\") : t(\"Controls.recordVideo\")}</span>");
+    expect(right).toMatch(/<Button variant="ghost" size="sm" onClick=\{\(\) => void copyShareLink\(\)\}/);
+    const fast = read("src/components/simulator/sections/FastExportSection.tsx");
+    expect(fast).toMatch(/<div\s+className="flex items-center"\s+data-fast-export=/);
+    expect(fast).toMatch(/className=\{buttonClass\(\{ variant: "secondary", size: "sm" \}\)\}>\s*<IconBolt size=\{16\} \/>/);
+    // the tag's box: what sizes WatermarkBadge's compact tag (its border and padding, an 11 px drop, nothing else in its flow)
+    const badge = read("src/components/billing/WatermarkBadge.tsx");
+    const badgeClass = badge.match(/"(inline-flex shrink-0 items-center [^"]+)"/)?.[1] ?? "";
+    for (const c of tokens(SKELETON_TAG_CLASS)) expect(tokens(badgeClass), c).toContain(c);
+    expect(tokens(SKELETON_TAG_CLASS)).toEqual(["inline-flex", "shrink-0", "border", "px-1"]);
+    expect(badge).toContain("<IconWatermark size={11} />");
+    expect(badge).toMatch(/\{!compact && <span aria-hidden="true">\{t\("tag"\)\}<\/span>\}\s*<span className="sr-only">/);
+    // (none where the browser holds a licence: the studio shows none while it checks it, and none for Pro)
+    expect(skeleton).toMatch(/<span className=\{`\$\{SKELETON_TAG_CLASS\} group-data-\[licensed\]:hidden`\}>\s*<span className="size-\[11px\]" \/>/);
+    expect(skeleton).toContain('<div className="studio-main group min-h-[calc(100svh-56px)]" data-studio-skeleton="" aria-busy="true">');
+    expect(right.match(/<WatermarkBadge compact/g)?.length).toBe(1);
+    expect(fast.match(/<WatermarkBadge compact/g)?.length).toBe(1);
+    // Record Video's word, from the same message on the page and in the layout's skeleton
+    for (const file of ["src/app/[locale]/simulator/page.tsx", "src/app/[locale]/simulator/layout.tsx"]) expect(read(file), file).toContain('record: t("Controls.recordVideo")');
+    // the studio: Find, or its room unseen (its box and its icon), never nothing
+    expect(right).toMatch(/\{finderShown \? \(\s*<Button variant="secondary" size="sm"/);
+    expect(right).toMatch(/\) : \([\s\S]*?<span aria-hidden="true" data-find-room="" className=\{buttonClass\(\{ variant: "secondary", size: "sm", className: "invisible" \}\)\}>\s*<IconTarget size=\{16\} \/>\s*<\/span>\s*\)\}/);
+    expect(right).not.toContain("{finderShown && (");
+    // the first group is as tall as the speeds' row (38 px, 50 px on a touch screen), in the studio and the skeleton
+    const css = read("src/app/globals.css");
+    expect(css).toMatch(/\.studio-transport > :first-child \{\s*min-height: 38px;\s*\}\s*@media \(pointer: coarse\) \{\s*\.studio-transport > :first-child \{\s*min-height: 50px;/);
+    expect(skeleton).toMatch(/<div className="studio-transport">\s*\{\/\*[^*]*\*\/\}\s*<div className="flex items-center">\s*<button type="button" disabled/);
+    expect(bar).toMatch(/^className="studio-transport @container"[^>]*>\s*\{\/\*[\s\S]*?\*\/\}\s*\{runPlays \? \(\s*<>\s*<div className="flex items-center gap-1\.5">/);
+    expect(bar).toMatch(/\) : \(\s*<div className="grid items-center">/);
   });
 
   it("Link copied! is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {

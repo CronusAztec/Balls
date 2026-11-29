@@ -27,7 +27,7 @@ import { useTransportWords } from "./studio/transportWords"; // --- transport-wo
 import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
-import Button from "@/components/ui/Button";
+import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
 import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
 import { PhysicsEngine } from "@/lib/physics/engine"; // --- teams --- (the two-ball switch became the ball count: MULTI_BALL_MODES below)
@@ -4925,12 +4925,19 @@ export default function Simulator() {
           </div>
         )}
         <div className="ml-auto flex items-center gap-1.5">
-          {finderShown && (
+          {finderShown ? (
             <Button variant="secondary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
               <span data-word="find" className="data-[word-off]:sr-only">
                 {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
             </Button>
+          ) : (
+            /* --- transport-words --- (round two Z1d) a mode or a look with nothing to find (Wave Tank, the Drawing Machine, a bare
+               link of Lines, Grow, Collide or Illusion) holds Find's room unseen, its icon's: the bar wraps at the same width for
+               every mode, as the studio's skeleton does (StudioSkeleton.tsx), and a mode change never moves what is under it */
+            <span aria-hidden="true" data-find-room="" className={buttonClass({ variant: "secondary", size: "sm", className: "invisible" })}>
+              <IconTarget size={16} />
+            </span>
           )}
           {/* --- studio-play --- Record always says what it does, Fast export where the bar has room; both have a title */}
           <Button

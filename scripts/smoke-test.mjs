@@ -12276,7 +12276,9 @@ await smokeBlock("studio-fit", async () => {
 // From 900 px the desk is a column beside
 // the stage (tab strip on top, panel scrolling in it). The strip's TIME opens the clip length in Recording, its arrows step
 // to the wall's next mode, an info tip opens by keyboard (Escape closes it) and by a tap that leaves its switch alone, the
-// palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage.
+// palette lists the page's keys, and at 1280 px the Tab order meets the rail before the stage. --- transport-words ---
+// (round two Z1d) A phone's transport bar, upright and sideways, keeps the skeleton's height when the studio takes over and
+// when a run starts.
 {
   const fitErrors = [];
   const watchFit = (p) => {
@@ -12750,6 +12752,65 @@ await smokeBlock("studio-fit", async () => {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {
     await desk.close().catch(() => {});
+  }
+  // --- transport-words --- (round two Z1d) on a phone (390 × 844) and a phone held sideways (844 × 390) the transport bar of
+  // the studio's skeleton is as tall, in every frame it is drawn (the studio's scripts held back 300 ms, so it is), as the
+  // studio's that takes over from it, in en, pl and es, for a mode with Find and one without (Wave Tank holds Find's room),
+  // for a free visitor (the tags on the video buttons) and one with a licence (none), and a free visitor's run that starts
+  // leaves it as tall: the bar wraps there, the skeleton holds the studio's right-hand buttons unseen and the bar's first
+  // group is as tall as the speeds' row. (It was 71 px in the skeleton and 117 px in the studio, 123 px while a run
+  // played: the notes under it moved.)
+  {
+    const heights = {};
+    try {
+      const barHeight = (pg) => pg.evaluate(() => Math.round(document.querySelector(".studio-transport")?.getBoundingClientRect().height ?? 0));
+      for (const [w, h] of [[390, 844], [844, 390]]) {
+        for (const visitor of ["free", "licensed"]) {
+          const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, ...(visitor === "free" ? { license: null } : {}) });
+          try {
+            await c.addInitScript(() => {
+              const seen = (window.__skeletonBars = []);
+              const tick = () => {
+                const bar = document.querySelector("[data-studio-skeleton] .studio-transport");
+                if (bar) seen.push(Math.round(bar.getBoundingClientRect().height));
+                if (!document.querySelector('[data-testid="stage-strip"]')) requestAnimationFrame(tick);
+              };
+              requestAnimationFrame(tick);
+            });
+            await c.route(/\/_next\/static\/chunks\/.+\.js$/, async (route) => {
+              await new Promise((r) => setTimeout(r, 300));
+              await route.continue().catch(() => {});
+            });
+            const p = await c.newPage();
+            watchFit(p);
+            for (const [lang, mode] of visitor === "free" ? [["en", "classic"], ["pl", "classic"], ["es", "classic"], ["en", "waveTank"]] : [["en", "classic"]]) {
+              await p.goto(`${BASE}/${lang}/simulator/?mode=${mode}`, { waitUntil: "networkidle" });
+              await hydrated(p);
+              await p.waitForTimeout(400);
+              const skeleton = await p.evaluate(() => [...new Set(window.__skeletonBars)]);
+              const studio = await barHeight(p);
+              let playing = null;
+              if (visitor === "free") {
+                await p.locator(".studio-transport button").first().tap();
+                await p.waitForTimeout(800);
+                playing = (await p.getByRole("button", { name: "8x", exact: true }).count()) > 0 ? await barHeight(p) : -1;
+              }
+              heights[`${w}x${h} ${visitor} ${lang} ${mode}`] = { skeleton, studio, playing };
+            }
+          } finally {
+            await c.close().catch(() => {});
+          }
+        }
+      }
+    } catch (err) {
+      heights.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const rows = Object.entries(heights).filter(([k]) => k !== "error");
+    check(
+      "phone (390×844) and phone held sideways (844×390): the skeleton's transport bar is as tall as the studio's that takes over from it in en, pl and es, Wave Tank (no Find) too, for a free visitor and one with a licence, and a free visitor's run that starts leaves it as tall",
+      rows.length === 10 && !heights.error && rows.every(([, r]) => r.skeleton.length === 1 && r.skeleton[0] === r.studio && (r.playing === null || r.playing === r.studio)),
+      `(${JSON.stringify(heights)})`,
+    );
   }
   check("studio-fit: no page errors", fitErrors.length === 0, fitErrors.length ? `\n   ${fitErrors.slice(0, 5).join("\n   ")}` : "");
 }

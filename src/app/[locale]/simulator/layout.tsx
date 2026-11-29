@@ -20,7 +20,7 @@ export default async function SimulatorLayout({ children, params }: { children: 
   setRequestLocale(locale);
   const t = await getTranslations({ locale });
   const names = Object.fromEntries(MODE_IDS.map((id) => [id, t(`Modes.${id}.name`)]));
-  const labels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
+  const labels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), record: t("Controls.recordVideo") /* --- transport-words --- (round two Z1d) */, failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
   return (
     <Suspense
       fallback={
