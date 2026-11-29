@@ -650,6 +650,11 @@ export interface SimulatorSettings {
   /** The final duel's extras: homing, slow-motion cuts, the banner, trails and the tension soundtrack (URL `sbdl`). */
   sbDuel: boolean;
   // --- end string-battle-alive ---
+  /**
+   * --- steady-verdict --- (round two A10b) The circle style's steady verdict at the clip limit (lib/physics/modes/stringCircle.ts
+   * `SC_STEADY_MS`): the flag with the most rim over the last seconds wins, not one step's leader (URL `sbv`). Off at the link base.
+   */
+  sbSteady: boolean;
   // --- end odd-string-battle ---
   // --- odd-power-layers --- Power Layers (lib/physics/modes/powerLayers.ts): a ball smashing a stack of rainbow layers
   /** Layers in the stack, 20–800 (URL `pll`). */
@@ -1544,6 +1549,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
     slowMotion: true, // --- slow-motion --- (on: every slow-motion moment, as always; out here, past the core literal's fast-path limit)
     multiplyRace: false, // --- multiply-race --- (off: the link base plays as it did; the studio's start look and the Swarm Race card turn it on)
     accumulationAim: false, // --- aimed-launch --- (round two A10a: off, the link base plays as it did; the start look and the card turn it on)
+    sbSteady: false, // --- steady-verdict --- (round two A10b: off, a clip-limit link plays 1.17.0's verdict; the start look and the card turn it on)
     // --- templates --- (AI studio step 4b) the Journey's and Spiral Glass's own overlays, shown as always (out here too)
     journeyHud: true,
     sgHud: true,
@@ -1569,7 +1575,7 @@ export function defaultSettings(mode: ModeId = "classic"): SimulatorSettings {
 
 
 /** The core of defaultSettings() – one object literal, kept under about 550 properties (see above). --- ring-escape --- */
-function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "accumulationAim" /* --- aimed-launch --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
+function coreDefaultSettings(mode: ModeId): Omit<SimulatorSettings, keyof RingEscapeFields | keyof BrickRebuildFields /* --- brick-rebuild --- */ | keyof PerfectFitFields /* --- perfect-fit --- */ | keyof WaveTankFields /* --- wave-tank --- */ | keyof DrawingMachineFields /* --- drawing-machine --- */ | keyof MergeRingFields /* --- merge-ring --- */ | keyof SpiralGlassFields /* --- spiral-glass --- */ | keyof SongRingFields /* --- song-ring --- */ | keyof SandPlateFields /* --- sand-plate --- */ | keyof BlueprintFields /* --- blueprint --- */ | "slowMotion" /* --- slow-motion --- */ | "multiplyRace" /* --- multiply-race --- */ | "accumulationAim" /* --- aimed-launch --- */ | "sbSteady" /* --- steady-verdict --- */ | "journeyHud" | "sgHud" /* --- templates --- (AI studio step 4b) */ | keyof GrowthCapFields | "cpRingCount" | "cpPourAt" | "cpPulse" /* --- collide-pour --- */ | "lnStrings" | "paintGuide" /* --- string-art --- --- paint-full --- */ | "ptCount" | "ptUses" /* --- portal-options --- */ | "pdMaxTempo" | "pdGoal" /* --- finales-in-clip --- */ | "flBoutCap" /* --- unlimited-sizes --- */ | "colorMatchSegments" /* --- colour-match-segments --- */ | "shatterHits" | "shatterSegments" /* --- shatter-demolition --- */ | "shatterEvenBricks" /* --- shatter-even-bricks --- */> {
   return {
     mode,
     gravity: 300,
@@ -1949,6 +1955,7 @@ const BOOLEAN_URL_KEYS: Record<string, BooleanKey> = {
   glines: "growLines",
   mrace: "multiplyRace", // --- multiply-race ---
   aim: "accumulationAim", // --- aimed-launch --- (round two A10a)
+  sbv: "sbSteady", // --- steady-verdict --- (round two A10b)
   ldot: "linesCenterDot",
   pgu: "paintGuide", // --- paint-full ---
   cine: "cinematicEnabled",
@@ -2512,7 +2519,7 @@ const MODE_ENGINE_KEYS: Readonly<Record<ModeId, readonly string[]>> = {
   multipliers: [...rangeKeys(MULTIPLIERS_RANGES), ...rangeKeys(MULTIPLIER_RANGES)],
   doublePendulum: rangeKeys(DOUBLE_PENDULUM_RANGES),
   illusion: [...rangeKeys(ILLUSION_RANGES), ...rangeKeys(WOBBLE_RANGES)],
-  stringBattle: rangeKeys(STRING_BATTLE_RANGES),
+  stringBattle: [...rangeKeys(STRING_BATTLE_RANGES), "sbSteady" /* --- steady-verdict --- (round two A10b; a switch: it passes no slider, so it engages nothing, and the modes tool lists it) */],
   powerLayers: rangeKeys(POWER_LAYERS_RANGES),
   race: rangeKeys(RACE_RANGES),
   battle: rangeKeys(ARENA_GAME_RANGES, "bt", "arena"),
@@ -2766,6 +2773,7 @@ export function presetToSettings(preset: Partial<SimulatorSettings>): SimulatorS
   merged.ptUses = isPortalUses(preset.ptUses) ? preset.ptUses : defaults.ptUses;
   merged.multiplyRace = typeof preset.multiplyRace === "boolean" ? preset.multiplyRace : defaults.multiplyRace; // --- review fix (B5) --- (a real boolean, like the link's mrace: 1 or "false" falls back to the default)
   merged.accumulationAim = typeof preset.accumulationAim === "boolean" ? preset.accumulationAim : defaults.accumulationAim; // --- aimed-launch --- (round two A10a: a real boolean, like the link's aim)
+  merged.sbSteady = typeof preset.sbSteady === "boolean" ? preset.sbSteady : defaults.sbSteady; // --- steady-verdict --- (round two A10b: a real boolean, like the link's sbv)
   merged.growCenterDot = typeof preset.growCenterDot === "boolean" ? preset.growCenterDot : defaults.growCenterDot; // --- review fix (B5) --- (Grow's two switches too)
   merged.growLines = typeof preset.growLines === "boolean" ? preset.growLines : defaults.growLines;
   merged.countdownRandom = typeof preset.countdownRandom === "boolean" ? preset.countdownRandom : defaults.countdownRandom; // --- agent-cli --- (round two A-g3 review: Target's random order, a real boolean like the link's random=1)

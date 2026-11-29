@@ -231,6 +231,10 @@ export function isLookOnlyField(key: string): boolean {
  * 80; median 25.4 s, 24.5–29.0 s; the pace's 28: 4; 30 s: 0 – its card, the spin of 1 on top, lands 34 there and 36 at 24.5),
  * and Bullseye's shot every 1.4 s 17.5 (52 of 80; median 17.6 s, 16.8–19.4 s; the pace's 25: 0). Polyrhythm's arcs and Race's
  * track without its standings and mini-map play the pace's run, so they keep its 24 and 22.
+ *
+ * --- steady-verdict --- (round two A10b) String Battle's clip limit of 25 s, seeds 1–100 in both worlds (which play it the same):
+ * 25 (110 of 200: the 108 battles judged at the limit and two knocked out after 24.5 s; median 25.0 s, 6.8–25.0 s; 30 s: 0). 24.5
+ * holds 112, two more knockouts, but 25 is the Clip Limit's own second, the number the panel shows next to it.
  */
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
@@ -253,6 +257,8 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   // --- paced-start-looks --- (round two A9)
   paddle: 25,
   bullseye: 17.5,
+  // --- steady-verdict --- (round two A10b)
+  stringBattle: 25,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -314,6 +320,9 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     { look: "candy-darts", run: { byShots: 12, byPerfect: 2, byInterval: 0.4 }, sec: 10.5 }, // (94; 0)
   ],
   journey: [{ look: "card", run: { journeyStages: "rings-l,glass,pegs,home" }, sec: 22.5 }], // the card and Pastel Commute (42; 0)
+  // --- steady-verdict --- (round two A10b) the String Circle judged at its clip limit, with the steady verdict or without: every
+  // battle over at 25.0 s but four knocked out at 22.8–24.9 s (198 of 200 within ± 0.5 s; 30 s: 0, so Find on the card found nothing)
+  stringBattle: [{ look: "card", run: { sbStyle: "circle", sbDuration: 25 }, sec: 25 }],
   maze: [{ look: "card", run: { mzFirstOut: true, mzDuration: 25, mzCols: 12, mzBalls: 4 }, sec: 10.5 }], // (20; 0)
   // (A-g2 review) the Challenge look (pdsp=1 on the link base, 1.17.0's deal: lib/dailyCore.ts) plays this run too, and 19.5 s is
   // its best target as well (12 of 200; 30 s: 2), median 28.8 s
@@ -530,6 +539,17 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *  - bullseye: a shot every 1.4 s (the mode's own 2.2 s) – the last shot in the bull on 80 of 80 runs, the run over at
  *    16.8–19.4 s, median 17.6 s (2.2 s: 23.7–26.5 s, median 24.7 s); about 2.1 sounds a second instead of 1.5, the next ball
  *    launched before the last one lands (a flight of about 2.2 s). (1.5 s: over at 17.7–20.2 s; 1.2 s: 15.0–17.8 s.)
+ *
+ * --- steady-verdict --- (round two A10b) String Battle starts with the card's clip limit of 25 s and the circle style's steady
+ * verdict on (`sbSteady`, an option off at the link base: lane B's B2 built it behind the battle's `steady` flag, since 1.17.0's
+ * clip-limit links name one step's leader). Seeds 1–100 in both worlds, which play it the same, through the finder's engine:
+ *  - the web style the page opens on: every battle over by 25.0 s, median 25.0 s – 108 of 200 judged at the limit, the others
+ *    knocked out from 6.8 s (the link base: 74 past 30 s, the clip cut before the winner, and 92 past 27 s; the longest 88.4 s).
+ *    The limit crowns the survivor with the most live threads, then kills, then bounces: a tie on 2 of 200, and the leader
+ *    changed within the last 0.5 s on 18 (a thread cut or anchored; seed 8 of 1–12). The steady verdict is the circle style's
+ *    only, so it plays nothing here: a visitor who switches to the circle gets it.
+ *  - the circle style (the card): every battle over at 22.8–25.0 s. The steady verdict leaves the crown changing in the last
+ *    0.5 s on 40 of 200 (one step's leader: 99; seeds 1–12: none, against 5), most of them two averages crossing once.
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -585,6 +605,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
     case "bullseye":
       return BULLSEYE_START;
     // --- end paced-start-looks ---
+    case "stringBattle":
+      return STRING_BATTLE_START; // --- steady-verdict --- (round two A10b)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -658,6 +680,11 @@ const PADDLE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDe
 /** Bullseye's start look: the pace's ten shots, the last one in the bull, a shot every 1.4 s (the mode's own 2.2 s). */
 const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("bullseye"), byInterval: 1.4 });
 // --- end paced-start-looks ---
+/**
+ * --- steady-verdict --- (round two A10b) String Battle's start look: the battle judged at a clip limit of 25 s, so its winner and
+ * banner land inside the clip, and the circle style's steady verdict on (draws and plays nothing in the web style the page opens on).
+ */
+const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

@@ -18,7 +18,7 @@ export interface StringCircleSectionProps {
 }
 
 /** --- string-circle --- Search keys of the controls rendered here (StringBattleSection adds them to its own, so the search box and the palette find them). */
-export const STRING_CIRCLE_KEYS = ["scPreset", "scArena", "scRate", "scCut", "scTitle", "scHud", "scCaption"];
+export const STRING_CIRCLE_KEYS = ["scPreset", "scArena", "scRate", "scCut", "scSteady" /* --- steady-verdict --- */, "scTitle", "scHud", "scCaption"];
 
 const ARENA_OPTIONS: Record<ScArena, { icon: string; labelKey: string }> = {
   circle: { icon: "●", labelKey: "scArenaCircle" },
@@ -38,10 +38,11 @@ const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium tr
 /**
  * --- string-circle --- The String Battle's circle style (lib/physics/modes/stringCircle.ts), shown in the String Battle block
  * while the style is "circle" (and while the settings search is in use): the built-in presets (country fights), the arena
- * (circle / hexagon), the strings a ball anchors a second, the strings cut per life, the title line, the standings strip and a
- * "Which flag wins?" caption. The values live in SimulatorSettings; Simulator.tsx restarts the battle when one of the fight's
- * changes (the title and the strip follow live). A team roster – its Country picker fills an entry with a country – names,
- * colours and flags the first balls; the balls past it play the line-up's countries, named by their codes.
+ * (circle / hexagon), the strings a ball anchors a second, the strings cut per life, (--- steady-verdict --- round two A10b) the
+ * steady verdict at the clip limit, the title line, the standings strip and a "Which flag wins?" caption. The values live in
+ * SimulatorSettings; Simulator.tsx restarts the battle when one of the fight's changes (the title and the strip follow live). A
+ * team roster – its Country picker fills an entry with a country – names, colours and flags the first balls; the balls past it
+ * play the line-up's countries, named by their codes.
  */
 export default function StringCircleSection({ t, search, matches, settings: s, update }: StringCircleSectionProps) {
   const countries = useTranslations("Countries");
@@ -100,6 +101,10 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
       </Searchable>
       <Slider t={t} search={search} matches={matches} labelKey="scRate" tipKey="scRateTip" value={s.sbRate} range={RANGES.sbRate} onChange={(v) => update({ sbRate: v })} display={t("scRateValue", { n: s.sbRate })} />
       {(s.sbLife === "lives" || !!search) && <Slider t={t} search={search} matches={matches} labelKey="scCut" tipKey="scCutTip" value={s.sbCut} range={RANGES.sbCut} onChange={(v) => update({ sbCut: v })} display={String(s.sbCut)} /> /* --- string-battle-alive --- (strings per life: the lives rule's) */}
+      {/* --- steady-verdict --- (round two A10b) the clip limit's verdict from the rim of the last seconds, not one frame's (off at the link base) */}
+      <Searchable search={search} matches={matches} labelKey="scSteady">
+        <Toggle t={t} labelKey="scSteady" tipKey="scSteadyTip" value={s.sbSteady} onChange={(v) => update({ sbSteady: v })} />
+      </Searchable>
       {!search && (
         <p className="text-xs text-ink-3 leading-relaxed" data-testid="sc-lineup-note">
           {lineup.length > 0 ? t("scLineupNote", { codes: lineup.join(" · "), max: SC_STRING_CEILING.toLocaleString() }) : t("scRosterNote", { max: SC_STRING_CEILING.toLocaleString() })}

@@ -491,6 +491,10 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "bullseye/start": 17.5, // (0; 52 of 80) a shot every 1.4 s
     "polyrhythm/start": 24, // IN PHASE! at 24.0 s on every seed, the pace's
     "race/start": 22, // the pace's race, its standings and mini-map off
+    // --- steady-verdict --- (round two A10b) String Battle judged at its clip limit of 25 s (seeds 1–100 in both worlds; before,
+    // the page's 30: no run of the start look or the card comes near it)
+    "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s
+    "stringBattle/card": 25, // (0; 198 of 200) the circle style with the steady verdict
   };
 
   it("gives each look its own target", () => {

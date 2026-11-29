@@ -477,6 +477,7 @@ export default function Simulator() {
     engine.setDoublePendulumSettings(doublePendulumSettingsOf(s)); // --- jdm-double-pendulum ---
     engine.setIllusionSettings(illusionSettingsOf(s)); // --- jdm-illusions ---
     engine.setStringBattleSettings(stringBattleSettingsOf(s)); // --- odd-string-battle ---
+    engine.setStringBattleSettings({ steady: s.sbSteady }); // --- steady-verdict --- (round two A10b; before the init: the circle style keeps its average from the start)
     engine.setPowerLayersSettings(powerLayersSettingsOf(s)); // --- odd-power-layers ---
     engine.setRaceSettings(raceSettingsOf(s)); // --- jdm-race ---
     // --- jdm-arena-games ---
@@ -1254,6 +1255,24 @@ export default function Simulator() {
     engineRef.current?.setSeed(null);
   }, [s.sbLife, s.sbDuel]);
   // --- end string-battle-alive ---
+  // --- steady-verdict --- (round two A10b) the circle style's steady verdict is a rule of the fight: switching it restarts the
+  // battle (its average starts with the battle) and drops a found seed (a clip-limit battle may crown another flag)
+  const sbSteadyRef = useRef(s.sbSteady);
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setStringBattleSettings({ steady: s.sbSteady });
+    if (sbSteadyRef.current === s.sbSteady) return;
+    sbSteadyRef.current = s.sbSteady;
+    engine.setSeed(null);
+    setSearchResult((r) => (r?.found ? null : r));
+    if (s.mode === "stringBattle" && engine.getCurrentModeName() === "stringBattle") {
+      engine.initStringBattle();
+      setFinished(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.sbSteady]);
+  // --- end steady-verdict ---
   // --- end odd-string-battle ---
   // --- odd-maze --- Maze: a new maze or race (columns, balls, brain, hand, clip limit) restarts the run and drops a found seed;
   // the pull and the speed follow live (and drop the seed: they change the run); the trail, fog, colours, badge and HUD follow live.

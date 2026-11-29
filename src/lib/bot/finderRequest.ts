@@ -161,7 +161,7 @@ export function modeSettingsOfSettings(s: SimulatorSettings): ModeSettings {
     multipliers: multipliersSettingsOf(s),
     doublePendulum: doublePendulumSettingsOf(s),
     illusion: illusionSettingsOf(s),
-    stringBattle: stringBattleSettingsOf(s),
+    stringBattle: { ...stringBattleSettingsOf(s), ...(s.sbSteady ? { steady: true } : {}) }, // --- steady-verdict --- (round two A10b; absent when off: a plan's request is what it was)
     powerLayers: powerLayersSettingsOf(s),
     race: raceSettingsOf(s),
     // The export's engine plays capture the flag with the clip as its time limit (not the finder panel's widened one).
