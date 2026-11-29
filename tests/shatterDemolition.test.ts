@@ -294,7 +294,7 @@ describe("Hits per segment and Segments per ring", () => {
       for (const key of ["shatterHits", "shatterHitsTip", "shatterSegments", "shatterSegmentsTip"]) expect(typeof c[key], key).toBe("string");
     }
     const section = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/sections/EscapeModeSection.tsx"), "utf8");
-    expect(section).toMatch(/shatter: \["shatterHits", "shatterSegments"\]/);
+    expect(section).toMatch(/shatter: \["shatterHits", "shatterSegments", "shatterEvenBricks" \/\* --- shatter-even-bricks --- \*\/\]/);
     expect(section).toMatch(/SHATTER_HIT_CHOICES/);
     expect(section).toMatch(/SHATTER_SEGMENT_CHOICES/);
   });
