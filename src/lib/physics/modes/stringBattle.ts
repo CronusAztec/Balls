@@ -5,6 +5,7 @@ import { TWO_PI, arenaRadius } from "../types";
 import { wobbleStrength } from "../wobble";
 import { teamResult } from "@/lib/teams";
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 // --- string-circle --- the circle style: its settings, arena, cadence, cut test, coverage and line-up (lib/physics/modes/stringCircle.ts)
 import {
   DEFAULT_STRING_CIRCLE_SETTINGS,
@@ -463,6 +464,19 @@ export function bounceFrequency(slot: number): number {
   const n = SB_BOUNCE_MIDI.length;
   return midiToFrequency(SB_BOUNCE_MIDI[((Math.round(slot) % n) + n) % n]);
 }
+
+// --- end-sting --- (round two, B5b)
+/** The note (Hz, before the sting's fold) the battle's verdict is held on: the winner's own – its bounce note, the circle style's twang. */
+export function sbStingRoot(slot: number, circle: boolean): number {
+  return circle ? twangFrequency(slot) : bounceFrequency(slot);
+}
+/**
+ * The circle style's sting level (the web and neon styles ring END_STING_LEVEL): the winner's victory lap goes on twanging under
+ * it. Measured on the card's fast export (seed 1): at END_STING_LEVEL the hold's loudest 3 s came 1.3 LU over the battle's and
+ * the export's normalisation pulled the battle down 0.6 LU.
+ */
+export const SB_CIRCLE_STING_LEVEL = 0.2;
+// --- end end-sting ---
 
 /** The pluck of a thread of `length` px in a ring of `radius`: D6 for a stub, C4 for a thread across the whole ring (Hz). */
 export function pluckFrequency(length: number, radius: number): number {
@@ -1297,6 +1311,10 @@ export class StringBattleMode implements GameMode {
       v.circle.verdictShares = Float64Array.from(shares ?? v.circle.coverage.share); // --- verdict-freeze --- (view only)
       v.circle.verdictOwner = verdictRim(v.circle.coverage.owner, v.fighters); // --- verdict-freeze --- (B-g1 review: the rim arcs too; view only)
     }
+    // --- end-sting --- (round two, B5b) the verdict held through the page's STRING_BATTLE_FINISH_HOLD_MS: the winner's note as a
+    // held chord (the first slot's, minor, for a shared verdict). PIN_DEFAULT and PIN_HEXAGON count the sounds of their first
+    // 6 s, and both battles end after it at 30, 60 and 120 fps (B5b's pre-check), so neither pin moves
+    ringEndSting(ctx, sbStingRoot(Math.max(0, v.winner), v.circle !== null), { minor: v.winner < 0, level: v.circle ? SB_CIRCLE_STING_LEVEL : undefined });
   }
 
   onPostUpdate(ctx: ModeContext, stepMs = 1000 / 60) {

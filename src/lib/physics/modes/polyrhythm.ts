@@ -1,6 +1,7 @@
 import { midiToFrequency } from "@/lib/audio/scales";
 import type { Ball, GameMode, ModeContext, SoundEvent } from "../types";
 import { TWO_PI } from "../types";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 import { buildPendulumField, pendulumPitch, polygonRadius, type PendulumField } from "./pendulum";
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all ---
 // --- phase-spiral --- arms, the in-line meter, comet tails, the spiral palette and the loop sounds (lib/physics/phaseSpiral.ts)
@@ -402,6 +403,12 @@ export function finalStep(series: TempoSeries, cycles: number, sps: number): num
 export const POLY_RATIO_BASE_MIDI = 48;
 /** The ratio pitches are folded down by octaves until they are below the base × this (four octaves). */
 export const POLY_RATIO_SPAN = 16;
+/**
+ * --- end-sting --- (round two, B4) IN PHASE!'s sting level, under END_STING_LEVEL: the voices' ticks are the quietest run of the
+ * verdicts that ring one (the fast export lifted the start look's seed-7 clip 9 dB), so at 0.3 the held chord came 3.5 LU over
+ * the run's loudest 3 s and drowned the voices' own final chord.
+ */
+export const POLY_STING_LEVEL = 0.2;
 
 /**
  * Pitch (Hz) of voice `index`: by `index`, its rank as a degree of the C major scale from C4 (spread over at
@@ -1016,17 +1023,23 @@ export class PolyrhythmMode implements GameMode {
       if (plucks) this.queuePlucks(ctx); // --- phase-spiral --- (the step's plucks: at most 6, 1/√n)
       else ctx.addPendingSoundEvent(event);
     }
+    const last = step >= this.endStep;
     if (aligned) {
       v.alignCount++;
       v.lastAlignStep = after;
       // --- phase-spiral --- the loop voices' completion chord (with its ding and sub) on every alignment
       if (plucks) ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, loop: "chord", frequency: PS_CHORD_HZ, level: 1, melody: false });
     }
-    if (step >= this.endStep) {
+    if (last) {
       v.finished = true;
       v.cyclesDone = s.cycles;
       const g = v.geometry;
       if (g) ctx.spawnConfetti(g.cx, g.cy);
+      // --- end-sting --- (round two, B4) IN PHASE! rings on under its banner: the held completion chord on C3, the voices' own
+      // fundamental (their pitches are its harmonics, or C major from C4). (B-g5 review) With the phase spiral's loop sound its
+      // own last alignment chord rings as every one before it, unheld – held at level 1 it made the clip's last 3.5 s its
+      // loudest by 3.1 LU – and the sting rings under it on the chord's root, as on the plain path
+      ringEndSting(ctx, plucks ? PS_CHORD_HZ : midiToFrequency(POLY_RATIO_BASE_MIDI), { level: POLY_STING_LEVEL });
     }
     this.placeAll();
     this.updateMeter(ctx, step); // --- phase-spiral --- (the meter of the new state, its crossings and their risers)

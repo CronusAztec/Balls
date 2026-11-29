@@ -1,6 +1,7 @@
 import { isScaleId, normalizeRootNote, type ScaleId } from "@/lib/audio/scales";
 import type { Ball, GameMode, ModeContext } from "../types";
 import { clampNumber, formatNumber, mulberry32, rhythmChord, rhythmPitch, toStep } from "./jdmRhythm";
+import { endStingEvent } from "../endSting"; // --- end-sting ---
 
 /**
  * Paddle Keep-Up ("paddle" mode, feature jdm-rhythm-runner – the project.jdm "Ball Bounce Game with Moving Platform").
@@ -248,6 +249,14 @@ export const PD_KICK_LEVEL = 0.8;
 export const PD_KICK_ACCENT_LEVEL = 0.95;
 export const PD_HAT_LEVEL = 0.55;
 export const PD_SERVE_HAT_LEVEL = 0.5;
+/**
+ * --- end-sting --- (round two, B5a) The end sting's level (the win card's chord, GAME OVER's minor one), not a level the walls
+ * play at either – each of the game's voices keeps a level of its own. (B-g5 review) Measured as a tail against the body (the
+ * loudest 3 s of the clip's last 3.5 s against the loudest 3 s before them, Chromium's fast export): at 0.28 the held chord came
+ * 5.5–6.6 LU over a game this sparse – the clip's loudest moment – so it rings far under END_STING_LEVEL, under the win or GAME
+ * OVER accent it holds on from.
+ */
+export const PD_STING_LEVEL = 0.08;
 
 /**
  * The ball radius (field heights) for a Ball Size (px at the default 8), from 0.012 – --- review fix (uncap-all) --- no
@@ -850,6 +859,7 @@ export class PaddleMode implements GameMode {
         const chord = rhythmChord(7, scale, rootNote);
         this.sound(ctx, { type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true, melody: false });
         this.sound(ctx, { type: "multiplier", wallIndex: 0, multiplier: goal, melody: false });
+        this.sound(ctx, endStingEvent(chord[0], { level: PD_STING_LEVEL })); // --- end-sting --- (round two, B5a) the win card: the tonic's chord held under it
         if (!this.silent) ctx.spawnConfetti(ctx.config.width / 2, ctx.config.height / 2);
       }
       this.plan(t);
@@ -874,6 +884,7 @@ export class PaddleMode implements GameMode {
       const chord = rhythmChord(-7, scale, rootNote);
       this.sound(ctx, { type: "hit", wallIndex: 0, frequency: chord[0], chord, accent: true, melody: false });
       this.sound(ctx, { type: "gap", wallIndex: 0 });
+      this.sound(ctx, endStingEvent(chord[0], { minor: true, level: PD_STING_LEVEL })); // --- end-sting --- (round two, B5a) GAME OVER: the low tonic's minor chord held under it
     } else this.respawnAt = t + RESPAWN_SEC;
   }
 

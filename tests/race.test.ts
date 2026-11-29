@@ -8,6 +8,7 @@ import {
   PODIUM_MS,
   RACE_MS_PER_SCREEN,
   RACE_RANGES,
+  RACE_STING_HZ,
   RACE_SEPARATION_REL,
   RaceMode,
   currentCallout,
@@ -55,6 +56,7 @@ import { createEngineForSettings, fixedRunDurationSec, runNeverFinishes, simulat
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { RACER_CEILING } from "@/lib/uncap";
 import type { PhysicsConfig, SoundEvent } from "@/lib/physics/types";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 
 const config: PhysicsConfig = {
   width: 800,
@@ -567,10 +569,13 @@ describe("race mode in the engine", () => {
     expect(t).toBeLessThan(view.completeAtMs + PODIUM_MS + 40);
     // Obstacle notes are the racers' notes; passes chime; the winner's fanfare plays once.
     const notes = new Set(Array.from({ length: 8 }, (_, i) => racerNote(i)));
-    const hits = sounds.filter((s) => s.type === "hit" && !s.race && !s.bumper && !s.chord && s.frequency !== 440 && s.frequency !== 880);
+    // (--- end-sting --- round two, B4: the podium's held chord is a sound of its own, ringVoice "extra": no obstacle note)
+    const hits = sounds.filter((s) => s.type === "hit" && !s.race && !s.bumper && !s.chord && s.frequency !== 440 && s.frequency !== 880 && s.ringVoice !== "extra");
     expect(hits.length).toBeGreaterThan(20);
     expect(hits.every((s) => notes.has(s.frequency!) || notes.has(s.frequency! / 2))).toBe(true);
     expect(sounds.filter((s) => s.race === "fanfare")).toHaveLength(1);
+    // --- end-sting --- the podium rings in once, as the last racer is home, on the fanfare's root
+    expect(sounds.filter((s) => s.ringVoice === "extra")).toEqual([endStingEvent(RACE_STING_HZ)]);
     expect(sounds.filter((s) => s.race === "chime").length).toBeGreaterThan(2);
     expect(view.passes).toBeGreaterThan(5);
     expect(view.calloutCount).toBeGreaterThan(2);

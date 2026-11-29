@@ -53,7 +53,9 @@ import {
   BEAT_DROP_RANGES,
   DEFAULT_BEAT_DROP_SETTINGS,
   END_HOLD_SEC,
+  HOLD_SOUND_SEC,
   beatDropBeatConfig,
+  beatDropCrash,
   beatDropBeats,
   beatDropFinishSec,
   beatDropLandingTimes,
@@ -525,7 +527,7 @@ describe("sounds by beat position", () => {
         engine.update(STEP, 0);
         for (const ev of engine.consumeSoundEvents()) events.push({ t: before, ev });
       }
-      const landings = events.filter((e) => e.ev.bdDrum === "kick" || e.ev.bdDrum === "snare" || (e.ev.bdDrum === undefined && sound === "melody"));
+      const landings = events.filter((e) => e.ev.bdDrum === "kick" || e.ev.bdDrum === "snare" || (e.ev.bdDrum === undefined && sound === "melody" && e.ev.ringVoice !== "extra" /* --- end-sting --- (the crash: below) */));
       const beats = view.plan;
       const n = view.landed;
       expect(n).toBe(landingIndexAt(beats, engine.getElapsedMs() / 1000 + 1e-9) + 1);
@@ -537,7 +539,9 @@ describe("sounds by beat position", () => {
         if (e.ev.bdDrum) expect(e.ev.bdDrum).toBe(beats.drum[k] === BD_DRUM_KICK ? "kick" : "snare");
       });
       const hats = events.filter((e) => e.ev.bdDrum === "hat").length;
-      const notes = events.filter((e) => e.ev.type === "hit" && e.ev.bdDrum === undefined).length;
+      // --- end-sting --- (round two, B5a) the crash on the clip's last landing is a sound of its own (ringVoice "extra"), pinned on its own
+      const notes = events.filter((e) => e.ev.type === "hit" && e.ev.bdDrum === undefined && e.ev.ringVoice !== "extra").length;
+      expect(events.filter((e) => e.ev.ringVoice === "extra").map((e) => e.ev)).toEqual(n === view.plannedLandings ? [beatDropCrash("chromatic", 0)] : []);
       if (sound === "melody") expect(hats).toBe(0);
       else expect(Math.abs(hats - n)).toBeLessThanOrEqual(1);
       expect(notes).toBe(sound === "drums" ? 0 : n);
@@ -709,15 +713,21 @@ describe("runs in the engine", () => {
     expect(engine.getBeatDropProgress().plannedMs).toBeCloseTo(1000 * finishSec, 6);
     let events = 0;
     let finishedAt = -1;
+    // --- end-sting --- (round two, B5a) after the finish only the hold's landings sound, as sounds of their own (ringVoice
+    // "extra"), up to HOLD_SOUND_SEC after the clip's last landing; nothing else, and nothing at all later
+    const held: number[] = [];
     for (let i = 0; i < 60 * 14; i++) {
       engine.update(STEP, 0);
       const evs = engine.consumeSoundEvents();
-      if (finishedAt >= 0) events += evs.length;
+      if (finishedAt >= 0) for (const ev of evs) if (ev.ringVoice === "extra" && ev.type === "hit") held.push(engine.getElapsedMs());
+      if (finishedAt >= 0) events += evs.filter((ev) => ev.ringVoice !== "extra").length;
       if (finishedAt < 0 && engine.isSimulationFinished()) finishedAt = engine.getElapsedMs();
     }
     expect(finishedAt).toBeGreaterThanOrEqual(1000 * finishSec - 1e-6);
     expect(finishedAt).toBeLessThan(1000 * finishSec + STEP + 1e-6);
     expect(events).toBe(0);
+    expect(held.length).toBeGreaterThan(0);
+    expect(Math.max(...held)).toBeLessThanOrEqual(view.lastLandingMs + 1000 * HOLD_SOUND_SEC + STEP + 1e-6);
     expect(view.landed).toBe(beats);
     // A live change of the clip moves the end.
     const longer = engineFor({ bpm: 100, clipSec: 10 }, 1);

@@ -1,4 +1,4 @@
-import { KIND_BUMPER, SHOT_LANDED, ringScore, type BullseyeView } from "@/lib/physics/modes/bullseye";
+import { BULLSEYE_CARD_MS, KIND_BUMPER, SHOT_LANDED, bullseyeCardShown, ringScore, type BullseyeView } from "@/lib/physics/modes/bullseye";
 
 /**
  * Canvas drawing of Bullseye (feature gerald-bullseye, lib/physics/modes/bullseye.ts). The canvas calls, per frame:
@@ -75,20 +75,12 @@ export const POPUP_RISE = 1.6;
 export const POPUP_REACH = POPUP_LIFT + POPUP_RISE + 0.6;
 // --- end badge-clear ---
 /**
- * --- finales-in-clip --- (review fix) The final card and a BULLSEYE! of the last shots never share the field (the page's last shot is
- * the bull's: they came up together, the callout over the card's top edge). Once every shot has landed the callout holds and fades
- * out by `BULLSEYE_CARD_MS` (world ms after its bullseye) and the card comes up then – about 1.5 s of the run's 2.5 s hold, the
- * bullseye's slow motion included, before the clip's end.
+ * --- finales-in-clip --- (review fix) The final card and a BULLSEYE! of the last shots never share the field: the callout fades out
+ * by `BULLSEYE_CARD_MS` (world ms after its bullseye) and the card comes up then (`bullseyeCardShown()`). --- end-sting --- (round
+ * two, B5a) Both live in the mode now, whose closing chord rings as the card comes up; they are re-exported here for the canvas.
  */
-export const BULLSEYE_CARD_MS = 1100;
+export { BULLSEYE_CARD_MS, bullseyeCardShown };
 const BULLSEYE_CARD_FADE_MS = 300;
-
-/** Whether the final card is up (Canvas.tsx): every shot landed, and no BULLSEYE! of the last shots still on the field. */
-export function bullseyeCardShown(view: Pick<BullseyeView, "allLanded" | "timeMs" | "bullseyeMs">): boolean {
-  if (!view.allLanded) return false;
-  const age = view.timeMs - view.bullseyeMs;
-  return !(age >= 0 && age < BULLSEYE_CARD_MS);
-}
 const TWO_PI = Math.PI * 2;
 const RAYS = 12;
 

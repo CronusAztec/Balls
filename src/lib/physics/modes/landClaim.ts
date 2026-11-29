@@ -5,6 +5,7 @@ import { MAX_TEAMS } from "../ballStats";
 import { SpatialHash, createPairBuffer } from "../spatialHash";
 import type { Ball, GameMode, LoopSeams, ModeContext, SoundEvent } from "../types";
 import { TWO_PI } from "../types";
+import { ringEndSting } from "../endSting"; // --- end-sting ---
 // --- land-claim-pyramid --- the pyramid layout's settings, height map, floor, pitch and view (lib/physics/landClaimPyramid.ts)
 import {
   DEFAULT_LC_PYRAMID_SETTINGS,
@@ -1896,6 +1897,10 @@ export class LandClaimMode implements GameMode {
     }
     v.notes++;
     ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, lcSound: "ko", frequency: spawnFrequency(Math.max(0, v.verdict.winner)) / 2, accent: true, melody: false });
+    // --- end-sting --- (round two, B5b) the verdict held to the clip's end (the page's LAND_CLAIM_FINISH_HOLD_MS): the winner's
+    // chime as a held chord after the KO, minor when nobody holds land. Every pinned run of tests/landClaim.test.ts ends after
+    // the 6 s its sounds are counted over, at 30, 60 and 120 fps (B5b's pre-check), so no pin moves
+    ringEndSting(ctx, spawnFrequency(Math.max(0, v.verdict.winner)), { minor: v.verdict.winner < 0 });
   }
 
   onWallHit() {

@@ -33,6 +33,7 @@ import {
 } from "@/lib/physics/modes/mergeRing";
 import { DEFAULT_MERGE_RING_LABELS, HALO_MS, MERGE_RING_DATA_KEYS, MergeRingDataset, TIER_NAMES, drawEmblem, haloAt, polygonPoints, pulseScale, rimHue } from "@/components/simulator/mergeRingRenderer";
 import { MODE_IDS, type PhysicsConfig, type SoundEvent } from "@/lib/physics/types";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import { MODE_CARD_ORDER, MODE_CATEGORIES, modesInCategory } from "@/lib/modes";
 import { RANGES, defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { createEngineForSettings, findSimulation, fixedRunDurationSec, runNeverFinishes, simulateSeed, type FinderRequest, type ModeSettings } from "@/lib/simulation/finder";
@@ -586,8 +587,11 @@ describe("the mode in the engine", () => {
     const merges = events.filter(({ ev }) => ev.type === "merge");
     expect(merges.length).toBe(v.merges);
     // every merge note climbs the pentatonic with its tier
-    const notes = events.filter(({ ev }) => ev.type === "hit" && !ev.thud && !ev.chord);
+    // (--- end-sting --- round two, B4: FINAL FORM's held chord is a sound of its own, ringVoice "extra": no merge note)
+    const notes = events.filter(({ ev }) => ev.type === "hit" && !ev.thud && !ev.chord && ev.ringVoice !== "extra");
     for (const { ev } of notes) expect(Math.abs((ev.frequency ?? 0) - mergePitch(ev.wallIndex))).toBeLessThan(1e-6);
+    // --- end-sting --- the final form rings on through its hold, once, on its chord's root
+    expect(events.filter(({ ev }) => ev.ringVoice === "extra").map(({ ev }) => ev)).toEqual(v.finalMs >= 0 ? [endStingEvent(finalChord(v.settings.tiers)[0])] : []);
     // the run ends with the final form (the default ring never overflows at this cadence) and its data
     expect(finishedAt).toBeGreaterThan(0);
     expect(v.finalMs >= 0 || v.overflowMs >= 0).toBe(true);

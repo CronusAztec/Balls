@@ -52,6 +52,7 @@ import { MEMORY_CEILINGS } from "@/lib/uncap";
 import { midiToFrequency } from "@/lib/audio/scales";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CAPTION_WINNER_TOKEN, captionAnswerText } from "@/lib/captions";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -483,7 +484,12 @@ describe("Land Claim in the engine", () => {
     expect([kinds.has("knock"), kinds.has("spawn"), kinds.has("ko")]).toEqual([true, true, true]);
     const knock = events.find((e) => e.lcSound === "knock")!;
     expect(LC_LADDER.map((n) => Math.round(midiToFrequency(n) * 1000))).toContain(Math.round(knock.frequency! * 1000));
-    expect(events[events.length - 1]).toMatchObject({ lcSound: "ko", accent: true });
+    // --- end-sting --- (round two, B5b) the KO accent is still the run's last contact sound; the verdict's held chord (an extra,
+    // on the winner's chime) comes after it, on the same step
+    const contacts = events.filter((e) => e.ringVoice !== "extra");
+    expect(contacts[contacts.length - 1]).toMatchObject({ lcSound: "ko", accent: true });
+    expect(events[events.length - 1]).toEqual(endStingEvent(spawnFrequency(v.verdict.winner)));
+    expect(events.filter((e) => e.ringVoice === "extra")).toHaveLength(1);
     expect(events.every((e) => e.melody === false)).toBe(true);
     // Done: no more knocks, the verdict stays.
     const knocks = v.knocks;

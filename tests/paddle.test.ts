@@ -4,6 +4,7 @@ import {
   APEX_EDGE,
   DEFAULT_PADDLE_SETTINGS,
   GAME_OVER_HOLD_SEC,
+  PD_STING_LEVEL,
   MAX_TEMPO,
   PADDLE_GRAVITY,
   PADDLE_RANGES,
@@ -37,7 +38,8 @@ import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (roun
 import { createEngineForSettings, findSimulation, runNeverFinishes, simulateSeed, type FinderRequest, type ModeSettings } from "@/lib/simulation/finder";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest"; // --- finales-in-clip ---
 import { frequencyToMidi } from "@/lib/audio/scales";
-import { rhythmDegreeMidi } from "@/lib/physics/modes/jdmRhythm";
+import { rhythmChord, rhythmDegreeMidi } from "@/lib/physics/modes/jdmRhythm";
+import { endStingEvent } from "@/lib/physics/endSting"; // --- end-sting ---
 import { DEFAULT_MUSIC_SETTINGS, ToneGenerator } from "@/lib/audio/toneGenerator";
 import { playSoundEvent } from "@/lib/recording/fastRender";
 import { fakeGraph } from "./fakeAudio";
@@ -347,6 +349,8 @@ describe("PaddleMode in the engine", () => {
     expect(tune.every((s) => s.event.type === "hit" && !s.event.chord && s.event.level === undefined)).toBe(true);
     const accompaniment = log.sounds.filter((s) => s.event.melody === false);
     expect(accompaniment.filter((s) => s.event.level === 0.3).length).toBe(view.wallHits);
+    // --- end-sting --- (round two, B5a) GAME OVER's sting, at a level of its own: the low tonic's minor chord, on the last miss's step
+    expect(accompaniment.filter((s) => s.event.loop).map((s) => [s.atMs, s.event])).toEqual([[log.missMs.at(-1), endStingEvent(rhythmChord(-7, "chromatic", 0)[0], { minor: true, level: PD_STING_LEVEL })]]);
     expect(accompaniment.filter((s) => s.event.level === 0.45).length).toBe(view.ceilingHits);
     expect(accompaniment.filter((s) => s.event.level === 0.9).length).toBe(view.misses);
     expect(accompaniment.filter((s) => s.event.chord).length).toBe(1);
