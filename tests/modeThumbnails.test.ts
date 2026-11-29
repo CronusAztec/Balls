@@ -6,8 +6,10 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { MODE_CARD_ORDER } from "@/lib/modes";
-import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
-import { HERO_BAND_SHARE, HERO_BASE_QUERY, HERO_MOMENTS, HERO_PAYOFF_LAG_SEC, HERO_TAIL_SEC, heroMomentSec, heroQuery, missingHeroModes } from "@/lib/thumbnails/heroMoments";
+import { defaultSettings, engineSettingKeys, settingsFromSearchParams } from "@/lib/settings";
+import { HERO_BAND_SHARE, HERO_BASE_QUERY, HERO_DRESSING_KEYS, HERO_MOMENTS, HERO_PAYOFF_LAG_SEC, HERO_TAIL_SEC, cardQuery, heroDressing, heroMomentSec, heroQuery, missingHeroModes, pictureQuery } from "@/lib/thumbnails/heroMoments";
+import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
+import { createEngineForSettings } from "@/lib/simulation/finder";
 import {
   HERO_WORLD,
   THUMB_CSS_SIZE,
@@ -125,6 +127,104 @@ describe("the hero table", () => {
     }
   });
 });
+
+// --- card-pictures --- (round two A11) A card's picture shows the run the card opens (round two R4: the Target and Colour Match
+// pictures showed the link base's numbers, Spiral Glass's a second past GLASS CLEARED): the generator renders pictureQuery(), the
+// card's link with the picture's seed and its dressing, and an entry's settings are its card's plus dressing keys only
+describe("the card pictures show the card's run (card-pictures)", () => {
+  /** The settings of a link, as a record. */
+  const read = (query: string) => settingsFromSearchParams(new URLSearchParams(query)) as unknown as Record<string, unknown>;
+  /** The card's link with the picture's seed (a card that leaves its seed out plays a fresh run; the picture shows the entry's). */
+  const seededCard = (id: ModeId) => [cardQuery(id).replace(/(^|&)seed=[^&]*/, ""), `seed=${HERO_MOMENTS[id].seed}`].join("&");
+  /** The settings fields a dressing key sets in a mode: the fields `key=value` changes from the mode's link base. */
+  const fieldsOf = (id: ModeId, pair: string) => {
+    const plain = read(`mode=${id}`);
+    const dressed = read(`mode=${id}&${pair}`);
+    return Object.keys(dressed).filter((f) => JSON.stringify(dressed[f]) !== JSON.stringify(plain[f]));
+  };
+  const keyOf = (pair: string) => pair.split("=")[0];
+  const sortedPairs = (query: string) => query.split("&").filter(Boolean).sort();
+
+  it("an entry's settings are its card's plus dressing keys only, pair for pair", () => {
+    for (const id of MODE_IDS) {
+      const e = HERO_MOMENTS[id];
+      const own = (query: string) => sortedPairs(query).filter((pair) => !HERO_DRESSING_KEYS.includes(keyOf(pair)));
+      expect(own(e.query), `${id}: the picture's settings beside the card's`).toEqual(own(e.card ?? e.query));
+    }
+  });
+
+  it("the picture's settings differ from the card's run only in the fields its dressing keys set", () => {
+    let dressedModes = 0;
+    for (const id of MODE_IDS) {
+      const picture = read(heroQuery(id));
+      const card = read(seededCard(id));
+      const differ = Object.keys(picture).filter((f) => JSON.stringify(picture[f]) !== JSON.stringify(card[f]));
+      const dressing = heroDressing(id).flatMap((pair) => fieldsOf(id, pair));
+      expect(differ.filter((f) => !dressing.includes(f)), `${id}: settings the card does not play`).toEqual([]);
+      if (differ.length > 0) dressedModes++;
+    }
+    expect(dressedModes).toBeGreaterThan(5);
+  });
+
+  it("the generator's link is the card's with the picture's seed and dressing: the entry's own settings", () => {
+    for (const id of MODE_IDS) {
+      const e = HERO_MOMENTS[id];
+      const params = new URLSearchParams(pictureQuery(id));
+      expect(params.get("mode"), id).toBe(id);
+      expect(params.getAll("seed"), id).toEqual([String(e.seed)]);
+      for (const [key, value] of pairs(HERO_BASE_QUERY)) expect(params.get(key), `${id} ${key}`).toBe(value);
+      for (const pair of heroDressing(id)) expect(params.getAll(keyOf(pair)), `${id} ${pair}`).toEqual([decodeURIComponent(pair.slice(pair.indexOf("=") + 1))]);
+      expect(read(pictureQuery(id)), id).toEqual(read(heroQuery(id)));
+    }
+    // a card that leaves its seed out still has its picture pinned to the entry's seed
+    expect(new URLSearchParams(cardQuery("battle")).get("seed")).toBeNull();
+    expect(new URLSearchParams(pictureQuery("battle")).get("seed")).toBe(String(HERO_MOMENTS.battle.seed));
+    // a dressing key of the card's takes the picture's value; no other key is written twice
+    const table = { classic: { ...HERO_MOMENTS.classic, query: "r=11&lh=0", card: "r=11&lh=1&s=500" } };
+    expect(pictureQuery("classic", table)).toBe(`mode=classic&${HERO_BASE_QUERY}&r=11&s=500&lh=0&seed=${HERO_MOMENTS.classic.seed}`);
+    expect(() => pictureQuery("drop", {})).toThrow(/HERO_MOMENTS/);
+  });
+
+  it("every dressing key is a HUD switch: it sets a field in each mode that dresses with it, never an engine setting", () => {
+    expect(HERO_DRESSING_KEYS).toEqual(["lh", "sbh", "mzhud", "ogHud", "lch", "plb", "plp"]);
+    const used = new Set<string>();
+    for (const id of MODE_IDS) {
+      for (const pair of heroDressing(id)) {
+        used.add(keyOf(pair));
+        const fields = fieldsOf(id, pair);
+        expect(fields.length, `${id}: ${pair} sets nothing`).toBeGreaterThan(0);
+        for (const field of fields) expect(engineSettingKeys(id), `${id}: ${pair} sets the engine's ${field}`).not.toContain(field);
+      }
+    }
+    // each key dresses some picture: none is a stale entry of the list
+    expect([...used].sort()).toEqual([...HERO_DRESSING_KEYS].sort());
+  });
+
+  it("a dressed picture plays its card's run: both stepped side by side, the balls and the sounds agree", () => {
+    /** The balls every 15 steps and the sound events' types over `steps` steps of a link's run (the finder's engine). */
+    const trace = (query: string, seed: number, steps: number) => {
+      const r = finderRequestOfSettings(settingsFromSearchParams(new URLSearchParams(query)));
+      const engine = createEngineForSettings(r.physicsConfig, r.mode, r.modeSettings, seed);
+      const out: string[] = [];
+      for (let i = 1; i <= steps; i++) {
+        engine.update(1000 / 60, 0);
+        const sounds = engine.consumeSoundEvents().map((s) => s.type);
+        if (sounds.length) out.push(`${i}:${sounds.join(",")}`);
+        if (i % 15 === 0) out.push(engine.getBalls().map((b) => `${b.x.toFixed(3)},${b.y.toFixed(3)}`).join(" "));
+      }
+      return out;
+    };
+    const dressed = MODE_IDS.filter((id) => JSON.stringify(read(heroQuery(id))) !== JSON.stringify(read(seededCard(id))));
+    expect(dressed.length).toBeGreaterThan(5);
+    for (const id of dressed) {
+      const seed = HERO_MOMENTS[id].seed;
+      const picture = trace(heroQuery(id), seed, 60);
+      expect(picture.length, id).toBeGreaterThan(0);
+      expect(picture, `${id}: the picture's run beside the card's`).toEqual(trace(seededCard(id), seed, 60));
+    }
+  });
+});
+// --- end card-pictures ---
 
 describe("the shared frame", () => {
   it("is a 2× square of the cards with a budget of 60 KB", () => {

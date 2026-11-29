@@ -4,7 +4,9 @@
  * simulator in headless Chromium through the page's still camera (window.__jumpingBallsStill: the fast export's offline,
  * deterministic canvas, so an entry gives the same picture on any machine, however busy), and framed the same way for
  * every card (src/lib/thumbnails/heroFrame.ts): a THUMB_SIZE square (2× the ~240 px card), the shared inset, vignette and
- * mode-coloured edge glow, WebP under THUMB_MAX_BYTES (60 KB) – the quality steps down until it fits. Each file's size is
+ * mode-coloured edge glow, WebP under THUMB_MAX_BYTES (60 KB) – the quality steps down until it fits. --- card-pictures --- (round
+ * two A11) The link rendered is the card's own (pictureQuery: cardQuery with the picture's seed and its dressing, the HUD switches
+ * of HERO_DRESSING_KEYS), so a picture shows the run its card opens and the two cannot drift. Each file's size is
  * printed; a mode of MODE_IDS without a hero moment (or a card on the served site without one) stops the run before
  * anything is written, so a new mode must add its line.
  *
@@ -201,7 +203,7 @@ for (const mode of galleryOnly ? [] : modes) {
       const cells = [];
       const raws = [];
       for (const seed of sweepSeeds ?? [entry.seed]) {
-        await openStill([hero.heroQuery(mode).replace(/(^|&)seed=[^&]*/, `$1seed=${seed}`), sweepExtra].filter(Boolean).join("&"));
+        await openStill([hero.pictureQuery(mode).replace(/(^|&)seed=[^&]*/, `$1seed=${seed}`), sweepExtra].filter(Boolean).join("&")); // --- card-pictures --- (the card's run)
         const r = await capture(mode, { times: sweep, camera: sweepCamera ?? entry.camera, tint: entry.tint, size: 320, format: "png", seed, raw: process.env.RAW === "1" });
         for (const f of r.frames) {
           cells.push({ label: `seed ${seed} · ${f.sec}s${f.finished ? " (over)" : ""}`, dataUrl: f.dataUrl });
@@ -218,7 +220,8 @@ for (const mode of galleryOnly ? [] : modes) {
       }
       continue;
     }
-    await openStill(hero.heroQuery(mode));
+    // --- card-pictures --- (round two A11) the card's link with the picture's seed and dressing (pictureQuery): the run the card opens
+    await openStill(hero.pictureQuery(mode));
     const r = await capture(mode, { times: [entry.atSec], camera: entry.camera, tint: entry.tint, size: hero.THUMB_SIZE, format: "webp", maxBytes: hero.THUMB_MAX_BYTES, seed: entry.seed });
     const frame = r.frames[0];
     if (!frame || !frame.dataUrl.startsWith("data:image/webp")) throw new Error("the page handed back no WebP picture");
