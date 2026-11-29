@@ -7,6 +7,48 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.18.0 · 2026-11-29
+
+Song Ring, Sand Plate and rebuilt modes
+
+### New
+
+- Song Ring is a new mode in the Music family. A ball lights up a tune one bounce at a time, and the ring names the tune at the end.
+- Sand Plate is a new mode in the Loops family. Every note shakes the sand on a ringing plate into a finer shape, and the last one floods it with colour.
+- A click on a mode card, a look or Open in the studio now plays the run as the studio opens. A card opens the look its picture shows. A link someone shares with you still waits for you to start it.
+- The studio's Mode group starts with a row of looks, and Undo takes one back. Make me a clip plans a clip of your mode and plays it to the mode's own finish.
+- Every mode has a page of its own that says how it plays, shows its looks and opens it in the studio. The modes index lists every page, family by family.
+- The home page groups the modes into seven families, with a search and a sort. Search by name or by what you want to see, such as race or music. A mode from the last two versions wears a New badge.
+- Mode Lab has two new games. In Thin Ice every bounce cracks the ice, and in Hot Potato whoever holds the bomb when its fuse runs out is out.
+- String Battle has a Steady Verdict switch that crowns the ball that led the last seconds. Maze Escape can end at the first exit, and Paddle Keep-Up has a Goal to reach.
+
+### Improved
+
+- Pick a mode on the site and most now open on a look whose finish lands inside a 30 s clip. Bullseye, Sound Vortex and Paddle Keep-Up reach their end in time, and Reset brings that look back.
+- Every ending sits on a dark plate you can read over the balls. Many endings now ring on with a closing chord to the end of the clip instead of falling silent.
+- Shatter cracks a brick with every bounce, and the whole wall falls apart once the ball is out. Merge Ring ends on its final form or an overflow, and Territory's board swings both ways.
+- Wave Tank lights its water with its own ripples, and Beat Machines play tunes you know. Lines draws rainbow string art on a ring that plays like a keyboard.
+- Circle Illusion builds its trick ball by ball before it shows the circle. Collision Playground pours its jar out in plain sight, and Portal shows the charges each portal has left.
+- Multiply can race one ball to a swarm, Grow fills its ring to the brim and Paint covers its whole canvas, each inside a 30 s clip.
+- Glass Smash looks and sounds like glass, and Bouncing Shapes ends on a corner with confetti. Beat Runner runs a neon course to its own drum beat.
+- Conveyor Belt counts its balls out in big numbers, and Capture the Flag flies a big flag home. Ball Drop colours each ball by its note and ends on a chord.
+- Classic lights the ring the ball has to beat, and its tone climbs towards the way out. Color Match shows its rule, and Accumulation turns its frozen balls to ice.
+- Chord Stars opens on a bright pentagram and lights each star in turn before they close. Spinning Hoops ends with all eight beads up, and Beat Drop builds bar by bar.
+- Every mode has a finished look in the gallery, and every look ends inside its clip. The gallery filters by mode, and the home page offers six looks to start from.
+- Every page has a Modes link in the header and the phone menu. Switching language keeps your page and your place, and the studio's Back arrow returns to the page you came from.
+- An address typed without a language, such as /pricing/, opens that page in your browser's language. The 404 page speaks your language too, and its language links work.
+- On a phone or an upright tablet, the stage stays in view and keeps playing while you change a setting. On a laptop the settings sit beside the stage.
+- The studio opens with three steps and the six settings you change first. Undo or Ctrl+Z takes a change back, and the studio offers to continue where you left off.
+- Your link and the address bar keep the run you found, and a phone opens its share sheet. When a run ends, you can export it, copy its link or start a new one.
+- Fast exports and batch renders of quiet clips now come out louder. A clip with few sounds, such as Bullseye, plays about as loud as other short videos.
+- A link shared before this version keeps its settings, even where the studio now opens a mode on a new look. Shatter and Territory play differently now, so their old links play a new run.
+
+### Fixed
+
+- Rings no longer blink out for a frame in ring clips, and every dropdown shows its arrow again.
+- Fight League's Make a clip no longer ends on a double knockout with a question mark for the winner. It now looks for a fight that someone wins.
+- The pricing table scrolls with the keyboard, and a screen reader names each Fight League fighter button by what it shows.
+
 ## Windows app 1.7.0 · 2026-11-02
 
 Viral templates and the Simple look in the app
