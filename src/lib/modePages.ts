@@ -131,20 +131,21 @@ export const MODE_INTROS: Readonly<Partial<Record<ModeId, string>>> = {
  * The first settings worth changing in each mode: up to three controls of the mode's own block in the studio, in the block's
  * order, by their message ("Controls.pwLayout": the page shows that name and its tip, "Controls.pwLayoutTip"). A mode without
  * a block of its own is left out: its page lists the basics every mode starts with. (--- portal-options --- D3 review: Portal
- * has one now, its Portals and Jumps per Portal.)
+ * has one now, its Portals and Jumps per Portal.) (--- mode-page-words --- Round two, Z1b: each one changes the run or the picture
+ * on at least one look the page opens, so a control that every look's law, rule or model leaves unread is not listed.)
  */
 export const MODE_FIRST_SETTINGS: Readonly<Partial<Record<ModeId, readonly string[]>>> = {
   classic: ["Controls.reSpiralPreset", "Controls.gapLayout", "Controls.ringSpin"],
   accumulation: ["Controls.accumulationEscape", "Controls.spikes", "Controls.spikeCount"],
   multiply: ["Controls.spawnCount", "Controls.swarmRace"],
   target: ["Controls.targetCount", "Controls.randomOrder"],
-  grow: ["Controls.growthRate", "Controls.growPresets", "Controls.growOnFill"],
+  grow: ["Controls.growPresets", "Controls.growOnFill", "Controls.growStep"], // --- mode-page-words --- (Z1b: Growth per bounce, not Growth Rate, which every look's multiply law never reads)
   shatter: ["Controls.shatterHits", "Controls.shatterSegments"],
   colorMatch: ["Controls.colorCount", "Controls.segmentCount"],
   conveyor: ["Controls.cvInterval", "Controls.cvArena", "Controls.cvFreeze"],
   fightLeague: ["Controls.flPreset", "Controls.flMatch", "Controls.flFighters"],
   battle: ["Controls.btCount", "Controls.btHp", "Controls.btShrink"],
-  stringBattle: ["Controls.sbRule", "Controls.sbBalls", "Controls.sbLives"],
+  stringBattle: ["Controls.sbLife", "Controls.sbRule", "Controls.sbBalls"], // --- mode-page-words --- (Z1b: the Life Rule, not Lives, which every look's strings rule hides and ignores)
   ctf: ["Controls.ctfPerTeam", "Controls.ctfScoreToWin"],
   territory: ["Controls.tyTeams", "Controls.tyBallsPerTeam", "Controls.tyPowers"],
   landClaim: ["Controls.lcPreset", "Controls.lcRule", "Controls.lcTeams"],
@@ -161,14 +162,14 @@ export const MODE_FIRST_SETTINGS: Readonly<Partial<Record<ModeId, readonly strin
   box: ["Controls.boxShape", "Controls.boxShapeCount", "Controls.boxCountdown"],
   pendulum: ["Controls.pwLayout", "Controls.pwCount", "Controls.pwCycleSeconds"],
   polyrhythm: ["Controls.prLayout", "Controls.prTempos", "Controls.prCount"],
-  orbGrid: ["Controls.ogColumns", "Controls.ogArrangement", "Controls.ogVaried"],
+  orbGrid: ["Controls.ogColumns", "Controls.ogArrangement", "Controls.ogRhythm"], // --- mode-page-words --- (Z1b: the Rhythm Preset, not the decay model's Varied Property, which every look's rhythm model hides and ignores)
   hoops: ["Controls.hpPresets", "Controls.hpCount", "Controls.hpOmegaStart"],
   starChords: ["Controls.scStarPresets", "Controls.scBalls", "Controls.scStars"],
   ellipseFoci: ["Controls.efPreset", "Controls.efCount", "Controls.efEccentricity"],
   sandPlate: ["Controls.spNotes", "Controls.spGrains", "Controls.spShake"],
   illusion: ["Controls.ilType", "Controls.ilBalls", "Controls.ilPattern"],
   lines: ["Controls.centerDot", "Controls.lnStrings" /* --- string-art --- */],
-  paint: ["Controls.paintGuide" /* --- paint-full --- */, "Controls.picturePaint", "Controls.paintBrush"],
+  paint: ["Controls.paintGuide" /* --- paint-full --- */, "Controls.picturePaint"], // --- mode-page-words --- (Z1b: no Brush Size, which sizes a picture's dabs only and no look carries a picture)
   portal: ["Controls.ptCount", "Controls.ptUses"], // --- portal-options ---
   mergeRing: ["Controls.mrTiers", "Controls.mrInterval", "Controls.mrSpawnTiers"],
   bullseye: ["Controls.byShots", "Controls.byRings", "Controls.byTargetMoving"],

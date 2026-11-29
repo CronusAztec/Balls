@@ -4928,9 +4928,9 @@
         "2": "Shuffle the numbers round the wall, so the next target can be anywhere."
       },
       "grow": {
-        "1": "How much bigger the ball gets with every bounce, and so how soon it fills the ring.",
-        "2": "One press sets the growth, the colours and the look, from a slow burn to an instant fill.",
-        "3": "When the ball fills the ring, it keeps buzzing, shrinks back to start again or ends the run."
+        "1": "One press sets the growth, the colours and the look, from a slow burn to an instant fill.",
+        "2": "When the ball fills the ring, it keeps buzzing, shrinks back to start again or ends the run.",
+        "3": "How much bigger the ball gets with every bounce, and so how soon it fills the ring."
       },
       "shatter": {
         "1": "How many hits each segment takes before it breaks, so more hits make a longer demolition.",
@@ -4966,9 +4966,9 @@
         "3": "From the eighth second the safe zone closes in and pushes the squares together."
       },
       "stringBattle": {
-        "1": "Pick whether a cut thread, a touched thread or a crash costs a ball a life.",
-        "2": "How many balls fight, and a Teams roster colours and names the first ones.",
-        "3": "The lives each ball starts with, shown on the ball, and at zero it shatters."
+        "1": "A ball stays in the fight while one of its threads holds, or starts with a set number of lives.",
+        "2": "Pick whether a cut thread, a touched thread or a crash costs a ball a thread or a life.",
+        "3": "How many balls fight, and a Teams roster colours and names the first ones."
       },
       "ctf": {
         "1": "How many squares play on each side, with two against two as the classic.",
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "How many orbs stand across the field, so columns and rows set how many bounce.",
         "2": "Stand the orbs in a square grid, a disc of rings or a hex grid.",
-        "3": "What changes from orb to orb, such as its bounce, how high it starts or when it drops."
+        "3": "The pattern the bounces make, such as a pendulum wave, 3 against 2 or a wave from the centre outwards."
       },
       "hoops": {
         "1": "One press sets the hoops, the spin and the look, from eight rainbow hoops to one big hoop.",
@@ -5094,8 +5094,7 @@
       },
       "paint": {
         "1": "Every bounce steers the ball towards the biggest unpainted patch, so the circle fills inside one clip.",
-        "2": "Upload a picture and the ball reveals it stroke by stroke, in time with your song.",
-        "3": "How big each dab of paint is compared with the ball, and bigger dabs cover the circle sooner."
+        "2": "Upload a picture and the ball reveals it stroke by stroke, in time with your song."
       },
       "mergeRing": {
         "1": "How many tiers the ladder climbs, and more tiers mean more merges before the final form.",

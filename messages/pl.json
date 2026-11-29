@@ -4928,9 +4928,9 @@
         "2": "Przetasuj numery na ścianie, a następny cel może być wszędzie."
       },
       "grow": {
-        "1": "O ile piłka rośnie przy każdym odbiciu, a więc jak szybko wypełni pierścień.",
-        "2": "Jedno kliknięcie ustawia wzrost, kolory i wygląd, od powolnego spalania po natychmiastowe wypełnienie.",
-        "3": "Gdy piłka wypełni pierścień, dalej drga, kurczy się i startuje od nowa albo kończy przebieg."
+        "1": "Jedno kliknięcie ustawia wzrost, kolory i wygląd, od powolnego spalania po natychmiastowe wypełnienie.",
+        "2": "Gdy piłka wypełni pierścień, dalej drga, kurczy się i startuje od nowa albo kończy przebieg.",
+        "3": "O ile piłka rośnie przy każdym odbiciu, a więc jak szybko wypełni pierścień."
       },
       "shatter": {
         "1": "Ile uderzeń wytrzyma każdy segment, zanim pęknie, więc więcej uderzeń to dłuższa rozbiórka.",
@@ -4966,9 +4966,9 @@
         "3": "Od ósmej sekundy bezpieczna strefa się zamyka i spycha kwadraty do siebie."
       },
       "stringBattle": {
-        "1": "Zdecyduj, czy życie odbiera przecięta nić, dotknięta nić czy zderzenie.",
-        "2": "Ile kulek walczy, a skład drużyn nadaje pierwszym swoje kolory i nazwy.",
-        "3": "Liczba żyć każdej kulki na start, widoczna na kulce, a przy zerze kulka się roztrzaskuje."
+        "1": "Kulka walczy, dopóki trzyma się choć jedna jej nić, albo zaczyna ze stałą liczbą żyć.",
+        "2": "Zdecyduj, czy kulka traci nić albo życie przez przeciętą nić, dotkniętą nić czy zderzenie.",
+        "3": "Ile kulek walczy, a skład drużyn nadaje pierwszym swoje kolory i nazwy."
       },
       "ctf": {
         "1": "Ile kwadratów gra po każdej stronie, a klasyka to dwa na dwa.",
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "Ile kul stoi w poprzek pola, więc kolumny i rzędy razem ustalają, ile ich podskakuje w klipie.",
         "2": "Ustaw kule w kwadratową siatkę, w dysk z pierścieni albo w siatkę heksagonalną.",
-        "3": "Czym różnią się kule, na przykład sprężystością, wysokością startu albo chwilą puszczenia."
+        "3": "Wzór, jaki tworzą podskoki, na przykład fala wahadeł, 3 na 2 albo fala od środka na zewnątrz."
       },
       "hoops": {
         "1": "Jedno kliknięcie ustawia obręcze, obroty i wygląd, od ośmiu tęczowych obręczy po jedną dużą.",
@@ -5094,8 +5094,7 @@
       },
       "paint": {
         "1": "Każde odbicie kieruje piłkę ku największej niepomalowanej plamie, więc koło zapełnia się w jednym klipie.",
-        "2": "Wgraj obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu, w rytm twojej piosenki.",
-        "3": "Jak duży jest każdy ślad pędzla w porównaniu z piłką, a większe ślady szybciej pokrywają koło."
+        "2": "Wgraj obrazek, a piłka odsłoni go pociągnięcie po pociągnięciu, w rytm twojej piosenki."
       },
       "mergeRing": {
         "1": "Ile poziomów ma drabinka, a więcej poziomów to więcej fuzji przed ostateczną formą.",

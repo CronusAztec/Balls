@@ -4928,9 +4928,9 @@
         "2": "Mezcla los números por la pared y el siguiente objetivo puede estar en cualquier sitio."
       },
       "grow": {
-        "1": "Cuánto crece la pelota en cada rebote y, por tanto, lo pronto que llena el anillo.",
-        "2": "Un clic fija el crecimiento, los colores y el aspecto, desde una combustión lenta hasta un llenado instantáneo.",
-        "3": "Cuando la pelota llena el anillo, sigue vibrando, se encoge para empezar de nuevo o termina la partida."
+        "1": "Un clic fija el crecimiento, los colores y el aspecto, desde una combustión lenta hasta un llenado instantáneo.",
+        "2": "Cuando la pelota llena el anillo, sigue vibrando, se encoge para empezar de nuevo o termina la partida.",
+        "3": "Cuánto crece la pelota en cada rebote y, por tanto, lo pronto que llena el anillo."
       },
       "shatter": {
         "1": "Cuántos golpes aguanta cada segmento antes de romperse, así que más golpes alargan la demolición.",
@@ -4966,9 +4966,9 @@
         "3": "Desde el octavo segundo la zona segura se cierra y empuja a los cuadrados unos contra otros."
       },
       "stringBattle": {
-        "1": "Decide si una vida se pierde al cortar un hilo, al tocarlo o al chocar.",
-        "2": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres.",
-        "3": "Las vidas con las que empieza cada bola, a la vista sobre ella, y a cero se hace añicos."
+        "1": "Una bola sigue en la pelea mientras le quede un hilo, o empieza con un número fijo de vidas.",
+        "2": "Decide si cortar un hilo, tocarlo o chocar le cuesta a una bola un hilo o una vida.",
+        "3": "Cuántas bolas luchan, y una plantilla de equipos da a las primeras sus colores y nombres."
       },
       "ctf": {
         "1": "Cuántos cuadrados juegan en cada bando, y el clásico es dos contra dos.",
@@ -5055,7 +5055,7 @@
       "orbGrid": {
         "1": "Cuántas esferas hay a lo ancho del campo, así que columnas y filas juntas deciden cuántas botan en el clip.",
         "2": "Coloca las esferas en una cuadrícula, en un disco de anillos o en una red hexagonal.",
-        "3": "En qué cambian las esferas, como cuánto rebotan, a qué altura empiezan o cuándo caen."
+        "3": "El dibujo que forman los botes, como una ola de péndulos, 3 contra 2 o una ola del centro hacia fuera."
       },
       "hoops": {
         "1": "Un clic ajusta los aros, el giro y el aspecto, desde ocho aros arcoíris hasta un solo aro grande.",
@@ -5094,8 +5094,7 @@
       },
       "paint": {
         "1": "Cada rebote dirige la pelota hacia la mayor zona sin pintar, así que el círculo se llena en un clip.",
-        "2": "Sube una imagen y la pelota la revela trazo a trazo, al ritmo de tu canción.",
-        "3": "El tamaño de cada pincelada en relación con la pelota, y las más grandes cubren antes el círculo."
+        "2": "Sube una imagen y la pelota la revela trazo a trazo, al ritmo de tu canción."
       },
       "mergeRing": {
         "1": "Cuántos niveles tiene la escalera, y con más niveles hacen falta más fusiones antes de la forma final.",
