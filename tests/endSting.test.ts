@@ -306,7 +306,9 @@ describe("the end sting, part 2: the games and fixed-length modes, from their ow
 
   it("rings Paddle Keep-Up's win card on the tonic and its GAME OVER on the low tonic's minor chord", () => {
     const outcomes: string[] = [];
-    for (const [patch, seed] of [[{ pdGoal: 5, pdSkill: 1 }, 1] as const, [{ pdGoal: 0 }, 2] as const]) {
+    // (round two, Z1e) the GAME OVER case pins the link base's skill of 0.7: on the start look's 0.85 (A9) seed 2 lasts to 73 s,
+    // at 0.7 it is out at 12 s, the early GAME OVER this case was written on
+    for (const [patch, seed] of [[{ pdGoal: 5, pdSkill: 1 }, 1] as const, [{ pdGoal: 0, pdSkill: 0.7 }, 2] as const]) {
       const e = startEngine("paddle", seed, patch);
       const { log, verdictSec } = runToClipEnd("paddle", e, (x) => x.getPaddleView().over);
       const view = e.getPaddleView();

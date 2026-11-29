@@ -38,7 +38,9 @@ export function endStingRoot(hz: number): number {
  * Polyrhythm's 4.4, the race's 4.1) to make room for its last 2 s; at 0.3 every run keeps its loudness within 0.6 LU and no clip
  * ends in silence. A mode whose run is quieter rings it lower (`EndStingOptions.level`: Polyrhythm's POLY_STING_LEVEL; and, measured
  * as a tail against the body – the loudest 3 s of the clip's last 3.5 s within about 1 LU of the loudest 3 s before them –
- * Bullseye's, Paddle Keep-Up's and the Beat Runner's, B-g5 review).
+ * Bullseye's, Paddle Keep-Up's and the Beat Runner's, B-g5 review). (round two, Z1e) Measured that way on the start looks a visit
+ * now plays (seed 7, 390 px; A9 changed only what the race and Polyrhythm draw): the race's tail ends +0.4 LU over its body (−0.8
+ * without the sting), Polyrhythm's on its arcs (at POLY_STING_LEVEL) +0.6 (0.0) and String Battle's 25 s battle +0.2 (−0.5).
  */
 export const END_STING_LEVEL = 0.3;
 

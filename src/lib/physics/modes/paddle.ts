@@ -254,7 +254,9 @@ export const PD_SERVE_HAT_LEVEL = 0.5;
  * play at either – each of the game's voices keeps a level of its own. (B-g5 review) Measured as a tail against the body (the
  * loudest 3 s of the clip's last 3.5 s against the loudest 3 s before them, Chromium's fast export): at 0.28 the held chord came
  * 5.5–6.6 LU over a game this sparse – the clip's loudest moment – so it rings far under END_STING_LEVEL, under the win or GAME
- * OVER accent it holds on from.
+ * OVER accent it holds on from. Those clips played the link base's skill of 0.7. (round two, Z1e) Measured again on the start
+ * look's 0.85 (A9), both ending on a win: the card's seed 1 ends +0.7 LU over its body (−0.1 without the sting) and the start
+ * look's seed 7 +2.3, of which the win's own accent makes +2.1 (no sting), so the level stays.
  */
 export const PD_STING_LEVEL = 0.08;
 
