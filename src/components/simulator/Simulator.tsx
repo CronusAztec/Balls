@@ -1264,6 +1264,7 @@ export default function Simulator() {
     engine.setStringBattleSettings({ steady: s.sbSteady });
     if (sbSteadyRef.current === s.sbSteady) return;
     sbSteadyRef.current = s.sbSteady;
+    if (!(s.sbDuration > 0)) return; // (A-g7 review) without a Clip Limit it plays nothing: the battle and a found seed stay
     engine.setSeed(null);
     setSearchResult((r) => (r?.found ? null : r));
     if (s.mode === "stringBattle" && engine.getCurrentModeName() === "stringBattle") {

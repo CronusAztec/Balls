@@ -430,7 +430,8 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "classic/card": 18, // (0; 26)
     "classic/daily": 36, // (3; 13)
     "classic/neon-escape": 21, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) (7; 29)
-    "accumulation/start": 15.5, // (5; 20 of 400, seeds 1–200) --- aimed-launch --- (round two A10a: the aimed launch at speed 500; 14.5 before, 12 of 200)
+    "accumulation/start": 15.5, // (5; 20 of 400, seeds 1–200) --- aimed-launch --- (round two A10a: the aimed launch at speed 500; 14.5 before, 12 of 200; A-g7 review: 18 of 400 with the forecast launch and the 60-degree fan)
+    "accumulation/card": 18.5, // --- aimed-launch --- (A-g7 review) the start look's six spikes (15.5 s: 2; 19 of 400; 10 s holds 22, whose runs freeze a median 6 balls against 14)
     "multiply/start": 19, // (0; 82)
     "grow/start": 20, // (0; 96) --- weak-start-looks --- (round two A8a: from 20 % at 3 %; its earlier run from 15 % at 4 %, 19.5: 114)
     "illusion/start": 16, // its four cycles, every seed (30 s: "always 16.0 s")
@@ -494,7 +495,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // --- steady-verdict --- (round two A10b) String Battle judged at its clip limit of 25 s (seeds 1–100 in both worlds; before,
     // the page's 30: no run of the start look or the card comes near it)
     "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s
-    "stringBattle/card": 25, // (0; 198 of 200) the circle style with the steady verdict
+    "stringBattle/card": 25, // (0; 198 of 200) the circle style (A-g7 review: without the steady verdict again; 25 with it or without)
   };
 
   it("gives each look its own target", () => {

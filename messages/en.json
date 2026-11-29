@@ -237,7 +237,7 @@
     "spikeCount": "Spike Count",
     "spikeCountTip": "Number of spikes evenly distributed around the outer wall.",
     "accumulationAim": "First ball away from the gap",
-    "accumulationAimTip": "The first ball never heads for the gap, so it always freezes before any ball gets out. Switching it starts the run again.",
+    "accumulationAimTip": "The first ball steers clear of the gap, so a run almost never ends before a ball freezes. Switching it starts the run again.",
     "spawnCount": "Spawn Count",
     "spawnCountTip": "How many new balls spawn each time one escapes a wall.",
     "swarmRace": "Race to the limit",

@@ -1,6 +1,7 @@
 import type { Ball, GameMode, ModeContext, WallHitResult } from "../types";
 import { arenaRadius, normalizeAngle, passableGap, TWO_PI } from "../types";
 import { ringPassRadius } from "../ballStats";
+import { breathingScale } from "../extras"; // --- aimed-launch --- (A-g7 review: the breathing wall's radius over the flight)
 import { cruiseSpeed } from "../multipliers"; // --- gerald-multipliers ---
 import { RING_CHORD_HZ } from "../ringEscape";
 import { freezeThumpHz, icePlinkHz, timerPluckHz } from "../ringVoices"; // --- ring-voices ---
@@ -14,8 +15,11 @@ const STEER_MARGIN = 0.12;
 const STEER_MARGIN_PER_SEC = 0.1;
 /** Its rebound is turned this far at a time (3 degrees) … */
 const STEER_STEP = Math.PI / 60;
-/** … and stays within this of the wall's inward normal (80 degrees), so it always leaves the wall. */
-const STEER_FAN = (4 * Math.PI) / 9;
+/**
+ * … and stays within this of the wall's inward normal (60 degrees), so it always leaves the wall: (A-g7 review) the engine's own
+ * scatter of a rebound (engine.ts, `scatter`), so a turned rebound is one the engine could have played (80 degrees before).
+ */
+const STEER_FAN = Math.PI / 3;
 /** The flight is followed in steps of this many seconds, for at most `STEER_HORIZON_SEC`. */
 const FLIGHT_DT = 1 / 120;
 const STEER_HORIZON_SEC = 3;
@@ -24,7 +28,9 @@ const STEER_HORIZON_SEC = 3;
  * The aimed first launch's angle for the draw `u` (0 to 1): spread evenly over the ring outside the gap and 60 degrees either
  * side of it, where the gap is now, so the first ball cannot leave on its first flight (final review m1-accumulation-duds: 1 in
  * 6 first visits was over in under a second, "after 0 frozen balls"). A gap too wide to leave that arc aims straight away from
- * its middle.
+ * its middle. (A-g7 review) In the next sub-step, once the ring's rate is measured, the launch is forecast like a rebound
+ * (`steerFromGap()`, with no fan: from the middle the ball may leave any way), for a ring turning fast, a strong gravity or a
+ * breathing wall carry the gap into the first flight's path.
  */
 export function aimedLaunchAngle(u: number, ctx: ModeContext): number {
   const wall = ctx.getCircularWalls()[0];
@@ -40,12 +46,17 @@ export function aimedLaunchAngle(u: number, ctx: ModeContext): number {
 
 /**
  * Where a rebound at `angle` meets the ring next: the contact's angle and the seconds of flight, followed in small steps as the
- * engine moves a ball – gravity (scaled by the ball speed, as the engine scales it), the wind, the drag and the boost back to
- * the cruising speed; not the frozen balls, for there are none while the first ball flies – or null when it does not within
- * the horizon.
+ * engine moves a ball – gravity (scaled by the ball speed, as the engine scales it), the wind, the drag, the boost back to
+ * the cruising speed and (A-g7 review) a breathing wall's radius over the flight; not the frozen balls, for there are none while
+ * the first ball flies – or null when it does not within the horizon. (Not an exit that jumps or flees: it moves by itself.)
  */
 function nextContact(ctx: ModeContext, ball: Ball, angle: number, speed: number, radius: number): { angle: number; sec: number } | null {
   const extras = ctx.getPhysicsExtras();
+  // (A-g7 review) a breathing wall: the ring's radius over the flight, from its radius now and the pulse (1 when it does not breathe)
+  const amplitude = extras.breathingAmplitude;
+  const now = ctx.getElapsedMs() / 1000;
+  const pulse = (sec: number) => Math.max(0, breathingScale(amplitude, extras.breathingSpeed, now + sec));
+  const baseRadius = amplitude !== 0 && pulse(0) > 0 ? radius / pulse(0) : radius;
   const base = ctx.config.ballSpeed || 400;
   const ax = extras.windX * base;
   const ay = (ctx.config.gravity || 0) * (base / 300) * (ball.gravityScale ?? 1) + extras.windY * base;
@@ -56,7 +67,6 @@ function nextContact(ctx: ModeContext, ball: Ball, angle: number, speed: number,
   let y = ball.y - ctx.config.height / 2;
   let vx = Math.cos(angle) * speed;
   let vy = Math.sin(angle) * speed;
-  const reach = radius - ball.radius - 2;
   const steps = Math.ceil(STEER_HORIZON_SEC / FLIGHT_DT);
   for (let i = 1; i <= steps; i++) {
     vx = (vx + ax * FLIGHT_DT) * keep;
@@ -68,6 +78,7 @@ function nextContact(ctx: ModeContext, ball: Ball, angle: number, speed: number,
     }
     x += vx * FLIGHT_DT;
     y += vy * FLIGHT_DT;
+    const reach = (amplitude !== 0 ? baseRadius * pulse(i * FLIGHT_DT) : radius) - ball.radius - 2;
     if (x * vx + y * vy > 0 && Math.hypot(x, y) >= reach) return { angle: Math.atan2(y, x), sec: i * FLIGHT_DT };
   }
   return null;
@@ -81,11 +92,12 @@ function outsideGap(angle: number, start: number, width: number): number {
 
 /**
  * The first ball's rebound as the engine just set it, turned by the least that will do (3 degrees at a time, either way, within
- * 80 degrees of the wall's inward normal, at its own speed) so that its next bounce misses the gap where the turning ring will
- * carry it (`ringRate`, rad/s): the ball never heads for the way out, and the run cannot end before a ball freezes. A rebound
- * already clear, or one that no turn clears, stays as it is. Draws nothing.
+ * `fan` of the wall's inward normal – the engine's own 60 degrees of scatter –, at its own speed) so that its next bounce misses
+ * the gap where the turning ring will carry it (`ringRate`, rad/s): the ball does not head for the way out, so a run almost never
+ * ends before a ball freezes (an exit that jumps can still land in its path). A rebound already clear, or one that no turn clears,
+ * stays as it is. (A-g7 review) The launch from the middle passes a `fan` of π: any way. Draws nothing.
  */
-export function steerFromGap(ctx: ModeContext, ball: Ball, ringRate: number): void {
+export function steerFromGap(ctx: ModeContext, ball: Ball, ringRate: number, fan = STEER_FAN): void {
   const wall = ctx.getCircularWalls()[0];
   const gap = wall?.gaps[0];
   const speed = Math.hypot(ball.vx, ball.vy);
@@ -102,12 +114,12 @@ export function steerFromGap(ctx: ModeContext, ball: Ball, ringRate: number): vo
   };
   const natural = Math.atan2(ball.vy, ball.vx);
   if (clear(natural)) return;
-  for (let k = 1; k * STEER_STEP <= 2 * STEER_FAN; k++) {
+  for (let k = 1; k * STEER_STEP <= 2 * Math.min(fan, Math.PI); k++) {
     for (const sign of [1, -1]) {
       const angle = natural + sign * k * STEER_STEP;
       let off = normalizeAngle(angle - inward);
       if (off > Math.PI) off = TWO_PI - off;
-      if (off <= STEER_FAN && clear(angle)) {
+      if ((fan >= Math.PI || off <= fan) && clear(angle)) {
         ball.vx = Math.cos(angle) * speed;
         ball.vy = Math.sin(angle) * speed;
         return;
@@ -149,6 +161,8 @@ export class AccumulationMode implements GameMode {
   private lastRotation = 0;
   /** The first ball bounced off the ring this sub-step: its rebound is checked once the engine has set it. */
   private reboundToSteer = false;
+  /** (A-g7 review) An aimed ball was just launched: its first flight is checked once the ring's rate is measured. */
+  private launchToSteer = false;
 
   init(ctx: ModeContext) {
     this.frozenBalls = [];
@@ -157,6 +171,7 @@ export class AccumulationMode implements GameMode {
     this.ringRate = 0; // --- aimed-launch ---
     this.lastRotation = ctx.getWallRotations()[0] || 0;
     this.reboundToSteer = false;
+    this.launchToSteer = false;
     ctx.setDestructionMode(false);
     ctx.setInfiniteMode(false);
     ctx.setBounceSpeedMultiplier(1);
@@ -197,6 +212,12 @@ export class AccumulationMode implements GameMode {
     if (this.reboundToSteer) {
       this.reboundToSteer = false;
       if (active && this.frozenBalls.length === 0) steerFromGap(ctx, active, this.ringRate);
+    }
+    // (A-g7 review) the aimed launch, forecast like a rebound with the ring's measured rate (a turning ring, gravity, the wind):
+    // from the middle the ball may leave any way, so the turn has no fan
+    if (this.launchToSteer) {
+      this.launchToSteer = false;
+      if (active) steerFromGap(ctx, active, this.ringRate, Math.PI);
     }
 
     // Spike collisions on the outer wall.
@@ -393,7 +414,9 @@ export class AccumulationMode implements GameMode {
   private spawnBall(ctx: ModeContext) {
     const draw = ctx.random();
     // --- aimed-launch --- (round two A10a) the same one draw either way; off (the link base) it is the launch angle as it always was
-    const a = this.aimedLaunch && this.frozenBalls.length === 0 ? aimedLaunchAngle(draw, ctx) : draw * Math.PI * 2;
+    const aimed = this.aimedLaunch && this.frozenBalls.length === 0;
+    const a = aimed ? aimedLaunchAngle(draw, ctx) : draw * Math.PI * 2;
+    this.launchToSteer = aimed; // (A-g7 review) its first flight is forecast in the next sub-step
     const speed = ctx.config.ballSpeed || 400;
     ctx.addBall({
       x: ctx.config.width / 2,

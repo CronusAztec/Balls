@@ -142,6 +142,47 @@ describe("--- aimed-launch --- on", () => {
     }
   });
 
+  // (A-g7 review) the launch is forecast like a rebound once the ring's rate is measured, and a breathing wall's radius is followed
+  // over the flight: at the sliders' far ends the first ball still freezes before any ball gets out (before, on seeds 1–100 in both
+  // worlds: a ring turning at 5 let 14 of 200 first balls out at 0.33 s, gravity 2000 8 at 0.52 s, a wall breathing 20 % or 30 % 6
+  // each). An exit that jumps can still land in its path (4 of 200), which the tip's "almost never" leaves room for.
+  it("keeps the first ball in at the sliders' far ends: a fast ring, strong gravity, a breathing wall", { timeout: 60_000 }, () => {
+    const cases: Partial<SimulatorSettings>[] = [{ rotationSpeed: 5 }, { gravity: 2000 }, { breathingAmplitude: 0.2 }, { breathingAmplitude: 0.3 }];
+    for (const over of cases) {
+      const s = { ...startSettings("accumulation"), ...over };
+      for (let seed = 1; seed <= 50; seed++) {
+        const engine = engineOf(s, seed);
+        for (let f = 1; f <= 60 * 5 && !engine.isSimulationFinished() && engine.getFrozenBalls().length === 0; f++) engine.update(STEP, 0);
+        expect([over, seed, engine.getFrozenBalls().length >= 1]).toEqual([over, seed, true]);
+      }
+    }
+  });
+
+  // (A-g7 review) a turned rebound stays inside the engine's own scatter, 60 degrees either side of the wall's inward normal
+  it("turns a rebound no further than the engine's own scatter", () => {
+    const s = startSettings("accumulation");
+    let turned = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const engine = engineOf(s, seed);
+      for (let f = 1; f <= 60 * 3 && engine.getFrozenBalls().length === 0 && !engine.isSimulationFinished(); f++) {
+        const before = engine.getBalls().map((b) => ({ x: b.x, y: b.y, vx: b.vx, vy: b.vy }));
+        engine.update(STEP, 0);
+        const ball = engine.getBalls()[0];
+        if (!ball || engine.getFrozenBalls().length > 0 || !before[0]) continue;
+        // a bounce this frame: the ball now heads inward (its velocity against its position from the middle)
+        const dx = ball.x - 400;
+        const dy = ball.y - 225;
+        const was = before[0].vx * (before[0].x - 400) + before[0].vy * (before[0].y - 225);
+        if (was <= 0 || ball.vx * dx + ball.vy * dy >= 0) continue;
+        turned++;
+        let off = Math.abs(Math.atan2(ball.vy, ball.vx) - Math.atan2(-dy, -dx));
+        if (off > Math.PI) off = TWO_PI - off;
+        expect([seed, f, off <= Math.PI / 3 + 0.05]).toEqual([seed, f, true]);
+      }
+    }
+    expect(turned).toBeGreaterThan(12);
+  });
+
   it("is deterministic: a seed replays, a restart replays the same run", () => {
     const s = startSettings("accumulation");
     expect(runDigest(s, 7)).toEqual(runDigest(s, 7));

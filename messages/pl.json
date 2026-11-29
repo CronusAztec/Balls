@@ -237,7 +237,7 @@
     "spikeCount": "Liczba kolców",
     "spikeCountTip": "Liczba kolców równomiernie rozmieszczonych na zewnętrznej ścianie.",
     "accumulationAim": "Pierwsza piłka z dala od szczeliny",
-    "accumulationAimTip": "Pierwsza piłka nigdy nie leci w stronę szczeliny, więc zawsze zamarza, zanim jakakolwiek piłka ucieknie. Przełączenie zaczyna przebieg od nowa.",
+    "accumulationAimTip": "Pierwsza piłka omija szczelinę, więc przebieg prawie nigdy nie kończy się, zanim jakaś piłka zamarznie. Przełączenie zaczyna przebieg od nowa.",
     "spawnCount": "Liczba nowych piłek",
     "spawnCountTip": "Ile nowych piłek pojawia się za każdym razem, gdy jedna ucieknie przez ścianę.",
     "swarmRace": "Wyścig do limitu",

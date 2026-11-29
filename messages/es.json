@@ -237,7 +237,7 @@
     "spikeCount": "Número de púas",
     "spikeCountTip": "Número de púas repartidas uniformemente por la pared exterior.",
     "accumulationAim": "Primera pelota lejos del hueco",
-    "accumulationAimTip": "La primera pelota nunca va hacia el hueco, así que siempre se congela antes de que escape ninguna. Cambiarlo empieza la partida otra vez.",
+    "accumulationAimTip": "La primera pelota esquiva el hueco, así que la partida casi nunca termina antes de que se congele una pelota. Cambiarlo empieza la partida otra vez.",
     "spawnCount": "Pelotas generadas",
     "spawnCountTip": "Cuántas pelotas nuevas aparecen cada vez que una escapa de una pared.",
     "swarmRace": "Carrera al límite",

@@ -212,7 +212,8 @@ export function isLookOnlyField(key: string): boolean {
  * slider's 10 s with the most runs within ± 0.5 s, so Accumulation's peak at 7.5 s, 18 of 200, is left out), where the page's 30
  * found almost none: Classic's Ring Ladder 18 (27 of 200; median 17.8 s; 30 s: 1), Accumulation 14.5 (12; 15.5 s, 0.4–88 s;
  * 30 s: 4; --- aimed-launch --- round two A10a: 15.5 on the aimed launch at speed 500, seeds 1–200 in both worlds – 20 of 400,
- * median 13.7 s, 3.4–60 s; 30 s: 5; 10 s holds 28 and 17 s 24, but neither lands one of tests/clipPacing.test.ts's 12 seeds),
+ * median 13.7 s, 3.4–60 s; 30 s: 5; 10 s holds 28 and 17 s 24, but neither lands one of tests/clipPacing.test.ts's 12 seeds;
+ * A-g7 review: 18 of 400 with the launch forecast and the 60-degree fan, 10 s 30 and 17 s 24, still landing none of them),
  * Multiply's race 19 (82; 19.4 s; 0), Grow's fill 19.5 (114; 19.2 s; 0), the Circle Illusion's staged build 16 (its
  * four cycles on every seed; 30 s: "always 16.0 s"), Collision Playground's pour 19.5 (192; 19.4 s; 0), Bouncing Shapes' square
  * box 19.5 (46; 21.5 s; 0), Glass Smash 24 (50; 23.5 s; 0), Conveyor Belt 24 (69; 23.9 s; 0) and Capture the Flag 20 (12; 21.9 s,
@@ -301,6 +302,10 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   polyrhythm: [{ look: "polygon-polyrhythm", run: { prCycleSeconds: 12, prTempos: "custom", prCustom: "3,4,5,6,7,8,9,10" }, sec: 12 }], // in phase at 12.0 s
   spiralGlass: [{ look: "card", run: { sgGlassHp: 1, sgSpeed: 1.2 }, sec: 19.5 }], // the card and Sunset Spiral (182; 24 s: 0)
   shatter: [{ look: "card", run: { ...SHATTER_PACE, ballRadius: 11 }, sec: 13 }], // (22; 15 s: 2)
+  // --- aimed-launch --- (A-g7 review) the card: the start look with its six spikes (before, the start look's 15.5 s: 2 of 400
+  // runs). Seeds 1–200 in both worlds: 18.5 (19 of 400), not the most-runs 10 s (22): the runs near 10 s freeze a median 6 balls,
+  // those near 18.5 s 14, the card's ring of ice, and 18.5 holds the card's own seed 5 (18.95 s); 77 of 400 run past 30 s
+  accumulation: [{ look: "card", run: { accumulationTime: 3, gapSize: 0.35, ballSpeed: 500, accumulationAim: true, spikesEnabled: true, spikeCount: 6 }, sec: 18.5 }],
   runner: [
     { look: "card", run: { runnerObstacles: 18, runnerDensity: 1 }, sec: 20.5 }, // (104; 30 s: 0)
     { look: "retro-runner", run: { runnerObstacles: 24, runnerDensity: 1 }, sec: 25.5 }, // (86; 0)
@@ -418,7 +423,9 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    (the earliest 0.37 s, "after 0 frozen balls"), 74 by 5 s, 318 by 27 s, 69 past 30 s, median 13.1 s. The option alone, at
  *    speed 450: none before 3 s but 100 past 30 s; aimed at the launch only, without the turned rebounds, 60 still out before
  *    3 s, on the second or third flight; the card's spikes on top, 62 before 3 s – a spike freezes the first ball in the first
- *    second and the next one leaves as before –, so the start look keeps them off.)
+ *    second and the next one leaves as before –, so the start look keeps them off. A-g7 review: the launch forecast like a
+ *    rebound and the turns kept within the engine's own 60 degrees of scatter – 0 out before 3 s, 22 by 5 s, 344 by 27 s, 48
+ *    past 30 s, median 13.5 s; the second ball aimed too: 16 by 5 s but 71 past 30 s, so it is not.)
  *  - grow (--- grow-fill-clip ---): the fill-and-finish Grow that was built and switched off – the multiply law from 20 % of the
  *    ring at 3 % a bounce (--- review fix (B5) ---: 8 % from 5 % barely moved for a third of the clip; --- weak-start-looks ---
  *    round two A8a: from 15 % at 4 % the ball read 16–26 % for the first 8 s and the first chime, 25 %, came at 6.4–7.8 s), the
@@ -540,16 +547,18 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    16.8–19.4 s, median 17.6 s (2.2 s: 23.7–26.5 s, median 24.7 s); about 2.1 sounds a second instead of 1.5, the next ball
  *    launched before the last one lands (a flight of about 2.2 s). (1.5 s: over at 17.7–20.2 s; 1.2 s: 15.0–17.8 s.)
  *
- * --- steady-verdict --- (round two A10b) String Battle starts with the card's clip limit of 25 s and the circle style's steady
- * verdict on (`sbSteady`, an option off at the link base: lane B's B2 built it behind the battle's `steady` flag, since 1.17.0's
- * clip-limit links name one step's leader). Seeds 1–100 in both worlds, which play it the same, through the finder's engine:
+ * --- steady-verdict --- (round two A10b) String Battle starts with the card's clip limit of 25 s. Seeds 1–100 in both worlds,
+ * which play it the same, through the finder's engine:
  *  - the web style the page opens on: every battle over by 25.0 s, median 25.0 s – 108 of 200 judged at the limit, the others
  *    knocked out from 6.8 s (the link base: 74 past 30 s, the clip cut before the winner, and 92 past 27 s; the longest 88.4 s).
  *    The limit crowns the survivor with the most live threads, then kills, then bounces: a tie on 2 of 200, and the leader
- *    changed within the last 0.5 s on 18 (a thread cut or anchored; seed 8 of 1–12). The steady verdict is the circle style's
- *    only, so it plays nothing here: a visitor who switches to the circle gets it.
- *  - the circle style (the card): every battle over at 22.8–25.0 s. The steady verdict leaves the crown changing in the last
- *    0.5 s on 40 of 200 (one step's leader: 99; seeds 1–12: none, against 5), most of them two averages crossing once.
+ *    changed within the last 0.5 s on 18 (a thread cut or anchored; seed 8 of 1–12), a residual accepted for now: the steady
+ *    verdict (`sbSteady`, lane B's B2 `steady` flag) is the circle style's only.
+ *  - (A-g7 review) the start look does not turn the steady verdict on: in the web style it plays nothing (the same runs, an
+ *    invisible key in every first-visit link), and in the circle style (the card) its banner and strip show the share averaged
+ *    over the last seconds while the rim arcs show the final rim (10 points or more apart on 113 of 200 runs). The Steady
+ *    Verdict switch stays, off; the circle at its clip limit plays 1.17.0's verdict, the crown changing in the last 0.5 s on 99
+ *    of 200 (the steady verdict: 40).
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -682,9 +691,9 @@ const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacing
 // --- end paced-start-looks ---
 /**
  * --- steady-verdict --- (round two A10b) String Battle's start look: the battle judged at a clip limit of 25 s, so its winner and
- * banner land inside the clip, and the circle style's steady verdict on (draws and plays nothing in the web style the page opens on).
+ * banner land inside the clip. (A-g7 review: without the steady verdict, which played nothing in the web style the page opens on.)
  */
-const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true } as const);
+const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and
