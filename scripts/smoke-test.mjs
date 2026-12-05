@@ -1533,6 +1533,96 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
     `(ended ${ended}, at the canvas ${hits.join(",")}, restart in the bar ${restartInBar}, "${card.slice(0, 160)}")`,
   );
 }
+// --- run-end-next --- --- run-status --- --- run-focus --- (round three S2.1) a finished run leads on, and its end is said
+// once. The page's run-status region (always on the page; the card is no region of its own any more) holds the card's line
+// after the finish and nothing once a run plays again. Enter on Restart Simulation, on the card's New run, on Start and on
+// the card's Next mode leaves the keyboard on Pause (it used to drop to the page), where Space pauses once. And Next mode,
+// named as the strip's right arrow, puts the wall's next mode on the stage, playing. The page above holds a finished run
+// with a pinned seed, its speed at 8x.
+{
+  const recentBefore = await page.evaluate(() => localStorage.getItem("jbl-recent-modes")); // (Next mode remembers its pick: put back at the end)
+  const focused = () => page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? (document.activeElement.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40) : "(the page)"));
+  // the focus is on the bar's Pause: what the run-status region says at that moment, the card gone (null: it never got there)
+  const onPause = () =>
+    page
+      .waitForFunction(
+        () => {
+          const a = document.activeElement;
+          return a && a.closest(".studio-transport") && /^Pause/.test((a.textContent ?? "").trim()) ? { status: document.querySelector('[data-testid="run-status"]')?.textContent ?? null, card: document.querySelectorAll('[data-testid="run-end"]').length } : null;
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+  const ends = () => page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const said = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="run-end"]');
+    const regions = [...document.querySelectorAll('[data-testid="run-status"]')];
+    const region = regions[0];
+    return { regions: regions.length, role: region?.getAttribute("role") ?? null, live: region?.getAttribute("aria-live") ?? null, atomic: region?.getAttribute("aria-atomic") ?? null, text: region?.textContent ?? null, line: card?.querySelector("p")?.textContent ?? null, inCard: card?.querySelectorAll('[role="status"], [aria-live]').length ?? -1 };
+  });
+  // Enter on Restart Simulation: the same run plays again
+  await page.locator(".studio-transport").getByRole("button", { name: /Restart Simulation/ }).focus();
+  await page.keyboard.press("Enter");
+  const afterRestart = await onPause();
+  const restartFocus = await focused();
+  // it ends again: Enter on the card's New run
+  const endedAgain = await ends();
+  const saidAgain = await page.getByTestId("run-status").evaluate((el) => el.textContent ?? "").catch(() => null);
+  const onNewRun = await page.getByTestId("run-end").getByRole("button", { name: "New run", exact: true }).focus().then(() => true).catch(() => false);
+  await page.keyboard.press("Enter");
+  const afterNewRun = await onPause();
+  const newRunFocus = await focused();
+  // the link again, started with Enter on Start: the region is on the page, empty, before any run; Space on Pause pauses once
+  await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  const before = await page.evaluate(() => [...document.querySelectorAll('[data-testid="run-status"]')].map((el) => el.textContent ?? ""));
+  await page.getByRole("button", { name: /Start Simulator/ }).focus();
+  await page.keyboard.press("Enter");
+  const afterStart = await onPause();
+  const startFocus = await focused();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  const heldAt = await simClock();
+  const paused = await page.getByRole("button", { name: /^Resume/ }).isVisible();
+  await page.waitForTimeout(400);
+  const held = paused && (await simClock()) === heldAt;
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  const resumed = await page.getByRole("button", { name: /^Pause/ }).isVisible();
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const endedThird = await ends();
+  // Enter on the card's Next mode
+  const stripNext = await page.getByTestId("stage-mode-next").getAttribute("aria-label");
+  const nextButton = page.getByTestId("run-end-next");
+  const next = endedThird ? { words: (await nextButton.innerText().catch(() => "")).replace(/\s+/g, " ").trim(), title: await nextButton.getAttribute("title").catch(() => null) } : { words: "", title: null };
+  await nextButton.focus().catch(() => {});
+  await page.keyboard.press("Enter");
+  const afterNext = await onPause();
+  const nextFocus = await focused();
+  const shown = await page.getByTestId("stage-mode-name").innerText().catch(() => "");
+  const clockAt = await simClock();
+  await page.waitForTimeout(500);
+  const clockLater = await simClock();
+  const mode = new URL(page.url()).searchParams.get("mode");
+  await page.evaluate((value) => (value === null ? localStorage.removeItem("jbl-recent-modes") : localStorage.setItem("jbl-recent-modes", value)), recentBefore);
+  check(
+    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
+    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.text ?? "") && said.text === said.line && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
+    `(${JSON.stringify({ said, before, afterRestart, endedAgain, saidAgain, afterNewRun, afterStart, afterNext })})`,
+  );
+  check(
+    "the keyboard stays on Pause after Enter on Restart Simulation, on the card's New run, on Start and on the card's Next mode (the card gone), and Space there pauses once",
+    !!afterRestart && afterRestart.card === 0 && onNewRun && !!afterNewRun && afterNewRun.card === 0 && !!afterStart && !!afterNext && afterNext.card === 0 && paused && held && resumed,
+    `(${JSON.stringify({ restartFocus, onNewRun, newRunFocus, startFocus, nextFocus, paused, held, resumed })})`,
+  );
+  check(
+    "run-end card: Next mode, named as the strip's right arrow, puts the wall's next mode on the stage, playing",
+    endedThird && !!stripNext && /^Next mode: \S/.test(stripNext) && next.words === stripNext && next.title === stripNext && shown.length > 0 && stripNext === `Next mode: ${shown}` && !!mode && mode !== "classic" && clockLater > clockAt,
+    `(${JSON.stringify({ endedThird, stripNext, next, shown, mode, clockAt, clockLater })})`,
+  );
+}
 await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Start Simulator/ }).click();
 await page.waitForTimeout(300);

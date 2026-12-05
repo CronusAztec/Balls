@@ -1,0 +1,164 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import fs from "fs";
+import path from "path";
+import { MODE_IDS, type ModeId } from "@/lib/physics/types";
+import { modeNeighbours, modesOnShelf } from "@/lib/siteDesign";
+import { RECENT_MODES_KEY } from "@/lib/modeRecent";
+import { stepToMode } from "@/components/simulator/studio/StageStrip";
+import en from "../messages/en.json";
+import pl from "../messages/pl.json";
+import es from "../messages/es.json";
+
+/*
+ * --- run-end-next --- (round three S2.1) A finished run leads to the next mode, and its end is said once. The run-end card
+ * offers Next mode: <name>, the step the stage strip's right arrow takes (stepToMode); the card's length line is no live
+ * region any more, the page's always-mounted run-status region says it; and a run that plays hands the keyboard focus to
+ * Pause when the button that started it went with its state (--- run-focus ---). The browser side is in the smoke suite's
+ * studio-basics block.
+ */
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+const LOCALES = { en, pl, es } as const;
+type Messages = { Modes: Record<string, { name: string }>; Simulator: Record<string, string>; SiteRedesign: { studio: Record<string, string> } };
+const messages = (locale: keyof typeof LOCALES) => LOCALES[locale] as unknown as Messages;
+
+describe("the next mode a finished run leads to", () => {
+  it("exists for every mode of the wall: another mode of the wall, with a name in the three languages", () => {
+    const wall = modesOnShelf("all");
+    // the wall holds every mode there is, so every finished run has a Next mode button
+    expect([...wall].sort()).toEqual([...MODE_IDS].sort());
+    for (const mode of wall) {
+      const next = modeNeighbours(mode)?.next;
+      expect(next, mode).toBeDefined();
+      expect(next, mode).not.toBe(mode);
+      expect(wall, mode).toContain(next);
+      for (const locale of Object.keys(LOCALES) as (keyof typeof LOCALES)[]) expect(messages(locale).Modes[next as ModeId]?.name?.length ?? 0, `${locale} ${next}`).toBeGreaterThan(0);
+    }
+    // pressing it over and over walks the whole wall and comes back: no mode is a dead end
+    const seen: ModeId[] = [];
+    for (let at: ModeId = wall[0]; !seen.includes(at); at = modeNeighbours(at)!.next) seen.push(at);
+    expect(seen).toEqual(wall);
+    // (the plan's proof run: a finished Land Claim leads to Race)
+    expect(modeNeighbours("landClaim")?.next).toBe("race");
+  });
+
+  it("has its words in the three languages: the strip's own label, the mode's name last", () => {
+    for (const locale of Object.keys(LOCALES) as (keyof typeof LOCALES)[]) {
+      const label = messages(locale).SiteRedesign.studio.nextMode;
+      expect(label, locale).toMatch(/^[^{}]+: \{name\}$/);
+      expect(messages(locale).Simulator.runOver, locale).toContain("{seconds}");
+    }
+  });
+});
+
+describe("stepToMode", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("remembers the mode left and the mode picked, then sends the event a mode card sends", () => {
+    const store = new Map<string, string>();
+    const sent: unknown[] = [];
+    vi.stubGlobal("window", {
+      localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) },
+      dispatchEvent: (e: Event) => {
+        sent.push([e.type, (e as CustomEvent<unknown>).detail, store.get(RECENT_MODES_KEY)]); // (the pick is stored before the event goes)
+        return true;
+      },
+    });
+    stepToMode("race", "landClaim");
+    expect(sent).toEqual([["jumpingballslive:select-mode", "race", JSON.stringify(["race", "landClaim"])]]);
+    // without a mode to leave (no panel around the stage) the event still goes, and nothing is stored
+    store.clear();
+    stepToMode("maze", null);
+    expect(sent[1]).toEqual(["jumpingballslive:select-mode", "maze", undefined]);
+  });
+
+  it("is the one step of the strip's arrows and of the card: no second sender in either file", () => {
+    const strip = read("src/components/simulator/studio/StageStrip.tsx");
+    expect(strip).toContain("export function stepToMode(to: ModeId, from: ModeId | null): void {");
+    expect(strip.match(/jumpingballslive:select-mode/g) ?? []).toHaveLength(1);
+    expect(strip.match(/rememberRecentMode\(/g) ?? []).toHaveLength(1);
+    expect(strip).toContain("const step = (to: ModeId) => stepToMode(to, mode);");
+    expect(strip).toMatch(/onClick=\{\(\) => step\(near\.prev\)\}/);
+    expect(strip).toMatch(/onClick=\{\(\) => step\(near\.next\)\}/);
+    const card = read("src/components/simulator/studio/RunEndCard.tsx");
+    expect(card).not.toMatch(/select-mode|rememberRecentMode|dispatchEvent/);
+  });
+});
+
+describe("the run-end card", () => {
+  const card = read("src/components/simulator/studio/RunEndCard.tsx");
+
+  it("offers Next mode with stepToMode, reading the mode from the panel's context (the page passes it nothing new)", () => {
+    expect(card).toContain('import { StageModeContext, stepToMode } from "./StageStrip";');
+    expect(card).toContain("const mode = useContext(StageModeContext);");
+    expect(card).toContain("const next = mode ? (modeNeighbours(mode)?.next ?? null) : null;");
+    expect(card).toContain('const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";');
+    expect(card).toMatch(/\{next && mode && \(\s*<Button variant="ghost" size="sm" onClick=\{\(\) => stepToMode\(next, mode\)\}/);
+    expect(card).toContain('data-testid="run-end-next"');
+    // the page's call hands the card what it did before: no mode, no next
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const call = sim.slice(sim.indexOf("<RunEndCard"), sim.indexOf("/>", sim.indexOf("<RunEndCard")));
+    expect(call.match(/\b(\w+)=\{/g)).toEqual(["seconds={", "pinned={", "exportDisabled={", "onExport={", "onCopyLink={", "onNewRun={"]);
+  });
+
+  it("never widens the page: the button asks for no more than the card's width and its words end in an ellipsis, whole in its title", () => {
+    const button = card.slice(card.indexOf("{next && mode && ("), card.indexOf('data-testid="run-end-next"'));
+    expect(button).toContain("title={nextLabel}");
+    expect(button).toContain('className={cx("max-w-full min-w-0", pinned && "@max-[26rem]:max-w-max @max-[26rem]:flex-[1_1_9rem]")}');
+    const words = card.slice(card.indexOf('<span className="truncate '), card.indexOf("{nextLabel}</span>"));
+    expect(words.length).toBeGreaterThan(20);
+    // on a phone, beside New run (a pinned run), it shares that button's row (from 9rem of room) instead of adding a fourth
+    // row of buttons, and its words may take two lines there before they are cut: never more
+    expect(words).toContain("@max-[26rem]:line-clamp-2");
+    expect(words).toContain("@max-[26rem]:whitespace-normal");
+    expect(words).not.toMatch(/line-clamp-(?!2\b)|whitespace-(?!normal\b)/);
+    // the row of buttons may be narrower than its words, so a button in it can shrink
+    expect(card).toContain('<div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto">');
+    // (Button keeps its words on one line: without the ellipsis the longest label would push the page sideways)
+    expect(read("src/components/ui/Button.tsx")).toContain("whitespace-nowrap");
+    // it comes last, after New run
+    expect(card.indexOf('{t("newRun")}')).toBeLessThan(card.indexOf('data-testid="run-end-next"'));
+    expect(card.indexOf('{t("newRun")}')).toBeGreaterThan(card.indexOf('{t("copyRunLink")}'));
+  });
+
+  it("is no live region: its visible Run over line stays, and nothing in it has a role or is live", () => {
+    expect(card).toContain('<span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>');
+    expect(card).not.toMatch(/role=|aria-live|aria-atomic/);
+  });
+});
+
+describe("the page's run-status region and the focus of a run that plays", () => {
+  const sim = read("src/components/simulator/Simulator.tsx");
+
+  it("is always on the page, beside the made clip's region and outside the stage frame, and says the card's line only while the card shows", () => {
+    const region = '<p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="run-status">';
+    expect(sim.split(region)).toHaveLength(2);
+    const at = sim.indexOf(region);
+    const clipAt = sim.indexOf("<MakeClipStatus made=");
+    const frameAt = sim.indexOf('className="stage-frame');
+    expect(clipAt).toBeGreaterThan(0);
+    expect(at).toBeGreaterThan(clipAt);
+    expect(at).toBeLessThan(frameAt);
+    // nothing but its comment between the two regions: it is no branch of a condition
+    expect(sim.slice(sim.indexOf("/>", clipAt) + 2, at).replace(/\{\/\*[^]*?\*\/\}/g, "").trim()).toBe("");
+    expect(sim.slice(at + region.length, sim.indexOf("</p>", at)).trim()).toBe("{runStatusWords}");
+    // its words: the card's own line, under the card's own condition, otherwise nothing
+    expect(sim).toContain('const runStatusWords = isStarted && finished && !isRecording && runEnd ? t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) }) : "";');
+    expect(sim).toMatch(/\{isStarted && finished && !isRecording && runEnd && \(\s*<RunEndCard/);
+    // the made clip's region is still the one MakeClipStatus owns
+    expect(read("src/components/simulator/studio/MakeClipButton.tsx")).toContain('<p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="make-clip-status">');
+  });
+
+  it("counts a focus in the run-end card as the bar's, and gives a lost one to Pause once the run plays, without scrolling", () => {
+    expect(sim).toContain(`const inBar = (e: Event) => e.target instanceof Node && (!!transportRef.current?.contains(e.target) || (e.target instanceof Element && !!e.target.closest('[data-testid="run-end"]')));`);
+    const effect = sim.slice(sim.indexOf("if (!runPlays || !transportFocused.current) return;"), sim.indexOf("}, [runPlays]);"));
+    expect(effect.length).toBeGreaterThan(50);
+    expect(effect).toContain("const lost = !active || active === document.body || !active.isConnected;");
+    expect(effect).toContain("if (lost) pauseButtonRef.current?.focus({ preventScroll: true });");
+    // Pause is the button the ref is on, and the finish still hands the focus to Restart Simulation
+    expect(sim).toMatch(/<Button ref=\{pauseButtonRef[^>]*?onClick=\{\(\) => setIsPaused\(\(p\) => !p\)\}/);
+    expect(sim).toContain("if (lost) restartButtonRef.current?.focus({ preventScroll: true });");
+    // Space on a focused button is the browser's press of it, so Pause toggles once (the page's shortcut stands back)
+    expect(sim).toContain("if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || pressesItself(e.target) || document.querySelector(\"dialog[open]\")) return;");
+  });
+});

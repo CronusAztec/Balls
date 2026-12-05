@@ -4105,7 +4105,8 @@ export default function Simulator() {
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
   useEffect(() => {
-    const inBar = (e: Event) => !!transportRef.current && e.target instanceof Node && transportRef.current.contains(e.target);
+    // --- run-focus --- (round three S2.1) the run-end card counts as the bar: its New run and Next mode go with the run's end too
+    const inBar = (e: Event) => e.target instanceof Node && (!!transportRef.current?.contains(e.target) || (e.target instanceof Element && !!e.target.closest('[data-testid="run-end"]')));
     const onFocusIn = (e: FocusEvent) => {
       transportFocused.current = inBar(e);
     };
@@ -4125,6 +4126,20 @@ export default function Simulator() {
     const lost = !active || active === document.body || !active.isConnected || (active instanceof HTMLElement && !!transportRef.current?.contains(active) && (active.offsetParent === null || getComputedStyle(active).visibility === "hidden"));
     if (lost) restartButtonRef.current?.focus({ preventScroll: true });
   }, [finished]);
+  // --- run-focus --- (round three S2.1) ...and the other way round: a run that plays takes the button that started it off the
+  // page (Start, Restart Simulation, the card's New run and Next mode all go with the state they end), and the keyboard used
+  // to drop to the page there. A focus the press took away goes to Pause, where the bar's first button now is; one that is
+  // still on a button (R on a run that plays, Find, Record Video) stays where it is, and the page does not scroll.
+  useEffect(() => {
+    if (!runPlays || !transportFocused.current) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !active.isConnected;
+    if (lost) pauseButtonRef.current?.focus({ preventScroll: true });
+  }, [runPlays]);
+  // --- run-status --- (round three S2.1) what a screen reader hears when the run is over: the run-end card's line, said by a
+  // region that is on the page from the start (the card mounts with its words, and a region has to be there before them).
+  // Empty before a run, while one plays, after a restart and while the page records, so the line is said once per finished run.
+  const runStatusWords = isStarted && finished && !isRecording && runEnd ? t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) }) : "";
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
@@ -4772,6 +4787,10 @@ export default function Simulator() {
       />
       {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
       <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} />
+      {/* --- run-status --- (round three S2.1) a finished run, announced: its own polite region, always on the page */}
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="run-status">
+        {runStatusWords}
+      </p>
       <div className="studio-stage-area stage-vignette relative">
         {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
         {shareCopied && (
