@@ -2304,6 +2304,40 @@ export default function Controls(props: ControlsProps) {
     </div>
   );
 
+  // --- phone-studio --- (round three S1.1) the panel's foot: Reset Category, Reset All and the Show Advanced Options switch.
+  // Beside the stage it stands under the panel's own scroll. In the sheet of a phone or a portrait tablet it is the last
+  // thing in that scroll (globals.css): its two rows took 117 px of a 360 × 640 phone's open sheet and left 71 px of
+  // settings. A group's own Show Advanced Options row still turns the switch on from where the visitor is.
+  const panelFoot = (
+    <div className="studio-panel-foot flex-wrap">
+      {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
+      <div className="-ml-2 flex flex-wrap items-center gap-x-1">
+        {resettable && !search && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<IconReset size={16} />}
+            onClick={() => {
+              props.onResetSection(resettable);
+              setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
+            }}
+          >
+            {t("resetSection")}
+          </Button>
+        )}
+        {props.onApplySettings && !search && (
+          <Button variant="ghost" size="sm" icon={<IconReset size={16} />} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
+            {t("resetAll")}
+          </Button>
+        )}
+      </div>
+      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
+        <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
+        <span>{t("showAdvancedOptions")}</span>
+      </label>
+    </div>
+  );
+
   return (
     <UnlimitedProvider on={s.unlimited /* --- unlimited --- */}>
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
@@ -2356,34 +2390,9 @@ export default function Controls(props: ControlsProps) {
             </div>
             <div id="studio-panel-body" className="studio-panel-body">
               {panelBody()}
+              {phone && panelFoot /* --- phone-studio --- (round three S1.1) in the sheet: at the end of its scroll */}
             </div>
-            <div className="studio-panel-foot flex-wrap">
-              {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
-              <div className="-ml-2 flex flex-wrap items-center gap-x-1">
-                {resettable && !search && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<IconReset size={16} />}
-                    onClick={() => {
-                      props.onResetSection(resettable);
-                      setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
-                    }}
-                  >
-                    {t("resetSection")}
-                  </Button>
-                )}
-                {props.onApplySettings && !search && (
-                  <Button variant="ghost" size="sm" icon={<IconReset size={16} />} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
-                    {t("resetAll")}
-                  </Button>
-                )}
-              </div>
-              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
-                <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
-                <span>{t("showAdvancedOptions")}</span>
-              </label>
-            </div>
+            {!phone && panelFoot}
           </aside>
         </div>
       </div>

@@ -5932,6 +5932,100 @@ await smokeBlock("fast-render", async () => {
     await page.waitForTimeout(1500);
     const liveRuns = await page.evaluate(() => document.querySelector("canvas")?.width > 0);
     check("fast export cancels without a download and the page runs on", running && cancelled && !cancelDownload && liveRuns, `(running=${running}, cancelled=${cancelled}, download=${cancelDownload}, canvases=${hiddenCanvases})`);
+    // --- phone-studio --- (round three S1.1) a running export's readout stays inside the bar. On a phone (390×844, touch, a
+    // free visitor: the tags make the bar its widest) the page stays as wide as the screen in en, pl and es, with Cancel on
+    // it (the readout kept its width and the page grew to 638-674 px, Cancel at x 534-622; a phone's innerWidth grows with
+    // such a page, so the widths are held against the screen's own). Over the open sheet the bar keeps its height and its
+    // one line, the stage its scale, and the readout is scrolled into view, Cancel clear of the fade at the bar's end. At
+    // 1440 px the bar stays on one line while the export runs, in Spanish, the longest words.
+    {
+      const during = {};
+      const barLook = (pg) =>
+        pg.evaluate(() => {
+          const bar = document.querySelector(".studio-transport");
+          const b = bar.getBoundingClientRect();
+          const root = bar.querySelector("[data-fast-export]");
+          const cancel = root.getAttribute("data-fast-export") === "running" ? root.querySelector("button") : null;
+          const c = cancel?.getBoundingClientRect();
+          const groups = [...bar.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+          return {
+            status: root.getAttribute("data-fast-export"),
+            page: document.documentElement.scrollWidth,
+            inner: innerWidth,
+            bar: Math.round(b.height),
+            line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && bar.scrollWidth <= bar.clientWidth + 1,
+            scale: getComputedStyle(document.querySelector(".studio")).getPropertyValue("--studio-stage-scale").trim(),
+            cancel: c ? [Math.round(c.left), Math.round(c.right), Math.round(c.top), Math.round(c.bottom)] : null,
+            cancelHit: !!c && cancel.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)),
+            barEnd: Math.round(b.right),
+            fade: /gradient/.test(getComputedStyle(bar).maskImage || getComputedStyle(bar).webkitMaskImage || ""),
+          };
+        });
+      // one export, started and cancelled: the bar before it, three looks 400 ms apart while it runs, the bar after it
+      const exportLooks = async (pg) => {
+        const before = await barLook(pg);
+        await pg.locator("[data-fast-export] button").first().click();
+        const started = await pg.getByRole("progressbar").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        const looks = [];
+        for (let i = 0; started && i < 3; i++) {
+          await pg.waitForTimeout(400);
+          looks.push(await barLook(pg));
+        }
+        if (started) await pg.locator('[data-fast-export="running"] button').click().catch(() => {});
+        await pg.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 20000 }).catch(() => {});
+        await pg.waitForTimeout(300);
+        return { before, looks: looks.filter((l) => l.status === "running"), after: await barLook(pg) };
+      };
+      const fastPhone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await fastPhone.newPage();
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+          await p.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+          await p.waitForTimeout(400);
+          during[lang] = await exportLooks(p);
+          if (lang !== "es") continue;
+          await p.locator('.studio-rail-item[data-section="ball"]').click();
+          await p.waitForTimeout(700);
+          during.sheet = await exportLooks(p);
+        }
+      } catch (err) {
+        during.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await fastPhone.close().catch(() => {});
+      }
+      const fastWide = await browser.newContext({ viewport: { width: 1440, height: 900 }, license: null });
+      try {
+        const p = await fastWide.newPage();
+        await p.goto(`${BASE}/es/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+        await p.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+        await p.waitForTimeout(400);
+        during.wide = await exportLooks(p);
+      } catch (err) {
+        during.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await fastWide.close().catch(() => {});
+      }
+      const onScreen = (l, width) => l.page <= width && l.inner === width && !!l.cancel && l.cancel[0] >= 0 && l.cancel[1] <= width && l.cancelHit;
+      const closed = ["en", "pl", "es"].map((lang) => during[lang]);
+      check(
+        "phone (390×844): while a fast export runs the page stays as wide as the screen, with Cancel on it, in en, pl and es, and the bar is back as it was once it stops",
+        !during.error && closed.every((d) => !!d && d.before.page === 390 && d.looks.length === 3 && d.looks.every((l) => onScreen(l, 390)) && d.after.status === "cancelled" && d.after.page === 390 && d.after.bar === d.before.bar),
+        `(${JSON.stringify(Object.fromEntries(["en", "pl", "es"].map((lang) => [lang, during[lang] && { before: [during[lang].before.page, during[lang].before.bar], looks: during[lang].looks.map((l) => [l.page, l.inner, l.bar, l.cancel, l.cancelHit]), after: [during[lang].after.status, during[lang].after.page, during[lang].after.bar] }])))}${during.error ? `, ${during.error}` : ""})`,
+      );
+      const sheet = during.sheet;
+      check(
+        "phone (390×844), the sheet open: while a fast export runs the bar keeps its height on its one line and the stage its scale, and Cancel is in view, clear of the fade at the bar's end",
+        !during.error && !!sheet && sheet.before.fade && Number(sheet.before.scale) > 0 && Number(sheet.before.scale) < 1 && sheet.looks.length === 3 && sheet.looks.every((l) => onScreen(l, 390) && l.bar === sheet.before.bar && l.scale === sheet.before.scale && l.cancel[1] <= l.barEnd - 28),
+        `(${JSON.stringify(sheet && { before: [sheet.before.bar, sheet.before.scale, sheet.before.fade], looks: sheet.looks.map((l) => [l.page, l.bar, l.scale, l.cancel, l.cancelHit, l.barEnd]) })}${during.error ? `, ${during.error}` : ""})`,
+      );
+      const wide = during.wide;
+      check(
+        "1440 px, Spanish: the transport bar stays on one line, as tall as before, while a fast export runs",
+        !during.error && !!wide && wide.before.line && wide.looks.length === 3 && wide.looks.every((l) => l.line && l.bar === wide.before.bar && l.page === 1440),
+        `(${JSON.stringify(wide && { before: [wide.before.line, wide.before.bar], looks: wide.looks.map((l) => [l.line, l.bar, l.page, l.cancel]) })}${during.error ? `, ${during.error}` : ""})`,
+      );
+    }
   } else {
     await fastButton.click();
     const note = await page.getByText(/can't encode video by itself/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
@@ -12855,6 +12949,85 @@ await smokeBlock("studio-fit", async () => {
       `(${JSON.stringify(seen)})`,
     );
   }
+  // --- phone-studio --- (round three S1.1) the open sheet shows its settings. On a small phone (360×640, touch) a group's
+  // sheet shows 180 px or more of settings in en, pl and es (it showed 71 px over a 117 px foot): the foot (Reset
+  // Category, Reset All, the Show Advanced Options switch) is the last thing in the sheet's scroll, from edge to edge, and
+  // at the end of that scroll it shows whole with its switch in reach; the sliders' hit area is 32 px high there. At
+  // 320 px the idle page and a playing run's are no wider than the screen in en, pl and es (the bar's right-hand group
+  // made them 338-340 px, held against the screen's own width: a phone's innerWidth grows with the page), so a tap on
+  // the Mode tab opens the sheet (it could not be tapped).
+  {
+    const sheets = {};
+    const narrow = {};
+    try {
+      const small = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await small.newPage();
+        watchFit(p);
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          await p.waitForTimeout(300);
+          await p.locator('.studio-rail-item[data-section="ball"]').tap();
+          await p.waitForTimeout(600);
+          const top = await p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const foot = document.querySelector(".studio-panel-foot");
+            const b = body.getBoundingClientRect();
+            const f = foot.getBoundingClientRect();
+            const footSeen = Math.max(0, Math.min(f.bottom, b.bottom) - Math.max(f.top, b.top));
+            const range = body.querySelector('input[type="range"]');
+            return { open: document.getElementById("studio-panel")?.hidden === false, settings: Math.round(body.clientHeight - footSeen), feet: document.querySelectorAll(".studio-panel-foot").length, last: body.lastElementChild === foot, range: range ? getComputedStyle(range).height : null };
+          });
+          const end = await p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const foot = document.querySelector(".studio-panel-foot");
+            body.scrollTop = body.scrollHeight;
+            const b = body.getBoundingClientRect();
+            const f = foot.getBoundingClientRect();
+            const sw = foot.querySelector("input.switch").getBoundingClientRect();
+            return { top: Math.round(f.top - b.top), bottom: Math.round(b.bottom - f.bottom), left: Math.round(f.left - b.left), right: Math.round(b.right - f.right), switchInReach: foot.contains(document.elementFromPoint(sw.left + sw.width / 2, sw.top + sw.height / 2)), buttons: foot.querySelectorAll("button").length };
+          });
+          sheets[lang] = { top, end };
+        }
+      } finally {
+        await small.close().catch(() => {});
+      }
+      const tiny = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await tiny.newPage();
+        watchFit(p);
+        const widths = () => p.evaluate(() => ({ page: document.documentElement.scrollWidth, inner: innerWidth, bar: Math.round(document.querySelector(".studio-transport").getBoundingClientRect().height) }));
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          await p.waitForTimeout(300);
+          const idle = await widths();
+          await p.locator(".studio-transport button").first().tap();
+          await p.waitForTimeout(800);
+          const playing = await widths();
+          const tapped = await p.locator('.studio-rail-item[data-section="mode"]').tap({ timeout: 5000 }).then(() => true).catch(() => false);
+          await p.waitForTimeout(400);
+          narrow[lang] = { idle, playing, tapped, sheet: await p.evaluate(() => document.getElementById("studio-panel")?.hidden === false && !!document.getElementById("studio-block-mode")) };
+        }
+      } finally {
+        await tiny.close().catch(() => {});
+      }
+    } catch (err) {
+      sheets.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const langs = ["en", "pl", "es"];
+    check(
+      "phone (360×640): a group's open sheet shows 180 px or more of settings in en, pl and es, its sliders 32 px high, and the foot (the resets, Show Advanced Options) is the last thing in the sheet's scroll, from edge to edge, whole and its switch in reach at the end of it",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && x.top.open && x.top.settings >= 180 && x.top.feet === 1 && x.top.last && x.top.range === "32px" && x.end.top >= 0 && x.end.bottom === 0 && x.end.left === 0 && x.end.right === 0 && x.end.switchInReach && x.end.buttons === 2; }),
+      `(${JSON.stringify(sheets)})`,
+    );
+    check(
+      "phone (320×568): the page is no wider than the screen before a run and while it plays in en, pl and es, and a tap on the Mode tab opens the sheet",
+      !sheets.error && langs.every((l) => { const x = narrow[l]; return !!x && [x.idle, x.playing].every((w) => w.page <= 320 && w.inner === 320) && x.tapped && x.sheet; }),
+      `(${JSON.stringify(narrow)}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
   check("studio-fit: no page errors", fitErrors.length === 0, fitErrors.length ? `\n   ${fitErrors.slice(0, 5).join("\n   ")}` : "");
 }
 // --- end studio-fit ---
@@ -12968,6 +13141,14 @@ await smokeBlock("panel-basics", async () => {
     const href = offered ? await offer.getAttribute("href") : null;
     const offerText = offered ? (await offer.innerText()).replace(/\s+/g, " ") : "";
     check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=pendulum/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Pendulum/.test(offerText), `(${href}, "${offerText}")`);
+    // 7. --- phone-studio --- (round three S1.1) beside the stage the panel's foot (Reset Category, Reset All, the Show
+    // Advanced Options switch) stays under the panel's own scroll, at the panel's end: only a phone's sheet scrolls it
+    const foot = await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const el = document.querySelector(".studio-panel-foot");
+      return { feet: document.querySelectorAll(".studio-panel-foot").length, inScroll: body.contains(el), afterScroll: body.nextElementSibling === el, atEnd: Math.round(el.getBoundingClientRect().bottom) === Math.round(document.getElementById("studio-panel").getBoundingClientRect().bottom), switch: !!el.querySelector("input.switch"), resetAll: !!el.querySelector('[data-testid="studio-reset-all"]') };
+    });
+    check("panel basics: at 1280 px the panel's foot (the resets, Show Advanced Options) stands under the panel's scroll, at the panel's end, not in it", foot.feet === 1 && !foot.inScroll && foot.afterScroll && foot.atEnd && foot.switch && foot.resetAll, `(${JSON.stringify(foot)})`);
   } catch (err) {
     check("panel-basics checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {

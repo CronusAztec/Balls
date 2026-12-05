@@ -272,6 +272,29 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 input[type="range"]:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 4px rgb(176 240 42 / 0.5);
 }
+/* --- phone-studio --- (round three S1.1) on a touch screen a slider fits a thumb: a 32 px hit area and a 24 px thumb (it
+   was 20 px with a 14 px thumb, as with a mouse). The track is drawn 4 px high as before. Outside every layer, as the
+   rules above: a rule inside one loses to them. */
+@media (pointer: coarse) {
+  input[type="range"] {
+    height: 32px;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 32px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+    margin-top: 4px;
+  }
+  input[type="range"]::-moz-range-track {
+    height: 32px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+}
 
 input[type="color"] {
   padding: 2px;
@@ -449,6 +472,12 @@ dialog.ui-dialog[open] {
       min-height: 50px;
     }
   }
+  /* --- phone-studio --- (round three S1.1) the fast export's place in the bar is never wider than the bar: its running
+     readout's label gives way (FastExportSection.tsx) */
+  .studio-transport [data-fast-export] {
+    min-width: 0;
+    max-width: 100%;
+  }
   .studio-finder {
     display: flex;
     flex-direction: column;
@@ -608,10 +637,33 @@ dialog.ui-dialog[open] {
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    /* --- phone-studio --- (round three S1.1) the sheet's foot (Reset Category, Reset All, Show Advanced Options) is the
+       last thing in the sheet's scroll (Controls.tsx puts it there), from edge to edge: under the scroll its two rows took
+       117 px of a 360 × 640 phone's open sheet and left 71 px of settings */
+    .studio-panel-body > .studio-panel-foot {
+      margin: 16px -16px -16px;
+    }
     .studio-transport {
       position: sticky;
       bottom: var(--studio-rail-h);
       z-index: 20;
+    }
+    /* --- phone-studio --- (round three S1.1) a running fast export with the sheet closed: the bar's right-hand group is no
+       wider than the bar (the readout widened a 390 px page to 638-674 px, Cancel off the screen). The readout's label
+       gives way, and on a bar too narrow for the readout beside the group's buttons (under 35rem of bar: a phone held
+       upright) the readout takes a line of its own under them. No line is forced: on a wider bar (a phone held sideways,
+       a small tablet) it stays beside them, so that bar is no taller than it was */
+    .studio:not(.studio-sheet-open) .studio-transport > div:has(> [data-fast-export="running"]) {
+      min-width: 0;
+      justify-content: flex-end;
+    }
+    @container (width < 35rem) {
+      .studio:not(.studio-sheet-open) .studio-transport > div:has(> [data-fast-export="running"]) {
+        flex-wrap: wrap;
+      }
+      .studio:not(.studio-sheet-open) .studio-transport [data-fast-export="running"] {
+        order: 1;
+      }
     }
     /* --- studio-fit --- the open sheet: the stage frame scales down from its top (Controls.tsx measures the scale that
        fits, and the shrink it takes back), and the transport bar sits on one line right above the sheet */
@@ -652,6 +704,14 @@ dialog.ui-dialog[open] {
        (a mode with nothing to find, Simulator.tsx) would only lengthen its scroll */
     .studio-sheet-open [data-find-room] {
       display: none;
+    }
+    /* --- phone-studio --- (round three S1.1) over the open sheet the bar stays one scrolling line while an export runs (a
+       second line would halve the stage above it): the readout is no wider than the bar shows at once, and
+       FastExportSection.tsx scrolls it into view when the export starts, Cancel clear of the fade at the bar's end */
+    .studio-sheet-open .studio-transport [data-fast-export="running"] {
+      flex: none;
+      max-width: 100cqw;
+      scroll-margin-inline-end: 32px;
     }
   }
 
@@ -976,6 +1036,28 @@ dialog.ui-dialog[open] {
     outline: 2px solid var(--color-accent);
     outline-offset: 4px;
     border-radius: var(--radius-control);
+  }
+}
+
+/* --- phone-studio --- (round three S1.1) under 360 px (a 320 px phone) the transport bar's right-hand group (Find, Record
+   Video, Fast export, Copy share link) needed 326-328 px and had 296, so the page was 338-340 px wide and scrolled
+   sideways. There the bar's side padding is 8 px, the group's gap 4 px and its buttons' side padding 8 px, in the studio
+   and in its skeleton (StudioSkeleton.tsx holds the same buttons unseen; tests/transportWords.test.ts pins the group's
+   classes in both), so the two bars still wrap alike. Outside every layer: the gap and the buttons' padding are
+   utilities (gap-1.5, px-3), which win over a rule in the components layer. The open sheet's bar keeps its 32 px end. */
+@media (width < 360px) {
+  .studio-transport {
+    padding-left: 8px;
+  }
+  .studio:not(.studio-sheet-open) .studio-transport {
+    padding-right: 8px;
+  }
+  .studio-transport > .ml-auto {
+    gap: 4px;
+  }
+  .studio-transport > .ml-auto > :is(button, span),
+  .studio-transport > .ml-auto > [data-fast-export] > button {
+    padding-inline: 8px;
   }
 }
 
