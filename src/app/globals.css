@@ -485,6 +485,13 @@ dialog.ui-dialog[open] {
     border-top: 1px solid var(--color-line);
     padding: 12px;
   }
+  /* --- find-answers --- (round three S1.3) the Find block's own button (Simulator.tsx): shown on the sheet layout only
+     (below), where the bar's Find is an icon and the block scrolls away from it. Beside the desk the bar's Find sits right
+     above the block and stays the one Find button. The class is on a plain wrapper: the Button in it is inline-flex, a
+     utility this layer cannot override */
+  .studio-finder-go {
+    display: none;
+  }
   .studio-notes {
     display: flex;
     flex-direction: column;
@@ -691,6 +698,10 @@ dialog.ui-dialog[open] {
     }
     .studio-finder {
       order: 2;
+    }
+    /* --- find-answers --- (round three S1.3) the Find block ends with its own worded button here */
+    .studio-finder-go {
+      display: flex;
     }
     .studio-sheet-open .studio-transport {
       bottom: var(--studio-sheet-h);
@@ -1059,6 +1070,21 @@ dialog.ui-dialog[open] {
   .studio-transport > .ml-auto > [data-fast-export] > button {
     padding-inline: 8px;
   }
+}
+
+/* --- find-answers --- (round three S1.3) the Find block's own button (the sheet layout's, above) never widens a phone's
+   page: on one line an outcome's words ("Buscar una partida en la que la cima caiga la última") are wider than a phone, so
+   they wrap inside the block. Outside every layer: the Button's own utilities (h-8, whitespace-nowrap) win over a rule in
+   the components layer. Its height on a touch screen (min-h-11) stays the Button's */
+.studio-finder-go > button {
+  height: auto;
+  max-width: 100%;
+  padding-block: 6px;
+  text-align: start;
+  white-space: normal;
+}
+.studio-finder-go > button > svg {
+  flex: none;
 }
 
 /* --- panel-basics --- a named row of the Recording group (FoldRow.tsx) is its block's heading: the block's own heading

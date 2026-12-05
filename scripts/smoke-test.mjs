@@ -2532,6 +2532,194 @@ check("find simulation completes", found, `(${resultText})`);
     `(${JSON.stringify(rows)})`,
   );
 }
+// --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
+// paused: the ready screen says Ready to start with the found length and the warning, Resume is the bar's primary button and
+// the clock reads 0.0s (before: no ready screen, a grey Resume, the old run's time on the clock or the 0.1s the found run had
+// stepped on to before the pause reached the canvas, and on a phone "Found!" under the fold). Resume takes the ready screen
+// away and plays the found run to its found length. Record Video on the waiting run records it from its start (the run
+// stayed paused: a clip of one frozen frame). A setting change that lets the found run go
+// takes the ready screen with it. Make me a clip pressed on a playing run leaves no ready screen over its clip. (Ball Drop:
+// every run of its link base ends at 12.5–17.6 s, so its 14.5 s search is quick, and so is its replay at 8x.)
+{
+  const readyShown = () => page.getByText(/Ready to start (the simulation|simulation for)/).count();
+  const clockReaches = (sec, timeout = 20000) =>
+    page
+      .waitForFunction((s) => {
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
+      }, sec, { timeout })
+      .then(simClock)
+      .catch(() => -1);
+  const stageNow = async () => ({
+    ready: ((await page.getByText(/Ready to start simulation for [\d.]+s/).first().innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+    readyShown: await readyShown(),
+    warning: await page.getByText(/Please do not change settings during playback/).count(),
+    clock: ((await page.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+    first: await page.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
+  });
+  /** Ball Drop started, played to 2.5 s, then Find from the bar: the found length (NaN for none) and the stage after it. */
+  const findMidRun = async () => {
+    await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Start Simulator/ }).click();
+    const playedTo = await clockReaches(2.5);
+    await page.getByRole("button", { name: /Find 14\.5s Simulation/ }).click();
+    const line = page.getByText(/Found! [\d.]+s|Didn't find simulation/).first();
+    const text = await line.waitFor({ timeout: 120000 }).then(() => line.innerText()).catch(() => "timeout");
+    await page.waitForTimeout(300);
+    return { playedTo, found: Number((/Found! ([\d.]+)s/.exec(text) || [])[1]), held: await stageNow(), seed: (await canvasData()).seed };
+  };
+
+  // 1. the ready screen, the primary Resume and 0.0s; Resume plays the found run to its length
+  const mid = await findMidRun();
+  await page.getByRole("button", { name: "Resume", exact: true }).click().catch(() => {});
+  const resumedTo = await clockReaches(1);
+  const playing = await stageNow();
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const over = await page.getByTestId("run-end").locator(".num").innerText({ timeout: 60000 }).catch(() => "");
+  const ended = { sec: Number((/([\d.]+)s/.exec(over) || [])[1]), seed: (await canvasData()).seed };
+  check(
+    "find simulation on a playing run answers on the stage: Ready to start with the found length and the warning, a primary Resume and 0.0s on the clock",
+    mid.playedTo >= 2.5 && Number.isFinite(mid.found) && mid.held.ready === `Ready to start simulation for ${mid.found.toFixed(1)}s` && mid.held.readyShown === 1 && mid.held.warning === 1 && mid.held.clock === "0.0s" && mid.held.first === "Resume (primary)",
+    `(${JSON.stringify(mid)})`,
+  );
+  check(
+    "find simulation on a playing run: Resume takes the ready screen away and plays the found run to its found length (Pause is grey again)",
+    resumedTo >= 1 && playing.readyShown === 0 && playing.warning === 0 && playing.first === "Pause" && Number.isFinite(mid.found) && Math.abs(ended.sec - mid.found) <= 0.11 && ended.seed === mid.seed, // (both lengths are shown rounded to 0.1 s)
+    `(resumed to ${resumedTo} s: ${JSON.stringify(playing)}; found ${mid.found} s on seed ${mid.seed}, ended "${over}" on seed ${ended.seed})`,
+  );
+
+  // 2. Record Video on the waiting found run: no ready screen over the recording, and the run plays from its start
+  {
+    const again = await findMidRun();
+    let recording = { readyShown: -1, clock: "" };
+    let after = -1;
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 40000 }).catch(() => null),
+      (async () => {
+        await page.getByRole("button", { name: /Record Video/ }).click({ timeout: 10000 }).catch(() => {});
+        after = await clockReaches(1.5);
+        recording = await stageNow();
+        await page.getByRole("button", { name: /Stop & Export/ }).click({ timeout: 10000 }).catch(() => {});
+      })(),
+    ]);
+    check(
+      "find simulation on a playing run: Record Video on the waiting found run shows no ready screen and records the run from its start (the clock runs)",
+      Number.isFinite(again.found) && again.held.readyShown === 1 && again.held.clock === "0.0s" && recording.readyShown === 0 && after >= 1.5 && after < 4 && !!download,
+      `(found ${again.found} s, waiting ${JSON.stringify(again.held)}; recording: clock ${after} s, ${JSON.stringify(recording)}, file ${download ? download.suggestedFilename() : "none"})`,
+    );
+  }
+
+  // 3. a setting change that lets the found run go takes the ready screen with it (the run waits, as any paused run)
+  {
+    const again = await findMidRun();
+    const field = page.locator('#studio-panel input[data-number-field="ballSpeed"]').first();
+    const was = Number(await field.inputValue({ timeout: 5000 }).catch(() => "NaN"));
+    await field.fill(String(was + 10), { timeout: 5000 }).catch(() => {});
+    await field.press("Enter", { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const dropped = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count(), speed: Number(await field.inputValue().catch(() => "NaN")) };
+    check(
+      "find simulation on a playing run: a setting change that lets the found run go takes the ready screen and its warning with it (Resume is grey again)",
+      Number.isFinite(again.found) && again.held.readyShown === 1 && Number.isFinite(was) && dropped.speed === was + 10 && dropped.found === 0 && dropped.readyShown === 0 && dropped.warning === 0 && dropped.first === "Resume",
+      `(waiting ${JSON.stringify(again.held)}; ball speed ${was} → ${dropped.speed}: ${JSON.stringify(dropped)})`,
+    );
+  }
+
+  // 4. Make me a clip pressed on a playing run (Ball Drop's start clip: the page's own Find) leaves no ready screen over its clip
+  {
+    await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Start Simulator/ }).click();
+    const playedTo = await clockReaches(2);
+    const kind = await page.getByTestId("make-clip-note").getAttribute("data-make-kind", { timeout: 5000 }).catch(() => null);
+    await page.getByTestId("make-clip").click({ timeout: 10000 }).catch(() => {});
+    const made = await page.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
+    await page.waitForTimeout(1200);
+    const clip = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count() };
+    const t0 = await simClock();
+    await page.waitForTimeout(600);
+    const t1 = await simClock();
+    check(
+      "find simulation: Make me a clip pressed on a playing run leaves no ready screen over the clip it found, which plays",
+      playedTo >= 2 && kind === "start" && made && clip.found === 1 && clip.readyShown === 0 && clip.warning === 0 && clip.first === "Pause" && t1 > t0,
+      `(played to ${playedTo} s, a ${kind} clip made ${made}: ${JSON.stringify(clip)}, clock ${t0} → ${t1} s)`,
+    );
+  }
+
+  // 5. beside the desk (this 1400 px page) the bar's Find is the one Find button, before a search and while it runs (the
+  // Find block's own button is for the sheet layout: there, but not shown), so every Find lookup of this suite finds one.
+  // (A target between two steps of the 60 Hz clock with a tolerance of 0.1 ms: no run meets it, so the search runs until it
+  // is cancelled.)
+  {
+    await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+    const own = () => page.locator(".studio-finder-go").evaluate((el) => ({ display: getComputedStyle(el).display, buttons: el.querySelectorAll('button[data-testid="finder-go"]').length })).catch(() => null);
+    const idle = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
+    await page.locator('input[data-number-field="findDuration"]').fill("30.01");
+    await page.locator('input[data-number-field="findDuration"]').press("Enter");
+    await page.locator("#find-tolerance").fill("0.0001");
+    await page.locator("#find-tolerance").press("Enter");
+    await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).click({ timeout: 10000 }).catch(() => {});
+    await page.getByText("Finding simulation").first().waitFor({ timeout: 10000 }).catch(() => {});
+    const searching = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
+    await page.getByRole("button", { name: "Cancel Search", exact: true }).click({ timeout: 10000 }).catch(() => {});
+    await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).waitFor({ timeout: 15000 }).catch(() => {});
+    const cancelled = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count() };
+    check(
+      "find simulation: at 1400 px one button is named Find (Cancel Search while it searches): the Find block's own button is on the page, not shown",
+      idle.find === 1 && idle.cancel === 0 && idle.own?.display === "none" && idle.own.buttons === 1 && searching.find === 0 && searching.cancel === 1 && searching.own?.display === "none" && cancelled.find === 1 && cancelled.cancel === 0,
+      `(${JSON.stringify({ idle, searching, cancelled })})`,
+    );
+  }
+
+  // 6. on a phone (390 × 844, touch: the sheet layout) the Find block ends with its own worded button, inside the screen; a
+  // tap on it searches the run that plays, and the stage answers there too
+  {
+    let go = { error: "not run" };
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      const pp = await phone.newPage();
+      await pp.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+      await pp.locator(".studio-transport > :first-child button").first().tap({ timeout: 10000 });
+      await pp.waitForFunction(() => parseFloat(document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "0") >= 1.5, null, { timeout: 20000 }).catch(() => {});
+      const button = pp.getByTestId("finder-go");
+      await button.scrollIntoViewIfNeeded({ timeout: 10000 });
+      const seen = await button.evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const strip = b.closest('[data-testid="finder-strip"]');
+        return {
+          text: (b.textContent ?? "").trim(),
+          display: getComputedStyle(b.parentElement).display,
+          primary: /\bbg-accent\b/.test(b.className),
+          height: Math.round(r.height),
+          inScreen: r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight,
+          hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+          last: !!strip && strip.lastElementChild === b.parentElement,
+          page: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      const named = await pp.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count();
+      await button.tap({ timeout: 10000 });
+      const found = await pp.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await pp.waitForTimeout(300);
+      const stage = {
+        ready: await pp.getByText(/Ready to start simulation for [\d.]+s/).count(),
+        clock: ((await pp.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+        first: await pp.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
+        text: ((await button.innerText().catch(() => "")) ?? "").trim(),
+      };
+      go = { ...seen, named, found, stage };
+    } catch (e) {
+      go = { error: String(e).slice(0, 300) };
+    } finally {
+      await phone.close();
+    }
+    check(
+      "find simulation on a phone: the Find block ends with its own worded button (primary, 44 px, inside the 390 px screen), and a tap on it finds a run that the stage answers with Ready to start, a primary Resume and 0.0s",
+      !go.error && go.text === "Find 14.5s Simulation" && go.display === "flex" && go.primary && go.height >= 44 && go.inScreen && go.hit && go.last && go.page <= 0 && go.named === 2 && go.found && go.stage.ready === 1 && go.stage.clock === "0.0s" && go.stage.first === "Resume (primary)" && go.stage.text === "Find 14.5s Simulation",
+      `(${JSON.stringify(go)})`,
+    );
+  }
+}
+// --- end find-answers ---
 });
 await smokeBlock("finder-depth", async () => {
 // --- finder-depth --- A 30 s Classic search whose first 1000 seeds all miss goes on – the same seeds, in order – for up to 25 s

@@ -298,6 +298,13 @@ const FAST_PROGRESS_MS = 120;
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
 const subscribeNever = () => () => {};
 
+/** --- find-answers --- (round three S1.3) The stage strip's run clock: "12.3s", "1:02.3" from a minute on, "0.0s" at a run's start. */
+function runClockText(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const sec = secs % 60;
+  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+}
+
 /**
  * --- review fix (performance) --- The FPS badge's number, twice a second. It re-renders only itself: as page state it
  * re-rendered the whole simulator and its settings panel (~600 components) on almost every tick.
@@ -429,6 +436,27 @@ export default function Simulator() {
   const [findWinner, setFindWinner] = useState(0);
   const [findCount, setFindCount] = useState(1); // --- fl-overhaul --- (Stage 5) the fewest lead changes, the wave the boss falls at
   const [searchOutcome, setSearchOutcome] = useState<FinderOutcomeKind>("duration");
+  // --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
+  // paused, and the page used to say so only under the stage: no ready screen, a grey Resume, the old run's time on the clock
+  // (on a phone "Found!" was under the fold). Every found result sets `foundHeld` (runFinderWith's own `isStarted` is stale, so
+  // it never asks), and the page reads `foundReady` as it renders: the ready screen with the found length, a primary Resume.
+  // Nothing clears the flag by hand at the many places that let a found run go: it falls with the result, or as the run plays
+  const [foundHeld, setFoundHeld] = useState(false);
+  const foundReady = foundHeld && isStarted && isPaused && !finished && !isRecording && !!searchResult?.found;
+  const foundReadyRef = useRef(foundReady); // (Record Video reads it as it is pressed: toggleRecording keeps its dependencies)
+  foundReadyRef.current = foundReady;
+  useEffect(() => {
+    if (foundHeld && (!isPaused || !searchResult?.found)) setFoundHeld(false);
+  }, [foundHeld, isPaused, searchResult]);
+  // The found run waits at its very first step. The canvas goes on stepping a run until the pause reaches it, a commit later:
+  // three to nine steps of the found run ("0.1s" on the clock, and a clip recorded from there began that late). So the found
+  // branch holds the run with the recorder's own hold (Canvas holdRun) and counts the find; the commit that carries the count
+  // carries the pause too, and lets go once the canvas has it (a child's effects run before this one)
+  const [foundCount, setFoundCount] = useState(0);
+  useEffect(() => {
+    if (foundCount > 0) canvasRef.current?.holdRun?.(false);
+  }, [foundCount]);
+  // --- end find-answers ---
   const [shareCopied, setShareCopied] = useState(false);
   const [shareTooLarge, setShareTooLarge] = useState(false); // --- unlimited-sizes --- (the long link was copied: the settings do not fit a code)
   // --- site-redesign --- read after hydration (the server has no MediaRecorder), so the server-rendered page and the
@@ -2749,16 +2777,13 @@ export default function Simulator() {
   // Elapsed time readout (written directly to the DOM to avoid re-renders).
   useEffect(() => {
     // --- studio-undo --- a run set back to its start (a mode, a preset, Reset All, an undo) reads 0.0s again
-    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = "0.0s";
+    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
     if (!isStarted || isPaused || finished) return;
     const id = setInterval(() => {
       const el = timeLabelRef.current;
       const engine = engineRef.current;
       if (!el || !engine) return;
-      const secs = engine.getElapsedMs() / 1000;
-      const m = Math.floor(secs / 60);
-      const sec = secs % 60;
-      el.textContent = m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+      el.textContent = runClockText(engine.getElapsedMs() / 1000); // --- find-answers --- (the one formatter, as the found run's 0.0s)
     }, 100);
     return () => clearInterval(id);
   }, [isStarted, isPaused, finished]);
@@ -2863,6 +2888,7 @@ export default function Simulator() {
     const engineNow = engineRef.current;
     const runOver = isStarted && !!engineNow && (finished || (engineNow.isSimulationFinished() && (splitRunnerRef.current?.allFinished() ?? true)));
     if (runOver) restartRun(false, { sameSeed: true });
+    const foundWaits = foundReadyRef.current; // --- find-answers --- (round three S1.3) a found run held at its start (read now: recording ends the hold)
     // --- loop-foundation --- Export whole loops: a looping run is recorded from its start (the first frame is a seam), its own seed
     const wholeLoops = settings.exportWholeLoops && !!engineNow?.getLoopSeams();
     // --- low-findings --- ...held at that start until the recorder has copied it as the clip's first frame: the engine used to run
@@ -2912,6 +2938,10 @@ export default function Simulator() {
       setRecordingError(true); // --- review fix (security-robustness) --- (said under the canvas) --- free-watermark --- (no refusal any more)
       return;
     }
+    // --- find-answers --- (round three S1.3) Record Video on a found run held at its start (Find on a run that played, then
+    // the stage's Ready to start): the recorder has the run's first frame, and the run plays from it. It stayed paused, so the
+    // clip was one frozen frame
+    if (foundWaits) setIsPaused(false);
     // --- review fix (modes-gerald-odd) --- the clip is measured on the run's pace: the camera's slow motion stretches the real time
     // a run takes, so an unfinished run's clip is extended by the lag it added while recording (re-armed until it stops growing,
     // at most the whole clip at the slowest factor – a paused run adds none) and the finished effect below ends it as usual
@@ -3896,8 +3926,14 @@ export default function Simulator() {
     setSearchResult(result);
     if (result.found) {
       engine.setSeed(result.seed);
+      // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
+      // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
+      if (timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+      canvasRef.current?.holdRun?.(true);
+      setFoundCount((n) => n + 1);
       setFinished(false);
       setIsPaused(true);
+      setFoundHeld(true); // --- find-answers --- (on every found run: over a run that was playing the stage says Ready to start, as before one)
       audioRef.current?.resetCustomNoteIndex();
       audioRef.current?.getSlicer().reset();
       audioRef.current?.resetBeatGrid();
@@ -4707,6 +4743,8 @@ export default function Simulator() {
   // goes between the rail and the panel (Controls.tsx lays the three zones out); the overlays stay on the canvas.
   const fastExportPanel = { state: fastExport, supported: fastSupported, disabled: isRecording || isSearching || !engineReady || projectFiles.panel.busy === "import" || batchRender.running || splitRender !== null, handPlay: handPlayed, onStart: startFastExport, onCancel: cancelFastExport }; // --- fast-render --- (not while a project is being opened: its settings and media arrive over several renders) --- jdm-rhythm-runner --- (nor for a run played by hand) --- split-screen --- (nor during a race: it renders one arena)
   const finderShown = showFinder || finderOutcome !== null; // --- rigged --- (the outcomes)
+  // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
+  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
   const stage = (
     <div className="studio-stage-column">
@@ -4839,8 +4877,10 @@ export default function Simulator() {
               </div>
             </div>
           )}
-          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's). */}
-          {!isStarted && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
+          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's).
+              --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
+              same words, with Resume as the bar's primary button */}
+          {(!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4" /* --- frame-guide --- (review fix) over the guide's dimming */>
               <div className="flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line">
                 <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
@@ -4884,7 +4924,7 @@ export default function Simulator() {
         {runPlays ? (
           <>
             <div className="flex items-center gap-1.5">
-              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
                 {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
               </Button>
               {!isRecording && (
@@ -5060,6 +5100,14 @@ export default function Simulator() {
               </button>
             </div>
           )}
+          {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
+              its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
+              globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
+          <div className="studio-finder-go">
+            <Button variant="primary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+              {finderGoWords}
+            </Button>
+          </div>
         </div>
       )}
 
