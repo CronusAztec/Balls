@@ -1457,6 +1457,97 @@ await smokeBlock("core-every-mode", async () => {
   await Promise.all(Array.from({ length: 4 }, () => worker()));
   await context.close();
   for (const mode of modeIds) check(`core-every-mode: ${mode} starts, steps and draws`, results.get(mode)?.ok === true, results.get(mode)?.detail ?? "(never ran)");
+
+  // --- stage-edge --- --- canvas-label --- (round three, M1.3) A clean stage edge and a canvas with a name, in a window of its own:
+  // 1366 × 768 at device scale 1, where the stage is under 800 px wide. The world is then drawn below 1 device px per world
+  // px and ends a fraction of a pixel short of the canvas; the background has to cover that hair too, or the column no frame
+  // paints collects the tiled watermark as white specks. Classic, Box and a split-screen race (its stage is a canvas of its
+  // own), 2.5 s after Start: every pixel of the last column and the last row is painted, and the last column is no brighter
+  // than the column two pixels inside the world. Not "no pixel brighter than the background": the watermark's tiles cross the
+  // last column at their normal strength. A free visitor's window (`license: null`): a Pro stage draws no watermark, so its
+  // unpainted column stays dark. And the visible canvas is an image named with the mode's name and one-liner, in English and
+  // in Polish, while a hidden canvas (a race's arenas) has neither a role nor a label.
+  {
+    const edgeContext = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, license: null });
+    const p = await edgeContext.newPage();
+    const plNames = JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).Modes;
+    const stageName = (modes, id) => `${modes[id]?.name}. ${modes[id]?.description}`;
+    /** The visible canvas' role and label, the accessible images of that name, and the hidden canvases that carry either. */
+    const readName = async (expected) => ({
+      ...(await p.evaluate(() => {
+        const all = [...document.querySelectorAll("main canvas")];
+        const c = all.find((el) => el.getBoundingClientRect().width > 100);
+        return { role: c?.getAttribute("role") ?? null, label: c?.getAttribute("aria-label") ?? null, hiddenNamed: all.filter((el) => el !== c && (el.hasAttribute("role") || el.hasAttribute("aria-label"))).length, canvases: all.length };
+      })),
+      byRole: await p.locator("main").getByRole("img", { name: expected, exact: true }).count(),
+    });
+    for (const [what, query] of [["Classic", "mode=classic"], ["Box", "mode=box"], ["a split-screen race", `mode=classic&ac=2&ar=${encodeURIComponent("A~s11|B~s12")}`]]) {
+      const mode = /mode=([a-zA-Z]+)/.exec(query)[1];
+      let edge = null;
+      let named = null;
+      let why = "";
+      try {
+        await p.goto(`${BASE}/en/simulator/?${query}`, { waitUntil: "networkidle" });
+        await p.getByRole("button", { name: /Start Simulator/ }).click({ timeout: 15000 });
+        await p.waitForTimeout(2500);
+        edge = await p.evaluate(() => {
+          const c = [...document.querySelectorAll("main canvas")].find((el) => el.getBoundingClientRect().width > 100);
+          if (!c || !(c.width > 2) || !(c.height > 2)) return null;
+          const g = c.getContext("2d");
+          const [worldWidth] = String(c.dataset.world ?? "").split("x").map(Number);
+          const scale = g.getTransform().a;
+          // the brightest colour channel and the lowest alpha of a column or a row of the backing store
+          const line = (x, y, w, h) => {
+            const d = g.getImageData(x, y, w, h).data;
+            let max = 0;
+            let alpha = 255;
+            for (let i = 0; i < d.length; i += 4) {
+              max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+              alpha = Math.min(alpha, d[i + 3]);
+            }
+            return { max, alpha };
+          };
+          const inner = Math.max(0, Math.min(c.width, Math.floor(worldWidth * scale)) - 2);
+          return { width: c.width, height: c.height, worldPx: worldWidth * scale, inner, last: line(c.width - 1, 0, 1, c.height), inside: line(inner, 0, 1, c.height), bottom: line(0, c.height - 1, c.width, 1), split: c.dataset.split ?? "" };
+        });
+        named = await readName(stageName(names, mode));
+      } catch (e) {
+        why = ` ${String(e).split("\n")[0]}`;
+      }
+      const sized = `(canvas ${edge?.width}x${edge?.height}, the world covers ${edge?.worldPx?.toFixed(2)} px`;
+      check(
+        `core-every-mode: ${what} at 1366x768 – the stage is narrower than 800 px, so the world ends short of the canvas${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
+        !!edge && edge.width < 800 && edge.worldPx < edge.width && (what !== "a split-screen race" || edge.split === "2"),
+        `${sized}, arenas ${edge?.split || "–"})${why}`,
+      );
+      check(`core-every-mode: ${what} at 1366x768 – every pixel of the stage's last column and last row is painted`, !!edge && edge.last.alpha === 255 && edge.bottom.alpha === 255, `${sized}; lowest alpha: last column ${edge?.last.alpha}, last row ${edge?.bottom.alpha})${why}`);
+      check(
+        `core-every-mode: ${what} at 1366x768 – no specks: the last column is no brighter than the column two pixels inside the world`,
+        !!edge && edge.last.max <= edge.inside.max + 16 && edge.last.max <= 120,
+        `(brightest channel: last column ${edge?.last.max}, column ${edge?.inner} ${edge?.inside.max})${why}`,
+      );
+      check(
+        `core-every-mode: ${what} – the visible canvas is an image named with the mode's name and one-liner; a hidden canvas has no role and no label`,
+        !!named && named.role === "img" && !!named.label && named.label === stageName(names, mode) && named.byRole === 1 && named.hiddenNamed === 0 && (what !== "a split-screen race" || named.canvases === 3),
+        `(role ${JSON.stringify(named?.role)}, label ${JSON.stringify(named?.label)}, images of that name ${named?.byRole}, ${named?.canvases} canvases, ${named?.hiddenNamed} hidden with a role or a label)${why}`,
+      );
+    }
+    let plNamed = null;
+    let plWhy = "";
+    try {
+      await p.goto(`${BASE}/pl/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await p.waitForSelector("main canvas", { state: "attached", timeout: 15000 });
+      plNamed = await readName(stageName(plNames, "classic"));
+    } catch (e) {
+      plWhy = ` ${String(e).split("\n")[0]}`;
+    }
+    check(
+      "core-every-mode: Classic in Polish – the canvas' name is the Polish name and one-liner",
+      !!plNamed && plNamed.role === "img" && plNamed.label === stageName(plNames, "classic") && stageName(plNames, "classic") !== stageName(names, "classic") && plNamed.byRole === 1,
+      `(role ${JSON.stringify(plNamed?.role)}, label ${JSON.stringify(plNamed?.label)}, images of that name ${plNamed?.byRole})${plWhy}`,
+    );
+    await edgeContext.close();
+  }
 }
 });
 

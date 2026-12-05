@@ -464,6 +464,12 @@ export interface CanvasProps {
   // --- end loop-foundation ---
   /** --- ring-escape --- Classic's Ring Escape look: the rainbow by ring and the time-in-ring line (null outside Classic); see ringEscapeRenderer.ts. */
   ringEscape?: RingEscapeLook | null;
+  /**
+   * --- canvas-label --- The stage's name for a screen reader (the page gives the mode's name and its one-liner): the visible
+   * canvas is an image with this label. Empty or absent: no role and no label. Never on an offline canvas (the fast export's
+   * hidden instance, a race's arenas), which nobody meets; a race's own stage takes it (splitScreenCanvas.tsx).
+   */
+  stageLabel?: string;
 }
 
 /** --- low-findings-2 --- The outermost ring's radius (the rings may run inner to outer, as Classic's do); undefined without rings. */
@@ -638,6 +644,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     growLook = null, // --- loop-foundation ---
     loopHud = null, // --- loop-foundation ---
     ringEscape = null, // --- ring-escape ---
+    stageLabel = "", // --- canvas-label ---
   },
   ref,
 ) {
@@ -1528,8 +1535,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       lcRender.dpr = scale; // --- land-claim --- (the arena's layer)
       starRender.dpr = scale; // --- chord-stars --- (the chord layer)
       // Background
+      // --- stage-edge --- the whole backing store, in device px (was: the world's px at the drawing scale, which also took the
+      // canvas' device width for a world width). A world drawn below 1 device px per px ends a fraction of a pixel short of the
+      // canvas – a stage under 800 px wide, a split-screen arena – and a column no frame paints collects the live watermark
+      // until it shows as white specks. A gradient or a picture (below) still ends at the world: its hair is this flat colour
       ctx.fillStyle = p.backgroundColor;
-      ctx.fillRect(0, 0, Math.max(canvas.width, sizeRef.current.width), Math.max(canvas.height, sizeRef.current.height)); // --- split-screen --- (the whole world, also when it is drawn below 1 device px per px: a split-screen arena)
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
       const size = sizeRef.current;
       // --- themes: a gradient or picture background over the solid fill (the reactive flashes below still land on top)
       const themeLook = themeLookRef.current;
@@ -4238,6 +4252,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       ref={canvasRef}
       className="w-full h-full rounded-lg"
       style={{ display: offline ? "none" : "block", touchAction: obstacleEditing ? "none" : undefined }} // --- fast-render --- (the export's canvas is hidden)
+      role={stageLabel && !offline ? "img" : undefined} // --- canvas-label --- (the visible stage: an image with a name)
+      aria-label={stageLabel && !offline ? stageLabel : undefined}
       onPointerDown={onObstaclePointer}
       onPointerMove={onObstaclePointer}
       onPointerUp={onObstaclePointer}

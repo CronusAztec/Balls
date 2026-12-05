@@ -4788,6 +4788,7 @@ export default function Simulator() {
               growLook={growLook} // --- loop-foundation ---
               loopHud={loopHudSpec} // --- loop-foundation ---
               ringEscape={ringEscapeLook} // --- ring-escape ---
+              stageLabel={`${t(`Modes.${s.mode}.name`)}. ${t(`Modes.${s.mode}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner)
             />
           )}
           {isRecording && (

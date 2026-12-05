@@ -337,10 +337,14 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       if (!realTime) runner.afterFrame(now); // (--- slow-motion --- off, after the clock's steps above)
 
       // The frame: the background (the canvas' sides show it), the arenas, their borders and labels.
+      // --- stage-edge --- the flat colour over the whole backing store, in device px, before the scale is set (was: W × H world
+      // px, which end a fraction of a pixel short of the canvas at every size, and the column no frame painted collected the
+      // watermark as white specks). A gradient or a picture still ends at the world: its hair is this flat colour
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = p.backgroundColor ?? "#0a0a0a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       liveHud.reset(dpr); // --- watermark-everywhere --- (the labels, the text lines and the captions below report themselves)
-      ctx.fillStyle = p.backgroundColor ?? "#0a0a0a";
-      ctx.fillRect(0, 0, W, H);
       painter.paint(ctx, W, H, lookOf(p, bgImageRef.current), dpr);
       for (let i = 0; i < n; i++) {
         const r = slots[i]?.renderer;
@@ -598,7 +602,8 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
 
   return (
     <>
-      <canvas ref={canvasRef} className="w-full h-full rounded-lg" style={{ display: "block" }} data-testid="split-screen-canvas" />
+      {/* --- canvas-label --- the race's stage is the visible canvas: an image with the page's name for it (the arenas below are offline and take none) */}
+      <canvas ref={canvasRef} className="w-full h-full rounded-lg" style={{ display: "block" }} data-testid="split-screen-canvas" role={props.stageLabel ? "img" : undefined} aria-label={props.stageLabel || undefined} />
       {drivers.map((driver, i) => {
         const engine = split.engines[i];
         if (!engine) return null;
