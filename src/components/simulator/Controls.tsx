@@ -435,7 +435,7 @@ export default function Controls(props: ControlsProps) {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const scrollTo = useRef<StudioSection | null>(null);
-  const sheetTop = useRef(false); // --- phone-studio --- (round three S1.2) the sheet's scroll goes to its top with the next tick
+  const panelTop = useRef(false); // --- phone-studio --- (round three S1.2) the panel's scroll (a phone's sheet) goes to its top with the next tick
   const [scrollTick, setScrollTick] = useState(0);
   // --- review fix (panel-basics) --- where the focus goes after a press that unmounts the pressed button: the block a step
   // chip opened, the group whose Show Advanced Options row was pressed (and the switch it turned on)
@@ -1674,7 +1674,7 @@ export default function Controls(props: ControlsProps) {
       setSection(null);
       setModeOpen(true);
       setSheetOpen(true);
-      sheetTop.current = true;
+      panelTop.current = true;
       setScrollTick((n) => n + 1);
       return;
     }
@@ -1686,15 +1686,23 @@ export default function Controls(props: ControlsProps) {
     if (phone) return setSheetOpen(false);
     if (item === "mode") setModeOpen(false);
     else if (item === "presets") setPresetsOpen(false);
-    else setSection(null);
+    else {
+      setSection(null);
+      // --- phone-studio --- (S1 review) beside the stage a group closed by its own item hands the panel back to the Mode
+      // block, which now begins with Make me a clip: it shows from its top, as in the sheet. The panel kept the scroll
+      // that had brought the group into view (205 px at 1280), which left Make me a clip above the panel's top edge
+      panelTop.current = true;
+      setScrollTick((n) => n + 1);
+    }
   };
   // A block just opened (or came back with the sheet): scroll the panel to it (the Mode block above stays where it is). The
   // tick runs this after every openGroup(), also when the block was open already.
   useEffect(() => {
     // --- phone-studio --- (round three S1.2) the Mode item's press that put a group away: the sheet shows from its top
-    // (set on the scroll box itself, once the sheet is laid out again: a closed sheet comes back with its old scroll)
-    if (sheetTop.current) {
-      sheetTop.current = false;
+    // (set on the scroll box itself, once the sheet is laid out again: a closed sheet comes back with its old scroll).
+    // (S1 review) Beside the stage too, when a group's own item closed it
+    if (panelTop.current) {
+      panelTop.current = false;
       const body = document.getElementById("studio-panel-body");
       if (body) body.scrollTop = 0;
     }

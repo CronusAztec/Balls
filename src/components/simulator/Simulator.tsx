@@ -452,9 +452,16 @@ export default function Simulator() {
   // three to nine steps of the found run ("0.1s" on the clock, and a clip recorded from there began that late). So the found
   // branch holds the run with the recorder's own hold (Canvas holdRun) and counts the find; the commit that carries the count
   // carries the pause too, and lets go once the canvas has it (a child's effects run before this one)
+  // (S1 review) The canvas has one hold, and a whole-loop recording keeps it until its recorder has the first frame
+  // (toggleRecording; Record Video can be pressed while a search runs): a find that ends just then leaves the hold to the
+  // recorder, taking nothing and letting nothing go
   const [foundCount, setFoundCount] = useState(0);
+  const recorderHoldsRef = useRef(false);
+  const finderHoldsRef = useRef(false);
   useEffect(() => {
-    if (foundCount > 0) canvasRef.current?.holdRun?.(false);
+    if (!finderHoldsRef.current) return;
+    finderHoldsRef.current = false;
+    if (!recorderHoldsRef.current) canvasRef.current?.holdRun?.(false);
   }, [foundCount]);
   // --- end find-answers ---
   const [shareCopied, setShareCopied] = useState(false);
@@ -2893,7 +2900,10 @@ export default function Simulator() {
     const wholeLoops = settings.exportWholeLoops && !!engineNow?.getLoopSeams();
     // --- low-findings --- ...held at that start until the recorder has copied it as the clip's first frame: the engine used to run
     // on through the awaits below (the audio, the recorder's start), so the clip began a few frames after the seam it ends on
-    const holdRun = (on: boolean) => canvasRef.current?.holdRun?.(on);
+    const holdRun = (on: boolean) => {
+      recorderHoldsRef.current = on; // --- find-answers --- (S1 review) a find that ends meanwhile leaves this hold alone
+      canvasRef.current?.holdRun?.(on);
+    };
     if (wholeLoops) holdRun(true);
     if (wholeLoops && isStarted && !runOver) restartRun(false, { sameSeed: true });
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
@@ -3929,7 +3939,10 @@ export default function Simulator() {
       // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
       // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
       if (timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
-      canvasRef.current?.holdRun?.(true);
+      if (!recorderHoldsRef.current) {
+        finderHoldsRef.current = true; // (S1 review: the finder's own hold; a starting whole-loop recording keeps its own)
+        canvasRef.current?.holdRun?.(true);
+      }
       setFoundCount((n) => n + 1);
       setFinished(false);
       setIsPaused(true);

@@ -6213,6 +6213,130 @@ await smokeBlock("fast-render", async () => {
         !during.error && !!wide && wide.before.line && wide.looks.length === 3 && wide.looks.every((l) => l.line && l.bar === wide.before.bar && l.page === 1440),
         `(${JSON.stringify(wide && { before: [wide.before.line, wide.before.bar], looks: wide.looks.map((l) => [l.line, l.bar, l.page, l.cancel]) })}${during.error ? `, ${during.error}` : ""})`,
       );
+      // --- phone-studio --- (S1 review) the readout is kept in view by the bar's own sideways scroll, never the page's, for
+      // as long as the export runs, and the bar goes back afterwards. On a phone (390×844 in Spanish, 320×568 in English,
+      // touch, every press a tap where the button is: a locator's click scrolls the bar first): an export started with the
+      // sheet closed, then a tab tapped, has Cancel in reach on the one-line bar, clear of its fade (the bar was scrolled
+      // only as an export started, so Cancel sat at x 565-779), and once it is cancelled the bar is at its start, Start in
+      // reach. An export started the way a visitor does over the open sheet (the bar swiped until Fast export is clear of
+      // the fade, then tapped) has Cancel in reach, and afterwards the bar is where they swiped it, Fast export under the
+      // finger again (it stayed at its end). With the page scrolled away from the bar (1280×800, and the phone) an
+      // export's start leaves the page where it is, give or take the line the bar grows by (the page jumped to the bar,
+      // 1361 to 578 px at 1280, the readout under the sticky header).
+      {
+        const kept = {};
+        const stays = {};
+        const reach = (pg) =>
+          pg.evaluate(() => {
+            const bar = document.querySelector(".studio-transport");
+            const b = bar.getBoundingClientRect();
+            const root = bar.querySelector("[data-fast-export]");
+            const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+            const hit = (el) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; return x >= 0 && x <= screen.width && el.contains(document.elementFromPoint(x, r.top + r.height / 2)); };
+            const start = bar.querySelector(":scope > :first-child button");
+            const button = root.querySelector("button"); // Cancel while an export runs, Fast export otherwise
+            return {
+              status: root.getAttribute("data-fast-export"),
+              sheet: document.querySelector(".studio").classList.contains("studio-sheet-open"),
+              left: Math.round(bar.scrollLeft),
+              bar: Math.round(b.height),
+              barTop: Math.round(b.top),
+              barEnd: Math.round(b.right),
+              page: document.documentElement.scrollWidth,
+              y: Math.round(scrollY),
+              startHit: hit(start),
+              button: box(button),
+              buttonHit: hit(button),
+            };
+          });
+        const tapAt = async (pg, selector) => {
+          const at = await pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, selector);
+          await pg.touchscreen.tap(at[0], at[1]);
+        };
+        const runs = (pg) => pg.getByRole("progressbar").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        // Cancel, tapped where it is when it is in reach (else pressed by script, so the next export can start: the check fails on the look before)
+        const cancelExport = async (pg, inReach) => {
+          if (inReach) await tapAt(pg, '.studio-transport [data-fast-export="running"] button');
+          else await pg.evaluate(() => document.querySelector('.studio-transport [data-fast-export="running"] button')?.click());
+          await pg.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 20000 }).catch(() => {});
+          await pg.waitForTimeout(400);
+        };
+        const openStudio = async (pg, lang) => {
+          await pg.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+          await pg.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+          await pg.waitForTimeout(400);
+        };
+        for (const [w, h, lang] of [[390, 844, "es"], [320, 568, "en"]]) {
+          const row = (kept[w] = {});
+          const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, license: null });
+          try {
+            const p = await c.newPage();
+            await openStudio(p, lang);
+            // the sheet closed as the export starts, then a tab tapped
+            await tapAt(p, ".studio-transport [data-fast-export] button");
+            row.started = await runs(p);
+            await p.locator('.studio-rail-item[data-section="ball"]').tap();
+            await p.waitForTimeout(700);
+            row.opened = await reach(p);
+            await cancelExport(p, row.opened.buttonHit);
+            row.afterOpened = await reach(p);
+            // the sheet open: the bar swiped to Fast export, a tap where it is
+            row.swiped = await p.evaluate(() => {
+              const bar = document.querySelector(".studio-transport");
+              const over = bar.querySelector("[data-fast-export] button").getBoundingClientRect().right + 32 - bar.getBoundingClientRect().right;
+              if (over > 0) bar.scrollLeft += over;
+              return Math.round(bar.scrollLeft);
+            });
+            await p.waitForTimeout(200);
+            await tapAt(p, ".studio-transport [data-fast-export] button");
+            row.startedSwiped = await runs(p);
+            await p.waitForTimeout(500);
+            row.running = await reach(p);
+            await cancelExport(p, row.running.buttonHit);
+            row.afterSwiped = await reach(p);
+          } catch (err) {
+            row.error = String(err).split("\n")[0].slice(0, 200);
+          } finally {
+            await c.close().catch(() => {});
+          }
+        }
+        for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+          const row = (stays[w] = {});
+          const c = await browser.newContext({ viewport: { width: w, height: h }, ...(touch ? { isMobile: true, hasTouch: true } : {}), license: null });
+          try {
+            const p = await c.newPage();
+            await openStudio(p, "es");
+            await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await p.waitForTimeout(300);
+            row.before = await reach(p);
+            await p.evaluate(() => document.querySelector(".studio-transport [data-fast-export] button").click()); // (as the palette's Fast export starts one: the bar is not on the screen)
+            row.started = await runs(p);
+            await p.waitForTimeout(500);
+            row.after = await reach(p);
+            await cancelExport(p, false);
+          } catch (err) {
+            row.error = String(err).split("\n")[0].slice(0, 200);
+          } finally {
+            await c.close().catch(() => {});
+          }
+        }
+        const clear = (l) => l.buttonHit && l.button[1] <= l.barEnd - 28;
+        check(
+          "phone (390×844 es, 320×568 en): a sheet opened while a fast export runs shows Cancel in reach on the one-line bar, clear of its fade, the page as wide as the screen; once the export is cancelled the bar is back at its start, Start in reach",
+          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.started && x.opened.status === "running" && x.opened.sheet && x.opened.left > 0 && clear(x.opened) && x.opened.page === w && x.afterOpened.status === "cancelled" && x.afterOpened.left === 0 && x.afterOpened.startHit; }),
+          `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { started: kept[w].started, opened: kept[w].opened, after: kept[w].afterOpened, error: kept[w].error }])))})`,
+        );
+        check(
+          "phone (390×844 es, 320×568 en), the sheet open: the bar swiped to Fast export and the button tapped, Cancel is in reach while the export runs, clear of the bar's fade; once it is cancelled the bar is where the visitor swiped it, Fast export in reach again",
+          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.swiped > 0 && x.startedSwiped && x.running.status === "running" && x.running.left > x.swiped && clear(x.running) && x.running.page === w && x.afterSwiped.status === "cancelled" && Math.abs(x.afterSwiped.left - x.swiped) <= 1 && x.afterSwiped.buttonHit; }),
+          `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { swiped: kept[w].swiped, started: kept[w].startedSwiped, running: kept[w].running, after: kept[w].afterSwiped, error: kept[w].error }])))})`,
+        );
+        check(
+          "1280×800 and a phone (390×844), the page scrolled away from the transport bar: a fast export's start leaves the page where it is (no further than the bar grows), the bar still off the screen",
+          [1280, 390].every((w) => { const x = stays[w]; return !!x && !x.error && x.started && x.before.y > 0 && x.before.barTop < 0 && x.after.status === "running" && x.after.barTop < 0 && Math.abs(x.after.y - x.before.y) <= Math.abs(x.after.bar - x.before.bar) + 1; }),
+          `(${JSON.stringify(Object.fromEntries([1280, 390].map((w) => [w, stays[w] && { started: stays[w].started, before: stays[w].before && [stays[w].before.y, stays[w].before.barTop, stays[w].before.bar], after: stays[w].after && [stays[w].after.y, stays[w].after.barTop, stays[w].after.bar, stays[w].after.status], error: stays[w].error }])))})`,
+        );
+      }
     }
   } else {
     await fastButton.click();
@@ -13240,6 +13364,52 @@ await smokeBlock("studio-fit", async () => {
       "phone (320×568): the page is no wider than the screen before a run and while it plays in en, pl and es, and a tap on the Mode tab opens the sheet",
       !sheets.error && langs.every((l) => { const x = narrow[l]; return !!x && [x.idle, x.playing].every((w) => w.page <= 320 && w.inner === 320) && x.tapped && x.sheet; }),
       `(${JSON.stringify(narrow)}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
+  // --- phone-studio --- (S1 review) beside the stage (1280×800, and the desk column of 1024×768) a group opened from the
+  // rail and closed by its own item hands the panel back to the Mode block from its top: Make me a clip, the first thing
+  // under the mode card since round three, is in view and in reach (the panel kept the scroll that had brought the group
+  // into view, 205 px, which left the button above the panel's top edge)
+  {
+    const back = {};
+    for (const [w, h] of [[1280, 800], [1024, 768]]) {
+      const c = await browser.newContext({ viewport: { width: w, height: h }, license: null });
+      try {
+        const p = await c.newPage();
+        watchFit(p);
+        await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await hydrated(p);
+        await p.waitForTimeout(300);
+        const item = p.locator('.studio-rail-item[data-section="ball"]');
+        await item.click();
+        await p.waitForTimeout(500);
+        const opened = await p.evaluate(() => ({ block: !!document.getElementById("studio-block-ball"), top: Math.round(document.getElementById("studio-panel-body").scrollTop) }));
+        await item.click();
+        await p.waitForTimeout(500);
+        const closed = await p.evaluate(() => {
+          const body = document.getElementById("studio-panel-body");
+          const b = body.getBoundingClientRect();
+          const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+          const m = make?.getBoundingClientRect();
+          return {
+            block: !!document.getElementById("studio-block-ball"),
+            top: Math.round(body.scrollTop),
+            make: m ? [Math.round(m.top - b.top), Math.round(m.bottom - b.top)] : null,
+            inView: !!m && m.top >= b.top && m.bottom <= b.bottom,
+            inReach: !!m && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+          };
+        });
+        back[w] = { opened, closed };
+      } catch (err) {
+        back[w] = { error: String(err).split("\n")[0].slice(0, 200) };
+      } finally {
+        await c.close().catch(() => {});
+      }
+    }
+    check(
+      "beside the stage (1280×800, 1024×768): a group opened from the rail and closed by its own item leaves the panel at its top, Make me a clip in view and in reach",
+      [1280, 1024].every((w) => { const x = back[w]; return !!x && !x.error && x.opened.block && x.opened.top > 0 && !x.closed.block && x.closed.top === 0 && x.closed.inView && x.closed.inReach; }),
+      `(${JSON.stringify(back)})`,
     );
   }
   check("studio-fit: no page errors", fitErrors.length === 0, fitErrors.length ? `\n   ${fitErrors.slice(0, 5).join("\n   ")}` : "");

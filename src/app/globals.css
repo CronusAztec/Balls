@@ -717,12 +717,12 @@ dialog.ui-dialog[open] {
       display: none;
     }
     /* --- phone-studio --- (round three S1.1) over the open sheet the bar stays one scrolling line while an export runs (a
-       second line would halve the stage above it): the readout is no wider than the bar shows at once, and
-       FastExportSection.tsx scrolls it into view when the export starts, Cancel clear of the fade at the bar's end */
+       second line would halve the stage above it): the readout is no wider than the bar shows at once (100cqw: the bar
+       without its side padding), and FastExportSection.tsx keeps the bar scrolled to it while the export runs, its end at
+       the bar's 32 px end padding above, Cancel clear of the fade */
     .studio-sheet-open .studio-transport [data-fast-export="running"] {
       flex: none;
       max-width: 100cqw;
-      scroll-margin-inline-end: 32px;
     }
   }
 

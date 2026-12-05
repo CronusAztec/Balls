@@ -91,7 +91,8 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
  * --- transport-words --- (Round two, C9) `labelWord` names its word for the bar's fitter (studio/transportWords.ts).
  * --- phone-studio --- (round three S1.1) The readout is never wider than its bar: its label gives way first (it kept its
  * 11rem and widened a phone's page to 638-674 px, Cancel off the screen), and on a touch screen it and Cancel are 44 px
- * high. Once an export runs it is brought into view: over a phone's open sheet the bar is one scrolling line (globals.css).
+ * high. While an export runs it is kept in view inside the bar: over a phone's open sheet the bar is one scrolling line
+ * (globals.css).
  */
 export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord }: FastExportPanelProps & { labelClassName?: string; labelWord?: string }) {
   const t = useTranslations("FastExport");
@@ -107,10 +108,33 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
           ? t("finishing")
           : t("preparing");
   const speed = running ? realtimeFactor(state.clipSec, state.elapsedMs) : 0;
-  // --- phone-studio --- (round three S1.1) a running export shows its progress and Cancel where the visitor looks
+  // --- phone-studio --- (round three S1.1) a running export shows its progress and Cancel where the visitor looks: over a
+  // phone's open sheet the bar is one scrolling line, and the readout's end stays clear of the bar's own end (its padding
+  // there, under the fade). (S1 review) Only the bar's sideways scroll moves, never the page: scrollIntoView took the
+  // whole page to the bar on every layout, under the sticky header, and again for each clip of a batch. The readout is
+  // kept there for as long as the export runs (the bar's box and its own are watched), so a sheet opened during an export
+  // shows Cancel too; and once the export is over the bar is back where the visitor left it (it stayed at its end, Start
+  // off the screen), unless they have swiped it further back since. A bar that wraps has nothing to scroll.
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (running) rootRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    const root = rootRef.current;
+    const bar = root?.closest<HTMLElement>(".studio-transport");
+    if (!running || !root || !bar || typeof ResizeObserver === "undefined") return;
+    let left: number | null = null; // the bar's scroll before this export first moved it
+    const show = () => {
+      if (bar.scrollWidth <= bar.clientWidth) return;
+      const over = root.getBoundingClientRect().right - (bar.getBoundingClientRect().right - (parseFloat(getComputedStyle(bar).paddingRight) || 0));
+      if (over < 1) return;
+      if (left === null) left = bar.scrollLeft;
+      bar.scrollLeft += over;
+    };
+    const watch = new ResizeObserver(show);
+    watch.observe(bar);
+    watch.observe(root);
+    return () => {
+      watch.disconnect();
+      if (left !== null) bar.scrollLeft = Math.min(bar.scrollLeft, left);
+    };
   }, [running]);
   return (
     <div
