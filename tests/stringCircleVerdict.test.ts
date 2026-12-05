@@ -67,6 +67,7 @@ afterEach(() => {
 describe("--- verdict-freeze --- String Circle's winner banner", () => {
   it("reads the share the verdict was taken on from the first frame of the end hold to its last, while the rim goes on changing", { timeout: 120_000 }, () => {
     let moved = 0;
+    const zeros: number[] = []; // --- looks-in-clip --- (round three M1.1) the seeds whose winner holds none of the frozen rim
     for (let seed = 1; seed <= 12; seed++) {
       const engine = card(seed);
       const v = engine.getStringBattleView();
@@ -90,13 +91,19 @@ describe("--- verdict-freeze --- String Circle's winner banner", () => {
       }
       expect(new Set(lines).size).toBe(1);
       const winner = v.winner;
-      expect(lines[0]).toBe(winner >= 0 ? DEFAULT_STRING_CIRCLE_LABELS.rim(Math.round(100 * c.verdictShares![winner])) : "");
+      // --- looks-in-clip --- (round three M1.1) no line for a share that rounds to 0: "0% OF THE RIM" under the winner's name before
+      const pct = winner >= 0 ? Math.round(100 * c.verdictShares![winner]) : 0;
+      expect(lines[0]).toBe(pct > 0 ? DEFAULT_STRING_CIRCLE_LABELS.rim(pct) : "");
+      expect(lines[0]).not.toBe(DEFAULT_STRING_CIRCLE_LABELS.rim(0));
+      if (winner >= 0 && pct === 0) zeros.push(seed);
       // the overlay's shares are the frozen ones (the strip reads them too); the live rim is the fans' painting
       expect(Array.from(verdictShares(v))).toEqual(Array.from(c.verdictShares!));
       if (live.size > 1) moved++;
     }
     // the fans repaint the rim through the hold on most seeds: the number the banner used to follow
     expect(moved).toBeGreaterThanOrEqual(8);
+    // --- looks-in-clip --- (round three M1.1) seeds 5 and 12 crown a ball with none of the frozen rim: the banner is its name alone
+    expect(zeros).toEqual([5, 12]);
   });
 
   // (round two, B-g1 review) the rim the viewer sees agrees with the banner: it showed the loser ahead 2.4 s into the card's hold
@@ -233,6 +240,7 @@ describe("--- steady-verdict --- String Circle's steady clip-limit verdict", () 
   // arcs showed the final rim – 10 points or more apart on 113 of 200 runs of the card; now the drawn banner names the arcs' share
   it("with the flag on, draws the banner's and the strip's shares from the rim its frozen arcs show, through the end hold", { timeout: 120_000 }, () => {
     let averaged = 0;
+    const zeros: string[] = []; // --- looks-in-clip --- (round three M1.1) the runs whose winner holds none of the frozen rim
     for (const world of WORLDS) {
       for (let seed = 1; seed <= 12; seed++) {
         const engine = card(seed, world, { steady: true });
@@ -250,13 +258,20 @@ describe("--- steady-verdict --- String Circle's steady clip-limit verdict", () 
           layer.drawStage(ctx, v, engine.getBalls(), { ...o, nowMs: engine.getElapsedMs() });
           layer.drawOverlay(ctx, v, { ...o, nowMs: engine.getElapsedMs() }, { inset: 0, dtMs: STEP, teamBanner: false });
           expect(layer.bannerDrawn).toBe(true);
-          expect([world.width, seed, at, layer.verdictLine]).toEqual([world.width, seed, at, v.winner >= 0 ? DEFAULT_STRING_CIRCLE_LABELS.rim(Math.round(100 * arcsOf(v.winner))) : ""]);
+          // --- looks-in-clip --- (round three M1.1) no line for a share that rounds to 0 (before: "0% OF THE RIM")
+          const pct = v.winner >= 0 ? Math.round(100 * arcsOf(v.winner)) : 0;
+          expect([world.width, seed, at, layer.verdictLine]).toEqual([world.width, seed, at, pct > 0 ? DEFAULT_STRING_CIRCLE_LABELS.rim(pct) : ""]);
+          expect([world.width, seed, at, layer.verdictLine === DEFAULT_STRING_CIRCLE_LABELS.rim(0)]).toEqual([world.width, seed, at, false]);
+          if (at === 250 && v.winner >= 0 && pct === 0) zeros.push(`${world.width}:${seed}`);
           for (const f of v.fighters) if (f.alive) expect([seed, f.slot, verdictShares(v)[f.slot]]).toEqual([seed, f.slot, arcsOf(f.slot)]);
         }
       }
     }
     // the average and the frozen rim name other numbers on most of these battles: the number the banner showed before
     expect(averaged).toBeGreaterThanOrEqual(12);
+    // --- looks-in-clip --- (round three M1.1) the card's seeds 5 and 12 crown a ball with none of the frozen rim, in both worlds
+    // (45 of the laptop world's seeds 1–200 and 44 of the phone world's): the banner is the winner's name alone
+    expect(zeros).toEqual(["800:5", "800:12", "450:5", "450:12"]);
   });
 
   it("keeps the rig's hard constraint: the chosen ball takes a steady verdict", { timeout: 60_000 }, () => {

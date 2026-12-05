@@ -432,7 +432,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "classic/start": 18, // before 30 (1 run of 200 within ± 0.5 s; now 27)
     "classic/card": 18, // (0; 26)
     "classic/daily": 36, // (3; 13)
-    "classic/neon-escape": 21, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) (7; 29)
+    "classic/neon-escape": 13, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) --- looks-in-clip --- (round three M1.1: ball speed 650; 82 of 400, seeds 1–200; 30 s: 0; at speed 500 its 21 held 50 of 400)
     "accumulation/start": 15.5, // (5; 20 of 400, seeds 1–200) --- aimed-launch --- (round two A10a: the aimed launch at speed 500; 14.5 before, 12 of 200; A-g7 review: 18 of 400 with the forecast launch and the 60-degree fan)
     "accumulation/card": 18.5, // --- aimed-launch --- (A-g7 review) the start look's six spikes (15.5 s: 2; 19 of 400; 10 s holds 22, whose runs freeze a median 6 balls against 14)
     "multiply/start": 19, // (0; 82)
@@ -465,9 +465,9 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "journey/card": 22.5, // (32; 42)
     "journey/pastel-commute": 22.5, // (32; 42)
     "maze/card": 10.5, // (12; 20)
-    "maze/red-maze-race": 30, // (6; 10)
-    "paddle/sunset-keep-up": 19.5, // (8; 12)
-    "paddle/daily": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run
+    "maze/red-maze-race": 27.5, // --- looks-in-clip --- (round three M1.1: the clip limit of 25 s; 238 of 400, seeds 1–200, the 234 runs the limit ends at 27.5 s among them; 30 s: 0 – before, the 60 s limit and the page's 30: 16 of 400)
+    "paddle/sunset-keep-up": 21.5, // --- looks-in-clip --- (round three M1.1: a goal of 15 catches; 108 of 400, seeds 1–200; 30 s: 0 – before, no goal: 19.5, 18 of 400)
+    "paddle/daily": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run until round three M1.1
     "paint/rainbow-paint": 16, // --- gallery-in-clip --- (round two A6, A-g5 review) Guide to the Gaps at speed 600 (0; 44) (at speed 400: 24; its 1.17.0 run: 67.5)
     "portal/aurora-portals": 16.5, // --- gallery-in-clip --- (round two A6) the start look's run and target (its 1.17.0 run: 30)
     "portal/daily": 30, // (6; 4: Portal's link base, which keeps the page's 30)
@@ -499,6 +499,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // the page's 30: no run of the start look or the card comes near it)
     "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s (round two Z1c: with the steady verdict again, the same runs)
     "stringBattle/card": 25, // (0; 198 of 200) the circle style (A-g7 review: without the steady verdict again; round two Z1c: with it again; 25 with it or without)
+    "stringBattle/web-dominion": 25, // --- looks-in-clip --- (round three M1.1) Neon Web: the start look's limit and verdict on the neon style (218 of 400, seeds 1–200; 30 s: 0 – before, no limit and the page's 30: 14 of 400)
   };
 
   it("gives each look its own target", () => {
@@ -548,6 +549,39 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       for (let seed = 1; seed <= 12; seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
       expect([id, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([id, true, true]);
     }
+  });
+
+  // --- looks-in-clip --- (round three M1.1) four gallery looks play other runs now. The links made on them before (literals of the
+  // gallery before round three, never read from today's) play the runs they played, and keep those runs' targets: Neon Escape at
+  // ball speed 500 its 21 (a link entry of LOOK_FIND_SEC), Sunset Keep-Up without a goal the Challenge look's 19.5, Neon Web
+  // without a clip limit and Four in the Maze with the 60 s limit the page's 30
+  const GALLERY_BEFORE_M1_1 = {
+    "neon-escape": "mode=classic&s=500&wc=8&gap=1&tt=1.4&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&wbreak=all&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&seed=8",
+    "sunset-keep-up": "mode=paddle&glow=1&rwalls=0&cc=%23ffd166&bc=%23ffffff&bc2=%23ef476f&lc=%23ffd166&theme=sunset&bgt=gradient&bg1=%232d1b69&bg2=%23b33951&ps=petals&trc=%23ff9a3c%2C%23ff3c78&pdsp=1&seed=6",
+    "web-dominion": "mode=stringBattle&sbst=neon&seed=228323246",
+    "red-maze-race": "mode=maze&glow=1&mzn=4&mzbg=0&mzhud=0&seed=7",
+  } as const;
+  it("keeps the targets of the runs that the earlier links of the looks re-paced in round three play", { timeout: 60_000 }, () => {
+    const world = { width: 800, height: 450 };
+    const near = (ends: number[], t: number) => ends.filter((end) => Math.abs(end - t) <= 0.5 + 1e-9).length;
+    const BEFORE: Record<keyof typeof GALLERY_BEFORE_M1_1, number> = { "neon-escape": 21, "sunset-keep-up": 19.5, "web-dominion": 30, "red-maze-race": 30 };
+    for (const [id, sec] of Object.entries(BEFORE)) {
+      const params = new URLSearchParams(GALLERY_BEFORE_M1_1[id as keyof typeof GALLERY_BEFORE_M1_1]);
+      params.delete("seed");
+      const settings = settingsFromSearchParams(params);
+      expect([id, clipPacingFindSec(settings)]).toEqual([id, sec]);
+      if (sec === 30) continue;
+      // seeds 1–12 of the laptop world, the page's own request: the kept target lands one of those runs, and no fewer than 30
+      const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: sec, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: sec, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
+      const ends: number[] = [];
+      for (let seed = 1; seed <= 12; seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
+      expect([id, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([id, true, true]);
+    }
+    // today's looks read other run fields than those links, each with a target of its own (TARGETS above)
+    expect(onLook("classic", "neon-escape").ballSpeed).toBe(650);
+    expect(onLook("paddle", "sunset-keep-up").pdGoal).toBe(15);
+    expect([onLook("stringBattle", "web-dominion").sbDuration, onLook("stringBattle", "web-dominion").sbSteady]).toEqual([25, true]);
+    expect(onLook("maze", "red-maze-race").mzDuration).toBe(25);
   });
 
   // --- find-target-follows --- (round two A8a) Ball Drop's and Land Claim's targets are their link bases' own: every field of the

@@ -38,11 +38,15 @@ export interface GalleryPreset {
 export const GALLERY: readonly GalleryPreset[] = [
   // --- gallery-in-clip --- (round two A6) the start look's gap of 1.0 at ball speed 500 on its eight rings: 170 of 200 runs out by
   // 27 s (seeds 1–100 in the laptop's and the phone's worlds; its old gap and speed: 0 of 12 by 45 s, its seed 499474398 out at
-  // 37.8 s); seed 8 is out at 17.9 s in the 800 × 450 world (17.2 s in a phone's 450 × 450), ESCAPED! at 15.9 s in the page
+  // 37.8 s)
+  // --- looks-in-clip --- (round three M1.1) ball speed 650, seeds 1–200: 195 runs out by 27 s in the laptop's world and 197 in the
+  // phone's, none past 30 s (at 500: 159 and 162, with 16 and 14 past 30 s), 18 and 20 out under 10 s, the shortest 4.9 s (at 500:
+  // 2 and 3; at 600: 186 and 188 by 27 s with 19 and 22 under 10 s, so 650); seed 40 is out at 21.2 s in the 800 × 450 world
+  // (20.4 s in a phone's 450 × 450)
   {
     id: "neon-escape",
     mode: "classic",
-    query: "mode=classic&s=500&wc=8&gap=1&tt=1.4&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&wbreak=all&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&seed=8",
+    query: "mode=classic&s=650&wc=8&gap=1&tt=1.4&glow=1&rwalls=0&cc=%23ff00e6&bc=%2300f0ff&bc2=%23faff00&lc=%2300f0ff&wbreak=all&theme=neon&bgt=gradient&bg1=%230b0014&bg2=%231f0040&ps=sparks&trc=%2300f0ff%2C%23ff00e6&seed=40",
     previewAt: 5,
     name: { en: "Neon Escape", pl: "Neonowa ucieczka", es: "Escape de neón" },
     description: {
@@ -80,12 +84,16 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Treinta péndulos dispuestos como una galaxia giratoria se abren en brazos espirales y vuelven a alinearse, con los colores de la aurora boreal.",
     },
   },
+  // --- looks-in-clip --- (round three M1.1) the start look's clip limit of 25 s and steady verdict, on the neon style: every one of
+  // seeds 1–200 is over by 25.0 s in both worlds (without the limit: 105 by 27 s and 73 past 30 s, its old seed 228323246 over at
+  // 39.6 s of a 30 s clip); seed 101 is a knockout, a ball out at 5.4, 10.3 and 19.9 s and the winner alone at 19.9 s
   {
     id: "web-dominion",
     mode: "stringBattle",
-    query: "mode=stringBattle&sbst=neon&seed=228323246",
-    // (E2 review: the ring lit for the last duel, and a camera that leaves the corner's English FLASHING LIGHTS notice out)
-    previewAt: 18,
+    query: "mode=stringBattle&sbv=1&sbd=25&sbst=neon&seed=101",
+    // (E2 review: a camera that leaves the corner's English FLASHING LIGHTS notice out) (--- looks-in-clip --- the four balls and
+    // their fans at 5 s, before the first knockout at 5.4 s; the last duel's caption, English on every page, shows at 10.3–11.5 s)
+    previewAt: 5,
     camera: { zoom: 1.25 },
     name: { en: "Neon Web", pl: "Neonowa sieć", es: "Red de neón" },
     description: {
@@ -418,17 +426,20 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Un cuadrado adorable corre y salta al ritmo en colores retro. Cada aterrizaje cae a compás hasta la meta.",
     },
   },
-  // --- gallery-every-mode --- seed 6: the run ends at 26.1 s of its 30 s clip in the 800 × 450 world (26.1 s in a phone's 450 × 450)
+  // --- gallery-every-mode --- seed 6 (without a goal, until round three: GAME OVER at 26.1 s of its 30 s clip in both worlds)
+  // --- looks-in-clip --- (round three M1.1) a goal of 15 catches, seeds 1–200 in both worlds (which play it the same): every run over
+  // by 23.9 s, 137 on the win card and 63 on GAME OVER, median 21.3 s (without a goal: 86 by 27 s, 89 past 30 s, the longest 54 s);
+  // seed 6 lands its 15th catch at 21.3 s, after one miss
   {
     id: "sunset-keep-up",
     mode: "paddle",
-    query: "mode=paddle&glow=1&rwalls=0&cc=%23ffd166&bc=%23ffffff&bc2=%23ef476f&lc=%23ffd166&theme=sunset&bgt=gradient&bg1=%232d1b69&bg2=%23b33951&ps=petals&trc=%23ff9a3c%2C%23ff3c78&pdsp=1&seed=6" /* --- finales-in-clip --- (B6: no goal; --- pace-as-look --- the link base's, the start look plays to 20) */,
+    query: "mode=paddle&glow=1&rwalls=0&cc=%23ffd166&bc=%23ffffff&bc2=%23ef476f&lc=%23ffd166&theme=sunset&bgt=gradient&bg1=%232d1b69&bg2=%23b33951&ps=petals&trc=%23ff9a3c%2C%23ff3c78&pdsp=1&pdg=15&seed=6" /* --- finales-in-clip --- (B6: the link base's skill of 0.7; the start look plays to 20 at 0.85) */,
     previewAt: 10,
     name: { en: "Sunset Keep-Up", pl: "Odbijanie o zachodzie", es: "Toques al atardecer" },
     description: {
-      en: "A sliding platform keeps the ball in the air against a sunset sky. Every catch plays a note until it misses.",
-      pl: "Przesuwana platforma utrzymuje piłkę w powietrzu na tle zachodzącego słońca. Każde złapanie gra nutę, aż do pudła.",
-      es: "Una plataforma móvil mantiene la bola en el aire bajo un cielo de atardecer. Cada toque suena hasta el primer fallo.",
+      en: "A sliding platform keeps the ball in the air against a sunset sky. Every catch plays a note, and 15 catches win the game.",
+      pl: "Przesuwana platforma utrzymuje piłkę w powietrzu na tle zachodzącego słońca. Każde złapanie gra nutę, a 15 złapań wygrywa grę.",
+      es: "Una plataforma móvil mantiene la bola en el aire bajo un cielo de atardecer. Cada toque suena, y 15 toques ganan la partida.",
     },
   },
   // --- gallery-every-mode --- seed 2: the run ends at 21.8 s of its 30 s clip in the 800 × 450 world (21.8 s in a phone's 450 × 450)
@@ -486,10 +497,13 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-every-mode --- seed 7: the run ends at 21.7 s of its 30 s clip in the 800 × 450 world (21.7 s in a phone's 450 × 450)
+  // --- looks-in-clip --- (round three M1.1) a clip limit of 25 s, seeds 1–200 in both worlds (which play it the same): every run over
+  // by 27.5 s, 82 by 27 s; 95 with all four out, the other 105 judged at the limit with one to three out, the first one out the
+  // winner (the 60 s limit: 82 by 27 s, 105 past 30 s, the longest 62.5 s); seed 7 plays as before, all four out at 19.2 s
   {
     id: "red-maze-race",
     mode: "maze",
-    query: "mode=maze&glow=1&mzn=4&mzbg=0&mzhud=0&seed=7" /* --- finales-in-clip --- (B6: every ball out and the 60 s limit; --- pace-as-look --- the link base's, the start look ends at the first one out, 25 s at most) (review fix: and its 12 columns; the start look's are 14) */,
+    query: "mode=maze&glow=1&mzn=4&mzd=25&mzbg=0&mzhud=0&seed=7" /* --- finales-in-clip --- (B6: every ball out; --- pace-as-look --- the link base's rule, the start look ends at the first one out) (review fix: and its 12 columns; the start look's are 14) (--- looks-in-clip --- the start look's clip limit of 25 s; the link base's is 60 s) */,
     previewAt: 12,
     name: { en: "Four in the Maze", pl: "Czwórka w labiryncie", es: "Cuatro en el laberinto" },
     description: {

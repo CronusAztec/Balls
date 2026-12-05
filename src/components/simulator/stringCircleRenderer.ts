@@ -230,7 +230,7 @@ export class StringCircleLayer {
   hudDrawn = false;
   bannerDrawn = false;
   title = "";
-  /** --- verdict-freeze --- The winner banner's second line as last drawn ("[pct]% OF THE RIM"; "" for none). */
+  /** --- verdict-freeze --- The winner banner's second line as last drawn ("[pct]% OF THE RIM"; "" for none: a draw, or a share that rounds to 0). */
   verdictLine = "";
   /** The screen y the standings strip starts at (Infinity: none) – what the bottom captions stay above. */
   stripTop = Infinity;
@@ -902,7 +902,11 @@ export class StringCircleLayer {
     const title = winner >= 0 ? `🏆 ${flag}${L.wins(this.nameOf(winner))}` : L.draw;
     const color = look ? look.fan : "#ffffff";
     const pct = winner >= 0 && view.circle ? Math.round(100 * (verdictShares(view)[winner] ?? 0)) : -1; // --- verdict-freeze --- (one number through the hold)
-    const sub = pct >= 0 ? L.rim(pct) : "";
+    // --- looks-in-clip --- (round three M1.1) no line for a share that rounds to 0: the clip limit crowns the survivor with the
+    // most lives, and the rim only breaks their tie (a steady verdict: the rim averaged over the last seconds), so a winner that
+    // holds none of the rim frozen at the verdict read "0% OF THE RIM" under its name (45 of 200 runs of the card, seed 5 the
+    // first: every chip of its strip shows 0%; the strip still shows the shares)
+    const sub = pct > 0 ? L.rim(pct) : "";
     this.verdictLine = sub; // --- verdict-freeze ---
     let fs = Math.max(20, 0.072 * side);
     ctx.font = this.font(fs, 900);

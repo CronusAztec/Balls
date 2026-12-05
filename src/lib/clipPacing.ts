@@ -285,18 +285,26 @@ interface LookFindTarget {
  * review: below it, the Bullseye card's 9.5 s, its run before round two A5, holds 112 runs of 200 and the Maze card's 7 s 24);
  * in brackets the runs within ± 0.5 s of 200, then those of the target the look would get without its entry. A fixed-length run
  * (Pendulum Wave's 60 s, the Polyrhythm's 12 s) gets its own length. (Not here: looks the page's 30 already finds – Vortex's
- * Challenge look 82, Red Maze Race 10 –, Portal's Challenge look, which is its link base (16.5 s: 6, 30 s: 4; the link base keeps
- * the page's 30), and the endless looks.)
+ * Challenge look 82 –, Portal's Challenge look, which is its link base (16.5 s: 6, 30 s: 4; the link base keeps the page's 30),
+ * and the endless looks.)
  * --- gallery-in-clip --- (round two A6) The gallery's looks that end in their clip now, measured the same way: Neon Escape, Rainbow
  * String Art, Paint the Circle, Matrix Growth, Squishy Pastel Orbs, Retro Countdown Squares and the Ten-Racer Grand Prix (A
  * look's 12 seeds of tests/clipPacing.test.ts must land one run too: Retro Countdown Squares' 17.5 s, 40 of 200, lands none of
  * them, so it takes 16 s, 38; the Grand Prix's 24 s lands one, the race pace's 22 s none.) Aurora Galaxy Wave, Neon Vortex and
  * Aurora Portals play their mode's start look and take its target. The entries of their 1.17.0 runs stay for those links.
+ * --- looks-in-clip --- (round three M1.1) Three gallery looks re-paced to end inside their clip, measured the same way on seeds
+ * 1–200 in both worlds, in Node and in Chromium (which play them the same); in brackets the runs within ± 0.5 s of 400, then
+ * those of the page's 30. Neon Escape at ball speed 650: 13 (82; 0 – 13.5 s holds 81; its run at speed 500 keeps its 21 as a link
+ * entry). Sunset Keep-Up with a goal of 15 catches: 21.5 (108; 0); its run without a goal is the Challenge look's and keeps its
+ * 19.5. Four in the Maze with a clip limit of 25 s: 27.5 (238; 0), the length of the 234 runs the limit ends, 2.5 s after it (27 s
+ * holds 252, but those 234 sit on the very edge of its ± 0.5 s; with the 60 s limit the page's 30 found 16 of 400). Neon Web plays
+ * String Battle's start look on the neon style and takes its 25 by the link entry.
  */
 const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>> = Object.freeze({
   classic: [
     { look: "daily", run: { wallCount: 5, gapSize: 0.4, ballSpeed: 500 }, sec: 36 }, // (13; 30 s: 3) median 43.9 s
-    { look: "neon-escape", run: { wallCount: 8, gapSize: 1, ballSpeed: 500 }, sec: 21 }, // --- gallery-in-clip --- (29; 18 s: 7) the start look's pace on eight rings
+    { look: "neon-escape", run: { wallCount: 8, gapSize: 1, ballSpeed: 650 }, sec: 13 }, // --- looks-in-clip --- (round three M1.1) (82 of 400; 30 s: 0) out at 4.9–29.4 s, median 14.2 s
+    { look: "link", run: { wallCount: 8, gapSize: 1, ballSpeed: 500 }, sec: 21 }, // --- gallery-in-clip --- (29; 18 s: 7) the start look's pace on eight rings (--- looks-in-clip --- Neon Escape's run before round three M1.1, which its earlier links still play)
   ],
   target: [{ look: "daily", run: { targetCount: 6, ballSpeed: 400 }, sec: 20 }], // (20; 30 s: 4)
   pendulum: [{ look: "link", run: { pwCycleSeconds: 60, pwBaseOscillations: 51 }, sec: 60 }], // IN LINE! at 60.0 s on every seed (--- gallery-in-clip --- a bare link and 1.17.0's galaxy-pendulum; the preset plays the page's 24 s since round two A6)
@@ -334,10 +342,19 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     { look: "card", run: { sbStyle: "circle", sbDuration: 25 }, sec: 25 },
     { look: "link", run: { sbDuration: 25 }, sec: 25 },
   ],
-  maze: [{ look: "card", run: { mzFirstOut: true, mzDuration: 25, mzCols: 12, mzBalls: 4 }, sec: 10.5 }], // (20; 0)
+  maze: [
+    { look: "card", run: { mzFirstOut: true, mzDuration: 25, mzCols: 12, mzBalls: 4 }, sec: 10.5 }, // (20; 0)
+    // --- looks-in-clip --- (round three M1.1) Four in the Maze: every ball out or the clip limit of 25 s, which ends 234 of 400 runs
+    // at 27.5 s (without the entry the page's 30 searched its 1,000 seeds for a run the limit cannot play)
+    { look: "red-maze-race", run: { mzFirstOut: false, mzDuration: 25, mzCols: 12, mzBalls: 4 }, sec: 27.5 }, // (238 of 400; 0) over at 11.3–27.5 s
+  ],
   // (A-g2 review) the Challenge look (pdsp=1 on the link base, 1.17.0's deal: lib/dailyCore.ts) plays this run too, and 19.5 s is
-  // its best target as well (12 of 200; 30 s: 2), median 28.8 s
-  paddle: [{ look: "sunset-keep-up", run: { pdGoal: 0, pdSpin: 1 }, sec: 19.5 }], // (12; 2) game over at 10–54 s
+  // its best target as well (12 of 200; 30 s: 2), median 28.8 s (--- looks-in-clip --- round three M1.1: it is the Challenge look's
+  // alone now, and the run of Sunset Keep-Up's earlier links; the preset plays to 15 catches, with a target of its own)
+  paddle: [
+    { look: "daily", run: { pdGoal: 0, pdSpin: 1 }, sec: 19.5 }, // (12; 2) game over at 10–54 s
+    { look: "sunset-keep-up", run: { pdGoal: 15, pdSpin: 1 }, sec: 21.5 }, // --- looks-in-clip --- (round three M1.1) (108 of 400; 30 s: 0) over at 6.7–23.9 s, median 21.3 s
+  ],
   paint: [
     { look: "link", run: { ballRadius: 14, ballSpeed: 400, paintGuide: false, gravity: 100 }, sec: 67.5 }, // (20; 0) full at 47–86 s (--- gallery-in-clip --- 1.17.0's rainbow-paint)
     { look: "rainbow-paint", run: { ballRadius: 14, ballSpeed: 600, paintGuide: true, gravity: 100 }, sec: 16 }, // --- gallery-in-clip --- (44; 30 s: 0) full at 12.9–21.2 s (A-g5 review: at speed 400, 24 s: 34; full at 17.9–36.9 s)

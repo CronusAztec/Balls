@@ -82,8 +82,10 @@ describe("preset gallery (src/content/gallery.ts)", () => {
   // Circle's counter reached 100 % at 60.5 s, Neon Escape, Rainbow String Art and Matrix Growth never ended) end inside it: the
   // pinned seed is over by 27 s, so the end card's 2 s fit a 30 s clip, (A-g5 review) in a laptop's world (800 × 450, the world of
   // the pictures) and in a phone's (450 × 450)
+  // --- looks-in-clip --- (round three M1.1) and three more: Neon Web (its pinned seed ran 39.6 s of a 30 s clip), Sunset Keep-Up
+  // (89 of 200 fresh seeds past 30 s) and Four in the Maze (105 of 200)
   it("ends the runs of the looks that used to run past their clip inside it", { timeout: 120_000 }, () => {
-    const ENDS_BY_27: readonly string[] = ["neon-escape", "galaxy-pendulum", "sunset-shatter", "string-art", "rainbow-paint", "grand-prix", "matrix-grow", "neon-vortex", "countdown-squares", "squishy-orbs", "aurora-portals"];
+    const ENDS_BY_27: readonly string[] = ["neon-escape", "galaxy-pendulum", "sunset-shatter", "string-art", "rainbow-paint", "grand-prix", "matrix-grow", "neon-vortex", "countdown-squares", "squishy-orbs", "aurora-portals", "web-dominion", "sunset-keep-up", "red-maze-race" /* --- looks-in-clip --- */];
     for (const world of [{ width: 800, height: 450 }, { width: 450, height: 450 }]) {
       for (const id of ENDS_BY_27) {
         const preset = GALLERY.find((p) => p.id === id)!;
@@ -98,6 +100,31 @@ describe("preset gallery (src/content/gallery.ts)", () => {
     // (A-g5 review) Aurora Galaxy Wave plays the page's 24 s cycle, written out (1.17.0's link keeps its 60 s: tests/clipPacing.test.ts)
     const pendulum = settingsFromSearchParams(new URLSearchParams(GALLERY.find((p) => p.id === "galaxy-pendulum")!.query));
     expect([pendulum.pwCycleSeconds, pendulum.pwBaseOscillations]).toEqual([24, 20]);
+  });
+
+  // --- looks-in-clip --- (round three M1.1) a fresh seed of the four re-paced looks ends inside the clip too (the look's chip in the
+  // studio, New run), measured on seeds 1–200 in both worlds: Neon Escape at ball speed 650 195 and 197 by 27 s, none past 30 s
+  // (at 500: 159 and 162, 16 and 14 past 30 s); Neon Web every run by its clip limit of 25 s (without it: 73 past 30 s); Sunset
+  // Keep-Up every run by 23.9 s (without its goal: 89 past 30 s); Four in the Maze every run by 27.5 s, its limit and the end hold
+  // (the 60 s limit: 105 past 30 s). Here seeds 1–12 in both worlds
+  it("ends fresh seeds of the looks re-paced in round three inside the clip", { timeout: 120_000 }, () => {
+    const OVER_BY: Record<string, number> = { "neon-escape": 27, "web-dominion": 25, "sunset-keep-up": 24, "red-maze-race": 27.5 };
+    for (const world of [{ width: 800, height: 450 }, { width: 450, height: 450 }]) {
+      for (const [id, by] of Object.entries(OVER_BY)) {
+        const settings = settingsFromSearchParams(settingsPart(GALLERY.find((p) => p.id === id)!.query));
+        for (let seed = 1; seed <= 12; seed++) {
+          const run = simulate({ settings, seed, seconds: 30, world });
+          expect([id, world.width, seed, run.finished, (run.finishSec ?? Infinity) <= by]).toEqual([id, world.width, seed, true, true]);
+        }
+      }
+    }
+    // the looks' runs are the ones named here: Neon Web the start look's clip limit and steady verdict, Keep-Up a goal of 15
+    // catches on the link base's skill, the Maze the clip limit of 25 s with every ball out
+    const read = (id: string) => settingsFromSearchParams(settingsPart(GALLERY.find((p) => p.id === id)!.query));
+    expect([read("neon-escape").ballSpeed, read("neon-escape").wallCount, read("neon-escape").gapSize]).toEqual([650, 8, 1]);
+    expect([read("web-dominion").sbStyle, read("web-dominion").sbDuration, read("web-dominion").sbSteady]).toEqual(["neon", 25, true]);
+    expect([read("sunset-keep-up").pdGoal, read("sunset-keep-up").pdSpin, read("sunset-keep-up").pdSkill]).toEqual([15, 1, 0.7]);
+    expect([read("red-maze-race").mzDuration, read("red-maze-race").mzFirstOut, read("red-maze-race").mzBalls, read("red-maze-race").mzCols]).toEqual([25, false, 4, 12]);
   });
 
   it("has a preview image for every preset, taken inside the run", () => {
