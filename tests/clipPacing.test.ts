@@ -500,6 +500,15 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "stringBattle/start": 25, // (0; 110 of 200) the web style: 108 judged at 25.0 s (round two Z1c: with the steady verdict again, the same runs)
     "stringBattle/card": 25, // (0; 198 of 200) the circle style (A-g7 review: without the steady verdict again; round two Z1c: with it again; 25 with it or without)
     "stringBattle/web-dominion": 25, // --- looks-in-clip --- (round three M1.1) Neon Web: the start look's limit and verdict on the neon style (218 of 400, seeds 1–200; 30 s: 0 – before, no limit and the page's 30: 14 of 400)
+    // --- battle-in-clip --- (round three M1.2) Square Battle Royale's start look, twelve squares at ball speed 700 (seeds 1–200 in
+    // both worlds, which play it the same): the median run, 17.48 s, rounded to the Find slider's 0.5 s. Before, the page's 30 on
+    // the link base (22 of 400) and on the card's twelve squares at speed 400 (32)
+    "battle/start": 17.5, // (0; 28 of 400) no length stands out: 18 s holds 42, 15 s 40
+    "battle/card": 17.5, // the start look's run under the card's glow
+    // --- find-target-follows --- (round three M1.2) Ball Drop's card look (the Challenge look too) and Marimba Pachinko, each at
+    // its median run (seeds 1–200 in both worlds; before, the page's 30: no run of 400 within ± 0.5 s, "closest" after 1,000 seeds)
+    "drop/card": 14, // (0; 98 of 400) median 14.17 s, over at 11.1–21.3 s
+    "drop/marimba-pachinko": 15.5, // (0; 77 of 400) median 15.63 s, over at 11.6–24.8 s
   };
 
   it("gives each look its own target", () => {
@@ -596,13 +605,61 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       for (const key of fields) {
         const value = base[key];
         const other = typeof value === "boolean" ? !value : typeof value === "number" ? value + 1 : key === "lcLayout" ? "pyramid" : key === "lcArena" ? "circle" : "claim";
-        expect([mode, key, clipPacingFindSec({ ...defaultSettings(mode), [key]: other } as SimulatorSettings)]).toEqual([mode, key, 30]);
+        // (--- find-target-follows --- round three M1.2: the other layout is the pyramid, which has a target of its own since)
+        expect([mode, key, clipPacingFindSec({ ...defaultSettings(mode), [key]: other } as SimulatorSettings)]).toEqual([mode, key, key === "lcLayout" ? 17.5 : 30]);
       }
     }
-    // the pyramid, Land Claim's other rules and the card's courses keep the page's 30
-    for (const query of ["mode=landClaim&lcl=pyramid", "mode=landClaim&lcm=claim", "mode=landClaim&lcm=steal", "mode=drop&dbc=16&dsi=0.2&dsv=0.7", "mode=drop&dloop=1"]) {
-      expect([query, clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(query)))]).toEqual([query, 30]);
+    // Land Claim's other rules and a looped Drop keep the page's 30; (--- find-target-follows --- round three M1.2) the pyramid and
+    // the Drop card's course, which kept it too, have the targets measured on their runs
+    expect(["mode=landClaim&lcl=pyramid", "mode=landClaim&lcm=claim", "mode=landClaim&lcm=steal", "mode=drop&dbc=16&dsi=0.2&dsv=0.7", "mode=drop&dloop=1"].map((query) => [query, clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(query)))])).toEqual([
+      ["mode=landClaim&lcl=pyramid", 17.5],
+      ["mode=landClaim&lcm=claim", 30],
+      ["mode=landClaim&lcm=steal", 30],
+      ["mode=drop&dbc=16&dsi=0.2&dsv=0.7", 14],
+      ["mode=drop&dloop=1", 30],
+    ]);
+  });
+
+  // --- find-target-follows --- (round three M1.2) three runs whose every length is far from the page's 30 – Find went through its
+  // 1,000 seeds and said "closest" – have the targets measured on them: Ball Drop's card course (16 balls, one every 0.2 s: the
+  // card and the Challenge look), Marimba Pachinko's (24 balls, one every 0.15 s) and Land Claim's pyramid. Each entry names the
+  // fields that make its run, at the values it was measured on, so another course keeps the page's 30
+  it("gives the Drop card's course, Marimba Pachinko's and Land Claim's pyramid the targets measured on their runs, and another course the page's 30", { timeout: 60_000 }, () => {
+    const read = (query: string) => settingsFromSearchParams(new URLSearchParams(query));
+    const COURSES: [string, number, string[]][] = [
+      ["mode=drop&dbc=16&dsi=0.2&dsv=0.7", 14, ["dropBallCount", "dropSizeVariation", "dropGravityVariation", "dropRows", "dropSpawnInterval", "dropLoop"]],
+      ["mode=drop&dbc=24&dsv=0.8&dsi=0.15", 15.5, ["dropBallCount", "dropSizeVariation", "dropGravityVariation", "dropRows", "dropSpawnInterval", "dropLoop"]],
+      ["mode=landClaim&lcl=pyramid", 17.5, ["lcLayout", "lcTeams", "lcBalls", "lcEvery", "lcDuration", "lcPyramidSize", "lcSteps", "lcBlocks", "lcRebuild"]],
+    ];
+    for (const [query, sec, fields] of COURSES) {
+      const course = read(query);
+      expect([query, clipPacingFindSec(course)]).toEqual([query, sec]);
+      // every field of the entry: moved off its value, the course is another one and keeps the page's 30 (the pyramid's layout
+      // moved is the wall, with the link base's own 10)
+      for (const key of fields) {
+        const value = (course as unknown as Record<string, unknown>)[key];
+        const other = typeof value === "boolean" ? !value : typeof value === "number" ? value + 1 : "wall";
+        expect([query, key, clipPacingFindSec({ ...course, [key]: other } as SimulatorSettings)]).toEqual([query, key, key === "lcLayout" ? 10 : 30]);
+      }
     }
+    // the looks that play these courses get them: the card and the Challenge look of Ball Drop, and Marimba Pachinko's own link
+    expect(clipPacingFindSec(read(`mode=drop&${DAILY_POOL.find((entry) => entry.mode === "drop")!.look}`))).toBe(14);
+    expect([onLook("drop", "card").dropBallCount, onLook("drop", "marimba-pachinko").dropBallCount]).toEqual([16, 24]);
+    // the pyramid never reads the wall's columns, rows, arena and rule: a pyramid picked after they were changed is the same run
+    const pyramid = read("mode=landClaim&lcl=pyramid");
+    const afterTheWall = { ...pyramid, lcCols: 30, lcRows: 8, lcArena: "circle", lcRule: "claim" } as SimulatorSettings;
+    expect(clipPacingFindSec(afterTheWall)).toBe(17.5);
+    const world = { width: 800, height: 450 };
+    const ends = (settings: SimulatorSettings, seeds: number) => {
+      const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: 17.5, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: 17.5, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
+      return Array.from({ length: seeds }, (_, i) => simulateSeed(i + 1, request, request.maxSimTimeSec * 1000) / 1000);
+    };
+    expect(ends(afterTheWall, 3)).toEqual(ends(pyramid, 3));
+    // the pyramid is on no Looks row, so its runs are landed here as the looks' are above: seeds 1–12 of the laptop world, the
+    // page's own request (measured when this was written: 10 of 12 within ± 0.5 s of 17.5 s, every run over at 16.98–18.03 s)
+    const near = (list: number[], t: number) => list.filter((end) => Math.abs(end - t) <= 0.5 + 1e-9).length;
+    const pyramidEnds = ends(pyramid, 12);
+    expect([near(pyramidEnds, 17.5) >= 6, near(pyramidEnds, 30), Math.min(...pyramidEnds) > 15, Math.max(...pyramidEnds) < 20]).toEqual([true, 0, true, true]);
   });
 
   it("leaves out of a start look's run only fields that leave the run as it is", { timeout: 60_000 }, () => {
@@ -730,3 +787,65 @@ describe("--- paced-start-looks --- (round two A9) the start looks of Polyrhythm
   });
 });
 // --- end paced-start-looks ---
+
+// --- battle-in-clip --- (round three M1.2) Square Battle Royale starts on twelve squares at ball speed 700 with the link base's
+// 10 HP (lib/clipPacing.ts): a first visit and the card crown their winner inside the clip. The link base, the Challenge look and
+// the gallery's Circle Royale keep the mode's own eight squares and speed 400
+describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start look", () => {
+  it("starts on twelve squares at ball speed 700, on the link base's 10 HP, and leaves the link base as it was", () => {
+    expect(clipStartSettings("battle")).toEqual({ btCount: 12, ballSpeed: 700 });
+    expect(clipPacingDefaults("battle")).toEqual({});
+    const base = defaultSettings("battle");
+    expect([base.btCount, base.btHp, base.btDamage, base.ballSpeed]).toEqual([8, 10, 1, 400]);
+    expect(settingsToSearchParams(base).toString()).toBe("mode=battle");
+    const start = startSettings("battle");
+    expect([start.btCount, start.btHp, start.btDamage, start.ballSpeed]).toEqual([12, 10, 1, 700]);
+    // the start look writes its fields out in a link, and a bare link still reads the link base
+    expect(settingsToSearchParams(start).toString()).toBe("mode=battle&s=700&btn=12");
+    const bare = settingsFromSearchParams(new URLSearchParams("mode=battle"));
+    expect([bare.btCount, bare.ballSpeed]).toEqual([8, 400]);
+    // Find's target is the start look's own while both of its fields are on it; the link base keeps the page's 30
+    expect([clipPacingFindSec(start), clipPacingFindSec(base), clipPacingFindSec({ ...start, ballSpeed: 400 }), clipPacingFindSec({ ...start, btCount: 8 })]).toEqual([17.5, 30, 30, 30]);
+  });
+
+  it("keeps the Challenge look and Circle Royale on the link base's pace, each its own chip of the Looks row", () => {
+    const row = lookRow("battle");
+    expect(row.looks.map((look) => look.id)).toEqual(["plain", "card", "circle-royale", "daily"]);
+    const start = startSettings("battle");
+    const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
+    // the card is the start look under the hero look's glow: the same squares, HP and speed
+    expect([on("card").btCount, on("card").btHp, on("card").ballSpeed, on("card").showGlow, start.showGlow]).toEqual([12, 10, 700, true, false]);
+    // a look is read on the link base: Circle Royale's twelve and the Challenge look's ten squares play at speed 400, as before
+    expect([on("circle-royale").btCount, on("circle-royale").ballSpeed, on("circle-royale").btArena, clipPacingFindSec(on("circle-royale"))]).toEqual([12, 400, "circle", 30]);
+    expect([on("daily").btCount, on("daily").ballSpeed, clipPacingFindSec(on("daily"))]).toEqual([10, 400, 30]);
+  });
+
+  // measured when this was written, through the finder's engine: seeds 1–24 in both worlds (which play the mode the same) – the
+  // start look's winner stands at 9.35–25.68 s on every seed (the link base, eight squares at speed 400: past 27 s on 7 of 24,
+  // past 30 s on 6, the longest 39.1 s); seeds 1–200: 195 by 27 s and none past 30 s (the link base 140 and 34); seeds 1–1,000:
+  // 966 by 27 s, 6 past 30 s, 29 under 10 s, the shortest 6.8 s
+  it("crowns the first visit's winner by 27 s on seeds 1–24 in both worlds, never in the first 8 s, and the card plays that run", { timeout: 60_000 }, () => {
+    const start = startSettings("battle");
+    const row = lookRow("battle");
+    const card = { ...start, ...lookPatch(row, row.looks.find((look) => look.id === "card")!, start) };
+    const endOfRun = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {
+      const request = finderRequestOfSettings(settings, world, 45);
+      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+      for (let frame = 1; frame <= 45 * 60; frame++) {
+        engine.update(1000 / 60, 0);
+        engine.consumeSoundEvents();
+        if (engine.isSimulationFinished()) return { end: frame / 60, winner: engine.getArenaView()!.winner };
+      }
+      return { end: -1, winner: -1 };
+    };
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 24; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const run = endOfRun(start, seed, world);
+        expect([label, run.end >= 8 && run.end <= 27, run.winner >= 0]).toEqual([label, true, true]);
+        expect([label, endOfRun(card, seed, world)]).toEqual([label, run]);
+      }
+    }
+  });
+});
+// --- end battle-in-clip ---

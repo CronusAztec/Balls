@@ -74,7 +74,10 @@ describe("--- finder-target --- Find Simulation's target on a paced mode's page 
     // (--- paced-start-looks --- round two A9) the pace alone, without a start look's fields on top, has the pace's target
     for (const mode of Object.keys(paced) as ModeId[]) expect([mode, clipPacingFindSec({ ...defaultSettings(mode), ...clipPacingDefaults(mode) })]).toEqual([mode, paced[mode]]);
     for (const mode of Object.keys(linkBase) as ModeId[]) expect([mode, clipPacingDefaults(mode), clipStartSettings(mode)]).toEqual([mode, {}, {}]);
-    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=landClaim&lcl=pyramid")))).toBe(30);
+    // (--- find-target-follows --- round three M1.2: the pyramid has the target measured on its runs, 17.5 – it kept the page's 30,
+    // which none of its runs reaches; a pyramid of another size is another run and keeps the 30)
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=landClaim&lcl=pyramid")))).toBe(17.5);
+    expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=landClaim&lcl=pyramid&lcg=9")))).toBe(30);
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=drop&dbc=16")))).toBe(30);
     expect(clipPacingFindSec(startSettings("territory"))).toBe(30);
     // a link that sets its own course keeps the page's 30; the ring modes' glow is a look, not a pace (A-g2 review: Beat Runner's

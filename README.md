@@ -2622,7 +2622,9 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
   shows. Where the picture's settings end no run inside the default clip, or the start look plays better, the entry's `card`
   holds the look on the page's start pace instead (14 modes, measured with the finder's engine on seeds 1–8 in both worlds; each
   line says what it measured), and `cardSeed: false` leaves the seed out where its run does not end inside the clip with its
-  holds (Square Battle Royale, Sound Vortex). The studio's Looks row offers the same look as As pictured (`src/content/looks.ts`,
+  holds (Sound Vortex; Square Battle Royale's card keeps its fresh battle a visit: --- battle-in-clip --- round three M1.2 put
+  its start look's twelve squares at ball speed 700 on the card, where 966 of 1,000 seeds crown a winner by 27 s – before, 538,
+  and the picture's seed 1 ran 29.1 s). The studio's Looks row offers the same look as As pictured (`src/content/looks.ts`,
   `src/lib/studioLooks.ts`, `tests/studioLooks.test.ts`). --- card-words --- (round two A5) A card leaves out the picture's
   switches that hide the first visit's words (`lh=0`, `sbh=0`, `mzhud=0`, `ogHud=0`, `lch=0`, `plb=none`, `plp=0`), so a card
   opens the first visit's title, counter, rule pills and Power Layers' corner badge, and a paced mode's card names its pace,
@@ -2667,7 +2669,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `stringBattle` | String Circle: flag balls with their strings fanned to the rim | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
 | `powerLayers` | a big hit shattering a band of the rainbow stack | 1 | 5.6 s | `pll=400&plb=none&plp=0` | x 0.5 · y 0.58 · zoom 1.55 |
 | `race` | racers mid-track through the flippers and pegs, the leader crowned | 1 | 4.4 s | `rcl=6&rcst=0&rcmm=0` | x 0.569 · y 0.451 · zoom 1.667 |
-| `battle` | squares clashing with HP bars, a KO blast | 1 | 5.8 s | `btn=12` | – |
+| `battle` | squares clashing with HP bars, a KO blast | 1 | 4.8 s | `s=700&btn=12` | – |
 | `ctf` | CAPTURE!: a flag carried home, the score ticking over | 2 | 11 s | `ctfn=3&s=600` | – |
 | `runner` | the runner in the air over the spikes, on the beat | 1 | 3.6 s | `rrn=18&rrd=1&face=cute` | x 0.43 · y 0.52 · zoom 1.8 |
 | `paddle` | a catch on the platform, sparks flying, the score of 10 big behind the ball | 1 | 11.85 s | `pdsk=0.85&pdsp=1&pdg=20` | x 0.5 · y 0.55 · zoom 1.4 |

@@ -237,6 +237,11 @@ export function isLookOnlyField(key: string): boolean {
  * 25 (110 of 200: the 108 battles judged at the limit and two knocked out after 24.5 s; median 25.0 s, 6.8–25.0 s; 30 s: 0). 24.5
  * holds 112, two more knockouts, but 25 is the Clip Limit's own second, the number the panel shows next to it. (Round two Z1c:
  * with the steady verdict on again, the same runs to the frame – it judges at the same second – so the same 25.)
+ *
+ * --- battle-in-clip --- (round three M1.2) Square Battle Royale's twelve squares at ball speed 700, seeds 1–200 in both worlds
+ * (which play it the same, in Node and in Chromium): 17.5, the median run (17.48 s) rounded to the Find slider's 0.5 s – 28 of 400
+ * within ± 0.5 s, 8.4–28.4 s; 30 s: 0. No length stands out (18 s holds 42, 15 s 40), so the battle's typical one, as for
+ * Capture the Flag. The link base, eight squares at speed 400, keeps the page's 30.
  */
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
@@ -261,6 +266,8 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   bullseye: 17.5,
   // --- steady-verdict --- (round two A10b)
   stringBattle: 25,
+  // --- battle-in-clip --- (round three M1.2)
+  battle: 17.5,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -270,7 +277,8 @@ interface LookFindTarget {
    * The look of the studio's Looks row it was measured on (src/content/looks.ts): the card, a gallery preset, the daily look;
    * (--- gallery-in-clip --- round two A6) or "link" for a run only a link plays now: a bare `?mode=` (the link base) or a gallery
    * preset's 1.17.0 link, whose look plays another run since; (--- find-target-follows --- round two A8a) or the link base of a mode
-   * without a start look, which its page starts on too (Ball Drop's, Land Claim's wall).
+   * without a start look, which its page starts on too (Ball Drop's, Land Claim's wall); (round three M1.2) or a layout of it that
+   * no look of the row plays, picked in the panel or named by a link (Land Claim's pyramid).
    */
   look: string;
   run: Partial<SimulatorSettings>;
@@ -299,6 +307,14 @@ interface LookFindTarget {
  * 19.5. Four in the Maze with a clip limit of 25 s: 27.5 (238; 0), the length of the 234 runs the limit ends, 2.5 s after it (27 s
  * holds 252, but those 234 sit on the very edge of its ± 0.5 s; with the 60 s limit the page's 30 found 16 of 400). Neon Web plays
  * String Battle's start look on the neon style and takes its 25 by the link entry.
+ * --- find-target-follows --- (round three M1.2) Three runs that never come near the page's 30, so Find went through its 1,000
+ * seeds and said "closest": Ball Drop's card look (its Challenge look too), Marimba Pachinko and Land Claim's pyramid. Seeds 1–200
+ * in both worlds through the page's own request, in Node and in Chromium (which play some seeds of these two modes differently;
+ * the medians agree), each at its median run rounded to the Find slider's 0.5 s; in brackets the runs within ± 0.5 s of 400 in
+ * Node and in Chromium, then those of the page's 30. The card look 14 (98 and 97; 0 – median 14.17 s; 13 s holds 112 and 114),
+ * Marimba Pachinko 15.5 (77 and 84; 0 – median 15.63 s; 14.5 s holds 88 and 84), the pyramid 17.5 (286 and 287; 0 – median 17.27
+ * and 17.28 s, the target with the most runs too). Not fixed, since no entry can: Land Claim's card look and Four Flags are over
+ * in 6.7–9.6 s on every seed, under the Find slider's 10 s.
  */
 const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>> = Object.freeze({
   classic: [
@@ -373,10 +389,23 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // --- find-target-follows --- (round two A8a, from lib/bot/makeClip.ts, where only Make me a clip searched with them: the Find
   // panel searched these runs for the page's 30 and found none) the link bases of two modes without a start look, which their
   // pages start on: every field of the course at its link-base value (tests/clipPacing.test.ts checks them against
-  // defaultSettings), so another Drop course, Land Claim's other rules and its pyramid (17.5 s: 48 of 60; 30 s: 0) keep the page's
-  // 30. Seeds 1–60 in both worlds:
-  drop: [{ look: "link", run: { dropBallCount: 12, dropSizeVariation: 0.5, dropGravityVariation: 0.5, dropRows: 7, dropSpawnInterval: 0.4, dropLoop: false }, sec: 14.5 }], // (37 of 120; 30 s: 0) every run over at 12.5–17.6 s, median 14.5 s
-  landClaim: [{ look: "link", run: { lcLayout: "wall", lcCols: 24, lcRows: 12, lcArena: "square", lcTeams: 4, lcBalls: 3, lcRule: "knock", lcEvery: 8, lcDuration: 60 }, sec: 10 }], // (64 of 120; 0) every battle decided at 9.0–12.4 s, median 10.3 s
+  // defaultSettings), so another Drop course and Land Claim's other rules keep the page's 30 (round three M1.2: two more Drop
+  // courses and the pyramid have entries of their own, below). Seeds 1–60 in both worlds:
+  drop: [
+    { look: "link", run: { dropBallCount: 12, dropSizeVariation: 0.5, dropGravityVariation: 0.5, dropRows: 7, dropSpawnInterval: 0.4, dropLoop: false }, sec: 14.5 }, // (37 of 120; 30 s: 0) every run over at 12.5–17.6 s, median 14.5 s
+    // --- find-target-follows --- (round three M1.2) the courses of the card and the Challenge look (sixteen balls, one every
+    // 0.2 s) and of Marimba Pachinko (twenty-four, one every 0.15 s): every field of the course again, since each one moves the
+    // run (measured on seeds 1–4) and a looped course never ends, so another course keeps the page's 30. Seeds 1–200 in both worlds
+    { look: "card", run: { dropBallCount: 16, dropSizeVariation: 0.7, dropGravityVariation: 0.5, dropRows: 7, dropSpawnInterval: 0.2, dropLoop: false }, sec: 14 }, // (98 of 400; 30 s: 0) every run over at 11.1–21.3 s, median 14.2 s
+    { look: "marimba-pachinko", run: { dropBallCount: 24, dropSizeVariation: 0.8, dropGravityVariation: 0.5, dropRows: 7, dropSpawnInterval: 0.15, dropLoop: false }, sec: 15.5 }, // (77 of 400; 30 s: 0) every run over at 11.6–24.8 s, median 15.6 s
+  ],
+  landClaim: [
+    { look: "link", run: { lcLayout: "wall", lcCols: 24, lcRows: 12, lcArena: "square", lcTeams: 4, lcBalls: 3, lcRule: "knock", lcEvery: 8, lcDuration: 60 }, sec: 10 }, // (64 of 120; 0) every battle decided at 9.0–12.4 s, median 10.3 s
+    // --- find-target-follows --- (round three M1.2) the pyramid layout on the link base's numbers: the fields its run reads (each
+    // one moves it on seeds 1–4, and a time limit under the run's length would cut it; a rebuilt pyramid plays to the limit), not
+    // the wall's columns, rows, arena and rule, which it never reads. Seeds 1–200 in both worlds
+    { look: "link", run: { lcLayout: "pyramid", lcTeams: 4, lcBalls: 3, lcEvery: 8, lcDuration: 60, lcPyramidSize: 11, lcSteps: 6, lcBlocks: 1144, lcRebuild: false }, sec: 17.5 }, // (286 of 400; 30 s: 0) every pyramid eaten at 16.0–18.9 s, median 17.3 s
+  ],
 });
 // --- end find-target-follows ---
 
@@ -584,6 +613,20 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *  - the circle style (the card): every battle over at 22.8–25.0 s; the steady verdict leaves the crown changing in the last
  *    0.5 s on 40 of 200 (one step's leader: 99), and its banner and strip read the frozen rim the arcs show (A-g7 review: they
  *    read the average, 10 points or more apart from the arcs on 113 of 200 runs; Z1c: 0).
+ *
+ * --- battle-in-clip --- (round three M1.2) Square Battle Royale starts on the card's twelve squares at ball speed 700, with the
+ * link base's 10 HP: one first visit in six had no winner inside the clip. Through the finder's engine, seeds 1–200 in both
+ * worlds, which play it the same (and the same seed for seed in Chromium: seeds 1–1,000): the link base, eight squares at speed
+ * 400, crowns its winner by 27 s on 140 runs and runs past 30 s on 34 (median 24.2 s, the longest 39.1 s); the card's twelve at
+ * speed 400 on 122 and 41. Picked by a rule over a grid – twelve squares, 7 to 10 HP, ball speed 600, 650 and 700: at least 95 %
+ * of the runs over by 27 s (the winner's banner holds inside the clip), at most 1 % past 30 s, then the fewest under 10 s, then
+ * the median nearest 18 s. Seeds 1–200 leave 9 HP at 650 (194 by 27 s, 2 past 30 s, 5 under 10 s) and 10 HP at 700 (195, 0, 6)
+ * one run apart, so the grid ran on seeds 1–1,000 too: 9 HP at 650 breaks the rule there (959 by 27 s, 11 past 30 s), and of the
+ * seven rows that hold, 10 HP at 700 has the fewest runs under 10 s – 966 over by 27 s, 6 past 30 s (the longest 37.4 s), 29
+ * under 10 s (the shortest 6.8 s; 9 HP at 700: 46, 8 HP at 650: 79, 7 HP at 600: 70), median 17.4 s. Seeds 1–40: the first KO at
+ * a median 2.9 s (the link base 6.3 s, the card at speed 400 4.5 s), 16 sounds a second (8 and 11; the mode's budget of eight a
+ * frame stays). The link base, its links, the Challenge look and Circle Royale keep speed 400 (Circle Royale: 13 of 200 runs
+ * past 30 s, and under 10 s on 61 of 200 at the audit's 7 HP and speed 600, so it waits for a rule of its own).
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -641,6 +684,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
     // --- end paced-start-looks ---
     case "stringBattle":
       return STRING_BATTLE_START; // --- steady-verdict --- (round two A10b)
+    case "battle":
+      return BATTLE_START; // --- battle-in-clip --- (round three M1.2)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -720,6 +765,11 @@ const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacing
  * style the page opens on; the web style averages its live threads now).
  */
 const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true } as const);
+/**
+ * --- battle-in-clip --- (round three M1.2) Square Battle Royale's start look: the card's twelve squares at ball speed 700, with
+ * the link base's 10 HP, so the last square stands inside the clip (966 of 1,000 runs over by 27 s; the link base 674).
+ */
+const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ballSpeed: 700 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and
