@@ -12509,6 +12509,32 @@ await smokeBlock("studio-fit", async () => {
       `(${JSON.stringify(strip)}, last ${JSON.stringify(last)})`,
     );
     // the Mode item of the open Mode block opens the picker; a pick puts the sheet away and shows the mode
+    // --- phone-studio --- (round three S1.2) Ball & Physics is still open here, beside Saved Presets: the first tap on the
+    // Mode item puts the group away and shows the Mode block from its top, Make me a clip in reach (it opened the picker,
+    // and the starter never came back); the tap after it is the one on the open Mode block
+    await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 400; });
+    await tabs.filter({ hasText: /^Mode$/ }).tap();
+    await p.waitForTimeout(600);
+    const modeBack = await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const b = body.getBoundingClientRect();
+      const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+      const m = make?.getBoundingClientRect();
+      return {
+        open: document.getElementById("studio-panel")?.hidden === false,
+        dialog: !!document.querySelector("dialog[open]"),
+        blocks: [...body.querySelectorAll('[id^="studio-block-"]')].map((el) => el.id.replace("studio-block-", "")),
+        pressed: [...document.querySelectorAll('.studio-rail [aria-pressed="true"]')].map((el) => el.getAttribute("data-section")).join(),
+        scrollTop: Math.round(body.scrollTop),
+        steps: !!document.querySelector('[data-testid="studio-starter"] [data-testid="studio-steps"]'),
+        makeInReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+      };
+    });
+    check(
+      "phone: with a group open the Mode item puts the group away and shows the Mode block from its top (Make me a clip in reach, the three steps back, Saved Presets kept), without opening the picker",
+      modeBack.open && !modeBack.dialog && modeBack.blocks.includes("mode") && modeBack.blocks.includes("presets") && !modeBack.blocks.includes("ball") && modeBack.pressed === "mode,presets" && modeBack.scrollTop === 0 && modeBack.steps && modeBack.makeInReach,
+      `(${JSON.stringify(modeBack)})`,
+    );
     await tabs.filter({ hasText: /^Mode$/ }).tap();
     await p.waitForTimeout(600);
     const picker = (await p.locator("dialog[open]").count()) === 1;
@@ -13153,6 +13179,99 @@ await smokeBlock("panel-basics", async () => {
     check("panel-basics checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {
     await ctx.close().catch(() => {});
+  }
+  // 8. --- phone-studio --- (round three S1.2) in a phone's sheet (390×844, touch) Make me a clip is the first thing under
+  // the mode card, above the Looks row, whole and in reach without a scroll, in en, pl and es (it began at the fold, under
+  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row. With a
+  // group open the Mode tab puts the group away and shows the Mode block from its top again, the same way from a closed
+  // sheet that remembers a group (the starter was gone for good after any group tab), and the press after it opens the
+  // mode picker.
+  {
+    const sheets = {};
+    try {
+      const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await phone.newPage();
+        p.on("pageerror", (e) => pbErrors.push(`pageerror (phone): ${e.message}`));
+        p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (phone): ${m.text()}`));
+        const tab = (id) => p.locator(`.studio-rail-item[data-section="${id}"]`);
+        const seen = () =>
+          p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const b = body.getBoundingClientRect();
+            const at = (sel) => { const el = document.querySelector(sel); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [Math.round(r.top - b.top), Math.round(r.bottom - b.top)]; };
+            const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+            const m = make?.getBoundingClientRect();
+            const starter = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+            return {
+              open: document.getElementById("studio-panel")?.hidden === false,
+              group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
+              scrollTop: Math.round(body.scrollTop),
+              height: body.clientHeight,
+              make: at('#studio-block-mode [data-testid="make-clip"]'),
+              note: at('#studio-block-mode [data-testid="make-clip-note"]'),
+              looks: at('#studio-block-mode [data-testid="studio-looks"]'),
+              steps: at('#studio-block-mode [data-testid="studio-steps"]'),
+              inReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+              inStarter: !!starter && !!starter.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]'),
+              picker: !!document.querySelector("dialog[open]"),
+            };
+          });
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+          await p.waitForTimeout(300);
+          const x = (sheets[lang] = {}); // (what was seen so far shows in a failed check's line)
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.first = await seen();
+          await tab("ball").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 600; });
+          x.group = await seen();
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.back = await seen();
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.again = await seen();
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(400);
+          // a closed sheet that remembers its group: a tap on the open group's tab puts the sheet away
+          await tab("recording").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 600; });
+          await tab("recording").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.closed = await p.evaluate(() => ({ open: document.getElementById("studio-panel")?.hidden === false, group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null }));
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.reopened = await seen();
+        }
+      } finally {
+        await phone.close().catch(() => {});
+      }
+    } catch (err) {
+      sheets.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const langs = ["en", "pl", "es"];
+    // Make me a clip with its line: whole in the sheet with no scroll, in reach, above the Looks row; the steps under the row
+    const starterShown = (s) => !!s && s.open && s.group === "mode" && s.scrollTop === 0 && !s.picker && !!s.make && !!s.note && !!s.looks && !!s.steps && s.make[0] >= 0 && s.note[1] <= s.height && s.inReach && s.note[1] <= s.looks[0] && s.looks[1] <= s.steps[0] && s.inStarter;
+    check(
+      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps and the Make It Yours fold stay in the starter block under the Looks row",
+      !sheets.error && langs.every((l) => starterShown(sheets[l]?.first)),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, sheets[l]?.first])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+    check(
+      "panel basics, phone (390×844): with a group open the Mode tab puts the group away and shows the Mode block from its top, Make me a clip in reach above the Looks row, and the next press opens the mode picker, in en, pl and es",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && x.group.open && x.group.group === "ball" && !x.group.make && !x.group.steps && x.group.scrollTop > 0 && starterShown(x.back) && x.again.picker && x.again.group === "mode"; }),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, { group: sheets[l]?.group, back: sheets[l]?.back, again: sheets[l]?.again }])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+    check(
+      "panel basics, phone (390×844): a closed sheet that remembers a group opens on the Mode block from its top at a tap on the Mode tab, Make me a clip in reach above the Looks row, in en, pl and es",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && !x.closed.open && x.closed.group === "recording" && starterShown(x.reopened); }),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, { closed: sheets[l]?.closed, reopened: sheets[l]?.reopened }])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
   }
   check("panel-basics: no page errors", pbErrors.length === 0, pbErrors.length ? `\n   ${pbErrors.slice(0, 5).join("\n   ")}` : "");
 }

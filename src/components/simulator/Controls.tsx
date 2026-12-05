@@ -435,6 +435,7 @@ export default function Controls(props: ControlsProps) {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const scrollTo = useRef<StudioSection | null>(null);
+  const sheetTop = useRef(false); // --- phone-studio --- (round three S1.2) the sheet's scroll goes to its top with the next tick
   const [scrollTick, setScrollTick] = useState(0);
   // --- review fix (panel-basics) --- where the focus goes after a press that unmounts the pressed button: the block a step
   // chip opened, the group whose Show Advanced Options row was pressed (and the switch it turned on)
@@ -1664,6 +1665,19 @@ export default function Controls(props: ControlsProps) {
     // shows its group instead of closing it
     const searching = !!search;
     setSearch("");
+    // --- phone-studio --- (round three S1.2) in the sheet of a phone or an upright tablet the Mode item, pressed while a
+    // group is open, puts the group away and shows the Mode block from its top, with Make me a clip and the three steps:
+    // a press on an open tab only puts the sheet away there (below), so a group, once opened, kept the starter off the
+    // sheet for good. A closed sheet with a group remembered opens the same way. The next press opens the mode picker,
+    // as before; beside the stage (from 900 px, a phone held sideways) the group's own item still closes it.
+    if (phone && !searching && item === "mode" && section) {
+      setSection(null);
+      setModeOpen(true);
+      setSheetOpen(true);
+      sheetTop.current = true;
+      setScrollTick((n) => n + 1);
+      return;
+    }
     if (searching || !panelOpen || !isOpen(item)) return openGroup(item);
     // --- studio-fit --- the Mode item of a Mode block already shown opens the mode picker (it used to hide the block)
     if (item === "mode" && props.onOpenModePicker) return props.onOpenModePicker();
@@ -1677,6 +1691,13 @@ export default function Controls(props: ControlsProps) {
   // A block just opened (or came back with the sheet): scroll the panel to it (the Mode block above stays where it is). The
   // tick runs this after every openGroup(), also when the block was open already.
   useEffect(() => {
+    // --- phone-studio --- (round three S1.2) the Mode item's press that put a group away: the sheet shows from its top
+    // (set on the scroll box itself, once the sheet is laid out again: a closed sheet comes back with its old scroll)
+    if (sheetTop.current) {
+      sheetTop.current = false;
+      const body = document.getElementById("studio-panel-body");
+      if (body) body.scrollTop = 0;
+    }
     const id = scrollTo.current;
     if (!id) return;
     scrollTo.current = null;
@@ -2103,10 +2124,27 @@ export default function Controls(props: ControlsProps) {
     </div>
   );
 
+  // --- make-clip --- the one press to a finished clip, with the line that says what the press does. --- phone-studio ---
+  // (round three S1.2) It is the first thing under the mode card while no other group is open, ahead of the Looks row and
+  // the three steps: under the Looks row a 360 × 640 phone's sheet did not show it without a scroll, and a 390 × 844
+  // one cut its line off.
+  const makeRow = () =>
+    props.makeClip && (
+      <div className="space-y-1.5">
+        <MakeClipButton make={props.makeClip} block testId="make-clip" />
+        {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
+            finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
+        <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
+          {props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
+        </p>
+      </div>
+    );
+
   // --- panel-basics --- The starter block, under the mode card while no other group is open: the three steps (pick a mode,
   // make it yours, export and share), then the six settings a visitor changes first, with the controls of their home
   // groups (the theme cards, the ball's colour, size and speed, the clip length, the top text). It folds away, and starts
   // folded once Show Advanced Options is on. A visit to the bare studio address offers the last one's settings here.
+  // (--- phone-studio --- round three S1.2: Make me a clip stands above it and the Looks row, in makeRow().)
   const starterBlock = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
     const step = (n: number, label: string, onClick: () => void) => (
@@ -2119,17 +2157,6 @@ export default function Controls(props: ControlsProps) {
     );
     return (
       <div className="space-y-3" data-testid="studio-starter">
-        {/* --- make-clip --- the one press to a finished clip, ahead of the three steps */}
-        {props.makeClip && (
-          <div className="space-y-1.5">
-            <MakeClipButton make={props.makeClip} block testId="make-clip" />
-            {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
-                finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
-            <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
-              {props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
-            </p>
-          </div>
-        )}
         <ol className="grid grid-cols-3 gap-1.5" data-testid="studio-steps">
           {step(1, howItWorks("step1.title"), () => props.onOpenModePicker?.())}
           {step(2, howItWorks("step2.title"), () => {
@@ -2193,6 +2220,7 @@ export default function Controls(props: ControlsProps) {
           {t("modeDisplay")}
         </Button>
       </div>
+      {!section && makeRow() /* --- phone-studio --- (round three S1.2) Make me a clip first, in view without a scroll */}
       {/* --- studio-looks --- the mode's looks, a press away (Undo takes one back) */}
       <LooksRow mode={s.mode} settings={s} update={update} label={site("studio.looks")} disabled={!!props.batchRunning} />
       {!section && starterBlock() /* --- panel-basics --- */}
