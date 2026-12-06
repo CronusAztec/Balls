@@ -7140,7 +7140,7 @@
     "kaleidoscopeNote": "{real, plural, one {# bola real} other {# bolas reales}}, {shown} dibujadas.",
     "brOutline": "Bolas huecas",
     "brOutlineTip": "Bolas blancas con un borde oscuro fino, como en el clip de referencia. Desactivado: las bolas usan tu aspecto de bola (color, imagen, caras).",
-    "canvasCounter": "{count} ladrillos"
+    "canvasCounter": "{count, plural, one {{count} ladrillo} other {{count} ladrillos}}"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "tres péndulos, una pluma",

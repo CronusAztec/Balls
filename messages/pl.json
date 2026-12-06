@@ -7140,7 +7140,7 @@
     "kaleidoscopeNote": "{real, plural, one {# prawdziwa piłka} few {# prawdziwe piłki} many {# prawdziwych piłek} other {# prawdziwej piłki}}, rysowanych: {shown}.",
     "brOutline": "Puste piłki",
     "brOutlineTip": "Białe piłki z cienką ciemną obwódką, jak w klipie wzorcowym. Wyłączone: piłki wyglądają tak, jak ustawisz (kolor, obraz, twarze).",
-    "canvasCounter": "cegły: {count}"
+    "canvasCounter": "{count, plural, one {{count} cegła} few {{count} cegły} many {{count} cegieł} other {{count} cegły}}"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "trzy wahadła, jedno pióro",

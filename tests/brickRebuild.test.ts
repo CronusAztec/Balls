@@ -47,7 +47,7 @@ import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsTo
 import { createEngineForSettings, runNeverFinishes, type ModeSettings } from "@/lib/simulation/finder";
 import { availableOutcomes } from "@/lib/simulation/outcomes";
 import { brickRebuildMatches, brickRebuildMiss, findBrickRebuildRun, type BrickRebuildRun } from "@/lib/simulation/brickRebuildFinder";
-import { loopHudCount } from "@/lib/loop/hud";
+import { hudCounterText, loopHudCount } from "@/lib/loop/hud";
 import { loopCaptionContext } from "@/lib/publish/loopCaption";
 import { MODE_CATEGORIES } from "@/lib/modes";
 import { HERO_MOMENTS } from "@/lib/thumbnails/heroMoments";
@@ -463,6 +463,15 @@ describe("Brick Smash: settings, presets and the page", () => {
     expect(ctx).toMatchObject({ hookKey: "brickRebuild", count: 900 });
     const kaleidoscope = { ...defaultSettings("brickRebuild"), brSymmetry: 8, brBalls: 2 };
     expect(loopCaptionContext(kaleidoscope)).toMatchObject({ hookKey: "brickRebuildKaleidoscope", count: 2 });
+  });
+
+  // --- brick-rebuild --- (round three) the loop HUD's counter takes its plural form: a smash passes 1 brick standing, which read
+  // "1 bricks" ("1 ladrillos") while the template had no plural argument
+  it("words the loop HUD's brick counter in each language's plural form", () => {
+    const counter = (cat: typeof en, n: number, locale: string) => hudCounterText(String(cat.BrickRebuild.canvasCounter), n, locale);
+    expect([counter(en, 1, "en"), counter(en, 2, "en"), counter(en, 0, "en"), counter(en, 900, "en")]).toEqual(["1 brick", "2 bricks", "0 bricks", "900 bricks"]);
+    expect([counter(es, 1, "es"), counter(es, 2, "es"), counter(es, 0, "es")]).toEqual(["1 ladrillo", "2 ladrillos", "0 ladrillos"]);
+    expect([counter(pl, 1, "pl"), counter(pl, 2, "pl"), counter(pl, 5, "pl"), counter(pl, 22, "pl"), counter(pl, 0, "pl")]).toEqual(["1 cegła", "2 cegły", "5 cegieł", "22 cegły", "0 cegieł"]);
   });
 
   it("has every key in English, Polish and Spanish, the same keys in each", () => {

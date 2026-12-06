@@ -7140,7 +7140,7 @@
     "kaleidoscopeNote": "{real, plural, one {# real ball} other {# real balls}}, {shown} drawn.",
     "brOutline": "Hollow balls",
     "brOutlineTip": "White balls with a thin dark rim, as in the reference clip. Off: the balls use your ball look (colour, picture, faces).",
-    "canvasCounter": "{count} bricks"
+    "canvasCounter": "{count, plural, one {{count} brick} other {{count} bricks}}"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "three pendulums, one pen",
