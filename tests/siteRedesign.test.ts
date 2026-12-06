@@ -28,7 +28,7 @@ import {
   type PaletteEntry,
   type PaletteGroup,
 } from "@/lib/siteDesign";
-import { MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, labGameNames, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
+import { LAB_GAME_NAMES_EN, MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, labGameNames, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
 import { RECENT_MODES_KEY, RECENT_MODES_MAX, parseRecentModes, readRecentModes, rememberRecentMode, withRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
 import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- mode-search --- (round three S2.3) Mode Lab's games
 import changelog from "@/content/changelog.json";
@@ -422,6 +422,34 @@ describe("mode search", () => {
     const same: [keyof typeof CATALOGS, string][] = [["en", "fight"], ["en", "merge"], ["en", "loop"], ["en", "music"], ["en", "countdown"], ["en", "duel"], ["en", "dvd"], ["en", "ctf"], ["en", "rhythm"], ["en", "smash"], ["en", "pendulum"], ["en", "battle"], ["en", "who wins"], ["en", "asmr"], ["pl", "walka"], ["pl", "petla"], ["es", "pelea"], ["es", "musica"]];
     for (const [locale, q] of same) expect(findLab(locale, q), `${locale} ${q}`).toEqual(find(locale, q));
     expect(findLab("en", "glass").slice(0, 2)).toEqual(["glass", "spiralGlass"]);
+  });
+
+  // --- mode-search --- (round three, fix) a game's English name answers on the Polish and the Spanish page too, as every
+  // mode's English words do; the English names are a constant, pinned here to the English messages (a new game fails until
+  // its name is added). String Battle's presets are country battles, so "countries" finds it after Land Claim, the countries mode.
+  it("finds Mode Lab by a game's English name on every page, and String Battle by its countries", () => {
+    expect(LAB_GAME_NAMES_EN).toBe(labGameNames(en.Blueprints));
+    expect(labGameNames(en.Blueprints, "en")).toBe(labGameNames(en.Blueprints));
+    for (const locale of ["pl", "es"] as const) {
+      expect(labGameNames(CATALOGS[locale].Blueprints, locale), locale).toBe(`${labGameNames(CATALOGS[locale].Blueprints)} ${LAB_GAME_NAMES_EN}`);
+      const items = itemsOf(locale).map((item) => (item.id === "blueprint" ? { ...item, words: labGameNames(CATALOGS[locale].Blueprints, locale) } : item));
+      for (const q of ["thin ice", "last one in"]) expect(searchModes(items, q, locale)[0], `${locale} "${q}"`).toBe("blueprint");
+      for (const id of BLUEPRINT_CATALOG_IDS) {
+        const name = (en.Blueprints as Record<string, { name: string }>)[id].name;
+        expect(searchModes(items, name, locale)[0], `${locale} "${name}"`).toBe("blueprint");
+      }
+      // (every mode's own name, in this language and in English, still comes first)
+      for (const item of items) expect(searchModes(items, item.name, locale)[0], `${locale} "${item.name}"`).toBe(item.id);
+      for (const item of itemsOf("en")) expect(searchModes(items, item.name, locale)[0], `${locale} "${item.name}"`).toBe(item.id);
+    }
+    for (const locale of SEARCH_LOCALES) expect(find(locale, "countries"), locale).toEqual(["landClaim", "stringBattle"]);
+    for (const locale of SEARCH_LOCALES) expect(find(locale, "nations"), locale).toEqual(["landClaim", "stringBattle"]);
+    expect(find("pl", "kraje")).toEqual(["landClaim", "stringBattle"]);
+    expect(find("pl", "państwa")).toEqual(["landClaim", "stringBattle"]);
+    expect(find("es", "países")).toEqual(["landClaim", "stringBattle"]);
+    expect(find("es", "naciones")).toEqual(["landClaim", "stringBattle"]);
+    // ("flags" stays Capture the Flag's)
+    expect(find("en", "flag")).toEqual(["ctf"]);
   });
 });
 

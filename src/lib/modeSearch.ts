@@ -17,7 +17,9 @@ import { fold, shelfOf, type ShelfId } from "@/lib/siteDesign";
  * --- mode-search --- (round three S2.3) A list also holds the game or the genre a visitor names when they look for what
  * the mode shows ("plinko", "tetris", "pong", "2048", "who wins", "asmr"). A card's `words` add what a list cannot hold:
  * Mode Lab answers to the names of its games in the page's language, which the wall's caller reads with labGameNames from
- * the page's Blueprints messages, so a new game of the catalog is found with no edit here.
+ * the page's Blueprints messages, and to their English names on every page (LAB_GAME_NAMES_EN). A new game of the catalog
+ * is found by its name in the page's language with no edit here; its English name needs one line in LAB_GAME_NAMES_EN,
+ * and tests/siteRedesign.test.ts fails until it is there.
  */
 
 /**
@@ -25,14 +27,24 @@ import { fold, shelfOf, type ShelfId } from "@/lib/siteDesign";
  * messages, which hold one entry per game of the catalog, keyed by its id (tests/siteRedesign.test.ts pins the two lists
  * together). The wall and the picker read the messages, not the catalog, so the Blueprint language stays imported by Mode
  * Lab's own files alone (tests/blueprintSchema.test.ts).
+ * --- mode-search --- (round three, fix) Given the page's `locale`, a page in another language than English adds the games'
+ * English names, as every mode's English words answer there: "thin ice" finds Mode Lab on a Polish page too.
  */
-export function labGameNames(blueprints: unknown): string {
+export function labGameNames(blueprints: unknown, locale = "en"): string {
   if (!blueprints || typeof blueprints !== "object") return "";
-  return Object.values(blueprints as Record<string, unknown>)
+  const own = Object.values(blueprints as Record<string, unknown>)
     .map((game) => (game && typeof game === "object" ? (game as { name?: unknown }).name : undefined))
     .filter((name): name is string => typeof name === "string" && name.length > 0)
     .join(" ");
+  return localeOf(locale) === "en" ? own : [own, LAB_GAME_NAMES_EN].filter(Boolean).join(" ");
 }
+
+/**
+ * --- mode-search --- (round three, fix) The English names of Mode Lab's games, in the catalog's order: a constant, as the
+ * catalog stays out of Mode Lab's importers and a Polish or Spanish page holds its own language's Blueprints messages
+ * alone. tests/siteRedesign.test.ts pins it to labGameNames(en.Blueprints), so a new game fails that test until it is here.
+ */
+export const LAB_GAME_NAMES_EN = "Glass Hatchery Ring Breaker Colour Conquest Tier Climb Peg Race Grow or Go Thin Ice Hot Potato Last One In";
 
 export const SEARCH_LOCALES = ["en", "pl", "es"] as const;
 export type SearchLocale = (typeof SEARCH_LOCALES)[number];
@@ -70,7 +82,7 @@ export const MODE_SEARCH_WORDS: Record<ModeId, Words> = {
   multipliers: { en: "gates clone hundreds counter", pl: "bramki klony setki licznik", es: "puertas clones cientos contador" },
   doublePendulum: { en: "harp strings chaos", pl: "harfa struny chaos", es: "arpa cuerdas caos" },
   illusion: { en: "circle optical trick", pl: "złudzenie optyczne trik", es: "óptica truco" },
-  stringBattle: { en: "threads web lives duel", pl: "nici sieć życia pojedynek", es: "hilos red vidas duelo" },
+  stringBattle: { en: "threads web lives duel country nation", pl: "nici sieć życia pojedynek kraj państwo", es: "hilos red vidas duelo país nación" }, // --- mode-search --- (round three, fix) its presets are country battles: the singular, so "countries" lists Land Claim, the countries mode, first
   powerLayers: { en: "rainbow stack double fibonacci", pl: "tęcza stos podwajanie", es: "arcoíris pila doblar" },
   race: { en: "racing grand prix track podium squares marble", pl: "wyścigi tor podium kwadraty", es: "carreras pista podio cuadrados" },
   battle: { en: "royale squares health last standing", pl: "kwadraty życie ostatni", es: "cuadrados vida último" },

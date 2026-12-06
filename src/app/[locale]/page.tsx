@@ -27,8 +27,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const messages = await getMessages();
   const clientMessages = pickMessages(messages, pageClientNamespaces("")); // --- review fix (performance) --- (the hero, modes, FAQ, daily card)
   // --- mode-search --- (round three S2.3) the wall's search finds Mode Lab by its games' names in this language: read here, on
-  // the server, as the page's client messages do not hold the Blueprints namespace (a new game of the catalog comes along)
-  const labWords = labGameNames(messages.Blueprints);
+  // the server, as the page's client messages do not hold the Blueprints namespace (a new game of the catalog comes along);
+  // (round three, fix) and by their English names on a Polish or Spanish page
+  const labWords = labGameNames(messages.Blueprints, locale);
 
   const faqJsonLd = {
     "@context": "https://schema.org",
