@@ -371,15 +371,17 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Los objetivos numerados brillan en anillos color atardecer. La bola debe darles en orden y cada acierto rompe uno.",
     },
   },
-  // --- gallery-every-mode --- · --- gallery-in-clip --- (round two A6) the start look's run (--- portal-options --- five pairs of three
-  // jumps, the page's ball and wall, as the card since round two A5): 182 of 200 runs out by 27 s; seed 5 out at 16.9 s in both
-  // worlds, after 11 teleports (before: a ball of 11 and a wall of 5 with the old pairs, 4 of 12 seeds out by 27 s; seed 7 ended at
-  // 25.1 s of its 30 s clip in both worlds)
+  // --- gallery-every-mode --- · --- gallery-in-clip --- (round two A6) the start look's run (--- portal-options --- round three
+  // M3.1: five pairs of four jumps at ball speed 600, the page's ball and wall, as the card): 581 of 600 fresh seeds out by 27 s in
+  // both worlds; seed 8 out at 17.57 s in both, after 18 teleports, the 16th at 13.93 s the gold twins' fourth and last, which
+  // burns them out as the third pair of five. (Round two A6, five pairs of three at speed 400: 182 of 200 by 27 s, seed 5 out at
+  // 16.9 s – at speed 600 seed 5 is out at 13.15 s, before its picture's 14 s. Before that: a ball of 11 and a wall of 5 with the
+  // old pairs, 4 of 12 seeds out by 27 s; seed 7 ended at 25.1 s of its 30 s clip in both worlds)
   {
     id: "aurora-portals",
     mode: "portal",
-    query: "mode=portal&tt=1.6&glow=1&wglow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&ptc=5&ptu=3&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&seed=5",
-    previewAt: 14,
+    query: "mode=portal&s=600&tt=1.6&glow=1&wglow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&ptc=5&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&seed=8",
+    previewAt: 14.1,
     name: { en: "Aurora Portals", pl: "Portale zorzy", es: "Portales de aurora" },
     description: {
       en: "The ball jumps from portal to twin portal under northern lights. After a few trips each pair burns out and the way opens.",

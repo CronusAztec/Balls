@@ -469,7 +469,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "paddle/sunset-keep-up": 21.5, // --- looks-in-clip --- (round three M1.1: a goal of 15 catches; 108 of 400, seeds 1–200; 30 s: 0 – before, no goal: 19.5, 18 of 400)
     "paddle/daily": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run until round three M1.1
     "paint/rainbow-paint": 16, // --- gallery-in-clip --- (round two A6, A-g5 review) Guide to the Gaps at speed 600 (0; 44) (at speed 400: 24; its 1.17.0 run: 67.5)
-    "portal/aurora-portals": 16.5, // --- gallery-in-clip --- (round two A6) the start look's run and target (its 1.17.0 run: 30)
+    "portal/aurora-portals": 16, // --- gallery-in-clip --- (round two A6) the start look's run and target (its 1.17.0 run: 30) --- portal-options --- (round three M3.1: five pairs of four jumps at ball speed 600, 120 of 1,200 within ± 0.5 s on seeds 1–600 in both worlds; 30 s: 4 – before, five pairs of three at 400: 16.5)
     "portal/daily": 30, // (6; 4: Portal's link base, which keeps the page's 30)
     "lines/string-art": 21, // --- gallery-in-clip --- (round two A6) 64 strings (0; 112) (its 1.17.0 run, endless: 30)
     "grow/matrix-grow": 14, // --- gallery-in-clip --- (round two A6) the multiply law to the fill (0; 92)

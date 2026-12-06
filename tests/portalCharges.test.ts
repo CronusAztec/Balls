@@ -139,8 +139,10 @@ describe("Portal: Portals and Jumps per Portal, its start look and the filled ar
     expect(2 * many[0].halfWidth).toBeLessThan((2 * Math.PI) / (2 * PORTAL_MAX_PAIRS));
   });
 
-  it("starts the page on five pairs of three jumps: out inside the clip on more seeds than the link base", { timeout: 120_000 }, () => {
-    expect(clipStartSettings("portal")).toEqual({ ptCount: 5, ptUses: 3 });
+  // --- portal-options --- (round three M3.1) the start look re-paced: five pairs of the link base's four jumps at ball speed 600
+  // (before, five pairs of three at the page's 400)
+  it("starts the page on five pairs of four jumps at ball speed 600: out inside the clip on more seeds than the link base", { timeout: 120_000 }, () => {
+    expect(clipStartSettings("portal")).toEqual({ ptCount: 5, ballSpeed: 600 });
     const outBy27 = (patch: Partial<SimulatorSettings>) => {
       let n = 0;
       for (let seed = 1; seed <= 12; seed++) {
@@ -153,7 +155,8 @@ describe("Portal: Portals and Jumps per Portal, its start look and the filled ar
       }
       return n;
     };
-    // measured when this was written: 10 of 12 (median 16.9 s), the link base 7 of 12 (median 26.3 s)
+    // measured when this was written: 10 of 12 (median 16.9 s), the link base 7 of 12 (median 26.3 s); (round three M3.1) the start
+    // look at speed 600 with four jumps a pair: 12 of 12 (median 17.6 s, 12.6–21.6 s)
     const start = outBy27(clipStartSettings("portal"));
     expect(start).toBeGreaterThanOrEqual(9);
     expect(start).toBeGreaterThan(outBy27({}));

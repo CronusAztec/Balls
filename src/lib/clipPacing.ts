@@ -204,8 +204,11 @@ export function isLookOnlyField(key: string): boolean {
  * and Paint's only one at 29.5 s, its FULL CANVAS! in the clip's last half-second. Seeds 1–200 in the page's worlds (800 × 450
  * and 450 × 450 agree: the ring follows the shorter side), as the target with the most runs within its ± 0.5 s: Lines 23.5 (100
  * of 200; median 23.6 s, 21.6–25.6 s), Paint 21 (35 of 200; median 21.3 s, 15.4–29.5 s). Paint's link base (full in 73–118 s)
- * and Lines' (endless) keep the page's 30. --- portal-options --- Portal's five pairs of three jumps (ptc, ptu): 16.5 (17 of 200;
- * median 18.2 s, 4.0–39.8 s; 30 s: 5); its link base keeps the page's 30.
+ * and Lines' (endless) keep the page's 30. --- portal-options --- (round three M3.1) Portal's five pairs of the link base's four
+ * jumps at ball speed 600 (ptc, s): 16, the target with the most runs on seeds 1–600 in both worlds, which play it the same, in Node
+ * and in Chromium (120 of 1,200; median 15.95 s, 4.7–34.4 s; 30 s: 4). Seeds 1–200 alone put 12.5 first (48 of 400, 16 s: 34), a
+ * peak that 600 seeds do not keep (92 of 1,200). Its five pairs of three jumps before: 16.5 (17 of 200; median 18.2 s, 4.0–39.8 s;
+ * 30 s: 5). Its link base keeps the page's 30.
  *
  * --- find-target-follows --- (round two A2b) The other start looks that end a run, measured the same way (seeds 1–100 in both
  * worlds, through the page's own request, lib/simulation/pageFinderRequest.ts; A-g1 review: the target at or above the Find
@@ -246,7 +249,7 @@ export function isLookOnlyField(key: string): boolean {
 const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze({
   lines: 23.5,
   paint: 21,
-  portal: 16.5,
+  portal: 16, // --- portal-options --- (round three M3.1: 16.5 on five pairs of three jumps)
   // --- find-target-follows --- (round two A2b)
   classic: 18,
   accumulation: 15.5, // (--- aimed-launch --- round two A10a: 14.5 before, at speed 450 without the aimed launch)
@@ -293,7 +296,8 @@ interface LookFindTarget {
  * review: below it, the Bullseye card's 9.5 s, its run before round two A5, holds 112 runs of 200 and the Maze card's 7 s 24);
  * in brackets the runs within ± 0.5 s of 200, then those of the target the look would get without its entry. A fixed-length run
  * (Pendulum Wave's 60 s, the Polyrhythm's 12 s) gets its own length. (Not here: looks the page's 30 already finds – Vortex's
- * Challenge look 82 –, Portal's Challenge look, which is its link base (16.5 s: 6, 30 s: 4; the link base keeps the page's 30),
+ * Challenge look 82 –, Portal's Challenge look, which is its link base (16 s: 2, 30 s: 4 – round three M3.1; 16.5 s: 6 before –;
+ * the link base keeps the page's 30),
  * and the endless looks.)
  * --- gallery-in-clip --- (round two A6) The gallery's looks that end in their clip now, measured the same way: Neon Escape, Rainbow
  * String Art, Paint the Circle, Matrix Growth, Squishy Pastel Orbs, Retro Countdown Squares and the Ten-Racer Grand Prix (A
@@ -570,10 +574,17 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    turned up to 30° toward the biggest patch under 97 % painted, a brush 1.3 × the ball): full at 16.9–25.0 s on 24 of 24, median
  *    19.7 s, with a chime at each quarter and the chord at the full canvas (the link base: 80 % at 30 s, full in 73–118 s; ball 12
  *    and speed 600 alone: 93 % at 30 s, full on none by 27 s).
- *  - portal (--- portal-options --- D3 review): five pairs of portals that hold three jumps each – seeds 1–60, both worlds (the ring
- *    follows the shorter side): out by 27 s on 110 of 120, median 17.5 s, 98 of them between 12 and 27 s, 4 under 8 s, the first
- *    jump at a median 0.8 s (the link base, three pairs of four: 54 of 120, median 28.1 s, 2 still in at 60 s; five pairs of four,
- *    the audit's: 80 of 120, median 23.4 s).
+ *  - portal (--- portal-options --- D3 review; round three M3.1): five pairs of portals that hold the link base's four jumps each,
+ *    the ball at speed 600 – seeds 1–600 in the phone's world (the laptop's plays every seed the same: the ring follows the shorter
+ *    side; Chromium plays every one of them as Node does): out by 27 s on 581 of 600 and by 30 s on 593, median 15.95 s, 449 of
+ *    them between 12 and 27 s, 21 under 8 s, the first jump at a median 0.72 s, 13 jumps a run, 3.4 sounds a second and never
+ *    more than 0.83 s without one. (Before, five pairs of three jumps at the page's speed 400: 527 of 600 by 27 s and 551 by 30 s,
+ *    median 18.6 s, the longest run 44.9 s, 2.2 sounds a second, up to 2.5 s without one. The link base, three pairs of four at
+ *    speed 400: 213 of 600 by 27 s, median 31.5 s, 14 still in at 60 s. D3 review, seeds 1–60: five pairs of four at speed 400,
+ *    the audit's, 80 of 120 by 27 s. Not taken: eight pairs of four at speed 600, 199 of 200 by 27 s, put sixteen mouths on five
+ *    colours, so twins could no longer be told apart by colour.) A start look, a card and a gallery look only: the link base and
+ *    the fingerprint keep three pairs of four at speed 400, and Jumps per Portal stays at the link base's four, so the start look's
+ *    link writes no `ptu`.
  *  - conveyor (--- conveyor-count --- Lane E, E6): a ball every 2 s instead of 3, so ALL OUT! lands inside the clip – seeds 1–24
  *    in the laptop world: the run over at 20.5–28.0 s, median 23.9 s, on all 24 (the link base: 28.1–35.0 s, median 31.6 s, 16 of
  *    24 past 29.5 s, where the clip cut the banner). The link base, its links, the bot's plans and the fingerprint keep the 3 s.
@@ -780,8 +791,12 @@ const COLLIDE_START: Partial<SimulatorSettings> = Object.freeze({ cpSyncStart: t
 const LINES_START: Partial<SimulatorSettings> = Object.freeze({ rainbowLines: true, ballSpeed: 700, lnStrings: 64 } as const);
 /** --- paint-full --- Paint's start look: a ball of 12 at speed 600 with Guide to the Gaps (the full canvas in about 24 s). */
 const PAINT_START: Partial<SimulatorSettings> = Object.freeze({ ballRadius: 12, ballSpeed: 600, paintGuide: true } as const);
-/** --- portal-options --- (D3 review) Portal's start look: five pairs of portals that hold three jumps each (out in about 18 s). */
-const PORTAL_START: Partial<SimulatorSettings> = Object.freeze({ ptCount: 5, ptUses: 3 } as const);
+/**
+ * --- portal-options --- (D3 review) Portal's start look: five pairs of portals (round three M3.1: that hold the link base's four
+ * jumps each, the ball at speed 600 – out by 27 s on 581 of 600 seeds, median 16.0 s; five pairs of three at speed 400: 527 of 600,
+ * median 18.6 s, the longest 44.9 s).
+ */
+const PORTAL_START: Partial<SimulatorSettings> = Object.freeze({ ptCount: 5, ballSpeed: 600 } as const);
 // --- paced-start-looks --- (round two A9) each the mode's pace (`clipPacingDefaults()`, never changed here) with fields on top
 /** Metronomes & Polyrhythms' start look: the pace's 24 s cycle on the arcs, the voices fanned along their chords (the card's look). */
 const POLYRHYTHM_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacingDefaults("polyrhythm"), prLayout: "arcs" } as const);
