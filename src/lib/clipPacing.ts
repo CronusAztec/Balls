@@ -804,8 +804,9 @@ const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDurati
  */
 const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ballSpeed: 700 } as const);
 /**
- * --- colour-sort-payoff --- (round three M2.2) Colour Sort's start look: 50 balls a colour (200), twice as wide, at ball speed 340
- * through gates of 55°, so the bullseye sorts and mixes again two to four times a clip instead of once at about 15.6 s.
+ * --- colour-sort-payoff --- (round three M2.2) Colour Sort's start look: 50 balls a colour (200), nearly twice as wide (size 8
+ * against 4.5), at ball speed 340 through gates of 55°, so the bullseye sorts and mixes again two to four times a clip instead
+ * of once at about 15.6 s.
  */
 const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 } as const);
 /**

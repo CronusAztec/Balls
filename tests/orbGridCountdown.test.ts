@@ -8,14 +8,17 @@ import {
   COUNTDOWN_BAR_HEIGHT,
   COUNTDOWN_BAR_MIN_PX,
   COUNTDOWN_BAR_WIDTH,
+  COUNTDOWN_END_SLACK_MS,
   COUNTDOWN_LIME_MS,
   DEFAULT_ORB_GRID_LABELS,
   ORB_BANNER_TITLE,
   OrbGridLayer,
+  orbCountdownBottom,
   orbCountdownMs,
+  orbCountdownPlanned,
   orbCountdownText,
 } from "@/components/simulator/orbGridRenderer";
-import { DEFAULT_ORB_GRID_SETTINGS, type OrbGridSettings, type OrbGridView } from "@/lib/physics/modes/orbGrid";
+import { DEFAULT_ORB_GRID_SETTINGS, ORB_GRID_PRESETS, orbGridPresetFields, orbGridSettingsOf, type OrbGridSettings, type OrbGridView } from "@/lib/physics/modes/orbGrid";
 import { createEngineForSettings, type ModeSettings } from "@/lib/simulation/finder";
 import type { PhysicsConfig } from "@/lib/physics/types";
 
@@ -82,6 +85,8 @@ const left = 175;
 const fs = Math.max(11, 0.034 * side);
 const countBaseline = 0.03 * side + fs;
 const countBottom = countBaseline + 0.35 * fs;
+// (review) the countdown row's bottom: the digits' line (0.9 of the count's font) from 0.45 of it under the baseline, and a gap
+const rowBottom = countBaseline + 0.45 * fs + 0.9 * fs + 0.2 * fs;
 
 describe("Bouncing Orbs: the countdown to the first IN PHASE (round three)", () => {
   it("draws a bar 0.3 of the square wide under the count line, filled by the share of the cycle gone, and the seconds left beside it", () => {
@@ -181,12 +186,57 @@ describe("Bouncing Orbs: the countdown to the first IN PHASE (round three)", () 
       const { bottom, calls } = overlay(after, t);
       expect(calls.filter((c) => c.op === "fillRect")).toEqual([]);
       expect(calls.some((c) => c.op === "fillText" && /^\d+s$/.test(c.text ?? ""))).toBe(false);
-      expect(bottom).toBeCloseTo(countBottom, 9);
+      // (review) the row's bottom stays where it was: the top captions do not jump up at the IN PHASE moment
+      expect(bottom).toBeCloseTo(rowBottom, 9);
     }
     // a clip shorter than the cycle: TIME! in the middle, no countdown under the count
     const ended = viewAt({ cycle: 26, maxSec: 10 }, 12);
     expect(ended.finished).toBe(true);
     expect(orbCountdownMs(ended, ended.timeMs)).toBe(-1);
     expect(overlay(ended, ended.timeMs).calls.filter((c) => c.op === "fillRect")).toEqual([]);
+  });
+
+  // --- orb-countdown --- (round three M2.3 review) the countdown's two promises: an IN PHASE the clip shows, and captions that stay put
+  it("keeps the top captions where they are across the IN PHASE moment and to the end of the run", () => {
+    const before = overlay(viewAt({ cycle: 26 }, 25.9), 25900);
+    const after = overlay(viewAt({ cycle: 26 }, 26.1), 26100);
+    expect(before.calls.some((c) => c.op === "fillText" && c.text === "1s")).toBe(true);
+    expect(after.calls.some((c) => c.op === "fillText" && /^\d+s$/.test(c.text ?? ""))).toBe(false);
+    expect(orbCountdownBottom(countBaseline, fs)).toBeCloseTo(rowBottom, 9);
+    expect(before.bottom).toBeCloseTo(rowBottom, 9);
+    expect(after.bottom).toBeCloseTo(before.bottom, 9);
+    expect(overlay(viewAt({ cycle: 26 }, 3), 3000).bottom).toBeCloseTo(rowBottom, 9);
+    // a 30 s clip ending on its IN PHASE: the countdown runs to it, and the bottom holds once the run is over
+    const end = viewAt({ cycle: 26, maxSec: 30 }, 31);
+    expect([end.finished, end.resolves]).toEqual([true, 1]);
+    expect(overlay(end, end.timeMs).bottom).toBeCloseTo(rowBottom, 9);
+  });
+
+  it("counts down only to an IN PHASE inside the clip: none for a cycle longer than it", () => {
+    // the built-in Sleep preset (a 60 s cycle) and the metronome preset (3 against 2 on 24 × 24: a 32 s cycle) in a 30 s clip
+    // end on TIME! before their first IN PHASE: no bar, no seconds, the plain bottom
+    for (const id of ["sleep", "metronome"]) {
+      const preset = ORB_GRID_PRESETS.find((p) => p.id === id)!;
+      const settings = orbGridSettingsOf({ ...orbGridPresetFields(preset), recordingDuration: 30 });
+      const view = viewAt(settings, 2);
+      expect([id, view.model, view.resolvePlanMs > 30000, view.cycleMs > 30000 + COUNTDOWN_END_SLACK_MS, view.settings.maxSec]).toEqual([id, "rhythm", true, true, 30]);
+      expect(orbCountdownPlanned(view)).toBe(false);
+      for (const t of [2000, 15000, 27500, 29900]) {
+        expect([id, t, orbCountdownMs(view, t)]).toEqual([id, t, -1]);
+        const { bottom, calls, layer } = overlay(view, t);
+        expect(calls.some((c) => c.op === "fillText" && /^\d+s$/.test(c.text ?? ""))).toBe(false);
+        expect(calls.filter((c) => c.op === "fillRect" && c.args[2] === COUNTDOWN_BAR_WIDTH * side)).toEqual([]);
+        expect(bottom).toBeCloseTo(Math.max(countBottom, layer.metroBox.w > 0 ? layer.metroBox.y + layer.metroBox.h : 0), 9);
+      }
+    }
+    // the same cycles with no clip end, or a clip long enough, count down as before
+    expect(orbCountdownPlanned({ ...viewAt({ cycle: 32 }, 1), settings: { ...DEFAULT_ORB_GRID_SETTINGS, maxSec: 0 } })).toBe(true);
+    expect(orbCountdownPlanned({ ...viewAt({ cycle: 32, maxSec: 40 }, 1) })).toBe(true);
+    expect(orbCountdownPlanned({ ...viewAt({ cycle: 32, maxSec: 30 }, 1) })).toBe(false);
+    // a cycle as long as the clip ends the run on its IN PHASE: that one is counted down to
+    const whole = viewAt({ cycle: 30, maxSec: 30 }, 1);
+    expect([whole.cycleMs, orbCountdownPlanned(whole), orbCountdownMs(whole, 1000)]).toEqual([30000, true, 29000]);
+    const last = viewAt({ cycle: 30, maxSec: 30 }, 31);
+    expect([last.finished, last.finishReason, last.resolveAtMs]).toEqual([true, "phase", 30000]);
   });
 });

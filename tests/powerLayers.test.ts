@@ -864,6 +864,24 @@ describe("the count, the hits and the flash", () => {
     }
   });
 
+  // --- pl-count --- (round three M2.1 review) the FREEDOM banner stands alone: no −N under its edge
+  it("draws no −N once the ball is free, the freeing hit's included", () => {
+    const engine = engineFor({ layers: 400 });
+    const layer = new PowerLayersLayer();
+    const view = engine.getPowerLayersView();
+    let shown = 0;
+    while (!view.freed && !engine.isSimulationFinished()) {
+      engine.update(STEP, 0);
+      if (!view.freed && popOf(frame(layer, engine).texts).length === 1) shown++;
+    }
+    expect(view.freed).toBe(true);
+    expect(shown).toBeGreaterThan(30);
+    // freedom comes inside the last hit's PL_POP_SEC: its −N would still be up there
+    expect(view.timeSec - view.lastHitSec).toBeLessThan(PL_POP_SEC);
+    expect(popOf(frame(layer, engine).texts)).toEqual([]);
+    for (const age of [0, 0.3 * PL_POP_SEC, PL_POP_SEC - 0.01]) expect(popOf(frame(layer, engine, { ...view, timeSec: view.lastHitSec + age }).texts)).toEqual([]);
+  });
+
   it("flashes a band a phone can see for a 1-layer hit, and the cracked band itself for a big one", () => {
     const engine = engineFor({ layers: 400 });
     const layer = new PowerLayersLayer();

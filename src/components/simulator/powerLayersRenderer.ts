@@ -612,8 +612,7 @@ export class PowerLayersLayer {
       topBottom = Math.max(topBottom, this.pill(ctx, view, `${labels.level(view.level)} · ${labels.newSound}`, f.top + 0.195 * f.height, 1));
     }
     // --- pl-count --- the layers left: the translated line under the stack (shrunk to fit the field), the big digits
-    // over it, and the last hit's −N (it outlives the stack: the last hit's shows on into the freedom)
-    let countTop = Infinity;
+    // over it, and the last hit's −N – (review) all three gone once the ball is free, so no −N shows under the FREEDOM banner
     if (!view.freed) {
       let fs = Math.max(8, PL_CAPTION_SIZE * f.height);
       ctx.font = `600 ${fs}px sans-serif`;
@@ -630,9 +629,8 @@ export class PowerLayersLayer {
       ctx.strokeText(text, f.cx, y);
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.fillText(text, f.cx, y);
-      countTop = this.count(ctx, view);
+      this.pop(ctx, view, this.count(ctx, view));
     }
-    this.pop(ctx, view, countTop);
     ctx.restore();
     return topBottom;
   }

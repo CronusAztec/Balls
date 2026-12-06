@@ -4,6 +4,7 @@ import path from "path";
 import { LOOP_CAPTION_BASE_TAGS, clipLoopCaptionContext, hasMentionOrCta, loopCaption, loopCaptionContext, loopHashtags, loopHook, stripCallsToAction, stripMentions } from "@/lib/publish/loopCaption";
 import { offerPublishClip } from "@/lib/publish/clips"; // --- low-findings ---
 import { defaultSettings } from "@/lib/settings";
+import { clipStartSettings } from "@/lib/clipPacing"; // --- brick-smash-start-look ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -123,5 +124,29 @@ describe("--- low-findings --- a clip's loop-style words", () => {
     const cut = offerPublishClip({ blob: new Blob(["y"], { type: "video/mp4" }), name: "bot-tiktok.mp4", source: "edit", durationSec: 14.2, mode: source.mode, seed: source.seed, botClipId: source.botClipId, loopCaption: source.loopCaption });
     expect(cut).toMatchObject({ botClipId: "ep023-2-escape", loopCaption: loopCaptionContext(classic) });
     expect(clipLoopCaptionContext(cut, loopCaptionContext(growMultiply))).toEqual({ mode: "classic", hookKey: "seconds", factKey: "", count: 14 });
+  });
+});
+
+// --- brick-smash-start-look --- (round three M2.2 review) Brick Smash's fact names its rule – "every fourth brick that breaks adds
+// another ball" – so only a run of that rule posts it: the start look adds a ball every 3rd break and posts the hook alone
+describe("--- brick-smash-start-look --- the Brick Smash fact follows its rule", () => {
+  it("is given to a ball every fourth break (the link base) and to no other rule, the start look's included", () => {
+    const base = { ...defaultSettings("brickRebuild"), mode: "brickRebuild" as const };
+    expect(base.brEvery).toBe(4);
+    expect(loopCaptionContext(base)).toEqual({ mode: "brickRebuild", hookKey: "brickRebuild", factKey: "brickRebuildFact", count: 900 });
+    const start = { ...base, ...clipStartSettings("brickRebuild") };
+    expect([start.brEvery, start.brCapsules, start.brSymmetry]).toEqual([3, false, 1]);
+    expect(loopCaptionContext(start)).toEqual({ mode: "brickRebuild", hookKey: "brickRebuild", factKey: "", count: 900 });
+    for (const every of [0, 1, 2, 3, 5, 12]) {
+      const other = { ...base, brEvery: every };
+      expect(loopCaptionContext(other).factKey).toBe("");
+    }
+    // the words name the fourth brick in every language: they belong to that rule alone
+    expect(en.LoopCaption.brickRebuildFact).toMatch(/^Every fourth brick/);
+    expect(pl.LoopCaption.brickRebuildFact).toMatch(/^Co czwarta rozbita cegła/);
+    expect(es.LoopCaption.brickRebuildFact).toMatch(/^Uno de cada cuatro ladrillos/);
+    // without the fact the post is the hook alone
+    const post = loopCaption({ mode: "brickRebuild", hook: en.LoopCaption.brickRebuild, count: 900, fact: "" });
+    expect(post.caption).toBe("we smashed the logo: 900 bricks, then put every one back 🔊");
   });
 });

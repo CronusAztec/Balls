@@ -855,10 +855,11 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
 // calling onTaskUpdate"; the blocks of Colour Sort, Focus Shot and Brick Smash run for about 80 s together)
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-// --- colour-sort-payoff --- (round three M2.2) Colour Sort starts on 50 balls a colour, twice as wide (size 8), at ball speed 340
-// through gates of 55° (lib/clipPacing.ts): the bullseye sorts and mixes again two to four times a clip, where the link base – 90
-// balls a colour of size 4.5 at speed 300 through gates of 35° – sorts once, at about 15 s. The link base, its links, the card's
-// gallery chip (Colour Bullseye) and the bot's templates keep the mode's own values; a loop keeps the page's 30 for Find
+// --- colour-sort-payoff --- (round three M2.2) Colour Sort starts on 50 balls a colour, nearly twice as wide (size 8 against
+// 4.5), at ball speed 340 through gates of 55° (lib/clipPacing.ts): the bullseye sorts and mixes again two to four times a clip,
+// where the link base – 90 balls a colour of size 4.5 at speed 300 through gates of 35° – sorts once, at about 15 s. The link
+// base, its links, the card's gallery chip (Colour Bullseye) and the bot's templates keep the mode's own values; a loop keeps the
+// page's 30 for Find
 describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look", () => {
   /** A run of `settings` for `seed` in `world`, 30 s: when each sort completes (s) and the balls' radius (world px). */
   const sortsOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {

@@ -1,5 +1,5 @@
 import type { Ball } from "@/lib/physics/types";
-import { MZ_E, MZ_N, MZ_S, MZ_W, mazeWallH, mazeWallV } from "@/lib/physics/mazeGrid";
+import { MZ_DX, MZ_DY, MZ_E, MZ_N, MZ_S, MZ_W, mazeWallH, mazeWallV, type MazeField, type MazeGrid } from "@/lib/physics/mazeGrid";
 import { MZ_PALETTE, mazeBallName, mazeProgress, type MazeView } from "@/lib/physics/modes/maze";
 import type { TeamEntry } from "@/lib/teams";
 import { inCaptionColumn } from "@/lib/captions";
@@ -121,7 +121,9 @@ const ENTRANCE_RED = "#ff2b3a";
  * and the dark edge either side of the line (a ball is at most 0.27 of a cell: the inner edge shows between it and the
  * line). The whole mark is 0.88 of a cell across: inside a corridor (0.9 of a cell between its walls, 0.1 of a cell thick)
  * while the racer runs down its middle – where the walls' 1 px floor makes them thicker (past 30 columns in the 450 px
- * world), a quarter of a pixel past them at most. Draw-only.
+ * world), a quarter of a pixel past them at most. A racer bounces off the walls, off the middle: (review) the mark is
+ * clipped to the open floor round it (`mazeRingClip()`), so it never paints over a wall or into the corridor beyond one.
+ * Draw-only.
  */
 export const MAZE_RING_RADIUS = 0.355;
 export const MAZE_RING_LINE = 0.08;
@@ -142,6 +144,68 @@ export function mazeRingOf(r: number, cell: number, out: MazeRing = { radius: 0,
   out.radius = Math.max(MAZE_RING_RADIUS * cell, r + 0.5 * line + edge); // (never on the body, whatever the cell)
   out.outer = out.radius + 0.5 * line + edge;
   return out;
+}
+
+/** (Review) Whether side `d` of cell (col, row) is open floor, no wall drawn on it: row −1 is the chute, open onto the entrance only; a row under the maze is open all round. */
+function ringSideOpen(grid: MazeGrid, col: number, row: number, d: number): boolean {
+  if (row < 0) return d === MZ_S && col === grid.entranceCol;
+  if (row >= grid.rows) return true;
+  if (d === MZ_N) return !mazeWallH(grid, col, row);
+  if (d === MZ_S) return !mazeWallH(grid, col, row + 1);
+  if (d === MZ_W) return !mazeWallV(grid, col, row);
+  return !mazeWallV(grid, col + 1, row);
+}
+
+/** Writes rectangle `n` (x, y, w, h) into `out`; returns n + 1. */
+function ringRect(out: number[], n: number, x: number, y: number, w: number, h: number): number {
+  out[4 * n] = x;
+  out[4 * n + 1] = y;
+  out[4 * n + 2] = w;
+  out[4 * n + 3] = h;
+  return n + 1;
+}
+
+/** The floor from cell (col, row)'s inside, through its open side `d`, to the inside of the cell beyond (rectangle `n`). */
+function ringPassage(f: MazeField, col: number, row: number, d: number, out: number[], n: number): number {
+  const h = f.wall / 2;
+  const s = f.cell;
+  return ringRect(out, n, f.left + Math.min(col, col + MZ_DX[d]) * s + h, f.top + Math.min(row, row + MZ_DY[d]) * s + h, (MZ_DX[d] !== 0 ? 2 : 1) * s - 2 * h, (MZ_DY[d] !== 0 ? 2 : 1) * s - 2 * h);
+}
+
+/**
+ * (Review) The open floor round a racer centred at (`x`, `y`), as rectangles (x, y, w, h each) into `out`; returns how many
+ * (at most 14). Its cell inside the walls (the wall strips are `wall` thick on the lattice lines), each open side's passage
+ * on into the next cell, and from that cell its passages to either side – the corner a racer turns round. Nothing beyond a
+ * wall: a racer's ring clipped to these never lies on a wall nor shows in the corridor behind one, wherever it bounces in
+ * its cell. Above the maze it is the entrance chute; under it, the fall below the bottom wall and the exit cell's floor.
+ */
+export function mazeRingClip(grid: MazeGrid, f: MazeField, x: number, y: number, out: number[]): number {
+  const s = f.cell;
+  const h = f.wall / 2;
+  let col = Math.max(0, Math.min(grid.cols - 1, Math.floor((x - f.left) / s)));
+  let row = Math.floor((y - f.top) / s);
+  let n = 0;
+  if (row < 0) {
+    col = grid.entranceCol;
+    row = -1;
+  } else if (row >= grid.rows) {
+    const below = f.top + f.height + h;
+    n = ringRect(out, n, x - s, below, 2 * s, Math.max(0, y - below) + s);
+    col = grid.exitCol;
+    row = grid.rows - 1;
+  }
+  n = ringRect(out, n, f.left + col * s + h, f.top + row * s + h, s - 2 * h, s - 2 * h);
+  for (let d = 0; d < 4; d++) {
+    if (!ringSideOpen(grid, col, row, d)) continue;
+    n = ringPassage(f, col, row, d, out, n);
+    const c = col + MZ_DX[d];
+    const r = row + MZ_DY[d];
+    const left = (d + 3) % 4;
+    const right = (d + 1) % 4;
+    if (ringSideOpen(grid, c, r, left)) n = ringPassage(f, c, r, left, out, n);
+    if (ringSideOpen(grid, c, r, right)) n = ringPassage(f, c, r, right, out, n);
+  }
+  return n;
 }
 // --- end maze-racer-ring ---
 
@@ -217,6 +281,7 @@ export class MazeLayer {
   readonly bannerBox = { x: 0, y: 0, w: 0, h: 0 };
   private readonly endBanner = new EndBannerLayer();
   private readonly ring: MazeRing = { radius: 0, line: 0, outer: 0 }; // --- maze-racer-ring ---
+  private readonly ringClip: number[] = []; // --- maze-racer-ring --- (review) the floor a ring is clipped to, reused
   fogDrawn = false;
   /** Paint strokes stamped into the trail layer this run, and wall flares drawn this frame. */
   stamped = 0;
@@ -616,11 +681,18 @@ export class MazeLayer {
       const hs = b.radius * 6;
       ctx.drawImage(this.haloSprite(this.colorOf(k)), b.x - hs / 2, b.y - hs / 2, hs, hs);
     }
-    // --- maze-racer-ring --- a dark disc, then the ring in the racer's colour on it: dark on both sides of the line
+    // --- maze-racer-ring --- a dark disc, then the ring in the racer's colour on it: dark on both sides of the line; (review)
+    // both clipped to the open floor round the racer, so neither lies on a wall nor shows behind one
+    const clip = this.ringClip;
     for (let k = 0; k < view.count; k++) {
       const b = this.drawn[k];
       if (!b) continue;
       const ring = mazeRingOf(b.radius, view.field.cell, this.ring);
+      const n = mazeRingClip(view.grid, view.field, b.x, b.y, clip);
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) ctx.rect(clip[4 * i], clip[4 * i + 1], clip[4 * i + 2], clip[4 * i + 3]);
+      ctx.clip();
       ctx.fillStyle = MAZE_RING_DARK;
       ctx.beginPath();
       ctx.arc(b.x, b.y, ring.outer, 0, TWO_PI);
@@ -630,6 +702,7 @@ export class MazeLayer {
       ctx.beginPath();
       ctx.arc(b.x, b.y, ring.radius, 0, TWO_PI);
       ctx.stroke();
+      ctx.restore();
     }
     // --- end maze-racer-ring ---
     for (let k = 0; k < view.count; k++) {

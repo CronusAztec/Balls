@@ -2,6 +2,7 @@ import { normalizeHashtag, withoutPlatformTags } from "./caption";
 import type { ModeId } from "@/lib/physics/types";
 import { isModeId } from "@/lib/physics/types"; // --- low-findings ---
 import { colourSortTotal } from "@/lib/physics/colourSortSettings"; // --- colour-sort ---
+import { DEFAULT_BRICK_REBUILD_FIELDS } from "@/lib/physics/brickRebuildSettings"; // --- brick-smash-start-look ---
 
 /*
  * --- loop-foundation --- The "Loop style" caption preset (the Publish caption editor's button): the words of the loop clips'
@@ -156,13 +157,16 @@ export function loopCaptionContext(s: { mode: ModeId; growLaw?: string; growStep
   // capsules by the start balls ("{count} balls, and every gold capsule triples them"), the kaleidoscope by its real balls ("only
   // {count} of these balls are real"), each with the fact of its rule
   if (s.mode === "brickRebuild") {
-    const br = s as { brCols?: number; brRows?: number; brBalls?: number; brCapsules?: boolean; brSymmetry?: number };
+    const br = s as { brCols?: number; brRows?: number; brBalls?: number; brEvery?: number; brCapsules?: boolean; brSymmetry?: number };
     const whole = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : null);
     if ((whole(br.brSymmetry) ?? 1) > 1) return { mode: s.mode, hookKey: "brickRebuildKaleidoscope", factKey: "brickRebuildKaleidoscopeFact", count: whole(br.brBalls) };
     if (br.brCapsules) return { mode: s.mode, hookKey: "brickRebuildCapsules", factKey: "brickRebuildCapsulesFact", count: whole(br.brBalls) };
     const cols = whole(br.brCols);
     const rows = whole(br.brRows);
-    return { mode: s.mode, hookKey: "brickRebuild", factKey: "brickRebuildFact", count: cols !== null && rows !== null ? cols * rows : null };
+    // --- brick-smash-start-look --- (round three M2.2 review) the fact says "every fourth brick that breaks adds another ball":
+    // only a run of that rule gets it (the start look's ball every 3rd break posts the hook alone, never a false rule)
+    const fourth = Math.round(whole(br.brEvery) ?? DEFAULT_BRICK_REBUILD_FIELDS.brEvery) === DEFAULT_BRICK_REBUILD_FIELDS.brEvery;
+    return { mode: s.mode, hookKey: "brickRebuild", factKey: fourth ? "brickRebuildFact" : "", count: cols !== null && rows !== null ? cols * rows : null };
   }
   // --- drawing-machine --- the harmonograph by its swinging pendulums ("{count} pendulums, one pen") and the friction-and-detune
   // fact; the orbits by their years – Earth and Venus with their own words ("earth and venus draw this every {count} years") and
