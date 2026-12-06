@@ -2465,6 +2465,102 @@ check("video recorded and downloaded", size > 10000, `(${download.suggestedFilen
   const hasVp9 = bytes.includes(Buffer.from("vp09"));
   check("Record Video: an .mp4 holds H.264, anything else is a .webm", isMp4 ? hasAvc && !hasVp9 : bytes.readUInt32BE(0) === 0x1a45dfa3, `(${download.suggestedFilename()}: avc ${hasAvc}, vp09 ${hasVp9})`);
 }
+// --- record-tap --- (round three S3.3) Record Video cannot save an empty or a broken clip. A double tap (two clicks 250 ms
+// apart) stopped the clip it had just started and downloaded 0 bytes: now the second tap is ignored, the recording goes on and
+// Stop gives one clip with bytes. A mode change, a picker card or Reset All during a recording filmed the still start screen to
+// the clip's end: now the clip ends at the tap (one download with bytes within 3 s, no Stop button), the picked mode plays and a
+// card's look stays on the page. While Record Video runs a reload asks first (a cancelable beforeunload is prevented), and not
+// once the clip is out.
+{
+  const got = [];
+  const onRecordDownload = (d) => got.push({ at: Date.now(), bytes: d.path().then((f) => (f ? fs.statSync(f).size : -1)).catch(() => -1) });
+  const downloadsIn = async (ms) => {
+    const until = Date.now() + ms;
+    while (got.length === 0 && Date.now() < until) await page.waitForTimeout(100);
+  };
+  const stopButton = () => page.getByRole("button", { name: /Stop & Export/ });
+  const stopShown = () => stopButton().isVisible().catch(() => false);
+  const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  const stageClock = () => page.evaluate(() => {
+    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+    return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
+  });
+  const openClassic = async () => {
+    got.length = 0;
+    await page.goto(`${BASE}/en/simulator/?mode=classic&dur=10&res=500x500`, { waitUntil: "networkidle" });
+  };
+  page.on("download", onRecordDownload);
+  try {
+    // 1. a double tap
+    await openClassic();
+    const record = page.getByRole("button", { name: /Record Video/ });
+    await record.scrollIntoViewIfNeeded();
+    const box = await record.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(250);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    const twice = { downloads: got.length, recording: await stopShown(), asked: await leaveAsked() };
+    await stopButton().click({ timeout: 5000 }).catch(() => {});
+    await downloadsIn(10000);
+    await page.waitForTimeout(500);
+    twice.bytes = await Promise.all(got.map((d) => d.bytes));
+    twice.askedAfter = await leaveAsked();
+    check(
+      "Record Video tapped twice 250 ms apart: the second tap is ignored (no download, the recording goes on) and Stop gives one clip with bytes",
+      twice.downloads === 0 && twice.recording && twice.bytes.length === 1 && twice.bytes[0] > 10000,
+      `(${JSON.stringify(twice)})`,
+    );
+    check("while Record Video runs a reload asks first (a cancelable beforeunload is prevented), and not once the clip is out", twice.asked && !twice.askedAfter, `(${JSON.stringify(twice)})`);
+    // 2. the stage strip's next-mode arrow
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2500);
+    const nextAt = Date.now();
+    await page.getByTestId("stage-mode-next").click();
+    await downloadsIn(3000);
+    const next = { firstMs: got.length ? got[0].at - nextAt : null };
+    await page.waitForTimeout(600);
+    next.clock0 = await stageClock();
+    await page.waitForTimeout(800);
+    Object.assign(next, { clock1: await stageClock(), mode: new URL(page.url()).searchParams.get("mode"), stop: await stopShown(), pause: await page.getByRole("button", { name: "Pause", exact: true }).first().isVisible().catch(() => false) });
+    await page.waitForTimeout(Math.max(0, nextAt + 8500 - Date.now())); // (past the clip's own end: no second file)
+    next.bytes = await Promise.all(got.map((d) => d.bytes));
+    check(
+      "Record Video, then the stage strip's next-mode arrow: the clip ends at the tap (one download with bytes within 3 s, none at the clip's end), the Stop button is gone and the next mode plays",
+      next.firstMs !== null && next.firstMs <= 3000 && next.bytes.length === 1 && next.bytes[0] > 10000 && !next.stop && !!next.mode && next.mode !== "classic" && next.pause && next.clock1 > next.clock0,
+      `(${JSON.stringify(next)})`,
+    );
+    // 3. a picker card with a look (the mode changes and the card's look goes on top at once: changeMode stays synchronous)
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2000);
+    await page.getByTestId("stage-strip").getByRole("button").first().click();
+    await page.locator('dialog [data-mode-card="target"]').click();
+    const seeded = await page.waitForFunction(() => document.querySelector("main canvas")?.getAttribute("data-seed") === "6", null, { timeout: 15000 }).then(() => true).catch(() => false);
+    await downloadsIn(3000);
+    await page.waitForTimeout(600);
+    const picked = new URL(page.url()).searchParams;
+    const card = { mode: picked.get("mode"), tt: picked.get("tt"), r: picked.get("r"), tc: picked.get("tc"), seed: picked.get("seed"), seeded, stop: await stopShown(), bytes: await Promise.all(got.map((d) => d.bytes)) };
+    check(
+      "Record Video, then a picker card with a look: the clip ends at the pick (one download with bytes, no Stop button) and the card's look and seed are on the page",
+      card.mode === "target" && card.tt === "1.6" && card.r === "11" && card.tc === "7" && card.seed === "6" && card.seeded && !card.stop && card.bytes.length === 1 && card.bytes[0] > 10000,
+      `(${JSON.stringify(card)})`,
+    );
+    // 4. Reset All
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2000);
+    await page.getByTestId("studio-reset-all").click();
+    await downloadsIn(3000);
+    await page.waitForTimeout(600);
+    const reset = { stop: await stopShown(), bytes: await Promise.all(got.map((d) => d.bytes)) };
+    check("Record Video, then Reset All: the clip ends at the tap (one download with bytes within 3 s) and no Stop button stays", !reset.stop && reset.bytes.length === 1 && reset.bytes[0] > 10000, `(${JSON.stringify(reset)})`);
+  } finally {
+    page.off("download", onRecordDownload);
+  }
+}
+// --- end record-tap ---
 });
 
 await smokeBlock("review-fix-recording-export", async () => {
@@ -6614,6 +6710,21 @@ await smokeBlock("fast-render", async () => {
         ["en", "pl"].every((lang) => { const r = loads[lang]; return !r.error && r.blocked > 0 && r.status === "error" && r.line === catalogs[lang].FastExport.errorLoad && r.again === "done" && r.bytes > 10000; }),
         `(${JSON.stringify(loads)})`,
       );
+    }
+    // --- leave-guard --- (round three S3.3) while a fast export runs a reload, a closed tab or a typed address asks first: a
+    // cancelable beforeunload is prevented then, and neither before the export starts nor once it is cancelled
+    {
+      await page.goto(`${BASE}/en/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+      const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+      const leave = { before: await leaveAsked() };
+      await page.getByRole("button", { name: /Fast export/ }).click();
+      leave.running = await page.getByRole("progressbar", { name: /Fast export progress/ }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      leave.during = await leaveAsked();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      leave.cancelled = await page.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") === "cancelled", null, { timeout: 20000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(300);
+      leave.after = await leaveAsked();
+      check("fast export: a reload or a closed tab asks first while the export runs (a cancelable beforeunload is prevented), not before it starts nor once it is cancelled", leave.running && leave.cancelled && !leave.before && leave.during && !leave.after, `(${JSON.stringify(leave)})`);
     }
   } else {
     await fastButton.click();

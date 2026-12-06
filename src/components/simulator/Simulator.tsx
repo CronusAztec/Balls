@@ -142,6 +142,7 @@ import { useBatchRender, type BatchExportRequest } from "./useBatchRender"; // -
 // --- desktop-exe --- the Windows app's Desktop group (GPU, Render queue, AI, Library): rendered only inside the app
 import DesktopSection from "./sections/DesktopSection";
 import type { DesktopPageHooks } from "./desktop/pageHooks";
+import { isDesktopApp } from "@/lib/desktop/bridge"; // --- leave-guard --- (round three S3.3) the leave-page question is never asked inside the app
 // --- jdm-rhythm-runner --- Beat Runner and Paddle Keep-Up
 import { runnerPlanOf, runnerSettingsOf, sameRunnerPlan, type RunnerBeatInput, type RunnerPlan } from "@/lib/physics/modes/runner";
 import { paddleSettingsOf } from "@/lib/physics/modes/paddle";
@@ -246,6 +247,11 @@ const MULT_FINISH_HOLD_MS = 2000;
  * replay, finished picture) instead of cutting it; this long at most (the longest hold is replay + banner, ~7.5 s).
  */
 const END_HOLD_FALLBACK_MS = 12000;
+/**
+ * --- record-tap --- (round three S3.3) A second call of Record Video this soon after the tap that started or stopped a recording
+ * is ignored: a double tap used to stop the clip it had just started and download 0 bytes (at gaps of 60 to 250 ms).
+ */
+const RECORD_TAP_IGNORE_MS = 700;
 /** --- jdm-illusions --- How long the Circle Illusion's revealed picture (whitespace) stays on screen before the end screen covers it (a recording keeps it). */
 const ILLUSION_REVEAL_HOLD_MS = 2000;
 /** --- odd-string-battle --- How long the String Battle's last shatter, ring flash and winner banner play before the end screen covers them (a recording keeps them). */
@@ -339,7 +345,10 @@ export default function Simulator() {
   const mainRef = useRef<HTMLElement | null>(null);
   const timeLabelRef = useRef<HTMLSpanElement | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopRecordingRef = useRef<(() => Promise<void>) | null>(null); // --- loop-foundation --- (the whole-loop cut ends a recording)
+  const stopRecordingRef = useRef<((quietIfEmpty?: boolean) => Promise<void>) | null>(null); // --- loop-foundation --- (the whole-loop cut ends a recording) --- record-tap --- (and a mode change, a preset or Reset All)
+  // --- record-tap --- (round three S3.3) Record Video's taps: when the last one that started or stopped a recording came, a start
+  // still on its way (its sound, the recorder's own start) and a Stop pressed while it was
+  const recordTapRef = useRef({ at: Number.NEGATIVE_INFINITY, starting: false, stopAsked: false });
   const finderAbortRef = useRef<AbortController | null>(null);
   const autoPausedRef = useRef(false);
   const wallBreakObjectUrlRef = useRef<string | null>(null);
@@ -2447,6 +2456,10 @@ export default function Simulator() {
 
   const changeMode = useCallback(
     (mode: ModeId) => {
+      // --- record-tap --- (round three S3.3) a recording ends at the change: the recorder stops in this same task, before the new
+      // mode's start screen is drawn (the clip used to film that still screen to its end). No await here: the callers put a
+      // card's look on the new mode's settings as soon as this returns
+      if (recorderRef.current?.isRecording()) void stopRecordingRef.current?.(true);
       const engine = engineRef.current;
       finderAbortRef.current?.abort();
       finderAbortRef.current = null;
@@ -2557,11 +2570,13 @@ export default function Simulator() {
         cardSeedRef.current = card.seed;
       }
       document.getElementById("simulator")?.scrollIntoView({ behavior: scrollBehavior() });
-      if (!isRecording) start().catch(() => undefined); // (a browser that refuses the sound leaves the run waiting for Start)
+      // (a browser that refuses the sound leaves the run waiting for Start) --- record-tap --- (round three S3.3) a recording has
+      // ended at the pick (changeMode): the new mode plays here too
+      start().catch(() => undefined);
     };
     window.addEventListener("jumpingballslive:select-mode", handler);
     return () => window.removeEventListener("jumpingballslive:select-mode", handler);
-  }, [changeMode, start, isRecording, update]);
+  }, [changeMode, start, update]);
   // --- analytics --- sim_start: the first run of this page load (the mode and how the studio was reached – no settings, no seed);
   // share_open for a daily-challenge link that opened the page itself. Both do nothing without a statistics script (lib/analytics/track.ts).
   useEffect(() => {
@@ -2863,7 +2878,9 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ recording */
 
-  const stopRecordingAndDownload = useCallback(async () => {
+  // --- record-tap --- (round three S3.3) `quietIfEmpty`: the recording ends because the page takes other settings (a mode change,
+  // a preset, Reset All, an Undo across modes); a clip with nothing in it is then dropped without a word
+  const stopRecordingAndDownload = useCallback(async (quietIfEmpty = false) => {
     wholeLoopCutRef.current = null; // --- loop-foundation ---
     if (recordTimerRef.current) {
       clearTimeout(recordTimerRef.current);
@@ -2872,10 +2889,18 @@ export default function Simulator() {
     canvasRef.current?.setRecording(false);
     const recorder = recorderRef.current;
     if (recorder) {
+      // --- record-tap --- what the clip shows, read before the stop: a mode change puts its own mode and seed on the page while
+      // the clip is still being sealed
+      const look = themeLookRef.current;
+      const made = { mode: look.mode, res: look.recordingResolution, secs: look.recordingDuration, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(look) };
       const blob = await recorder.stopRecording();
-      if (blob) recorder.downloadBlob(blob, EXPORT_BASE_NAME);
-      if (blob) trackClipExport({ kind: "record", mode: themeLookRef.current.mode, res: themeLookRef.current.recordingResolution, secs: themeLookRef.current.recordingDuration }); // --- analytics --- (README "Analytics events")
-      if (blob) offerPublishClip({ blob, name: EXPORT_BASE_NAME, source: "recording", mode: themeLookRef.current.mode, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(themeLookRef.current) /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
+      // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
+      // the recording did not work (a null blob is a recorder that had already stopped: nothing to say)
+      const clip = blob && blob.size > 0 ? blob : null;
+      if (blob && !clip && !quietIfEmpty) setRecordingError(true);
+      if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
+      if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
+      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
     }
     setIsRecording(false);
   }, []);
@@ -2884,6 +2909,16 @@ export default function Simulator() {
   const toggleRecording = useCallback(async () => {
     const canvas = canvasRef.current?.getCanvas();
     if (!canvas || !recordingSupported) return;
+    // --- record-tap --- (round three S3.3) the tap is noted at once, before any await: a second tap within RECORD_TAP_IGNORE_MS
+    // of the one that started or stopped a recording is ignored, and a Stop while the start is still on its way is kept for it
+    const taps = recordTapRef.current;
+    const tappedAt = performance.now();
+    if (tappedAt - taps.at < RECORD_TAP_IGNORE_MS) return;
+    taps.at = tappedAt;
+    if (taps.starting) {
+      taps.stopAsked = true;
+      return;
+    }
     if (isRecording) {
       await stopRecordingAndDownload();
       return;
@@ -2907,6 +2942,8 @@ export default function Simulator() {
     if (wholeLoops) holdRun(true);
     if (wholeLoops && isStarted && !runOver) restartRun(false, { sameSeed: true });
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
+    taps.starting = true; // --- record-tap --- (until the recorder's start settles)
+    taps.stopAsked = false;
     try {
       if (!isStarted) await start();
       recorderRef.current = recorderRef.current || new VideoRecorder(canvas);
@@ -2915,6 +2952,7 @@ export default function Simulator() {
       if (wholeLoops) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
     } catch (err) {
       holdRun(false);
+      taps.starting = false; // --- record-tap ---
       throw err;
     }
     const resolution = resolutionToSize(settings.recordingResolution);
@@ -2941,6 +2979,10 @@ export default function Simulator() {
       console.error("Failed to start recording:", err);
       return false;
     });
+    // --- record-tap --- the start has settled: a Stop pressed meanwhile is applied below, once the clip's timers are set
+    const stopAsked = taps.stopAsked;
+    taps.starting = false;
+    taps.stopAsked = false;
     if (!ok) {
       holdRun(false); // --- low-findings ---
       canvasRef.current?.setRecording(false);
@@ -2993,6 +3035,7 @@ export default function Simulator() {
       void stopRecordingAndDownload();
     };
     recordTimerRef.current = setTimeout(onClipEnd, 1000 * settings.recordingDuration);
+    if (stopAsked) void stopRecordingAndDownload(); // --- record-tap --- (in the same task as the start's end: no Stop is dropped)
   }, [isRecording, isStarted, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf]);
 
   // Stop the recording shortly after the run finishes.
@@ -3048,6 +3091,21 @@ export default function Simulator() {
   const [batchActive, setBatchActive] = useState(false);
   const batchActiveRef = useRef(false);
   batchActiveRef.current = batchActive;
+  // --- leave-guard --- (round three S3.3) while a clip is being made (a fast export, Record Video, a batch or the clip planner's
+  // renders) a reload, a closed tab or a typed address asks first, in the browser's own words. Only meanwhile: a page with this
+  // listener can be kept out of the back/forward cache. Never in the Windows app, where a prevented unload refuses to close or
+  // reload the window without asking. (The site's own links and a Back within the site move inside the page: they are not asked.)
+  const makingClip = fastRunning || isRecording || batchActive;
+  useEffect(() => {
+    if (!makingClip || isDesktopApp()) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // (older browsers ask only when it is set)
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [makingClip]);
+  // --- end leave-guard ---
   // --- transport-words --- (Round two, C9) a finished fast export's card under the bar (its file and Publish) shows whole: the
   // page scrolls just enough to lift it above the window's bottom edge, or above a phone's tab strip, never its top under
   // the header; not for a batch's clips (one after the other) nor with a phone's sheet open (the stage is fitted above it)
@@ -3481,6 +3539,7 @@ export default function Simulator() {
   // --- project-files --- a saved preset, an imported project and a share code all load their settings through here
   const loadPresetSettings = useCallback(
     (preset: Partial<SimulatorSettings>) => {
+      if (recorderRef.current?.isRecording()) void stopRecordingRef.current?.(true); // --- record-tap --- (round three S3.3) Reset All, a preset or an Undo across modes ends a recording at the tap, as a mode change does
       finderAbortRef.current?.abort();
       finderAbortRef.current = null;
       setIsSearching(false);
