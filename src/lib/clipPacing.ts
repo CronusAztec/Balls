@@ -410,6 +410,11 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     // the wall's columns, rows, arena and rule, which it never reads. Seeds 1–200 in both worlds
     { look: "link", run: { lcLayout: "pyramid", lcTeams: 4, lcBalls: 3, lcEvery: 8, lcDuration: 60, lcPyramidSize: 11, lcSteps: 6, lcBlocks: 1144, lcRebuild: false }, sec: 17.5 }, // (286 of 400; 30 s: 0) every pyramid eaten at 16.0–18.9 s, median 17.3 s
   ],
+  // --- find-target-follows --- (round three) the 800 Layers look: a Power Layers run lasts what its settings fix, the same on
+  // every seed (powerLayersFixedDurationSec: the plan's hits times the bounce period, plus the celebration), so its target is that
+  // length; the fields are the ones that fix it, at the look's values (before, the page's 30: "always lasts exactly 11.8s"). A bare
+  // link plays the link base's 120 layers, 8.8 s, under the Find slider's 10 s: no entry can, so it keeps the page's 30
+  powerLayers: [{ look: "power-800", run: { plLayers: 800, plSequence: "double", plSpeed: 1 }, sec: 11.8 }], // ten hits in 11.8 s on every seed
 });
 // --- end find-target-follows ---
 

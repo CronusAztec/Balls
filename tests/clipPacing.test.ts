@@ -10,6 +10,7 @@ import { DEFAULT_MERGE_RING_SETTINGS } from "@/lib/physics/modes/mergeRing";
 import { DEFAULT_PENDULUM_SETTINGS } from "@/lib/physics/modes/pendulum";
 import { DEFAULT_POLYRHYTHM_SETTINGS } from "@/lib/physics/modes/polyrhythm";
 import { DEFAULT_SPIRAL_GLASS_SETTINGS } from "@/lib/physics/modes/spiralGlass";
+import { powerLayersFixedDurationSec, powerLayersSettingsOf } from "@/lib/physics/modes/powerLayers"; // --- find-target-follows --- (round three: a look's fixed length)
 import { perfectShotIndex } from "@/lib/physics/modes/bullseye"; // --- finales-in-clip --- (review fix)
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
@@ -478,6 +479,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // --- weak-start-looks --- (round two A8a) the start looks added since
     "multipliers/start": 17.5, // (1; 19) three balls into ten rows (17 s: 23, but none of the 12 seeds below)
     "powerLayers/start": 10.8, // 400 layers: 10.8 s on every seed (30 s: "always 10.8 s")
+    "powerLayers/power-800": 11.8, // --- find-target-follows --- (round three) 800 layers: ten hits in 11.8 s on every seed (before, the page's 30: "always 11.8 s")
     // --- weak-start-looks --- (round two A8b) Spinning Hoops' start look ends at 30.0 s on every seed, the page's 30; the Double
     // Pendulum's harp (no start look: the A-g6 review) ends at 30.0 s too, and Drawing Machines' orbits loop (the clip of one loop)
     "hoops/start": 30,
@@ -538,6 +540,19 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       const ends: number[] = [];
       for (let seed = 1; seed <= (SEEDS_OF[key] ?? 12); seed++) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
       expect([key, near(ends, sec) >= 1, near(ends, sec) >= near(ends, 30)]).toEqual([key, true, true]);
+    }
+  });
+
+  // --- find-target-follows --- (round three) a Power Layers run lasts what its settings fix, the same on every seed
+  // (powerLayersFixedDurationSec: the plan's hits times the bounce period, plus the celebration), so each look of its row gets that
+  // length: the 800 Layers look read "Find 30s Simulation", and its first press answered "always lasts exactly 11.8s"
+  it("gives each look of Power Layers the length its settings fix", () => {
+    const looks = lookRow("powerLayers").looks.map((look) => look.id);
+    expect(looks).toContain("power-800");
+    for (const id of looks) {
+      const settings = onLook("powerLayers", id);
+      const fixed = powerLayersFixedDurationSec(powerLayersSettingsOf(settings));
+      expect([id, fixed !== null && fixed >= 10, clipPacingFindSec(settings)]).toEqual([id, true, fixed]);
     }
   });
 
