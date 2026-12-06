@@ -10089,6 +10089,19 @@ await smokeBlock("mode-pages", async () => {
     infoLabel === "About Maze Escape" && fromWall && fromStudio && modeLocs >= 150 && ["en", "pl", "es"].every((l) => sitemapXml.includes(`${BASE}/${l}/modes/pendulum/`)),
     `(info "${infoLabel}" ${fromWall}, studio ${aboutShown}/${fromStudio}, ${modeLocs} mode pages in the sitemap)`,
   );
+  // --- dead-controls --- (round three S3.1) a mode page's basics name only the studio rows that change the mode
+  // (lib/panelRows.ts): Wave Tank's page lists no ball basics, Pendulum Wave's lists its Ball Size and not the other two
+  const basicsOf = async (slug) => {
+    await page.goto(`${BASE}/en/modes/${slug}/`, { waitUntil: "networkidle" });
+    return page.evaluate(() => [...document.querySelectorAll('[data-testid="mode-page-basics"] li')].map((li) => (li.textContent ?? "").trim()));
+  };
+  const waveBasics = await basicsOf("wave-tank");
+  const pendulumBasics = await basicsOf("pendulum");
+  check(
+    "mode pages: a dead mode's page lists no ball basics (Wave Tank), and Pendulum Wave's lists its Ball Size and not Ball Speed or Ball Color",
+    waveBasics.length >= 2 && !["Ball Color", "Ball Size", "Ball Speed"].some((n) => waveBasics.includes(n)) && pendulumBasics.includes("Ball Size") && !pendulumBasics.includes("Ball Speed") && !pendulumBasics.includes("Ball Color"),
+    `(wave-tank ${JSON.stringify(waveBasics)}, pendulum ${JSON.stringify(pendulumBasics)})`,
+  );
 });
 // --- end mode-pages ---
 
@@ -13577,6 +13590,8 @@ await smokeBlock("panel-basics", async () => {
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
 // find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
+// (--- dead-controls --- round three S3.1: in Classic, where all four ball rows change the run; Pendulum Wave, the mode
+// these checks used before, keeps only its Ball Size now, and check 9 reads its rows.)
 {
   const pbErrors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -13586,7 +13601,7 @@ await smokeBlock("panel-basics", async () => {
     p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console: ${m.text()}`));
     const rail = (name) => p.getByRole("toolbar").getByRole("button", { name, exact: true });
     const query = () => new URL(p.url()).searchParams;
-    await p.goto(`${BASE}/en/simulator/?mode=pendulum&r=14`, { waitUntil: "networkidle" });
+    await p.goto(`${BASE}/en/simulator/?mode=classic&r=14`, { waitUntil: "networkidle" });
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
     await p.waitForTimeout(300);
     // 1. the steps and the starter block
@@ -13677,7 +13692,7 @@ await smokeBlock("panel-basics", async () => {
     const offered = await offer.waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
     const href = offered ? await offer.getAttribute("href") : null;
     const offerText = offered ? (await offer.innerText()).replace(/\s+/g, " ") : "";
-    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=pendulum/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Pendulum/.test(offerText), `(${href}, "${offerText}")`);
+    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=classic/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Classic/.test(offerText), `(${href}, "${offerText}")`);
     // 7. --- phone-studio --- (round three S1.1) beside the stage the panel's foot (Reset Category, Reset All, the Show
     // Advanced Options switch) stays under the panel's own scroll, at the panel's end: only a phone's sheet scrolls it
     const foot = await p.evaluate(() => {
@@ -13782,6 +13797,73 @@ await smokeBlock("panel-basics", async () => {
       "panel basics, phone (390×844): a closed sheet that remembers a group opens on the Mode block from its top at a tap on the Mode tab, Make me a clip in reach above the Looks row, in en, pl and es",
       !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && !x.closed.open && x.closed.group === "recording" && starterShown(x.reopened); }),
       `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, { closed: sheets[l]?.closed, reopened: sheets[l]?.reopened }])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
+  // 9. --- dead-controls --- (round three S3.1) a row that changes nothing in a mode is not shown (lib/panelRows.ts), at
+  // 1280 px: Wave Tank's water is the mode's own, so a search for "ball" finds none of the four ball rows and Ball & Physics
+  // has none of them; Pendulum Wave keeps its Ball Size (it scales the bobs) in the starter and the group, and nothing of
+  // the other three; Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme.
+  {
+    const dead = {};
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => pbErrors.push(`pageerror (dead controls): ${e.message}`));
+      p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (dead controls): ${m.text()}`));
+      const open = async (q) => {
+        await p.goto(`${BASE}/en/simulator/?${q}`, { waitUntil: "networkidle" });
+        await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+        await p.waitForTimeout(300);
+      };
+      const starterOf = () =>
+        p.evaluate(() => {
+          const box = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+          return box ? { theme: !!box.querySelector('[role="group"][aria-label="Theme"]'), sliders: [...box.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")), colour: !!box.querySelector('input[aria-label="Ball Color"]') } : null;
+        });
+      const ballGroup = async () => {
+        await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).click();
+        await p.waitForTimeout(300);
+        return p.evaluate(() => {
+          const block = document.getElementById("studio-block-ball");
+          return { sliders: [...block.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")), colour: !!block.querySelector('input[aria-label="Ball Color"]') };
+        });
+      };
+      await open("mode=waveTank");
+      dead.waveStarter = await starterOf();
+      dead.waveGroup = await ballGroup();
+      await p.getByPlaceholder("Search settings...").fill("ball");
+      await p.waitForTimeout(250);
+      dead.waveSearch = await p.evaluate(() => [...document.querySelectorAll("#studio-panel-body [data-search-key]")].map((el) => el.getAttribute("data-search-key")));
+      await open("mode=pendulum&r=14");
+      dead.pendulumStarter = await starterOf();
+      dead.pendulumGroup = await ballGroup();
+      await open("mode=drawingMachine");
+      dead.drawingStarter = await starterOf();
+      await open("mode=fightLeague");
+      dead.fightStarter = await starterOf();
+      await open("mode=fightLeague&flSt=theme");
+      dead.fightThemeStarter = await starterOf();
+    } catch (err) {
+      dead.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+    const ballKeys = ["ballSpeed", "ballSize", "ballColor", "gravity"];
+    const ballNames = ["Ball Speed", "Ball Size", "Gravity"];
+    check(
+      "panel basics, dead controls: in Wave Tank a search for ball finds no Ball row and Ball & Physics has none of the four, while Pendulum Wave keeps its Ball Size (starter and group) and none of the other three",
+      !dead.error &&
+        !!dead.waveStarter && !dead.waveStarter.colour && dead.waveStarter.sliders.join() === "Clip Length" &&
+        !!dead.waveGroup && !dead.waveGroup.colour && !ballNames.some((n) => dead.waveGroup.sliders.includes(n)) &&
+        Array.isArray(dead.waveSearch) && dead.waveSearch.length > 0 && !ballKeys.some((k) => dead.waveSearch.includes(k)) &&
+        !!dead.pendulumStarter && !dead.pendulumStarter.colour && dead.pendulumStarter.sliders.join() === "Ball Size,Clip Length" &&
+        !!dead.pendulumGroup && !dead.pendulumGroup.colour && dead.pendulumGroup.sliders.includes("Ball Size") && !dead.pendulumGroup.sliders.includes("Ball Speed") && !dead.pendulumGroup.sliders.includes("Gravity"),
+      `(${JSON.stringify({ waveStarter: dead.waveStarter, waveGroup: dead.waveGroup, waveSearch: dead.waveSearch, pendulumStarter: dead.pendulumStarter, pendulumGroup: dead.pendulumGroup, error: dead.error })})`,
+    );
+    check(
+      "panel basics, dead controls: Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme",
+      !dead.error && !!dead.drawingStarter && !dead.drawingStarter.theme && !!dead.fightStarter && !dead.fightStarter.theme && !!dead.fightThemeStarter && dead.fightThemeStarter.theme,
+      `(${JSON.stringify({ drawing: dead.drawingStarter, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
     );
   }
   check("panel-basics: no page errors", pbErrors.length === 0, pbErrors.length ? `\n   ${pbErrors.slice(0, 5).join("\n   ")}` : "");

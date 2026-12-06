@@ -53,8 +53,11 @@ export const PICTURE_PAINT_KEYS = ["picturePaint", "paintGhost", "paintBrush", "
 export default function PicturePaintSection({ t, search, matches, settings: s, update, picture, onUpload, onRemove, beat }: PicturePaintSectionProps) {
   const [drag, setDrag] = useState(false);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  // --- dead-controls --- (round three S3.1) the ghost, the brush, the beat sync, the guided coverage and the pace act on a
+  // picture only (lib/physics/modes/paint.ts skips them without one): classic Paint shows them only to a search
+  const showPictureControls = !!picture || !!search;
   // The beat controls only matter with beat sync on, but the search box must still find them.
-  const showBeatControls = s.paintBeatSync || !!search;
+  const showBeatControls = showPictureControls && (s.paintBeatSync || !!search);
   const beatStatus = beat.analyzing
     ? t("paintAnalyzing")
     : beat.bpm !== null && beat.bpm > 0
@@ -128,14 +131,18 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
           )}
         </div>
       </Searchable>
-      <Slider t={t} search={search} matches={matches} labelKey="paintGhost" tipKey="paintGhostTip" value={s.paintGhost} range={RANGES.paintGhost} onChange={(v) => update({ paintGhost: v })} display={pct(s.paintGhost)} />
-      <Slider t={t} search={search} matches={matches} labelKey="paintBrush" tipKey="paintBrushTip" value={s.paintBrush} range={RANGES.paintBrush} onChange={(v) => update({ paintBrush: v })} display={`${s.paintBrush.toFixed(1)}×`} />
-      <Searchable search={search} matches={matches} labelKey="paintBeatSync">
-        <div className="space-y-2">
-          <Toggle t={t} labelKey="paintBeatSync" tipKey="paintBeatSyncTip" value={s.paintBeatSync} onChange={(v) => update({ paintBeatSync: v })} caseStyle="title" />
-          <p className="text-xs text-ink-3 leading-relaxed">{t("paintBeatSyncDesc")}</p>
-        </div>
-      </Searchable>
+      {showPictureControls && (
+        <>
+          <Slider t={t} search={search} matches={matches} labelKey="paintGhost" tipKey="paintGhostTip" value={s.paintGhost} range={RANGES.paintGhost} onChange={(v) => update({ paintGhost: v })} display={pct(s.paintGhost)} />
+          <Slider t={t} search={search} matches={matches} labelKey="paintBrush" tipKey="paintBrushTip" value={s.paintBrush} range={RANGES.paintBrush} onChange={(v) => update({ paintBrush: v })} display={`${s.paintBrush.toFixed(1)}×`} />
+          <Searchable search={search} matches={matches} labelKey="paintBeatSync">
+            <div className="space-y-2">
+              <Toggle t={t} labelKey="paintBeatSync" tipKey="paintBeatSyncTip" value={s.paintBeatSync} onChange={(v) => update({ paintBeatSync: v })} caseStyle="title" />
+              <p className="text-xs text-ink-3 leading-relaxed">{t("paintBeatSyncDesc")}</p>
+            </div>
+          </Searchable>
+        </>
+      )}
       {showBeatControls && (
         <>
           <Searchable search={search} matches={matches} labelKey="paintBeatSource">
@@ -174,18 +181,22 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
           <Slider t={t} search={search} matches={matches} labelKey="paintBeatPulse" tipKey="paintBeatPulseTip" value={s.paintBeatPulse} range={RANGES.paintBeatPulse} onChange={(v) => update({ paintBeatPulse: v })} display={pct(s.paintBeatPulse)} />
         </>
       )}
-      <Searchable search={search} matches={matches} labelKey="paintGuided">
-        <div className="space-y-1">
-          <Toggle t={t} labelKey="paintGuided" tipKey="paintGuidedTip" value={s.paintGuided} onChange={(v) => update({ paintGuided: v })} caseStyle="title" />
-          <p className="text-xs text-ink-3 leading-relaxed">{t("paintGuidedDesc")}</p>
-        </div>
-      </Searchable>
-      <Searchable search={search} matches={matches} labelKey="paintPace">
-        <div className="space-y-1">
-          <Toggle t={t} labelKey="paintPace" tipKey="paintPaceTip" value={s.paintPaceToSong} onChange={(v) => update({ paintPaceToSong: v })} caseStyle="title" />
-          <p className="text-xs text-ink-3 leading-relaxed">{t("paintPaceDesc")}</p>
-        </div>
-      </Searchable>
+      {showPictureControls && (
+        <>
+          <Searchable search={search} matches={matches} labelKey="paintGuided">
+            <div className="space-y-1">
+              <Toggle t={t} labelKey="paintGuided" tipKey="paintGuidedTip" value={s.paintGuided} onChange={(v) => update({ paintGuided: v })} caseStyle="title" />
+              <p className="text-xs text-ink-3 leading-relaxed">{t("paintGuidedDesc")}</p>
+            </div>
+          </Searchable>
+          <Searchable search={search} matches={matches} labelKey="paintPace">
+            <div className="space-y-1">
+              <Toggle t={t} labelKey="paintPace" tipKey="paintPaceTip" value={s.paintPaceToSong} onChange={(v) => update({ paintPaceToSong: v })} caseStyle="title" />
+              <p className="text-xs text-ink-3 leading-relaxed">{t("paintPaceDesc")}</p>
+            </div>
+          </Searchable>
+        </>
+      )}
     </>
   );
 }

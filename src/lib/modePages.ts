@@ -3,7 +3,8 @@ import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
 import { GALLERY, galleryHref, type GalleryPreset, type LocalizedText } from "@/content/gallery";
 import { looksOf, type LookKind } from "@/content/looks";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { startQuery } from "@/lib/studioLooks"; // --- pace-as-look --- (server only: the mode pages and the sitemap)
+import { startQuery, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (server only: the mode pages and the sitemap)
+import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1)
 import { MODE_PAGES_PATH, modePagePath, modeSlug } from "@/lib/modePagePath";
 import { CHAIN_LINK_CEILING } from "@/lib/uncap";
 
@@ -227,10 +228,13 @@ export function modeOgImagePathIn(mode: ModeId, locale: string): string {
 /**
  * The basics the studio's first block holds in every mode (Controls.tsx starterBlock: the theme, the ball, the clip's length
  * and its top line), by their Controls message key. Colour Sort's and Mode Lab's balls are the mode's own: no ball controls there.
+ * --- dead-controls --- (round three S3.1) Nor a row or the theme cards where they change nothing (lib/panelRows.ts), read on
+ * the mode's start look (Brick Smash's balls hollow, Fight League's own stage: no card, look or preset changes either).
  */
 export function starterSettings(mode: ModeId): string[] {
-  const ownBalls = mode === "colourSort" || mode === "blueprint";
-  return ["theme", ...(ownBalls ? [] : ["ballColor", "ballSize", "ballSpeed"]), "durationSpan", "topText"];
+  const look = startSettings(mode);
+  const rows = ballRowsOf(mode, look);
+  return [...(starterThemeCards(mode, look) ? ["theme"] : []), ...(rows.color ? ["ballColor"] : []), ...(rows.size ? ["ballSize"] : []), ...(rows.speed ? ["ballSpeed"] : []), "durationSpan", "topText"];
 }
 
 /** The longest search snippet a page writes (a search result shows about 160 characters). */

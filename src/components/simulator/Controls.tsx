@@ -133,11 +133,12 @@ import { StageModeContext } from "./studio/StageStrip"; // --- studio-fit --- th
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, ballControlsOf, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
+import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1) the rows a mode leaves out
 import { assetPath } from "@/lib/site"; // --- mode-pages ---
 import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
 import { UNDO_SETTLE_MS, isBareStudioQuery, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
@@ -632,10 +633,11 @@ export default function Controls(props: ControlsProps) {
   // --- panel-basics --- the controls the starter block shares with their home groups: the same labels and keys, so the
   // search and the palette find each in its group (the starter block shows only while no group is open). `id` prefixes
   // the fields' ids.
+  // (--- dead-controls --- round three S3.1: a row that changes nothing in the mode is left out, lib/panelRows.ts)
   const ballColorControl = () =>
     !props.ballImage &&
     !props.ballEmoji &&
-    ballControlsOf(s.mode).color && (
+    ballRowsOf(s.mode, s).color && (
       <Searchable search={search} matches={matches} labelKey="ballColor">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -652,8 +654,8 @@ export default function Controls(props: ControlsProps) {
         </div>
       </Searchable>
     );
-  const ballSpeedControl = () => ballControlsOf(s.mode).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
-  const ballSizeControl = () => ballControlsOf(s.mode).size && <Slider t={t} search={search} matches={matches} labelKey="ballSize" tipKey="ballSizeTip" value={s.ballRadius} range={RANGES.ballRadius} onChange={(v) => update({ ballRadius: v })} display={`${s.ballRadius}px`} />;
+  const ballSpeedControl = () => ballRowsOf(s.mode, s).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
+  const ballSizeControl = () => ballRowsOf(s.mode, s).size && <Slider t={t} search={search} matches={matches} labelKey="ballSize" tipKey="ballSizeTip" value={s.ballRadius} range={RANGES.ballRadius} onChange={(v) => update({ ballRadius: v })} display={`${s.ballRadius}px`} />;
   const durationControl = () =>
     !props.simulationFound && (
       <Searchable search={search} matches={matches} labelKey="videoDuration">
@@ -708,13 +710,14 @@ export default function Controls(props: ControlsProps) {
     <div className="space-y-4">
       {/* --- panel-basics --- the four a visitor changes first (speed, size, colour, count), then gravity (a basic: never
           behind the switch), then the long editors. --- low-findings-2 --- a mode whose balls are its own (Colour Sort)
-          leaves out the page's speed, size and colour (panelKeys.ts ballControlsOf()) */}
+          leaves out the page's speed, size and colour (--- dead-controls --- and every row that changes nothing in the
+          mode: lib/panelRows.ts ballRowsOf()) */}
       {ballSpeedControl()}
       {ballSizeControl()}
       {ballColorControl()}
       {/* --- teams --- the ball count (1–6) replaced the "Two balls" switch; Color Match takes several balls too */}
       {MULTI_BALL_MODES.includes(s.mode) && <BallCountControl t={t} search={search} matches={matches} settings={s} update={update} />}
-      {ballControlsOf(s.mode).gravity /* --- review fix (blueprint) --- (Mode Lab's gravity is the Blueprint's) */ && (
+      {ballRowsOf(s.mode, s).gravity /* --- review fix (blueprint) --- (Mode Lab's gravity is the Blueprint's; --- dead-controls --- and the modes whose balls feel none) */ && (
         <Slider t={t} search={search} matches={matches} labelKey="gravity" tipKey="gravityTip" value={s.gravity} range={RANGES.gravity} onChange={(v) => update({ gravity: v })} />
       )}
       {/* --- unlimited --- the No limits switch (every numeric setting past its slider range) */}
@@ -1801,6 +1804,7 @@ export default function Controls(props: ControlsProps) {
   const paletteShown: PanelShown = {
     mode: s.mode,
     ballPicture: !!props.ballImage || !!props.ballEmoji,
+    brOutline: s.brOutline, // --- dead-controls --- (Brick Smash's Ball Color)
     showTrails: s.showTrails,
     glassGates: s.glassGates,
     wobblyWalls: hasWobblyWalls(s),
@@ -2152,7 +2156,8 @@ export default function Controls(props: ControlsProps) {
   // make it yours, export and share), then the six settings a visitor changes first, with the controls of their home
   // groups (the theme cards, the ball's colour, size and speed, the clip length, the top text). It folds away, and starts
   // folded once Show Advanced Options is on. A visit to the bare studio address offers the last one's settings here.
-  // (--- phone-studio --- round three S1.2: Make me a clip stands above it and the Looks row, in makeRow().)
+  // (--- phone-studio --- round three S1.2: Make me a clip stands above it and the Looks row, in makeRow(). --- dead-controls ---
+  // round three S3.1: less the theme cards and the ball rows that change nothing in the mode, lib/panelRows.ts.)
   const starterBlock = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
     const step = (n: number, label: string, onClick: () => void) => (
@@ -2198,7 +2203,7 @@ export default function Controls(props: ControlsProps) {
           </h3>
           {starterOpen && (
             <div id="studio-starter-body" className="space-y-4 border-t border-line px-3 pb-4 pt-3">
-              <ThemeCards t={t} search="" matches={matches} settings={s} update={update} />
+              {starterThemeCards(s.mode, s) && <ThemeCards t={t} search="" matches={matches} settings={s} update={update} /> /* --- dead-controls --- (not where a card changes nothing: the Visual group keeps them) */}
               {ballColorControl()}
               {ballSizeControl()}
               {ballSpeedControl()}
