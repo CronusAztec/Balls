@@ -3875,6 +3875,10 @@ export default function Simulator() {
     if (!dailyAtLoad) void makeClip(false); // (a daily challenge's link plays the challenge)
   }, [makeAtLoad, engineReady, viralBot.disabled, makeClip, dailyAtLoad]);
   // --- end make-clip ---
+  // --- find-answers --- (round three, fix) the page's searches, counted as they start, and the one the Find block's own
+  // button started (0: none), so the answer of that very search, and of no other, brings the stage back (below)
+  const searchCount = useRef(0);
+  const findGoSearch = useRef(0);
 
   // --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio (lib/playOnArrival.ts: a
   // mode card, a picture of the hero, a look, a mode page's Open in the studio, the gallery's Try it, the hero's Open the studio)
@@ -3954,6 +3958,7 @@ export default function Simulator() {
     setIsSearching(true);
     setSearchResult(null);
     setSearchProgress(null);
+    searchCount.current += 1; // --- find-answers --- (round three, fix)
     const controller = new AbortController();
     finderAbortRef.current = controller;
     // --- page-finder-search --- (round two Z1a) the press's search: the panel's outcome (--- rigged ---) and target, or Make me a
@@ -4140,7 +4145,16 @@ export default function Simulator() {
   }, [flClipPending, settings.flHp, runFinderWith]);
   // --- end fl-overhaul ---
 
-  const cancelFinder = useCallback(() => finderAbortRef.current?.abort(), []);
+  const cancelFinder = useCallback(() => {
+    findGoSearch.current = 0; // --- find-answers --- (round three, fix) a cancelled search brings nothing back
+    finderAbortRef.current?.abort();
+  }, []);
+  // --- find-answers --- (round three, fix) the Find block's own button (the sheet layout) marks the search it starts
+  const findFromBlock = useCallback(() => {
+    findGoSearch.current = searchCount.current + 1;
+    void runFinder(); // (a search counts itself as it starts, before its first wait)
+    if (findGoSearch.current !== searchCount.current) findGoSearch.current = 0; // (none started: the engine is not there yet)
+  }, [runFinder]);
 
   // --- run-end --- the run that just ended, for the card under the stage: its length (the engine's finish), the seed a link
   // to it carries (none in a split-screen race: its arenas keep theirs) and whether it is pinned
@@ -4195,6 +4209,21 @@ export default function Simulator() {
     const lost = !active || active === document.body || !active.isConnected;
     if (lost) pauseButtonRef.current?.focus({ preventScroll: true });
   }, [runPlays]);
+  // --- find-answers --- (round three, fix) The Find block's own button sits far below the stage on a phone, and its answer
+  // came there alone: the stage, its Ready to start and the primary Resume stayed above the screen, the focus on the button.
+  // A found run that search started now brings the stage back: the page scrolls the stage strip's top to the sticky header's
+  // bottom (not with the sheet open: the stage is fitted above it) and the focus goes to Resume. A search that found nothing
+  // stays in the block, where its answer is read; the bar's Find, Make me a clip and a cancelled search move nothing.
+  useEffect(() => {
+    if (!foundReady || !findGoSearch.current) return;
+    const ours = findGoSearch.current === searchCount.current;
+    findGoSearch.current = 0;
+    if (!ours) return;
+    const strip = document.querySelector(".stage-strip")?.getBoundingClientRect().top;
+    const by = strip === undefined ? 0 : strip - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
+    if (Math.abs(by) >= 1 && !document.querySelector(".studio-sheet-open")) window.scrollBy({ top: by, behavior: scrollBehavior() });
+    pauseButtonRef.current?.focus({ preventScroll: true });
+  }, [foundReady]);
   // --- run-status --- (round three S2.1) what a screen reader hears when the run is over: the run-end card's line, said by a
   // region that is on the page from the start (the card mounts with its words, and a region has to be there before them).
   // Empty before a run, while one plays, after a restart and while the page records, so the line is said once per finished run.
@@ -5196,7 +5225,7 @@ export default function Simulator() {
               its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
               globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
           <div className="studio-finder-go">
-            <Button variant="primary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+            <Button variant="primary" size="sm" onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
               {finderGoWords}
             </Button>
           </div>

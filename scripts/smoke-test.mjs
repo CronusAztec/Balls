@@ -3214,7 +3214,25 @@ check("find simulation completes", found, `(${resultText})`);
         first: await pp.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
         text: ((await button.innerText().catch(() => "")) ?? "").trim(),
       };
-      go = { ...seen, named, found, stage };
+      // --- find-answers --- (round three, fix) where that answer leaves the page (the scroll is smooth: it has landed by now)
+      await pp.waitForTimeout(1200);
+      const back = await pp.evaluate(() => {
+        const box = (sel) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        const frame = box(".stage-frame");
+        const header = box("header");
+        const a = document.activeElement;
+        const first = document.querySelector(".studio-transport > :first-child button");
+        return {
+          y: Math.round(scrollY),
+          ih: innerHeight,
+          frame: frame && [Math.round(frame.top), Math.round(frame.bottom)],
+          header: header && Math.round(header.bottom),
+          ready: Number((/Ready to start simulation for ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
+          found: Number((/Found! ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
+          focus: a && a === first ? `transport: ${(a.textContent ?? "").trim()}` : `${a?.tagName ?? "none"} ${a?.getAttribute("data-testid") ?? ""}`.trim(),
+        };
+      });
+      go = { ...seen, named, found, stage, back };
     } catch (e) {
       go = { error: String(e).slice(0, 300) };
     } finally {
@@ -3224,6 +3242,15 @@ check("find simulation completes", found, `(${resultText})`);
       "find simulation on a phone: the Find block ends with its own worded button (primary, 44 px, inside the 390 px screen), and a tap on it finds a run that the stage answers with Ready to start, a primary Resume and 0.0s",
       !go.error && go.text === "Find 14.5s Simulation" && go.display === "flex" && go.primary && go.height >= 44 && go.inScreen && go.hit && go.last && go.page <= 0 && go.named === 2 && go.found && go.stage.ready === 1 && go.stage.clock === "0.0s" && go.stage.first === "Resume (primary)" && go.stage.text === "Find 14.5s Simulation",
       `(${JSON.stringify(go)})`,
+    );
+    // --- find-answers --- (round three, fix) that button sits far below the stage, and its answer came there alone: the stage,
+    // its Ready to start and Resume stayed above the screen (the page at 559 px, the frame's bottom at -77), the focus on the
+    // button. The answer now brings the stage back: the frame under the sticky header and on the screen, Ready to start with
+    // the found length, the focus on Resume
+    check(
+      "find simulation on a phone: the Find block's own button brings its found run's stage back, the frame under the sticky header and on the screen, Ready to start with the found length and the focus on Resume",
+      !go.error && go.found && !!go.back?.frame && go.back.header !== null && go.back.frame[0] >= go.back.header && go.back.frame[0] < go.back.ih && go.back.ready > 0 && Math.abs(go.back.ready - go.back.found) <= 0.05 && go.back.focus === "transport: Resume",
+      `(${JSON.stringify(go.back ?? go)})`,
     );
   }
 }
