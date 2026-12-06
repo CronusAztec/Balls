@@ -14,7 +14,8 @@ import { EndBannerLayer, drawEndBannerStrip } from "./endBanner"; // --- end-ban
  *    into a cached layer: merged wall runs with a soft glow, the red entrance chute and slot, the exit chevron), the walls
  *    flaring where they were just hit, and the fog over the cells no ball has visited (a clear circle travels with every
  *    ball);
- *  - `drawBodies()` (world space, the ball pass): soft colour halos and glossy bodies, the names of a team roster;
+ *  - `drawBodies()` (world space, the ball pass): soft colour halos, a ring in each racer's colour between two dark
+ *    edges (--- maze-racer-ring ---), glossy bodies, the names of a team roster;
  *  - `drawOverlay()` (screen space, inside the square the recorder exports): the "FLASHING LIGHTS – THE END GETS
  *    INTENSE" badge, the HUD – a distance-to-exit bar per ball – and the verdict banner with its deadpan caption (with a
  *    roster the teams banner takes over once the run is finished).
@@ -112,6 +113,38 @@ export function mazeBannerPhase(view: Pick<MazeView, "verdict" | "verdictMs" | "
 const FIELD_FILL = "#050807";
 const ENTRANCE_RED = "#ff2b3a";
 
+// --- maze-racer-ring ---
+/**
+ * (Round three) Every racer wears a ring in its own colour between two dark edges, so it reads apart from the red trail it
+ * paints and from the other racers on a phone (it was a 5–6 px dot in a maze gone red from 4 s on). In cells: the ring's
+ * radius – 6.4 px of the 450 px world's 18 px cells on the 14-column start look, 5.2 CSS px on a 390 px phone –, its line,
+ * and the dark edge either side of the line (a ball is at most 0.27 of a cell: the inner edge shows between it and the
+ * line). The whole mark is 0.88 of a cell across: inside a corridor (0.9 of a cell between its walls, 0.1 of a cell thick)
+ * while the racer runs down its middle – where the walls' 1 px floor makes them thicker (past 30 columns in the 450 px
+ * world), a quarter of a pixel past them at most. Draw-only.
+ */
+export const MAZE_RING_RADIUS = 0.355;
+export const MAZE_RING_LINE = 0.08;
+export const MAZE_RING_EDGE = 0.045;
+const MAZE_RING_DARK = "rgba(5, 8, 7, 0.85)";
+
+export interface MazeRing {
+  radius: number;
+  line: number;
+  outer: number;
+}
+
+/** The ring round a racer of radius `r` in cells of `cell` px, into `out`: its radius, line width and the dark disc's radius (px). */
+export function mazeRingOf(r: number, cell: number, out: MazeRing = { radius: 0, line: 0, outer: 0 }): MazeRing {
+  const line = MAZE_RING_LINE * cell;
+  const edge = MAZE_RING_EDGE * cell;
+  out.line = line;
+  out.radius = Math.max(MAZE_RING_RADIUS * cell, r + 0.5 * line + edge); // (never on the body, whatever the cell)
+  out.outer = out.radius + 0.5 * line + edge;
+  return out;
+}
+// --- end maze-racer-ring ---
+
 function hexRgb(color: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
   if (!m) return [255, 255, 255];
@@ -183,6 +216,7 @@ export class MazeLayer {
   bannerStrip = false;
   readonly bannerBox = { x: 0, y: 0, w: 0, h: 0 };
   private readonly endBanner = new EndBannerLayer();
+  private readonly ring: MazeRing = { radius: 0, line: 0, outer: 0 }; // --- maze-racer-ring ---
   fogDrawn = false;
   /** Paint strokes stamped into the trail layer this run, and wall flares drawn this frame. */
   stamped = 0;
@@ -569,18 +603,40 @@ export class MazeLayer {
     ctx.globalAlpha = 1;
   }
 
-  /** World space, the ball pass: halos, glossy bodies and – with a roster's ball names – the names. */
+  /**
+   * World space, the ball pass: halos, the racers' rings (--- maze-racer-ring ---), glossy bodies and – with a roster's ball
+   * names – the names. Three passes – every halo, every ring, every body – so where two racers meet no ring covers a body.
+   */
   drawBodies(ctx: CanvasRenderingContext2D, view: MazeView, o: MazeRenderOptions) {
     ctx.save();
+    ctx.globalAlpha = 1;
+    for (let k = 0; k < view.count; k++) {
+      const b = this.drawn[k];
+      if (!b) continue;
+      const hs = b.radius * 6;
+      ctx.drawImage(this.haloSprite(this.colorOf(k)), b.x - hs / 2, b.y - hs / 2, hs, hs);
+    }
+    // --- maze-racer-ring --- a dark disc, then the ring in the racer's colour on it: dark on both sides of the line
+    for (let k = 0; k < view.count; k++) {
+      const b = this.drawn[k];
+      if (!b) continue;
+      const ring = mazeRingOf(b.radius, view.field.cell, this.ring);
+      ctx.fillStyle = MAZE_RING_DARK;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, ring.outer, 0, TWO_PI);
+      ctx.fill();
+      ctx.strokeStyle = this.colorOf(k);
+      ctx.lineWidth = ring.line;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, ring.radius, 0, TWO_PI);
+      ctx.stroke();
+    }
+    // --- end maze-racer-ring ---
     for (let k = 0; k < view.count; k++) {
       const b = this.drawn[k];
       if (!b) continue;
       const color = this.colorOf(k);
       const r = b.radius;
-      const halo = this.haloSprite(color);
-      const hs = r * 6;
-      ctx.globalAlpha = 1;
-      ctx.drawImage(halo, b.x - hs / 2, b.y - hs / 2, hs, hs);
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(b.x, b.y, r, 0, TWO_PI);
@@ -591,14 +647,15 @@ export class MazeLayer {
       ctx.fill();
       if (o.showNames && k < o.roster.length && k < view.teamCount) {
         const fs = Math.max(9, 1.6 * r);
+        const ny = b.y - Math.max(1.6 * r, mazeRingOf(r, view.field.cell, this.ring).outer); // --- maze-racer-ring --- (the name above the ring)
         ctx.font = this.font(fs, 800);
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
         ctx.lineWidth = Math.max(2, 0.18 * fs);
         ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
-        ctx.strokeText(this.nameOf(k), b.x, b.y - 1.6 * r);
+        ctx.strokeText(this.nameOf(k), b.x, ny);
         ctx.fillStyle = this.rgba(k, 1);
-        ctx.fillText(this.nameOf(k), b.x, b.y - 1.6 * r);
+        ctx.fillText(this.nameOf(k), b.x, ny);
       }
     }
     ctx.restore();

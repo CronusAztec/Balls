@@ -400,6 +400,36 @@ export const DEFAULT_ORB_GRID_LABELS: OrbGridLabels = {
  */
 export const IN_PHASE_SHOW_MS = 4000;
 
+// --- orb-countdown ---
+/**
+ * (Round three) The countdown to a rhythm field's first IN PHASE, under the count line: until then nothing on the canvas said
+ * that every orb lands together at the cycle's end (26 s on the page's start look). A thin bar fills towards that moment with
+ * the whole seconds left beside it (digits, no words), both in the IN PHASE lime over the last `COUNTDOWN_LIME_MS`. Drawn
+ * with the HUD only, and gone from the first IN PHASE on: the next one is a whole cycle later, past the clip. Draw-only.
+ */
+/** The bar's width and height (of the square; the height at least `COUNTDOWN_BAR_MIN_PX`: about 3 px on a phone). */
+export const COUNTDOWN_BAR_WIDTH = 0.3;
+export const COUNTDOWN_BAR_HEIGHT = 0.008;
+export const COUNTDOWN_BAR_MIN_PX = 3;
+/** The last stretch before IN PHASE drawn in its lime (ms). */
+export const COUNTDOWN_LIME_MS = 3000;
+
+/**
+ * Ms left at `timeMs` to the field's first IN PHASE – a rhythm field with the polyrhythm on plans it at the end of its cycle –
+ * or −1 when no countdown is drawn: no planned moment (the decay model, or the polyrhythm off), the moment reached, the run over.
+ */
+export function orbCountdownMs(view: Pick<OrbGridView, "model" | "resolvePlanMs" | "cycleMs" | "resolveAtMs" | "finished">, timeMs: number): number {
+  if (view.model !== "rhythm" || !(view.resolvePlanMs > 0) || !(view.cycleMs > 0) || view.resolveAtMs >= 0 || view.finished) return -1;
+  const left = view.cycleMs - timeMs;
+  return left > 0 ? left : -1;
+}
+
+/** The countdown's digits: the whole seconds left, rounded up ("26s" at the start of a 26 s cycle, "1s" in its last second). */
+export function orbCountdownText(msLeft: number): string {
+  return `${Math.max(1, Math.ceil(msLeft / 1000 - 1e-9))}s`;
+}
+// --- end orb-countdown ---
+
 /** The end banner for a finished view (--- orb-rhythm --- or a rhythm field's IN PHASE banner, at the latest cycle end). */
 export function orbGridBanner(view: OrbGridView, labels: OrbGridLabels): { title: string; sub: string } {
   // --- orb-rhythm --- a rhythm field: IN PHASE at the latest cycle end, or – the clip ended between two – TIME! and the cycle
@@ -1143,8 +1173,9 @@ export class OrbGridLayer {
 
   /**
    * The "1089 bouncing orbs" line at the top of the square the recorder crops to (screen space, part of the recording): on the
-   * left, or on the right while the teams scoreboard holds the left corner. Returns its bottom (0 when it is off) – where the
-   * top captions start.
+   * left, or on the right while the teams scoreboard holds the left corner – and under it, on the same side, the countdown to
+   * a rhythm field's first IN PHASE (--- orb-countdown ---). Returns their bottom (0 when they are off) – where the top captions
+   * start.
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: OrbGridView, labels: OrbGridLabels, width: number, height: number, inset = 0, right = false, timeMs = view.timeMs /* --- orb-rhythm --- */): number {
     // --- orb-rhythm --- the visual metronome (the bar at the top, the dot strip at the bottom) and the IN PHASE banner of a
@@ -1167,8 +1198,43 @@ export class OrbGridLayer {
     ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
     ctx.fillText(labels.hud(String(view.count)), right ? left + side - 0.045 * side : left + 0.045 * side, yy);
     ctx.restore();
+    // --- orb-countdown --- the bar and the seconds left to the first IN PHASE, under the count line
+    const msLeft = orbCountdownMs(view, timeMs);
+    if (msLeft > 0) return Math.max(this.drawCountdown(ctx, msLeft / view.cycleMs, orbCountdownText(msLeft), msLeft <= COUNTDOWN_LIME_MS, left, side, yy + 0.45 * fs, fs, right), metroBottom);
+    // --- end orb-countdown ---
     return Math.max(yy + 0.35 * fs, metroBottom);
   }
+
+  // --- orb-countdown ---
+  /**
+   * The countdown row starting at `rowTop` (screen space): the bar – a dim track filling from its left end as the cycle runs
+   * (`share` of it still to go) – with the digits after it, or before it on the right side; white, the lime once `lime`.
+   * Returns the row's bottom.
+   */
+  private drawCountdown(ctx: CanvasRenderingContext2D, share: number, text: string, lime: boolean, left: number, side: number, rowTop: number, fs: number, right: boolean): number {
+    const dfs = 0.9 * fs;
+    const mid = rowTop + 0.5 * dfs;
+    const w = COUNTDOWN_BAR_WIDTH * side;
+    const h = Math.max(COUNTDOWN_BAR_MIN_PX, COUNTDOWN_BAR_HEIGHT * side);
+    const x0 = right ? left + side - 0.045 * side - w : left + 0.045 * side;
+    const color = lime ? ORB_BANNER_TITLE : "rgba(255, 255, 255, 0.92)";
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.fillRect(x0, mid - h / 2, w, h);
+    const done = w * Math.max(0, Math.min(1, 1 - share));
+    ctx.fillStyle = color;
+    if (done > 0) ctx.fillRect(x0, mid - h / 2, done, h);
+    ctx.font = `600 ${dfs.toFixed(1)}px sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = right ? "right" : "left";
+    ctx.fillText(text, right ? x0 - 0.4 * dfs : x0 + w + 0.4 * dfs, mid);
+    ctx.restore();
+    return rowTop + dfs + 0.2 * fs;
+  }
+  // --- end orb-countdown ---
 
   // --- orb-rhythm ---
   /**
