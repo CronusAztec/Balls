@@ -55,7 +55,7 @@ import { VORTEX_KEYS } from "./sections/VortexSection";
 import { WALL_WOBBLE_KEYS } from "./sections/WallWobbleSection";
 import { EXIT_BEHAVIOR_KEYS, SPLAT_BARRIER_KEYS } from "./sections/ExitSplatSection"; // --- gerald-exit-splat ---
 import { supportsMovingExits, supportsSplats } from "@/lib/physics/exitSplat"; // --- gerald-exit-splat ---
-import { ballRowsOf } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1)
+import { ballRowsOf, type PanelRowSettings } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1)
 
 /*
  * --- review fix (site-redesign) --- Which of the panel's searchable controls a mode shows: the Wall section's rules (shared
@@ -196,6 +196,9 @@ export interface PanelShown {
   ballPicture: boolean;
   /** --- dead-controls --- (round three S3.1) Brick Smash's Hollow balls (absent: on, its default): its balls wear Ball Color only with them off. */
   brOutline?: boolean;
+  /** --- dead-controls --- (round three, fix) Grow's growth law and Colour by size (absent: the approach law, no colour by size): lib/panelRows.ts. */
+  growLaw?: PanelRowSettings["growLaw"];
+  growHue?: boolean;
   showTrails: boolean;
   glassGates: boolean;
   /** A circular wall is in play (WallWobbleSection's hasWobblyWalls()). */

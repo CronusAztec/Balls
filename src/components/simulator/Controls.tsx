@@ -1805,6 +1805,8 @@ export default function Controls(props: ControlsProps) {
     mode: s.mode,
     ballPicture: !!props.ballImage || !!props.ballEmoji,
     brOutline: s.brOutline, // --- dead-controls --- (Brick Smash's Ball Color)
+    growLaw: s.growLaw, // --- dead-controls --- (round three, fix: Grow's Ball Size and Ball Color)
+    growHue: s.growHue,
     showTrails: s.showTrails,
     glassGates: s.glassGates,
     wobblyWalls: hasWobblyWalls(s),

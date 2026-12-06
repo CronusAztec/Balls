@@ -16,6 +16,7 @@ import { FL_STAGES } from "@/lib/physics/modes/fightLeague";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { ballRowsOf, starterThemeCards } from "@/lib/panelRows";
 import { starterSettings } from "@/lib/modePages";
+import { startSettings } from "@/lib/studioLooks"; // --- dead-controls --- (round three, fix) Grow's start look
 import { defaultSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 
 /*
@@ -92,6 +93,28 @@ describe("the panel's ball rows (lib/panelRows.ts)", () => {
     expect(offered("brickRebuild", { brOutline: false })).toEqual(["ballColor"]);
     expect(offered("brickRebuild", { brOutline: false, ballPicture: true })).toEqual([]);
     expect(en.BrickRebuild.brOutlineTip).toMatch(/Off: the balls use your ball look/);
+  });
+
+  // --- dead-controls --- (round three, fix) Grow's chord laws (add, multiply) start every ball at the Start Size share of the
+  // ring, not at Ball Size, and its Colour by size paints every ball along its ramp: the still camera showed the same picture
+  // with Ball Size 4 and 24 under those two laws, and with red and the Rainbow Ball under each law with Colour by size on
+  it("leave Grow's Ball Size out under its chord laws and its Ball Color while it colours by size; its bare link shows all four", () => {
+    const look = startSettings("grow");
+    expect([look.growLaw, look.growHue]).toEqual(["multiply", true]);
+    expect(ballRowsOf("grow", look)).toEqual({ ...ALL, size: false, color: false });
+    expect(ballRowsOf("grow", { growLaw: "add", growHue: false })).toEqual({ ...ALL, size: false });
+    expect(ballRowsOf("grow", { growLaw: "multiply", growHue: false })).toEqual({ ...ALL, size: false });
+    expect(ballRowsOf("grow", { growLaw: "add", growHue: true })).toEqual({ ...ALL, size: false, color: false });
+    expect(ballRowsOf("grow", { growLaw: "approach", growHue: true })).toEqual({ ...ALL, color: false });
+    expect(ballRowsOf("grow", defaultSettings("grow"))).toEqual(ALL);
+    expect(defaultSettings("grow").growLaw).toBe("approach");
+    expect(offered("grow", { growLaw: "multiply", growHue: true })).toEqual(["ballSpeed", "gravity"]);
+    expect(offered("grow", { growLaw: "add", growHue: false })).toEqual(["ballSpeed", "ballColor", "gravity"]);
+    expect(offered("grow", { growLaw: "approach", growHue: false })).toEqual(["ballSpeed", "ballSize", "ballColor", "gravity"]);
+    expect(starterSettings("grow")).toEqual(["theme", "ballSpeed", "durationSpan", "topText"]);
+    // the palette and the panel's search read the same two settings as the panel
+    expect(source("src/components/simulator/Controls.tsx")).toContain("growLaw: s.growLaw,");
+    expect(source("src/components/simulator/Controls.tsx")).toContain("growHue: s.growHue,");
   });
 
   it("leave a hidden row out of the panel's search and the command palette, and every shown row in", () => {

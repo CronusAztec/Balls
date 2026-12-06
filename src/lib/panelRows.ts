@@ -26,8 +26,11 @@ export interface BallRows {
   gravity: boolean;
 }
 
-/** What besides the mode decides a row: Brick Smash's Hollow balls (`brOutline`) and Fight League's Stage (`flStage`). */
-export type PanelRowSettings = Partial<Pick<SimulatorSettings, "brOutline" | "flStage">>;
+/**
+ * What besides the mode decides a row: Brick Smash's Hollow balls (`brOutline`), Fight League's Stage (`flStage`), and
+ * Grow's growth law and Colour by size (`growLaw`, `growHue`: --- dead-controls --- round three, fix).
+ */
+export type PanelRowSettings = Partial<Pick<SimulatorSettings, "brOutline" | "flStage" | "growLaw" | "growHue">>;
 
 const ALL_ROWS: BallRows = { speed: true, size: true, color: true, gravity: true };
 const NO_ROWS: BallRows = { speed: false, size: false, color: false, gravity: false };
@@ -58,10 +61,17 @@ const BALL_ROWS: Readonly<Partial<Record<ModeId, BallRows>>> = {
  * The page-level ball rows a mode shows. `s` decides one of them: Brick Smash's balls wear the page's ball look (Ball Color,
  * the Rainbow Ball) only with its Hollow balls switched off, as its tip says; with the switch on (its default) they are
  * white with a dark rim.
+ * --- dead-controls --- (round three, fix) And two of Grow's: its add and multiply laws start every ball at the Start Size
+ * share of the ring, never at Ball Size, and its Colour by size paints every ball along its ramp, over Ball Color and the
+ * Rainbow Ball. The still camera (seed 7, seconds 3 and 8) showed the same picture with Ball Size 4 and 24 under the add and
+ * multiply laws, Colour by size on and off, and with red and the Rainbow Ball under each of the three laws with it on (the
+ * start look: multiply, on); under the approach law, its bare link's, Ball Size changes the picture, and Ball Color does
+ * with Colour by size off.
  */
 export function ballRowsOf(mode: ModeId, s: PanelRowSettings = {}): BallRows {
   const rows = BALL_ROWS[mode] ?? ALL_ROWS;
   if (mode === "brickRebuild") return { ...rows, color: s.brOutline === false };
+  if (mode === "grow") return { ...rows, size: rows.size && s.growLaw !== "add" && s.growLaw !== "multiply", color: rows.color && s.growHue !== true };
   return rows;
 }
 
