@@ -30,6 +30,7 @@ import {
 } from "@/lib/siteDesign";
 import { MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
 import { RECENT_MODES_KEY, RECENT_MODES_MAX, parseRecentModes, readRecentModes, rememberRecentMode, withRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
+import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- mode-search --- (round three S2.3) Mode Lab's games
 import changelog from "@/content/changelog.json";
 import pkg from "../package.json";
 import { paletteKeyGroups, type ControlSection } from "@/components/simulator/Controls";
@@ -359,6 +360,57 @@ describe("mode search", () => {
     expect(modeSearchWords("fightLeague", "pl")).toBe(`${MODE_SEARCH_WORDS.fightLeague.pl} ${MODE_SEARCH_WORDS.fightLeague.en} fight League`);
     expect(modeSearchWords("fightLeague", "en")).toBe(`${MODE_SEARCH_WORDS.fightLeague.en} fight League`);
   });
+
+  // --- mode-search --- (round three S2.3) the games and the genres people name when they look for what a mode shows
+  it("finds the games a visitor names: plinko, tetris, breakout, pong, countries, who wins, asmr", () => {
+    expect(find("en", "plinko")[0]).toBe("drop");
+    expect(find("en", "tetris")[0]).toBe("perfectFit");
+    expect(find("en", "breakout")[0]).toBe("brickRebuild");
+    expect(find("en", "pong")[0]).toBe("paddle");
+    expect(find("en", "2048")[0]).toBe("mergeRing");
+    expect(find("en", "geometry dash")).toEqual(["runner"]);
+    expect(find("pl", "kraje")[0]).toBe("landClaim");
+    expect(find("es", "países")[0]).toBe("landClaim");
+    expect(find("en", "who wins")).toEqual(modesOnShelf("battle"));
+    expect(find("pl", "kto wygra")).toEqual(modesOnShelf("battle"));
+    expect(find("es", "quién gana")).toEqual(modesOnShelf("battle"));
+    expect(find("en", "asmr")).toEqual(modesOnShelf("loops"));
+    expect(find("pl", "relaks")).toEqual(modesOnShelf("loops"));
+    expect(find("es", "relajante")).toEqual(modesOnShelf("loops"));
+    // (an English game's name answers on every page, as the English words do)
+    for (const locale of ["pl", "es"] as const) expect(find(locale, "plinko"), locale).toEqual(["drop"]);
+  });
+
+  // --- mode-search --- (round three S2.3) the wall and the picker hand Mode Lab its games' names (from the catalog, so a new
+  // game comes along), and they count as its search words: below every mode's own name
+  it("finds Mode Lab by the name of each of its games in the page's language, and changes no other list", () => {
+    const labWords = (locale: keyof typeof CATALOGS) => BLUEPRINT_CATALOG_IDS.map((id) => (CATALOGS[locale].Blueprints as Record<string, { name: string }>)[id].name).join(" ");
+    const withLab = (locale: keyof typeof CATALOGS): ModeSearchItem[] => itemsOf(locale).map((item) => (item.id === "blueprint" ? { ...item, words: labWords(locale) } : item));
+    const findLab = (locale: keyof typeof CATALOGS, query: string) => searchModes(withLab(locale), query, locale);
+    for (const q of ["ring breaker", "thin ice", "hot potato", "peg race", "tier climb", "grow or go"]) expect(findLab("en", q)[0], q).toBe("blueprint");
+    expect(findLab("pl", "cienki lód")[0]).toBe("blueprint");
+    expect(findLab("es", "hielo fino")[0]).toBe("blueprint");
+    for (const locale of SEARCH_LOCALES) {
+      for (const id of BLUEPRINT_CATALOG_IDS) {
+        const name = (CATALOGS[locale].Blueprints as Record<string, { name: string }>)[id].name;
+        expect(findLab(locale, name)[0], `${locale} "${name}"`).toBe("blueprint");
+      }
+    }
+    // (without them, as before: a game's name finds nothing)
+    expect(find("en", "thin ice")).toEqual([]);
+    expect(find("en", "hot potato")).toEqual([]);
+    // a race now lists Peg Race's Mode Lab last
+    expect(findLab("en", "race")).toEqual(["race", "maze", "blueprint"]);
+    expect(findLab("en", "races")).toEqual(["race", "maze", "blueprint"]);
+    expect(findLab("pl", "wyscig")).toEqual(["race", "maze", "blueprint"]);
+    // every mode's own name still comes first, in every language and by its English name on the other pages
+    for (const locale of SEARCH_LOCALES) for (const item of withLab(locale)) expect(findLab(locale, item.name)[0], `${locale} "${item.name}"`).toBe(item.id);
+    for (const locale of ["pl", "es"] as const) for (const item of itemsOf("en")) expect(findLab(locale, item.name)[0], `${locale} "${item.name}"`).toBe(item.id);
+    // and the lists a visitor gets for what they want to see are the same
+    const same: [keyof typeof CATALOGS, string][] = [["en", "fight"], ["en", "merge"], ["en", "loop"], ["en", "music"], ["en", "countdown"], ["en", "duel"], ["en", "dvd"], ["en", "ctf"], ["en", "rhythm"], ["en", "smash"], ["en", "pendulum"], ["en", "battle"], ["en", "who wins"], ["en", "asmr"], ["pl", "walka"], ["pl", "petla"], ["es", "pelea"], ["es", "musica"]];
+    for (const [locale, q] of same) expect(findLab(locale, q), `${locale} ${q}`).toEqual(find(locale, q));
+    expect(findLab("en", "glass").slice(0, 2)).toEqual(["glass", "spiralGlass"]);
+  });
 });
 
 /* --- mode-shelves --- the command palette lists the modes and Change mode next to the groups and the settings */
@@ -611,6 +663,14 @@ describe("SiteRedesign messages", () => {
   });
   it("keep the hero headline at eight words or fewer", () => {
     for (const m of [en, pl, es]) expect(m.SiteRedesign.hero.title.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(8);
+  });
+  // --- modes-index --- (round three S2.3) the footer's Modes column ends with the modes index, under the index's own name
+  it("name the modes index in the footer as the index names itself, and the footer links it", () => {
+    for (const m of [en, pl, es]) expect(m.SiteRedesign.footer.allModes).toBe(m.ModePage.index.badge);
+    const footer = fs.readFileSync(path.join(__dirname, "..", "src", "components", "site", "Footer.tsx"), "utf8");
+    expect(footer).toMatch(/<Link href=\{MODE_PAGES_PATH\} className=\{linkClass\} data-testid="footer-all-modes">\s*\{s\("footer\.allModes"\)\}/);
+    expect(footer.indexOf('s("footer.allModes")')).toBeGreaterThan(footer.indexOf("modeShelves().map("));
+    expect(footer.indexOf('s("footer.allModes")')).toBeLessThan(footer.indexOf('s("footer.legal")'));
   });
 });
 

@@ -9,6 +9,7 @@ import { BUILD_COMMIT, BUILD_COMMIT_DATE, buildLabel } from "@/lib/buildInfo"; /
 import { LEGAL_NAME, LEGAL_VAT_ID } from "@/lib/operator"; // --- build-identity --- the imprint line (empty until the owner sets NEXT_PUBLIC_LEGAL_NAME); --- legal-audit --- the VAT number after it
 import { SHOW_SHELF_EVENT, modeShelves } from "@/lib/siteDesign";
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
+import { MODE_PAGES_PATH } from "@/lib/modePagePath"; // --- modes-index ---
 import { useSwitchLocale } from "./useSwitchLocale"; // --- site-nav ---
 import InstallAppButton from "@/components/site/InstallAppButton"; // --- pwa ---
 import Kbd from "@/components/ui/Kbd";
@@ -32,6 +33,8 @@ import { cx } from "@/components/ui/cx";
  * --- play-on-arrival --- (round three S2.2) The Product column's Studio link plays the studio's run as it opens, as the
  * header's Open the studio does (lib/playOnArrival.ts). Not inside the studio: it is open already, and the word would wait
  * there for a studio that never asks.
+ * --- modes-index --- (round three S2.3) The Modes column ends with All modes, the modes index (/modes/: every mode page,
+ * shelf by shelf), so every page links to it, not only the mode pages. The landing page's See the modes keeps meaning the wall.
  */
 
 /** --- not-found-languages --- The page the language links lead to, where the page says so (null: the page itself). */
@@ -112,6 +115,12 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
                 <span className="num ml-2 text-xs text-ink-3">{f.modes.length}</span>
               </li>
             ))}
+            {/* --- modes-index --- (round three S2.3) the index of the mode pages, last */}
+            <li>
+              <Link href={MODE_PAGES_PATH} className={linkClass} data-testid="footer-all-modes">
+                {s("footer.allModes")}
+              </Link>
+            </li>
           </ul>
         </div>
         <div>

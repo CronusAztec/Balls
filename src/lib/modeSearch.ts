@@ -14,6 +14,10 @@ import { fold, shelfOf, type ShelfId } from "@/lib/siteDesign";
  *
  * Keep a list to what the mode shows. No word that names a setting of the panel ("gravity", "speed", "size"): the
  * palette lists modes next to settings, and a mode that answers to a setting's name would crowd them.
+ * --- mode-search --- (round three S2.3) A list also holds the game or the genre a visitor names when they look for what
+ * the mode shows ("plinko", "tetris", "pong", "2048", "who wins", "asmr"). A card's `words` add what a list cannot hold:
+ * Mode Lab answers to the names of its games in the page's language, which the wall's caller reads from the catalog, so a
+ * new game of the catalog is found with no edit here.
  */
 
 export const SEARCH_LOCALES = ["en", "pl", "es"] as const;
@@ -23,9 +27,9 @@ type Words = Record<SearchLocale, string>;
 /** The words every mode of a shelf answers to. */
 export const SHELF_SEARCH_WORDS: Record<ShelfId, Words> = {
   escape: { en: "escape rings break out", pl: "ucieczka pierścienie wyjście", es: "escape anillos salir" },
-  battle: { en: "battle fight versus war winner", pl: "bitwa walka wojna zwycięzca", es: "batalla pelea lucha guerra ganador" },
+  battle: { en: "battle fight versus war winner who wins vs", pl: "bitwa walka wojna zwycięzca kto wygra", es: "batalla pelea lucha guerra ganador quién gana" },
   music: { en: "music rhythm beat song notes melody", pl: "muzyka muzyczne rytm bit piosenka nuty melodia", es: "música ritmo canción notas melodía" },
-  loops: { en: "loop loops pattern satisfying sync", pl: "pętla pętle wzór synchronizacja", es: "bucle bucles patrón sincronía" },
+  loops: { en: "loop loops pattern satisfying sync asmr relaxing", pl: "pętla pętle wzór synchronizacja relaks", es: "bucle bucles patrón sincronía relajante" },
   smash: { en: "smash merge break destroy score", pl: "rozbijanie łączenie niszczenie punkty", es: "romper fusionar destruir puntos" },
   journey: { en: "journey story stages", pl: "podróż historia etapy", es: "viaje historia etapas" },
   lab: { en: "lab new rules games", pl: "laboratorium nowe zasady gry", es: "laboratorio nuevos reglas juegos" },
@@ -43,7 +47,7 @@ export const MODE_SEARCH_WORDS: Record<ModeId, Words> = {
   shatter: { en: "crack chip smash segments", pl: "pęknięcia kruszenie segmenty", es: "grietas trozos segmentos" },
   colorMatch: { en: "colour colours matching", pl: "kolor kolory pasujące", es: "colores coincidencia" },
   portal: { en: "teleport warp twin", pl: "teleport przeskok", es: "teletransporte salto" },
-  drop: { en: "ball pegs pegboard rain", pl: "kołki deszcz", es: "clavijas lluvia" },
+  drop: { en: "ball pegs pegboard rain plinko galton", pl: "kołki deszcz", es: "clavijas lluvia" },
   box: { en: "bouncing shapes dvd logo corner squares countdown", pl: "dvd logo róg kwadraty odliczanie", es: "dvd logo esquina cuadrados cuenta atrás" },
   pendulum: { en: "wave pendulums", pl: "wahadło fale", es: "péndulo ondas" },
   polyrhythm: { en: "metronomes tempo ticks flash", pl: "metronom tempo błysk", es: "metrónomo tempo destello" },
@@ -53,12 +57,12 @@ export const MODE_SEARCH_WORDS: Record<ModeId, Words> = {
   doublePendulum: { en: "harp strings chaos", pl: "harfa struny chaos", es: "arpa cuerdas caos" },
   illusion: { en: "circle optical trick", pl: "złudzenie optyczne trik", es: "óptica truco" },
   stringBattle: { en: "threads web lives duel", pl: "nici sieć życia pojedynek", es: "hilos red vidas duelo" },
-  powerLayers: { en: "rainbow stack double", pl: "tęcza stos podwajanie", es: "arcoíris pila doblar" },
-  race: { en: "racing grand prix track podium squares", pl: "wyścigi tor podium kwadraty", es: "carreras pista podio cuadrados" },
+  powerLayers: { en: "rainbow stack double fibonacci", pl: "tęcza stos podwajanie", es: "arcoíris pila doblar" },
+  race: { en: "racing grand prix track podium squares marble", pl: "wyścigi tor podium kwadraty", es: "carreras pista podio cuadrados" },
   battle: { en: "royale squares health last standing", pl: "kwadraty życie ostatni", es: "cuadrados vida último" },
   ctf: { en: "capture flag teams squares", pl: "flaga drużyny kwadraty", es: "bandera equipos cuadrados" },
-  runner: { en: "run jump square", pl: "bieg skok kwadrat", es: "correr salto cuadrado" },
-  paddle: { en: "keep up platform catch", pl: "platforma łapanie paletka", es: "plataforma atrapar pala" },
+  runner: { en: "run jump square geometry dash", pl: "bieg skok kwadrat", es: "correr salto cuadrado" },
+  paddle: { en: "keep up platform catch pong", pl: "platforma łapanie paletka", es: "plataforma atrapar pala" },
   vortex: { en: "sound whirlpool funnel spiral", pl: "wir lejek spirala", es: "remolino embudo espiral" },
   journey: { en: "gerald commute home", pl: "gerald droga dom", es: "gerald camino casa" },
   bullseye: { en: "darts dartboard pegs confetti", pl: "rzutki tarcza kołki konfetti", es: "dardos diana clavijas confeti" },
@@ -67,18 +71,18 @@ export const MODE_SEARCH_WORDS: Record<ModeId, Words> = {
   maze: { en: "labyrinth race exit escape", pl: "labirynt wyścig wyjście", es: "laberinto carrera salida" },
   conveyor: { en: "belt pile counter", pl: "taśma stos licznik", es: "cinta pila contador" },
   orbGrid: { en: "bouncing orbs waves field thousands", pl: "kule fale pole tysiące", es: "esferas ondas campo miles" },
-  fightLeague: { en: "duel fighters weapons characters tournament", pl: "pojedynek wojownicy broń postacie turniej", es: "duelo luchadores armas personajes torneo" },
-  landClaim: { en: "blocks columns teams conquer", pl: "bloki kolumny drużyny podbój", es: "bloques columnas equipos conquistar" },
+  fightLeague: { en: "duel fighters weapons characters tournament 1v1", pl: "pojedynek wojownicy broń postacie turniej", es: "duelo luchadores armas personajes torneo" },
+  landClaim: { en: "blocks columns teams conquer countries nations", pl: "bloki kolumny drużyny podbój państwa kraje", es: "bloques columnas equipos conquistar países naciones" },
   colourSort: { en: "color sorting gates", pl: "kolory bramki sortowanie", es: "colores puertas ordenar" },
   starChords: { en: "stars polygons geometry", pl: "gwiazdy wielokąty geometria", es: "estrellas polígonos geometría" },
   hoops: { en: "spinning beads climb", pl: "koraliki wirowanie obręcze", es: "cuentas giro aros" },
   ellipseFoci: { en: "focus shot volley billiards", pl: "elipsa salwa bilard", es: "elipse salva billar" },
   beatMachine: { en: "marbles xylophone staircase", pl: "kulki cymbałki schody", es: "canicas xilófono escalera" },
   waveTank: { en: "water ripple bells stripes", pl: "woda fale dzwonki", es: "agua ondas campanas" },
-  brickRebuild: { en: "smash bricks picture pixels", pl: "cegły obraz piksele", es: "ladrillos imagen píxeles" },
+  brickRebuild: { en: "smash bricks picture pixels breakout arkanoid", pl: "cegły obraz piksele", es: "ladrillos imagen píxeles" },
   drawingMachine: { en: "pen harmonograph flower pendulums", pl: "pióro harmonograf kwiat wahadła", es: "pluma armonógrafo flor péndulos" },
-  perfectFit: { en: "pieces puzzle blocks fill", pl: "klocki układanka wypełnianie", es: "piezas rompecabezas bloques" },
-  mergeRing: { en: "fuse fusion tiers overflow", pl: "łączenie scalanie fuzja poziomy", es: "fusionar fusión niveles" },
+  perfectFit: { en: "pieces puzzle blocks fill tetris pentomino", pl: "klocki układanka wypełnianie", es: "piezas rompecabezas bloques" },
+  mergeRing: { en: "fuse fusion tiers overflow suika 2048", pl: "łączenie scalanie fuzja poziomy", es: "fusionar fusión niveles" },
   spiralGlass: { en: "chip laps frosted", pl: "szkło okrążenia kruszenie", es: "vidrio vueltas astillar" },
   songRing: { en: "guess name piano playhead quiz", pl: "zgadnij pianino wskazówka quiz", es: "adivina piano aguja quiz" },
   sandPlate: { en: "chladni cymatics resonance mandala", pl: "piasek chladni cymatyka figury rezonans mandala", es: "chladni cimática figuras resonancia mandala" }, // --- review fix (C3) --- (what the plate shows, no word of its panel)
@@ -134,6 +138,8 @@ export interface ModeSearchItem {
   description: string;
   /** The shelf's chip label. */
   shelf: string;
+  /** --- mode-search --- (round three S2.3) More words the mode answers to, at the rank of its search words (Mode Lab's games by name). */
+  words?: string;
 }
 
 /**
@@ -155,7 +161,7 @@ export function searchModes(items: readonly ModeSearchItem[], query: string, loc
   items.forEach((item, index) => {
     const name = fold(item.name);
     const inName = tokens(item.name);
-    const inWords = tokens(modeSearchWords(item.id, at));
+    const inWords = tokens(item.words ? `${modeSearchWords(item.id, at)} ${item.words}` : modeSearchWords(item.id, at)); // --- mode-search --- (round three S2.3)
     const inShelf = tokens(`${item.shelf} ${shelfSearchWords(shelfOf(item.id), at)}`);
     const inLine = tokens(item.description);
     let worst = 4;

@@ -6021,7 +6021,8 @@
     "footer": {
       "product": "Producto",
       "modes": "Modos",
-      "legal": "Legal"
+      "legal": "Legal",
+      "allModes": "Todos los modos"
     },
     "families": {
       "escape": "Escape",
