@@ -627,6 +627,15 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  * a median 2.9 s (the link base 6.3 s, the card at speed 400 4.5 s), 16 sounds a second (8 and 11; the mode's budget of eight a
  * frame stays). The link base, its links, the Challenge look and Circle Royale keep speed 400 (Circle Royale: 13 of 200 runs
  * past 30 s, and under 10 s on 61 of 200 at the audit's 7 HP and speed 600, so it waits for a rule of its own).
+ *
+ * --- colour-sort-payoff --- (round three M2.2) Colour Sort starts on 50 balls a colour, size 8 (a radius of 2.5 world px against
+ * 1.41: about 4 CSS px across on a phone, 2 before), at ball speed 340 through gates of 55°: its first visit sorted once a clip,
+ * at about 15 s, and waited half of it for the last stragglers. Through the finder's engine, seeds 1–60 in both worlds: the first
+ * sort at a median 6.6 s (800 × 450) and 7.1 s (450 × 450), 4.9–13.1 s, and 2 to 4 sorts in 30 s (3 on 87 of 120 runs); the link
+ * base's first sort at a median 15.3 and 15.2 s, one sort in 30 s on 97 of 120. Chromium plays other runs of it on every seed, the
+ * link base's too, with the same spread: a median 7.1 s in both worlds, 2 to 4 sorts (3 on 85 of 120), the link base one sort on
+ * 102 of 120. A loop, so Find keeps the page's 30. The link base, its links, the gallery's Colour Bullseye and the bot's templates
+ * keep the mode's own 90 balls a colour.
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -686,6 +695,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return STRING_BATTLE_START; // --- steady-verdict --- (round two A10b)
     case "battle":
       return BATTLE_START; // --- battle-in-clip --- (round three M1.2)
+    case "colourSort":
+      return COLOUR_SORT_START; // --- colour-sort-payoff --- (round three M2.2)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -770,6 +781,11 @@ const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDurati
  * the link base's 10 HP, so the last square stands inside the clip (966 of 1,000 runs over by 27 s; the link base 674).
  */
 const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ballSpeed: 700 } as const);
+/**
+ * --- colour-sort-payoff --- (round three M2.2) Colour Sort's start look: 50 balls a colour (200), twice as wide, at ball speed 340
+ * through gates of 55°, so the bullseye sorts and mixes again two to four times a clip instead of once at about 15.6 s.
+ */
+const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

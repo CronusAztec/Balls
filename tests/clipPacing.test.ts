@@ -849,3 +849,78 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
   });
 });
 // --- end battle-in-clip ---
+
+// --- colour-sort-payoff --- (round three M2.2) Colour Sort starts on 50 balls a colour, twice as wide (size 8), at ball speed 340
+// through gates of 55° (lib/clipPacing.ts): the bullseye sorts and mixes again two to four times a clip, where the link base – 90
+// balls a colour of size 4.5 at speed 300 through gates of 35° – sorts once, at about 15 s. The link base, its links, the card's
+// gallery chip (Colour Bullseye) and the bot's templates keep the mode's own values; a loop keeps the page's 30 for Find
+describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look", () => {
+  /** A run of `settings` for `seed` in `world`, 30 s: when each sort completes (s) and the balls' radius (world px). */
+  const sortsOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {
+    const request = finderRequestOfSettings(settings, world, 35);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const view = engine.getColourSortView();
+    const sorts: number[] = [];
+    for (let frame = 1; frame <= 30 * 60; frame++) {
+      engine.update(1000 / 60, 0);
+      engine.consumeSoundEvents();
+      if (view.completions > sorts.length) sorts.push(frame / 60);
+    }
+    return { sorts, radius: view.ballRadius, balls: view.total, end: view.firstEnd };
+  };
+
+  it("starts on 50 balls a colour of size 8 at speed 340 through gates of 55°, and leaves the link base as it was", () => {
+    expect(clipStartSettings("colourSort")).toEqual({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 });
+    expect(clipPacingDefaults("colourSort")).toEqual({});
+    const base = defaultSettings("colourSort");
+    expect([base.csGateWidth, base.csPerColour, base.csSize, base.csSpeed, base.csColours, base.csGates]).toEqual([35, 90, 4.5, 300, 4, 4]);
+    expect(settingsToSearchParams(base).toString()).toBe("mode=colourSort");
+    // the start look writes its fields out in a link, and a bare link still reads the link base
+    expect(settingsToSearchParams(startSettings("colourSort")).toString()).toBe("mode=colourSort&csn=50&csw=55&csv=340&csr=8");
+    const bare = settingsFromSearchParams(new URLSearchParams("mode=colourSort"));
+    expect([bare.csGateWidth, bare.csPerColour, bare.csSize, bare.csSpeed]).toEqual([35, 90, 4.5, 300]);
+    // a loop: Find keeps the page's 30 on the start look and on the link base
+    expect([clipPacingFindSec(startSettings("colourSort")), clipPacingFindSec(base)]).toEqual([30, 30]);
+  });
+
+  it("opens the start look from its card and keeps the gallery's Colour Bullseye on the link base's run", () => {
+    const row = lookRow("colourSort");
+    expect(row.looks.map((look) => look.id)).toEqual(["plain", "card", "colour-bullseye"]);
+    const start = startSettings("colourSort");
+    const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
+    const run = (s: SimulatorSettings) => [s.csGateWidth, s.csPerColour, s.csSize, s.csSpeed];
+    // the card is the start look under the hero look's trails; the gallery chip plays the mode's own balls, as before
+    expect([run(on("card")), on("card").showTrails, start.showTrails]).toEqual([[55, 50, 8, 340], true, false]);
+    expect(run(on("colour-bullseye"))).toEqual([35, 90, 4.5, 300]);
+  });
+
+  // measured when this was written, through the finder's engine on seeds 1–60 in both worlds: the first sort at a median 6.6 s
+  // (800 × 450) and 7.1 s (450 × 450), 4.9–13.1 s, and 2 to 4 sorts in 30 s (3 on 87 of 120 runs); the link base's first sort
+  // at a median 15.3 and 15.2 s (10.6–25.7 s), one sort in 30 s on 97 of 120 runs and never more than two. The balls' radius
+  // 2.5 world px against 1.41. Below: seeds 1–12 of the start look in each world (first sorts 5.0–13.1 s), seeds 1–6 of the link
+  // base (11.5–25.7 s on seeds 1–12), one world a test so the worker answers between them
+  for (const world of WORLDS) {
+    it(`sorts two to four times in a 30 s clip on seeds 1–12 in the ${world.width} × ${world.height} world`, { timeout: 120_000 }, () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const now = sortsOf(startSettings("colourSort"), seed, world);
+        expect([label, now.balls, now.end, now.sorts.length >= 2 && now.sorts.length <= 4, now.sorts[0] >= 4.5 && now.sorts[0] <= 14]).toEqual([label, 200, "sorted", true, true]);
+      }
+    });
+  }
+
+  it("where the link base sorts once or twice, the first time past 11 s, with balls 1.75 times narrower (seeds 1–6, both worlds)", { timeout: 120_000 }, () => {
+    let once = 0;
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const before = sortsOf(defaultSettings("colourSort"), seed, world);
+        expect([label, before.balls, before.sorts.length >= 1 && before.sorts.length <= 2, before.sorts[0] > 11]).toEqual([label, 360, true, true]);
+        if (before.sorts.length === 1) once++;
+        if (seed === 1) expect([label, sortsOf(startSettings("colourSort"), seed, world).radius / before.radius >= 1.75]).toEqual([label, true]);
+      }
+    }
+    expect(once).toBeGreaterThanOrEqual(9);
+  });
+});
+// --- end colour-sort-payoff ---
