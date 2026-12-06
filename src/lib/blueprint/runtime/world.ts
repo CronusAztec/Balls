@@ -106,6 +106,8 @@ export class WorldBall {
   escaped = false;
   /** Distance from the centre where the sub-step began (ring passes). */
   pd = 0;
+  /** --- blueprint-exits-hold --- Part-way out through the rim when the run was decided (world.ts `holdExits`). */
+  leaving = false;
   /** The step of its last wall hit (one wall hit a step). */
   lastWall = -1;
   /**
@@ -235,6 +237,15 @@ export class BlueprintWorld {
    * through ice that broke after its banner).
    */
   holdTiles = false;
+  /**
+   * --- blueprint-exits-hold --- True once the run is decided (shutExits()): the circle's exits are shut. A ball that
+   * reaches an exit from inside meets it as the rim beside the exit, so the colour the banner names stays in the arena under
+   * it (Last One In's winner never leaves through the turning gap after RED STAYS IN). A ball part-way out when the run was
+   * decided (`leaving`) goes on as before until it is back inside the rim line, so nothing snaps back: Grow or Go's ball
+   * wedged in the exit stays wedged, and Peg Race's runner-up half through the gap drops on out. Rings and box arenas are as
+   * they were.
+   */
+  holdExits = false;
 
   /* the rim's exits (circle): centre angle at rotation 0 and half width, radians */
   readonly exitAt: number[] = [];
@@ -598,6 +609,12 @@ export class BlueprintWorld {
     return this.live.n;
   }
 
+  /** --- blueprint-exits-hold --- Shuts the exits once the run is decided; a ball part-way out right now is `leaving`. */
+  shutExits() {
+    this.holdExits = true;
+    for (const b of this.balls) b.leaving = b.alive && Math.hypot(b.x - this.cx, b.y - this.cy) + b.r > this.R + WALL_HALF;
+  }
+
   get tilesAlive(): number {
     return this.tiles.aliveTotal;
   }
@@ -899,6 +916,15 @@ export class BlueprintWorld {
     }
     // circle
     if (d + b.r <= R - WALL_HALF) return;
+    // --- blueprint-exits-hold --- (a decided run: the exits are shut to a ball inside; one part-way out when it was decided
+    // goes on as before until it began a sub-step back inside the rim line, so none jumps back in)
+    if (this.holdExits && d < R) {
+      if (b.leaving && b.pd + b.r <= R + WALL_HALF) b.leaving = false;
+      if (!b.leaving) {
+        this.holdInRim(b, events);
+        return;
+      }
+    }
     const exit = this.exitAround(ang, b.r / Math.max(d, 1), b.r);
     if (exit === "through") {
       if (d - b.r > R + WALL_HALF) this.escapeBall(b, events);

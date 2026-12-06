@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HeadlessBlueprint, TRIGGERS, ACTIONS, sanitizeBlueprint, validateBlueprint, type Blueprint } from "@/lib/blueprint";
+import { HeadlessBlueprint, TRIGGERS, ACTIONS, catalogBlueprint, sanitizeBlueprint, validateBlueprint, type Blueprint } from "@/lib/blueprint";
 
 /*
  * --- blueprint --- The interpreter (src/lib/blueprint/runtime/): one scenario per trigger and per action, each with a
@@ -325,6 +325,23 @@ describe("blueprint runtime: its contracts", () => {
       expect([speed, big.world.exitFitRadius() < big.world.balls[0].r, big.stats.escaped, big.world.aliveCount()]).toEqual([speed, true, 0, 1]);
       const small = run(shot(Math.floor(room) - 1, speed), 5);
       expect([speed, small.stats.escaped]).toEqual([speed, 1]);
+    }
+  });
+
+  // --- blueprint-exits-hold --- a decided run holds its exits shut: Last One In said RED STAYS IN over an empty ring, the
+  // winner gone through the turning gap at its ramped speed within 2 s of the banner (seeds 2, 4 and 12 of the 450 × 800 world)
+  it("holds a decided run's exits shut: the colour the banner names stays in the ring under it", () => {
+    for (const seed of [2, 4, 12]) {
+      const h = new HeadlessBlueprint(catalogBlueprint("lastIn"), { seed });
+      const done = h.runToEnd();
+      expect([seed, done.reason, done.winner >= 0]).toEqual([seed, "condition", true]);
+      let emptied = -1;
+      for (let i = 1; i <= 120 && emptied < 0; i++) {
+        h.step();
+        const winnerIn = h.world.balls.some((b) => b.alive && b.team === done.winner);
+        if (h.world.aliveCount() < 1 || !winnerIn) emptied = i;
+      }
+      expect([seed, emptied]).toEqual([seed, -1]);
     }
   });
 });

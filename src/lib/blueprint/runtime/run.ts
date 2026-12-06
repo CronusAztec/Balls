@@ -19,7 +19,8 @@
  * pair pass it came from stops, and the run ends the same way; nothing is ever thrown out of the engine. Randomness: only the run's own seeded generator (the mode seeds
  * it from ctx.random() once, so the engine's other draws – the cinematic director's – never shift it), drawn only where the
  * spec asks for it. No clock: a seed replays exactly. A finished run keeps its world turning (the balls still bounce under
- * the end banner) but records, plays and fires nothing more, and breaks no tile (--- blueprint-catalog-c2 ---).
+ * the end banner) but records, plays and fires nothing more, breaks no tile (--- blueprint-catalog-c2 ---) and lets no ball
+ * out through an exit but one already part-way out when it was decided (--- blueprint-exits-hold ---).
  */
 import { BLUEPRINT_LIMITS as L, BLUEPRINT_STEP_BUDGETS as BUDGET, BLUEPRINT_BALL_CEILING, BLUEPRINT_RADIUS_CEILING, BLUEPRINT_SPEED_CEILING } from "../limits";
 import { evaluateBlueprintFormula, SLOT } from "../formula";
@@ -305,6 +306,7 @@ export class BlueprintRun implements WorldEvents {
     this.world.advance(dt);
     this.world.wallBounciness = this.ctx.getPhysicsExtras().wallBounciness;
     this.world.holdTiles = this.done.finished; // --- blueprint-catalog-c2 --- (a decided run breaks no more tiles)
+    if (this.done.finished && !this.world.holdExits) this.world.shutExits(); // --- blueprint-exits-hold --- (and lets none out)
     this.world.tiles.clockMs = this.timeSec * 1000;
     if (this.done.finished) {
       this.world.beginStep(this.stats.steps, this.timeSec, dt);
