@@ -924,3 +924,71 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
   });
 });
 // --- end colour-sort-payoff ---
+
+// --- focus-shot-full-table --- (round three M2.2) Focus Shot starts on a fresh volley at every pass, the paths drawn and a transit
+// of 3 s (lib/clipPacing.ts): the whole volley crosses the table on every pass and meets every 3 s, where the link base – a refire
+// every four passes of 4 s – narrows onto the long axis and holds a cluster and a few strays from about 9 s to the refire at 16 s.
+// The link base, its links, the card's gallery chip (Comet Volley) and the bot's templates keep the mode's own values; a loop
+// keeps the page's 30 for Find
+describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start look", () => {
+  /** A run of `settings` for `seed` in `world`, 30 s: the frames of its convergences, its volleys, every transit's spread, its sounds. */
+  const passesOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {
+    const request = finderRequestOfSettings(settings, world, 35);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const view = engine.getEllipseFociView();
+    const frames: number[] = [];
+    let sounds = 0;
+    for (let frame = 1; frame <= 30 * 60; frame++) {
+      engine.update(1000 / 60, 0);
+      sounds += engine.consumeSoundEvents().length;
+      if (view.convergences > frames.length) frames.push(frame);
+    }
+    return { frames, volleys: view.volleys, spreads: [...view.spreads], sounds, paths: view.settings.paths };
+  };
+
+  it("starts on a volley every pass, the paths drawn and a transit of 3 s, and leaves the link base as it was", () => {
+    expect(clipStartSettings("ellipseFoci")).toEqual({ efReset: "every", efPaths: true, efTransit: 3 });
+    expect(clipPacingDefaults("ellipseFoci")).toEqual({});
+    const base = defaultSettings("ellipseFoci");
+    expect([base.efReset, base.efPaths, base.efTransit, base.efPasses, base.efTrail]).toEqual(["refire", false, 4, 4, 0.2]);
+    expect(settingsToSearchParams(base).toString()).toBe("mode=ellipseFoci");
+    // the start look writes its fields out in a link, and a bare link still reads the link base
+    expect(settingsToSearchParams(startSettings("ellipseFoci")).toString()).toBe("mode=ellipseFoci&efT=3&efR=every&efPa=1");
+    const bare = settingsFromSearchParams(new URLSearchParams("mode=ellipseFoci"));
+    expect([bare.efReset, bare.efPaths, bare.efTransit]).toEqual(["refire", false, 4]);
+    // a loop: Find keeps the page's 30 on the start look and on the link base
+    expect([clipPacingFindSec(startSettings("ellipseFoci")), clipPacingFindSec(base)]).toEqual([30, 30]);
+  });
+
+  it("opens the start look from its card and keeps the gallery's Comet Volley on the link base's run", () => {
+    const row = lookRow("ellipseFoci");
+    expect(row.looks.map((look) => look.id)).toEqual(["plain", "card", "comet-volley"]);
+    const start = startSettings("ellipseFoci");
+    const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
+    const run = (s: SimulatorSettings) => [s.efReset, s.efPaths, s.efTransit, s.efTrail];
+    // the card is the start look under the hero look's glow and long trails; the gallery chip plays the refire, as before
+    expect([run(on("card")), on("card").showGlow, start.showGlow]).toEqual([["every", true, 3, 0.45], true, false]);
+    expect(run(on("comet-volley"))).toEqual(["refire", false, 4, 0.45]);
+  });
+
+  // measured when this was written, through the finder's engine on seeds 1–12 in both worlds, and in Chromium the same: the motion
+  // is analytic and the seed picks only the hues and the bed's chords, so every seed plays these passes
+  for (const world of WORLDS) {
+    it(`meets every 3 s with the whole volley on every pass, where the link base narrows to a cluster (seeds 1–12, ${world.width} × ${world.height})`, () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const now = passesOf(startSettings("ellipseFoci"), seed, world);
+        const before = passesOf(defaultSettings("ellipseFoci"), seed, world);
+        // ten convergences, the last on the clip's last frame, and a fresh volley at each; the link base seven and one refire
+        expect([label, now.frames, now.volleys, now.paths]).toEqual([label, [180, 360, 540, 720, 900, 1080, 1260, 1440, 1620, 1800], 11, true]);
+        expect([label, before.frames, before.volleys, before.paths]).toEqual([label, [240, 480, 720, 960, 1200, 1440, 1680], 2, false]);
+        // every pass as wide as the first (145 world px), where the link base's fourth is under a quarter of its first (29 of 145)
+        expect([label, now.spreads.length, now.spreads.every((spread) => Math.abs(spread - now.spreads[0]) < 1), now.spreads[0] > 140]).toEqual([label, 10, true, true]);
+        expect([label, before.spreads[0] > 140, before.spreads[3] < before.spreads[0] / 4]).toEqual([label, true, true]);
+        // more passes, more wall hits: over twice the sound events (15.3 a second against 6.6 on seed 1)
+        expect([label, now.sounds > 2 * before.sounds]).toEqual([label, true]);
+      }
+    });
+  }
+});
+// --- end focus-shot-full-table ---

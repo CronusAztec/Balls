@@ -636,6 +636,15 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  * link base's too, with the same spread: a median 7.1 s in both worlds, 2 to 4 sorts (3 on 85 of 120), the link base one sort on
  * 102 of 120. A loop, so Find keeps the page's 30. The link base, its links, the gallery's Colour Bullseye and the bot's templates
  * keep the mode's own 90 balls a colour.
+ *
+ * --- focus-shot-full-table --- (round three M2.2) Focus Shot starts on a fresh volley at every pass (`efReset` "every"), the
+ * paths drawn and a transit of 3 s: its first visit's swarm narrowed onto the long axis pass by pass, so from about 9 s the table
+ * held a cluster and a few strays until the refire at 16 s. The motion is analytic, so seeds 1–12 in both worlds, in Node and in
+ * Chromium, play it the same: a convergence every 3 s (ten in 30 s, the last on the clip's last frame; the link base seven, every
+ * 4 s), eleven volleys (two), and the whole volley's width on every pass – a lateral spread of 145 world px on all ten, where the
+ * link base's runs 145, 144, 113 and 29 px and back. Sounds: 15.3 events a second against 6.6 (no level changed), and the groove
+ * bed at 8 · 60 / T BPM plays 160 against 120. A loop, so Find keeps the page's 30. The link base, its links, the gallery's Comet
+ * Volley and the bot's templates keep the refire every four passes of 4 s.
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -697,6 +706,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return BATTLE_START; // --- battle-in-clip --- (round three M1.2)
     case "colourSort":
       return COLOUR_SORT_START; // --- colour-sort-payoff --- (round three M2.2)
+    case "ellipseFoci":
+      return ELLIPSE_FOCI_START; // --- focus-shot-full-table --- (round three M2.2)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -786,6 +797,11 @@ const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ba
  * through gates of 55°, so the bullseye sorts and mixes again two to four times a clip instead of once at about 15.6 s.
  */
 const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 } as const);
+/**
+ * --- focus-shot-full-table --- (round three M2.2) Focus Shot's start look: a fresh volley at every pass, the paths drawn, a transit
+ * of 3 s, so the table is full on every pass and the volley meets ten times a clip (the link base: seven, a small cluster from 8 s).
+ */
+const ELLIPSE_FOCI_START: Partial<SimulatorSettings> = Object.freeze({ efReset: "every", efPaths: true, efTransit: 3 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and
