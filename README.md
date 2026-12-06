@@ -2861,8 +2861,8 @@ The shared pieces every loop-family simulation builds on (feature loop-foundatio
   the canvas has drawn it and the recorder has copied it as the clip's first frame (`waitForDrawnFrame()`), so the clip starts on
   the seam it ends on – the engine used to run on through the audio's and the recorder's start-up, a few frames into its cycle
   (the canvas' `data-loop-record-start-ms` is the run's time at that first frame: 0). The fast export's done line says what it
-  did besides: "Cut to 3 whole loops of 12.85 s, so it loops seamlessly." and the normaliser's gain, "Sound levelled to −14 LUFS
-  (+1.1 dB)." (`FastExport.doneLoops` / `doneGain` in en / pl / es, `fastExportDoneDetail()`; a gain that rounds to nothing is
+  did besides: "Cut to 3 whole loops of 12.85 s, so it loops seamlessly." and the normaliser's gain, "Sound levelled towards −14
+  LUFS (+1.1 dB)." (`FastExport.doneLoops` / `doneGain` in en / pl / es, `fastExportDoneDetail()`; a gain that rounds to nothing is
   left out). The loop length it names (`data-fast-loop-cycle`) is the clip's mean cycle, the last seam's time over the loops: a
   cycle that is not a whole number of simulation frames shows its seams a frame apart from it, so the last cycle alone could be a
   frame short and the loops a frame per loop short of the clip.
