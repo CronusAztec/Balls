@@ -4,6 +4,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
+import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";
 import { modeShelves } from "@/lib/siteDesign";
@@ -19,6 +20,8 @@ import { IconArrowRight } from "@/components/ui/icons";
  * (the page's own name; the header's "Modes" is the wall), its family to that family's list (/modes/#loops), and so does its
  * closing "See every mode". The words are the modes' own (Modes.<id>.name and .description), the shelves'
  * names (SiteRedesign.families) and this page's few lines (ModePage.index). Drawn on the server: no client messages.
+ * --- play-on-arrival --- (round three S2.2) the closing Open the studio plays the studio's run as it opens, as the hero's and
+ * the header's do (StudioLink, lib/playOnArrival.ts).
  */
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -98,10 +101,10 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
 
           <div className="mt-16 flex flex-col items-start gap-5 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-[56ch] text-md text-ink-2">{t("outro")}</p>
-            <Link href="/simulator" className={buttonClass({ variant: "primary", size: "md", className: "shrink-0" })}>
+            <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md", className: "shrink-0" })}>
               {site("nav.openStudio")}
               <IconArrowRight size={16} />
-            </Link>
+            </StudioLink>
           </div>
         </div>
       </main>

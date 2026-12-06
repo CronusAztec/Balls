@@ -5,6 +5,7 @@ import ProseLayout from "@/components/site/ProseLayout";
 import ChangelogYourVersion from "@/components/site/ChangelogYourVersion";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
+import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { startQuery } from "@/lib/studioLooks"; // --- pace-as-look --- (a Try link opens the mode's start look)
 import { pageMetadata, breadcrumbJsonLd } from "@/lib/seo"; // --- seo ---
 import { pageClientNamespaces, pickMessages } from "@/i18n/clientMessages";
@@ -25,6 +26,7 @@ import { IconDownload, IconPlay } from "@/components/ui/icons";
  * work without scripts (the site is static), the CSS hides the other product's releases.
  * --- site-nav --- An item that announces modes (its `modes` in the data) ends with "Try it" and a link per mode, which
  * opens that mode in the studio: what is new is one tap from where it is announced.
+ * --- play-on-arrival --- (round three S2.2) a Try link plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  */
 
 const KIND_STYLE: Record<ChangeKind, string> = { new: "text-accent", improved: "text-ink-2", fixed: "text-warn" };
@@ -154,14 +156,14 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                                 {gallery("tryIt")}
                               </span>
                               {item.modes.map((mode) => (
-                                <Link
+                                <PlayLink
                                   key={mode}
                                   href={`/simulator?${startQuery(mode)}`}
                                   aria-label={gallery("tryAria", { name: modes(`${mode}.name`) })}
                                   className="font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:-my-2.5 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-2.5"
                                 >
                                   {modes(`${mode}.name`)}
-                                </Link>
+                                </PlayLink>
                               ))}
                             </div>
                           )}

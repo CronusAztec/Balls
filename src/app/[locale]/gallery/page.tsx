@@ -5,7 +5,6 @@ import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import PosterCard from "@/components/site/PosterCard";
 import GalleryShelfMemory from "@/components/site/GalleryShelfMemory"; // --- site-nav ---
-import { Link } from "@/i18n/navigation";
 import { hasLocale } from "next-intl";
 import { routing, type Locale } from "@/i18n/routing";
 import { GALLERY, galleryHref } from "@/content/gallery";
@@ -17,6 +16,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "@/components/site/MaskIcon"; // --- icon-mask ---
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
+import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 
 /*
  * --- daily-gallery --- The preset gallery: curated setups (src/content/gallery.ts) with their preview images and a "Try it"
@@ -38,6 +38,7 @@ import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
  * --- icon-mask --- (round two, Q6) every card's Try it paints the page's one play mask (MaskIcon.tsx): 54 inline <svg> copies
  * were 19 KB of the HTML and as much again of its RSC payload.
  * --- play-on-arrival --- (round two C2) a card's Try it plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
+ * (round three S2.2) and so does the page's closing button (StudioLink).
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -201,10 +202,10 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
           </div>
           <div className="mt-16 flex flex-col items-start gap-5 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-[56ch] text-md text-ink-2">{t("outro")}</p>
-            <Link href="/simulator" className={buttonClass({ variant: "primary", size: "md", className: "shrink-0" })}>
+            <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md", className: "shrink-0" })}>
               {t("cta")}
               <IconArrowRight size={16} />
-            </Link>
+            </StudioLink>
           </div>
         </div>
       </main>

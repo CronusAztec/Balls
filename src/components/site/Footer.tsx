@@ -8,6 +8,7 @@ import { SITE_NAME } from "@/lib/site";
 import { BUILD_COMMIT, BUILD_COMMIT_DATE, buildLabel } from "@/lib/buildInfo"; // --- build-identity ---
 import { LEGAL_NAME, LEGAL_VAT_ID } from "@/lib/operator"; // --- build-identity --- the imprint line (empty until the owner sets NEXT_PUBLIC_LEGAL_NAME); --- legal-audit --- the VAT number after it
 import { SHOW_SHELF_EVENT, modeShelves } from "@/lib/siteDesign";
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { useSwitchLocale } from "./useSwitchLocale"; // --- site-nav ---
 import InstallAppButton from "@/components/site/InstallAppButton"; // --- pwa ---
 import Kbd from "@/components/ui/Kbd";
@@ -28,6 +29,9 @@ import { cx } from "@/components/ui/cx";
  * rendered for another path, so its client render differed and threw.
  * --- not-found-languages --- (Round two, C9) The static 404 page names the page its language links lead to
  * (LanguageLinksPath): its HTML is rendered for /404, so the path read here would be /404, which is no page in any language.
+ * --- play-on-arrival --- (round three S2.2) The Product column's Studio link plays the studio's run as it opens, as the
+ * header's Open the studio does (lib/playOnArrival.ts). Not inside the studio: it is open already, and the word would wait
+ * there for a studio that never asks.
  */
 
 /** --- not-found-languages --- The page the language links lead to, where the page says so (null: the page itself). */
@@ -79,7 +83,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
           <ul className="mt-4 space-y-3">
             {product.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className={linkClass}>
+                <Link href={l.href} className={linkClass} onClick={l.href === "/simulator" && !inStudio ? (e) => playOnArrivalClick(e, "/simulator") : undefined /* --- play-on-arrival --- */}>
                   {l.label}
                 </Link>
               </li>

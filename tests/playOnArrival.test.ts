@@ -146,6 +146,31 @@ describe("the ways into the studio that leave the word, and the studio that take
     expect(modePage).not.toMatch(/<Link (key=\{look\.id\} )?href=\{look\.href\}/);
   });
 
+  // --- play-on-arrival --- (round three S2.2) six more of the site's own ways into the studio
+  it("is left by six more links: the changelog's Try links, the TikTok guide's button, the closing buttons of the modes index, About and the gallery, and the footer's Studio link outside the studio; the 404 page's own links leave none", () => {
+    const changelog = read("src/app/[locale]/changelog/page.tsx");
+    expect(changelog).toMatch(/<PlayLink\s+key=\{mode\}\s+href=\{`\/simulator\?\$\{startQuery\(mode\)\}`\}/);
+    expect(changelog).not.toMatch(/<Link\s+key=\{mode\}/);
+    const tiktok = read("src/app/[locale]/tiktok-ball-videos/page.tsx");
+    expect(tiktok).toContain('<PlayLink href={`/simulator?${startQuery("classic")}`}');
+    expect(tiktok).not.toMatch(/<Link\s+href=\{`\/simulator/);
+    for (const page of ["modes", "about", "gallery"]) {
+      const source = read(`src/app/[locale]/${page}/page.tsx`);
+      expect(source.match(/<StudioLink href="\/simulator"/g) ?? [], page).toHaveLength(1);
+      expect(source, page).not.toMatch(/<Link\s+href="\/simulator"/);
+    }
+    // the footer's Studio row, on every page but the studio's own (open already: no studio would take the word there)
+    const footer = read("src/components/site/Footer.tsx");
+    expect(footer).toContain('onClick={l.href === "/simulator" && !inStudio ? (e) => playOnArrivalClick(e, "/simulator") : undefined');
+    expect(footer).toContain('const inStudio = shortcuts === "studio";');
+    expect(footer.match(/playOnArrivalClick\(/g) ?? []).toHaveLength(1);
+    // the 404 page: every click on it loads a whole page, which drops a word kept in memory, so its links leave none
+    const notFound = read("src/components/site/NotFoundContent.tsx");
+    expect(notFound).not.toContain("playOnArrivalClick");
+    expect(notFound).not.toMatch(/playOnArrival|PlayLink|StudioLink/);
+    expect(notFound).toContain('<Link href="/simulator" className={buttonClass({ variant: "secondary", size: "md" })}>');
+  });
+
   it("is taken once by the studio when its engine is ready, after the seed effects, and never for a daily challenge, ?make=1, a recording or a Find", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
     const block = sim.slice(sim.indexOf("// --- play-on-arrival --- (round two C2, J-1)"), sim.indexOf("// --- end play-on-arrival ---"));

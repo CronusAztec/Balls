@@ -1340,6 +1340,40 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     await desk.close().catch(() => {});
   }
 }
+// --- guide-looks --- (round three S2.2) The TikTok guide ends with ways on, in every language: under its text the landing
+// page's row of six looks, each Try it a studio link that carries its look's query and seed, the link to the whole gallery and
+// one to the modes wall, next to the guide's own button; and a 390 px phone has no sideways scroll (the row scrolls in itself)
+{
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const gp = await phone.newPage();
+    const guide = {};
+    for (const locale of ["en", "pl", "es"]) {
+      await gp.goto(`${BASE}/${locale}/tiktok-ball-videos/`, { waitUntil: "networkidle" });
+      guide[locale] = await gp.evaluate(() => {
+        const band = document.querySelector('main [data-testid="guide-looks"]');
+        const tries = [...(band?.querySelectorAll('[data-testid="home-gallery-try"]') ?? [])].map((a) => a.getAttribute("href") ?? "");
+        const row = band?.querySelector('[data-testid="home-gallery-row"]');
+        return {
+          tries: tries.length,
+          queries: new Set(tries.filter((href) => /\/simulator\/\?mode=[A-Za-z]+&\S*\bseed=\d+/.test(href))).size,
+          gallery: band?.querySelector('[data-testid="home-gallery-all"]')?.getAttribute("href") ?? "",
+          modes: band?.querySelector('[data-testid="guide-modes"]')?.getAttribute("href") ?? "",
+          cta: document.querySelector('main [data-track-id="tiktok_cta"]')?.getAttribute("href") ?? "",
+          scrolls: !!row && row.scrollWidth > row.clientWidth + 40,
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+    }
+    check(
+      "tiktok guide: in English, Polish and Spanish it ends with the row of six looks, each Try it a studio link with its own look's query and seed, a link to the whole gallery and one to the modes wall next to its own button, and a 390 px phone has no sideways scroll",
+      Object.entries(guide).every(([locale, g]) => g.tries === 6 && g.queries === 6 && g.gallery.endsWith(`/${locale}/gallery/`) && g.modes.endsWith(`/${locale}/#modes`) && /\/simulator\/\?mode=classic&/.test(g.cta) && g.scrolls && g.sideways <= 0),
+      `(${JSON.stringify(guide)})`,
+    );
+  } finally {
+    await phone.close().catch(() => {});
+  }
+}
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
 });
