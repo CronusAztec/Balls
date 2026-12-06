@@ -1,7 +1,8 @@
 /*
  * --- blueprint-catalog-m3 --- Catalog: Last One In (battle). Twelve balls in four colours, three of each, bounce in a ring that
- * turns with one gap in it. A ball that slips out through the gap is out (a flash and a shake), and the last colour with a
- * ball still inside wins. The first game where leaving loses. Everything speeds up with the clock, and more with every ball
+ * turns with one gap in it. A ball that slips out through the gap is out (a flash, and a shake when the studio's Screen Shake
+ * is on: the shake action only notes an impact, and the camera shakes for it only when Screen Shake is above its default of
+ * 0), and the last colour with a ball still inside wins. The first game where leaving loses. Everything speeds up with the clock, and more with every ball
  * gone, so the final colours cannot circle for ever. Heard: the wall bounces (a note each) and the balls going out (a gap
  * note); the balls' clashes are not.
  * Measured where a visitor plays it, in Chromium with the finder's engine (seeds 1-300): in the 800 × 450 world 297 runs end

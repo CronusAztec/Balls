@@ -1793,8 +1793,9 @@ Feature daily-gallery: a challenge a day and a page of curated presets, both bui
   the simulator, copy the address bar's query, add `seed=` (the canvas' `data-seed` or a found simulation), append an entry with names and
   descriptions in every language, build, serve and run `GALLERY=<id> npm run previews` – the script reads the cards from the served
   `/en/gallery/` page and renders each card's query at its `previewAt` second.
-  --- gallery-every-mode --- Every mode has at least one preset (the test holds it), Mode Lab two of its games (`blp=thinIce`,
-  `blp=hotPotato`); each new one is a measured run whose seed ends inside its clip in the 800 × 450 world and a phone's 450 × 450
+  --- gallery-every-mode --- Every mode has at least one preset (the test holds it), Mode Lab six of its nine games (`blp=thinIce`,
+  `blp=hotPotato`, `blp=ringBreaker`, `blp=conquer`, `blp=plinkoRace`, `blp=lastIn`; the seeds of Colour Conquest and Last One In
+  measured in Chromium too, where Node plays other runs of them); each new one is a measured run whose seed ends inside its clip in the 800 × 450 world and a phone's 450 × 450
   where the mode ends (its comment says when), with a theme or a pace of its own. The script takes the card pictures with the
   still camera, as for the mode cards (the run rendered offline and stepped to `previewAt`, so a busy machine takes the same
   picture), the 360 × 360 square a card shows (the centred square of the world, or the preset's `camera` where the action is

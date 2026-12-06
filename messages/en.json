@@ -2725,7 +2725,7 @@
     },
     "landClaim": {
       "name": "Land Claim",
-      "description": "Columns of blocks ring the arena. Balls knock them off for their colour. Most blocks wins."
+      "description": "Balls knock down the blocks that ring the arena. The colour that knocks down the most wins."
     },
     "starChords": {
       "name": "Chord Stars",

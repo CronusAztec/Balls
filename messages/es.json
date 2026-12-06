@@ -2725,7 +2725,7 @@
     },
     "landClaim": {
       "name": "Conquista de terreno",
-      "description": "Columnas de bloques rodean la arena. Cada bloque que derriba una pelota cuenta para su color. Gana quien tenga más bloques."
+      "description": "Las pelotas derriban los bloques que rodean la arena. Gana el color que más bloques derribe."
     },
     "starChords": {
       "name": "Estrellas de cuerdas",

@@ -2725,7 +2725,7 @@
     },
     "landClaim": {
       "name": "Podbój terenu",
-      "description": "Kolumny bloków otaczają arenę. Piłki strącają je na konto swojego koloru. Wygrywa kolor z największą liczbą bloków."
+      "description": "Piłki strącają bloki otaczające arenę. Wygrywa kolor, który strąci ich najwięcej."
     },
     "starChords": {
       "name": "Gwiazdy cięciw",

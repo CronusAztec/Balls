@@ -807,12 +807,13 @@ export const GALLERY: readonly GalleryPreset[] = [
   // Colour Conquest, seed 37: GOLD WINS at 14.87 s in the 800 × 450 world (GREEN at 17.83 s in 450 × 450, RED at 20.28 s in
   // 450 × 800), the same in Node and Chromium. (The plan's seed 16 ends GREEN WINS at 15.05 s in Node and RED WINS at 17.93 s in
   // Chromium in the 800 × 450 world: Node plays another run of this game on half of seeds 1–60, so the test would pin a run no
-  // visitor sees.) The picture: three colours left at 6 s, the hits ringed as they turn a ball
+  // visitor sees.) The picture: three colours left at 3.5 s, a hit ringed as it turns a ball, and every ball whole inside the
+  // crop (--- lab-looks --- M3 review: at 6 s the crop cut two balls at its top edge)
   {
     id: "colour-conquest",
     mode: "blueprint",
     query: "mode=blueprint&glow=1&blp=conquer&seed=37",
-    previewAt: 6,
+    previewAt: 3.5,
     camera: { y: 0.6, zoom: 1.2 },
     name: { en: "Colour Conquest", pl: "Podbój kolorów", es: "Conquista de colores" },
     description: {
