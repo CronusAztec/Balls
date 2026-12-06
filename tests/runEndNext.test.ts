@@ -125,6 +125,22 @@ describe("the run-end card", () => {
     expect(card).toContain('<span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>');
     expect(card).not.toMatch(/role=|aria-live|aria-atomic/);
   });
+
+  // --- run-end-next --- (S2 review) the taller card scrolled a finished run's strip under the sticky header on a laptop
+  it("moves the page only where the sheet's tab rail covers its foot: beside the stage a card wholly on the screen leaves it where it is", () => {
+    const query = "(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)";
+    // the sheet's own query (the panel's bottom sheet of a phone or a portrait tablet)
+    expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
+    expect(card).toContain(`const sheet = !!window.matchMedia?.("${query}").matches;`);
+    // 64 px clear of the tab rail in the sheet; beside the stage only the fold counts
+    expect(card).toContain("const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));");
+    expect(card).toContain("if (over <= 0) return;");
+    // in the sheet the card's scroll-mb (the rail and 12 px) sets where it lands; beside the stage it moves up to the fold
+    expect(card).toContain('if (sheet) el.scrollIntoView({ block: "nearest", behavior });');
+    expect(card).toContain("else window.scrollBy({ top: over, behavior });");
+    expect(card).toContain("scroll-mb-[calc(var(--studio-rail-h,0px)+12px)]");
+    expect(card).not.toContain("window.innerHeight - 64)");
+  });
 });
 
 describe("the page's run-status region and the focus of a run that plays", () => {

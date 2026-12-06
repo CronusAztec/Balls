@@ -1657,6 +1657,35 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
     `(${JSON.stringify({ endedThird, stripNext, next, shown, mode, clockAt, clockLater })})`,
   );
 }
+// --- run-end-next --- (S2 review) on a laptop nothing covers the page's foot: a finished run whose card is wholly on the
+// screen leaves the page where it was, the stage strip whole under the sticky header. (The card's 64 px for a phone's tab
+// rail scrolled it 43 px under the header at 1280 × 720 in Polish once Next mode made the card three rows tall.)
+{
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/pl/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Space");
+  await page.locator(".studio-transport").getByRole("button", { name: /^Pauza/ }).waitFor({ timeout: 5000 }).catch(() => {});
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const startY = await page.evaluate(() => scrollY);
+  const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  await page.waitForTimeout(1200);
+  const at = await page.evaluate(() => {
+    const box = (el) => (el ? el.getBoundingClientRect() : null);
+    const card = box(document.querySelector('[data-testid="run-end"]'));
+    const next = box(document.querySelector('[data-testid="run-end-next"]'));
+    const strip = box(document.querySelector(".stage-strip"));
+    const header = box(document.querySelector("header"));
+    return { y: scrollY, ih: innerHeight, card: card && [Math.round(card.top), Math.round(card.bottom)], next: next && Math.round(next.bottom), strip: strip && Math.round(strip.top), header: header && Math.round(header.bottom) };
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  check(
+    "a finished run on a 1280 × 720 laptop leaves the page where it was: the run-end card and its Next mode wholly on the screen, the stage strip whole under the sticky header",
+    ended && startY === 0 && at.y === 0 && !!at.card && at.card[1] <= at.ih && !!at.next && at.next <= at.ih && at.strip !== null && at.header !== null && at.strip >= at.header,
+    `(${JSON.stringify({ ended, startY, ...at })})`,
+  );
+}
 await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Start Simulator/ }).click();
 await page.waitForTimeout(300);

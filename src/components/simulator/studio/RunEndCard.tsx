@@ -53,11 +53,21 @@ export default function RunEndCard({
   const next = mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";
   // (on a phone the card may come up under the fold or the tab bar: the page scrolls just enough to show it, once)
+  // --- run-end-next --- (S2 review) Only the sheet's tab rail (a phone or a portrait tablet: the query of Controls.tsx and
+  // globals.css) covers the page's foot, so only there does the card keep 64 px clear of it (its scroll-mb: the rail and
+  // 12 px). Beside the stage nothing covers it: a card wholly on the screen leaves the page where it is, and one the fold
+  // cuts moves up only as far as the fold. (With Next mode the card is taller, and the 64 px scrolled a finished run's
+  // strip under the sticky header on a laptop: 43 px at 1280 × 720 in Polish, 63 px at 1366 × 657.)
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || el.getBoundingClientRect().bottom <= window.innerHeight - 64) return;
-    el.scrollIntoView({ block: "nearest", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    if (!el) return;
+    const sheet = !!window.matchMedia?.("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)").matches;
+    const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));
+    if (over <= 0) return;
+    const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (sheet) el.scrollIntoView({ block: "nearest", behavior });
+    else window.scrollBy({ top: over, behavior });
   }, []);
   return (
     <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
