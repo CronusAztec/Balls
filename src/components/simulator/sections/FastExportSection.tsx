@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
@@ -96,6 +96,9 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
  * 11rem and widened a phone's page to 638-674 px, Cancel off the screen), and on a touch screen it and Cancel are 44 px
  * high. While an export runs it is kept in view inside the bar: over a phone's open sheet the bar is one scrolling line
  * (globals.css).
+ * --- fast-export-focus --- (round three, fix) The start button and Cancel take each other's place, so a press from the
+ * keyboard dropped the focus to the page, and it stayed there after the export: the one that comes takes the focus from
+ * the one that held it as it went (without a scroll). A press whose button did not hold the focus changes nothing.
  */
 export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord }: FastExportPanelProps & { labelClassName?: string; labelWord?: string }) {
   const t = useTranslations("FastExport");
@@ -139,6 +142,19 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
       if (left !== null) bar.scrollLeft = Math.min(bar.scrollLeft, left);
     };
   }, [running]);
+  // --- fast-export-focus --- (round three, fix) a ref's cleanup runs before its button leaves the page, while it still holds
+  // the focus; the button that takes its place reads that as it comes, once the focus has fallen to the page
+  const focusLeaving = useRef(false);
+  const passFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    if (focusLeaving.current) {
+      focusLeaving.current = false;
+      if (!document.activeElement || document.activeElement === document.body) button.focus({ preventScroll: true });
+    }
+    return () => {
+      focusLeaving.current = document.activeElement === button;
+    };
+  }, []);
   return (
     <div
       className="flex items-center"
@@ -162,12 +178,12 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
           </div>
           <span className="num w-9 shrink-0 text-right text-xs text-ink">{pct}%</span>
           {/* (on a touch screen as tall as the readout, its 1 px lines included) */}
-          <button type="button" onClick={onCancel} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
+          <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onCancel} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
             {t("cancel")}
           </button>
         </div>
       ) : (
-        <button type="button" onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size: "sm" })}>
+        <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size: "sm" })}>
           <IconBolt size={16} />
           <span className={labelClassName} data-word={labelWord /* --- transport-words --- */}>{t("button")}</span>
           <WatermarkBadge compact /* --- free-watermark --- */ />

@@ -6591,6 +6591,49 @@ await smokeBlock("fast-render", async () => {
     await page.waitForTimeout(1500);
     const liveRuns = await page.evaluate(() => document.querySelector("canvas")?.width > 0);
     check("fast export cancels without a download and the page runs on", running && cancelled && !cancelDownload && liveRuns, `(running=${running}, cancelled=${cancelled}, download=${cancelDownload}, canvases=${hiddenCanvases})`);
+    // --- fast-export-focus --- (round three, fix) the start button and Cancel take each other's place: a keyboard press
+    // dropped the focus to the page, and it stayed there after the export. At 1280×720: Tab to Fast export and press Enter;
+    // Cancel holds the focus while it runs, the page unmoved, and Fast export once it is done (the done card may then lift
+    // the page, as it does for a press of the mouse: --- transport-words ---)
+    {
+      const fc = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: "block" });
+      const seen = { tabs: 0 };
+      try {
+        const fp = await fc.newPage();
+        await fp.goto(`${BASE}/en/simulator/?mode=classic&dur=6&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+        await fp.waitForSelector("[data-fast-export] button", { timeout: 30000 });
+        const focused = () =>
+          fp.evaluate(() => {
+            const a = document.activeElement;
+            return a ? `${a.tagName}${a.closest("[data-fast-export]") ? " in the export" : ""}: ${(a.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 24)}` : "none";
+          });
+        for (let i = 0; i < 160; i++) {
+          await fp.keyboard.press("Tab");
+          seen.tabs = i + 1;
+          if (await fp.evaluate(() => document.activeElement?.tagName === "BUTTON" && !!document.activeElement.closest("[data-fast-export]"))) break;
+        }
+        seen.start = await focused();
+        seen.scrollBefore = await fp.evaluate(() => Math.round(scrollY));
+        await fp.keyboard.press("Enter");
+        seen.ran = await fp.getByRole("progressbar", { name: /Fast export progress/ }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        await fp.waitForTimeout(400);
+        seen.running = await focused();
+        seen.scrollRunning = await fp.evaluate(() => Math.round(scrollY));
+        seen.done = await fp.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") === "done", null, { timeout: 120000 }).then(() => true).catch(() => false);
+        await fp.waitForTimeout(400);
+        seen.after = await focused();
+        seen.scrollAfter = await fp.evaluate(() => Math.round(scrollY));
+      } catch (err) {
+        seen.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await fc.close().catch(() => {});
+      }
+      check(
+        "a fast export started from the keyboard (1280×720: Tab to Fast export, Enter) keeps the focus: on Cancel while it runs, the page unmoved, and back on Fast export once it is done",
+        !seen.error && /^BUTTON in the export: Fast export/.test(seen.start ?? "") && seen.ran && seen.running === "BUTTON in the export: Cancel" && seen.scrollRunning === seen.scrollBefore && seen.done && /^BUTTON in the export: Fast export/.test(seen.after ?? ""),
+        `(${JSON.stringify(seen)})`,
+      );
+    }
     // --- phone-studio --- (round three S1.1) a running export's readout stays inside the bar. On a phone (390×844, touch, a
     // free visitor: the tags make the bar its widest) the page stays as wide as the screen in en, pl and es, with Cancel on
     // it (the readout kept its width and the page grew to 638-674 px, Cancel at x 534-622; a phone's innerWidth grows with
