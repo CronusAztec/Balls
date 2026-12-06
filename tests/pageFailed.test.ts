@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { CHUNK_LOAD_FAILED, PAGE_RELOAD_KEY, claimChunkReload, isChunkLoadFailure } from "@/lib/chunkLoad";
+import { CHUNK_LOAD_FAILED, PAGE_RELOAD_KEY, claimChunkReload, isChunkLoadFailure, isStudioPath } from "@/lib/chunkLoad";
 import { STUDIO_RELOAD_KEY } from "@/components/simulator/studio/StudioSkeleton";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -58,6 +58,32 @@ describe("a chunk that did not load", () => {
   it("shares the studio skeleton's one-shot flag, so the skeleton and the error page reload once between them", () => {
     expect(PAGE_RELOAD_KEY).toBe(STUDIO_RELOAD_KEY);
   });
+
+  // --- review fix (page-failed) --- only the studio's skeleton takes the flag away, so only the studio's page takes it
+  it("outside the studio reloads once on the navigation type alone and leaves the flag free for a later studio failure in the tab", () => {
+    const tab = storage();
+    expect(claimChunkReload("navigate", tab.get, false)).toBe(true); // the gallery's chunk failed: its one reload
+    expect(tab.store.size).toBe(0);
+    expect(claimChunkReload("reload", tab.get, false)).toBe(false); // the reloaded gallery fails again: the card, no loop
+    expect(claimChunkReload("back_forward", tab.get, false)).toBe(true);
+    expect(tab.store.size).toBe(0);
+    expect(claimChunkReload("navigate", tab.get)).toBe(true); // later, the studio's page: its one reload is still there
+    expect(tab.store.get(PAGE_RELOAD_KEY)).toBe("1");
+    expect(claimChunkReload("navigate", tab.get)).toBe(false);
+    expect(claimChunkReload("navigate", storage({ [PAGE_RELOAD_KEY]: "1" }).get, false)).toBe(true); // a flag the studio left does not hold a page elsewhere
+    expect(claimChunkReload("navigate", storage({}, true).get, false)).toBe(true); // blocked storage: the navigation type still keeps it to one
+    // no navigation type (a browser without navigation timing): the flag is the only guard, also outside the studio
+    const old = storage();
+    expect(claimChunkReload(undefined, old.get, false)).toBe(true);
+    expect(old.store.get(PAGE_RELOAD_KEY)).toBe("1");
+    expect(claimChunkReload(undefined, old.get, false)).toBe(false);
+    expect(claimChunkReload(undefined, storage({}, true).get, false)).toBe(false);
+  });
+
+  it("knows the studio's page by its path, under any base path and in every language", () => {
+    for (const p of ["/en/simulator/", "/pl/simulator/", "/smoke/es/simulator/", "/en/simulator"]) expect(isStudioPath(p), p).toBe(true);
+    for (const p of ["/en/", "/smoke/en/gallery/", "/en/modes/pendulum/", "/es/tiktok-ball-videos/", "/en/simulators/", "/"]) expect(isStudioPath(p), p).toBe(false);
+  });
 });
 
 describe("the locale error page", () => {
@@ -68,7 +94,7 @@ describe("the locale error page", () => {
     const effect = page.slice(page.indexOf("useEffect(() => {"));
     expect(effect.indexOf("window.reportError(error)")).toBeGreaterThan(0);
     expect(effect.indexOf("window.reportError(error)")).toBeLessThan(effect.indexOf("claimChunkReload("));
-    expect(effect).toContain("isChunkLoadFailure(error) && claimChunkReload(navigationType(), () => window.sessionStorage)) window.location.reload();");
+    expect(effect).toContain("isChunkLoadFailure(error) && claimChunkReload(navigationType(), () => window.sessionStorage, isStudioPath(window.location.pathname))) window.location.reload();");
     expect(page).toContain('data-testid="page-failed"');
     expect(page).toContain('t("pageFailed")');
     expect(page).toContain('t("offlineRetry")');
@@ -81,7 +107,7 @@ describe("the locale error page", () => {
       expect(messages.FastExport.errorLoad, locale).not.toMatch(/\{/);
     }
     expect(en.Pwa.pageFailed).toBe("This page did not load. Check your connection and try again.");
-    expect(en.FastExport.errorLoad).toBe("Fast export did not load. Check your connection and tap again. Record Video still works.");
+    expect(en.FastExport.errorLoad).toBe("Fast export did not load. Check your connection and try again. Record Video still works.");
   });
 
   it("is what the fast export's status line shows for a chunk that did not load, and only then", () => {

@@ -3508,7 +3508,7 @@
     "unsupportedNote": "Fast export needs WebCodecs (a recent Chrome, Edge, Safari or Firefox); here it records in real time instead.",
     "handPlayNote": "A run played by hand can't be exported fast – the export would play it without you. Record it in real time with Record Video, or switch Auto Jump / Auto Platform back on.",
     "error": "Fast export failed ({message}). Record Video still works.",
-    "errorLoad": "Fast export did not load. Check your connection and tap again. Record Video still works."
+    "errorLoad": "Fast export did not load. Check your connection and try again. Record Video still works."
   },
   "ArenaGames": {
     "ko": "KO!",

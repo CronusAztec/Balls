@@ -21,13 +21,28 @@ export function isChunkLoadFailure(error: unknown): boolean {
 }
 
 /**
+ * --- review fix (page-failed) --- Whether `pathname` (the address's path, under any base path) is the studio's page,
+ * /<locale>/simulator/: the one page whose skeleton (StudioSkeleton.tsx) takes the one-shot flag away again once the studio
+ * has taken over.
+ */
+export function isStudioPath(pathname: string): boolean {
+  return /\/simulator(?:\/|$)/.test(pathname);
+}
+
+/**
  * Whether the page may reload itself once for a chunk that did not load, and if so, takes the one-shot flag. Never on a page
  * that is itself a reload (`navigationType`, the navigation entry's type), never once the flag is set, and never where the
  * flag cannot be read or written (a browser that blocks site data: reading the storage property itself throws there, so it
  * comes as a getter that runs inside the try), so a page can never reload itself in a loop.
+ * --- review fix (page-failed) --- The flag is the studio's page's alone (`studio`: isStudioPath of the page that reloads),
+ * since only its skeleton ever takes it away: a page outside the studio that came back by its one reload left the flag set,
+ * and a studio that failed later in the same tab (an address typed afterwards) got no reload from its skeleton. Outside the
+ * studio the navigation type alone keeps the reload to one (the reloaded page is a reload, which never reloads itself), so
+ * the flag is neither read nor set there; it still decides where the browser gives no navigation type.
  */
-export function claimChunkReload(navigationType: string | undefined, storage: () => Pick<Storage, "getItem" | "setItem">): boolean {
+export function claimChunkReload(navigationType: string | undefined, storage: () => Pick<Storage, "getItem" | "setItem">, studio = true): boolean {
   if (navigationType === "reload") return false;
+  if (!studio && navigationType) return true;
   try {
     const store = storage();
     if (store.getItem(PAGE_RELOAD_KEY)) return false;

@@ -1446,6 +1446,63 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       runs.filter((r) => r.kind === "once").every((r) => r.loads === 1 && r.studio > 0 && !r.card && !r.studioFailed),
     `(chunk ${target || "none"}, ${JSON.stringify(runs)})`,
   );
+  // --- review fix (page-failed) --- the one-shot flag is the studio's page's, whose skeleton takes it away again: a gallery
+  // whose page chunk failed once at a tap comes back by the error page's one reload and leaves the flag free, so a studio
+  // whose page chunk then fails once at an address typed in the same tab still gets its skeleton's one reload and opens
+  const last = (file) => file.split("/").pop();
+  const galleryChunk = [...(await scriptsOf(`${BASE}/en/gallery/`))].find((c) => /gallery\/page-[\w-]+\.js$/.test(c) && !home.has(c)) ?? "";
+  const carry = { galleryFailed: 0, studioFailed: 0, galleryLoads: 0, studioLoads: 0 };
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      let phase = 0;
+      p.on("request", (r) => {
+        if (!r.isNavigationRequest() || r.frame() !== p.mainFrame()) return;
+        if (phase === 1) carry.galleryLoads++;
+        if (phase === 2) carry.studioLoads++;
+      });
+      await p.route((url) => (!!galleryChunk && url.pathname.endsWith(last(galleryChunk))) || (!!target && url.pathname.endsWith(last(target))), (route) => {
+        const file = new URL(route.request().url()).pathname;
+        if (phase === 1 && file.endsWith(last(galleryChunk)) && carry.galleryFailed === 0) {
+          carry.galleryFailed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        if (phase === 2 && file.endsWith(last(target)) && carry.studioFailed === 0) {
+          carry.studioFailed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        return route.continue();
+      });
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      phase = 1;
+      await p.locator('a[href$="/gallery/"]:visible').first().tap();
+      carry.galleryBack = await p.waitForFunction(() => /\/gallery\/$/.test(location.pathname) && performance.getEntriesByType("navigation")[0]?.type === "reload" && document.readyState === "complete", null, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForLoadState("networkidle").catch(() => {});
+      Object.assign(carry, await p.evaluate(() => ({ galleryCard: !!document.querySelector('[data-testid="page-failed"]'), flagAfterGallery: sessionStorage.getItem("jumpingballslive_studio_reload") })));
+      phase = 2;
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "commit" });
+      carry.opened = await p.waitForSelector("#simulator .studio-transport button", { timeout: 45000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(2000);
+      Object.assign(carry, await p.evaluate(() => ({
+        appError: /Application error/.test(document.body.innerText),
+        skeletonFailed: !!document.querySelector("[data-studio-skeleton][data-failed]"),
+        studioCard: !!document.querySelector('[data-testid="page-failed"]'),
+        flagAfterStudio: sessionStorage.getItem("jumpingballslive_studio_reload"),
+      })));
+    } catch (err) {
+      carry.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "a gallery chunk that failed once at a tap (service workers blocked) comes back by one reload and leaves the one-shot flag free: a studio chunk that then fails once at an address typed in the same tab still gets its one reload and opens",
+    !!galleryChunk && !!target && !carry.error &&
+      carry.galleryFailed === 1 && carry.galleryBack && carry.galleryLoads === 1 && !carry.galleryCard && carry.flagAfterGallery === null &&
+      carry.studioFailed === 1 && carry.opened && carry.studioLoads === 2 && !carry.appError && !carry.skeletonFailed && !carry.studioCard && carry.flagAfterStudio === null,
+    `(gallery chunk ${galleryChunk || "none"}, ${JSON.stringify(carry)})`,
+  );
 }
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
@@ -13825,8 +13882,9 @@ await smokeBlock("panel-basics", async () => {
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
 // find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
-// (--- dead-controls --- round three S3.1: in Classic, where all four ball rows change the run; Pendulum Wave, the mode
-// these checks used before, keeps only its Ball Size now, and check 9 reads its rows.)
+// (--- dead-controls --- round three S3.1: in Accumulation, where all four ball rows change the run; Pendulum Wave, the mode
+// these checks used before, keeps only its Ball Size now, and check 9 reads its rows. --- review fix (dead-controls) --- not
+// in Classic: the studio opens Classic with nothing remembered, so check 6 could not tell the last visit's mode from it.)
 {
   const pbErrors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -13836,7 +13894,7 @@ await smokeBlock("panel-basics", async () => {
     p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console: ${m.text()}`));
     const rail = (name) => p.getByRole("toolbar").getByRole("button", { name, exact: true });
     const query = () => new URL(p.url()).searchParams;
-    await p.goto(`${BASE}/en/simulator/?mode=classic&r=14`, { waitUntil: "networkidle" });
+    await p.goto(`${BASE}/en/simulator/?mode=accumulation&r=14`, { waitUntil: "networkidle" });
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
     await p.waitForTimeout(300);
     // 1. the steps and the starter block
@@ -13927,7 +13985,7 @@ await smokeBlock("panel-basics", async () => {
     const offered = await offer.waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
     const href = offered ? await offer.getAttribute("href") : null;
     const offerText = offered ? (await offer.innerText()).replace(/\s+/g, " ") : "";
-    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=classic/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Classic/.test(offerText), `(${href}, "${offerText}")`);
+    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=accumulation/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Accumulation/.test(offerText), `(${href}, "${offerText}")`);
     // 7. --- phone-studio --- (round three S1.1) beside the stage the panel's foot (Reset Category, Reset All, the Show
     // Advanced Options switch) stays under the panel's own scroll, at the panel's end: only a phone's sheet scrolls it
     const foot = await p.evaluate(() => {

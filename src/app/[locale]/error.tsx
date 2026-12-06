@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { buttonClass } from "@/components/ui/Button";
-import { claimChunkReload, isChunkLoadFailure } from "@/lib/chunkLoad";
+import { claimChunkReload, isChunkLoadFailure, isStudioPath } from "@/lib/chunkLoad";
 
 /*
  * --- page-failed --- (round three S3.2) The locale segment's error page: what a visitor sees when a page under /<locale>/
@@ -16,6 +16,8 @@ import { claimChunkReload, isChunkLoadFailure } from "@/lib/chunkLoad";
  *   reload, and only while the studio skeleton's one-shot sessionStorage flag is unset, so this page and the skeleton
  *   (StudioSkeleton.tsx) share one reload. The flag is set first, in try/catch: where the browser blocks site data, nothing
  *   reloads by itself.
+ *   --- review fix (page-failed) --- Only on the studio's page: elsewhere nothing would take the flag away again (the
+ *   skeleton does, once the studio has taken over), so there the navigation type alone keeps it to one reload.
  * - Everything else, and a second failure, draws a small card in the visitor's language with Try again, which reloads.
  * It sits inside the locale layout, under its message provider, and reads only Pwa, which that provider carries on every page
  * (tests/clientMessages.test.ts). It draws no navbar: the navbar's own scripts may be what failed.
@@ -36,7 +38,7 @@ export default function PageError({ error }: { error: Error & { digest?: string 
   useEffect(() => {
     if (typeof window.reportError === "function") window.reportError(error);
     else console.error(error);
-    if (isChunkLoadFailure(error) && claimChunkReload(navigationType(), () => window.sessionStorage)) window.location.reload();
+    if (isChunkLoadFailure(error) && claimChunkReload(navigationType(), () => window.sessionStorage, isStudioPath(window.location.pathname))) window.location.reload();
     else setFailed(true);
   }, [error]);
   // (nothing while the page reloads itself)
