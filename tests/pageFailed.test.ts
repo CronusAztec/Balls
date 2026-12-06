@@ -110,6 +110,26 @@ describe("the locale error page", () => {
     expect(en.FastExport.errorLoad).toBe("Fast export did not load. Check your connection and try again. Record Video still works.");
   });
 
+  // --- page-failed --- (round three, fix) a way out besides a reload, and a line that blames the connection only when a
+  // script did not arrive
+  it("offers the home page in the page's language as a full page load, and blames the connection only for a script that did not arrive", () => {
+    expect(page).toContain('import { BASE_PATH } from "@/lib/site";');
+    expect(page).toContain("const locale = useLocale();");
+    expect(page).toMatch(/<a href=\{`\$\{BASE_PATH\}\/\$\{locale\}\/`\} data-testid="page-failed-home"/);
+    expect(page).not.toContain("next/link");
+    expect(page).not.toMatch(/@\/i18n\/navigation/);
+    expect(page).toContain('t("pageFailedHome")');
+    expect(page).toContain('{isChunkLoadFailure(error) ? t("pageFailed") : t("pageCrashed")}');
+    for (const [locale, messages] of Object.entries({ en, pl, es })) {
+      const pwa = messages.Pwa as Record<string, string>;
+      expect(Object.keys(pwa).slice(-2), locale).toEqual(["pageFailedHome", "pageCrashed"]);
+      expect(pwa.pageFailedHome, locale).toBe(messages.NotFound.home);
+      expect(pwa.pageCrashed, locale).toMatch(/\S/);
+      expect(pwa.pageCrashed, locale).not.toMatch(/[{(]|connection|połączenie|conexión/i);
+    }
+    expect((en.Pwa as Record<string, string>).pageCrashed).toBe("This page stopped working. Try again or go to the home page.");
+  });
+
   it("is what the fast export's status line shows for a chunk that did not load, and only then", () => {
     const section = read("src/components/simulator/sections/FastExportSection.tsx");
     expect(section).toContain('message: isChunkLoadFailure(state.message) ? t("errorLoad") : t("error", { message: state.message })');

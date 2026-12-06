@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { buttonClass } from "@/components/ui/Button";
 import { claimChunkReload, isChunkLoadFailure, isStudioPath } from "@/lib/chunkLoad";
+import { BASE_PATH } from "@/lib/site";
 
 /*
  * --- page-failed --- (round three S3.2) The locale segment's error page: what a visitor sees when a page under /<locale>/
@@ -19,6 +20,9 @@ import { claimChunkReload, isChunkLoadFailure, isStudioPath } from "@/lib/chunkL
  *   --- review fix (page-failed) --- Only on the studio's page: elsewhere nothing would take the flag away again (the
  *   skeleton does, once the studio has taken over), so there the navigation type alone keeps it to one reload.
  * - Everything else, and a second failure, draws a small card in the visitor's language with Try again, which reloads.
+ *   --- page-failed --- (round three, fix) And Go to the home page, a plain link (a full page load, not the client router,
+ *   whose scripts may be what failed) to this language's home page. Its line blames the connection only for a script that
+ *   did not arrive: any other error says the page stopped working.
  * It sits inside the locale layout, under its message provider, and reads only Pwa, which that provider carries on every page
  * (tests/clientMessages.test.ts). It draws no navbar: the navbar's own scripts may be what failed.
  */
@@ -34,6 +38,7 @@ function navigationType(): string | undefined {
 
 export default function PageError({ error }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = useTranslations("Pwa");
+  const locale = useLocale();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (typeof window.reportError === "function") window.reportError(error);
@@ -46,10 +51,15 @@ export default function PageError({ error }: { error: Error & { digest?: string 
   return (
     <main id="content" className="flex min-h-svh items-center justify-center bg-bg px-4 py-16 text-ink">
       <div role="alert" data-testid="page-failed" className="flex w-full max-w-sm flex-col items-center gap-5 rounded-lg border border-line bg-surface-1 px-6 py-8 text-center">
-        <p className="text-md leading-relaxed font-medium text-ink">{t("pageFailed")}</p>
-        <button type="button" onClick={() => window.location.reload()} className={buttonClass({ variant: "primary", size: "md" })}>
-          {t("offlineRetry")}
-        </button>
+        <p className="text-md leading-relaxed font-medium text-ink">{isChunkLoadFailure(error) ? t("pageFailed") : t("pageCrashed")}</p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" onClick={() => window.location.reload()} className={buttonClass({ variant: "primary", size: "md" })}>
+            {t("offlineRetry")}
+          </button>
+          <a href={`${BASE_PATH}/${locale}/`} data-testid="page-failed-home" className={buttonClass({ variant: "secondary", size: "md" })}>
+            {t("pageFailedHome")}
+          </a>
+        </div>
       </div>
     </main>
   );

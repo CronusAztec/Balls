@@ -1420,6 +1420,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
         path: location.pathname,
         appError: /Application error/.test(document.body.innerText),
         card: document.querySelector('[data-testid="page-failed"]')?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        home: document.querySelector('[data-testid="page-failed"] a[data-testid="page-failed-home"]')?.getAttribute("href") ?? null, // --- page-failed --- (round three, fix)
         studioFailed: document.querySelector("[data-studio-skeleton][data-failed] [role='alert']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
         studio: document.querySelectorAll("#simulator .studio-transport button").length,
       })));
@@ -1438,11 +1439,11 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   }
   const words = (locale) => catalogs[locale];
   check(
-    "a studio chunk that does not arrive at a card tap (en, pl, service workers blocked): never 'Application error'; still missing, one reload ends on the studio's own card in the page's language and nothing reloads again; on a page that is a reload, no reload and the error page's card in its language with Try again; missing once, the one reload opens the studio; with the chunk back the card's button opens the studio",
+    "a studio chunk that does not arrive at a card tap (en, pl, service workers blocked): never 'Application error'; still missing, one reload ends on the studio's own card in the page's language and nothing reloads again; on a page that is a reload, no reload and the error page's card in its language with Try again and Go to the home page, a link to its language's home page; missing once, the one reload opens the studio; with the chunk back the card's button opens the studio",
     !!target &&
       runs.every((r) => !r.error && r.ended && !r.appError && r.failed >= 1 && r.laterLoads === 0 && /\/simulator\/$/.test(r.path)) &&
       runs.filter((r) => r.kind === "missing").every((r) => r.loads === 1 && !r.card && !!r.studioFailed?.startsWith(words(r.locale).SimulatorPage.notLoaded) && r.retried > 0) &&
-      runs.filter((r) => r.kind === "reloaded").every((r) => r.loads === 0 && r.card === `${words(r.locale).Pwa.pageFailed} ${words(r.locale).Pwa.offlineRetry}` && r.retried > 0) &&
+      runs.filter((r) => r.kind === "reloaded").every((r) => r.loads === 0 && r.card === `${words(r.locale).Pwa.pageFailed} ${words(r.locale).Pwa.offlineRetry} ${words(r.locale).Pwa.pageFailedHome}` && r.home === `${BASE_PATH}/${r.locale}/` && r.retried > 0) && // --- page-failed --- (round three, fix: and the way home)
       runs.filter((r) => r.kind === "once").every((r) => r.loads === 1 && r.studio > 0 && !r.card && !r.studioFailed),
     `(chunk ${target || "none"}, ${JSON.stringify(runs)})`,
   );

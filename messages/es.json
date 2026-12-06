@@ -5176,7 +5176,9 @@
     "offlineBody": "Esta página aún no está guardada en este dispositivo. La página de inicio funciona sin conexión. El estudio también, cuando sus archivos se han descargado en segundo plano, algo que no ocurre con una conexión lenta o con límite de datos. Vuelve a conectarte o abre el estudio aquí abajo.",
     "offlineRetry": "Reintentar",
     "offlineSimulator": "Abrir el estudio",
-    "pageFailed": "Esta página no se ha cargado. Comprueba tu conexión e inténtalo de nuevo."
+    "pageFailed": "Esta página no se ha cargado. Comprueba tu conexión e inténtalo de nuevo.",
+    "pageFailedHome": "Ir a la página de inicio",
+    "pageCrashed": "Esta página ha dejado de funcionar. Inténtalo de nuevo o ve a la página de inicio."
   },
   "BounceMath": {
     "desc": "Cambia cualquier valor con un paso matemático en cada rebote, paso por un hueco, choque entre pelotas, rotura de pared, pulso, compás o segundo. Se permiten valores extremos: pon un mínimo o un máximo para contenerlos.",
