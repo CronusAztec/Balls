@@ -15,6 +15,7 @@ import { EXPORT_BASE_NAME } from "@/lib/recording/recorder";
 import { publishClips, subscribePublishClips, type PublishClip } from "@/lib/publish/clips";
 import { formatBytes } from "@/lib/project";
 import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { isChunkLoadFailure } from "@/lib/chunkLoad"; // --- page-failed --- (round three S3.2)
 
 /*
  * --- fast-render --- The panel side of the fast export (lib/recording/fastRender.ts): the "Fast export" button under
@@ -80,7 +81,9 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
   }
   if (state.status === "fallback") return { message: t(state.reason === "webcodecs" ? "fallbackWebCodecs" : "fallbackCodecs"), tone: "text-warn" };
   if (state.status === "cancelled") return { message: t("cancelled"), tone: "text-ink-2" };
-  if (state.status === "error") return { message: t("error", { message: state.message }), tone: "text-danger" };
+  // --- page-failed --- (round three S3.2) the export's code that did not arrive (a flaky connection) is said in the visitor's
+  // language, not as the browser's raw English line with the chunk's address; every other failure keeps its own words
+  if (state.status === "error") return { message: isChunkLoadFailure(state.message) ? t("errorLoad") : t("error", { message: state.message }), tone: "text-danger" };
   if (supported === false) return { message: t("unsupportedNote"), tone: "text-warn" };
   return null;
 }

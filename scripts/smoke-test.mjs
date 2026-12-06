@@ -1374,6 +1374,79 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     await phone.close().catch(() => {});
   }
 }
+// --- page-failed --- (round three S3.2) A studio chunk that does not arrive at a mode card's tap on the home page (a flaky
+// phone connection; service workers blocked, so the network answers; the simulator page's own chunk answers 404), in English
+// and Polish: never Next's English "Application error". The chunk stays missing: the page reloads once by itself and ends on
+// the studio's own "did not load" card, and nothing reloads again; the page view is itself a reload: no reload, the error
+// page's card in the page's language with Try again; it fails only once: the one reload opens the studio. Once the chunk is
+// back, the card's button opens the studio.
+{
+  const catalogs = Object.fromEntries(["en", "pl"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+  const scriptsOf = async (url) => new Set([...(await (await fetch(url)).text()).matchAll(/_next\/static\/chunks\/([^"'?\s]+\.js)/g)].map((m) => m[1]));
+  const home = await scriptsOf(`${BASE}/en/`);
+  const target = [...(await scriptsOf(`${BASE}/en/simulator/`))].find((c) => /simulator\/page-[\w-]+\.js$/.test(c) && !home.has(c)) ?? "";
+  const runs = [];
+  for (const [locale, kind] of [["en", "missing"], ["pl", "missing"], ["en", "reloaded"], ["pl", "reloaded"], ["en", "once"]]) {
+    const run = { locale, kind, failed: 0, loads: 0 };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      let armed = false;
+      let back = false;
+      // (a page load is counted by its document request: the window's load event waits for every picture, and comes after the
+      // studio's own card has already shown)
+      p.on("request", (r) => {
+        if (armed && !back && r.isNavigationRequest() && r.frame() === p.mainFrame()) run.loads++;
+      });
+      await p.route((url) => !!target && url.pathname.endsWith(target.split("/").pop()), (route) => {
+        if (armed && !back && (kind !== "once" || run.failed === 0)) {
+          run.failed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        return route.continue();
+      });
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      if (kind === "reloaded") await p.reload({ waitUntil: "networkidle" });
+      armed = true;
+      const card = p.locator('a[href*="/simulator/?"]').first();
+      await card.scrollIntoViewIfNeeded();
+      await card.tap();
+      const ended = () => !!document.querySelector('[data-testid="page-failed"], [data-studio-skeleton][data-failed], #simulator .studio-transport button');
+      run.ended = await p.waitForFunction(ended, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      const loadsAtEnd = run.loads;
+      await p.waitForTimeout(4000);
+      run.laterLoads = run.loads - loadsAtEnd;
+      Object.assign(run, await p.evaluate(() => ({
+        path: location.pathname,
+        appError: /Application error/.test(document.body.innerText),
+        card: document.querySelector('[data-testid="page-failed"]')?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        studioFailed: document.querySelector("[data-studio-skeleton][data-failed] [role='alert']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        studio: document.querySelectorAll("#simulator .studio-transport button").length,
+      })));
+      if (run.card || run.studioFailed) {
+        back = true;
+        await (run.card ? p.locator('[data-testid="page-failed"] button') : p.locator("[data-skeleton-reload]")).click();
+        await p.waitForSelector("#simulator .studio-transport button", { timeout: 30000 }).catch(() => {});
+        run.retried = await p.locator("#simulator .studio-transport button").count();
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    runs.push(run);
+  }
+  const words = (locale) => catalogs[locale];
+  check(
+    "a studio chunk that does not arrive at a card tap (en, pl, service workers blocked): never 'Application error'; still missing, one reload ends on the studio's own card in the page's language and nothing reloads again; on a page that is a reload, no reload and the error page's card in its language with Try again; missing once, the one reload opens the studio; with the chunk back the card's button opens the studio",
+    !!target &&
+      runs.every((r) => !r.error && r.ended && !r.appError && r.failed >= 1 && r.laterLoads === 0 && /\/simulator\/$/.test(r.path)) &&
+      runs.filter((r) => r.kind === "missing").every((r) => r.loads === 1 && !r.card && !!r.studioFailed?.startsWith(words(r.locale).SimulatorPage.notLoaded) && r.retried > 0) &&
+      runs.filter((r) => r.kind === "reloaded").every((r) => r.loads === 0 && r.card === `${words(r.locale).Pwa.pageFailed} ${words(r.locale).Pwa.offlineRetry}` && r.retried > 0) &&
+      runs.filter((r) => r.kind === "once").every((r) => r.loads === 1 && r.studio > 0 && !r.card && !r.studioFailed),
+    `(chunk ${target || "none"}, ${JSON.stringify(runs)})`,
+  );
+}
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
 });
@@ -2405,7 +2478,7 @@ await smokeBlock("review-fix-recording-export", async () => {
   for (const query of ["mode=classic&r=-5", "c=q1bKzU9JVbJSSs5JLC7OTFbSUSpSstI1rQUA"]) {
     await page.goto(`${BASE}/en/simulator/?${query}`, { waitUntil: "networkidle" });
     await page.waitForFunction(() => new URL(location.href).searchParams.get("r") === "4", null, { timeout: 10000 }).catch(() => {});
-    const appError = await page.getByText(/Application error/).isVisible().catch(() => false);
+    const appError = (await page.getByText(/Application error/).isVisible().catch(() => false)) || (await page.locator('[data-testid="page-failed"]').isVisible().catch(() => false)); // --- page-failed --- (round three S3.2) or the locale error page's card
     const started = await page.getByRole("button", { name: /Start Simulator/ }).click({ timeout: 10000 }).then(() => true).catch(() => false);
     await page.waitForTimeout(500);
     opened.push({ query, r: new URL(page.url()).searchParams.get("r"), appError, started });
@@ -2538,7 +2611,7 @@ await smokeBlock("review-fix-security-robustness", async () => {
   for (const stored of ["null", "[]", '{"a":null,"Kept":{"mode":"shatter","gravity":700}}']) {
     await page.evaluate((v) => localStorage.setItem("jumpingballslive_saved_settings", v), stored);
     await page.reload({ waitUntil: "networkidle" });
-    const appError = await page.getByText(/Application error/).isVisible().catch(() => false);
+    const appError = (await page.getByText(/Application error/).isVisible().catch(() => false)) || (await page.locator('[data-testid="page-failed"]').isVisible().catch(() => false)); // --- page-failed --- (round three S3.2) or the locale error page's card
     const startShown = await page.getByRole("button", { name: /Start Simulator/ }).isVisible().catch(() => false);
     storedLists.push({ stored, appError, startShown });
   }
@@ -6490,6 +6563,57 @@ await smokeBlock("fast-render", async () => {
           `(${JSON.stringify(Object.fromEntries([1280, 390].map((w) => [w, stays[w] && { started: stays[w].started, before: stays[w].before && [stays[w].before.y, stays[w].before.barTop, stays[w].before.bar], after: stays[w].after && [stays[w].after.y, stays[w].after.barTop, stays[w].after.bar, stays[w].after.status], error: stays[w].error }])))})`,
         );
       }
+    }
+    // --- page-failed --- (round three S3.2) the export's code does not arrive (a flaky connection; service workers blocked, so
+    // the network answers, and every script the page has not loaded yet answers 404): in English and Polish the line under the
+    // transport bar says so in the page's language, not the browser's raw English line with the chunk's address; once the
+    // connection is back a second press exports the clip
+    {
+      const catalogs = Object.fromEntries(["en", "pl"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+      const loads = {};
+      for (const lang of ["en", "pl"]) {
+        const row = (loads[lang] = {});
+        const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+        try {
+          const p = await c.newPage();
+          let blocked = false;
+          row.blocked = 0;
+          await p.route((url) => url.pathname.includes("/_next/static/chunks/"), (route) => {
+            if (!blocked) return route.continue();
+            row.blocked++;
+            return route.fulfill({ status: 404, body: "gone" });
+          });
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+          const button = p.getByRole("button", { name: catalogs[lang].FastExport.button }).first();
+          const state = () => p.evaluate(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? null);
+          blocked = true;
+          await button.click();
+          await p.waitForFunction(() => ["error", "done", "fallback"].includes(document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? ""), null, { timeout: 60000 }).catch(() => {});
+          row.status = await state();
+          row.line = (await p.locator(".studio-notes [role='status']").first().innerText().catch(() => "")).trim();
+          blocked = false;
+          const downloadWait = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+          await button.click();
+          const download = await downloadWait;
+          await p.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 60000 }).catch(() => {});
+          row.again = await state();
+          if (download) {
+            const out = path.join(outDir, `fast-load-${lang}-${download.suggestedFilename()}`);
+            await download.saveAs(out);
+            row.bytes = fs.statSync(out).size;
+          }
+        } catch (err) {
+          row.error = String(err).split("\n")[0].slice(0, 200);
+        } finally {
+          await c.close().catch(() => {});
+        }
+      }
+      check(
+        "fast export whose code does not arrive (en, pl): the line under the transport bar says it did not load in the page's language, with no chunk address, and a second press once the connection is back exports the clip",
+        ["en", "pl"].every((lang) => { const r = loads[lang]; return !r.error && r.blocked > 0 && r.status === "error" && r.line === catalogs[lang].FastExport.errorLoad && r.again === "done" && r.bytes > 10000; }),
+        `(${JSON.stringify(loads)})`,
+      );
     }
   } else {
     await fastButton.click();
@@ -13441,7 +13565,7 @@ await smokeBlock("studio-fit", async () => {
       await p.waitForTimeout(600);
       seen.url = new URL(p.url()).pathname;
       seen.bar = await p.evaluate(() => Math.round(document.querySelector(".studio-transport")?.getBoundingClientRect().height ?? 0));
-      seen.crashed = await p.evaluate(() => /Application error/.test(document.body.innerText));
+      seen.crashed = await p.evaluate(() => /Application error/.test(document.body.innerText) || !!document.querySelector('[data-testid="page-failed"]')); // --- page-failed --- (round three S3.2) or the locale error page's card
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
     } finally {

@@ -2787,7 +2787,7 @@
     },
     "q6": {
       "question": "¿Funciona en el móvil?",
-      "answer": "Funciona en móviles, pero está pensado para un portátil u ordenador, donde el lienzo y los controles caben uno junto al otro."
+      "answer": "Sí. En un móvil el escenario sigue a la vista mientras cambias un ajuste, y la partida no se detiene. En un portátil los ajustes quedan junto al escenario."
     },
     "q7": {
       "question": "¿Hay atajos de teclado?",
@@ -3500,14 +3500,15 @@
     "cancel": "Cancelar",
     "done": "Exportado un {format} de {seconds} s en {wall} s ({speed}× tiempo real).",
     "doneLoops": "Recortado a {count, plural, one {# bucle completo} other {# bucles completos}} de {cycle} s, para que se repita sin cortes.",
-    "doneGain": "Sonido nivelado a −14 LUFS ({gain} dB).",
+    "doneGain": "Sonido nivelado hacia −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# fotograma va} other {# fotogramas van}} más lento que en tiempo real.",
     "cancelled": "Exportación rápida cancelada: no se guardó nada.",
     "fallbackWebCodecs": "Este navegador no puede codificar vídeo por sí mismo (no tiene WebCodecs), así que el clip se graba en tiempo real con Grabar vídeo.",
     "fallbackCodecs": "Este navegador no tiene un codificador H.264, VP9 ni VP8 con sonido AAC u Opus para la exportación rápida, así que el clip se graba en tiempo real con Grabar vídeo.",
     "unsupportedNote": "La exportación rápida necesita WebCodecs (Chrome, Edge, Safari o Firefox recientes); aquí se graba en tiempo real.",
     "handPlayNote": "Una partida jugada a mano no se puede exportar rápido: la exportación la jugaría sin ti. Grábala en tiempo real con Grabar vídeo o vuelve a activar el salto automático / la plataforma automática.",
-    "error": "La exportación rápida falló ({message}). Grabar vídeo sigue funcionando."
+    "error": "La exportación rápida falló ({message}). Grabar vídeo sigue funcionando.",
+    "errorLoad": "La exportación rápida no se ha cargado. Comprueba tu conexión y vuelve a intentarlo. Grabar vídeo sigue funcionando."
   },
   "ArenaGames": {
     "ko": "¡KO!",
@@ -5159,7 +5160,8 @@
     "offlineTitle": "Estás sin conexión",
     "offlineBody": "Esta página aún no está guardada en este dispositivo. La página de inicio funciona sin conexión. El estudio también, cuando sus archivos se han descargado en segundo plano, algo que no ocurre con una conexión lenta o con límite de datos. Vuelve a conectarte o abre el estudio aquí abajo.",
     "offlineRetry": "Reintentar",
-    "offlineSimulator": "Abrir el estudio"
+    "offlineSimulator": "Abrir el estudio",
+    "pageFailed": "Esta página no se ha cargado. Comprueba tu conexión e inténtalo de nuevo."
   },
   "BounceMath": {
     "desc": "Cambia cualquier valor con un paso matemático en cada rebote, paso por un hueco, choque entre pelotas, rotura de pared, pulso, compás o segundo. Se permiten valores extremos: pon un mínimo o un máximo para contenerlos.",

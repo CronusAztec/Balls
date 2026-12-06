@@ -53,6 +53,7 @@ function pages(): { route: string; file: string }[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) walk(path.join(dir, entry.name), `${route}/${entry.name}`);
       else if (entry.name === "page.tsx" || entry.name === "not-found.tsx") out.push({ route: entry.name === "page.tsx" ? route : `${route}#not-found`, file: path.join(dir, entry.name) });
+      else if (entry.name === "error.tsx") out.push({ route: `${route}#error`, file: path.join(dir, entry.name) }); // --- page-failed --- (round three S3.2)
     }
   };
   walk(APP, "");
@@ -63,8 +64,16 @@ describe("client message namespaces", () => {
   it("cover every namespace the client components of each page read", () => {
     const list = pages();
     expect(list.map((p) => p.route)).toEqual(expect.arrayContaining(["", "/simulator", "/feedback", "/about", "#not-found"]));
+    expect(list.map((p) => p.route)).toContain("#error"); // --- page-failed --- (round three S3.2) the locale segment's error page
     for (const { route, file } of list) {
       const used = clientNamespaces(file, false);
+      // --- page-failed --- (round three S3.2) an error page draws in place of its segment's pages, outside their providers:
+      // it has the layout's shared namespaces alone, and the locale's reads only Pwa (its line and Try again)
+      if (route.endsWith("#error")) {
+        for (const ns of used) expect((SHARED_CLIENT_NAMESPACES as readonly string[]).includes(ns), `${route} reads ${ns}`).toBe(true);
+        if (route === "#error") expect([...used]).toEqual(["Pwa"]);
+        continue;
+      }
       if (route === "/simulator") {
         // The whole catalogue: the panel reads nearly everything (useTranslations() of the root, useMessages()).
         // --- studio-first-open --- ... but the server-only namespaces, which no client module the studio reaches names (below)

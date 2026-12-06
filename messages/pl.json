@@ -2787,7 +2787,7 @@
     },
     "q6": {
       "question": "Czy działa na telefonie?",
-      "answer": "Działa na telefonach, ale najlepiej sprawdza się na laptopie lub komputerze, gdzie płótno i ustawienia mieszczą się obok siebie."
+      "answer": "Tak. Na telefonie scena zostaje na widoku, gdy zmieniasz ustawienie, a przebieg toczy się dalej. Na laptopie ustawienia stoją obok sceny."
     },
     "q7": {
       "question": "Czy są skróty klawiszowe?",
@@ -3500,14 +3500,15 @@
     "cancel": "Anuluj",
     "done": "Wyeksportowano {seconds} s wideo {format} w {wall} s ({speed}× czasu rzeczywistego).",
     "doneLoops": "Przycięto do {count, plural, one {# pełnej pętli} few {# pełnych pętli} many {# pełnych pętli} other {# pełnej pętli}} po {cycle} s, więc klip zapętla się płynnie.",
-    "doneGain": "Dźwięk wyrównano do −14 LUFS ({gain} dB).",
+    "doneGain": "Dźwięk wyrównano w stronę −14 LUFS ({gain} dB).",
     "doneLagged": "W {count, plural, one {# klatce} few {# klatkach} many {# klatkach} other {# klatki}} ruch jest wolniejszy niż w czasie rzeczywistym.",
     "cancelled": "Szybki eksport anulowany – nic nie zostało zapisane.",
     "fallbackWebCodecs": "Ta przeglądarka nie potrafi sama kodować wideo (brak WebCodecs), więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
     "fallbackCodecs": "Ta przeglądarka nie ma kodera H.264, VP9 ani VP8 z dźwiękiem AAC lub Opus do szybkiego eksportu, więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
     "unsupportedNote": "Szybki eksport wymaga WebCodecs (aktualny Chrome, Edge, Safari lub Firefox); tutaj nagrywa w czasie rzeczywistym.",
     "handPlayNote": "Przebiegu sterowanego ręcznie nie da się wyeksportować szybko – eksport rozegrałby go bez ciebie. Nagraj go w czasie rzeczywistym przez Nagraj wideo albo włącz z powrotem automatyczny skok / automatyczną platformę.",
-    "error": "Szybki eksport nie powiódł się ({message}). Nagraj wideo nadal działa."
+    "error": "Szybki eksport nie powiódł się ({message}). Nagraj wideo nadal działa.",
+    "errorLoad": "Szybki eksport się nie wczytał. Sprawdź połączenie i spróbuj jeszcze raz. Nagraj wideo nadal działa."
   },
   "ArenaGames": {
     "ko": "KO!",
@@ -5159,7 +5160,8 @@
     "offlineTitle": "Jesteś offline",
     "offlineBody": "Ta strona nie jest jeszcze zapisana na tym urządzeniu. Strona główna działa offline. Studio też, gdy jego pliki pobiorą się w tle. Nie dzieje się to przy wolnym łączu ani w sieci z limitem danych. Połącz się ponownie albo otwórz studio poniżej.",
     "offlineRetry": "Spróbuj ponownie",
-    "offlineSimulator": "Otwórz studio"
+    "offlineSimulator": "Otwórz studio",
+    "pageFailed": "Ta strona się nie wczytała. Sprawdź połączenie i spróbuj ponownie."
   },
   "BounceMath": {
     "desc": "Zmieniaj dowolną wartość o matematyczny krok przy każdym odbiciu, przejściu przez szczelinę, zderzeniu piłek, rozbiciu ściany, uderzeniu rytmu, takcie lub sekundzie. Ekstremalne wartości są dozwolone – ustaw minimum lub maksimum, żeby je powstrzymać.",
