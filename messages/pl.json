@@ -4396,7 +4396,8 @@
       "plinkoRace": "Wyścig przez kołki",
       "growEscape": "Rośnij albo uciekaj",
       "thinIce": "Cienki lód",
-      "hotPotato": "Gorący ziemniak"
+      "hotPotato": "Gorący ziemniak",
+      "lastIn": "Ostatni w środku"
     },
     "ownHooks": {
       "mergeRing": "Do którego poziomu się połączą?",
@@ -4414,7 +4415,8 @@
       "plinkoRace": "Przez kołki. Pierwsza na zewnątrz wygrywa.",
       "growEscape": "Rośnie z każdym odbiciem. Zmieści się?",
       "thinIce": "Odbicia kruszą lód. Kto zostanie suchy?",
-      "hotPotato": "Dotyk podaje bombę. Wygrywa ostatni."
+      "hotPotato": "Dotyk podaje bombę. Wygrywa ostatni.",
+      "lastIn": "Kto wyleci, przegrywa. Kto zostanie w środku?"
     },
     "ownPayoffs": {
       "journey": "W domu! 🏠"
@@ -4844,6 +4846,19 @@
       "timeoutSay": "LONT WCIĄŻ SIĘ PALI",
       "params": {
         "fuse": "Pierwszy lont"
+      }
+    },
+    "lastIn": {
+      "name": "Ostatni w środku",
+      "description": "Jedna szczelina w obracającym się pierścieniu. Kto przez nią wyleci, odpada. Wygrywa ostatni kolor w środku.",
+      "line": "Kto wyleci przez szczelinę, odpada",
+      "hud0": "w środku",
+      "hud1": "kolory",
+      "say0": "[winner] ZOSTAJE W ŚRODKU",
+      "timeoutSay": "[winner] PROWADZI",
+      "params": {
+        "per": "Kulki na kolor",
+        "gap": "Szerokość szczeliny"
       }
     }
   },

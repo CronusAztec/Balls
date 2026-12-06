@@ -336,6 +336,53 @@
       "tilesBroken": 0,
       "sounds": 48,
       "peakBalls": 5
+    },
+    "lastIn": {
+      "digest": "e924b624",
+      "samples": [
+        [
+          276922,
+          275507
+        ],
+        [
+          290962,
+          525889
+        ],
+        [
+          343903,
+          301745
+        ],
+        [
+          83203,
+          315891
+        ],
+        [
+          282522,
+          439855
+        ],
+        [
+          335706,
+          276709
+        ],
+        [
+          242904,
+          495005
+        ],
+        [
+          524205,
+          840366
+        ]
+      ],
+      "reason": "condition",
+      "condition": 0,
+      "steps": 1137,
+      "result": "BLUE STAYS IN",
+      "winner": 1,
+      "spawned": 12,
+      "escaped": 11,
+      "tilesBroken": 0,
+      "sounds": 120,
+      "peakBalls": 12
     }
   }
 }

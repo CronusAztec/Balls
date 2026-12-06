@@ -180,8 +180,9 @@ describe("the formats' words (ViralBot.formats, things and looks)", () => {
     // (--- templates --- AI studio step 3: and two variants of proven bindings that play their own way, Classic's one ring and Grow's
     // fill that ends the run; step 6: and Mode Lab's games after its first, a variant each)
     // (--- song-ring --- and Song Ring's binding, which plays settings of its own: 40; --- blueprint-catalog-c2 --- and Mode Lab's
-    // Thin Ice and Hot Potato, a variant each: 42; --- sand-plate --- and Sand Plate's binding: 43)
-    expect([own.length, wrapped.length]).toEqual([43, 21]);
+    // Thin Ice and Hot Potato, a variant each: 42; --- sand-plate --- and Sand Plate's binding: 43; --- blueprint-catalog-m3 --- and
+    // Mode Lab's Last One In, a variant: 44)
+    expect([own.length, wrapped.length]).toEqual([44, 21]);
     for (const t of wrapped) {
       const r = plannedRecipe(t)!;
       expect([t.id, r.formatCopy, recipeCopyPath(r)]).toEqual([t.id, undefined, `recipes.${t.recipe!.copyKey}`]);
@@ -312,13 +313,13 @@ describe("the formats' words (ViralBot.formats, things and looks)", () => {
     for (const locale of LOCALES) {
       const variants = (MESSAGES[locale].ViralBot as unknown as { variants: Record<string, string> }).variants;
       // (--- templates --- AI studio step 6: and Mode Lab's games, by their own names; step 2's review round 1, 25: all six)
-      expect([locale, Object.keys(variants)]).toEqual([locale, ["ring", "fills", "hatchery", "ringBreaker", "conquer", "tierClimb", "plinkoRace", "growEscape", "thinIce", "hotPotato"]]);
+      expect([locale, Object.keys(variants)]).toEqual([locale, ["ring", "fills", "hatchery", "ringBreaker", "conquer", "tierClimb", "plinkoRace", "growEscape", "thinIce", "hotPotato", "lastIn"]]);
       for (const name of Object.values(variants)) expect([locale, name, wordCount(name) <= 4, /[{}]/.test(name)]).toEqual([locale, name, true, false]);
     }
     // --- templates --- (step 2's review round 1, 25) every Mode Lab game's template ends with its game's name as Mode Lab lists it
     // (`Blueprints.<id>.name`), in every locale: no two of them share a name, and none is the bare "{Mode name} · {Format name}"
     const labGames = allTemplates().filter((t) => t.mode === "blueprint");
-    expect(labGames.length).toBe(8); // (--- blueprint-catalog-c2 --- six, and Thin Ice and Hot Potato)
+    expect(labGames.length).toBe(9); // (--- blueprint-catalog-c2 --- six, and Thin Ice and Hot Potato; --- blueprint-catalog-m3 --- and Last One In)
     for (const locale of LOCALES) {
       const modeName = (MESSAGES[locale].Modes as unknown as Record<string, { name: string }>).blueprint.name;
       const base = `${modeName} · ${formatText(COPY[locale], "labGame", "name")}`;

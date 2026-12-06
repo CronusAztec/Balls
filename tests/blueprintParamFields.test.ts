@@ -93,6 +93,9 @@ describe("Mode Lab: each slider's number field is bounded by the language, not b
       // ice stop at the language's column ceiling; Hot Potato's first fuse is a plain variable)
       thinIce: { per: { min: 0, max: BLUEPRINT_LIMITS.perSpawn, integer: true }, hp: { min: 1, integer: true }, cols: { min: 1, max: BLUEPRINT_LIMITS.tileCols, integer: true }, melt: { min: 0, above: true } },
       hotPotato: { fuse: {} },
+      // --- blueprint-catalog-m3 --- (Last One In's balls a colour: a variable its spawners count by, as Colour Conquest's; its gap
+      // an exit's width)
+      lastIn: { per: { min: 0, max: BLUEPRINT_LIMITS.perSpawn, integer: true }, gap: { min: 1, max: 180 } },
     });
     for (const id of BLUEPRINT_CATALOG_IDS) {
       const bp = catalogBlueprint(id);

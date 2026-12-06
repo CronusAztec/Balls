@@ -1718,3 +1718,179 @@ Ends: when balls reaches 1 or less "{winner} SURVIVES"; after 60 s at the latest
  ]
 }
 ```
+
+### Last One In (`lastIn`)
+
+One gap in a turning ring. Slip through it and you are out. The last colour inside wins.
+
+Link: `?mode=blueprint&blp=lastIn` · digest `e924b624` · check: playable, median end 17.37 s, outcomes "BLUE STAYS IN", "RED STAYS IN".
+
+```text
+"Last One In": "One gap in a turning ring. Slip through it and you are out. The last colour inside wins."
+Arena: a circle with an exit that turns, no gravity, bounce 1.
+Bodies: red (12 px), blue (12 px, team 1), green (12 px, team 2), gold (12 px, team 3).
+Start: (per) reds at random places at 200 px/s; (per) blues at random places at 200 px/s; (per) greens at random places at 200 px/s; (per) golds at random places at 200 px/s.
+Rule: when a ball escapes: a flash, then a shake.
+Rule: every 0.25 s: speed every ball × ((200 * 1.06 ^ t) * 1.04 ^ (4 * per - balls) / max(speed, 1)).
+Ends: when 1 team or fewer are left "{winner} STAYS IN"; after 60 s at the latest "{winner} LEADS"; the winner is mostBalls.
+```
+
+```json
+{
+ "arena": {
+  "exits": [
+   {
+    "atDeg": 180,
+    "widthDeg": 30
+   }
+  ],
+  "spinDegPerSec": 40
+ },
+ "bodies": [
+  {
+   "id": "red",
+   "radius": 12
+  },
+  {
+   "color": 1,
+   "id": "blue",
+   "radius": 12,
+   "team": 1
+  },
+  {
+   "color": 2,
+   "id": "green",
+   "radius": 12,
+   "team": 2
+  },
+  {
+   "color": 3,
+   "id": "gold",
+   "radius": 12,
+   "team": 3
+  }
+ ],
+ "finish": {
+  "any": [
+   {
+    "atMost": 1,
+    "say": "{winner} STAYS IN",
+    "when": "teamsLeft"
+   }
+  ],
+  "timeoutSay": "{winner} LEADS",
+  "timeoutSec": 60,
+  "winner": "mostBalls"
+ },
+ "hud": [
+  {
+   "label": "still in",
+   "show": "balls"
+  },
+  {
+   "label": "colours",
+   "show": "teams"
+  }
+ ],
+ "look": {
+  "rim": 5,
+  "teamNames": [
+   "RED",
+   "BLUE",
+   "GREEN",
+   "GOLD",
+   "PURPLE",
+   "CYAN"
+  ],
+  "trail": true
+ },
+ "meta": {
+  "author": "builtin",
+  "description": "One gap in a turning ring. Slip through it and you are out. The last colour inside wins.",
+  "family": "battle",
+  "name": "Last One In"
+ },
+ "params": [
+  {
+   "at": "vars[0].start",
+   "id": "per",
+   "label": "balls per colour",
+   "max": 4,
+   "min": 2
+  },
+  {
+   "at": "arena.exits[0].widthDeg",
+   "id": "gap",
+   "label": "gap width",
+   "max": 45,
+   "min": 24
+  }
+ ],
+ "rules": [
+  {
+   "do": [
+    {
+     "act": "fx",
+     "kind": "flash"
+    },
+    {
+     "act": "fx",
+     "kind": "shake"
+    }
+   ],
+   "when": "escape"
+  },
+  {
+   "do": [
+    {
+     "act": "speed",
+     "scale": "(200 * 1.06 ^ t) * 1.04 ^ (4 * per - balls) / max(speed, 1)",
+     "target": "all"
+    }
+   ],
+   "sec": 0.25,
+   "when": "timer"
+  }
+ ],
+ "sound": {
+  "root": 4,
+  "scale": "pentatonic",
+  "voices": {
+   "ballHit": "none"
+  }
+ },
+ "spawners": [
+  {
+   "at": "random",
+   "body": "red",
+   "count": "per",
+   "speed": 200
+  },
+  {
+   "at": "random",
+   "body": "blue",
+   "count": "per",
+   "speed": 200
+  },
+  {
+   "at": "random",
+   "body": "green",
+   "count": "per",
+   "speed": 200
+  },
+  {
+   "at": "random",
+   "body": "gold",
+   "count": "per",
+   "speed": 200
+  }
+ ],
+ "v": 1,
+ "vars": [
+  {
+   "id": "per",
+   "start": 3
+  }
+ ]
+}
+```

@@ -4396,7 +4396,8 @@
       "plinkoRace": "Peg Race",
       "growEscape": "Grow or Go",
       "thinIce": "Thin Ice",
-      "hotPotato": "Hot Potato"
+      "hotPotato": "Hot Potato",
+      "lastIn": "Last One In"
     },
     "ownHooks": {
       "mergeRing": "How far can it merge?",
@@ -4414,7 +4415,8 @@
       "plinkoRace": "Through the pegs. First one out wins.",
       "growEscape": "Bigger every bounce. Will it still fit?",
       "thinIce": "Bounces crack the ice. Who stays dry?",
-      "hotPotato": "Touch passes the bomb. Last one wins."
+      "hotPotato": "Touch passes the bomb. Last one wins.",
+      "lastIn": "Slip out, you lose. Who stays in?"
     },
     "ownPayoffs": {
       "journey": "Home! 🏠"
@@ -4844,6 +4846,19 @@
       "timeoutSay": "THE FUSE IS STILL LIT",
       "params": {
         "fuse": "First fuse"
+      }
+    },
+    "lastIn": {
+      "name": "Last One In",
+      "description": "One gap in a turning ring. Slip through it and you are out. The last colour inside wins.",
+      "line": "Slip through the gap and you are out",
+      "hud0": "still in",
+      "hud1": "colours",
+      "say0": "[winner] STAYS IN",
+      "timeoutSay": "[winner] LEADS",
+      "params": {
+        "per": "Balls per colour",
+        "gap": "Gap width"
       }
     }
   },

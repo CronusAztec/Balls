@@ -190,6 +190,19 @@ describe("blueprint summary: How it plays", () => {
     expect(say("es", summarizeBlueprint(catalogBlueprint("hotPotato")))[1]).toBe("Inicio: 4 bolas, 4 equipos");
   });
 
+  // --- blueprint-catalog-m3 --- Last One In: the turning exit, the start in four colours, the pace and who wins, in plain words
+  it("says Last One In's turning exit, its start in four teams, its speed-up and who wins", () => {
+    expect(say("en", summarizeBlueprint(catalogBlueprint("lastIn")))).toEqual([
+      "Arena: a circle with one exit, the exit turns",
+      "Start: 12 balls in random spots, 4 teams",
+      "When a ball escapes: a flash",
+      "Every 0.25 s: every ball speeds up",
+      "End: when one team is left, or after 60 s, the team with the most balls wins",
+    ]);
+    expect(say("pl", summarizeBlueprint(catalogBlueprint("lastIn")))[1]).toBe("Start: 12 kulek w losowych miejscach, 4 drużyny");
+    expect(say("es", summarizeBlueprint(catalogBlueprint("lastIn"))).pop()).toBe("Final: cuando queda un equipo, o a los 60 s, gana el equipo con más bolas");
+  });
+
   // --- review fix (blueprint) --- a stranger's 1e300 printed every digit: about 400 characters with no break across the panel
   it("says a stranger's huge numbers short in every language, with no run of digits and no plural of 1e300", () => {
     const huge = sanitizeBlueprint({

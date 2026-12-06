@@ -4396,7 +4396,8 @@
       "plinkoRace": "Carrera entre clavos",
       "growEscape": "Crece o escapa",
       "thinIce": "Hielo fino",
-      "hotPotato": "Patata caliente"
+      "hotPotato": "Patata caliente",
+      "lastIn": "El último dentro"
     },
     "ownHooks": {
       "mergeRing": "¿Hasta dónde llegará la fusión?",
@@ -4414,7 +4415,8 @@
       "plinkoRace": "Entre clavos. Gana la primera en salir.",
       "growEscape": "Más grande en cada rebote. ¿Aún cabe?",
       "thinIce": "El hielo se agrieta. ¿Quién sigue seco?",
-      "hotPotato": "Un toque pasa la bomba. ¿Quién queda?"
+      "hotPotato": "Un toque pasa la bomba. ¿Quién queda?",
+      "lastIn": "Quien sale, pierde. ¿Quién sigue dentro?"
     },
     "ownPayoffs": {
       "journey": "¡En casa! 🏠"
@@ -4844,6 +4846,19 @@
       "timeoutSay": "LA MECHA SIGUE ENCENDIDA",
       "params": {
         "fuse": "Primera mecha"
+      }
+    },
+    "lastIn": {
+      "name": "El último dentro",
+      "description": "Un hueco en un anillo que gira. Quien sale por él queda fuera. Gana el último color que sigue dentro.",
+      "line": "Quien sale por el hueco queda fuera",
+      "hud0": "dentro",
+      "hud1": "colores",
+      "say0": "EL [winner] SIGUE DENTRO",
+      "timeoutSay": "EL [winner] VA EN CABEZA",
+      "params": {
+        "per": "Bolas por color",
+        "gap": "Ancho del hueco"
       }
     }
   },

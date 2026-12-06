@@ -57,6 +57,8 @@ describe("blueprint panel: a slider says its unit", () => {
       // --- blueprint-catalog-c2 --- (Thin Ice's melt is a timer's seconds; Hot Potato's first fuse a variable's seconds, shown bare)
       thinIce: ["", "", "", "s"],
       hotPotato: [""],
+      // --- blueprint-catalog-m3 --- (Last One In's balls a colour: a count; its gap: degrees)
+      lastIn: ["", "deg"],
     });
   });
 

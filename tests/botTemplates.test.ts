@@ -2168,20 +2168,22 @@ describe("group D: the Drawing Machine's flower, Mode Lab's games, the boss rush
     // order, the first the mode's own default (Glass Hatchery)
     expect(LAB.map((t) => t.id)).toEqual(BLUEPRINT_CATALOG_IDS.map((id, i) => (i === 0 ? "lab-game-blueprint" : `lab-game-blueprint-${kebabOf(id)}`)));
     expect(defaultSettings("blueprint").blPreset).toBe(BLUEPRINT_CATALOG_IDS[0]);
-    // (--- blueprint-catalog-c2 --- and Thin Ice and Hot Potato, whose last colour stands about 18 s in: the standard length)
-    const lengths: Record<string, string[]> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"] };
+    // (--- blueprint-catalog-c2 --- and Thin Ice and Hot Potato, whose last colour stands about 18 s in: the standard length;
+    // --- blueprint-catalog-m3 --- and Last One In, whose last colour stands about 18.7 s in)
+    const lengths: Record<string, string[]> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"], lastIn: ["standard"] };
     for (const [i, t] of LAB.entries()) {
       const game = BLUEPRINT_CATALOG_IDS[i];
       const hidden = t.binding.variants.find((v) => v.id === t.id)!.hidden;
       // Colour Conquest hidden after it was watched: the page's run parts from the planner's (its reason holds the two renders);
       // --- templates --- (studio2 review round 2, 8) and Tier Climb: no edge of the square is clear for its hook
       // --- blueprint-catalog-c2 --- and Hot Potato: no edge clear either, its balls all over the ring (measured with the plan tool)
-      expect([t.id, hidden === undefined]).toEqual([t.id, game !== "conquer" && game !== "tierClimb" && game !== "hotPotato"]);
+      // --- blueprint-catalog-m3 --- and Last One In: Node and the page play different runs of it (measured in both)
+      expect([t.id, hidden === undefined]).toEqual([t.id, game !== "conquer" && game !== "tierClimb" && game !== "hotPotato" && game !== "lastIn"]);
       expect([t.id, t.ready, templateRecipeById(t.id) === undefined]).toEqual([t.id, !hidden, !!hidden]);
       const r = plannedRecipe(t)!;
       expect([t.id, t.binding.tier, t.family, r.formatCopy, r.musicFirst, r.strategy, r.endings, r.buckets, r.hookKey]).toEqual([t.id, "trial", catalogBlueprint(game).meta.family, true, true, "finish", ["resolved"], lengths[game], `own.${game}`]);
       if (hidden) {
-        expect(hidden).toMatch(game === "tierClimb" ? /no edge of the square is clear.*watched/ : game === "hotPotato" ? /no edge of the square is clear.*measured with the plan tool/ : /page's run parted from the planner's.*watched/);
+        expect(hidden).toMatch(game === "tierClimb" ? /no edge of the square is clear.*watched/ : game === "hotPotato" ? /no edge of the square is clear.*measured with the plan tool/ : game === "lastIn" ? /page's run parted from the planner's.*Node and Chromium played different runs.*measured/ : /page's run parted from the planner's.*watched/);
         continue;
       }
       const platforms = platformsOf(t.id);
