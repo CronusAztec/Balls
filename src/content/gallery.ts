@@ -784,6 +784,76 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Un toque pasa la bomba que se hincha a la siguiente bola. Quien la tenga cuando se acabe la mecha, queda fuera.",
     },
   },
+  // --- lab-looks --- (round three M3.3) four more Mode Lab games with a look, so the gallery's Lab shelf, /modes/blueprint/ and the
+  // studio's Looks row show six of its nine games. Each seed was measured in Node (tests/gallery.test.ts) and in Chromium (the page
+  // and the pictures), and each plays the same run in both up to its result, in the laptop's 800 × 450 world, a phone's 450 × 450
+  // and a 450 × 800 portrait one (Ring Breaker's crowd drifts apart only after ALL RINGS DOWN, Last One In's in 450 × 800 only in the
+  // end hold); each picture's camera leaves out the game's English title in the stage's top-left corner.
+  // Ring Breaker, seed 27: ALL RINGS DOWN, over at 15.95 s in the 800 × 450 world (15.67 s in 450 × 450, 14.6 s in 450 × 800);
+  // the picture: five rings left at 11 s, eight balls bursting out of the green ring as it shatters
+  {
+    id: "ring-breaker",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=ringBreaker&seed=27",
+    previewAt: 11,
+    camera: { y: 0.55, zoom: 1.5 },
+    name: { en: "Ring Breaker", pl: "Łamacz pierścieni", es: "Rompeanillos" },
+    description: {
+      en: "One ball in eight spinning rings. Every ring that breaks doubles the balls, until a crowd of them breaks the last one.",
+      pl: "Jedna kulka w ośmiu wirujących pierścieniach. Każdy rozbity pierścień podwaja kulki, aż cały ich tłum rozbija ostatni.",
+      es: "Una bola dentro de ocho anillos que giran. Cada anillo que se rompe duplica las bolas, hasta que una multitud rompe el último.",
+    },
+  },
+  // Colour Conquest, seed 37: GOLD WINS at 14.87 s in the 800 × 450 world (GREEN at 17.83 s in 450 × 450, RED at 20.28 s in
+  // 450 × 800), the same in Node and Chromium. (The plan's seed 16 ends GREEN WINS at 15.05 s in Node and RED WINS at 17.93 s in
+  // Chromium in the 800 × 450 world: Node plays another run of this game on half of seeds 1–60, so the test would pin a run no
+  // visitor sees.) The picture: three colours left at 6 s, the hits ringed as they turn a ball
+  {
+    id: "colour-conquest",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=conquer&seed=37",
+    previewAt: 6,
+    camera: { y: 0.6, zoom: 1.2 },
+    name: { en: "Colour Conquest", pl: "Podbój kolorów", es: "Conquista de colores" },
+    description: {
+      en: "Four colours, six balls each. A hit turns the slower ball to the faster one's colour. The last colour standing wins.",
+      pl: "Cztery kolory po sześć kulek. Zderzenie przemalowuje wolniejszą kulkę na kolor szybszej. Wygrywa ostatni kolor na placu.",
+      es: "Cuatro colores con seis bolas cada uno. Un choque pasa la bola más lenta al color de la más rápida. Gana el último color en pie.",
+    },
+  },
+  // Peg Race, seed 8: a natural run, BLUE WINS THE RACE at 8.9 s and over at 10.43 s in the 800 × 450 world (11.03 s in 450 × 450,
+  // 11.15 s in 450 × 800). Not a seed of 13 to 24 s: on those (37, 43) the racers lie on the bowl's floor from about 12 s. The
+  // picture: the four racers low in the pegs at 8.5 s with the turning exit beside them
+  {
+    id: "peg-race",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=plinkoRace&seed=8",
+    previewAt: 8.5,
+    camera: { y: 0.6, zoom: 1.2 },
+    name: { en: "Peg Race", pl: "Wyścig przez kołki", es: "Carrera entre clavos" },
+    description: {
+      en: "Four balls fall through six rows of pegs and chase an exit that turns around the rim. The first one out wins.",
+      pl: "Cztery kulki spadają przez sześć rzędów kołków i gonią wyjście, które obraca się po obręczy. Wygrywa pierwsza, która wyjdzie.",
+      es: "Cuatro bolas caen entre seis filas de clavos y persiguen una salida que gira por el borde. Gana la primera en salir.",
+    },
+  },
+  // Last One In, seed 33: BLUE STAYS IN at 14.45 s in the 800 × 450 world (14.05 s in 450 × 450, 13.12 s in 450 × 800), two colours
+  // left from 9.3 s and the last exit at 12.95 s (12.55 s, 11.62 s). (The plan's seed 1 leaves its last two balls in the ring from
+  // 9.5 s to 16 to 19 s, and in a 450 × 800 world Chromium ends it RED STAYS IN where Node ends it BLUE.) The picture: a red ball
+  // slipping out through the gap at 6.16 s, the frame before the flash
+  {
+    id: "last-one-in",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=lastIn&seed=33",
+    previewAt: 6.16,
+    camera: { x: 0.57, y: 0.48, zoom: 1.25 },
+    name: { en: "Last One In", pl: "Ostatni w środku", es: "El último dentro" },
+    description: {
+      en: "Twelve balls in four colours bounce in a turning ring with one gap. Slip out and you are gone. The last colour inside wins.",
+      pl: "Dwanaście kulek w czterech kolorach odbija się w obracającym się pierścieniu z jedną szczeliną. Kto wyleci, odpada. Wygrywa ostatni kolor w środku.",
+      es: "Doce bolas de cuatro colores rebotan en un anillo que gira y tiene un solo hueco. Quien sale queda fuera. Gana el último color dentro.",
+    },
+  },
 ];
 
 /**

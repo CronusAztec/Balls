@@ -2617,7 +2617,7 @@
     },
     "polyrhythm": {
       "name": "Metronomy i polirytmy",
-      "description": "Setki głosów tyka we własnym tempie i rozjeżdża się. Potem wszystkie uderzają naraz z błyskiem."
+      "description": "Setki głosów tykają we własnym tempie i rozjeżdżają się. Potem wszystkie uderzają naraz z błyskiem."
     },
     "collide": {
       "name": "Poligon zderzeń",
@@ -2701,11 +2701,11 @@
     },
     "beatDrop": {
       "name": "Spadanie w rytm",
-      "description": "Platformy wlatują tuż przed każdym bitem, więc każde lądowanie trafia w rytm. Stworzone do muzycznych edycji."
+      "description": "Platformy wlatują tuż przed każdym bitem, więc każde lądowanie trafia w rytm. Stworzone do montaży pod muzykę."
     },
     "territory": {
       "name": "Terytorium",
-      "description": "Dwie albo cztery drużyny piłek malują mapę z kafelków na swój kolor. Jedno odbicie może odwrócić losy."
+      "description": "Dwie albo cztery drużyny piłek malują mapę z kafelków na swój kolor. Jedno odbicie może odwrócić losy gry."
     },
     "maze": {
       "name": "Ucieczka z labiryntu",
@@ -2717,7 +2717,7 @@
     },
     "orbGrid": {
       "name": "Skaczące kule",
-      "description": "Tysiące kul skacze każda w swoim miejscu. Przez pole przetaczają się fale, aż wszystkie wylądują razem."
+      "description": "Tysiące kul skaczą, każda w swoim miejscu. Przez pole przetaczają się fale, aż wszystkie wylądują razem."
     },
     "fightLeague": {
       "name": "Liga walk",
@@ -2725,7 +2725,7 @@
     },
     "landClaim": {
       "name": "Podbój terenu",
-      "description": "Kolumny bloków otaczają arenę. Piłki strącają je dla swojego koloru. Wygrywa ten, kto zbierze najwięcej."
+      "description": "Kolumny bloków otaczają arenę. Piłki strącają je na konto swojego koloru. Wygrywa kolor z największą liczbą bloków."
     },
     "starChords": {
       "name": "Gwiazdy cięciw",
@@ -2749,7 +2749,7 @@
     },
     "waveTank": {
       "name": "Basen falowy",
-      "description": "Fale przechodzą przez jedną, dwie, a potem siedem szczelin i krzyżują się w prążki. Dzwonki grają tam, gdzie fala jest wysoka."
+      "description": "Fale przechodzą przez jedną, dwie i siedem szczelin i krzyżują się w prążki. Dzwonki grają tam, gdzie fala jest wysoka."
     },
     "brickRebuild": {
       "name": "Rozbij cegły",

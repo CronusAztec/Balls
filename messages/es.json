@@ -2649,7 +2649,7 @@
     },
     "race": {
       "name": "Gran Premio de Cuadrados",
-      "description": "Cuadrados compiten por una pista con rebotadores, embudos y turbos. Clasificación en vivo, podio y confeti."
+      "description": "Cuadrados compiten por una pista con rebotadores, embudos y turbos. Clasificación en directo, podio y confeti."
     },
     "battle": {
       "name": "Battle Royale de cuadrados",
@@ -2725,7 +2725,7 @@
     },
     "landClaim": {
       "name": "Conquista de terreno",
-      "description": "Columnas de bloques rodean la arena. Las pelotas los derriban para su color. Gana quien tenga más bloques."
+      "description": "Columnas de bloques rodean la arena. Cada bloque que derriba una pelota cuenta para su color. Gana quien tenga más bloques."
     },
     "starChords": {
       "name": "Estrellas de cuerdas",
@@ -2749,7 +2749,7 @@
     },
     "waveTank": {
       "name": "Cubeta de ondas",
-      "description": "Las ondas pasan por una, dos y luego siete rendijas y se cruzan en franjas. Una fila de campanas toca el agua."
+      "description": "Las ondas pasan por una, dos y siete rendijas y se cruzan en franjas. Una fila de campanas toca el agua."
     },
     "brickRebuild": {
       "name": "Rompeladrillos",

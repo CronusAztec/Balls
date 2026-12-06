@@ -1263,8 +1263,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const wholeShelf = (await shownModes()).length;
     await gp.locator('label[for="gallery-shelf-all"]').click();
     check(
-      "gallery: a mode chip for every mode, scripts off: none under All, a shelf shows its own modes, a mode chip shows only that mode's presets (Mode Lab's two games) with its shelf's chip on, a mode left on hides nothing under another shelf, and All shows the shelf again",
-      modeChips.length >= 50 && allChips === 0 && lab.shown.length === 2 && lab.shown.every((m) => m === "blueprint") && lab.chips.join() === "blueprint" && lab.shelfChecked === "lab" && lab.outline === "rgb(176, 240, 42)" && music.modeChecked === "blueprint" && music.chips.join() === musicModes.join() && music.shown.length === perShelf.music?.n && music.shown.every((m) => musicModes.includes(m)) && song.shown.join() === "songRing" && song.chips.join() === musicModes.join() && wholeShelf === perShelf.music?.n && (await shown()).length === total,
+      "gallery: a mode chip for every mode, scripts off: none under All, a shelf shows its own modes, a mode chip shows only that mode's presets (Mode Lab's six games) with its shelf's chip on, a mode left on hides nothing under another shelf, and All shows the shelf again",
+      modeChips.length >= 50 && allChips === 0 && lab.shown.length === 6 /* --- lab-looks --- (round three M3.3: and Ring Breaker, Colour Conquest, Peg Race, Last One In) */ && lab.shown.every((m) => m === "blueprint") && lab.chips.join() === "blueprint" && lab.shelfChecked === "lab" && lab.outline === "rgb(176, 240, 42)" && music.modeChecked === "blueprint" && music.chips.join() === musicModes.join() && music.shown.length === perShelf.music?.n && music.shown.every((m) => musicModes.includes(m)) && song.shown.join() === "songRing" && song.chips.join() === musicModes.join() && wholeShelf === perShelf.music?.n && (await shown()).length === total,
       `(${modeChips.length} chips, ${allChips} shown, lab ${JSON.stringify(lab)}, music ${JSON.stringify(music)}, song ${JSON.stringify(song)}, all ${wholeShelf})`,
     );
   } finally {
