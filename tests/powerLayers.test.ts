@@ -38,12 +38,17 @@ import {
   sequencePowers,
   stackTopAt,
   type PowerLayersSettings,
+  type PowerLayersView,
 } from "@/lib/physics/modes/powerLayers";
 import { MODE_IDS, type PhysicsConfig, type SoundEvent } from "@/lib/physics/types";
 import { MODE_CARD_ORDER, MODE_CATEGORIES, modesInCategory } from "@/lib/modes";
 import { RANGES, defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { createEngineForSettings, findSimulation, fixedRunDurationSec, runNeverFinishes, simulateSeed, type FinderRequest, type ModeSettings } from "@/lib/simulation/finder";
 import { frequencyToMidi } from "@/lib/audio/scales";
+import { DEFAULT_POWER_LAYERS_LABELS, PL_CAPTION_SIZE, PL_COUNT_SIZE, PL_FLASH_MIN, PL_POP_MAX, PL_POP_MIN, PL_POP_SEC, PowerLayersLayer, popSize, type PowerLayersLabels } from "@/components/simulator/powerLayersRenderer"; // --- pl-count ---
+import enMessages from "../messages/en.json";
+import plMessages from "../messages/pl.json";
+import esMessages from "../messages/es.json";
 
 /**
  * Power Layers (feature odd-power-layers): the power sequences, the plan's layer accounting, the timing (every bounce
@@ -619,3 +624,268 @@ describe("Find Simulation", () => {
     }
   });
 });
+
+/* ------------------------------------------------------------------ the count, the hits and the flash */
+
+// --- pl-count --- (round three, M2.1) the layers left as digits a phone can read over the stack, the translated line kept
+// under it, every hit's −N where it landed for PL_POP_SEC, and a flash band that a 1-layer hit shows too – on a recording
+// canvas context (no pixels: the text, its font size and place, and the rectangles, as the renderer asks for them)
+describe("the count, the hits and the flash", () => {
+  interface Text {
+    text: string;
+    x: number;
+    y: number;
+    size: number;
+    fill: unknown;
+    alpha: number;
+  }
+  /** A 2D context that keeps the text written (font size, place, colour, alpha), the outlines and the rectangles filled. */
+  function recordingContext() {
+    const texts: Text[] = [];
+    const outlines: { text: string; width: number; stroke: unknown }[] = [];
+    const rects: { x: number; y: number; w: number; h: number; fill: unknown; op: string }[] = [];
+    const size = () => Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 10);
+    const noop = () => undefined;
+    const ctx = {
+      font: "10px sans-serif",
+      fillStyle: "#000" as unknown,
+      strokeStyle: "#000" as unknown,
+      lineWidth: 1,
+      lineJoin: "miter",
+      lineCap: "butt",
+      globalAlpha: 1,
+      globalCompositeOperation: "source-over",
+      textAlign: "start",
+      textBaseline: "alphabetic",
+      shadowBlur: 0,
+      shadowColor: "",
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      arcTo: noop,
+      arc: noop,
+      rect: noop,
+      clip: noop,
+      fill: noop,
+      stroke: noop,
+      strokeRect: noop,
+      drawImage: noop,
+      createLinearGradient: () => ({ addColorStop: noop }),
+      measureText: (text: string) => ({ width: 0.6 * size() * text.length }),
+      fillText(text: string, x: number, y: number) {
+        texts.push({ text, x, y, size: size(), fill: ctx.fillStyle, alpha: ctx.globalAlpha });
+      },
+      strokeText(text: string) {
+        outlines.push({ text, width: ctx.lineWidth, stroke: ctx.strokeStyle });
+      },
+      fillRect(x: number, y: number, w: number, h: number) {
+        rects.push({ x, y, w, h, fill: ctx.fillStyle, op: ctx.globalCompositeOperation });
+      },
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, texts, outlines, rects };
+  }
+  const OPTIONS = { wallColor: () => "#ffffff", showWallGlow: true, dpr: 1 };
+  /** The labels the page passes, in one locale (Simulator.tsx fills the translated line's [count]). */
+  const labelsIn = (messages: typeof enMessages): PowerLayersLabels => ({ ...DEFAULT_POWER_LAYERS_LABELS, layersLeft: (n) => messages.Simulator.canvasPlLayersLeft.replace("[count]", String(n)) });
+  /** One frame: the world (it notes the ball), then the overlay, on a fresh recording context. */
+  function frame(layer: PowerLayersLayer, engine: ReturnType<typeof engineFor>, view: PowerLayersView = engine.getPowerLayersView(), labels = DEFAULT_POWER_LAYERS_LABELS) {
+    const rec = recordingContext();
+    layer.drawWorld(rec.ctx, view, engine.getBalls(), OPTIONS);
+    const topBottom = layer.drawOverlay(rec.ctx, view, labels);
+    return { ...rec, topBottom };
+  }
+  const countOf = (texts: Text[]) => texts.filter((t) => /^\d[\d ]*$/.test(t.text));
+  const popOf = (texts: Text[]) => texts.filter((t) => t.text.startsWith("−"));
+  const steps = (engine: ReturnType<typeof engineFor>, sec: number) => {
+    while (engine.getElapsedMs() < 1000 * sec - 1e-6) engine.update(STEP, 0);
+  };
+
+  it("draws the layers left as big white digits on a dark outline over the standing stack, the translated line kept under it", () => {
+    const engine = engineFor({ layers: 400 });
+    const layer = new PowerLayersLayer();
+    steps(engine, 1);
+    const view = engine.getPowerLayersView();
+    const f = view.field;
+    expect(view.gone).toBe(1);
+    const { texts, outlines, topBottom } = frame(layer, engine);
+    const count = countOf(texts);
+    expect(count.map((t) => t.text)).toEqual(["399"]);
+    // About 0.11 of the field's height (a phone's 349 px field: 38 px), where the old line was 0.021.
+    expect(count[0].size).toBeCloseTo(PL_COUNT_SIZE * f.height, 9);
+    expect(PL_COUNT_SIZE).toBeGreaterThanOrEqual(0.1);
+    expect([count[0].x, count[0].fill, count[0].alpha]).toEqual([f.cx, "#ffffff", 1]);
+    // Over the stack: below its top (and the band a hit flashes there), its digits inside it.
+    const top = stackTopAt(f, view.gone, view.layers);
+    expect(count[0].y - 0.4 * count[0].size).toBeGreaterThan(top + PL_FLASH_MIN * f.height);
+    expect(count[0].y + 0.4 * count[0].size).toBeLessThan(f.stackBottom);
+    const outline = outlines.find((o) => o.text === "399");
+    expect(outline && outline.width >= 2 && /^rgba\(0, 0, 0,/.test(String(outline.stroke))).toBe(true);
+    // The translated line stays, under the stack, at 0.03 of the field's height.
+    const line = texts.find((t) => t.text === "399 layers left");
+    expect(line && line.size >= PL_CAPTION_SIZE * f.height - 1e-9 && line.y > f.stackBottom && line.y < f.bottom).toBe(true);
+    // The overlay still returns the second rule pill's bottom, where the top captions start.
+    expect(topBottom).toBeCloseTo(f.top + 0.195 * f.height + 0.875 * Math.max(9, 0.027 * f.height), 9);
+    engine.setPowerLayersSettings({ pills: false, badge: "none" });
+    expect(frame(layer, engine).topBottom).toBe(0);
+  });
+
+  it("keeps the translated line in English, Polish and Spanish, inside the phone's field, shrinking only a line that would not fit", () => {
+    for (const world of [{ width: 450, height: 450 }, { width: 800, height: 600 }]) {
+      const engine = engineFor({ layers: 800 }, 12345, world);
+      steps(engine, 0.2);
+      const view = engine.getPowerLayersView();
+      const f = view.field;
+      for (const [locale, messages] of [["en", enMessages], ["pl", plMessages], ["es", esMessages]] as const) {
+        const want = messages.Simulator.canvasPlLayersLeft.replace("[count]", "800");
+        const line = frame(new PowerLayersLayer(), engine, view, labelsIn(messages)).texts.find((t) => t.text === want);
+        const where = `${locale} ${world.width}×${world.height}`;
+        expect(line, where).toBeDefined();
+        expect(line!.size, where).toBeCloseTo(Math.max(8, PL_CAPTION_SIZE * f.height), 9);
+        expect(0.6 * line!.size * want.length, where).toBeLessThanOrEqual(0.94 * f.width);
+      }
+      // A line too long for the field (a longer translation) is shrunk to fit it, never cut.
+      const long = "x".repeat(45);
+      const shrunk = frame(new PowerLayersLayer(), engine, view, { ...DEFAULT_POWER_LAYERS_LABELS, layersLeft: () => long }).texts.find((t) => t.text === long);
+      expect(shrunk!.size).toBeLessThan(PL_CAPTION_SIZE * f.height);
+      expect(0.6 * shrunk!.size * long.length).toBeLessThanOrEqual(0.94 * f.width + 1e-9);
+    }
+  });
+
+  it("moves the count above a stack too thin to hold it, clear of the ball (10 % left and less), and drops it once the ball is free", () => {
+    for (const pl of [{ layers: 400, sequence: "plusOne" as const }, { layers: 400 }, { layers: 120, sequence: "plusOne" as const, drift: 1 }]) {
+      const engine = engineFor(pl, 7, { width: 450, height: 450 });
+      const layer = new PowerLayersLayer();
+      const view = engine.getPowerLayersView();
+      const label = JSON.stringify(pl);
+      let above = 0;
+      let tenth = 0;
+      let freed = 0;
+      for (let i = 0; i < 60 * 60 && !engine.isSimulationFinished(); i++) {
+        engine.update(STEP, 0);
+        const { texts } = frame(layer, engine);
+        const count = countOf(texts);
+        if (view.freed) {
+          freed++;
+          expect([label, count.length, texts.some((t) => /layers? left/.test(t.text))]).toEqual([label, 0, false]);
+          continue;
+        }
+        expect(count.length, label).toBe(1);
+        const c = count[0];
+        const half = (0.6 * c.size * c.text.length) / 2;
+        const box = { l: c.x - half, r: c.x + half, t: c.y - 0.4 * c.size, b: c.y + 0.4 * c.size };
+        const top = stackTopAt(view.field, view.gone, view.layers);
+        if (box.b >= top) continue; // over the stack
+        above++;
+        if (view.layers - view.gone <= 0.1 * view.layers) tenth++;
+        // The digits stand on the ball's free side: the ball (and a hair of room) never meets them, nor the band the last hit cracked.
+        expect([label, view.timeSec, box.b < stackTopAt(view.field, view.flashFrom, view.layers) - 1]).toEqual([label, view.timeSec, true]);
+        const ball = engine.getBalls()[0];
+        const dx = Math.max(box.l - ball.x, 0, ball.x - box.r);
+        const dy = Math.max(box.t - ball.y, 0, ball.y - box.b);
+        expect([label, view.timeSec, Math.hypot(dx, dy) > ball.radius + 2]).toEqual([label, view.timeSec, true]);
+      }
+      expect([label, above > 0, freed > 0]).toEqual([label, true, true]);
+      if (pl.sequence === "plusOne" && pl.layers === 400) expect(tenth).toBeGreaterThan(60); // the last hits bounce over a tenth of the stack for seconds
+    }
+  });
+
+  it("pops every hit's −N where it landed for PL_POP_SEC, sized by log2 of the layers it destroyed, beside the ball", () => {
+    // 0.05 of the field's height for one layer, 0.01 more per doubling, 0.12 at most (128 layers and more).
+    expect([popSize(0), popSize(1), PL_POP_MIN, PL_POP_MAX]).toEqual([PL_POP_MIN, PL_POP_MIN, 0.05, 0.12]);
+    expect(popSize(2)).toBeCloseTo(0.06, 12);
+    expect(popSize(128)).toBeCloseTo(PL_POP_MAX, 12);
+    expect(popSize(100000)).toBe(PL_POP_MAX);
+    for (let d = 1; d < 1024; d++) expect(popSize(d + 1)).toBeGreaterThanOrEqual(popSize(d));
+    const engine = engineFor({ layers: 400 });
+    const layer = new PowerLayersLayer();
+    const view = engine.getPowerLayersView();
+    const f = view.field;
+    steps(engine, 1.6); // the second hit (2 layers) landed at 1.5 s
+    expect([view.hits, view.lastDestroyed]).toEqual([2, 2]);
+    const { texts } = frame(layer, engine);
+    const pop = popOf(texts);
+    expect(pop.map((t) => t.text)).toEqual(["−2"]);
+    expect(pop[0].size).toBeCloseTo(popSize(2) * f.height, 9);
+    // At the impact: above the line the stack's top had, under the ceiling, beside the ball's column.
+    expect(pop[0].y + 0.4 * pop[0].size).toBeLessThan(stackTopAt(f, view.flashFrom, view.layers));
+    expect(pop[0].y - 0.4 * pop[0].size).toBeGreaterThan(f.ceiling);
+    const ball = engine.getBalls()[0];
+    expect(Math.abs(pop[0].x - ball.x) - (0.6 * pop[0].size * pop[0].text.length) / 2).toBeGreaterThan(ball.radius);
+    // Its lifetime: shown up to PL_POP_SEC after the hit, fading out at the end; gone from then on.
+    const at = (age: number) => popOf(frame(layer, engine, { ...view, timeSec: view.lastHitSec + age }).texts);
+    expect(at(0).map((t) => t.alpha)).toEqual([1]);
+    expect(at(0.5 * PL_POP_SEC).map((t) => t.alpha)).toEqual([1]);
+    const late = at(PL_POP_SEC - 0.01);
+    expect(late.length === 1 && late[0].alpha > 0 && late[0].alpha < 0.1).toBe(true);
+    expect(at(PL_POP_SEC)).toEqual([]);
+    expect(at(-0.01)).toEqual([]);
+    // The big hits read bigger: 64 layers at 6.5 s, 128 at 7.5 s – each at its size, or shrunk to fit beside the ball.
+    steps(engine, 6.6);
+    const sixtyFour = popOf(frame(layer, engine).texts);
+    steps(engine, 7.6);
+    const big = popOf(frame(layer, engine).texts);
+    expect([sixtyFour[0].text, big[0].text]).toEqual(["−64", "−128"]);
+    expect(sixtyFour[0].size).toBeGreaterThan(pop[0].size);
+    expect(big[0].size).toBeLessThanOrEqual(PL_POP_MAX * f.height + 1e-9);
+    expect(0.6 * big[0].size * big[0].text.length).toBeLessThanOrEqual(0.45 * f.width + 1e-9);
+  });
+
+  it("never draws a hit's −N over the ball, nor over the count", () => {
+    for (const pl of [{ layers: 400 }, { layers: 400, sequence: "plusOne" as const }, { layers: 120, sequence: "plusOne" as const, drift: 1 }, { layers: 800, sequence: "fibonacci" as const }]) {
+      for (const seed of [1, 7]) {
+        const engine = engineFor(pl, seed, { width: 450, height: 450 });
+        const layer = new PowerLayersLayer();
+        const label = `${JSON.stringify(pl)} seed ${seed}`;
+        let pops = 0;
+        for (let i = 0; i < 60 * 60 && !engine.isSimulationFinished(); i++) {
+          engine.update(STEP, 0);
+          const { texts } = frame(layer, engine);
+          const pop = popOf(texts)[0];
+          const ball = engine.getBalls()[0];
+          if (!pop || !ball) continue;
+          pops++;
+          const half = (0.6 * pop.size * pop.text.length) / 2;
+          const box = { l: pop.x - half, r: pop.x + half, t: pop.y - 0.38 * pop.size, b: pop.y + 0.38 * pop.size };
+          const dx = Math.max(box.l - ball.x, 0, ball.x - box.r);
+          const dy = Math.max(box.t - ball.y, 0, ball.y - box.b);
+          expect([label, engine.getElapsedMs(), Math.hypot(dx, dy) >= ball.radius]).toEqual([label, engine.getElapsedMs(), true]);
+          const count = countOf(texts)[0];
+          if (count) {
+            const ch = (0.6 * count.size * count.text.length) / 2;
+            const apart = box.r < count.x - ch || box.l > count.x + ch || box.b < count.y - 0.38 * count.size || box.t > count.y + 0.38 * count.size;
+            expect([label, engine.getElapsedMs(), apart]).toEqual([label, engine.getElapsedMs(), true]);
+          }
+        }
+        expect(pops, label).toBeGreaterThan(30);
+      }
+    }
+  });
+
+  it("flashes a band a phone can see for a 1-layer hit, and the cracked band itself for a big one", () => {
+    const engine = engineFor({ layers: 400 });
+    const layer = new PowerLayersLayer();
+    const view = engine.getPowerLayersView();
+    const f = view.field;
+    steps(engine, 0.55); // the first hit (1 layer) cracked at 0.5 s
+    expect([view.flashFrom, view.flashTo]).toEqual([0, 1]);
+    const flash = (rects: ReturnType<typeof recordingContext>["rects"]) => rects.filter((r) => r.fill === "#ffffff" && r.op === "lighter" && r.w === f.width);
+    const one = flash(frame(layer, engine).rects);
+    expect(one.length).toBe(1);
+    // One layer of 400 is 0.0011 of the field's height: the band is the least height instead (on a phone 4 px, where it was 2).
+    expect(one[0].h).toBeCloseTo(PL_FLASH_MIN * f.height, 9);
+    expect(one[0].h).toBeGreaterThan(stackTopAt(f, 1, 400) - stackTopAt(f, 0, 400) + 2);
+    expect(one[0].y).toBeCloseTo(stackTopAt(f, 0, 400) - 1, 9);
+    // A big hit's band is the cracked layers themselves.
+    steps(engine, 7.9); // 128 layers from 127 gone, the drill 0.45 s
+    const y0 = stackTopAt(f, view.flashFrom, view.layers);
+    const y1 = stackTopAt(f, view.flashTo, view.layers);
+    expect(y1 - y0 + 2).toBeGreaterThan(PL_FLASH_MIN * f.height);
+    const big = flash(frame(layer, engine).rects);
+    expect(big.length).toBe(1);
+    expect(big[0].h).toBeCloseTo(y1 - y0 + 2, 9);
+  });
+});
+// --- end pl-count ---

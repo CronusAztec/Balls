@@ -12,7 +12,8 @@ import { WOBBLE_MAX_AGE_SEC, saturateWobble, wobbleDisplacement } from "@/lib/ph
  *    where the ball touched it with the wobbly-walls wave of lib/physics/wobble.ts – and the ball's colour halo;
  *  - `drawParticles()` (over the ball): the analytic shatter particles, clipped to the playfield;
  *  - `drawOverlay()` (screen space, part of the recording): the corner badge (SOUND ON, the flashing-lights warning or
- *    both), the two rainbow rule pills with the power and the level, and the layers left under the stack.
+ *    both), the two rainbow rule pills with the power and the level, and the layers left – big digits over the stack
+ *    (--- pl-count ---), the translated line under it – with the −N of every hit where it landed.
  * Nothing here allocates per frame beyond the canvas API's own strings: colours come from tables, gradients and the
  * pre-rendered stack are cached until the size changes.
  */
@@ -68,6 +69,27 @@ const CEILING_WOBBLE = 0.018;
 /** Hue buckets of the colour tables (5° each). */
 const HUE_BUCKETS = 72;
 
+// --- pl-count --- (round three, M2.1) the layers left as a count a phone can read, every hit's −N where it landed, and a
+// flash band that a 1-layer hit shows too. All sizes are field heights (the field is as high as the recorded square).
+/** The count's digits (about 38 px over the stack of a phone's 349 px field). */
+export const PL_COUNT_SIZE = 0.11;
+/** The translated "layers left: N" line under the stack. */
+export const PL_CAPTION_SIZE = 0.03;
+/** The hit's −N: the seconds it shows, and its size – a 1-layer hit, 0.01 more per doubling, and the most (128 layers or more). */
+export const PL_POP_SEC = 0.6;
+export const PL_POP_MIN = 0.05;
+export const PL_POP_MAX = 0.12;
+/** The least height of the white band a hit flashes. */
+export const PL_FLASH_MIN = 0.012;
+/** The ink of a line of digits around its middle, in font sizes: the digits and their outline. */
+const DIGIT_INK = 0.88;
+
+/** Size of a hit's −N (field heights): by log2 of the layers the hit destroys. */
+export function popSize(destroyed: number): number {
+  return Math.min(PL_POP_MAX, PL_POP_MIN + 0.01 * Math.log2(Math.max(1, destroyed)));
+}
+// --- end pl-count ---
+
 function hueIndex(hue: number): number {
   return ((Math.round(hue / (360 / HUE_BUCKETS)) % HUE_BUCKETS) + HUE_BUCKETS) % HUE_BUCKETS;
 }
@@ -105,6 +127,15 @@ export class PowerLayersLayer {
   private readonly pillGradients: ({ key: string; gradient: CanvasGradient } | null)[] = [null, null];
   /** Particles drawn in the last frame (mirrored for tools and the smoke test). */
   particlesDrawn = 0;
+  // --- pl-count --- what `drawWorld()` saw of the ball, for the overlay: where it is now (NaN: none), and where it was
+  // when the last hit landed (`popHit` is that hit's time) – the count and the −N keep clear of it
+  private ballX = NaN;
+  private ballY = NaN;
+  private ballR = 0;
+  private popHit = -Infinity;
+  private popX = NaN;
+  private popR = 0;
+  private popDx = 0;
 
   constructor() {
     for (let i = 0; i < HUE_BUCKETS; i++) {
@@ -225,7 +256,7 @@ export class PowerLayersLayer {
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = 0.85 * k * k;
       ctx.fillStyle = "#ffffff";
-      ctx.fillRect(f.left, y0 - 1, f.width, Math.max(2, y1 - y0 + 2));
+      ctx.fillRect(f.left, y0 - 1, f.width, Math.max(PL_FLASH_MIN * f.height, y1 - y0 + 2)); // --- pl-count --- (a 1-layer hit is seen on a phone too)
       ctx.globalCompositeOperation = "source-over";
     }
     const bigAge = t - view.lastBigSec;
@@ -239,6 +270,16 @@ export class PowerLayersLayer {
 
     // The ball's soft halo in the colour of the layer it is about to hit.
     const ball = balls.length > 0 ? balls[0] : null;
+    // --- pl-count --- the overlay keeps its digits clear of the ball: where it is, and where it was as the last hit landed
+    this.ballX = ball && !view.freed ? ball.x : NaN;
+    this.ballY = ball && !view.freed ? ball.y : NaN;
+    this.ballR = ball ? ball.radius : 0;
+    if (view.lastHitSec !== this.popHit) {
+      this.popHit = view.lastHitSec;
+      this.popX = this.ballX;
+      this.popR = this.ballR;
+      this.popDx = 0;
+    }
     if (ball && !view.freed) {
       const bucket = hueIndex(layerHue(Math.min(view.gone, view.layers - 1), view.layers));
       const sprite = this.halo(bucket, ball.radius, o.dpr);
@@ -465,6 +506,92 @@ export class PowerLayersLayer {
     return y0 + h;
   }
 
+  // --- pl-count ---
+  /** White text with the dark outline at (`x`, `y`), in the font that is set. */
+  private outlined(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fs: number) {
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(2, 0.14 * fs);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.85)";
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, x, y);
+  }
+
+  /**
+   * The layers left as big digits: centred over the standing stack while it holds them – below the band a hit flashes at
+   * its top –, and once it is too thin above it (above the last hit's band), in the half of the field the ball is not in.
+   * Returns the top of the digits (screen y) while they stand above the stack, where the hit's −N must end; else Infinity.
+   */
+  private count(ctx: CanvasRenderingContext2D, view: PowerLayersView): number {
+    const f = view.field;
+    const text = formatPower(view.layers - view.gone);
+    const top = stackTopAt(f, view.gone, view.layers);
+    const spacing = (f.stackBottom - f.stackTop) / Math.max(1, view.layers);
+    const base = PL_COUNT_SIZE * f.height;
+    ctx.font = `800 ${base}px sans-serif`;
+    const width = ctx.measureText(text).width;
+    // Over the stack: under its top (the flash band's least height and the top layer's glow), down to its bottom.
+    let fs = width > 0.9 * f.width ? (base * 0.9 * f.width) / width : base;
+    const pad = Math.max((PL_FLASH_MIN + 0.004) * f.height, 2 * spacing);
+    const room = f.stackBottom - top - pad;
+    if (room >= DIGIT_INK * fs) {
+      if (fs !== base) ctx.font = `800 ${fs}px sans-serif`;
+      this.outlined(ctx, text, f.cx, top + pad + room / 2, fs);
+      return Infinity;
+    }
+    // Above the stack, where the ball bounces: in the other half of the field (in its middle with no ball), standing on
+    // the line the top had as the last hit landed – clear of the band that hit cracked and flashes.
+    const ball = Number.isFinite(this.ballX);
+    const most = (ball ? 0.42 : 0.9) * f.width;
+    fs = width > most ? (base * most) / width : base;
+    if (fs !== base) ctx.font = `800 ${fs}px sans-serif`;
+    const x = !ball ? f.cx : this.ballX > f.cx ? f.left + 0.25 * f.width : f.right - 0.25 * f.width;
+    const bottom = Math.min(top, stackTopAt(f, view.flashFrom, view.layers) - 1) - Math.max(0.02 * f.height, 2 * spacing);
+    this.outlined(ctx, text, x, bottom - (DIGIT_INK * fs) / 2, fs);
+    return bottom - DIGIT_INK * fs;
+  }
+
+  /**
+   * The hit's −N for `PL_POP_SEC` after it landed: beside the ball's column on the side with more room, its foot on the
+   * line the stack's top had (above `ceiling`, the digits of a count that stands there), rising and fading out at the end.
+   * The ball drifting sideways as it rises out of the stack pushes it aside: the −N never covers the ball.
+   */
+  private pop(ctx: CanvasRenderingContext2D, view: PowerLayersView, ceiling: number) {
+    const age = view.timeSec - view.lastHitSec;
+    if (!(age >= 0 && age < PL_POP_SEC)) return;
+    const f = view.field;
+    const text = `−${formatPower(view.lastDestroyed)}`;
+    const gap = 0.012 * f.height;
+    const edge = 0.03 * f.width;
+    const ball = Number.isFinite(this.popX);
+    const toRight = ball && this.popX <= f.cx;
+    const room = !ball ? Infinity : toRight ? f.right - edge - (this.popX + this.popR + gap) : this.popX - this.popR - gap - (f.left + edge);
+    const most = Math.max(0.2 * f.width, Math.min(0.45 * f.width, room));
+    let fs = popSize(view.lastDestroyed) * f.height;
+    ctx.font = `800 ${fs}px sans-serif`;
+    let width = ctx.measureText(text).width;
+    if (width > most && width > 0) {
+      fs = (fs * most) / width;
+      width = most;
+      ctx.font = `800 ${fs}px sans-serif`;
+    }
+    const k = age / PL_POP_SEC;
+    const foot = Math.min(stackTopAt(f, view.flashFrom, view.layers) - 0.02 * f.height - 0.05 * f.height * k * (2 - k), ceiling - 0.01 * f.height);
+    const y = foot - (DIGIT_INK * fs) / 2;
+    const x0 = !ball ? f.cx : toRight ? this.popX + this.popR + gap + width / 2 : this.popX - this.popR - gap - width / 2;
+    let x = x0 + this.popDx;
+    if (Number.isFinite(this.ballX) && Math.abs(this.ballY - y) < (DIGIT_INK * fs) / 2 + this.ballR + gap) {
+      const clear = this.ballR + gap + width / 2;
+      x = x >= this.ballX ? Math.max(x, this.ballX + clear) : Math.min(x, this.ballX - clear);
+      this.popDx = x - x0; // (it stays where the ball pushed it)
+    }
+    x = Math.max(f.left + edge + width / 2, Math.min(f.right - edge - width / 2, x));
+    ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+    this.outlined(ctx, text, x, y, fs);
+    ctx.globalAlpha = 1;
+  }
+  // --- end pl-count ---
+
   /**
    * The badges, the rule pills and the layers left (screen space, inside the recorded square). Returns the screen y of the
    * lowest of the top items drawn – the second rule pill, else the corner badge – (0: none), which the top captions start below.
@@ -484,17 +611,28 @@ export class PowerLayersLayer {
       topBottom = Math.max(topBottom, this.pill(ctx, view, `${labels.rules[view.sequence]} · ${labels.power(formatPower(view.power))}`, f.top + 0.125 * f.height, 0));
       topBottom = Math.max(topBottom, this.pill(ctx, view, `${labels.level(view.level)} · ${labels.newSound}`, f.top + 0.195 * f.height, 1));
     }
+    // --- pl-count --- the layers left: the translated line under the stack (shrunk to fit the field), the big digits
+    // over it, and the last hit's −N (it outlives the stack: the last hit's shows on into the freedom)
+    let countTop = Infinity;
     if (!view.freed) {
-      const fs = Math.max(8, 0.021 * f.height);
+      let fs = Math.max(8, PL_CAPTION_SIZE * f.height);
       ctx.font = `600 ${fs}px sans-serif`;
       const text = labels.layersLeft(view.layers - view.gone);
+      const tw = ctx.measureText(text).width;
+      const maxW = 0.94 * f.width;
+      if (tw > maxW && tw > 0) {
+        fs = Math.max(7, (fs * maxW) / tw);
+        ctx.font = `600 ${fs}px sans-serif`;
+      }
       const y = f.bottom - 0.018 * f.height;
       ctx.lineWidth = Math.max(2, 0.2 * fs);
       ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
       ctx.strokeText(text, f.cx, y);
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
       ctx.fillText(text, f.cx, y);
+      countTop = this.count(ctx, view);
     }
+    this.pop(ctx, view, countTop);
     ctx.restore();
     return topBottom;
   }
