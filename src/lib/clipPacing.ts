@@ -645,6 +645,15 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  * link base's runs 145, 144, 113 and 29 px and back. Sounds: 15.3 events a second against 6.6 (no level changed), and the groove
  * bed at 8 · 60 / T BPM plays 160 against 120. A loop, so Find keeps the page's 30. The link base, its links, the gallery's Comet
  * Volley and the bot's templates keep the refire every four passes of 4 s.
+ *
+ * --- brick-smash-start-look --- (round three M2.2) Brick Smash starts on six balls of size 7 (a radius of 2.85 world px against
+ * 2.04) that add a ball every 3rd break, with no gold capsules: its first visit chipped 4 % of the emblem in 4 s and a third in 10 s,
+ * and cleared it at about 20 s. Through the finder's engine, seeds 1–24 in both worlds, which play it the same (and Chromium run for
+ * run): 15 % gone at 4 s and 83 % at 10 s (medians), the emblem cleared at a median 12.6 s (8.9–15.5 s) with 306 balls, rebuilt on
+ * the seam and cleared again inside 30 s on 9 of 24; the link base 3.8 % and 31.7 %, cleared at a median 20.2 s (16.6–23.2 s) with
+ * 228 balls, once a clip. Sounds: 46 events a second against 28.6 (no level changed). The phone page at 4× CPU throttle: 46–51 fps
+ * in the slowest stretch, about 300 balls before a clear, against the link base's 52–57. A loop, so Find keeps the page's 30. The
+ * link base, its links, the gallery's Emblem Smash and the bot's templates keep the mode's own three balls.
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -708,6 +717,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return COLOUR_SORT_START; // --- colour-sort-payoff --- (round three M2.2)
     case "ellipseFoci":
       return ELLIPSE_FOCI_START; // --- focus-shot-full-table --- (round three M2.2)
+    case "brickRebuild":
+      return BRICK_REBUILD_START; // --- brick-smash-start-look --- (round three M2.2)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -799,9 +810,14 @@ const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ba
 const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 } as const);
 /**
  * --- focus-shot-full-table --- (round three M2.2) Focus Shot's start look: a fresh volley at every pass, the paths drawn, a transit
- * of 3 s, so the table is full on every pass and the volley meets ten times a clip (the link base: seven, a small cluster from 8 s).
+ * of 3 s, so the table is full on every pass and the volley meets ten times a clip (the link base: seven, a cluster from about 9 s).
  */
 const ELLIPSE_FOCI_START: Partial<SimulatorSettings> = Object.freeze({ efReset: "every", efPaths: true, efTransit: 3 } as const);
+/**
+ * --- brick-smash-start-look --- (round three M2.2) Brick Smash's start look: six balls, a ball more every 3rd break and balls of
+ * size 7, so the emblem breaks open in the first seconds and is gone at about 12.6 s, not 20 s; no gold capsules.
+ */
+const BRICK_REBUILD_START: Partial<SimulatorSettings> = Object.freeze({ brBalls: 6, brEvery: 3, brSize: 7 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

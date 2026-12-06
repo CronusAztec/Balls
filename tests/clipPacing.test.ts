@@ -850,6 +850,11 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
 });
 // --- end battle-in-clip ---
 
+// --- colour-sort-payoff --- (round three M2.2) A turn of the event loop between the long runs of the start-look blocks below:
+// vitest runs one synchronous test after another without one, and a minute without it times its worker's RPC out ("Timeout
+// calling onTaskUpdate"; the blocks of Colour Sort, Focus Shot and Brick Smash run for about 80 s together)
+const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 // --- colour-sort-payoff --- (round three M2.2) Colour Sort starts on 50 balls a colour, twice as wide (size 8), at ball speed 340
 // through gates of 55° (lib/clipPacing.ts): the bullseye sorts and mixes again two to four times a clip, where the link base – 90
 // balls a colour of size 4.5 at speed 300 through gates of 35° – sorts once, at about 15 s. The link base, its links, the card's
@@ -900,16 +905,17 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
   // 2.5 world px against 1.41. Below: seeds 1–12 of the start look in each world (first sorts 5.0–13.1 s), seeds 1–6 of the link
   // base (11.5–25.7 s on seeds 1–12), one world a test so the worker answers between them
   for (const world of WORLDS) {
-    it(`sorts two to four times in a 30 s clip on seeds 1–12 in the ${world.width} × ${world.height} world`, { timeout: 120_000 }, () => {
+    it(`sorts two to four times in a 30 s clip on seeds 1–12 in the ${world.width} × ${world.height} world`, { timeout: 120_000 }, async () => {
       for (let seed = 1; seed <= 12; seed++) {
         const label = `seed ${seed} ${world.width}`;
         const now = sortsOf(startSettings("colourSort"), seed, world);
         expect([label, now.balls, now.end, now.sorts.length >= 2 && now.sorts.length <= 4, now.sorts[0] >= 4.5 && now.sorts[0] <= 14]).toEqual([label, 200, "sorted", true, true]);
+        await breathe();
       }
     });
   }
 
-  it("where the link base sorts once or twice, the first time past 11 s, with balls 1.75 times narrower (seeds 1–6, both worlds)", { timeout: 120_000 }, () => {
+  it("where the link base sorts once or twice, the first time past 11 s, with balls 1.75 times narrower (seeds 1–6, both worlds)", { timeout: 120_000 }, async () => {
     let once = 0;
     for (const world of WORLDS) {
       for (let seed = 1; seed <= 6; seed++) {
@@ -918,6 +924,7 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
         expect([label, before.balls, before.sorts.length >= 1 && before.sorts.length <= 2, before.sorts[0] > 11]).toEqual([label, 360, true, true]);
         if (before.sorts.length === 1) once++;
         if (seed === 1) expect([label, sortsOf(startSettings("colourSort"), seed, world).radius / before.radius >= 1.75]).toEqual([label, true]);
+        await breathe();
       }
     }
     expect(once).toBeGreaterThanOrEqual(9);
@@ -974,7 +981,7 @@ describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start lo
   // measured when this was written, through the finder's engine on seeds 1–12 in both worlds, and in Chromium the same: the motion
   // is analytic and the seed picks only the hues and the bed's chords, so every seed plays these passes
   for (const world of WORLDS) {
-    it(`meets every 3 s with the whole volley on every pass, where the link base narrows to a cluster (seeds 1–12, ${world.width} × ${world.height})`, () => {
+    it(`meets every 3 s with the whole volley on every pass, where the link base narrows to a cluster (seeds 1–12, ${world.width} × ${world.height})`, async () => {
       for (let seed = 1; seed <= 12; seed++) {
         const label = `seed ${seed} ${world.width}`;
         const now = passesOf(startSettings("ellipseFoci"), seed, world);
@@ -987,8 +994,86 @@ describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start lo
         expect([label, before.spreads[0] > 140, before.spreads[3] < before.spreads[0] / 4]).toEqual([label, true, true]);
         // more passes, more wall hits: over twice the sound events (15.3 a second against 6.6 on seed 1)
         expect([label, now.sounds > 2 * before.sounds]).toEqual([label, true]);
+        await breathe();
       }
     });
   }
 });
 // --- end focus-shot-full-table ---
+
+// --- brick-smash-start-look --- (round three M2.2) Brick Smash starts on six balls of size 7 that add a ball every 3rd break, with
+// no gold capsules (lib/clipPacing.ts): the emblem breaks open in the first seconds and is gone at about 12.6 s, where the link
+// base – three balls of size 5, a ball more every 4th break – chips a third of it in 10 s and clears it at about 20 s. The card
+// plays the start look at its own speed 600. The link base, its links, the card's gallery chip (Emblem Smash) and the bot's
+// templates keep the mode's own values; a loop keeps the page's 30 for Find
+describe("--- brick-smash-start-look --- (round three M2.2) Brick Smash's start look", () => {
+  /** A run of `settings` for `seed` in `world`, 30 s: the share of bricks gone at 10 s, when the emblem clears (s), its balls. */
+  const smashOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {
+    const request = finderRequestOfSettings(settings, world, 35);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const view = engine.getBrickRebuildView();
+    const clears: number[] = [];
+    let goneAt10 = -1;
+    let wasClear = false;
+    for (let frame = 1; frame <= 30 * 60; frame++) {
+      engine.update(1000 / 60, 0);
+      engine.consumeSoundEvents();
+      const clear = view.clearedMs >= 0;
+      if (clear && !wasClear) clears.push(frame / 60);
+      wasClear = clear;
+      if (frame === 10 * 60) goneAt10 = 1 - view.bricks / view.total;
+    }
+    return { clears, goneAt10, balls: view.firstBalls, radius: view.ballRadius, capsules: view.settings.capsules };
+  };
+
+  it("starts on six balls of size 7 that add a ball every 3rd break, and leaves the link base as it was", () => {
+    expect(clipStartSettings("brickRebuild")).toEqual({ brBalls: 6, brEvery: 3, brSize: 7 });
+    expect(clipPacingDefaults("brickRebuild")).toEqual({});
+    const base = defaultSettings("brickRebuild");
+    expect([base.brBalls, base.brEvery, base.brSpeed, base.brSize, base.brCapsules]).toEqual([3, 4, 450, 5, false]);
+    expect(settingsToSearchParams(base).toString()).toBe("mode=brickRebuild");
+    // the start look writes its fields out in a link, and a bare link still reads the link base; no gold capsules in either
+    expect(settingsToSearchParams(startSettings("brickRebuild")).toString()).toBe("mode=brickRebuild&brB=6&brE=3&brS=7");
+    expect(startSettings("brickRebuild").brCapsules).toBe(false);
+    const bare = settingsFromSearchParams(new URLSearchParams("mode=brickRebuild"));
+    expect([bare.brBalls, bare.brEvery, bare.brSize]).toEqual([3, 4, 5]);
+    // a loop: Find keeps the page's 30 on the start look and on the link base
+    expect([clipPacingFindSec(startSettings("brickRebuild")), clipPacingFindSec(base)]).toEqual([30, 30]);
+  });
+
+  it("opens the start look from its card at the card's speed and keeps the gallery's Emblem Smash on the link base's run", () => {
+    const row = lookRow("brickRebuild");
+    expect(row.looks.map((look) => look.id)).toEqual(["plain", "card", "emblem-smash"]);
+    const start = startSettings("brickRebuild");
+    const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
+    const run = (s: SimulatorSettings) => [s.brBalls, s.brEvery, s.brSpeed, s.brSize, s.brCapsules];
+    // the card is the start look at speed 600 under the hero look's trails and glow; the gallery chip plays the mode's own balls
+    expect([run(on("card")), on("card").showTrails, start.showTrails]).toEqual([[6, 3, 600, 7, false], true, false]);
+    expect(run(on("emblem-smash"))).toEqual([3, 4, 600, 5, false]);
+  });
+
+  // measured when this was written, through the finder's engine on seeds 1–24 in both worlds, which play it the same (and Chromium
+  // run for run): the emblem cleared at a median 12.6 s (8.9–15.5 s) with 306 balls, 83 % gone at 10 s (median), a second clear
+  // inside 30 s on 9 of 24; the link base at a median 20.2 s (16.6–23.2 s) with 228 balls, 32 % gone at 10 s; the card's speed
+  // 600 at a median 9.5 s (8.1–11.4 s), twice in 30 s on all 24. Below: seeds 1–12 (start look 10.9–14.2 s, at least 62 % gone at
+  // 10 s; link base 18.8–23.2 s, at most 47 %), the card on seeds 1–6, one world a test so the worker answers between them
+  for (const world of WORLDS) {
+    it(`clears the emblem by 9–16 s on seeds 1–12, where the link base waits past 16 s (${world.width} × ${world.height})`, { timeout: 120_000 }, async () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const now = smashOf(startSettings("brickRebuild"), seed, world);
+        const before = smashOf(defaultSettings("brickRebuild"), seed, world);
+        expect([label, now.balls, now.capsules, now.clears[0] >= 9 && now.clears[0] <= 16, now.goneAt10 >= 0.55]).toEqual([label, 306, false, true, true]);
+        expect([label, before.balls, before.clears.length, before.clears[0] > 16, before.goneAt10 <= 0.5]).toEqual([label, 228, 1, true, true]);
+        if (seed <= 6) {
+          // the card: the start look at speed 600 clears by 12 s and again inside the clip
+          const card = smashOf({ ...startSettings("brickRebuild"), brSpeed: 600 }, seed, world);
+          expect([label, card.clears.length, card.clears[0] <= 12]).toEqual([label, 2, true]);
+        }
+        if (seed === 1) expect([label, now.radius / before.radius >= 1.35]).toEqual([label, true]);
+        await breathe();
+      }
+    });
+  }
+});
+// --- end brick-smash-start-look ---

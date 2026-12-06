@@ -2694,7 +2694,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&lh=0` | – |
 | `beatMachine` | the marble xylophone mid-tune: Ode to Joy's marbles falling from their tubes onto the five lettered keys, one bouncing off a struck key, others riding the lift | 1 | 3.5 s | `bmSrc=tune&bmC=1&bmDh=20&lh=0` | zoom 1.15 |
 | `waveTank` | the seven-gap grating: tall spiky ridges just past the slate barrier, a few sharp beams fanning toward the bells, the centre bells glowing amber | 1 | 22 s | `lh=0&wtR=56&wtT=42&wtG=2%4013%2C%201%408%2C%207%409&wtD=2.5` | y 0.51 · zoom 1.28 |
-| `brickRebuild` | the emblem half smashed: a hundred hollow balls tearing through the navy field, the teal ring and the amber square, grey ghosts of the last bricks shrinking away | 1 | 9 s | `brV=600&lh=0` | – |
+| `brickRebuild` | the emblem half smashed: 130 hollow balls tearing through the navy field, the teal ring and the amber square, grey ghosts of the last bricks shrinking away | 1 | 4.8 s | `brB=6&brE=3&brV=600&brS=7&lh=0` | – |
 | `drawingMachine` | earth and venus at year 8.0: the five-petal flower of blue-to-magenta chords complete round the amber sun, the cream pentagram joining the five conjunction marks | 1 | 15 s | `bg1=05060c&bg2=05060c&dmm=orbits&lh=0` | – |
 | `perfectFit` | the 10 × 6 box two-thirds full of glossy pentominoes, one falling straight into its slot, the tray above thinning out | 1 | 5.1 s | `lh=0` | – |
 
