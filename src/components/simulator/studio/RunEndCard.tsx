@@ -58,6 +58,11 @@ export default function RunEndCard({
   // 12 px). Beside the stage nothing covers it: a card wholly on the screen leaves the page where it is, and one the fold
   // cuts moves up only as far as the fold. (With Next mode the card is taller, and the 64 px scrolled a finished run's
   // strip under the sticky header on a laptop: 43 px at 1280 × 720 in Polish, 63 px at 1366 × 657.)
+  // --- run-end-next --- (round three, fix) In the sheet the page moves at most as far as keeps the stage frame whole under
+  // the sticky header: the canvas and its end banner stay in view. Next mode made the card 50 px taller, and the card's
+  // scroll-mb took a 360 × 740 phone's stage 54 px under the header in Polish (114 px of scroll, the frame's top at 2). On
+  // a phone that short or shorter the card's last row then stays under the tab rail, one swipe away (42 px of the card at
+  // 360 × 740, which scrolls 60 px); from 390 × 844 up the card ends above the rail and the page does not move.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -66,8 +71,11 @@ export default function RunEndCard({
     const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));
     if (over <= 0) return;
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    if (sheet) el.scrollIntoView({ block: "nearest", behavior });
-    else window.scrollBy({ top: over, behavior });
+    if (sheet) {
+      const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;
+      const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
+      window.scrollBy({ top: Math.min(over, room), behavior });
+    } else window.scrollBy({ top: over, behavior });
   }, []);
   return (
     <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">

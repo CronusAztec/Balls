@@ -135,9 +135,15 @@ describe("the run-end card", () => {
     // 64 px clear of the tab rail in the sheet; beside the stage only the fold counts
     expect(card).toContain("const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));");
     expect(card).toContain("if (over <= 0) return;");
-    // in the sheet the card's scroll-mb (the rail and 12 px) sets where it lands; beside the stage it moves up to the fold
-    expect(card).toContain('if (sheet) el.scrollIntoView({ block: "nearest", behavior });');
-    expect(card).toContain("else window.scrollBy({ top: over, behavior });");
+    // in the sheet the card moves up to 64 px clear of the rail, but never so far that the stage frame's top passes under the
+    // sticky header (round three, fix: the scroll-mb's scrollIntoView took a 360 × 740 phone's stage 54 px under it); beside
+    // the stage it moves up to the fold
+    expect(card).toContain('const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;');
+    expect(card).toContain('const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));');
+    expect(card).toContain("window.scrollBy({ top: Math.min(over, room), behavior });");
+    expect(card).toContain("} else window.scrollBy({ top: over, behavior });");
+    expect(card).not.toContain("scrollIntoView(");
+    expect(card.match(/window\.scrollBy\(/g)).toHaveLength(2);
     expect(card).toContain("scroll-mb-[calc(var(--studio-rail-h,0px)+12px)]");
     expect(card).not.toContain("window.innerHeight - 64)");
   });

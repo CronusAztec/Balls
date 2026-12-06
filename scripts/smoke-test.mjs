@@ -1908,6 +1908,43 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
     `(${JSON.stringify({ ended, startY, ...at })})`,
   );
 }
+// --- run-end-next --- (round three, fix) on a phone the sheet's tab rail covers the page's foot, and the page scrolls the
+// taller card (Next mode) clear of it, but never so far that the stage frame passes under the sticky header: the canvas and
+// its end banner stay whole (at 360 × 740 in Polish the card's scroll-mb took the frame's top to 2 px, under the 56 px header)
+{
+  const pc = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "pl", serviceWorkers: "block" });
+  const seen = {};
+  try {
+    const pp = await pc.newPage();
+    await pp.goto(`${BASE}/pl/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+    await pp.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await pp.waitForTimeout(800);
+    await pp.locator(".studio-transport button").first().tap();
+    await pp.waitForTimeout(300);
+    await pp.locator(".studio-transport button", { hasText: /^8x$/ }).first().tap().catch(() => {});
+    seen.ended = await pp.getByTestId("run-end").waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+    await pp.waitForTimeout(1500);
+    Object.assign(
+      seen,
+      await pp.evaluate(() => {
+        const box = (sel) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        const frame = box(".stage-frame");
+        const header = box("header");
+        const card = box('[data-testid="run-end"]');
+        return { y: Math.round(scrollY), ih: innerHeight, frame: frame && [Math.round(frame.top), Math.round(frame.bottom)], header: header && Math.round(header.bottom), card: card && Math.round(card.bottom), next: !!document.querySelector('[data-testid="run-end-next"]') };
+      }),
+    );
+  } catch (err) {
+    seen.error = String(err).split("\n")[0].slice(0, 200);
+  } finally {
+    await pc.close().catch(() => {});
+  }
+  check(
+    "a finished run on a 360 × 740 phone (pl, touch) scrolls its card up but keeps the stage frame whole under the sticky header: the canvas and its end banner stay in view",
+    !seen.error && seen.ended && seen.next && !!seen.frame && seen.header !== null && seen.header !== undefined && seen.frame[0] >= seen.header && seen.frame[0] < seen.ih,
+    `(${JSON.stringify(seen)})`,
+  );
+}
 await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Start Simulator/ }).click();
 await page.waitForTimeout(300);
