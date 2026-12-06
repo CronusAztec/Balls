@@ -1,6 +1,203 @@
 {
   "releases": [
     {
+      "id": "site-1-19-0",
+      "product": "site",
+      "version": "1.19.0",
+      "date": "2026-12-06",
+      "headline": {
+        "en": "An easier phone studio and runs that end in time",
+        "pl": "Wygodniejsze studio na telefonie i finały na czas",
+        "es": "Un estudio más cómodo en el móvil y finales a tiempo"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "Mode Lab has a new game, Last One In. A ball that slips through the one gap in a turning ring is out, and the last colour inside wins.",
+            "pl": "Laboratorium trybów ma nową grę, Ostatni w środku. Kulka, która wyleci przez jedyną szczelinę obracającego się pierścienia, odpada, a wygrywa ostatni kolor w środku.",
+            "es": "El Lab de modos tiene un juego nuevo, El último dentro. La bola que sale por el único hueco de un anillo que gira queda fuera, y gana el último color que sigue dentro."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Mode Lab now has six finished looks, not two. They sit on the gallery's Lab shelf, on Mode Lab's page and in the studio's Looks row.",
+            "pl": "Laboratorium trybów ma teraz sześć gotowych stylów zamiast dwóch. Znajdziesz je na półce Lab w galerii, na stronie trybu i w rzędzie Style w studiu.",
+            "es": "El Lab de modos tiene ahora seis estilos terminados, no dos. Están en el estante Lab de la galería, en la página del modo y en la fila Estilos del estudio."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "A finished run offers Next mode, with the name of the mode that follows, and it plays at once. On a small phone the stage and its ending stay whole under the header.",
+            "pl": "Zakończony przebieg proponuje Następny tryb z nazwą kolejnego trybu, który od razu rusza. Na małym telefonie scena i jej zakończenie mieszczą się w całości pod nagłówkiem.",
+            "es": "Al terminar una partida aparece Modo siguiente, con el nombre del modo que sigue, y empieza al momento. En un móvil pequeño, el escenario y su final se ven enteros bajo la cabecera."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Six more links now open a run that plays, such as the changelog's Try links and the footer's Studio link. The TikTok guide ends with six looks to try and a link to the modes.",
+            "pl": "Sześć kolejnych linków otwiera teraz grający przebieg, na przykład linki Wypróbuj w dzienniku zmian i link Studio w stopce. Poradnik o TikToku kończy się sześcioma stylami do wypróbowania i linkiem do trybów.",
+            "es": "Seis enlaces más abren ya una partida en marcha, como los enlaces Pruébalo del registro de cambios y el enlace Estudio del pie de página. La guía de TikTok acaba con seis estilos para probar y un enlace a los modos."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Search finds a mode by the game it reminds you of, or by words such as who wins and asmr. Mode Lab's games come up by name, and the footer links to all modes.",
+            "pl": "Wyszukiwarka znajdzie tryb po grze, którą przypomina, albo po słowach takich jak kto wygra i relaks. Gry Laboratorium trybów znajdziesz po nazwie, a stopka prowadzi do wszystkich trybów.",
+            "es": "La búsqueda encuentra un modo por el juego que te recuerda o por palabras como quién gana y relajante. Los juegos del Lab de modos salen por su nombre, y el pie de página enlaza a todos los modos."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone a fast export keeps the page as wide as the screen, with Cancel in reach. The open settings sheet shows more settings, and sliders are easier to grab.",
+            "pl": "Na telefonie szybki eksport nie poszerza strony, a Anuluj zostaje w zasięgu kciuka. Otwarty panel ustawień mieści ich więcej, a suwaki łatwiej chwycić.",
+            "es": "En el móvil, la exportación rápida deja la página al ancho de la pantalla, con Cancelar a mano. La hoja de ajustes abierta muestra más ajustes, y los deslizadores se agarran mejor."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone the Mode tab brings Make me a clip and the three steps back in one tap. Make me a clip now comes first, right under the mode card.",
+            "pl": "Na telefonie zakładka Tryb jednym dotknięciem przywraca Zrób mi klip i trzy kroki. Zrób mi klip jest teraz pierwszy, tuż pod kartą trybu.",
+            "es": "En el móvil, la pestaña Modo recupera Hazme un clip y los tres pasos con un toque. Hazme un clip va ahora primero, justo bajo la tarjeta del modo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Find shows the run it found on the stage, ready to play from Resume. On a phone the Find block has its own button, and it brings the stage back into view.",
+            "pl": "Znajdź pokazuje znaleziony przebieg na scenie, gotowy do startu przyciskiem Wznów. Na telefonie blok Znajdź ma własny przycisk, który przywraca scenę na widok.",
+            "es": "Buscar muestra en el escenario la partida que encontró, lista para empezar con Reanudar. En el móvil, el bloque Buscar tiene su propio botón, que vuelve a mostrar el escenario."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio no longer shows ball and theme settings that change nothing in a mode, such as Ball Color in Wave Tank or Ball Size in Grow.",
+            "pl": "Studio nie pokazuje już ustawień piłki i motywu, które nic nie zmieniają w danym trybie, takich jak Kolor piłki w Basenie falowym czy Rozmiar piłki w Rośnij.",
+            "es": "El estudio ya no muestra ajustes de pelota y de tema que no cambian nada en un modo, como Color de la pelota en Cubeta de ondas o Tamaño de la pelota en Crecer."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A double tap on Record Video no longer saves an empty file. A mode change or Reset All ends the clip where you tapped. Your browser now asks before you leave during an export or a recording.",
+            "pl": "Podwójne dotknięcie Nagraj wideo nie zapisuje już pustego pliku. Zmiana trybu albo Resetuj wszystko kończy klip w chwili dotknięcia. Przeglądarka pyta, zanim opuścisz stronę w trakcie eksportu lub nagrywania.",
+            "es": "Un doble toque en Grabar vídeo ya no guarda un archivo vacío. Cambiar de modo o Restablecer todo termina el clip donde tocaste. El navegador pregunta antes de salir durante una exportación o una grabación."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Square Battle Royale opens on twelve fast squares, and Portal on a faster ball. Both now end inside a 30 s clip on almost every first visit.",
+            "pl": "Battle Royale kwadratów zaczyna od dwunastu szybkich kwadratów, a Portal od szybszej kulki. Oba kończą się teraz w 30-sekundowym klipie niemal przy każdej pierwszej wizycie.",
+            "es": "Battle Royale de cuadrados empieza con doce cuadrados rápidos, y Portal con una bola más rápida. Ambos acaban ya en un clip de 30 s en casi cada primera visita."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The gallery's Neon Web, Neon Escape and Four in the Maze now end inside a 30 s clip on a fresh run too. Sunset Keep-Up plays to a goal of 15 catches.",
+            "pl": "Neonowa sieć, Neonowa ucieczka i Czwórka w labiryncie z galerii kończą się teraz w 30-sekundowym klipie także przy nowym przebiegu. Odbijanie o zachodzie gra do 15 złapań.",
+            "es": "Red de neón, Escape de neón y Cuatro en el laberinto, de la galería, acaban ya en un clip de 30 s también en una partida nueva. Toques al atardecer juega hasta 15 toques."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Find offers a length the run can reach on more looks, such as Marimba Pachinko and Land Claim's pyramid. Ball Drop's card look and Power Layers' 800 Layers get one too.",
+            "pl": "Znajdź podaje osiągalną długość w kolejnych stylach, takich jak Marimbowe pachinko i piramida w Podboju terenu. Tak samo styl z karty Spadających piłek i 800 warstw w Warstwach mocy.",
+            "es": "Buscar propone una duración alcanzable en más estilos, como Pachinko de marimba y la pirámide de Conquista de terreno. También el estilo de la tarjeta de Caída de pelotas y 800 capas de Capas de poder."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Power Layers shows the layers left as a big count, and each hit shows how many it broke. Bouncing Orbs counts down to IN PHASE, and Maze Escape's racers wear a ring that stands out.",
+            "pl": "Warstwy mocy pokazują dużą liczbę pozostałych warstw, a każde trafienie mówi, ile ich zbiło. Skaczące kule odliczają do W FAZIE, a zawodnicy Ucieczki z labiryntu noszą wyraźny pierścień.",
+            "es": "Capas de poder muestra en grande las capas que quedan, y cada golpe dice cuántas rompió. Esferas saltarinas cuenta atrás hasta EN FASE, y los corredores de Escape del laberinto llevan un anillo bien visible."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Colour Sort opens on balls nearly twice as wide that sort and mix again several times in a clip. Focus Shot fires a fresh volley every 3 s, and Brick Smash opens on six bigger balls.",
+            "pl": "Sortowanie kolorów zaczyna od kulek prawie dwa razy szerszych, które w jednym klipie kilka razy się sortują i mieszają. Strzał w ognisko co 3 s wypuszcza nową salwę, a Rozbij cegły zaczyna od sześciu większych kulek.",
+            "es": "Clasificar colores empieza con bolas casi el doble de anchas, que se ordenan y se mezclan varias veces en un clip. Tiro al foco lanza una nueva ráfaga cada 3 s, y Rompeladrillos empieza con seis bolas más grandes."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "No more white specks down the stage's right edge. A screen reader names the stage after its mode and says once when a run is over. The keyboard keeps its place as a run or an export starts.",
+            "pl": "Wzdłuż prawej krawędzi sceny nie ma już białych plamek. Czytnik ekranu nazywa scenę od trybu i raz mówi o końcu przebiegu. Klawiatura nie gubi miejsca, gdy rusza przebieg lub eksport.",
+            "es": "Ya no hay motas blancas en el borde derecho del escenario. El lector de pantalla nombra el escenario por su modo y avisa una vez del final. El teclado no pierde su sitio al empezar una partida o una exportación."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Several mode card lines read better in Polish and Spanish, and Wave Tank's and Land Claim's in English too.",
+            "pl": "Kilka opisów na kartach trybów brzmi lepiej po polsku i hiszpańsku, a opisy Basenu falowego i Podboju terenu także po angielsku.",
+            "es": "Varias líneas de las tarjetas de modos se leen mejor en polaco y español, y las de Cubeta de ondas y Conquista de terreno también en inglés."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Asked whether the studio works on a phone, the FAQ now says yes and how.",
+            "pl": "Na pytanie, czy studio działa na telefonie, sekcja pytań odpowiada teraz tak i wyjaśnia jak.",
+            "es": "A la pregunta de si el estudio funciona en el móvil, las preguntas frecuentes dicen ahora que sí, y cómo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The cards and gallery pictures of the changed modes show what they now play. Seven older gallery pictures were drawn again too.",
+            "pl": "Karty i obrazki w galerii zmienionych trybów pokazują, co teraz grają. Siedem starszych obrazków galerii też narysowano od nowa.",
+            "es": "Las tarjetas y las imágenes de la galería de los modos cambiados muestran cómo juegan ahora. También se rehicieron siete imágenes antiguas de la galería."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A page that breaks no longer leaves a black screen with an English error. It reloads once or says so in your language, with a way home. A fast export that fails to load says so too.",
+            "pl": "Zepsuta strona nie zostawia już czarnego ekranu z błędem po angielsku. Przeładuje się raz albo powie o tym w twoim języku, z linkiem do strony głównej. Szybki eksport, który się nie wczyta, też to powie.",
+            "es": "Una página que falla ya no deja una pantalla negra con un error en inglés. Se recarga una vez o lo dice en tu idioma, con un enlace al inicio. Una exportación rápida que no carga también lo dice."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Brick Smash's counter reads 1 brick, not 1 bricks.",
+            "pl": "Licznik w trybie Rozbij cegły odmienia słowo przez liczby, na przykład 1 cegła i 5 cegieł.",
+            "es": "El contador de Rompeladrillos dice 1 ladrillo, no 1 ladrillos."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "When String Battle's Circle style ends on a winner with none of the rim, the banner shows the name alone, not 0%.",
+            "pl": "Gdy Bitwa na nici w stylu Koło kończy się zwycięzcą bez żadnej części obręczy, baner pokazuje samą nazwę zamiast 0%.",
+            "es": "Cuando Batalla de hilos en estilo Círculo acaba con un ganador sin nada del borde, el cartel muestra solo su nombre, no 0%."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "In Mode Lab's Peg Race, the balls left in the bowl no longer fall out through the exit once a colour has won.",
+            "pl": "W Wyścigu przez kołki z Laboratorium trybów kulki, które zostały w misie, nie wypadają już przez wyjście po wygranej jednego koloru.",
+            "es": "En Carrera entre clavos, del Lab de modos, las bolas que quedan en el cuenco ya no se caen por la salida cuando un color ha ganado."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-18-0",
       "product": "site",
       "version": "1.18.0",

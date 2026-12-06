@@ -7,6 +7,42 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.19.0 · 2026-12-06
+
+An easier phone studio and runs that end in time
+
+### New
+
+- Mode Lab has a new game, Last One In. A ball that slips through the one gap in a turning ring is out, and the last colour inside wins.
+- Mode Lab now has six finished looks, not two. They sit on the gallery's Lab shelf, on Mode Lab's page and in the studio's Looks row.
+- A finished run offers Next mode, with the name of the mode that follows, and it plays at once. On a small phone the stage and its ending stay whole under the header.
+- Six more links now open a run that plays, such as the changelog's Try links and the footer's Studio link. The TikTok guide ends with six looks to try and a link to the modes.
+- Search finds a mode by the game it reminds you of, or by words such as who wins and asmr. Mode Lab's games come up by name, and the footer links to all modes.
+
+### Improved
+
+- On a phone a fast export keeps the page as wide as the screen, with Cancel in reach. The open settings sheet shows more settings, and sliders are easier to grab.
+- On a phone the Mode tab brings Make me a clip and the three steps back in one tap. Make me a clip now comes first, right under the mode card.
+- Find shows the run it found on the stage, ready to play from Resume. On a phone the Find block has its own button, and it brings the stage back into view.
+- The studio no longer shows ball and theme settings that change nothing in a mode, such as Ball Color in Wave Tank or Ball Size in Grow.
+- A double tap on Record Video no longer saves an empty file. A mode change or Reset All ends the clip where you tapped. Your browser now asks before you leave during an export or a recording.
+- Square Battle Royale opens on twelve fast squares, and Portal on a faster ball. Both now end inside a 30 s clip on almost every first visit.
+- The gallery's Neon Web, Neon Escape and Four in the Maze now end inside a 30 s clip on a fresh run too. Sunset Keep-Up plays to a goal of 15 catches.
+- Find offers a length the run can reach on more looks, such as Marimba Pachinko and Land Claim's pyramid. Ball Drop's card look and Power Layers' 800 Layers get one too.
+- Power Layers shows the layers left as a big count, and each hit shows how many it broke. Bouncing Orbs counts down to IN PHASE, and Maze Escape's racers wear a ring that stands out.
+- Colour Sort opens on balls nearly twice as wide that sort and mix again several times in a clip. Focus Shot fires a fresh volley every 3 s, and Brick Smash opens on six bigger balls.
+- No more white specks down the stage's right edge. A screen reader names the stage after its mode and says once when a run is over. The keyboard keeps its place as a run or an export starts.
+- Several mode card lines read better in Polish and Spanish, and Wave Tank's and Land Claim's in English too.
+- Asked whether the studio works on a phone, the FAQ now says yes and how.
+- The cards and gallery pictures of the changed modes show what they now play. Seven older gallery pictures were drawn again too.
+
+### Fixed
+
+- A page that breaks no longer leaves a black screen with an English error. It reloads once or says so in your language, with a way home. A fast export that fails to load says so too.
+- Brick Smash's counter reads 1 brick, not 1 bricks.
+- When String Battle's Circle style ends on a winner with none of the rim, the banner shows the name alone, not 0%.
+- In Mode Lab's Peg Race, the balls left in the bowl no longer fall out through the exit once a colour has won.
+
 ## Website 1.18.0 · 2026-11-29
 
 Song Ring, Sand Plate and rebuilt modes
