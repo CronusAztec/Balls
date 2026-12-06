@@ -83,6 +83,16 @@ function fitStrip(strip: HTMLElement, clock: HTMLElement | null): void {
 
 /** The studio's current mode, provided by the panel (Controls.tsx) around the stage; null leaves the arrows out. */
 export const StageModeContext = createContext<ModeId | null>(null);
+
+/**
+ * --- run-end-next --- (round three S2.1) One step to another mode of the wall, as the strip's arrows take it and the run-end
+ * card's Next mode does: the mode the visitor leaves (`from`) and the one they go to are remembered for the picker's Recent
+ * row, then the event a mode card sends switches the mode in place, and its run plays at once.
+ */
+export function stepToMode(to: ModeId, from: ModeId | null): void {
+  if (from) rememberRecentMode(to, from);
+  window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: to }));
+}
 export default function StageStrip({
   modeName,
   onOpenModePicker,
@@ -179,10 +189,7 @@ export default function StageStrip({
   // --- studio-fit --- a readout that opens its setting: the same line, in a button with a hover plate
   const readoutButton = "-mx-1.5 h-8 shrink-0 items-center rounded-md px-1.5 hover:bg-surface-2 cursor-pointer [@media(pointer:coarse)]:h-11";
   const arrow = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"; // --- strip-names --- (44 px on touch: was 36)
-  const step = (to: ModeId) => {
-    if (mode) rememberRecentMode(to, mode);
-    window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: to }));
-  };
+  const step = (to: ModeId) => stepToMode(to, mode); // --- run-end-next --- (the run-end card's Next mode takes the same step)
   const openSetting = (key: "videoDuration" | "videoResolution") => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: key }));
   return (
     <div ref={stripRef} className="stage-strip flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 sm:gap-5 sm:px-4 [@media(pointer:coarse)]:h-12" data-testid="stage-strip">

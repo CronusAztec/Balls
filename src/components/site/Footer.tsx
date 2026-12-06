@@ -8,6 +8,8 @@ import { SITE_NAME } from "@/lib/site";
 import { BUILD_COMMIT, BUILD_COMMIT_DATE, buildLabel } from "@/lib/buildInfo"; // --- build-identity ---
 import { LEGAL_NAME, LEGAL_VAT_ID } from "@/lib/operator"; // --- build-identity --- the imprint line (empty until the owner sets NEXT_PUBLIC_LEGAL_NAME); --- legal-audit --- the VAT number after it
 import { SHOW_SHELF_EVENT, modeShelves } from "@/lib/siteDesign";
+import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
+import { MODE_PAGES_PATH } from "@/lib/modePagePath"; // --- modes-index ---
 import { useSwitchLocale } from "./useSwitchLocale"; // --- site-nav ---
 import InstallAppButton from "@/components/site/InstallAppButton"; // --- pwa ---
 import Kbd from "@/components/ui/Kbd";
@@ -28,6 +30,11 @@ import { cx } from "@/components/ui/cx";
  * rendered for another path, so its client render differed and threw.
  * --- not-found-languages --- (Round two, C9) The static 404 page names the page its language links lead to
  * (LanguageLinksPath): its HTML is rendered for /404, so the path read here would be /404, which is no page in any language.
+ * --- play-on-arrival --- (round three S2.2) The Product column's Studio link plays the studio's run as it opens, as the
+ * header's Open the studio does (lib/playOnArrival.ts). Not inside the studio: it is open already, and the word would wait
+ * there for a studio that never asks.
+ * --- modes-index --- (round three S2.3) The Modes column ends with All modes, the modes index (/modes/: every mode page,
+ * shelf by shelf), so every page links to it, not only the mode pages. The landing page's See the modes keeps meaning the wall.
  */
 
 /** --- not-found-languages --- The page the language links lead to, where the page says so (null: the page itself). */
@@ -79,7 +86,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
           <ul className="mt-4 space-y-3">
             {product.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className={linkClass}>
+                <Link href={l.href} className={linkClass} onClick={l.href === "/simulator" && !inStudio ? (e) => playOnArrivalClick(e, "/simulator") : undefined /* --- play-on-arrival --- */}>
                   {l.label}
                 </Link>
               </li>
@@ -108,6 +115,12 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
                 <span className="num ml-2 text-xs text-ink-3">{f.modes.length}</span>
               </li>
             ))}
+            {/* --- modes-index --- (round three S2.3) the index of the mode pages, last */}
+            <li>
+              <Link href={MODE_PAGES_PATH} className={linkClass} data-testid="footer-all-modes">
+                {s("footer.allModes")}
+              </Link>
+            </li>
           </ul>
         </div>
         <div>

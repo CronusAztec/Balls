@@ -55,6 +55,7 @@ import { VORTEX_KEYS } from "./sections/VortexSection";
 import { WALL_WOBBLE_KEYS } from "./sections/WallWobbleSection";
 import { EXIT_BEHAVIOR_KEYS, SPLAT_BARRIER_KEYS } from "./sections/ExitSplatSection"; // --- gerald-exit-splat ---
 import { supportsMovingExits, supportsSplats } from "@/lib/physics/exitSplat"; // --- gerald-exit-splat ---
+import { ballRowsOf } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1)
 
 /*
  * --- review fix (site-redesign) --- Which of the panel's searchable controls a mode shows: the Wall section's rules (shared
@@ -193,6 +194,8 @@ export interface PanelShown {
   mode: ModeId;
   /** A picture or emoji ball (no Ball Color then). */
   ballPicture: boolean;
+  /** --- dead-controls --- (round three S3.1) Brick Smash's Hollow balls (absent: on, its default): its balls wear Ball Color only with them off. */
+  brOutline?: boolean;
   showTrails: boolean;
   glassGates: boolean;
   /** A circular wall is in play (WallWobbleSection's hasWobblyWalls()). */
@@ -240,10 +243,12 @@ export function sectionKeyShown(key: string, p: PanelShown, multipliers: boolean
   if (key === "respawnEvery") return showsRespawn(p.mode); // --- gerald-conveyor --- the respawn timer of Classic and Multiply
   if (key === "swarmLimit") return showsSwarmLimit(p.mode); // --- unlimited-sizes --- (the swarm's ceiling: the respawn timer's modes and every mode bounce math copies balls in)
   if (BALL_INTERACTION_SET.has(key)) return TWO_BALL_MODES.includes(p.mode);
-  if (key === "ballColor") return !p.ballPicture && ballControlsOf(p.mode).color; // --- low-findings-2 --- (and ballSpeed / ballSize below)
-  if (key === "ballSpeed") return ballControlsOf(p.mode).speed;
-  if (key === "ballSize") return ballControlsOf(p.mode).size;
-  if (key === "gravity") return ballControlsOf(p.mode).gravity; // --- review fix (blueprint) ---
+  // --- dead-controls --- (round three S3.1) the rows a mode leaves out because they change nothing there (lib/panelRows.ts;
+  // --- low-findings-2 --- Colour Sort's, --- review fix (blueprint) --- Mode Lab's); with a picture ball no Ball Color
+  if (key === "ballColor") return !p.ballPicture && ballRowsOf(p.mode, p).color;
+  if (key === "ballSpeed") return ballRowsOf(p.mode, p).speed;
+  if (key === "ballSize") return ballRowsOf(p.mode, p).size;
+  if (key === "gravity") return ballRowsOf(p.mode, p).gravity;
   if (MULTIPLIER_GROUP_SET.has(key)) return multipliers;
   const walls = wallControlsOf(p.mode);
   if (key === "wallCount") return walls.wallCount;

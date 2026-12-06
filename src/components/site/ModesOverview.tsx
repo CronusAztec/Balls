@@ -93,6 +93,9 @@ function wallHistory(): { q: string } | null {
  * and the picker's card of another mode sends it with the mode. The current mode's card switches to it as before.
  * --- play-on-arrival --- (round two C2) The landing page's card plays its run as the studio opens (lib/playOnArrival.ts), as
  * the picker's card plays at once.
+ * --- mode-search --- (round three S2.3) `searchWords` gives a mode more words its search finds it by: the landing page and the
+ * picker hand Mode Lab the names of its catalog's games in the page's language (this wall reads no Blueprints message: the
+ * landing page's client messages do not hold them).
  */
 export default function ModesOverview({
   interactive = false,
@@ -101,6 +104,7 @@ export default function ModesOverview({
   variant = "page",
   focusRef,
   surpriseLabel,
+  searchWords,
 }: {
   interactive?: boolean;
   current?: ModeId;
@@ -110,6 +114,8 @@ export default function ModesOverview({
   focusRef?: RefObject<HTMLElement | null>;
   /** The name of the picker's random pick (the studio's "Surprise me"); without it there is no such button. */
   surpriseLabel?: string;
+  /** --- mode-search --- (round three S2.3) More search words per mode, in the page's language (Mode Lab: its games' names). */
+  searchWords?: Partial<Record<ModeId, string>>;
 }) {
   const t = useTranslations("Modes");
   const headings = useTranslations("Headings");
@@ -147,7 +153,7 @@ export default function ModesOverview({
 
   // What the search finds (best first), then the chosen shelf's part of it, then the sort.
   const q = query.trim();
-  const items = (): ModeSearchItem[] => every.map((id) => ({ id, name: nameOf(id), description: t(`${id}.description`), shelf: chipLabel(shelfOf(id)) }));
+  const items = (): ModeSearchItem[] => every.map((id) => ({ id, name: nameOf(id), description: t(`${id}.description`), shelf: chipLabel(shelfOf(id)), words: searchWords?.[id] }));
   const found = q ? searchModes(items(), q, locale) : every;
   const countOn = (id: ShelfId | "all") => (id === "all" ? found.length : found.filter((m) => shelfOf(m) === id).length);
   const onShelf = shelf === "all" ? found : found.filter((m) => shelfOf(m) === shelf);

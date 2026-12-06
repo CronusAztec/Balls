@@ -1340,6 +1340,170 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     await desk.close().catch(() => {});
   }
 }
+// --- guide-looks --- (round three S2.2) The TikTok guide ends with ways on, in every language: under its text the landing
+// page's row of six looks, each Try it a studio link that carries its look's query and seed, the link to the whole gallery and
+// one to the modes wall, next to the guide's own button; and a 390 px phone has no sideways scroll (the row scrolls in itself)
+{
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const gp = await phone.newPage();
+    const guide = {};
+    for (const locale of ["en", "pl", "es"]) {
+      await gp.goto(`${BASE}/${locale}/tiktok-ball-videos/`, { waitUntil: "networkidle" });
+      guide[locale] = await gp.evaluate(() => {
+        const band = document.querySelector('main [data-testid="guide-looks"]');
+        const tries = [...(band?.querySelectorAll('[data-testid="home-gallery-try"]') ?? [])].map((a) => a.getAttribute("href") ?? "");
+        const row = band?.querySelector('[data-testid="home-gallery-row"]');
+        return {
+          tries: tries.length,
+          queries: new Set(tries.filter((href) => /\/simulator\/\?mode=[A-Za-z]+&\S*\bseed=\d+/.test(href))).size,
+          gallery: band?.querySelector('[data-testid="home-gallery-all"]')?.getAttribute("href") ?? "",
+          modes: band?.querySelector('[data-testid="guide-modes"]')?.getAttribute("href") ?? "",
+          cta: document.querySelector('main [data-track-id="tiktok_cta"]')?.getAttribute("href") ?? "",
+          scrolls: !!row && row.scrollWidth > row.clientWidth + 40,
+          sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+    }
+    check(
+      "tiktok guide: in English, Polish and Spanish it ends with the row of six looks, each Try it a studio link with its own look's query and seed, a link to the whole gallery and one to the modes wall next to its own button, and a 390 px phone has no sideways scroll",
+      Object.entries(guide).every(([locale, g]) => g.tries === 6 && g.queries === 6 && g.gallery.endsWith(`/${locale}/gallery/`) && g.modes.endsWith(`/${locale}/#modes`) && /\/simulator\/\?mode=classic&/.test(g.cta) && g.scrolls && g.sideways <= 0),
+      `(${JSON.stringify(guide)})`,
+    );
+  } finally {
+    await phone.close().catch(() => {});
+  }
+}
+// --- page-failed --- (round three S3.2) A studio chunk that does not arrive at a mode card's tap on the home page (a flaky
+// phone connection; service workers blocked, so the network answers; the simulator page's own chunk answers 404), in English
+// and Polish: never Next's English "Application error". The chunk stays missing: the page reloads once by itself and ends on
+// the studio's own "did not load" card, and nothing reloads again; the page view is itself a reload: no reload, the error
+// page's card in the page's language with Try again; it fails only once: the one reload opens the studio. Once the chunk is
+// back, the card's button opens the studio.
+{
+  const catalogs = Object.fromEntries(["en", "pl"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+  const scriptsOf = async (url) => new Set([...(await (await fetch(url)).text()).matchAll(/_next\/static\/chunks\/([^"'?\s]+\.js)/g)].map((m) => m[1]));
+  const home = await scriptsOf(`${BASE}/en/`);
+  const target = [...(await scriptsOf(`${BASE}/en/simulator/`))].find((c) => /simulator\/page-[\w-]+\.js$/.test(c) && !home.has(c)) ?? "";
+  const runs = [];
+  for (const [locale, kind] of [["en", "missing"], ["pl", "missing"], ["en", "reloaded"], ["pl", "reloaded"], ["en", "once"]]) {
+    const run = { locale, kind, failed: 0, loads: 0 };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      let armed = false;
+      let back = false;
+      // (a page load is counted by its document request: the window's load event waits for every picture, and comes after the
+      // studio's own card has already shown)
+      p.on("request", (r) => {
+        if (armed && !back && r.isNavigationRequest() && r.frame() === p.mainFrame()) run.loads++;
+      });
+      await p.route((url) => !!target && url.pathname.endsWith(target.split("/").pop()), (route) => {
+        if (armed && !back && (kind !== "once" || run.failed === 0)) {
+          run.failed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        return route.continue();
+      });
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      if (kind === "reloaded") await p.reload({ waitUntil: "networkidle" });
+      armed = true;
+      const card = p.locator('a[href*="/simulator/?"]').first();
+      await card.scrollIntoViewIfNeeded();
+      await card.tap();
+      const ended = () => !!document.querySelector('[data-testid="page-failed"], [data-studio-skeleton][data-failed], #simulator .studio-transport button');
+      run.ended = await p.waitForFunction(ended, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      const loadsAtEnd = run.loads;
+      await p.waitForTimeout(4000);
+      run.laterLoads = run.loads - loadsAtEnd;
+      Object.assign(run, await p.evaluate(() => ({
+        path: location.pathname,
+        appError: /Application error/.test(document.body.innerText),
+        card: document.querySelector('[data-testid="page-failed"]')?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        studioFailed: document.querySelector("[data-studio-skeleton][data-failed] [role='alert']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        studio: document.querySelectorAll("#simulator .studio-transport button").length,
+      })));
+      if (run.card || run.studioFailed) {
+        back = true;
+        await (run.card ? p.locator('[data-testid="page-failed"] button') : p.locator("[data-skeleton-reload]")).click();
+        await p.waitForSelector("#simulator .studio-transport button", { timeout: 30000 }).catch(() => {});
+        run.retried = await p.locator("#simulator .studio-transport button").count();
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    runs.push(run);
+  }
+  const words = (locale) => catalogs[locale];
+  check(
+    "a studio chunk that does not arrive at a card tap (en, pl, service workers blocked): never 'Application error'; still missing, one reload ends on the studio's own card in the page's language and nothing reloads again; on a page that is a reload, no reload and the error page's card in its language with Try again; missing once, the one reload opens the studio; with the chunk back the card's button opens the studio",
+    !!target &&
+      runs.every((r) => !r.error && r.ended && !r.appError && r.failed >= 1 && r.laterLoads === 0 && /\/simulator\/$/.test(r.path)) &&
+      runs.filter((r) => r.kind === "missing").every((r) => r.loads === 1 && !r.card && !!r.studioFailed?.startsWith(words(r.locale).SimulatorPage.notLoaded) && r.retried > 0) &&
+      runs.filter((r) => r.kind === "reloaded").every((r) => r.loads === 0 && r.card === `${words(r.locale).Pwa.pageFailed} ${words(r.locale).Pwa.offlineRetry}` && r.retried > 0) &&
+      runs.filter((r) => r.kind === "once").every((r) => r.loads === 1 && r.studio > 0 && !r.card && !r.studioFailed),
+    `(chunk ${target || "none"}, ${JSON.stringify(runs)})`,
+  );
+  // --- review fix (page-failed) --- the one-shot flag is the studio's page's, whose skeleton takes it away again: a gallery
+  // whose page chunk failed once at a tap comes back by the error page's one reload and leaves the flag free, so a studio
+  // whose page chunk then fails once at an address typed in the same tab still gets its skeleton's one reload and opens
+  const last = (file) => file.split("/").pop();
+  const galleryChunk = [...(await scriptsOf(`${BASE}/en/gallery/`))].find((c) => /gallery\/page-[\w-]+\.js$/.test(c) && !home.has(c)) ?? "";
+  const carry = { galleryFailed: 0, studioFailed: 0, galleryLoads: 0, studioLoads: 0 };
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      let phase = 0;
+      p.on("request", (r) => {
+        if (!r.isNavigationRequest() || r.frame() !== p.mainFrame()) return;
+        if (phase === 1) carry.galleryLoads++;
+        if (phase === 2) carry.studioLoads++;
+      });
+      await p.route((url) => (!!galleryChunk && url.pathname.endsWith(last(galleryChunk))) || (!!target && url.pathname.endsWith(last(target))), (route) => {
+        const file = new URL(route.request().url()).pathname;
+        if (phase === 1 && file.endsWith(last(galleryChunk)) && carry.galleryFailed === 0) {
+          carry.galleryFailed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        if (phase === 2 && file.endsWith(last(target)) && carry.studioFailed === 0) {
+          carry.studioFailed++;
+          return route.fulfill({ status: 404, body: "gone" });
+        }
+        return route.continue();
+      });
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      phase = 1;
+      await p.locator('a[href$="/gallery/"]:visible').first().tap();
+      carry.galleryBack = await p.waitForFunction(() => /\/gallery\/$/.test(location.pathname) && performance.getEntriesByType("navigation")[0]?.type === "reload" && document.readyState === "complete", null, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForLoadState("networkidle").catch(() => {});
+      Object.assign(carry, await p.evaluate(() => ({ galleryCard: !!document.querySelector('[data-testid="page-failed"]'), flagAfterGallery: sessionStorage.getItem("jumpingballslive_studio_reload") })));
+      phase = 2;
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "commit" });
+      carry.opened = await p.waitForSelector("#simulator .studio-transport button", { timeout: 45000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(2000);
+      Object.assign(carry, await p.evaluate(() => ({
+        appError: /Application error/.test(document.body.innerText),
+        skeletonFailed: !!document.querySelector("[data-studio-skeleton][data-failed]"),
+        studioCard: !!document.querySelector('[data-testid="page-failed"]'),
+        flagAfterStudio: sessionStorage.getItem("jumpingballslive_studio_reload"),
+      })));
+    } catch (err) {
+      carry.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "a gallery chunk that failed once at a tap (service workers blocked) comes back by one reload and leaves the one-shot flag free: a studio chunk that then fails once at an address typed in the same tab still gets its one reload and opens",
+    !!galleryChunk && !!target && !carry.error &&
+      carry.galleryFailed === 1 && carry.galleryBack && carry.galleryLoads === 1 && !carry.galleryCard && carry.flagAfterGallery === null &&
+      carry.studioFailed === 1 && carry.opened && carry.studioLoads === 2 && !carry.appError && !carry.skeletonFailed && !carry.studioCard && carry.flagAfterStudio === null,
+    `(gallery chunk ${galleryChunk || "none"}, ${JSON.stringify(carry)})`,
+  );
+}
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
 });
@@ -1622,6 +1786,125 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
     "a finished run: nothing over the canvas, Restart Simulation in the bar, and under it the run's length, Export this run, Copy link to this run and New run",
     ended && hits.length === 3 && hits.every((h) => h === "CANVAS") && restartInBar && /Run over · \d+\.\ds/.test(card) && /Export this run/.test(card) && /Copy link to this run/.test(card) && /New run/.test(card),
     `(ended ${ended}, at the canvas ${hits.join(",")}, restart in the bar ${restartInBar}, "${card.slice(0, 160)}")`,
+  );
+}
+// --- run-end-next --- --- run-status --- --- run-focus --- (round three S2.1) a finished run leads on, and its end is said
+// once. The page's run-status region (always on the page; the card is no region of its own any more) holds the card's line
+// after the finish and nothing once a run plays again. Enter on Restart Simulation, on the card's New run, on Start and on
+// the card's Next mode leaves the keyboard on Pause (it used to drop to the page), where Space pauses once. And Next mode,
+// named as the strip's right arrow, puts the wall's next mode on the stage, playing. The page above holds a finished run
+// with a pinned seed, its speed at 8x.
+{
+  const recentBefore = await page.evaluate(() => localStorage.getItem("jbl-recent-modes")); // (Next mode remembers its pick: put back at the end)
+  const focused = () => page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? (document.activeElement.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40) : "(the page)"));
+  // the focus is on the bar's Pause: what the run-status region says at that moment, the card gone (null: it never got there)
+  const onPause = () =>
+    page
+      .waitForFunction(
+        () => {
+          const a = document.activeElement;
+          return a && a.closest(".studio-transport") && /^Pause/.test((a.textContent ?? "").trim()) ? { status: document.querySelector('[data-testid="run-status"]')?.textContent ?? null, card: document.querySelectorAll('[data-testid="run-end"]').length } : null;
+        },
+        null,
+        { timeout: 8000 },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+  const ends = () => page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const said = await page.evaluate(() => {
+    const card = document.querySelector('[data-testid="run-end"]');
+    const regions = [...document.querySelectorAll('[data-testid="run-status"]')];
+    const region = regions[0];
+    return { regions: regions.length, role: region?.getAttribute("role") ?? null, live: region?.getAttribute("aria-live") ?? null, atomic: region?.getAttribute("aria-atomic") ?? null, text: region?.textContent ?? null, line: card?.querySelector("p")?.textContent ?? null, inCard: card?.querySelectorAll('[role="status"], [aria-live]').length ?? -1 };
+  });
+  // Enter on Restart Simulation: the same run plays again
+  await page.locator(".studio-transport").getByRole("button", { name: /Restart Simulation/ }).focus();
+  await page.keyboard.press("Enter");
+  const afterRestart = await onPause();
+  const restartFocus = await focused();
+  // it ends again: Enter on the card's New run
+  const endedAgain = await ends();
+  const saidAgain = await page.getByTestId("run-status").evaluate((el) => el.textContent ?? "").catch(() => null);
+  const onNewRun = await page.getByTestId("run-end").getByRole("button", { name: "New run", exact: true }).focus().then(() => true).catch(() => false);
+  await page.keyboard.press("Enter");
+  const afterNewRun = await onPause();
+  const newRunFocus = await focused();
+  // the link again, started with Enter on Start: the region is on the page, empty, before any run; Space on Pause pauses once
+  await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  const before = await page.evaluate(() => [...document.querySelectorAll('[data-testid="run-status"]')].map((el) => el.textContent ?? ""));
+  await page.getByRole("button", { name: /Start Simulator/ }).focus();
+  await page.keyboard.press("Enter");
+  const afterStart = await onPause();
+  const startFocus = await focused();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  const heldAt = await simClock();
+  const paused = await page.getByRole("button", { name: /^Resume/ }).isVisible();
+  await page.waitForTimeout(400);
+  const held = paused && (await simClock()) === heldAt;
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  const resumed = await page.getByRole("button", { name: /^Pause/ }).isVisible();
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const endedThird = await ends();
+  // Enter on the card's Next mode
+  const stripNext = await page.getByTestId("stage-mode-next").getAttribute("aria-label");
+  const nextButton = page.getByTestId("run-end-next");
+  const next = endedThird ? { words: (await nextButton.innerText().catch(() => "")).replace(/\s+/g, " ").trim(), title: await nextButton.getAttribute("title").catch(() => null) } : { words: "", title: null };
+  await nextButton.focus().catch(() => {});
+  await page.keyboard.press("Enter");
+  const afterNext = await onPause();
+  const nextFocus = await focused();
+  const shown = await page.getByTestId("stage-mode-name").innerText().catch(() => "");
+  const clockAt = await simClock();
+  await page.waitForTimeout(500);
+  const clockLater = await simClock();
+  const mode = new URL(page.url()).searchParams.get("mode");
+  await page.evaluate((value) => (value === null ? localStorage.removeItem("jbl-recent-modes") : localStorage.setItem("jbl-recent-modes", value)), recentBefore);
+  check(
+    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
+    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.text ?? "") && said.text === said.line && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
+    `(${JSON.stringify({ said, before, afterRestart, endedAgain, saidAgain, afterNewRun, afterStart, afterNext })})`,
+  );
+  check(
+    "the keyboard stays on Pause after Enter on Restart Simulation, on the card's New run, on Start and on the card's Next mode (the card gone), and Space there pauses once",
+    !!afterRestart && afterRestart.card === 0 && onNewRun && !!afterNewRun && afterNewRun.card === 0 && !!afterStart && !!afterNext && afterNext.card === 0 && paused && held && resumed,
+    `(${JSON.stringify({ restartFocus, onNewRun, newRunFocus, startFocus, nextFocus, paused, held, resumed })})`,
+  );
+  check(
+    "run-end card: Next mode, named as the strip's right arrow, puts the wall's next mode on the stage, playing",
+    endedThird && !!stripNext && /^Next mode: \S/.test(stripNext) && next.words === stripNext && next.title === stripNext && shown.length > 0 && stripNext === `Next mode: ${shown}` && !!mode && mode !== "classic" && clockLater > clockAt,
+    `(${JSON.stringify({ endedThird, stripNext, next, shown, mode, clockAt, clockLater })})`,
+  );
+}
+// --- run-end-next --- (S2 review) on a laptop nothing covers the page's foot: a finished run whose card is wholly on the
+// screen leaves the page where it was, the stage strip whole under the sticky header. (The card's 64 px for a phone's tab
+// rail scrolled it 43 px under the header at 1280 × 720 in Polish once Next mode made the card three rows tall.)
+{
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/pl/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press("Space");
+  await page.locator(".studio-transport").getByRole("button", { name: /^Pauza/ }).waitFor({ timeout: 5000 }).catch(() => {});
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const startY = await page.evaluate(() => scrollY);
+  const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  await page.waitForTimeout(1200);
+  const at = await page.evaluate(() => {
+    const box = (el) => (el ? el.getBoundingClientRect() : null);
+    const card = box(document.querySelector('[data-testid="run-end"]'));
+    const next = box(document.querySelector('[data-testid="run-end-next"]'));
+    const strip = box(document.querySelector(".stage-strip"));
+    const header = box(document.querySelector("header"));
+    return { y: scrollY, ih: innerHeight, card: card && [Math.round(card.top), Math.round(card.bottom)], next: next && Math.round(next.bottom), strip: strip && Math.round(strip.top), header: header && Math.round(header.bottom) };
+  });
+  await page.setViewportSize({ width: 1400, height: 900 });
+  check(
+    "a finished run on a 1280 × 720 laptop leaves the page where it was: the run-end card and its Next mode wholly on the screen, the stage strip whole under the sticky header",
+    ended && startY === 0 && at.y === 0 && !!at.card && at.card[1] <= at.ih && !!at.next && at.next <= at.ih && at.strip !== null && at.header !== null && at.strip >= at.header,
+    `(${JSON.stringify({ ended, startY, ...at })})`,
   );
 }
 await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
@@ -2330,6 +2613,102 @@ check("video recorded and downloaded", size > 10000, `(${download.suggestedFilen
   const hasVp9 = bytes.includes(Buffer.from("vp09"));
   check("Record Video: an .mp4 holds H.264, anything else is a .webm", isMp4 ? hasAvc && !hasVp9 : bytes.readUInt32BE(0) === 0x1a45dfa3, `(${download.suggestedFilename()}: avc ${hasAvc}, vp09 ${hasVp9})`);
 }
+// --- record-tap --- (round three S3.3) Record Video cannot save an empty or a broken clip. A double tap (two clicks 250 ms
+// apart) stopped the clip it had just started and downloaded 0 bytes: now the second tap is ignored, the recording goes on and
+// Stop gives one clip with bytes. A mode change, a picker card or Reset All during a recording filmed the still start screen to
+// the clip's end: now the clip ends at the tap (one download with bytes within 3 s, no Stop button), the picked mode plays and a
+// card's look stays on the page. While Record Video runs a reload asks first (a cancelable beforeunload is prevented), and not
+// once the clip is out.
+{
+  const got = [];
+  const onRecordDownload = (d) => got.push({ at: Date.now(), bytes: d.path().then((f) => (f ? fs.statSync(f).size : -1)).catch(() => -1) });
+  const downloadsIn = async (ms) => {
+    const until = Date.now() + ms;
+    while (got.length === 0 && Date.now() < until) await page.waitForTimeout(100);
+  };
+  const stopButton = () => page.getByRole("button", { name: /Stop & Export/ });
+  const stopShown = () => stopButton().isVisible().catch(() => false);
+  const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  const stageClock = () => page.evaluate(() => {
+    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+    return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
+  });
+  const openClassic = async () => {
+    got.length = 0;
+    await page.goto(`${BASE}/en/simulator/?mode=classic&dur=10&res=500x500`, { waitUntil: "networkidle" });
+  };
+  page.on("download", onRecordDownload);
+  try {
+    // 1. a double tap
+    await openClassic();
+    const record = page.getByRole("button", { name: /Record Video/ });
+    await record.scrollIntoViewIfNeeded();
+    const box = await record.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(250);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1500);
+    const twice = { downloads: got.length, recording: await stopShown(), asked: await leaveAsked() };
+    await stopButton().click({ timeout: 5000 }).catch(() => {});
+    await downloadsIn(10000);
+    await page.waitForTimeout(500);
+    twice.bytes = await Promise.all(got.map((d) => d.bytes));
+    twice.askedAfter = await leaveAsked();
+    check(
+      "Record Video tapped twice 250 ms apart: the second tap is ignored (no download, the recording goes on) and Stop gives one clip with bytes",
+      twice.downloads === 0 && twice.recording && twice.bytes.length === 1 && twice.bytes[0] > 10000,
+      `(${JSON.stringify(twice)})`,
+    );
+    check("while Record Video runs a reload asks first (a cancelable beforeunload is prevented), and not once the clip is out", twice.asked && !twice.askedAfter, `(${JSON.stringify(twice)})`);
+    // 2. the stage strip's next-mode arrow
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2500);
+    const nextAt = Date.now();
+    await page.getByTestId("stage-mode-next").click();
+    await downloadsIn(3000);
+    const next = { firstMs: got.length ? got[0].at - nextAt : null };
+    await page.waitForTimeout(600);
+    next.clock0 = await stageClock();
+    await page.waitForTimeout(800);
+    Object.assign(next, { clock1: await stageClock(), mode: new URL(page.url()).searchParams.get("mode"), stop: await stopShown(), pause: await page.getByRole("button", { name: "Pause", exact: true }).first().isVisible().catch(() => false) });
+    await page.waitForTimeout(Math.max(0, nextAt + 8500 - Date.now())); // (past the clip's own end: no second file)
+    next.bytes = await Promise.all(got.map((d) => d.bytes));
+    check(
+      "Record Video, then the stage strip's next-mode arrow: the clip ends at the tap (one download with bytes within 3 s, none at the clip's end), the Stop button is gone and the next mode plays",
+      next.firstMs !== null && next.firstMs <= 3000 && next.bytes.length === 1 && next.bytes[0] > 10000 && !next.stop && !!next.mode && next.mode !== "classic" && next.pause && next.clock1 > next.clock0,
+      `(${JSON.stringify(next)})`,
+    );
+    // 3. a picker card with a look (the mode changes and the card's look goes on top at once: changeMode stays synchronous)
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2000);
+    await page.getByTestId("stage-strip").getByRole("button").first().click();
+    await page.locator('dialog [data-mode-card="target"]').click();
+    const seeded = await page.waitForFunction(() => document.querySelector("main canvas")?.getAttribute("data-seed") === "6", null, { timeout: 15000 }).then(() => true).catch(() => false);
+    await downloadsIn(3000);
+    await page.waitForTimeout(600);
+    const picked = new URL(page.url()).searchParams;
+    const card = { mode: picked.get("mode"), tt: picked.get("tt"), r: picked.get("r"), tc: picked.get("tc"), seed: picked.get("seed"), seeded, stop: await stopShown(), bytes: await Promise.all(got.map((d) => d.bytes)) };
+    check(
+      "Record Video, then a picker card with a look: the clip ends at the pick (one download with bytes, no Stop button) and the card's look and seed are on the page",
+      card.mode === "target" && card.tt === "1.6" && card.r === "11" && card.tc === "7" && card.seed === "6" && card.seeded && !card.stop && card.bytes.length === 1 && card.bytes[0] > 10000,
+      `(${JSON.stringify(card)})`,
+    );
+    // 4. Reset All
+    await openClassic();
+    await page.getByRole("button", { name: /Record Video/ }).click();
+    await page.waitForTimeout(2000);
+    await page.getByTestId("studio-reset-all").click();
+    await downloadsIn(3000);
+    await page.waitForTimeout(600);
+    const reset = { stop: await stopShown(), bytes: await Promise.all(got.map((d) => d.bytes)) };
+    check("Record Video, then Reset All: the clip ends at the tap (one download with bytes within 3 s) and no Stop button stays", !reset.stop && reset.bytes.length === 1 && reset.bytes[0] > 10000, `(${JSON.stringify(reset)})`);
+  } finally {
+    page.off("download", onRecordDownload);
+  }
+}
+// --- end record-tap ---
 });
 
 await smokeBlock("review-fix-recording-export", async () => {
@@ -2343,7 +2722,7 @@ await smokeBlock("review-fix-recording-export", async () => {
   for (const query of ["mode=classic&r=-5", "c=q1bKzU9JVbJSSs5JLC7OTFbSUSpSstI1rQUA"]) {
     await page.goto(`${BASE}/en/simulator/?${query}`, { waitUntil: "networkidle" });
     await page.waitForFunction(() => new URL(location.href).searchParams.get("r") === "4", null, { timeout: 10000 }).catch(() => {});
-    const appError = await page.getByText(/Application error/).isVisible().catch(() => false);
+    const appError = (await page.getByText(/Application error/).isVisible().catch(() => false)) || (await page.locator('[data-testid="page-failed"]').isVisible().catch(() => false)); // --- page-failed --- (round three S3.2) or the locale error page's card
     const started = await page.getByRole("button", { name: /Start Simulator/ }).click({ timeout: 10000 }).then(() => true).catch(() => false);
     await page.waitForTimeout(500);
     opened.push({ query, r: new URL(page.url()).searchParams.get("r"), appError, started });
@@ -2476,7 +2855,7 @@ await smokeBlock("review-fix-security-robustness", async () => {
   for (const stored of ["null", "[]", '{"a":null,"Kept":{"mode":"shatter","gravity":700}}']) {
     await page.evaluate((v) => localStorage.setItem("jumpingballslive_saved_settings", v), stored);
     await page.reload({ waitUntil: "networkidle" });
-    const appError = await page.getByText(/Application error/).isVisible().catch(() => false);
+    const appError = (await page.getByText(/Application error/).isVisible().catch(() => false)) || (await page.locator('[data-testid="page-failed"]').isVisible().catch(() => false)); // --- page-failed --- (round three S3.2) or the locale error page's card
     const startShown = await page.getByRole("button", { name: /Start Simulator/ }).isVisible().catch(() => false);
     storedLists.push({ stored, appError, startShown });
   }
@@ -2623,6 +3002,194 @@ check("find simulation completes", found, `(${resultText})`);
     `(${JSON.stringify(rows)})`,
   );
 }
+// --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
+// paused: the ready screen says Ready to start with the found length and the warning, Resume is the bar's primary button and
+// the clock reads 0.0s (before: no ready screen, a grey Resume, the old run's time on the clock or the 0.1s the found run had
+// stepped on to before the pause reached the canvas, and on a phone "Found!" under the fold). Resume takes the ready screen
+// away and plays the found run to its found length. Record Video on the waiting run records it from its start (the run
+// stayed paused: a clip of one frozen frame). A setting change that lets the found run go
+// takes the ready screen with it. Make me a clip pressed on a playing run leaves no ready screen over its clip. (Ball Drop:
+// every run of its link base ends at 12.5–17.6 s, so its 14.5 s search is quick, and so is its replay at 8x.)
+{
+  const readyShown = () => page.getByText(/Ready to start (the simulation|simulation for)/).count();
+  const clockReaches = (sec, timeout = 20000) =>
+    page
+      .waitForFunction((s) => {
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
+      }, sec, { timeout })
+      .then(simClock)
+      .catch(() => -1);
+  const stageNow = async () => ({
+    ready: ((await page.getByText(/Ready to start simulation for [\d.]+s/).first().innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+    readyShown: await readyShown(),
+    warning: await page.getByText(/Please do not change settings during playback/).count(),
+    clock: ((await page.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+    first: await page.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
+  });
+  /** Ball Drop started, played to 2.5 s, then Find from the bar: the found length (NaN for none) and the stage after it. */
+  const findMidRun = async () => {
+    await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Start Simulator/ }).click();
+    const playedTo = await clockReaches(2.5);
+    await page.getByRole("button", { name: /Find 14\.5s Simulation/ }).click();
+    const line = page.getByText(/Found! [\d.]+s|Didn't find simulation/).first();
+    const text = await line.waitFor({ timeout: 120000 }).then(() => line.innerText()).catch(() => "timeout");
+    await page.waitForTimeout(300);
+    return { playedTo, found: Number((/Found! ([\d.]+)s/.exec(text) || [])[1]), held: await stageNow(), seed: (await canvasData()).seed };
+  };
+
+  // 1. the ready screen, the primary Resume and 0.0s; Resume plays the found run to its length
+  const mid = await findMidRun();
+  await page.getByRole("button", { name: "Resume", exact: true }).click().catch(() => {});
+  const resumedTo = await clockReaches(1);
+  const playing = await stageNow();
+  await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+  const over = await page.getByTestId("run-end").locator(".num").innerText({ timeout: 60000 }).catch(() => "");
+  const ended = { sec: Number((/([\d.]+)s/.exec(over) || [])[1]), seed: (await canvasData()).seed };
+  check(
+    "find simulation on a playing run answers on the stage: Ready to start with the found length and the warning, a primary Resume and 0.0s on the clock",
+    mid.playedTo >= 2.5 && Number.isFinite(mid.found) && mid.held.ready === `Ready to start simulation for ${mid.found.toFixed(1)}s` && mid.held.readyShown === 1 && mid.held.warning === 1 && mid.held.clock === "0.0s" && mid.held.first === "Resume (primary)",
+    `(${JSON.stringify(mid)})`,
+  );
+  check(
+    "find simulation on a playing run: Resume takes the ready screen away and plays the found run to its found length (Pause is grey again)",
+    resumedTo >= 1 && playing.readyShown === 0 && playing.warning === 0 && playing.first === "Pause" && Number.isFinite(mid.found) && Math.abs(ended.sec - mid.found) <= 0.11 && ended.seed === mid.seed, // (both lengths are shown rounded to 0.1 s)
+    `(resumed to ${resumedTo} s: ${JSON.stringify(playing)}; found ${mid.found} s on seed ${mid.seed}, ended "${over}" on seed ${ended.seed})`,
+  );
+
+  // 2. Record Video on the waiting found run: no ready screen over the recording, and the run plays from its start
+  {
+    const again = await findMidRun();
+    let recording = { readyShown: -1, clock: "" };
+    let after = -1;
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 40000 }).catch(() => null),
+      (async () => {
+        await page.getByRole("button", { name: /Record Video/ }).click({ timeout: 10000 }).catch(() => {});
+        after = await clockReaches(1.5);
+        recording = await stageNow();
+        await page.getByRole("button", { name: /Stop & Export/ }).click({ timeout: 10000 }).catch(() => {});
+      })(),
+    ]);
+    check(
+      "find simulation on a playing run: Record Video on the waiting found run shows no ready screen and records the run from its start (the clock runs)",
+      Number.isFinite(again.found) && again.held.readyShown === 1 && again.held.clock === "0.0s" && recording.readyShown === 0 && after >= 1.5 && after < 4 && !!download,
+      `(found ${again.found} s, waiting ${JSON.stringify(again.held)}; recording: clock ${after} s, ${JSON.stringify(recording)}, file ${download ? download.suggestedFilename() : "none"})`,
+    );
+  }
+
+  // 3. a setting change that lets the found run go takes the ready screen with it (the run waits, as any paused run)
+  {
+    const again = await findMidRun();
+    const field = page.locator('#studio-panel input[data-number-field="ballSpeed"]').first();
+    const was = Number(await field.inputValue({ timeout: 5000 }).catch(() => "NaN"));
+    await field.fill(String(was + 10), { timeout: 5000 }).catch(() => {});
+    await field.press("Enter", { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const dropped = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count(), speed: Number(await field.inputValue().catch(() => "NaN")) };
+    check(
+      "find simulation on a playing run: a setting change that lets the found run go takes the ready screen and its warning with it (Resume is grey again)",
+      Number.isFinite(again.found) && again.held.readyShown === 1 && Number.isFinite(was) && dropped.speed === was + 10 && dropped.found === 0 && dropped.readyShown === 0 && dropped.warning === 0 && dropped.first === "Resume",
+      `(waiting ${JSON.stringify(again.held)}; ball speed ${was} → ${dropped.speed}: ${JSON.stringify(dropped)})`,
+    );
+  }
+
+  // 4. Make me a clip pressed on a playing run (Ball Drop's start clip: the page's own Find) leaves no ready screen over its clip
+  {
+    await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Start Simulator/ }).click();
+    const playedTo = await clockReaches(2);
+    const kind = await page.getByTestId("make-clip-note").getAttribute("data-make-kind", { timeout: 5000 }).catch(() => null);
+    await page.getByTestId("make-clip").click({ timeout: 10000 }).catch(() => {});
+    const made = await page.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
+    await page.waitForTimeout(1200);
+    const clip = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count() };
+    const t0 = await simClock();
+    await page.waitForTimeout(600);
+    const t1 = await simClock();
+    check(
+      "find simulation: Make me a clip pressed on a playing run leaves no ready screen over the clip it found, which plays",
+      playedTo >= 2 && kind === "start" && made && clip.found === 1 && clip.readyShown === 0 && clip.warning === 0 && clip.first === "Pause" && t1 > t0,
+      `(played to ${playedTo} s, a ${kind} clip made ${made}: ${JSON.stringify(clip)}, clock ${t0} → ${t1} s)`,
+    );
+  }
+
+  // 5. beside the desk (this 1400 px page) the bar's Find is the one Find button, before a search and while it runs (the
+  // Find block's own button is for the sheet layout: there, but not shown), so every Find lookup of this suite finds one.
+  // (A target between two steps of the 60 Hz clock with a tolerance of 0.1 ms: no run meets it, so the search runs until it
+  // is cancelled.)
+  {
+    await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+    const own = () => page.locator(".studio-finder-go").evaluate((el) => ({ display: getComputedStyle(el).display, buttons: el.querySelectorAll('button[data-testid="finder-go"]').length })).catch(() => null);
+    const idle = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
+    await page.locator('input[data-number-field="findDuration"]').fill("30.01");
+    await page.locator('input[data-number-field="findDuration"]').press("Enter");
+    await page.locator("#find-tolerance").fill("0.0001");
+    await page.locator("#find-tolerance").press("Enter");
+    await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).click({ timeout: 10000 }).catch(() => {});
+    await page.getByText("Finding simulation").first().waitFor({ timeout: 10000 }).catch(() => {});
+    const searching = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
+    await page.getByRole("button", { name: "Cancel Search", exact: true }).click({ timeout: 10000 }).catch(() => {});
+    await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).waitFor({ timeout: 15000 }).catch(() => {});
+    const cancelled = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count() };
+    check(
+      "find simulation: at 1400 px one button is named Find (Cancel Search while it searches): the Find block's own button is on the page, not shown",
+      idle.find === 1 && idle.cancel === 0 && idle.own?.display === "none" && idle.own.buttons === 1 && searching.find === 0 && searching.cancel === 1 && searching.own?.display === "none" && cancelled.find === 1 && cancelled.cancel === 0,
+      `(${JSON.stringify({ idle, searching, cancelled })})`,
+    );
+  }
+
+  // 6. on a phone (390 × 844, touch: the sheet layout) the Find block ends with its own worded button, inside the screen; a
+  // tap on it searches the run that plays, and the stage answers there too
+  {
+    let go = { error: "not run" };
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      const pp = await phone.newPage();
+      await pp.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+      await pp.locator(".studio-transport > :first-child button").first().tap({ timeout: 10000 });
+      await pp.waitForFunction(() => parseFloat(document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "0") >= 1.5, null, { timeout: 20000 }).catch(() => {});
+      const button = pp.getByTestId("finder-go");
+      await button.scrollIntoViewIfNeeded({ timeout: 10000 });
+      const seen = await button.evaluate((b) => {
+        const r = b.getBoundingClientRect();
+        const strip = b.closest('[data-testid="finder-strip"]');
+        return {
+          text: (b.textContent ?? "").trim(),
+          display: getComputedStyle(b.parentElement).display,
+          primary: /\bbg-accent\b/.test(b.className),
+          height: Math.round(r.height),
+          inScreen: r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight,
+          hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)),
+          last: !!strip && strip.lastElementChild === b.parentElement,
+          page: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      const named = await pp.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count();
+      await button.tap({ timeout: 10000 });
+      const found = await pp.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await pp.waitForTimeout(300);
+      const stage = {
+        ready: await pp.getByText(/Ready to start simulation for [\d.]+s/).count(),
+        clock: ((await pp.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+        first: await pp.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
+        text: ((await button.innerText().catch(() => "")) ?? "").trim(),
+      };
+      go = { ...seen, named, found, stage };
+    } catch (e) {
+      go = { error: String(e).slice(0, 300) };
+    } finally {
+      await phone.close();
+    }
+    check(
+      "find simulation on a phone: the Find block ends with its own worded button (primary, 44 px, inside the 390 px screen), and a tap on it finds a run that the stage answers with Ready to start, a primary Resume and 0.0s",
+      !go.error && go.text === "Find 14.5s Simulation" && go.display === "flex" && go.primary && go.height >= 44 && go.inScreen && go.hit && go.last && go.page <= 0 && go.named === 2 && go.found && go.stage.ready === 1 && go.stage.clock === "0.0s" && go.stage.first === "Resume (primary)" && go.stage.text === "Find 14.5s Simulation",
+      `(${JSON.stringify(go)})`,
+    );
+  }
+}
+// --- end find-answers ---
 });
 await smokeBlock("finder-depth", async () => {
 // --- finder-depth --- A 30 s Classic search whose first 1000 seeds all miss goes on – the same seeds, in order – for up to 25 s
@@ -6023,6 +6590,290 @@ await smokeBlock("fast-render", async () => {
     await page.waitForTimeout(1500);
     const liveRuns = await page.evaluate(() => document.querySelector("canvas")?.width > 0);
     check("fast export cancels without a download and the page runs on", running && cancelled && !cancelDownload && liveRuns, `(running=${running}, cancelled=${cancelled}, download=${cancelDownload}, canvases=${hiddenCanvases})`);
+    // --- phone-studio --- (round three S1.1) a running export's readout stays inside the bar. On a phone (390×844, touch, a
+    // free visitor: the tags make the bar its widest) the page stays as wide as the screen in en, pl and es, with Cancel on
+    // it (the readout kept its width and the page grew to 638-674 px, Cancel at x 534-622; a phone's innerWidth grows with
+    // such a page, so the widths are held against the screen's own). Over the open sheet the bar keeps its height and its
+    // one line, the stage its scale, and the readout is scrolled into view, Cancel clear of the fade at the bar's end. At
+    // 1440 px the bar stays on one line while the export runs, in Spanish, the longest words.
+    {
+      const during = {};
+      const barLook = (pg) =>
+        pg.evaluate(() => {
+          const bar = document.querySelector(".studio-transport");
+          const b = bar.getBoundingClientRect();
+          const root = bar.querySelector("[data-fast-export]");
+          const cancel = root.getAttribute("data-fast-export") === "running" ? root.querySelector("button") : null;
+          const c = cancel?.getBoundingClientRect();
+          const groups = [...bar.children].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0);
+          return {
+            status: root.getAttribute("data-fast-export"),
+            page: document.documentElement.scrollWidth,
+            inner: innerWidth,
+            bar: Math.round(b.height),
+            line: Math.max(...groups.map((r) => r.top)) < Math.min(...groups.map((r) => r.bottom)) && bar.scrollWidth <= bar.clientWidth + 1,
+            scale: getComputedStyle(document.querySelector(".studio")).getPropertyValue("--studio-stage-scale").trim(),
+            cancel: c ? [Math.round(c.left), Math.round(c.right), Math.round(c.top), Math.round(c.bottom)] : null,
+            cancelHit: !!c && cancel.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)),
+            barEnd: Math.round(b.right),
+            fade: /gradient/.test(getComputedStyle(bar).maskImage || getComputedStyle(bar).webkitMaskImage || ""),
+          };
+        });
+      // one export, started and cancelled: the bar before it, three looks 400 ms apart while it runs, the bar after it
+      const exportLooks = async (pg) => {
+        const before = await barLook(pg);
+        await pg.locator("[data-fast-export] button").first().click();
+        const started = await pg.getByRole("progressbar").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        const looks = [];
+        for (let i = 0; started && i < 3; i++) {
+          await pg.waitForTimeout(400);
+          looks.push(await barLook(pg));
+        }
+        if (started) await pg.locator('[data-fast-export="running"] button').click().catch(() => {});
+        await pg.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 20000 }).catch(() => {});
+        await pg.waitForTimeout(300);
+        return { before, looks: looks.filter((l) => l.status === "running"), after: await barLook(pg) };
+      };
+      const fastPhone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await fastPhone.newPage();
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+          await p.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+          await p.waitForTimeout(400);
+          during[lang] = await exportLooks(p);
+          if (lang !== "es") continue;
+          await p.locator('.studio-rail-item[data-section="ball"]').click();
+          await p.waitForTimeout(700);
+          during.sheet = await exportLooks(p);
+        }
+      } catch (err) {
+        during.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await fastPhone.close().catch(() => {});
+      }
+      const fastWide = await browser.newContext({ viewport: { width: 1440, height: 900 }, license: null });
+      try {
+        const p = await fastWide.newPage();
+        await p.goto(`${BASE}/es/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+        await p.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+        await p.waitForTimeout(400);
+        during.wide = await exportLooks(p);
+      } catch (err) {
+        during.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await fastWide.close().catch(() => {});
+      }
+      const onScreen = (l, width) => l.page <= width && l.inner === width && !!l.cancel && l.cancel[0] >= 0 && l.cancel[1] <= width && l.cancelHit;
+      const closed = ["en", "pl", "es"].map((lang) => during[lang]);
+      check(
+        "phone (390×844): while a fast export runs the page stays as wide as the screen, with Cancel on it, in en, pl and es, and the bar is back as it was once it stops",
+        !during.error && closed.every((d) => !!d && d.before.page === 390 && d.looks.length === 3 && d.looks.every((l) => onScreen(l, 390)) && d.after.status === "cancelled" && d.after.page === 390 && d.after.bar === d.before.bar),
+        `(${JSON.stringify(Object.fromEntries(["en", "pl", "es"].map((lang) => [lang, during[lang] && { before: [during[lang].before.page, during[lang].before.bar], looks: during[lang].looks.map((l) => [l.page, l.inner, l.bar, l.cancel, l.cancelHit]), after: [during[lang].after.status, during[lang].after.page, during[lang].after.bar] }])))}${during.error ? `, ${during.error}` : ""})`,
+      );
+      const sheet = during.sheet;
+      check(
+        "phone (390×844), the sheet open: while a fast export runs the bar keeps its height on its one line and the stage its scale, and Cancel is in view, clear of the fade at the bar's end",
+        !during.error && !!sheet && sheet.before.fade && Number(sheet.before.scale) > 0 && Number(sheet.before.scale) < 1 && sheet.looks.length === 3 && sheet.looks.every((l) => onScreen(l, 390) && l.bar === sheet.before.bar && l.scale === sheet.before.scale && l.cancel[1] <= l.barEnd - 28),
+        `(${JSON.stringify(sheet && { before: [sheet.before.bar, sheet.before.scale, sheet.before.fade], looks: sheet.looks.map((l) => [l.page, l.bar, l.scale, l.cancel, l.cancelHit, l.barEnd]) })}${during.error ? `, ${during.error}` : ""})`,
+      );
+      const wide = during.wide;
+      check(
+        "1440 px, Spanish: the transport bar stays on one line, as tall as before, while a fast export runs",
+        !during.error && !!wide && wide.before.line && wide.looks.length === 3 && wide.looks.every((l) => l.line && l.bar === wide.before.bar && l.page === 1440),
+        `(${JSON.stringify(wide && { before: [wide.before.line, wide.before.bar], looks: wide.looks.map((l) => [l.line, l.bar, l.page, l.cancel]) })}${during.error ? `, ${during.error}` : ""})`,
+      );
+      // --- phone-studio --- (S1 review) the readout is kept in view by the bar's own sideways scroll, never the page's, for
+      // as long as the export runs, and the bar goes back afterwards. On a phone (390×844 in Spanish, 320×568 in English,
+      // touch, every press a tap where the button is: a locator's click scrolls the bar first): an export started with the
+      // sheet closed, then a tab tapped, has Cancel in reach on the one-line bar, clear of its fade (the bar was scrolled
+      // only as an export started, so Cancel sat at x 565-779), and once it is cancelled the bar is at its start, Start in
+      // reach. An export started the way a visitor does over the open sheet (the bar swiped until Fast export is clear of
+      // the fade, then tapped) has Cancel in reach, and afterwards the bar is where they swiped it, Fast export under the
+      // finger again (it stayed at its end). With the page scrolled away from the bar (1280×800, and the phone) an
+      // export's start leaves the page where it is, give or take the line the bar grows by (the page jumped to the bar,
+      // 1361 to 578 px at 1280, the readout under the sticky header).
+      {
+        const kept = {};
+        const stays = {};
+        const reach = (pg) =>
+          pg.evaluate(() => {
+            const bar = document.querySelector(".studio-transport");
+            const b = bar.getBoundingClientRect();
+            const root = bar.querySelector("[data-fast-export]");
+            const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+            const hit = (el) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2; return x >= 0 && x <= screen.width && el.contains(document.elementFromPoint(x, r.top + r.height / 2)); };
+            const start = bar.querySelector(":scope > :first-child button");
+            const button = root.querySelector("button"); // Cancel while an export runs, Fast export otherwise
+            return {
+              status: root.getAttribute("data-fast-export"),
+              sheet: document.querySelector(".studio").classList.contains("studio-sheet-open"),
+              left: Math.round(bar.scrollLeft),
+              bar: Math.round(b.height),
+              barTop: Math.round(b.top),
+              barEnd: Math.round(b.right),
+              page: document.documentElement.scrollWidth,
+              y: Math.round(scrollY),
+              startHit: hit(start),
+              button: box(button),
+              buttonHit: hit(button),
+            };
+          });
+        const tapAt = async (pg, selector) => {
+          const at = await pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, selector);
+          await pg.touchscreen.tap(at[0], at[1]);
+        };
+        const runs = (pg) => pg.getByRole("progressbar").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        // Cancel, tapped where it is when it is in reach (else pressed by script, so the next export can start: the check fails on the look before)
+        const cancelExport = async (pg, inReach) => {
+          if (inReach) await tapAt(pg, '.studio-transport [data-fast-export="running"] button');
+          else await pg.evaluate(() => document.querySelector('.studio-transport [data-fast-export="running"] button')?.click());
+          await pg.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 20000 }).catch(() => {});
+          await pg.waitForTimeout(400);
+        };
+        const openStudio = async (pg, lang) => {
+          await pg.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+          await pg.locator("[data-fast-export] button").first().waitFor({ timeout: 15000 });
+          await pg.waitForTimeout(400);
+        };
+        for (const [w, h, lang] of [[390, 844, "es"], [320, 568, "en"]]) {
+          const row = (kept[w] = {});
+          const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, license: null });
+          try {
+            const p = await c.newPage();
+            await openStudio(p, lang);
+            // the sheet closed as the export starts, then a tab tapped
+            await tapAt(p, ".studio-transport [data-fast-export] button");
+            row.started = await runs(p);
+            await p.locator('.studio-rail-item[data-section="ball"]').tap();
+            await p.waitForTimeout(700);
+            row.opened = await reach(p);
+            await cancelExport(p, row.opened.buttonHit);
+            row.afterOpened = await reach(p);
+            // the sheet open: the bar swiped to Fast export, a tap where it is
+            row.swiped = await p.evaluate(() => {
+              const bar = document.querySelector(".studio-transport");
+              const over = bar.querySelector("[data-fast-export] button").getBoundingClientRect().right + 32 - bar.getBoundingClientRect().right;
+              if (over > 0) bar.scrollLeft += over;
+              return Math.round(bar.scrollLeft);
+            });
+            await p.waitForTimeout(200);
+            await tapAt(p, ".studio-transport [data-fast-export] button");
+            row.startedSwiped = await runs(p);
+            await p.waitForTimeout(500);
+            row.running = await reach(p);
+            await cancelExport(p, row.running.buttonHit);
+            row.afterSwiped = await reach(p);
+          } catch (err) {
+            row.error = String(err).split("\n")[0].slice(0, 200);
+          } finally {
+            await c.close().catch(() => {});
+          }
+        }
+        for (const [w, h, touch] of [[1280, 800, false], [390, 844, true]]) {
+          const row = (stays[w] = {});
+          const c = await browser.newContext({ viewport: { width: w, height: h }, ...(touch ? { isMobile: true, hasTouch: true } : {}), license: null });
+          try {
+            const p = await c.newPage();
+            await openStudio(p, "es");
+            await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            await p.waitForTimeout(300);
+            row.before = await reach(p);
+            await p.evaluate(() => document.querySelector(".studio-transport [data-fast-export] button").click()); // (as the palette's Fast export starts one: the bar is not on the screen)
+            row.started = await runs(p);
+            await p.waitForTimeout(500);
+            row.after = await reach(p);
+            await cancelExport(p, false);
+          } catch (err) {
+            row.error = String(err).split("\n")[0].slice(0, 200);
+          } finally {
+            await c.close().catch(() => {});
+          }
+        }
+        const clear = (l) => l.buttonHit && l.button[1] <= l.barEnd - 28;
+        check(
+          "phone (390×844 es, 320×568 en): a sheet opened while a fast export runs shows Cancel in reach on the one-line bar, clear of its fade, the page as wide as the screen; once the export is cancelled the bar is back at its start, Start in reach",
+          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.started && x.opened.status === "running" && x.opened.sheet && x.opened.left > 0 && clear(x.opened) && x.opened.page === w && x.afterOpened.status === "cancelled" && x.afterOpened.left === 0 && x.afterOpened.startHit; }),
+          `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { started: kept[w].started, opened: kept[w].opened, after: kept[w].afterOpened, error: kept[w].error }])))})`,
+        );
+        check(
+          "phone (390×844 es, 320×568 en), the sheet open: the bar swiped to Fast export and the button tapped, Cancel is in reach while the export runs, clear of the bar's fade; once it is cancelled the bar is where the visitor swiped it, Fast export in reach again",
+          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.swiped > 0 && x.startedSwiped && x.running.status === "running" && x.running.left > x.swiped && clear(x.running) && x.running.page === w && x.afterSwiped.status === "cancelled" && Math.abs(x.afterSwiped.left - x.swiped) <= 1 && x.afterSwiped.buttonHit; }),
+          `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { swiped: kept[w].swiped, started: kept[w].startedSwiped, running: kept[w].running, after: kept[w].afterSwiped, error: kept[w].error }])))})`,
+        );
+        check(
+          "1280×800 and a phone (390×844), the page scrolled away from the transport bar: a fast export's start leaves the page where it is (no further than the bar grows), the bar still off the screen",
+          [1280, 390].every((w) => { const x = stays[w]; return !!x && !x.error && x.started && x.before.y > 0 && x.before.barTop < 0 && x.after.status === "running" && x.after.barTop < 0 && Math.abs(x.after.y - x.before.y) <= Math.abs(x.after.bar - x.before.bar) + 1; }),
+          `(${JSON.stringify(Object.fromEntries([1280, 390].map((w) => [w, stays[w] && { started: stays[w].started, before: stays[w].before && [stays[w].before.y, stays[w].before.barTop, stays[w].before.bar], after: stays[w].after && [stays[w].after.y, stays[w].after.barTop, stays[w].after.bar, stays[w].after.status], error: stays[w].error }])))})`,
+        );
+      }
+    }
+    // --- page-failed --- (round three S3.2) the export's code does not arrive (a flaky connection; service workers blocked, so
+    // the network answers, and every script the page has not loaded yet answers 404): in English and Polish the line under the
+    // transport bar says so in the page's language, not the browser's raw English line with the chunk's address; once the
+    // connection is back a second press exports the clip
+    {
+      const catalogs = Object.fromEntries(["en", "pl"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+      const loads = {};
+      for (const lang of ["en", "pl"]) {
+        const row = (loads[lang] = {});
+        const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+        try {
+          const p = await c.newPage();
+          let blocked = false;
+          row.blocked = 0;
+          await p.route((url) => url.pathname.includes("/_next/static/chunks/"), (route) => {
+            if (!blocked) return route.continue();
+            row.blocked++;
+            return route.fulfill({ status: 404, body: "gone" });
+          });
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+          const button = p.getByRole("button", { name: catalogs[lang].FastExport.button }).first();
+          const state = () => p.evaluate(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? null);
+          blocked = true;
+          await button.click();
+          await p.waitForFunction(() => ["error", "done", "fallback"].includes(document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? ""), null, { timeout: 60000 }).catch(() => {});
+          row.status = await state();
+          row.line = (await p.locator(".studio-notes [role='status']").first().innerText().catch(() => "")).trim();
+          blocked = false;
+          const downloadWait = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+          await button.click();
+          const download = await downloadWait;
+          await p.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") !== "running", null, { timeout: 60000 }).catch(() => {});
+          row.again = await state();
+          if (download) {
+            const out = path.join(outDir, `fast-load-${lang}-${download.suggestedFilename()}`);
+            await download.saveAs(out);
+            row.bytes = fs.statSync(out).size;
+          }
+        } catch (err) {
+          row.error = String(err).split("\n")[0].slice(0, 200);
+        } finally {
+          await c.close().catch(() => {});
+        }
+      }
+      check(
+        "fast export whose code does not arrive (en, pl): the line under the transport bar says it did not load in the page's language, with no chunk address, and a second press once the connection is back exports the clip",
+        ["en", "pl"].every((lang) => { const r = loads[lang]; return !r.error && r.blocked > 0 && r.status === "error" && r.line === catalogs[lang].FastExport.errorLoad && r.again === "done" && r.bytes > 10000; }),
+        `(${JSON.stringify(loads)})`,
+      );
+    }
+    // --- leave-guard --- (round three S3.3) while a fast export runs a reload, a closed tab or a typed address asks first: a
+    // cancelable beforeunload is prevented then, and neither before the export starts nor once it is cancelled
+    {
+      await page.goto(`${BASE}/en/simulator/?mode=classic&dur=60&res=1080x1920`, { waitUntil: "networkidle" });
+      const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+      const leave = { before: await leaveAsked() };
+      await page.getByRole("button", { name: /Fast export/ }).click();
+      leave.running = await page.getByRole("progressbar", { name: /Fast export progress/ }).waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      leave.during = await leaveAsked();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      leave.cancelled = await page.waitForFunction(() => document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") === "cancelled", null, { timeout: 20000 }).then(() => true).catch(() => false);
+      await page.waitForTimeout(300);
+      leave.after = await leaveAsked();
+      check("fast export: a reload or a closed tab asks first while the export runs (a cancelable beforeunload is prevented), not before it starts nor once it is cancelled", leave.running && leave.cancelled && !leave.before && leave.during && !leave.after, `(${JSON.stringify(leave)})`);
+    }
   } else {
     await fastButton.click();
     const note = await page.getByText(/can't encode video by itself/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
@@ -9621,6 +10472,19 @@ await smokeBlock("mode-pages", async () => {
     infoLabel === "About Maze Escape" && fromWall && fromStudio && modeLocs >= 150 && ["en", "pl", "es"].every((l) => sitemapXml.includes(`${BASE}/${l}/modes/pendulum/`)),
     `(info "${infoLabel}" ${fromWall}, studio ${aboutShown}/${fromStudio}, ${modeLocs} mode pages in the sitemap)`,
   );
+  // --- dead-controls --- (round three S3.1) a mode page's basics name only the studio rows that change the mode
+  // (lib/panelRows.ts): Wave Tank's page lists no ball basics, Pendulum Wave's lists its Ball Size and not the other two
+  const basicsOf = async (slug) => {
+    await page.goto(`${BASE}/en/modes/${slug}/`, { waitUntil: "networkidle" });
+    return page.evaluate(() => [...document.querySelectorAll('[data-testid="mode-page-basics"] li')].map((li) => (li.textContent ?? "").trim()));
+  };
+  const waveBasics = await basicsOf("wave-tank");
+  const pendulumBasics = await basicsOf("pendulum");
+  check(
+    "mode pages: a dead mode's page lists no ball basics (Wave Tank), and Pendulum Wave's lists its Ball Size and not Ball Speed or Ball Color",
+    waveBasics.length >= 2 && !["Ball Color", "Ball Size", "Ball Speed"].some((n) => waveBasics.includes(n)) && pendulumBasics.includes("Ball Size") && !pendulumBasics.includes("Ball Speed") && !pendulumBasics.includes("Ball Color"),
+    `(wave-tank ${JSON.stringify(waveBasics)}, pendulum ${JSON.stringify(pendulumBasics)})`,
+  );
 });
 // --- end mode-pages ---
 
@@ -12506,6 +13370,32 @@ await smokeBlock("studio-fit", async () => {
       `(${JSON.stringify(strip)}, last ${JSON.stringify(last)})`,
     );
     // the Mode item of the open Mode block opens the picker; a pick puts the sheet away and shows the mode
+    // --- phone-studio --- (round three S1.2) Ball & Physics is still open here, beside Saved Presets: the first tap on the
+    // Mode item puts the group away and shows the Mode block from its top, Make me a clip in reach (it opened the picker,
+    // and the starter never came back); the tap after it is the one on the open Mode block
+    await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 400; });
+    await tabs.filter({ hasText: /^Mode$/ }).tap();
+    await p.waitForTimeout(600);
+    const modeBack = await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const b = body.getBoundingClientRect();
+      const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+      const m = make?.getBoundingClientRect();
+      return {
+        open: document.getElementById("studio-panel")?.hidden === false,
+        dialog: !!document.querySelector("dialog[open]"),
+        blocks: [...body.querySelectorAll('[id^="studio-block-"]')].map((el) => el.id.replace("studio-block-", "")),
+        pressed: [...document.querySelectorAll('.studio-rail [aria-pressed="true"]')].map((el) => el.getAttribute("data-section")).join(),
+        scrollTop: Math.round(body.scrollTop),
+        steps: !!document.querySelector('[data-testid="studio-starter"] [data-testid="studio-steps"]'),
+        makeInReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+      };
+    });
+    check(
+      "phone: with a group open the Mode item puts the group away and shows the Mode block from its top (Make me a clip in reach, the three steps back, Saved Presets kept), without opening the picker",
+      modeBack.open && !modeBack.dialog && modeBack.blocks.includes("mode") && modeBack.blocks.includes("presets") && !modeBack.blocks.includes("ball") && modeBack.pressed === "mode,presets" && modeBack.scrollTop === 0 && modeBack.steps && modeBack.makeInReach,
+      `(${JSON.stringify(modeBack)})`,
+    );
     await tabs.filter({ hasText: /^Mode$/ }).tap();
     await p.waitForTimeout(600);
     const picker = (await p.locator("dialog[open]").count()) === 1;
@@ -12934,7 +13824,7 @@ await smokeBlock("studio-fit", async () => {
       await p.waitForTimeout(600);
       seen.url = new URL(p.url()).pathname;
       seen.bar = await p.evaluate(() => Math.round(document.querySelector(".studio-transport")?.getBoundingClientRect().height ?? 0));
-      seen.crashed = await p.evaluate(() => /Application error/.test(document.body.innerText));
+      seen.crashed = await p.evaluate(() => /Application error/.test(document.body.innerText) || !!document.querySelector('[data-testid="page-failed"]')); // --- page-failed --- (round three S3.2) or the locale error page's card
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -12944,6 +13834,131 @@ await smokeBlock("studio-fit", async () => {
       "phone (390×844) with site storage blocked: a tap on a mode card of the landing page opens the studio, with no page error and its transport bar in place",
       !seen.error && /\/simulator\/?$/.test(seen.url ?? "") && seen.bar > 0 && !seen.crashed && seen.errors.length === 0,
       `(${JSON.stringify(seen)})`,
+    );
+  }
+  // --- phone-studio --- (round three S1.1) the open sheet shows its settings. On a small phone (360×640, touch) a group's
+  // sheet shows 180 px or more of settings in en, pl and es (it showed 71 px over a 117 px foot): the foot (Reset
+  // Category, Reset All, the Show Advanced Options switch) is the last thing in the sheet's scroll, from edge to edge, and
+  // at the end of that scroll it shows whole with its switch in reach; the sliders' hit area is 32 px high there. At
+  // 320 px the idle page and a playing run's are no wider than the screen in en, pl and es (the bar's right-hand group
+  // made them 338-340 px, held against the screen's own width: a phone's innerWidth grows with the page), so a tap on
+  // the Mode tab opens the sheet (it could not be tapped).
+  {
+    const sheets = {};
+    const narrow = {};
+    try {
+      const small = await browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await small.newPage();
+        watchFit(p);
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          await p.waitForTimeout(300);
+          await p.locator('.studio-rail-item[data-section="ball"]').tap();
+          await p.waitForTimeout(600);
+          const top = await p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const foot = document.querySelector(".studio-panel-foot");
+            const b = body.getBoundingClientRect();
+            const f = foot.getBoundingClientRect();
+            const footSeen = Math.max(0, Math.min(f.bottom, b.bottom) - Math.max(f.top, b.top));
+            const range = body.querySelector('input[type="range"]');
+            return { open: document.getElementById("studio-panel")?.hidden === false, settings: Math.round(body.clientHeight - footSeen), feet: document.querySelectorAll(".studio-panel-foot").length, last: body.lastElementChild === foot, range: range ? getComputedStyle(range).height : null };
+          });
+          const end = await p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const foot = document.querySelector(".studio-panel-foot");
+            body.scrollTop = body.scrollHeight;
+            const b = body.getBoundingClientRect();
+            const f = foot.getBoundingClientRect();
+            const sw = foot.querySelector("input.switch").getBoundingClientRect();
+            return { top: Math.round(f.top - b.top), bottom: Math.round(b.bottom - f.bottom), left: Math.round(f.left - b.left), right: Math.round(b.right - f.right), switchInReach: foot.contains(document.elementFromPoint(sw.left + sw.width / 2, sw.top + sw.height / 2)), buttons: foot.querySelectorAll("button").length };
+          });
+          sheets[lang] = { top, end };
+        }
+      } finally {
+        await small.close().catch(() => {});
+      }
+      const tiny = await browser.newContext({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await tiny.newPage();
+        watchFit(p);
+        const widths = () => p.evaluate(() => ({ page: document.documentElement.scrollWidth, inner: innerWidth, bar: Math.round(document.querySelector(".studio-transport").getBoundingClientRect().height) }));
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          await p.waitForTimeout(300);
+          const idle = await widths();
+          await p.locator(".studio-transport button").first().tap();
+          await p.waitForTimeout(800);
+          const playing = await widths();
+          const tapped = await p.locator('.studio-rail-item[data-section="mode"]').tap({ timeout: 5000 }).then(() => true).catch(() => false);
+          await p.waitForTimeout(400);
+          narrow[lang] = { idle, playing, tapped, sheet: await p.evaluate(() => document.getElementById("studio-panel")?.hidden === false && !!document.getElementById("studio-block-mode")) };
+        }
+      } finally {
+        await tiny.close().catch(() => {});
+      }
+    } catch (err) {
+      sheets.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const langs = ["en", "pl", "es"];
+    check(
+      "phone (360×640): a group's open sheet shows 180 px or more of settings in en, pl and es, its sliders 32 px high, and the foot (the resets, Show Advanced Options) is the last thing in the sheet's scroll, from edge to edge, whole and its switch in reach at the end of it",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && x.top.open && x.top.settings >= 180 && x.top.feet === 1 && x.top.last && x.top.range === "32px" && x.end.top >= 0 && x.end.bottom === 0 && x.end.left === 0 && x.end.right === 0 && x.end.switchInReach && x.end.buttons === 2; }),
+      `(${JSON.stringify(sheets)})`,
+    );
+    check(
+      "phone (320×568): the page is no wider than the screen before a run and while it plays in en, pl and es, and a tap on the Mode tab opens the sheet",
+      !sheets.error && langs.every((l) => { const x = narrow[l]; return !!x && [x.idle, x.playing].every((w) => w.page <= 320 && w.inner === 320) && x.tapped && x.sheet; }),
+      `(${JSON.stringify(narrow)}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
+  // --- phone-studio --- (S1 review) beside the stage (1280×800, and the desk column of 1024×768) a group opened from the
+  // rail and closed by its own item hands the panel back to the Mode block from its top: Make me a clip, the first thing
+  // under the mode card since round three, is in view and in reach (the panel kept the scroll that had brought the group
+  // into view, 205 px, which left the button above the panel's top edge)
+  {
+    const back = {};
+    for (const [w, h] of [[1280, 800], [1024, 768]]) {
+      const c = await browser.newContext({ viewport: { width: w, height: h }, license: null });
+      try {
+        const p = await c.newPage();
+        watchFit(p);
+        await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await hydrated(p);
+        await p.waitForTimeout(300);
+        const item = p.locator('.studio-rail-item[data-section="ball"]');
+        await item.click();
+        await p.waitForTimeout(500);
+        const opened = await p.evaluate(() => ({ block: !!document.getElementById("studio-block-ball"), top: Math.round(document.getElementById("studio-panel-body").scrollTop) }));
+        await item.click();
+        await p.waitForTimeout(500);
+        const closed = await p.evaluate(() => {
+          const body = document.getElementById("studio-panel-body");
+          const b = body.getBoundingClientRect();
+          const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+          const m = make?.getBoundingClientRect();
+          return {
+            block: !!document.getElementById("studio-block-ball"),
+            top: Math.round(body.scrollTop),
+            make: m ? [Math.round(m.top - b.top), Math.round(m.bottom - b.top)] : null,
+            inView: !!m && m.top >= b.top && m.bottom <= b.bottom,
+            inReach: !!m && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+          };
+        });
+        back[w] = { opened, closed };
+      } catch (err) {
+        back[w] = { error: String(err).split("\n")[0].slice(0, 200) };
+      } finally {
+        await c.close().catch(() => {});
+      }
+    }
+    check(
+      "beside the stage (1280×800, 1024×768): a group opened from the rail and closed by its own item leaves the panel at its top, Make me a clip in view and in reach",
+      [1280, 1024].every((w) => { const x = back[w]; return !!x && !x.error && x.opened.block && x.opened.top > 0 && !x.closed.block && x.closed.top === 0 && x.closed.inView && x.closed.inReach; }),
+      `(${JSON.stringify(back)})`,
     );
   }
   check("studio-fit: no page errors", fitErrors.length === 0, fitErrors.length ? `\n   ${fitErrors.slice(0, 5).join("\n   ")}` : "");
@@ -12958,6 +13973,9 @@ await smokeBlock("panel-basics", async () => {
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
 // find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
+// (--- dead-controls --- round three S3.1: in Accumulation, where all four ball rows change the run; Pendulum Wave, the mode
+// these checks used before, keeps only its Ball Size now, and check 9 reads its rows. --- review fix (dead-controls) --- not
+// in Classic: the studio opens Classic with nothing remembered, so check 6 could not tell the last visit's mode from it.)
 {
   const pbErrors = [];
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -12967,7 +13985,7 @@ await smokeBlock("panel-basics", async () => {
     p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console: ${m.text()}`));
     const rail = (name) => p.getByRole("toolbar").getByRole("button", { name, exact: true });
     const query = () => new URL(p.url()).searchParams;
-    await p.goto(`${BASE}/en/simulator/?mode=pendulum&r=14`, { waitUntil: "networkidle" });
+    await p.goto(`${BASE}/en/simulator/?mode=accumulation&r=14`, { waitUntil: "networkidle" });
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
     await p.waitForTimeout(300);
     // 1. the steps and the starter block
@@ -13058,11 +14076,179 @@ await smokeBlock("panel-basics", async () => {
     const offered = await offer.waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
     const href = offered ? await offer.getAttribute("href") : null;
     const offerText = offered ? (await offer.innerText()).replace(/\s+/g, " ") : "";
-    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=pendulum/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Pendulum/.test(offerText), `(${href}, "${offerText}")`);
+    check("panel basics: a bare studio address offers to continue the last visit, in its mode", offered && /mode=accumulation/.test(href ?? "") && /Continue where you left off/.test(offerText) && /Accumulation/.test(offerText), `(${href}, "${offerText}")`);
+    // 7. --- phone-studio --- (round three S1.1) beside the stage the panel's foot (Reset Category, Reset All, the Show
+    // Advanced Options switch) stays under the panel's own scroll, at the panel's end: only a phone's sheet scrolls it
+    const foot = await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const el = document.querySelector(".studio-panel-foot");
+      return { feet: document.querySelectorAll(".studio-panel-foot").length, inScroll: body.contains(el), afterScroll: body.nextElementSibling === el, atEnd: Math.round(el.getBoundingClientRect().bottom) === Math.round(document.getElementById("studio-panel").getBoundingClientRect().bottom), switch: !!el.querySelector("input.switch"), resetAll: !!el.querySelector('[data-testid="studio-reset-all"]') };
+    });
+    check("panel basics: at 1280 px the panel's foot (the resets, Show Advanced Options) stands under the panel's scroll, at the panel's end, not in it", foot.feet === 1 && !foot.inScroll && foot.afterScroll && foot.atEnd && foot.switch && foot.resetAll, `(${JSON.stringify(foot)})`);
   } catch (err) {
     check("panel-basics checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {
     await ctx.close().catch(() => {});
+  }
+  // 8. --- phone-studio --- (round three S1.2) in a phone's sheet (390×844, touch) Make me a clip is the first thing under
+  // the mode card, above the Looks row, whole and in reach without a scroll, in en, pl and es (it began at the fold, under
+  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row. With a
+  // group open the Mode tab puts the group away and shows the Mode block from its top again, the same way from a closed
+  // sheet that remembers a group (the starter was gone for good after any group tab), and the press after it opens the
+  // mode picker.
+  {
+    const sheets = {};
+    try {
+      const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await phone.newPage();
+        p.on("pageerror", (e) => pbErrors.push(`pageerror (phone): ${e.message}`));
+        p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (phone): ${m.text()}`));
+        const tab = (id) => p.locator(`.studio-rail-item[data-section="${id}"]`);
+        const seen = () =>
+          p.evaluate(() => {
+            const body = document.getElementById("studio-panel-body");
+            const b = body.getBoundingClientRect();
+            const at = (sel) => { const el = document.querySelector(sel); if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return [Math.round(r.top - b.top), Math.round(r.bottom - b.top)]; };
+            const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
+            const m = make?.getBoundingClientRect();
+            const starter = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+            return {
+              open: document.getElementById("studio-panel")?.hidden === false,
+              group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
+              scrollTop: Math.round(body.scrollTop),
+              height: body.clientHeight,
+              make: at('#studio-block-mode [data-testid="make-clip"]'),
+              note: at('#studio-block-mode [data-testid="make-clip-note"]'),
+              looks: at('#studio-block-mode [data-testid="studio-looks"]'),
+              steps: at('#studio-block-mode [data-testid="studio-steps"]'),
+              inReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
+              inStarter: !!starter && !!starter.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]'),
+              picker: !!document.querySelector("dialog[open]"),
+            };
+          });
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+          await p.waitForTimeout(300);
+          const x = (sheets[lang] = {}); // (what was seen so far shows in a failed check's line)
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.first = await seen();
+          await tab("ball").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 600; });
+          x.group = await seen();
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.back = await seen();
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.again = await seen();
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(400);
+          // a closed sheet that remembers its group: a tap on the open group's tab puts the sheet away
+          await tab("recording").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          await p.evaluate(() => { document.getElementById("studio-panel-body").scrollTop = 600; });
+          await tab("recording").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.closed = await p.evaluate(() => ({ open: document.getElementById("studio-panel")?.hidden === false, group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null }));
+          await tab("mode").tap({ timeout: 5000 });
+          await p.waitForTimeout(500);
+          x.reopened = await seen();
+        }
+      } finally {
+        await phone.close().catch(() => {});
+      }
+    } catch (err) {
+      sheets.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const langs = ["en", "pl", "es"];
+    // Make me a clip with its line: whole in the sheet with no scroll, in reach, above the Looks row; the steps under the row
+    const starterShown = (s) => !!s && s.open && s.group === "mode" && s.scrollTop === 0 && !s.picker && !!s.make && !!s.note && !!s.looks && !!s.steps && s.make[0] >= 0 && s.note[1] <= s.height && s.inReach && s.note[1] <= s.looks[0] && s.looks[1] <= s.steps[0] && s.inStarter;
+    check(
+      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps and the Make It Yours fold stay in the starter block under the Looks row",
+      !sheets.error && langs.every((l) => starterShown(sheets[l]?.first)),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, sheets[l]?.first])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+    check(
+      "panel basics, phone (390×844): with a group open the Mode tab puts the group away and shows the Mode block from its top, Make me a clip in reach above the Looks row, and the next press opens the mode picker, in en, pl and es",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && x.group.open && x.group.group === "ball" && !x.group.make && !x.group.steps && x.group.scrollTop > 0 && starterShown(x.back) && x.again.picker && x.again.group === "mode"; }),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, { group: sheets[l]?.group, back: sheets[l]?.back, again: sheets[l]?.again }])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+    check(
+      "panel basics, phone (390×844): a closed sheet that remembers a group opens on the Mode block from its top at a tap on the Mode tab, Make me a clip in reach above the Looks row, in en, pl and es",
+      !sheets.error && langs.every((l) => { const x = sheets[l]; return !!x && !x.closed.open && x.closed.group === "recording" && starterShown(x.reopened); }),
+      `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, { closed: sheets[l]?.closed, reopened: sheets[l]?.reopened }])))}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
+  // 9. --- dead-controls --- (round three S3.1) a row that changes nothing in a mode is not shown (lib/panelRows.ts), at
+  // 1280 px: Wave Tank's water is the mode's own, so a search for "ball" finds none of the four ball rows and Ball & Physics
+  // has none of them; Pendulum Wave keeps its Ball Size (it scales the bobs) in the starter and the group, and nothing of
+  // the other three; Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme.
+  {
+    const dead = {};
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => pbErrors.push(`pageerror (dead controls): ${e.message}`));
+      p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (dead controls): ${m.text()}`));
+      const open = async (q) => {
+        await p.goto(`${BASE}/en/simulator/?${q}`, { waitUntil: "networkidle" });
+        await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+        await p.waitForTimeout(300);
+      };
+      const starterOf = () =>
+        p.evaluate(() => {
+          const box = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+          return box ? { theme: !!box.querySelector('[role="group"][aria-label="Theme"]'), sliders: [...box.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")), colour: !!box.querySelector('input[aria-label="Ball Color"]') } : null;
+        });
+      const ballGroup = async () => {
+        await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).click();
+        await p.waitForTimeout(300);
+        return p.evaluate(() => {
+          const block = document.getElementById("studio-block-ball");
+          return { sliders: [...block.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")), colour: !!block.querySelector('input[aria-label="Ball Color"]') };
+        });
+      };
+      await open("mode=waveTank");
+      dead.waveStarter = await starterOf();
+      dead.waveGroup = await ballGroup();
+      await p.getByPlaceholder("Search settings...").fill("ball");
+      await p.waitForTimeout(250);
+      dead.waveSearch = await p.evaluate(() => [...document.querySelectorAll("#studio-panel-body [data-search-key]")].map((el) => el.getAttribute("data-search-key")));
+      await open("mode=pendulum&r=14");
+      dead.pendulumStarter = await starterOf();
+      dead.pendulumGroup = await ballGroup();
+      await open("mode=drawingMachine");
+      dead.drawingStarter = await starterOf();
+      await open("mode=fightLeague");
+      dead.fightStarter = await starterOf();
+      await open("mode=fightLeague&flSt=theme");
+      dead.fightThemeStarter = await starterOf();
+    } catch (err) {
+      dead.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+    const ballKeys = ["ballSpeed", "ballSize", "ballColor", "gravity"];
+    const ballNames = ["Ball Speed", "Ball Size", "Gravity"];
+    check(
+      "panel basics, dead controls: in Wave Tank a search for ball finds no Ball row and Ball & Physics has none of the four, while Pendulum Wave keeps its Ball Size (starter and group) and none of the other three",
+      !dead.error &&
+        !!dead.waveStarter && !dead.waveStarter.colour && dead.waveStarter.sliders.join() === "Clip Length" &&
+        !!dead.waveGroup && !dead.waveGroup.colour && !ballNames.some((n) => dead.waveGroup.sliders.includes(n)) &&
+        Array.isArray(dead.waveSearch) && dead.waveSearch.length > 0 && !ballKeys.some((k) => dead.waveSearch.includes(k)) &&
+        !!dead.pendulumStarter && !dead.pendulumStarter.colour && dead.pendulumStarter.sliders.join() === "Ball Size,Clip Length" &&
+        !!dead.pendulumGroup && !dead.pendulumGroup.colour && dead.pendulumGroup.sliders.includes("Ball Size") && !dead.pendulumGroup.sliders.includes("Ball Speed") && !dead.pendulumGroup.sliders.includes("Gravity"),
+      `(${JSON.stringify({ waveStarter: dead.waveStarter, waveGroup: dead.waveGroup, waveSearch: dead.waveSearch, pendulumStarter: dead.pendulumStarter, pendulumGroup: dead.pendulumGroup, error: dead.error })})`,
+    );
+    check(
+      "panel basics, dead controls: Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme",
+      !dead.error && !!dead.drawingStarter && !dead.drawingStarter.theme && !!dead.fightStarter && !dead.fightStarter.theme && !!dead.fightThemeStarter && dead.fightThemeStarter.theme,
+      `(${JSON.stringify({ drawing: dead.drawingStarter, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
+    );
   }
   check("panel-basics: no page errors", pbErrors.length === 0, pbErrors.length ? `\n   ${pbErrors.slice(0, 5).join("\n   ")}` : "");
 }

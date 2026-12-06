@@ -188,6 +188,17 @@ describe("mode pages: what each shows", () => {
       for (const key of starterSettings(mode)) for (const locale of LOCALES) expect(has(locale, `Controls.${key}`), `${locale} ${key}`).toBe(true);
     }
     expect(starterSettings("colourSort")).not.toContain("ballColor");
+    // --- dead-controls --- (round three S3.1) nor the rows that change nothing in the mode: six modes list no ball row, three
+    // keep Ball Size alone (it changes their picture), and the theme cards are not a basic where they change nothing
+    for (const mode of ["beatMachine", "waveTank", "brickRebuild", "drawingMachine", "perfectFit", "sandPlate"] as const) {
+      for (const key of ["ballColor", "ballSize", "ballSpeed"]) expect(starterSettings(mode), `${mode} ${key}`).not.toContain(key);
+    }
+    for (const mode of ["pendulum", "polyrhythm", "maze"] as const) {
+      expect(starterSettings(mode), mode).toContain("ballSize");
+      for (const key of ["ballColor", "ballSpeed"]) expect(starterSettings(mode), `${mode} ${key}`).not.toContain(key);
+    }
+    for (const mode of ["drawingMachine", "fightLeague"] as const) expect(starterSettings(mode), mode).not.toContain("theme");
+    expect(starterSettings("classic")).toEqual(["theme", "ballColor", "ballSize", "ballSpeed", "durationSpan", "topText"]);
   });
 
   // (E3 review) the page formats each message with the values the studio gives it: no "{max}" left in any language

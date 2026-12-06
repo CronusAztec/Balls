@@ -200,7 +200,9 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
     case "grow":
       return (
         <div className="space-y-3 pt-2">
-          <Slider t={t} search={search} matches={matches} labelKey="growthRate" tipKey="growthRateTip" value={s.growRate} range={RANGES.growRate} onChange={(v) => update({ growRate: v })} display={`${s.growRate}%`} />
+          {/* --- dead-controls --- (round three S3.1) the Growth Rate is the approach law's alone (Add and Multiply grow by their
+              Step): under another law only a search shows it, as GrowFillSection does for Step and Start */}
+          {(s.growLaw === "approach" || !!search) && <Slider t={t} search={search} matches={matches} labelKey="growthRate" tipKey="growthRateTip" value={s.growRate} range={RANGES.growRate} onChange={(v) => update({ growRate: v })} display={`${s.growRate}%`} />}
           <Searchable search={search} matches={matches} labelKey="centerDot">
             <Toggle t={t} labelKey="centerDot" tipKey="centerDotTip" value={s.growCenterDot} onChange={(v) => update({ growCenterDot: v })} />
           </Searchable>

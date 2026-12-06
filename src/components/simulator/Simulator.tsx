@@ -142,6 +142,7 @@ import { useBatchRender, type BatchExportRequest } from "./useBatchRender"; // -
 // --- desktop-exe --- the Windows app's Desktop group (GPU, Render queue, AI, Library): rendered only inside the app
 import DesktopSection from "./sections/DesktopSection";
 import type { DesktopPageHooks } from "./desktop/pageHooks";
+import { isDesktopApp } from "@/lib/desktop/bridge"; // --- leave-guard --- (round three S3.3) the leave-page question is never asked inside the app
 // --- jdm-rhythm-runner --- Beat Runner and Paddle Keep-Up
 import { runnerPlanOf, runnerSettingsOf, sameRunnerPlan, type RunnerBeatInput, type RunnerPlan } from "@/lib/physics/modes/runner";
 import { paddleSettingsOf } from "@/lib/physics/modes/paddle";
@@ -246,6 +247,11 @@ const MULT_FINISH_HOLD_MS = 2000;
  * replay, finished picture) instead of cutting it; this long at most (the longest hold is replay + banner, ~7.5 s).
  */
 const END_HOLD_FALLBACK_MS = 12000;
+/**
+ * --- record-tap --- (round three S3.3) A second call of Record Video this soon after the tap that started or stopped a recording
+ * is ignored: a double tap used to stop the clip it had just started and download 0 bytes (at gaps of 60 to 250 ms).
+ */
+const RECORD_TAP_IGNORE_MS = 700;
 /** --- jdm-illusions --- How long the Circle Illusion's revealed picture (whitespace) stays on screen before the end screen covers it (a recording keeps it). */
 const ILLUSION_REVEAL_HOLD_MS = 2000;
 /** --- odd-string-battle --- How long the String Battle's last shatter, ring flash and winner banner play before the end screen covers them (a recording keeps them). */
@@ -298,6 +304,13 @@ const FAST_PROGRESS_MS = 120;
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
 const subscribeNever = () => () => {};
 
+/** --- find-answers --- (round three S1.3) The stage strip's run clock: "12.3s", "1:02.3" from a minute on, "0.0s" at a run's start. */
+function runClockText(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const sec = secs % 60;
+  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+}
+
 /**
  * --- review fix (performance) --- The FPS badge's number, twice a second. It re-renders only itself: as page state it
  * re-rendered the whole simulator and its settings panel (~600 components) on almost every tick.
@@ -332,7 +345,10 @@ export default function Simulator() {
   const mainRef = useRef<HTMLElement | null>(null);
   const timeLabelRef = useRef<HTMLSpanElement | null>(null);
   const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopRecordingRef = useRef<(() => Promise<void>) | null>(null); // --- loop-foundation --- (the whole-loop cut ends a recording)
+  const stopRecordingRef = useRef<((quietIfEmpty?: boolean) => Promise<void>) | null>(null); // --- loop-foundation --- (the whole-loop cut ends a recording) --- record-tap --- (and a mode change, a preset or Reset All)
+  // --- record-tap --- (round three S3.3) Record Video's taps: when the last one that started or stopped a recording came, a start
+  // still on its way (its sound, the recorder's own start) and a Stop pressed while it was
+  const recordTapRef = useRef({ at: Number.NEGATIVE_INFINITY, starting: false, stopAsked: false });
   const finderAbortRef = useRef<AbortController | null>(null);
   const autoPausedRef = useRef(false);
   const wallBreakObjectUrlRef = useRef<string | null>(null);
@@ -429,6 +445,34 @@ export default function Simulator() {
   const [findWinner, setFindWinner] = useState(0);
   const [findCount, setFindCount] = useState(1); // --- fl-overhaul --- (Stage 5) the fewest lead changes, the wave the boss falls at
   const [searchOutcome, setSearchOutcome] = useState<FinderOutcomeKind>("duration");
+  // --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
+  // paused, and the page used to say so only under the stage: no ready screen, a grey Resume, the old run's time on the clock
+  // (on a phone "Found!" was under the fold). Every found result sets `foundHeld` (runFinderWith's own `isStarted` is stale, so
+  // it never asks), and the page reads `foundReady` as it renders: the ready screen with the found length, a primary Resume.
+  // Nothing clears the flag by hand at the many places that let a found run go: it falls with the result, or as the run plays
+  const [foundHeld, setFoundHeld] = useState(false);
+  const foundReady = foundHeld && isStarted && isPaused && !finished && !isRecording && !!searchResult?.found;
+  const foundReadyRef = useRef(foundReady); // (Record Video reads it as it is pressed: toggleRecording keeps its dependencies)
+  foundReadyRef.current = foundReady;
+  useEffect(() => {
+    if (foundHeld && (!isPaused || !searchResult?.found)) setFoundHeld(false);
+  }, [foundHeld, isPaused, searchResult]);
+  // The found run waits at its very first step. The canvas goes on stepping a run until the pause reaches it, a commit later:
+  // three to nine steps of the found run ("0.1s" on the clock, and a clip recorded from there began that late). So the found
+  // branch holds the run with the recorder's own hold (Canvas holdRun) and counts the find; the commit that carries the count
+  // carries the pause too, and lets go once the canvas has it (a child's effects run before this one)
+  // (S1 review) The canvas has one hold, and a whole-loop recording keeps it until its recorder has the first frame
+  // (toggleRecording; Record Video can be pressed while a search runs): a find that ends just then leaves the hold to the
+  // recorder, taking nothing and letting nothing go
+  const [foundCount, setFoundCount] = useState(0);
+  const recorderHoldsRef = useRef(false);
+  const finderHoldsRef = useRef(false);
+  useEffect(() => {
+    if (!finderHoldsRef.current) return;
+    finderHoldsRef.current = false;
+    if (!recorderHoldsRef.current) canvasRef.current?.holdRun?.(false);
+  }, [foundCount]);
+  // --- end find-answers ---
   const [shareCopied, setShareCopied] = useState(false);
   const [shareTooLarge, setShareTooLarge] = useState(false); // --- unlimited-sizes --- (the long link was copied: the settings do not fit a code)
   // --- site-redesign --- read after hydration (the server has no MediaRecorder), so the server-rendered page and the
@@ -2412,6 +2456,10 @@ export default function Simulator() {
 
   const changeMode = useCallback(
     (mode: ModeId) => {
+      // --- record-tap --- (round three S3.3) a recording ends at the change: the recorder stops in this same task, before the new
+      // mode's start screen is drawn (the clip used to film that still screen to its end). No await here: the callers put a
+      // card's look on the new mode's settings as soon as this returns
+      if (recorderRef.current?.isRecording()) void stopRecordingRef.current?.(true);
       const engine = engineRef.current;
       finderAbortRef.current?.abort();
       finderAbortRef.current = null;
@@ -2522,11 +2570,13 @@ export default function Simulator() {
         cardSeedRef.current = card.seed;
       }
       document.getElementById("simulator")?.scrollIntoView({ behavior: scrollBehavior() });
-      if (!isRecording) start().catch(() => undefined); // (a browser that refuses the sound leaves the run waiting for Start)
+      // (a browser that refuses the sound leaves the run waiting for Start) --- record-tap --- (round three S3.3) a recording has
+      // ended at the pick (changeMode): the new mode plays here too
+      start().catch(() => undefined);
     };
     window.addEventListener("jumpingballslive:select-mode", handler);
     return () => window.removeEventListener("jumpingballslive:select-mode", handler);
-  }, [changeMode, start, isRecording, update]);
+  }, [changeMode, start, update]);
   // --- analytics --- sim_start: the first run of this page load (the mode and how the studio was reached – no settings, no seed);
   // share_open for a daily-challenge link that opened the page itself. Both do nothing without a statistics script (lib/analytics/track.ts).
   useEffect(() => {
@@ -2749,16 +2799,13 @@ export default function Simulator() {
   // Elapsed time readout (written directly to the DOM to avoid re-renders).
   useEffect(() => {
     // --- studio-undo --- a run set back to its start (a mode, a preset, Reset All, an undo) reads 0.0s again
-    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = "0.0s";
+    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
     if (!isStarted || isPaused || finished) return;
     const id = setInterval(() => {
       const el = timeLabelRef.current;
       const engine = engineRef.current;
       if (!el || !engine) return;
-      const secs = engine.getElapsedMs() / 1000;
-      const m = Math.floor(secs / 60);
-      const sec = secs % 60;
-      el.textContent = m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+      el.textContent = runClockText(engine.getElapsedMs() / 1000); // --- find-answers --- (the one formatter, as the found run's 0.0s)
     }, 100);
     return () => clearInterval(id);
   }, [isStarted, isPaused, finished]);
@@ -2831,7 +2878,9 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ recording */
 
-  const stopRecordingAndDownload = useCallback(async () => {
+  // --- record-tap --- (round three S3.3) `quietIfEmpty`: the recording ends because the page takes other settings (a mode change,
+  // a preset, Reset All, an Undo across modes); a clip with nothing in it is then dropped without a word
+  const stopRecordingAndDownload = useCallback(async (quietIfEmpty = false) => {
     wholeLoopCutRef.current = null; // --- loop-foundation ---
     if (recordTimerRef.current) {
       clearTimeout(recordTimerRef.current);
@@ -2840,10 +2889,18 @@ export default function Simulator() {
     canvasRef.current?.setRecording(false);
     const recorder = recorderRef.current;
     if (recorder) {
+      // --- record-tap --- what the clip shows, read before the stop: a mode change puts its own mode and seed on the page while
+      // the clip is still being sealed
+      const look = themeLookRef.current;
+      const made = { mode: look.mode, res: look.recordingResolution, secs: look.recordingDuration, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(look) };
       const blob = await recorder.stopRecording();
-      if (blob) recorder.downloadBlob(blob, EXPORT_BASE_NAME);
-      if (blob) trackClipExport({ kind: "record", mode: themeLookRef.current.mode, res: themeLookRef.current.recordingResolution, secs: themeLookRef.current.recordingDuration }); // --- analytics --- (README "Analytics events")
-      if (blob) offerPublishClip({ blob, name: EXPORT_BASE_NAME, source: "recording", mode: themeLookRef.current.mode, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(themeLookRef.current) /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
+      // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
+      // the recording did not work (a null blob is a recorder that had already stopped: nothing to say)
+      const clip = blob && blob.size > 0 ? blob : null;
+      if (blob && !clip && !quietIfEmpty) setRecordingError(true);
+      if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
+      if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
+      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
     }
     setIsRecording(false);
   }, []);
@@ -2852,6 +2909,16 @@ export default function Simulator() {
   const toggleRecording = useCallback(async () => {
     const canvas = canvasRef.current?.getCanvas();
     if (!canvas || !recordingSupported) return;
+    // --- record-tap --- (round three S3.3) the tap is noted at once, before any await: a second tap within RECORD_TAP_IGNORE_MS
+    // of the one that started or stopped a recording is ignored, and a Stop while the start is still on its way is kept for it
+    const taps = recordTapRef.current;
+    const tappedAt = performance.now();
+    if (tappedAt - taps.at < RECORD_TAP_IGNORE_MS) return;
+    taps.at = tappedAt;
+    if (taps.starting) {
+      taps.stopAsked = true;
+      return;
+    }
     if (isRecording) {
       await stopRecordingAndDownload();
       return;
@@ -2863,14 +2930,20 @@ export default function Simulator() {
     const engineNow = engineRef.current;
     const runOver = isStarted && !!engineNow && (finished || (engineNow.isSimulationFinished() && (splitRunnerRef.current?.allFinished() ?? true)));
     if (runOver) restartRun(false, { sameSeed: true });
+    const foundWaits = foundReadyRef.current; // --- find-answers --- (round three S1.3) a found run held at its start (read now: recording ends the hold)
     // --- loop-foundation --- Export whole loops: a looping run is recorded from its start (the first frame is a seam), its own seed
     const wholeLoops = settings.exportWholeLoops && !!engineNow?.getLoopSeams();
     // --- low-findings --- ...held at that start until the recorder has copied it as the clip's first frame: the engine used to run
     // on through the awaits below (the audio, the recorder's start), so the clip began a few frames after the seam it ends on
-    const holdRun = (on: boolean) => canvasRef.current?.holdRun?.(on);
+    const holdRun = (on: boolean) => {
+      recorderHoldsRef.current = on; // --- find-answers --- (S1 review) a find that ends meanwhile leaves this hold alone
+      canvasRef.current?.holdRun?.(on);
+    };
     if (wholeLoops) holdRun(true);
     if (wholeLoops && isStarted && !runOver) restartRun(false, { sameSeed: true });
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
+    taps.starting = true; // --- record-tap --- (until the recorder's start settles)
+    taps.stopAsked = false;
     try {
       if (!isStarted) await start();
       recorderRef.current = recorderRef.current || new VideoRecorder(canvas);
@@ -2879,6 +2952,7 @@ export default function Simulator() {
       if (wholeLoops) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
     } catch (err) {
       holdRun(false);
+      taps.starting = false; // --- record-tap ---
       throw err;
     }
     const resolution = resolutionToSize(settings.recordingResolution);
@@ -2905,6 +2979,10 @@ export default function Simulator() {
       console.error("Failed to start recording:", err);
       return false;
     });
+    // --- record-tap --- the start has settled: a Stop pressed meanwhile is applied below, once the clip's timers are set
+    const stopAsked = taps.stopAsked;
+    taps.starting = false;
+    taps.stopAsked = false;
     if (!ok) {
       holdRun(false); // --- low-findings ---
       canvasRef.current?.setRecording(false);
@@ -2912,6 +2990,10 @@ export default function Simulator() {
       setRecordingError(true); // --- review fix (security-robustness) --- (said under the canvas) --- free-watermark --- (no refusal any more)
       return;
     }
+    // --- find-answers --- (round three S1.3) Record Video on a found run held at its start (Find on a run that played, then
+    // the stage's Ready to start): the recorder has the run's first frame, and the run plays from it. It stayed paused, so the
+    // clip was one frozen frame
+    if (foundWaits) setIsPaused(false);
     // --- review fix (modes-gerald-odd) --- the clip is measured on the run's pace: the camera's slow motion stretches the real time
     // a run takes, so an unfinished run's clip is extended by the lag it added while recording (re-armed until it stops growing,
     // at most the whole clip at the slowest factor – a paused run adds none) and the finished effect below ends it as usual
@@ -2953,6 +3035,7 @@ export default function Simulator() {
       void stopRecordingAndDownload();
     };
     recordTimerRef.current = setTimeout(onClipEnd, 1000 * settings.recordingDuration);
+    if (stopAsked) void stopRecordingAndDownload(); // --- record-tap --- (in the same task as the start's end: no Stop is dropped)
   }, [isRecording, isStarted, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf]);
 
   // Stop the recording shortly after the run finishes.
@@ -3008,6 +3091,21 @@ export default function Simulator() {
   const [batchActive, setBatchActive] = useState(false);
   const batchActiveRef = useRef(false);
   batchActiveRef.current = batchActive;
+  // --- leave-guard --- (round three S3.3) while a clip is being made (a fast export, Record Video, a batch or the clip planner's
+  // renders) a reload, a closed tab or a typed address asks first, in the browser's own words. Only meanwhile: a page with this
+  // listener can be kept out of the back/forward cache. Never in the Windows app, where a prevented unload refuses to close or
+  // reload the window without asking. (The site's own links and a Back within the site move inside the page: they are not asked.)
+  const makingClip = fastRunning || isRecording || batchActive;
+  useEffect(() => {
+    if (!makingClip || isDesktopApp()) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // (older browsers ask only when it is set)
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [makingClip]);
+  // --- end leave-guard ---
   // --- transport-words --- (Round two, C9) a finished fast export's card under the bar (its file and Publish) shows whole: the
   // page scrolls just enough to lift it above the window's bottom edge, or above a phone's tab strip, never its top under
   // the header; not for a batch's clips (one after the other) nor with a phone's sheet open (the stage is fitted above it)
@@ -3441,6 +3539,7 @@ export default function Simulator() {
   // --- project-files --- a saved preset, an imported project and a share code all load their settings through here
   const loadPresetSettings = useCallback(
     (preset: Partial<SimulatorSettings>) => {
+      if (recorderRef.current?.isRecording()) void stopRecordingRef.current?.(true); // --- record-tap --- (round three S3.3) Reset All, a preset or an Undo across modes ends a recording at the tap, as a mode change does
       finderAbortRef.current?.abort();
       finderAbortRef.current = null;
       setIsSearching(false);
@@ -3896,8 +3995,17 @@ export default function Simulator() {
     setSearchResult(result);
     if (result.found) {
       engine.setSeed(result.seed);
+      // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
+      // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
+      if (timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+      if (!recorderHoldsRef.current) {
+        finderHoldsRef.current = true; // (S1 review: the finder's own hold; a starting whole-loop recording keeps its own)
+        canvasRef.current?.holdRun?.(true);
+      }
+      setFoundCount((n) => n + 1);
       setFinished(false);
       setIsPaused(true);
+      setFoundHeld(true); // --- find-answers --- (on every found run: over a run that was playing the stage says Ready to start, as before one)
       audioRef.current?.resetCustomNoteIndex();
       audioRef.current?.getSlicer().reset();
       audioRef.current?.resetBeatGrid();
@@ -4056,7 +4164,8 @@ export default function Simulator() {
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
   useEffect(() => {
-    const inBar = (e: Event) => !!transportRef.current && e.target instanceof Node && transportRef.current.contains(e.target);
+    // --- run-focus --- (round three S2.1) the run-end card counts as the bar: its New run and Next mode go with the run's end too
+    const inBar = (e: Event) => e.target instanceof Node && (!!transportRef.current?.contains(e.target) || (e.target instanceof Element && !!e.target.closest('[data-testid="run-end"]')));
     const onFocusIn = (e: FocusEvent) => {
       transportFocused.current = inBar(e);
     };
@@ -4076,6 +4185,20 @@ export default function Simulator() {
     const lost = !active || active === document.body || !active.isConnected || (active instanceof HTMLElement && !!transportRef.current?.contains(active) && (active.offsetParent === null || getComputedStyle(active).visibility === "hidden"));
     if (lost) restartButtonRef.current?.focus({ preventScroll: true });
   }, [finished]);
+  // --- run-focus --- (round three S2.1) ...and the other way round: a run that plays takes the button that started it off the
+  // page (Start, Restart Simulation, the card's New run and Next mode all go with the state they end), and the keyboard used
+  // to drop to the page there. A focus the press took away goes to Pause, where the bar's first button now is; one that is
+  // still on a button (R on a run that plays, Find, Record Video) stays where it is, and the page does not scroll.
+  useEffect(() => {
+    if (!runPlays || !transportFocused.current) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !active.isConnected;
+    if (lost) pauseButtonRef.current?.focus({ preventScroll: true });
+  }, [runPlays]);
+  // --- run-status --- (round three S2.1) what a screen reader hears when the run is over: the run-end card's line, said by a
+  // region that is on the page from the start (the card mounts with its words, and a region has to be there before them).
+  // Empty before a run, while one plays, after a restart and while the page records, so the line is said once per finished run.
+  const runStatusWords = isStarted && finished && !isRecording && runEnd ? t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) }) : "";
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
@@ -4707,6 +4830,8 @@ export default function Simulator() {
   // goes between the rail and the panel (Controls.tsx lays the three zones out); the overlays stay on the canvas.
   const fastExportPanel = { state: fastExport, supported: fastSupported, disabled: isRecording || isSearching || !engineReady || projectFiles.panel.busy === "import" || batchRender.running || splitRender !== null, handPlay: handPlayed, onStart: startFastExport, onCancel: cancelFastExport }; // --- fast-render --- (not while a project is being opened: its settings and media arrive over several renders) --- jdm-rhythm-runner --- (nor for a run played by hand) --- split-screen --- (nor during a race: it renders one arena)
   const finderShown = showFinder || finderOutcome !== null; // --- rigged --- (the outcomes)
+  // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
+  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
   const stage = (
     <div className="studio-stage-column">
@@ -4721,6 +4846,10 @@ export default function Simulator() {
       />
       {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
       <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} />
+      {/* --- run-status --- (round three S2.1) a finished run, announced: its own polite region, always on the page */}
+      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="run-status">
+        {runStatusWords}
+      </p>
       <div className="studio-stage-area stage-vignette relative">
         {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
         {shareCopied && (
@@ -4840,8 +4969,10 @@ export default function Simulator() {
               </div>
             </div>
           )}
-          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's). */}
-          {!isStarted && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
+          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's).
+              --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
+              same words, with Resume as the bar's primary button */}
+          {(!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4" /* --- frame-guide --- (review fix) over the guide's dimming */>
               <div className="flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line">
                 <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
@@ -4885,7 +5016,7 @@ export default function Simulator() {
         {runPlays ? (
           <>
             <div className="flex items-center gap-1.5">
-              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant="secondary" size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
                 {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
               </Button>
               {!isRecording && (
@@ -5061,6 +5192,14 @@ export default function Simulator() {
               </button>
             </div>
           )}
+          {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
+              its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
+              globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
+          <div className="studio-finder-go">
+            <Button variant="primary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+              {finderGoWords}
+            </Button>
+          </div>
         </div>
       )}
 

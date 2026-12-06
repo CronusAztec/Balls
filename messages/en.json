@@ -2787,7 +2787,7 @@
     },
     "q6": {
       "question": "Does it work on mobile?",
-      "answer": "It runs on phones, but it is built for a laptop or desktop, where the canvas and the controls fit side by side."
+      "answer": "Yes. On a phone the stage stays in view while you change a setting, and the run keeps playing. On a laptop the settings sit beside the stage."
     },
     "q7": {
       "question": "Are there keyboard shortcuts?",
@@ -3500,14 +3500,15 @@
     "cancel": "Cancel",
     "done": "Exported a {seconds} s {format} in {wall} s ({speed}× real time).",
     "doneLoops": "Cut to {count, plural, one {# whole loop} other {# whole loops}} of {cycle} s, so it loops seamlessly.",
-    "doneGain": "Sound levelled to −14 LUFS ({gain} dB).",
+    "doneGain": "Sound levelled towards −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# frame plays} other {# frames play}} slower than real time.",
     "cancelled": "Fast export cancelled – nothing was saved.",
     "fallbackWebCodecs": "This browser can't encode video by itself (no WebCodecs), so the clip is being recorded in real time with Record Video instead.",
     "fallbackCodecs": "This browser has no H.264, VP9 or VP8 encoder with AAC or Opus sound for the fast export, so the clip is being recorded in real time with Record Video instead.",
     "unsupportedNote": "Fast export needs WebCodecs (a recent Chrome, Edge, Safari or Firefox); here it records in real time instead.",
     "handPlayNote": "A run played by hand can't be exported fast – the export would play it without you. Record it in real time with Record Video, or switch Auto Jump / Auto Platform back on.",
-    "error": "Fast export failed ({message}). Record Video still works."
+    "error": "Fast export failed ({message}). Record Video still works.",
+    "errorLoad": "Fast export did not load. Check your connection and try again. Record Video still works."
   },
   "ArenaGames": {
     "ko": "KO!",
@@ -5174,7 +5175,8 @@
     "offlineTitle": "You're offline",
     "offlineBody": "This page is not saved on this device yet. The home page works offline. The studio works offline once its files have downloaded in the background, which does not start on a slow or metered connection. Reconnect, or open the studio below.",
     "offlineRetry": "Try again",
-    "offlineSimulator": "Open the studio"
+    "offlineSimulator": "Open the studio",
+    "pageFailed": "This page did not load. Check your connection and try again."
   },
   "BounceMath": {
     "desc": "Change any value by a mathematical step on every bounce, gap pass, ball hit, wall break, beat, bar or second. Extreme values are allowed – set a min or max to hold them.",
@@ -6036,7 +6038,8 @@
     "footer": {
       "product": "Product",
       "modes": "Modes",
-      "legal": "Legal"
+      "legal": "Legal",
+      "allModes": "All modes"
     },
     "families": {
       "escape": "Escape",

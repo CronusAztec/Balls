@@ -133,11 +133,12 @@ import { StageModeContext } from "./studio/StageStrip"; // --- studio-fit --- th
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, ballControlsOf, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
+import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1) the rows a mode leaves out
 import { assetPath } from "@/lib/site"; // --- mode-pages ---
 import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
 import { UNDO_SETTLE_MS, isBareStudioQuery, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
@@ -435,6 +436,7 @@ export default function Controls(props: ControlsProps) {
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const scrollTo = useRef<StudioSection | null>(null);
+  const panelTop = useRef(false); // --- phone-studio --- (round three S1.2) the panel's scroll (a phone's sheet) goes to its top with the next tick
   const [scrollTick, setScrollTick] = useState(0);
   // --- review fix (panel-basics) --- where the focus goes after a press that unmounts the pressed button: the block a step
   // chip opened, the group whose Show Advanced Options row was pressed (and the switch it turned on)
@@ -631,10 +633,11 @@ export default function Controls(props: ControlsProps) {
   // --- panel-basics --- the controls the starter block shares with their home groups: the same labels and keys, so the
   // search and the palette find each in its group (the starter block shows only while no group is open). `id` prefixes
   // the fields' ids.
+  // (--- dead-controls --- round three S3.1: a row that changes nothing in the mode is left out, lib/panelRows.ts)
   const ballColorControl = () =>
     !props.ballImage &&
     !props.ballEmoji &&
-    ballControlsOf(s.mode).color && (
+    ballRowsOf(s.mode, s).color && (
       <Searchable search={search} matches={matches} labelKey="ballColor">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -651,8 +654,8 @@ export default function Controls(props: ControlsProps) {
         </div>
       </Searchable>
     );
-  const ballSpeedControl = () => ballControlsOf(s.mode).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
-  const ballSizeControl = () => ballControlsOf(s.mode).size && <Slider t={t} search={search} matches={matches} labelKey="ballSize" tipKey="ballSizeTip" value={s.ballRadius} range={RANGES.ballRadius} onChange={(v) => update({ ballRadius: v })} display={`${s.ballRadius}px`} />;
+  const ballSpeedControl = () => ballRowsOf(s.mode, s).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
+  const ballSizeControl = () => ballRowsOf(s.mode, s).size && <Slider t={t} search={search} matches={matches} labelKey="ballSize" tipKey="ballSizeTip" value={s.ballRadius} range={RANGES.ballRadius} onChange={(v) => update({ ballRadius: v })} display={`${s.ballRadius}px`} />;
   const durationControl = () =>
     !props.simulationFound && (
       <Searchable search={search} matches={matches} labelKey="videoDuration">
@@ -707,13 +710,14 @@ export default function Controls(props: ControlsProps) {
     <div className="space-y-4">
       {/* --- panel-basics --- the four a visitor changes first (speed, size, colour, count), then gravity (a basic: never
           behind the switch), then the long editors. --- low-findings-2 --- a mode whose balls are its own (Colour Sort)
-          leaves out the page's speed, size and colour (panelKeys.ts ballControlsOf()) */}
+          leaves out the page's speed, size and colour (--- dead-controls --- and every row that changes nothing in the
+          mode: lib/panelRows.ts ballRowsOf()) */}
       {ballSpeedControl()}
       {ballSizeControl()}
       {ballColorControl()}
       {/* --- teams --- the ball count (1–6) replaced the "Two balls" switch; Color Match takes several balls too */}
       {MULTI_BALL_MODES.includes(s.mode) && <BallCountControl t={t} search={search} matches={matches} settings={s} update={update} />}
-      {ballControlsOf(s.mode).gravity /* --- review fix (blueprint) --- (Mode Lab's gravity is the Blueprint's) */ && (
+      {ballRowsOf(s.mode, s).gravity /* --- review fix (blueprint) --- (Mode Lab's gravity is the Blueprint's; --- dead-controls --- and the modes whose balls feel none) */ && (
         <Slider t={t} search={search} matches={matches} labelKey="gravity" tipKey="gravityTip" value={s.gravity} range={RANGES.gravity} onChange={(v) => update({ gravity: v })} />
       )}
       {/* --- unlimited --- the No limits switch (every numeric setting past its slider range) */}
@@ -1664,6 +1668,19 @@ export default function Controls(props: ControlsProps) {
     // shows its group instead of closing it
     const searching = !!search;
     setSearch("");
+    // --- phone-studio --- (round three S1.2) in the sheet of a phone or an upright tablet the Mode item, pressed while a
+    // group is open, puts the group away and shows the Mode block from its top, with Make me a clip and the three steps:
+    // a press on an open tab only puts the sheet away there (below), so a group, once opened, kept the starter off the
+    // sheet for good. A closed sheet with a group remembered opens the same way. The next press opens the mode picker,
+    // as before; beside the stage (from 900 px, a phone held sideways) the group's own item still closes it.
+    if (phone && !searching && item === "mode" && section) {
+      setSection(null);
+      setModeOpen(true);
+      setSheetOpen(true);
+      panelTop.current = true;
+      setScrollTick((n) => n + 1);
+      return;
+    }
     if (searching || !panelOpen || !isOpen(item)) return openGroup(item);
     // --- studio-fit --- the Mode item of a Mode block already shown opens the mode picker (it used to hide the block)
     if (item === "mode" && props.onOpenModePicker) return props.onOpenModePicker();
@@ -1672,11 +1689,26 @@ export default function Controls(props: ControlsProps) {
     if (phone) return setSheetOpen(false);
     if (item === "mode") setModeOpen(false);
     else if (item === "presets") setPresetsOpen(false);
-    else setSection(null);
+    else {
+      setSection(null);
+      // --- phone-studio --- (S1 review) beside the stage a group closed by its own item hands the panel back to the Mode
+      // block, which now begins with Make me a clip: it shows from its top, as in the sheet. The panel kept the scroll
+      // that had brought the group into view (205 px at 1280), which left Make me a clip above the panel's top edge
+      panelTop.current = true;
+      setScrollTick((n) => n + 1);
+    }
   };
   // A block just opened (or came back with the sheet): scroll the panel to it (the Mode block above stays where it is). The
   // tick runs this after every openGroup(), also when the block was open already.
   useEffect(() => {
+    // --- phone-studio --- (round three S1.2) the Mode item's press that put a group away: the sheet shows from its top
+    // (set on the scroll box itself, once the sheet is laid out again: a closed sheet comes back with its old scroll).
+    // (S1 review) Beside the stage too, when a group's own item closed it
+    if (panelTop.current) {
+      panelTop.current = false;
+      const body = document.getElementById("studio-panel-body");
+      if (body) body.scrollTop = 0;
+    }
     const id = scrollTo.current;
     if (!id) return;
     scrollTo.current = null;
@@ -1772,6 +1804,7 @@ export default function Controls(props: ControlsProps) {
   const paletteShown: PanelShown = {
     mode: s.mode,
     ballPicture: !!props.ballImage || !!props.ballEmoji,
+    brOutline: s.brOutline, // --- dead-controls --- (Brick Smash's Ball Color)
     showTrails: s.showTrails,
     glassGates: s.glassGates,
     wobblyWalls: hasWobblyWalls(s),
@@ -2103,10 +2136,28 @@ export default function Controls(props: ControlsProps) {
     </div>
   );
 
+  // --- make-clip --- the one press to a finished clip, with the line that says what the press does. --- phone-studio ---
+  // (round three S1.2) It is the first thing under the mode card while no other group is open, ahead of the Looks row and
+  // the three steps: under the Looks row a 360 × 640 phone's sheet did not show it without a scroll, and a 390 × 844
+  // one cut its line off.
+  const makeRow = () =>
+    props.makeClip && (
+      <div className="space-y-1.5">
+        <MakeClipButton make={props.makeClip} block testId="make-clip" />
+        {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
+            finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
+        <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
+          {props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
+        </p>
+      </div>
+    );
+
   // --- panel-basics --- The starter block, under the mode card while no other group is open: the three steps (pick a mode,
   // make it yours, export and share), then the six settings a visitor changes first, with the controls of their home
   // groups (the theme cards, the ball's colour, size and speed, the clip length, the top text). It folds away, and starts
   // folded once Show Advanced Options is on. A visit to the bare studio address offers the last one's settings here.
+  // (--- phone-studio --- round three S1.2: Make me a clip stands above it and the Looks row, in makeRow(). --- dead-controls ---
+  // round three S3.1: less the theme cards and the ball rows that change nothing in the mode, lib/panelRows.ts.)
   const starterBlock = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
     const step = (n: number, label: string, onClick: () => void) => (
@@ -2119,17 +2170,6 @@ export default function Controls(props: ControlsProps) {
     );
     return (
       <div className="space-y-3" data-testid="studio-starter">
-        {/* --- make-clip --- the one press to a finished clip, ahead of the three steps */}
-        {props.makeClip && (
-          <div className="space-y-1.5">
-            <MakeClipButton make={props.makeClip} block testId="make-clip" />
-            {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
-                finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
-            <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
-              {props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
-            </p>
-          </div>
-        )}
         <ol className="grid grid-cols-3 gap-1.5" data-testid="studio-steps">
           {step(1, howItWorks("step1.title"), () => props.onOpenModePicker?.())}
           {step(2, howItWorks("step2.title"), () => {
@@ -2163,7 +2203,7 @@ export default function Controls(props: ControlsProps) {
           </h3>
           {starterOpen && (
             <div id="studio-starter-body" className="space-y-4 border-t border-line px-3 pb-4 pt-3">
-              <ThemeCards t={t} search="" matches={matches} settings={s} update={update} />
+              {starterThemeCards(s.mode, s) && <ThemeCards t={t} search="" matches={matches} settings={s} update={update} /> /* --- dead-controls --- (not where a card changes nothing: the Visual group keeps them) */}
               {ballColorControl()}
               {ballSizeControl()}
               {ballSpeedControl()}
@@ -2193,6 +2233,7 @@ export default function Controls(props: ControlsProps) {
           {t("modeDisplay")}
         </Button>
       </div>
+      {!section && makeRow() /* --- phone-studio --- (round three S1.2) Make me a clip first, in view without a scroll */}
       {/* --- studio-looks --- the mode's looks, a press away (Undo takes one back) */}
       <LooksRow mode={s.mode} settings={s} update={update} label={site("studio.looks")} disabled={!!props.batchRunning} />
       {!section && starterBlock() /* --- panel-basics --- */}
@@ -2304,6 +2345,40 @@ export default function Controls(props: ControlsProps) {
     </div>
   );
 
+  // --- phone-studio --- (round three S1.1) the panel's foot: Reset Category, Reset All and the Show Advanced Options switch.
+  // Beside the stage it stands under the panel's own scroll. In the sheet of a phone or a portrait tablet it is the last
+  // thing in that scroll (globals.css): its two rows took 117 px of a 360 × 640 phone's open sheet and left 71 px of
+  // settings. A group's own Show Advanced Options row still turns the switch on from where the visitor is.
+  const panelFoot = (
+    <div className="studio-panel-foot flex-wrap">
+      {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
+      <div className="-ml-2 flex flex-wrap items-center gap-x-1">
+        {resettable && !search && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<IconReset size={16} />}
+            onClick={() => {
+              props.onResetSection(resettable);
+              setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
+            }}
+          >
+            {t("resetSection")}
+          </Button>
+        )}
+        {props.onApplySettings && !search && (
+          <Button variant="ghost" size="sm" icon={<IconReset size={16} />} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
+            {t("resetAll")}
+          </Button>
+        )}
+      </div>
+      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
+        <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
+        <span>{t("showAdvancedOptions")}</span>
+      </label>
+    </div>
+  );
+
   return (
     <UnlimitedProvider on={s.unlimited /* --- unlimited --- */}>
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
@@ -2356,34 +2431,9 @@ export default function Controls(props: ControlsProps) {
             </div>
             <div id="studio-panel-body" className="studio-panel-body">
               {panelBody()}
+              {phone && panelFoot /* --- phone-studio --- (round three S1.1) in the sheet: at the end of its scroll */}
             </div>
-            <div className="studio-panel-foot flex-wrap">
-              {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
-              <div className="-ml-2 flex flex-wrap items-center gap-x-1">
-                {resettable && !search && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<IconReset size={16} />}
-                    onClick={() => {
-                      props.onResetSection(resettable);
-                      setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
-                    }}
-                  >
-                    {t("resetSection")}
-                  </Button>
-                )}
-                {props.onApplySettings && !search && (
-                  <Button variant="ghost" size="sm" icon={<IconReset size={16} />} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
-                    {t("resetAll")}
-                  </Button>
-                )}
-              </div>
-              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
-                <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
-                <span>{t("showAdvancedOptions")}</span>
-              </label>
-            </div>
+            {!phone && panelFoot}
           </aside>
         </div>
       </div>

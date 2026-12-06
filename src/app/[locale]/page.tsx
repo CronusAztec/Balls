@@ -15,6 +15,7 @@ import HomeGallery from "@/components/site/HomeGallery"; // --- home-looks ---
 import { SITE_NAME } from "@/lib/site";
 import { organizationJsonLd, webApplicationJsonLd, webSiteJsonLd } from "@/lib/seo"; // --- seo ---
 import { MODE_CARD_ORDER } from "@/lib/modes"; // --- review fix (ui-i18n) --- the mode count comes from the code
+import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- mode-search --- (round three S2.3) Mode Lab's games, found by name
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -24,6 +25,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const prices = faqPrices(locale); // --- legal-copy --- FAQ q1 names the Pro prices: they come from the plans
   const v = { siteName: SITE_NAME, ...prices };
   const clientMessages = pickMessages(await getMessages(), pageClientNamespaces("")); // --- review fix (performance) --- (the hero, modes, FAQ, daily card)
+  // --- mode-search --- (round three S2.3) the wall's search finds Mode Lab by its games' names in this language: read here, on
+  // the server, as the page's client messages do not hold the Blueprints namespace (a new game of the catalog comes along)
+  const blueprints = await getTranslations({ locale, namespace: "Blueprints" });
+  const labWords = BLUEPRINT_CATALOG_IDS.filter((id) => blueprints.has(`${id}.name`)).map((id) => blueprints(`${id}.name`)).join(" ");
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -59,7 +64,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <HomeGallery />
           {/* --- daily-gallery --- today's challenge, below the hero */}
           <DailyChallengeCard />
-          <ModesOverview />
+          <ModesOverview searchWords={{ blueprint: labWords }} />
           <HowItWorks />
           <FAQ {...prices} />
         </main>

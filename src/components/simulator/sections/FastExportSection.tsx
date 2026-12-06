@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
@@ -15,6 +15,7 @@ import { EXPORT_BASE_NAME } from "@/lib/recording/recorder";
 import { publishClips, subscribePublishClips, type PublishClip } from "@/lib/publish/clips";
 import { formatBytes } from "@/lib/project";
 import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { isChunkLoadFailure } from "@/lib/chunkLoad"; // --- page-failed --- (round three S3.2)
 
 /*
  * --- fast-render --- The panel side of the fast export (lib/recording/fastRender.ts): the "Fast export" button under
@@ -80,7 +81,9 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
   }
   if (state.status === "fallback") return { message: t(state.reason === "webcodecs" ? "fallbackWebCodecs" : "fallbackCodecs"), tone: "text-warn" };
   if (state.status === "cancelled") return { message: t("cancelled"), tone: "text-ink-2" };
-  if (state.status === "error") return { message: t("error", { message: state.message }), tone: "text-danger" };
+  // --- page-failed --- (round three S3.2) the export's code that did not arrive (a flaky connection) is said in the visitor's
+  // language, not as the browser's raw English line with the chunk's address; every other failure keeps its own words
+  if (state.status === "error") return { message: isChunkLoadFailure(state.message) ? t("errorLoad") : t("error", { message: state.message }), tone: "text-danger" };
   if (supported === false) return { message: t("unsupportedNote"), tone: "text-warn" };
   return null;
 }
@@ -89,6 +92,10 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
  * The "Fast export" button of the studio's transport bar – while it runs, a compact progress readout with Cancel in its
  * place. --- site-redesign --- the line saying how it went is FastExportStatus, under the transport bar.
  * --- transport-words --- (Round two, C9) `labelWord` names its word for the bar's fitter (studio/transportWords.ts).
+ * --- phone-studio --- (round three S1.1) The readout is never wider than its bar: its label gives way first (it kept its
+ * 11rem and widened a phone's page to 638-674 px, Cancel off the screen), and on a touch screen it and Cancel are 44 px
+ * high. While an export runs it is kept in view inside the bar: over a phone's open sheet the bar is one scrolling line
+ * (globals.css).
  */
 export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord }: FastExportPanelProps & { labelClassName?: string; labelWord?: string }) {
   const t = useTranslations("FastExport");
@@ -104,6 +111,34 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
           ? t("finishing")
           : t("preparing");
   const speed = running ? realtimeFactor(state.clipSec, state.elapsedMs) : 0;
+  // --- phone-studio --- (round three S1.1) a running export shows its progress and Cancel where the visitor looks: over a
+  // phone's open sheet the bar is one scrolling line, and the readout's end stays clear of the bar's own end (its padding
+  // there, under the fade). (S1 review) Only the bar's sideways scroll moves, never the page: scrollIntoView took the
+  // whole page to the bar on every layout, under the sticky header, and again for each clip of a batch. The readout is
+  // kept there for as long as the export runs (the bar's box and its own are watched), so a sheet opened during an export
+  // shows Cancel too; and once the export is over the bar is back where the visitor left it (it stayed at its end, Start
+  // off the screen), unless they have swiped it further back since. A bar that wraps has nothing to scroll.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    const bar = root?.closest<HTMLElement>(".studio-transport");
+    if (!running || !root || !bar || typeof ResizeObserver === "undefined") return;
+    let left: number | null = null; // the bar's scroll before this export first moved it
+    const show = () => {
+      if (bar.scrollWidth <= bar.clientWidth) return;
+      const over = root.getBoundingClientRect().right - (bar.getBoundingClientRect().right - (parseFloat(getComputedStyle(bar).paddingRight) || 0));
+      if (over < 1) return;
+      if (left === null) left = bar.scrollLeft;
+      bar.scrollLeft += over;
+    };
+    const watch = new ResizeObserver(show);
+    watch.observe(bar);
+    watch.observe(root);
+    return () => {
+      watch.disconnect();
+      if (left !== null) bar.scrollLeft = Math.min(bar.scrollLeft, left);
+    };
+  }, [running]);
   return (
     <div
       className="flex items-center"
@@ -116,16 +151,18 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
       data-fast-gain={state.status === "done" && state.loudnessGainDb !== undefined && Number.isFinite(state.loudnessGainDb) ? state.loudnessGainDb.toFixed(2) : undefined /* --- loop-foundation --- (the loudness normaliser) */}
       data-fast-hand-play={handPlay ? "1" : undefined}
       data-fast-lagged={state.status === "done" && state.laggedFrames !== undefined ? state.laggedFrames : undefined /* --- slow-motion --- (only with the switch off) */}
+      ref={rootRef /* --- phone-studio --- */}
     >
       {running ? (
-        <div className="flex h-8 items-center gap-2 rounded-md border border-line bg-surface-2 pl-2.5 pr-1" title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
+        <div className="flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md border border-line bg-surface-2 pl-2.5 pr-1 [@media(pointer:coarse)]:h-11" title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
           <IconBolt size={16} className="shrink-0 text-accent" />
-          <span className="num max-w-[11rem] truncate text-xs text-ink-2">{label}</span>
+          <span className="num min-w-0 max-w-[11rem] truncate text-xs text-ink-2">{label}</span>
           <div className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
           </div>
-          <span className="num w-9 text-right text-xs text-ink">{pct}%</span>
-          <button type="button" onClick={onCancel} className="h-6 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer">
+          <span className="num w-9 shrink-0 text-right text-xs text-ink">{pct}%</span>
+          {/* (on a touch screen as tall as the readout, its 1 px lines included) */}
+          <button type="button" onClick={onCancel} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
             {t("cancel")}
           </button>
         </div>

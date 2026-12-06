@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ProseLayout from "@/components/site/ProseLayout";
 import { Link } from "@/i18n/navigation";
+import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 import { SITE_NAME } from "@/lib/site";
 import JsonLd from "@/components/site/JsonLd"; // --- seo ---
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
@@ -25,6 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 /*
  * --- site-redesign --- the story, then what the tool is, how far it bends and how a clip leaves it (the About.tool* /
  * tweak* / export* sections), then what we care about, privacy, who makes it and where it is going – one reading column.
+ * --- play-on-arrival --- (round three S2.2) the closing button plays the studio's run as it opens (StudioLink).
  */
 export default async function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -76,10 +78,10 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         <p>{t.rich("p7", v)}</p>
       </section>
       <div className="not-prose border-t border-line pt-8">
-        <Link href="/simulator" className={buttonClass({ variant: "primary", size: "md" })}>
+        <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md" })}>
           {t("cta")}
           <IconArrowRight size={16} />
-        </Link>
+        </StudioLink>
       </div>
       <JsonLd data={breadcrumbs} />
     </ProseLayout>
