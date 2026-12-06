@@ -16,9 +16,23 @@ import { fold, shelfOf, type ShelfId } from "@/lib/siteDesign";
  * palette lists modes next to settings, and a mode that answers to a setting's name would crowd them.
  * --- mode-search --- (round three S2.3) A list also holds the game or the genre a visitor names when they look for what
  * the mode shows ("plinko", "tetris", "pong", "2048", "who wins", "asmr"). A card's `words` add what a list cannot hold:
- * Mode Lab answers to the names of its games in the page's language, which the wall's caller reads from the catalog, so a
- * new game of the catalog is found with no edit here.
+ * Mode Lab answers to the names of its games in the page's language, which the wall's caller reads with labGameNames from
+ * the page's Blueprints messages, so a new game of the catalog is found with no edit here.
  */
+
+/**
+ * --- mode-search --- (round three, after the merge) Mode Lab's search words: the name of every game in a locale's Blueprints
+ * messages, which hold one entry per game of the catalog, keyed by its id (tests/siteRedesign.test.ts pins the two lists
+ * together). The wall and the picker read the messages, not the catalog, so the Blueprint language stays imported by Mode
+ * Lab's own files alone (tests/blueprintSchema.test.ts).
+ */
+export function labGameNames(blueprints: unknown): string {
+  if (!blueprints || typeof blueprints !== "object") return "";
+  return Object.values(blueprints as Record<string, unknown>)
+    .map((game) => (game && typeof game === "object" ? (game as { name?: unknown }).name : undefined))
+    .filter((name): name is string => typeof name === "string" && name.length > 0)
+    .join(" ");
+}
 
 export const SEARCH_LOCALES = ["en", "pl", "es"] as const;
 export type SearchLocale = (typeof SEARCH_LOCALES)[number];

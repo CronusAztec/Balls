@@ -28,7 +28,7 @@ import {
   type PaletteEntry,
   type PaletteGroup,
 } from "@/lib/siteDesign";
-import { MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
+import { MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, labGameNames, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
 import { RECENT_MODES_KEY, RECENT_MODES_MAX, parseRecentModes, readRecentModes, rememberRecentMode, withRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
 import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- mode-search --- (round three S2.3) Mode Lab's games
 import changelog from "@/content/changelog.json";
@@ -379,6 +379,18 @@ describe("mode search", () => {
     expect(find("es", "relajante")).toEqual(modesOnShelf("loops"));
     // (an English game's name answers on every page, as the English words do)
     for (const locale of ["pl", "es"] as const) expect(find(locale, "plinko"), locale).toEqual(["drop"]);
+  });
+
+  // --- mode-search --- (round three, after the merge) the wall and the picker read the games' names from the Blueprints
+  // messages (labGameNames), not from the catalog: they are exactly the catalog's games, in its order, in every language
+  it("reads Mode Lab's search words from the Blueprints messages: every game of the catalog, and nothing else", () => {
+    for (const locale of SEARCH_LOCALES) {
+      const names = BLUEPRINT_CATALOG_IDS.map((id) => (CATALOGS[locale].Blueprints as Record<string, { name: string }>)[id].name);
+      expect(labGameNames(CATALOGS[locale].Blueprints), locale).toBe(names.join(" "));
+      expect(Object.keys(CATALOGS[locale].Blueprints as object), locale).toEqual([...BLUEPRINT_CATALOG_IDS]);
+    }
+    expect(labGameNames(undefined)).toBe("");
+    expect(labGameNames({ a: { name: "" }, b: "text", c: null })).toBe("");
   });
 
   // --- mode-search --- (round three S2.3) the wall and the picker hand Mode Lab its games' names (from the catalog, so a new
