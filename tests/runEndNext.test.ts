@@ -127,25 +127,45 @@ describe("the run-end card", () => {
   });
 
   // --- run-end-next --- (S2 review) the taller card scrolled a finished run's strip under the sticky header on a laptop
-  it("moves the page only where the sheet's tab rail covers its foot: beside the stage a card wholly on the screen leaves it where it is", () => {
+  // --- run-end-dock --- (round four S2.1) and on a phone it scrolled the stage 60 px and still ended under the tab rail: there
+  // the run's end is a dock fixed above the rail, and the page never moves
+  it("never moves the page in the sheet's layout (the dock), and beside the stage moves it no further than keeps the stage frame under the header", () => {
     const query = "(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)";
-    // the sheet's own query (the panel's bottom sheet of a phone or a portrait tablet)
+    // the sheet's own query (the panel's bottom sheet of a phone or a portrait tablet), the same literal in both files
     expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
-    expect(card).toContain(`const sheet = !!window.matchMedia?.("${query}").matches;`);
-    // 64 px clear of the tab rail in the sheet; beside the stage only the fold counts
-    expect(card).toContain("const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));");
+    expect(card).toContain(`const sheet = useMediaQuery("${query}");`);
+    // the sheet's layout scrolls nothing: the effect stops there, before any measure
+    expect(card).toContain("if (!el || sheet) return;");
+    expect(card.indexOf("if (!el || sheet) return;")).toBeLessThan(card.indexOf("window.scrollBy("));
+    // beside the stage only the fold counts, and the page moves at most as far as keeps the stage frame's top at or below
+    // the sticky header's bottom (round three, fix: a scroll took a 360 × 740 phone's stage 54 px under it; at 844 × 390 the
+    // card scrolled the canvas's top to -131)
+    expect(card).toContain("const over = el.getBoundingClientRect().bottom - window.innerHeight;");
     expect(card).toContain("if (over <= 0) return;");
-    // in the sheet the card moves up to 64 px clear of the rail, but never so far that the stage frame's top passes under the
-    // sticky header (round three, fix: the scroll-mb's scrollIntoView took a 360 × 740 phone's stage 54 px under it); beside
-    // the stage it moves up to the fold
     expect(card).toContain('const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;');
     expect(card).toContain('const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));');
     expect(card).toContain("window.scrollBy({ top: Math.min(over, room), behavior });");
-    expect(card).toContain("} else window.scrollBy({ top: over, behavior });");
     expect(card).not.toContain("scrollIntoView(");
-    expect(card.match(/window\.scrollBy\(/g)).toHaveLength(2);
+    expect(card.match(/window\.scrollBy\(/g)).toHaveLength(1);
+    expect(card).not.toMatch(/scrollTo\(|scrollTop\s*=/);
     expect(card).toContain("scroll-mb-[calc(var(--studio-rail-h,0px)+12px)]");
     expect(card).not.toContain("window.innerHeight - 64)");
+    // the dock: the card's testids, fixed above the rail under the desk, hidden while the sheet is open, the page's foot
+    // as tall as the dock while it shows
+    const dock = card.slice(card.indexOf('<div className="run-dock" data-testid="run-end">'));
+    expect(dock.length).toBeGreaterThan(200);
+    expect(card.indexOf("if (!sheet)")).toBeLessThan(card.indexOf('<div className="run-dock"'));
+    expect(dock).toContain('data-testid="run-end-next"');
+    expect(dock).toContain('{verdict("run-dock-verdict")}');
+    expect(dock).toContain('aria-label={t("newRun")}');
+    const css = read("src/app/globals.css");
+    const rule = (selector: string) => css.slice(css.indexOf(`  ${selector} {`), css.indexOf("}", css.indexOf(`  ${selector} {`)));
+    expect(rule(".run-dock")).toContain("position: fixed;");
+    expect(rule(".run-dock")).toContain("bottom: var(--studio-rail-h);");
+    expect(rule(".run-dock")).toContain("z-index: 25;");
+    expect(rule(".studio-sheet-open .run-dock")).toContain("display: none;");
+    expect(rule(".studio-main:has(.studio:not(.studio-sheet-open) .run-dock)")).toContain("padding-bottom: var(--run-dock-h);");
+    expect(rule(".run-dock")).toContain("height: var(--run-dock-h);");
   });
 });
 

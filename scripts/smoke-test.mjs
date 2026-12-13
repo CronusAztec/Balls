@@ -23983,6 +23983,150 @@ await smokeBlock("tap-feedback", async () => {
   );
 });
 
+// --- run-end-dock --- (round four S2.1) On a phone (the sheet's layout) a finished run's end is a dock of one row fixed right
+// above the tab rail (RunEndCard.tsx, globals.css), and the page never moves. With the sheet closed, at 360 × 740 in Polish,
+// 360 × 640 and 390 × 844 (a pinned run on Free: New run and the watermark tag), the scroll and the stage frame stay where they
+// were while the run played (the card under the bar scrolled both 60 px at 360 px wide and still ended under the rail, Next
+// mode hidden); the dock lies on the rail, clear of the frame, its buttons 44 px, Next mode in it, nothing wider than the
+// screen, and the studio's foot as tall as the dock, so the bar's second row scrolls clear of it. On 320 × 568 in Polish a
+// pinned run's dock still fits. With the sheet open the dock hides (the card lay wholly behind the panel) and the stage stays;
+// closing the sheet shows it. Held sideways at 844 × 390 (the card beside the desk) the page moves no further than keeps the
+// frame under the header (the canvas's top went to -131), and on a 1280 × 720 laptop the card is under the bar as before.
+await smokeBlock("run-end-dock", async () => {
+  const geometry = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, left: Math.round(r.left), right: Math.round(r.right) };
+    };
+    const end = document.querySelector('[data-testid="run-end"]');
+    const style = end && getComputedStyle(end);
+    return {
+      y: scrollY,
+      ih: innerHeight,
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+      frame: box(document.querySelector(".stage-frame")),
+      header: box(document.querySelector("header")),
+      rail: box(document.querySelector(".studio-rail")),
+      transport: box(document.querySelector(".studio-transport")),
+      open: !!document.querySelector(".studio-sheet-open"),
+      pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
+      end: end && {
+        ...box(end),
+        height: Math.round(end.getBoundingClientRect().height),
+        dock: end.classList.contains("run-dock"),
+        position: style.position,
+        shown: style.display !== "none",
+        line: end.querySelector("p")?.textContent ?? null,
+        next: !!end.querySelector('[data-testid="run-end-next"]'),
+        buttons: [...end.querySelectorAll("button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { name: (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) };
+        }),
+      },
+    };
+  };
+  const finish = async ({ width, height, locale = "en", link = "?mode=classic&wc=3&s=900", touch = true, sheet = false, free = false, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, locale, serviceWorkers: "block", ...(free ? { license: null } : {}) });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/${locale}/simulator/${link}`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      if (sheet) {
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(700);
+      }
+      await press(p.locator(".studio-transport button").first());
+      await p.waitForTimeout(300);
+      await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+      await p.waitForTimeout(400);
+      seen.playing = await p.evaluate(geometry);
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `run-end-dock-${shot}.png`) });
+      if (sheet) {
+        // closing the sheet (a press on its open tab puts it away on a phone) shows the dock
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(800);
+        seen.closed = await p.evaluate(geometry);
+        if (shot) await p.screenshot({ path: path.join(outDir, `run-end-dock-${shot}-closed.png`) });
+      } else if (seen.end.end?.dock) {
+        // the bar's second row scrolls clear of the dock (a sticky bar comes off its place as the page scrolls: a few steps)
+        await p.evaluate(() => {
+          const bar = document.querySelector(".studio-transport");
+          const dock = document.querySelector(".run-dock");
+          for (let i = 0; i < 4 && bar && dock; i++) {
+            const by = bar.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
+            if (by <= 0) break;
+            window.scrollBy({ top: Math.ceil(by) + 1, behavior: "instant" });
+          }
+        });
+        await p.waitForTimeout(300);
+        seen.cleared = await p.evaluate(geometry);
+      }
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
+  const still = (s) => near(s.playing?.y, s.end?.y) && near(s.playing?.frame?.top, s.end?.frame?.top) && near(s.playing?.frame?.bottom, s.end?.frame?.bottom);
+  const docked = (g) =>
+    !!g?.end && g.end.dock && g.end.position === "fixed" && g.end.shown && near(g.end.bottom, g.rail?.top) && g.end.top >= g.frame.bottom && g.end.next && g.end.buttons.length >= 3 && g.end.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= g.iw) && g.sw <= g.iw && near(g.pad, g.end.height);
+  const phones = [
+    await finish({ width: 360, height: 740, locale: "pl", shot: "360x740-pl" }),
+    await finish({ width: 360, height: 640, shot: "360x640" }),
+    await finish({ width: 390, height: 844, link: "?mode=classic&wc=3&s=900&seed=7", free: true, shot: "390x844-pinned-free" }),
+  ];
+  check(
+    "run-end-dock: on a phone with the sheet closed (360 × 740 pl, 360 × 640, 390 × 844) a finished run's end is a dock fixed on the tab rail, clear of the stage frame, with Next mode and 44 px buttons, and neither the page nor the stage frame moves",
+    phones.every((s) => !s.error && s.ended && still(s) && docked(s.end) && !s.end.open),
+    `(${JSON.stringify(phones.map((s) => ({ error: s.error, ended: s.ended, playing: s.playing && { y: s.playing.y, frame: s.playing.frame }, end: s.end && { y: s.end.y, frame: s.end.frame, rail: s.end.rail, pad: s.end.pad, sw: s.end.sw, end: s.end.end } })))})`,
+  );
+  check(
+    "run-end-dock: the studio's foot is as tall as the dock, so the bar's second row (Find, Record Video, Fast export, the share link) scrolls clear of it",
+    phones.every((s) => !!s.cleared && s.cleared.transport.bottom <= s.cleared.end.top + 1 && near(s.cleared.pad, s.cleared.end.height)),
+    `(${JSON.stringify(phones.map((s) => s.cleared && { y: s.cleared.y, transport: s.cleared.transport, dock: [s.cleared.end?.top, s.cleared.end?.bottom], pad: s.cleared.pad }))})`,
+  );
+  const pinned = phones[2].end?.end;
+  check(
+    "run-end-dock: a pinned run's dock offers New run beside Copy link to this run, and Export this run keeps its whole name and the watermark tag on Free",
+    !!pinned && pinned.buttons.some((b) => b.name === "New run") && pinned.buttons.some((b) => b.name === "Copy link to this run") && pinned.buttons.some((b) => /^Export this run/.test(b.name)) && /^Run over · \d+\.\ds$/.test(pinned.line ?? ""),
+    `(${JSON.stringify(pinned)})`,
+  );
+  const small = await finish({ width: 320, height: 568, locale: "pl", link: "?mode=classic&wc=3&s=900&seed=7", free: true, shot: "320x568-pl-pinned-free" });
+  check(
+    "run-end-dock: on a 320 × 568 phone in Polish a pinned run's dock on Free still fits its four buttons on one row, clear of the frame, and moves nothing",
+    !small.error && small.ended && still(small) && docked(small.end) && small.end.end.buttons.length === 4,
+    `(${JSON.stringify({ error: small.error, playing: small.playing && { y: small.playing.y, frame: small.playing.frame }, end: small.end && { y: small.end.y, frame: small.end.frame, sw: small.end.sw, end: small.end.end } })})`,
+  );
+  const open = await finish({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
+  check(
+    "run-end-dock: with the sheet open the run's end hides behind nothing and moves nothing: the dock is hidden and the stage stays; closing the sheet shows the dock on the rail",
+    !open.error && open.ended && open.playing?.open && open.end?.open && still(open) && open.end.end && !open.end.end.shown && open.closed && !open.closed.open && docked(open.closed) && near(open.closed.y, open.end.y),
+    `(${JSON.stringify({ error: open.error, playing: open.playing && { y: open.playing.y, frame: open.playing.frame, open: open.playing.open }, end: open.end && { y: open.end.y, frame: open.end.frame, end: open.end.end && { shown: open.end.end.shown, dock: open.end.end.dock } }, closed: open.closed && { y: open.closed.y, frame: open.closed.frame, rail: open.closed.rail, end: open.closed.end } })})`,
+  );
+  const side = await finish({ width: 844, height: 390, shot: "844x390" });
+  check(
+    "run-end-dock: held sideways at 844 × 390 the card stays beside the desk and the page moves no further than keeps the stage frame's top at or below the header",
+    !side.error && side.ended && !!side.end?.end && !side.end.end.dock && side.end.end.position === "static" && side.end.frame.top >= side.end.header.bottom - 1 && side.end.frame.top < side.end.ih,
+    `(${JSON.stringify({ error: side.error, playing: side.playing && { y: side.playing.y, frame: side.playing.frame }, end: side.end && { y: side.end.y, frame: side.end.frame, header: side.end.header, end: side.end.end } })})`,
+  );
+  const laptop = await finish({ width: 1280, height: 720, touch: false, shot: "1280x720" });
+  check(
+    "run-end-dock: on a 1280 × 720 laptop the card is under the bar as before, wholly on the screen, and the page stays at the top",
+    !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.top >= laptop.end.transport.bottom - 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
+    `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, transport: laptop.end.transport, end: laptop.end.end } })})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

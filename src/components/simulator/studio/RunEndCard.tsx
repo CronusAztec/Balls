@@ -1,11 +1,12 @@
 "use client";
 
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
 import { IconBolt, IconCheck, IconChevronRight, IconLink, IconRestart } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
+import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
 import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next ---
 
@@ -27,6 +28,17 @@ import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next
  * the others, on one line.
  * --- run-status --- (round three S2.1) The run's length is no live region of its own any more: it mounted with its words,
  * and a screen reader hears a region only when it was on the page before them. The page's run-status region says the line.
+ * --- run-end-dock --- (round four S2.1) On a phone or a portrait tablet (the sheet's layout: the query of Controls.tsx and
+ * globals.css) the run's end is a dock, one row fixed right above the tab rail, and the page never moves: the card under the
+ * bar scrolled a 360 × 740 phone's page 60 px, its stage frame flush with the header, and still ended under the rail with
+ * Next mode hidden, and with the sheet open it lay wholly behind the panel. The dock holds the verdict (its words show
+ * whole where the buttons leave room, else only its tick), Export (a short word, its whole name kept for a screen reader,
+ * and only the icon on a phone under 344 px), Copy link to this run as an icon that turns into a tick for 2 s, New run as
+ * an icon (a pinned run) and Next mode as a chevron with the mode's name, cut short as the row needs. It hides while the
+ * sheet is open (the run-status region still says the line, and closing the sheet shows the dock). Its styles are in
+ * globals.css. Beside the stage (a laptop, a phone held sideways at 768 px and up) the card stays under the bar, and the
+ * page moves only as far as keeps the stage frame whole under the sticky header: at 844 × 390 the card used to scroll the
+ * canvas's top to -131.
  */
 export default function RunEndCard({
   seconds,
@@ -52,57 +64,87 @@ export default function RunEndCard({
   const mode = useContext(StageModeContext);
   const next = mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";
-  // (on a phone the card may come up under the fold or the tab bar: the page scrolls just enough to show it, once)
-  // --- run-end-next --- (S2 review) Only the sheet's tab rail (a phone or a portrait tablet: the query of Controls.tsx and
-  // globals.css) covers the page's foot, so only there does the card keep 64 px clear of it (its scroll-mb: the rail and
-  // 12 px). Beside the stage nothing covers it: a card wholly on the screen leaves the page where it is, and one the fold
-  // cuts moves up only as far as the fold. (With Next mode the card is taller, and the 64 px scrolled a finished run's
-  // strip under the sticky header on a laptop: 43 px at 1280 × 720 in Polish, 63 px at 1366 × 657.)
-  // --- run-end-next --- (round three, fix) In the sheet the page moves at most as far as keeps the stage frame whole under
-  // the sticky header: the canvas and its end banner stay in view. Next mode made the card 50 px taller, and the card's
-  // scroll-mb took a 360 × 740 phone's stage 54 px under the header in Polish (114 px of scroll, the frame's top at 2). On
-  // a phone that short or shorter the card's last row then stays under the tab rail, one swipe away (42 px of the card at
-  // 360 × 740, which scrolls 60 px); from 390 × 844 up the card ends above the rail and the page does not move.
+  const fast = useTranslations("FastExport"); // --- run-end-dock --- (a namespace only the studio page carries: no page's HTML grows)
+  // --- run-end-dock --- (round four S2.1) the sheet's layout, where the tab rail covers the page's foot: the dock, not the card
+  const sheet = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  // --- run-end-next --- (S2 review) Beside the stage nothing covers the card: a card wholly on the screen leaves the page
+  // where it is, and one the fold cuts moves up only as far as the fold. (With Next mode the card is taller, and a scroll
+  // that kept 64 px clear of a phone's rail took a finished run's strip under the sticky header on a laptop: 43 px at
+  // 1280 × 720 in Polish, 63 px at 1366 × 657.)
+  // --- run-end-dock --- (round four S2.1) ...and never further than keeps the stage frame whole under the sticky header, so
+  // the canvas and its end banner stay in view (a phone held sideways at 844 × 390 scrolled 207-251 px, the canvas's top to
+  // -131). The dock is fixed above the rail and moves nothing.
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const sheet = !!window.matchMedia?.("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)").matches;
-    const over = el.getBoundingClientRect().bottom - (window.innerHeight - (sheet ? 64 : 0));
+    if (!el || sheet) return;
+    const over = el.getBoundingClientRect().bottom - window.innerHeight;
     if (over <= 0) return;
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    if (sheet) {
-      const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;
-      const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
-      window.scrollBy({ top: Math.min(over, room), behavior });
-    } else window.scrollBy({ top: over, behavior });
-  }, []);
-  return (
-    <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
-      <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-ink">
-        <IconCheck size={16} className="shrink-0 text-ok" />
-        <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
-      </p>
-      <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto">
-        <Button variant="primary" size="sm" onClick={onExport} disabled={exportDisabled} icon={<IconBolt size={16} />}>
-          {t("exportThisRun")}
-          <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (the clip carries the watermark on Free; the filled button's own ink) */ />
-        </Button>
-        <Button variant="secondary" size="sm" onClick={onCopyLink} icon={<IconLink size={16} />}>
-          {t("copyRunLink")}
-        </Button>
-        {pinned && (
-          <Button variant="ghost" size="sm" onClick={onNewRun} title={t("newRunTip")} icon={<IconRestart size={16} />}>
-            {t("newRun")}
+    const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;
+    const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
+    window.scrollBy({ top: Math.min(over, room), behavior });
+  }, [sheet]);
+  const copy = () => {
+    onCopyLink();
+    setCopied(true);
+  };
+  const verdict = (className: string) => (
+    <p className={className}>
+      <IconCheck size={16} className="shrink-0 text-ok" />
+      <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
+    </p>
+  );
+  if (!sheet)
+    return (
+      <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
+        {verdict("flex min-w-0 items-center gap-2 text-sm font-medium text-ink")}
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto">
+          <Button variant="primary" size="sm" onClick={onExport} disabled={exportDisabled} icon={<IconBolt size={16} />}>
+            {t("exportThisRun")}
+            <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (the clip carries the watermark on Free; the filled button's own ink) */ />
           </Button>
-        )}
-        {/* --- run-end-next --- the next mode of the wall, playing: the strip's right arrow as a button with its words */}
-        {next && mode && (
-          <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className={cx("max-w-full min-w-0", pinned && "@max-[26rem]:max-w-max @max-[26rem]:flex-[1_1_9rem]")} data-testid="run-end-next">
-            <span className="truncate @max-[26rem]:line-clamp-2 @max-[26rem]:text-left @max-[26rem]:leading-tight @max-[26rem]:whitespace-normal">{nextLabel}</span>
+          <Button variant="secondary" size="sm" onClick={onCopyLink} icon={<IconLink size={16} />}>
+            {t("copyRunLink")}
           </Button>
-        )}
+          {pinned && (
+            <Button variant="ghost" size="sm" onClick={onNewRun} title={t("newRunTip")} icon={<IconRestart size={16} />}>
+              {t("newRun")}
+            </Button>
+          )}
+          {/* --- run-end-next --- the next mode of the wall, playing: the strip's right arrow as a button with its words */}
+          {next && mode && (
+            <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className={cx("max-w-full min-w-0", pinned && "@max-[26rem]:max-w-max @max-[26rem]:flex-[1_1_9rem]")} data-testid="run-end-next">
+              <span className="truncate @max-[26rem]:line-clamp-2 @max-[26rem]:text-left @max-[26rem]:leading-tight @max-[26rem]:whitespace-normal">{nextLabel}</span>
+            </Button>
+          )}
+        </div>
       </div>
+    );
+  // --- run-end-dock --- (round four S2.1) the sheet's layout: one row fixed above the tab rail (globals.css), the page unmoved
+  return (
+    <div className="run-dock" data-testid="run-end">
+      {verdict("run-dock-verdict")}
+      <Button variant="primary" size="sm" onClick={onExport} disabled={exportDisabled} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
+        <span className="sr-only">{t("exportThisRun")}</span>
+        <span aria-hidden="true" data-dock-word="">
+          {fast("runEndExport")}
+        </span>
+        <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (its words stay in the button's name) */ />
+      </Button>
+      <Button variant="secondary" size="sm" onClick={copy} aria-label={t("copyRunLink")} title={t("copyRunLink")} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
+      {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconRestart size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />}
+      {next && mode && (
+        <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">
+          <span className="min-w-0 truncate">{modes(`${next}.name`)}</span>
+        </Button>
+      )}
     </div>
   );
 }

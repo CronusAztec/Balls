@@ -726,6 +726,78 @@ dialog.ui-dialog[open] {
     }
   }
 
+  /* --- run-end-dock --- (round four S2.1) A finished run on a phone or a portrait tablet: one row fixed right above the
+     sheet's tab rail (RunEndCard.tsx renders it there instead of the card under the bar), under the desk (30) and over the
+     sticky transport bar (20), so the run's end never scrolls the page or moves the stage. Hidden while the sheet is open
+     (the page's run-status region still says the line; closing the sheet shows it). While it shows, the page gains its
+     height at the foot of the studio, so the bar's second row on a short phone (Find, Record Video, Fast export, the share
+     link) scrolls clear of it. Its buttons are the kit's: 44 px on a touch screen. The verdict takes the room the buttons
+     leave: its tick and its words show whole or not at all (with no room they wrap to a second line, which the row cuts
+     off). On a phone under 344 px (its row under 20rem) Export keeps only its icon and the watermark tag (its whole
+     name stays in the button's name): a pinned run's four buttons fit a 320 px phone in Polish. */
+  .studio-main {
+    --run-dock-h: 49px;
+  }
+  @media (pointer: coarse) {
+    .studio-main {
+      --run-dock-h: 61px;
+    }
+  }
+  .studio-main:has(.studio:not(.studio-sheet-open) .run-dock) {
+    padding-bottom: var(--run-dock-h);
+  }
+  .run-dock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--studio-rail-h);
+    z-index: 25;
+    display: flex;
+    height: var(--run-dock-h);
+    align-items: center;
+    gap: 6px;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface-1);
+    padding-inline: 12px;
+    container: run-dock / inline-size;
+  }
+  .studio-sheet-open .run-dock {
+    display: none;
+  }
+  .run-dock-verdict {
+    display: flex;
+    height: 20px;
+    min-width: 0;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    overflow: hidden;
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  /* (an empty first item a line tall: the tick and the words after it show whole on that line or wrap out of sight) */
+  .run-dock-verdict::before {
+    content: "";
+    height: 20px;
+  }
+  .run-dock-verdict svg {
+    height: 20px;
+  }
+  .run-dock-verdict > span {
+    margin-inline-start: 8px;
+  }
+  .run-dock-next {
+    min-width: 3rem;
+    flex: 0 1 auto;
+  }
+  @container run-dock (width < 20rem) {
+    .run-dock [data-dock-word] {
+      display: none;
+    }
+  }
+
   /* --- studio-fit --- 900–1279 px: stage | desk. The desk is a sticky column the height of the screen under the header:
      the tab strip on top, the panel under it scrolling on its own, so the canvas stays in view while a slider moves.
      --- tablet-sheet --- (round two C-g4 review) 768–899 px held sideways too: there the panel under the stage scrolled the
