@@ -1,0 +1,136 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import Button from "@/components/ui/Button";
+import WatermarkBadge from "@/components/billing/WatermarkBadge";
+import { IconCheck, IconClose, IconDownload, IconLink, IconUpload } from "@/components/ui/icons";
+import { fastExportDoneLine, type FastExportState } from "../sections/FastExportSection";
+import { downloadExport } from "@/lib/recording/fastRender";
+import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
+import { formatBytes } from "@/lib/project";
+import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+
+/*
+ * --- export-result --- (round four S2.2) What a finished clip offers, the same on every screen: a fast export and Record Video
+ * end with one result, over the foot of the stage, until it is closed. The file's name, its length (a recording's is not
+ * known) and size, the done line a fast export has always said ("Exported a 4.0 s WEBM in 1.4 s …"), Download again, Copy
+ * link to this run (while the page's settings are still the clip's: the link is those settings and the clip's seed),
+ * Publish (opens the Publish block, which lists the clip) and Close. The page sets it (Simulator.tsx) and never scrolls for
+ * it: the fast export's card under the bar scrolled a 1280 × 720 laptop's stage under the header and lay wholly behind a
+ * phone's open sheet, and a recording said nothing at all.
+ * Where it shows is globals.css's: beside the desk (a laptop, a phone held sideways at 768 px and up) a card of one or two
+ * rows over the bottom of the stage frame, under the "Link copied!" chip; on a phone or a portrait tablet with the sheet
+ * closed one row fixed in the run-end dock's place above the tab rail (the dock yields to it); with the sheet open the same
+ * row at the foot of the stage, right above the transport bar. Download again, Copy link and Close are icons named by their
+ * labels, so a laptop's card keeps to two rows; Publish keeps its word but on a narrow row, and there the done line follows
+ * the size on the row's second line, cut short. A short row cuts the file's name, never its extension. A batch's clips are the
+ * batch's (its block names, zips and lists them): they set no result. The testids of the fast export's card it replaces
+ * (fast-export-result, fast-export-file, fast-export-publish) are kept. No Web Share of the file (D19: no free Share).
+ */
+
+type FastDone = Extract<FastExportState, { status: "done" }>;
+
+/** A finished clip, as the result shows it (null: none, or closed). */
+export interface ExportResultState {
+  source: "fast" | "recording";
+  /** The downloaded file's name. */
+  name: string;
+  /** The clip's length in seconds; null for a recording (the recorder does not know it: PublishClip.durationSec is null too). */
+  durationSec: number | null;
+  bytes: number;
+  extension: string;
+  /** A fast export's outcome, for its done line; null for a recording, which has none. */
+  detail: FastDone | null;
+  /** The run's seed for Copy link to this run (null: a race, whose link carries none). */
+  seed: number | null;
+  /** The clip's settings as its link writes them (settingsToSearchParams): Copy link to this run is offered while the page's are the same. */
+  linkKey: string;
+  /** The fast export sealed the watermark into the clip (null: not known, a recording: the tag follows the licence). */
+  watermarked: boolean | null;
+  blob: Blob;
+}
+
+export type ExportResultAction =
+  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean }
+  | { type: "recording"; blob: Blob; seed: number | null; linkKey: string }
+  /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
+  | { type: "start" }
+  | { type: "close" };
+
+/** The result after `action`: a fast export's or a recording's clip, nothing for a batch's (the last result stays), none once closed. */
+export function exportResultReducer(state: ExportResultState | null, action: ExportResultAction): ExportResultState | null {
+  switch (action.type) {
+    case "fast":
+      if (action.batch) return state;
+      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, blob: action.blob };
+    case "recording": {
+      const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
+      return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, blob: action.blob };
+    }
+    case "start":
+    case "close":
+      return null;
+  }
+}
+
+const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
+
+/** The result of the last clip. `onCopyLink` null: the page's settings are no longer the clip's, so no link can replay it. */
+export default function ExportResult({ result, onCopyLink, onClose }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void }) {
+  const t = useTranslations("FastExport");
+  const sim = useTranslations("Simulator");
+  const controls = useTranslations("Controls");
+  // (Copy link to this run turns into a tick for 2 s, as the run-end dock's does: the "Link copied!" chip may be off the screen)
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const line = result.detail ? fastExportDoneLine(t, result.detail) : null;
+  const dot = result.name.lastIndexOf(".");
+  const icon = "min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11";
+  return (
+    <div className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source}>
+      <IconCheck size={16} className="export-result-tick text-ok" />
+      <div className="export-result-text">
+        <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
+          {/* a short row cuts the name, never its extension: "jumpingballslive-ex….webm" */}
+          <span className="export-result-base">{result.name.slice(0, dot)}</span>
+          <span className="shrink-0">{result.name.slice(dot)}</span>
+        </p>
+        <p className="export-result-sub">
+          <span className="export-result-meta num">
+            {result.durationSec !== null && `${one(result.durationSec)} s · `}
+            {formatBytes(result.bytes)}
+            {result.watermarked !== false && <WatermarkBadge compact /* --- free-watermark --- (a Free clip carries the watermark) */ />}
+          </span>
+          {line && <span className="export-result-line">{line}</span>}
+        </p>
+      </div>
+      <div className="export-result-actions">
+        <Button size="sm" variant="secondary" onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
+        {onCopyLink && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              onCopyLink();
+              setCopied(true);
+            }}
+            aria-label={sim("copyRunLink")}
+            title={sim("copyRunLink")}
+            icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />}
+            className={icon}
+            data-testid="export-result-copy"
+          />
+        )}
+        <Button size="sm" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }))} aria-label={controls("publish")} title={controls("publish")} icon={<IconUpload size={16} />} className="shrink-0 [@media(pointer:coarse)]:min-w-11" data-testid="fast-export-publish">
+          <span data-result-word="">{controls("publish")}</span>
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("resultClose")} title={t("resultClose")} icon={<IconClose size={16} />} className={icon} data-testid="export-result-close" />
+      </div>
+    </div>
+  );
+}

@@ -24127,6 +24127,170 @@ await smokeBlock("run-end-dock", async () => {
   );
 });
 
+// --- export-result --- (round four S2.2) A finished clip ends the same way on every screen: one result over the foot of the
+// stage (studio/ExportResult.tsx, globals.css) with the file's name, its length and size, the done line, Download again, Copy
+// link to this run, Publish and Close, and the page never moves for it. After a fast export at 1280 × 720 (the card under the
+// bar scrolled the page 53 px from the bar, 134 px from the run-end card), 820 × 1180 and 390 × 844 with the sheet closed (one
+// row fixed above the tab rail) and open (the card lay wholly behind the panel: one row at the stage's foot, above the bar),
+// the scroll and the stage frame stay put and the result is wholly on the screen; Download again saves the same file, Close
+// takes it away, and a Free clip carries the watermark tag. After Record Video stops (which said nothing before) the same
+// result shows, without a length. On a phone the result takes the run-end dock's place, which comes back once it is closed;
+// on a laptop "Link copied!" shows above it.
+await smokeBlock("export-result", async () => {
+  const geometry = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) };
+    };
+    const result = document.querySelector('[data-testid="fast-export-result"]');
+    const meta = result?.querySelector(".export-result-meta");
+    const dock = document.querySelector(".run-dock");
+    return {
+      y: scrollY,
+      ih: innerHeight,
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+      open: !!document.querySelector(".studio-sheet-open"),
+      header: box(document.querySelector("header")),
+      frame: box(document.querySelector(".stage-frame")),
+      transport: box(document.querySelector(".studio-transport")),
+      rail: box(document.querySelector(".studio-rail")),
+      panel: box(document.querySelector(".studio-sheet-open .studio-panel")),
+      chip: box(document.querySelector('[data-testid="share-copied"]')),
+      dock: dock && { ...box(dock), shown: getComputedStyle(dock).display !== "none" },
+      pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
+      results: document.querySelectorAll('[data-testid="fast-export-result"]').length,
+      notes: document.querySelector(".studio-notes")?.textContent ?? "",
+      result: result && {
+        ...box(result),
+        source: result.getAttribute("data-export-source"),
+        position: getComputedStyle(result).position,
+        name: result.querySelector('[data-testid="fast-export-file"]')?.textContent ?? null,
+        length: meta ? [...meta.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") : null,
+        line: result.querySelector(".export-result-line")?.textContent ?? null,
+        tag: !!result.querySelector("[data-watermark-tag]"),
+        buttons: [...result.querySelectorAll("button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { name: b.getAttribute("aria-label") ?? "", w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
+        }),
+      },
+    };
+  };
+  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, ...(free ? { license: null } : {}) });
+    try {
+      if (copy) await c.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      const saved = async (d) => {
+        if (!d) return null;
+        const file = await d.path().catch(() => null);
+        return { name: d.suggestedFilename(), bytes: file ? fs.statSync(file).size : -1 };
+      };
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=${how === "record" ? 3 : 4}&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      if (sheet) {
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(700);
+      }
+      if (how === "runend") {
+        await press(p.locator(".studio-transport button").first());
+        await p.waitForTimeout(300);
+        await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+        await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 });
+        await p.waitForTimeout(1500);
+      }
+      seen.before = await p.evaluate(geometry);
+      const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+      if (how === "record") await press(p.getByRole("button", { name: /^Record Video/ }).first());
+      else if (how === "runend") await press(p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ }));
+      else await press(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.download = await saved(await download);
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      seen.after = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
+      if (copy) {
+        await press(p.getByTestId("export-result-copy"));
+        await p.getByTestId("share-copied").waitFor({ timeout: 5000 }).catch(() => {});
+        seen.copied = await p.evaluate(geometry);
+        seen.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+        if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}-copied.png`) });
+      }
+      const again = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
+      await press(p.getByTestId("export-result-save"));
+      seen.again = await saved(await again);
+      await press(p.getByTestId("export-result-close"));
+      await p.waitForTimeout(500);
+      seen.closed = await p.evaluate(geometry);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
+  const still = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && near(s.before?.frame?.bottom, s.after?.frame?.bottom);
+  const inView = (g) => !!g?.result && g.result.top >= 0 && g.result.bottom <= g.ih && g.result.left >= 0 && g.result.right <= g.iw && g.sw <= g.iw;
+  const fastShown = (s) =>
+    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && still(s) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
+  const savedAgain = (s) => !!s.again && s.again.name === s.download?.name && s.again.bytes === s.download.bytes && s.again.bytes > 10000 && s.closed?.results === 0;
+  const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
+  const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
+  const tablet = await clip({ width: 820, height: 1180, shot: "820x1180" });
+  const phone = await clip({ width: 390, height: 844, free: true, shot: "390x844-free" });
+  const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
+  check(
+    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
+    [laptop, tablet, phone, open].every(fastShown),
+    `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
+  );
+  const r = laptop.after?.result;
+  check(
+    "export-result: on a 1280 × 720 laptop the result is a card of at most two rows inside the stage frame's foot, Pro's clip without the watermark tag",
+    !!r && r.position === "static" && r.left >= laptop.after.frame.left && r.right <= laptop.after.frame.right && r.bottom <= laptop.after.frame.bottom - 8 && r.top >= laptop.after.frame.top && r.height <= 72 && !r.tag && r.buttons.length === 4,
+    `(${JSON.stringify(brief(laptop).after)})`,
+  );
+  const c = laptop.copied;
+  check(
+    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied!\" shows above the result, clear of it",
+    !!c?.chip && !!c.result && c.chip.bottom <= c.result.top && /[?&]seed=\d+/.test(laptop.link ?? ""),
+    `(${JSON.stringify({ chip: c?.chip, result: c?.result && { top: c.result.top, bottom: c.result.bottom }, link: laptop.link })})`,
+  );
+  const docked = (s) => s.after.result.position === "fixed" && near(s.after.result.bottom, s.after.rail?.top) && s.after.result.top >= s.after.frame.bottom && near(s.after.pad, s.after.result.height) && s.after.result.buttons.length === 4 && s.after.result.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= s.after.iw);
+  check(
+    "export-result: on a phone and a portrait tablet with the sheet closed the result is one row fixed above the tab rail, clear of the stage frame, its buttons 44 px, and the studio's foot as tall; a Free clip carries the watermark tag",
+    fastShown(tablet) && fastShown(phone) && docked(tablet) && docked(phone) && phone.after.result.tag,
+    `(${JSON.stringify([tablet, phone].map((s) => brief(s).after))})`,
+  );
+  check(
+    "export-result: with the sheet open the result is one row at the stage's foot, above the transport bar and the panel, wholly on the screen",
+    fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.buttons.every((b) => b.h >= 44),
+    `(${JSON.stringify(brief(open).after)})`,
+  );
+  check(
+    "export-result: Download again saves the same file again, and Close takes the result away",
+    [laptop, tablet, phone, open].every(savedAgain),
+    `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ download: s.download, again: s.again, closed: s.closed?.results })))})`,
+  );
+  const recorded = [await clip({ width: 1280, height: 720, touch: false, how: "record", shot: "1280x720-record" }), await clip({ width: 390, height: 844, how: "record", shot: "390x844-record" })];
+  check(
+    "export-result: after Record Video stops the same result shows the recording without a length (the recorder does not know it) and with no done line, and saves it again",
+    recorded.every((s) => !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "recording" && inView(s.after) && /^\d+(\.\d)? (B|KB|MB)$/.test(s.after.result.length ?? "") && s.after.result.line === null && s.after.result.name === s.download.name && savedAgain(s)),
+    `(${JSON.stringify(recorded.map(brief))})`,
+  );
+  const ended = await clip({ width: 390, height: 844, how: "runend", shot: "390x844-runend" });
+  check(
+    "export-result: on a phone the result of Export this run takes the run-end dock's place above the tab rail, and the dock comes back once it is closed",
+    !ended.error && !!ended.before?.dock?.shown && fastShown(ended) && docked(ended) && !!ended.after.dock && !ended.after.dock.shown && !!ended.closed?.dock?.shown && near(ended.closed.dock.bottom, ended.closed.rail?.top),
+    `(${JSON.stringify(brief(ended))})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

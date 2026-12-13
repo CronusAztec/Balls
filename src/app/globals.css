@@ -798,6 +798,153 @@ dialog.ui-dialog[open] {
     }
   }
 
+  /* --- export-result --- (round four S2.2) A finished clip's result (studio/ExportResult.tsx: a fast export's or a recording's)
+     lies over the foot of the stage, in the stage's foot (Simulator.tsx), under the "Link copied!" chip, and the page never
+     scrolls for it. Beside the desk (a laptop, a phone held sideways at 768 px and up) it is a card of one or two rows 12 px
+     inside the stage frame's bottom, no wider than the frame (the frame's own width, less 24 px, at most 40rem): the name,
+     the length and size and the buttons on one row, the done line under them. On a narrow card or row (under 34rem) Publish
+     keeps only its icon, and under 24rem the tick goes. On a phone or a portrait tablet (below) it is one row: with the sheet
+     closed fixed in the run-end dock's place above the tab rail (the dock yields to it, and the studio's foot is as tall), with
+     the sheet open at the foot of the stage, right above the transport bar; the done line follows the size, cut short. */
+  .stage-foot {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+  .export-result {
+    pointer-events: auto;
+    container: export-result / inline-size;
+    display: flex;
+    width: min(40rem, calc(min(100cqw - 48px, max(426px, (var(--studio-h) - var(--studio-chrome)) * 16 / 9)) - 24px));
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin-bottom: 16px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-1);
+    padding: 8px 8px 8px 12px;
+    box-shadow: var(--shadow-float);
+  }
+  .export-result-tick {
+    flex: none;
+  }
+  .export-result-text,
+  .export-result-sub {
+    display: contents;
+  }
+  .export-result-name {
+    display: flex;
+    min-width: 0;
+    flex: 0 1 auto;
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .export-result-base {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .export-result-meta {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-ink-2);
+    font-size: var(--text-xs);
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .export-result-actions {
+    order: 1;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: auto;
+  }
+  .export-result-line {
+    order: 2;
+    flex-basis: 100%;
+    padding-inline-start: 24px;
+    color: var(--color-accent);
+    font-size: var(--text-xs);
+    line-height: 16px;
+  }
+  @container export-result (width < 34rem) {
+    .export-result [data-result-word] {
+      display: none;
+    }
+  }
+  @container export-result (width < 24rem) {
+    .export-result-tick {
+      display: none;
+    }
+  }
+  @media (width < 768px), (width < 900px) and (orientation: portrait) {
+    .studio .export-result {
+      width: auto;
+      height: var(--run-dock-h);
+      flex-wrap: nowrap;
+      gap: 6px;
+      border-width: 1px 0 0;
+      border-color: var(--color-line);
+      border-radius: 0;
+      padding: 0 12px;
+      box-shadow: none;
+    }
+    .studio .export-result-text {
+      display: block;
+      min-width: 0;
+      flex: 1 1 0;
+    }
+    .studio .export-result-sub {
+      display: block;
+      overflow: hidden;
+      font-size: var(--text-xs);
+      line-height: 16px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .studio .export-result-meta {
+      vertical-align: top;
+    }
+    .studio .export-result-line {
+      padding: 0;
+    }
+    .studio .export-result-line::before {
+      content: " · ";
+      color: var(--color-ink-3);
+    }
+    .studio:not(.studio-sheet-open) .export-result {
+      position: fixed;
+      inset-inline: 0;
+      bottom: var(--studio-rail-h);
+      z-index: 25;
+      margin: 0;
+    }
+    .studio-sheet-open .export-result {
+      align-self: stretch;
+      margin-bottom: -12px;
+    }
+    .studio-main:has(.studio:not(.studio-sheet-open) .export-result) {
+      padding-bottom: var(--run-dock-h);
+    }
+    .studio-stage-column:has(.export-result) .run-dock {
+      display: none;
+    }
+  }
+
   /* --- studio-fit --- 900–1279 px: stage | desk. The desk is a sticky column the height of the screen under the header:
      the tab strip on top, the panel under it scrolling on its own, so the canvas stays in view while a slider moves.
      --- tablet-sheet --- (round two C-g4 review) 768–899 px held sideways too: there the panel under the stage scrolled the

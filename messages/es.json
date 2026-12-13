@@ -3503,6 +3503,8 @@
     "doneLoops": "Recortado a {count, plural, one {# bucle completo} other {# bucles completos}} de {cycle} s, para que se repita sin cortes.",
     "doneGain": "Sonido nivelado hacia −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# fotograma va} other {# fotogramas van}} más lento que en tiempo real.",
+    "resultSave": "Descargar de nuevo",
+    "resultClose": "Cerrar",
     "cancelled": "Exportación rápida cancelada: no se guardó nada.",
     "fallbackWebCodecs": "Este navegador no puede codificar vídeo por sí mismo (no tiene WebCodecs), así que el clip se graba en tiempo real con Grabar vídeo.",
     "fallbackCodecs": "Este navegador no tiene un codificador H.264, VP9 ni VP8 con sonido AAC u Opus para la exportación rápida, así que el clip se graba en tiempo real con Grabar vídeo.",
