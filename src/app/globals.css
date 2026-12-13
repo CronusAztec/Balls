@@ -1236,3 +1236,9 @@ dialog.ui-dialog[open] {
 .group:has([data-pending]) [data-pending] {
   opacity: 1;
 }
+/* (S1 review) On a phone the header's destinations and Open the studio live in its sheet, which closes at the tap and is inert
+   (and invisible) while closed, so the marked link is out of sight: the header itself answers with a 2 px accent bar along its
+   foot until the page arrives. Static, as above. */
+header:has([inert] [data-pending]) {
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}

@@ -13,6 +13,12 @@ import { opensHere, type ArrivalClick } from "./playOnArrival";
  * stays on this page, and a mark there would stay for good (measured: Gallery on the gallery). The page that arrives takes
  * the marked link away with the page it leaves; Back before it arrives (popstate) and a page the browser keeps and shows again
  * (pageshow) take the marks away.
+ * (S1 review) Only the link tapped last is marked, and any later click takes every mark away first: the router follows the
+ * last navigation, so a tap that replaces one (a second card, the header's link to the page shown, a shelf chip) left the first
+ * link dimmed for good (measured). The later click is heard on the window in its capture phase, before React's handlers on the
+ * document, so a link that click marks (its onClick, or the header's onClickCapture) is marked after the old marks went. The
+ * module holds no link: the marks are looked up on the page each time, so a page that was left is not kept alive by its
+ * marked link (measured: three header steps kept three old pages).
  * The site's pages import this module: it imports nothing but lib/playOnArrival.ts (no engine, no settings).
  */
 
@@ -38,15 +44,21 @@ export interface PendingHere {
   search: string;
 }
 
-/** Where the marks hear the steps that take them away (window). */
+/** The page the marks are found on (document): what clearPending reads and writes. */
+export interface PendingPage {
+  querySelectorAll(selectors: string): ArrayLike<{ removeAttribute(name: string): void }>;
+}
+
+/** Where the marks hear the steps and clicks that take them away (window), and the page they are on (its document). */
 export interface PendingEvents {
-  addEventListener(type: "pageshow" | "popstate", listener: () => void): void;
+  addEventListener(type: "pageshow" | "popstate" | "click", listener: () => void, capture?: boolean): void;
+  readonly document?: PendingPage;
 }
 
 /** The attribute that marks a link on its way (globals.css dims it). */
 export const PENDING_ATTRIBUTE = "data-pending";
 
-const marked = new Set<PendingLink>();
+/** The windows whose steps and clicks are heard already (one set of listeners each). */
 const heard = new WeakSet<PendingEvents>();
 
 /** A path without its closing slash (the export's addresses end in one, a link's may not). */
@@ -65,18 +77,21 @@ export function leadsAway(link: PendingLink, here: PendingHere): boolean {
   return to.origin !== here.origin || pathOf(to.pathname) !== pathOf(here.pathname) || to.search !== here.search;
 }
 
-/** Takes every mark away (the page is shown again, or the visitor went Back before the next page arrived). */
-export function clearPending(): void {
-  for (const link of marked) {
+/**
+ * Takes every mark on `page` away (the page is shown again, the visitor went Back before the next page arrived, or clicked
+ * again). The marks are looked up there: nothing else holds a marked link.
+ */
+export function clearPending(page: PendingPage | null = typeof document === "undefined" ? null : document): void {
+  if (!page) return;
+  for (const link of Array.from(page.querySelectorAll(`[${PENDING_ATTRIBUTE}]`))) {
     link.removeAttribute(PENDING_ATTRIBUTE);
     link.removeAttribute("aria-busy");
   }
-  marked.clear();
 }
 
 /**
  * A link's click (its onClick, or onClickCapture beside a click handler of its own): marks the link when the click loads
- * another page here. True when it marked.
+ * another page here, after taking any earlier mark away (only the link tapped last is on its way). True when it marked.
  */
 export function pendingClick(
   e: PendingClick,
@@ -85,13 +100,18 @@ export function pendingClick(
 ): boolean {
   const link = e.currentTarget;
   if (!link || !here || !opensHere(e) || !leadsAway(link, here)) return false;
+  const page = events?.document ?? null;
+  clearPending(page);
   link.setAttribute(PENDING_ATTRIBUTE, "");
   link.setAttribute("aria-busy", "true");
-  marked.add(link);
   if (events && !heard.has(events)) {
     heard.add(events);
-    events.addEventListener("pageshow", clearPending);
-    events.addEventListener("popstate", clearPending);
+    const clear = () => clearPending(page);
+    events.addEventListener("pageshow", clear);
+    events.addEventListener("popstate", clear);
+    // (S1 review) any later click, in the window's capture phase: before React's handlers on the document mark its own link
+    // (added during this click, the window's capture phase of which is over: this click's mark stays)
+    events.addEventListener("click", clear, true);
   }
   return true;
 }

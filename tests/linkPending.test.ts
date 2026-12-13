@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { PENDING_ATTRIBUTE, clearPending, leadsAway, pendingClick, type PendingClick, type PendingEvents, type PendingHere, type PendingLink } from "@/lib/linkPending";
+import { PENDING_ATTRIBUTE, clearPending, leadsAway, pendingClick, type PendingClick, type PendingEvents, type PendingHere, type PendingLink, type PendingPage } from "@/lib/linkPending";
 
 /**
  * --- link-pending --- (round four S1.3) A tapped link answers at once (src/lib/linkPending.ts): its own click marks it
@@ -10,35 +10,60 @@ import { PENDING_ATTRIBUTE, clearPending, leadsAway, pendingClick, type PendingC
  * leaves no mark, which would stay for good; popstate (Back before the page arrived) and pageshow (a page shown again) take
  * every mark away. The site's ways to other pages carry it: PlayLink, StudioLink, the wall's card, the hero's live frame and
  * the header's destinations and Open the studio.
+ * (S1 review) Only the link tapped last is marked, and any later click takes every mark away (a tap that replaces a
+ * navigation left the first link dimmed for good); the marks are looked up on the page, so no left page is held.
  */
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
-/** An <a> stand-in: its absolute href (as the browser resolves it) and its attributes. */
+/** A document stand-in: the links made on it, and the ones a selector of one attribute (`[name]`) finds. */
+const page: PendingPage & { links: PendingLink[] } = {
+  links: [],
+  querySelectorAll(selectors) {
+    const name = /^\[([a-z-]+)\]$/.exec(selectors)?.[1];
+    if (!name) throw new Error(`unexpected selector ${selectors}`);
+    return page.links.filter((a) => a.hasAttribute(name));
+  },
+};
+/** An <a> stand-in on the page: its absolute href (as the browser resolves it) and its attributes. */
 function link(href: string, attributes: Record<string, string> = {}): PendingLink & { attributes: Map<string, string> } {
   const map = new Map(Object.entries(attributes));
-  return {
+  const a = {
     href: new URL(href, HERE.href).href,
     attributes: map,
-    getAttribute: (name) => map.get(name) ?? null,
-    hasAttribute: (name) => map.has(name),
-    setAttribute: (name, value) => void map.set(name, value),
-    removeAttribute: (name) => void map.delete(name),
+    getAttribute: (name: string) => map.get(name) ?? null,
+    hasAttribute: (name: string) => map.has(name),
+    setAttribute: (name: string, value: string) => void map.set(name, value),
+    removeAttribute: (name: string) => void map.delete(name),
   };
+  page.links.push(a);
+  return a;
 }
 /** The landing page of a site served under /smoke, as the export's addresses read (a closing slash). */
 const HERE: PendingHere = { href: "https://example.test/smoke/en/?family=battle", origin: "https://example.test", pathname: "/smoke/en/", search: "?family=battle" };
 /** A plain click of the main button on `target`. */
 const click = (target: PendingLink, extra: Partial<PendingClick> = {}): PendingClick => ({ button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, defaultPrevented: false, currentTarget: target, ...extra });
-/** A window stand-in that keeps the listeners it is given. */
-function events(): PendingEvents & { heard: Map<string, (() => void)[]> } {
+/** A window stand-in that keeps the listeners it is given (and whether each listens in the capture phase), on the page. */
+function events(): PendingEvents & { heard: Map<string, (() => void)[]>; capture: Map<string, boolean> } {
   const heard = new Map<string, (() => void)[]>();
-  return { heard, addEventListener: (type, listener) => void heard.set(type, [...(heard.get(type) ?? []), listener]) };
+  const capture = new Map<string, boolean>();
+  return {
+    heard,
+    capture,
+    document: page,
+    addEventListener: (type, listener, inCapture) => {
+      heard.set(type, [...(heard.get(type) ?? []), listener]);
+      capture.set(type, inCapture === true);
+    },
+  };
 }
 const marked = (a: PendingLink) => a.hasAttribute(PENDING_ATTRIBUTE) && a.getAttribute("aria-busy") === "true";
 
-afterEach(() => clearPending());
+afterEach(() => {
+  clearPending(page);
+  page.links.length = 0;
+});
 
 describe("a tapped link's mark", () => {
   it("is set by a plain click on a link to another page: the studio, another page of the site, a section of another page", () => {
@@ -114,6 +139,54 @@ describe("a tapped link's mark", () => {
   });
 });
 
+describe("a tapped link's mark, when another click follows (S1 review)", () => {
+  it("is taken away by any later click, heard once on the window in its capture phase (before React's handlers on the document)", () => {
+    const win = events();
+    const card = link("/smoke/en/simulator/?mode=race");
+    expect(pendingClick(click(card), HERE, win)).toBe(true);
+    expect(win.heard.get("click")).toHaveLength(1);
+    expect(win.capture.get("click")).toBe(true);
+    // a later click anywhere: a shelf chip, the header's link to the page shown, the wordmark
+    win.heard.get("click")?.[0]();
+    expect(marked(card)).toBe(false);
+    expect(card.hasAttribute(PENDING_ATTRIBUTE)).toBe(false);
+    expect(card.hasAttribute("aria-busy")).toBe(false);
+    // and the link that later click marks is marked after the old marks went
+    const nav = link("/smoke/en/pricing/");
+    expect(pendingClick(click(nav), HERE, win)).toBe(true);
+    expect(marked(nav)).toBe(true);
+    expect(win.heard.get("click")).toHaveLength(1);
+  });
+
+  it("is moved by a second mark: only the link tapped last is marked, and a click that marks nothing leaves the mark", () => {
+    const win = events();
+    const first = link("/smoke/en/simulator/?mode=race");
+    const second = link("/smoke/en/simulator/?mode=classic");
+    expect(pendingClick(click(first), HERE, win)).toBe(true);
+    expect(pendingClick(click(second), HERE, win)).toBe(true);
+    expect(marked(first)).toBe(false);
+    expect(first.hasAttribute("aria-busy")).toBe(false);
+    expect(marked(second)).toBe(true);
+    expect(page.links.filter((a) => a.hasAttribute(PENDING_ATTRIBUTE))).toEqual([second]);
+    // a click that marks nothing itself (a new tab) takes nothing away: the window's click listener does, before it
+    expect(pendingClick(click(link("/smoke/en/gallery/"), { ctrlKey: true }), HERE, win)).toBe(false);
+    expect(marked(second)).toBe(true);
+  });
+
+  it("is looked up on the page each time: the module keeps no link, so a page that was left is not held by its marked link", () => {
+    const a = link("/smoke/en/gallery/");
+    a.setAttribute(PENDING_ATTRIBUTE, "");
+    a.setAttribute("aria-busy", "true");
+    clearPending(page);
+    expect(a.hasAttribute(PENDING_ATTRIBUTE)).toBe(false);
+    expect(a.hasAttribute("aria-busy")).toBe(false);
+    expect(() => clearPending(null)).not.toThrow();
+    const lib = read("src/lib/linkPending.ts");
+    expect(lib).not.toMatch(/new (Set|Map|Array)\b|: PendingLink\[\]/);
+    expect(lib).toContain("page.querySelectorAll(`[${PENDING_ATTRIBUTE}]`)");
+  });
+});
+
 describe("the links that carry the mark, and its look", () => {
   it("is set by the site's ways to other pages: PlayLink, StudioLink, the wall's card, the hero's live frame, the header's destinations and Open the studio", () => {
     expect(read("src/components/site/PlayLink.tsx")).toMatch(/playOnArrivalClick\(e, href\);\s*pendingClick\(e\);/);
@@ -140,5 +213,8 @@ describe("the links that carry the mark, and its look", () => {
     expect(block).not.toMatch(/\[data-pending\][^{]*::?(before|after)/);
     // a static state (D10): nothing in it moves
     expect(block).not.toMatch(/animation|@keyframes/);
+    // (S1 review) the header answers for a link of its closed (inert) sheet, out of sight on a phone: a bar along its foot
+    expect(block).toMatch(/header:has\(\[inert\] \[data-pending\]\) \{[^}]*box-shadow: inset 0 -2px 0 var\(--color-accent\);/);
+    expect(read("src/components/site/Navbar.tsx")).toContain("inert={!menuOpen}");
   });
 });

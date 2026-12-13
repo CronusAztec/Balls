@@ -23818,6 +23818,10 @@ await smokeBlock("changelog", async () => {
 // arrived, Back shows the landing page with no mark. At 1280×800 (the header's links in the bar) the header's Pricing is marked
 // the same way, and a click on the header's link to the page shown (Gallery on the gallery) leaves no mark, at once or 2 s later
 // (a mark there stayed for good).
+// (S1 review) A later tap takes the first link's mark away: the router follows the last navigation, so a tap that replaces one
+// (the header's link to the page shown after Pricing at 1280, a shelf chip after a gallery Try it on a phone) left the first
+// link dimmed for good. On a phone the header's links sit in its sheet, which closes at the tap: the header answers instead,
+// with its accent bar along its foot, until the page arrives.
 await smokeBlock("tap-feedback", async () => {
   const held = (url) => url.search.includes("_rsc") || url.pathname.endsWith(".txt");
   const hold = async (route) => {
@@ -23891,6 +23895,91 @@ await smokeBlock("tap-feedback", async () => {
     "tap-feedback: in the header's bar Pricing is marked and dimmed 250 ms after the click, before its page arrives; the link to the page shown (Gallery on the gallery) is never marked, at once or 2 s later",
     !desk.error && /\/gallery\/$/.test(desk.current ?? "") && desk.currentAt250 === 0 && desk.currentAt2s.marks === 0 && desk.currentAt2s.opacity === 1 && desk.currentAt2s.sameUrl && desk.pricingAt250.pending && desk.pricingAt250.busy === "true" && desk.pricingAt250.opacity < 1 && desk.pricingAt250.animation === "none" && desk.pricingAt250.sameUrl && desk.arrived,
     `(${JSON.stringify(desk)})`,
+  );
+  // (S1 review) a later tap: Pricing, then the header's link to the page shown (1280); a gallery Try it, then a shelf chip (phone)
+  const later = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route(held, hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const gallery = p.url();
+      const pricing = p.locator('header nav a[data-track-id="nav_pricing"]').first();
+      await pricing.click();
+      await p.waitForTimeout(250);
+      later.pricingAt250 = (await pricing.evaluate(stateOf)).pending;
+      await p.locator('header nav a[aria-current="page"]').first().click();
+      await p.waitForTimeout(2500);
+      later.desk = { marks: await p.evaluate(marks), opacity: await pricing.evaluate((a) => Number(getComputedStyle(a).opacity)), sameUrl: p.url() === gallery };
+    } catch (err) {
+      later.deskError = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route((url) => url.pathname.includes("/simulator") && held(url), hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const tryIt = p.locator('[data-testid="gallery-try"]').first();
+      await tryIt.scrollIntoViewIfNeeded();
+      await tryIt.tap();
+      await p.waitForTimeout(250);
+      later.tryAt250 = (await tryIt.evaluate(stateOf)).pending;
+      await p.locator('label[for="gallery-shelf-battle"]').first().tap();
+      await p.waitForTimeout(2500);
+      later.phone = { marks: await p.evaluate(marks), dimmed: await p.evaluate(() => [...document.querySelectorAll(".group")].filter((g) => getComputedStyle(g).opacity !== "1").length), url: new URL(p.url()).pathname + new URL(p.url()).search };
+    } catch (err) {
+      later.phoneError = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "tap-feedback: a later click takes the first link's mark away: Pricing, then the header's link to the page shown (1280), and a gallery Try it, then a shelf chip (phone), leave no mark and nothing dimmed 2.5 s later",
+    !later.deskError && !later.phoneError && later.pricingAt250 && later.desk.marks === 0 && later.desk.opacity === 1 && later.desk.sameUrl && later.tryAt250 && later.phone.marks === 0 && later.phone.dimmed === 0,
+    `(${JSON.stringify(later)})`,
+  );
+  // (S1 review) the phone's sheet: it closes at the tap, so the header shows the answer (its accent bar along its foot)
+  const sheet = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route(held, hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const gallery = p.url();
+      const header = p.locator("header").filter({ has: p.locator('[data-testid="mobile-menu"]') }).first();
+      const shadow = () => header.evaluate((h) => getComputedStyle(h).boxShadow);
+      /** the header's last 3 rows of pixels (its border and the bar's place above it) */
+      const foot = async () => {
+        const box = await header.boundingBox();
+        return p.screenshot({ clip: { x: 0, y: box.y + box.height - 3, width: box.width, height: 3 } });
+      };
+      sheet.before = await shadow();
+      const footBefore = await foot();
+      await p.locator("header button[aria-controls]").first().tap();
+      await p.waitForTimeout(400);
+      await p.locator('[data-testid="mobile-menu"] a[data-track-id="nav_pricing"]').tap();
+      await p.waitForTimeout(250);
+      sheet.at250 = { sameUrl: p.url() === gallery, open: await p.locator("header button[aria-controls]").first().getAttribute("aria-expanded"), marks: await p.evaluate(marks), shadow: await shadow(), footChanged: !(await foot()).equals(footBefore) };
+      await p.screenshot({ path: path.join(outDir, "tap-feedback-phone-sheet.png") });
+      await p.waitForURL(/\/pricing\/$/, { timeout: 30000 });
+      await p.waitForTimeout(300);
+      sheet.arrived = { marks: await p.evaluate(marks), shadow: await shadow() };
+    } catch (err) {
+      sheet.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "tap-feedback: on a phone Pricing in the header's sheet answers too: the sheet closes at the tap and the header shows its accent bar 250 ms after it, before the page arrives, and none once it has",
+    !sheet.error && sheet.before === "none" && sheet.at250.sameUrl && sheet.at250.open === "false" && sheet.at250.marks === 1 && /rgb\(176, 240, 42\)/.test(sheet.at250.shadow) && sheet.at250.footChanged && sheet.arrived.marks === 0 && sheet.arrived.shadow === "none",
+    `(${JSON.stringify(sheet)})`,
   );
 });
 
