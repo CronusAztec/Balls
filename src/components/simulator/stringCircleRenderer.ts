@@ -835,13 +835,19 @@ export class StringCircleLayer {
     return c;
   }
 
-  /** The standings strip at the bottom of the square: a chip per team still in – its flag and share of the rim – the leader first. Returns its top. */
+  /**
+   * The standings strip at the bottom of the square: a chip per team still in – its flag and share of the rim – the leader first
+   * (--- string-circle-strip --- while the battle is on, the teams with a share). Returns its top, drawn or not: the band it keeps.
+   */
   private drawStrip(ctx: CanvasRenderingContext2D, view: StringBattleView, sx: number, sy: number, side: number, L: StringCircleLabels): number {
     const c = view.circle;
     const order = this.order;
     order.length = 0;
-    for (const f of view.fighters) if (f.alive) order.push(f.slot);
     const share = c ? verdictShares(view) : null; // --- verdict-freeze --- (from the finish on: the shares the verdict was taken on)
+    // --- string-circle-strip --- (round four M1.1) while the battle is on, a team that holds none of the rim – a chip that would
+    // read 0%: every chip in the first frames, then 1.4–5 s of each card run on seeds 1–12, mostly as a team loses the last of its
+    // rim – is left out; from the verdict on, every team still in
+    for (const f of view.fighters) if (f.alive && (view.finished || !share || Math.round(100 * (share[f.slot] ?? 0)) > 0)) order.push(f.slot);
     order.sort((a, b) => (share ? (share[b] ?? 0) - (share[a] ?? 0) : 0) || a - b);
     const fs = Math.max(8, 0.026 * side);
     const chipH = 1.7 * fs;

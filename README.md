@@ -2672,7 +2672,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `multipliers` | a swarm of clones pouring through the gates, HOME counting up | 1 | 5.5 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
 | `doublePendulum` | the double pendulum flung wide over the lit harp strings, its rainbow trail behind | 1 | 8.6 s | `dprs=0&dpa1=150&dpa2=120&dptr=8` | – |
 | `illusion` | the trick revealed: the eight balls on their straight lines riding the dashed rolling circle, its rainbow octagon lit | 1 | 13.2 s | `ilsg=1&ilc=4` | zoom 1.1 |
-| `stringBattle` | String Circle: flag balls with their strings fanned to the rim | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
+| `stringBattle` | String Circle: flag balls with their strings fanned to the rim | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbb=0&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
 | `powerLayers` | a big hit shattering a band of the rainbow stack | 1 | 5.6 s | `pll=400&plb=none&plp=0` | x 0.5 · y 0.58 · zoom 1.55 |
 | `race` | racers mid-track through the flippers and pegs, the leader crowned | 1 | 4.4 s | `rcl=6&rcst=0&rcmm=0` | x 0.569 · y 0.451 · zoom 1.667 |
 | `battle` | squares clashing with HP bars, a KO blast | 1 | 4.8 s | `s=700&btn=12` | – |

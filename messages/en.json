@@ -212,7 +212,8 @@
     "canvasRacePlaceN": "[n]th",
     "canvasRaceNumber": "Race [n]",
     "canvasRacePoints": "pts",
-    "canvasPolyrhythmInLine": "in line [count]%"
+    "canvasPolyrhythmInLine": "in line [count]%",
+    "canvasSbHeld": "MOST THREADS HELD"
   },
   "HowItWorks": {
     "step1": {

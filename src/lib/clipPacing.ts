@@ -192,6 +192,7 @@ const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "glassLead", // glass (the leading camera)
   "cpSquishy", "cpPulse", // collide
   "rainbowLines", // lines
+  "sbBadge", // --- string-battle-first-look --- (round four M1.1, D4: String Battle's start look leaves its badge off; the engine never reads it)
 ]);
 /** --- find-target-follows --- (A-g1 review) Whether a field of a pace or a start look is its look, not its run (`LOOK_ONLY_FIELDS`). */
 export function isLookOnlyField(key: string): boolean {
@@ -815,9 +816,11 @@ const BULLSEYE_START: Partial<SimulatorSettings> = Object.freeze({ ...clipPacing
 /**
  * --- steady-verdict --- (round two A10b) String Battle's start look: the battle judged at a clip limit of 25 s, so its winner and
  * banner land inside the clip, by the steady verdict (round two Z1c: the A-g7 review took it off, for it played nothing in the web
- * style the page opens on; the web style averages its live threads now).
+ * style the page opens on; the web style averages its live threads now). (--- string-battle-first-look --- round four M1.1, D4:
+ * without the FLASHING LIGHTS badge – a look, not the run: the same battles, seeds 1–3 in tests/clipPacing.test.ts; links and
+ * presets with sbb=1, and the link base, keep it.)
  */
-const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true } as const);
+const STRING_BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ sbDuration: 25, sbSteady: true, sbBadge: false } as const);
 /**
  * --- battle-in-clip --- (round three M1.2) Square Battle Royale's start look: the card's twelve squares at ball speed 700, with
  * the link base's 10 HP, so the last square stands inside the clip (966 of 1,000 runs over by 27 s; the link base 674).

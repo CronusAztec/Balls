@@ -1,6 +1,6 @@
 import type { Ball } from "@/lib/physics/types";
 import type { WallContactLog } from "@/lib/physics/wobble";
-import { SB_INVULN_MS, SB_BURST_MS, SB_PALETTE, ghostLifeMs, lineThroughRect, sbHudShown, stringBattleBallName, type SbStyle, type StringBattleView } from "@/lib/physics/modes/stringBattle";
+import { SB_INVULN_MS, SB_BURST_MS, SB_PALETTE, ghostLifeMs, lineThroughRect, sbHudShown, steadyThreadsPlay, stringBattleBallName, type SbStyle, type StringBattleView } from "@/lib/physics/modes/stringBattle";
 import type { TeamEntry } from "@/lib/teams";
 import { WobbleLayer } from "./wobbleRenderer";
 import { inCaptionColumn } from "@/lib/captions";
@@ -45,6 +45,8 @@ export interface StringBattleLabels {
   team: (n: number) => string;
   /** --- string-battle-alive --- The HUD's column of live threads under the strings rule: "THREADS". */
   threads?: string;
+  /** --- string-battle-first-look --- The banner's second line when the steady threads crowned the winner at the clip limit: "MOST THREADS HELD". */
+  held?: string;
 }
 
 export const DEFAULT_STRING_BATTLE_LABELS: StringBattleLabels = {
@@ -57,6 +59,7 @@ export const DEFAULT_STRING_BATTLE_LABELS: StringBattleLabels = {
   draw: "DRAW",
   team: (n) => `Team ${n}`,
   threads: "THREADS", // --- string-battle-alive ---
+  held: "MOST THREADS HELD", // --- string-battle-first-look ---
 };
 
 export interface StringBattleRenderOptions {
@@ -102,6 +105,31 @@ const GLITCH_MAX_BARS = 6;
 const CONFETTI_MAX = 140;
 const SHARDS = 18;
 const BANNER_DELAY_MS = 250;
+
+// --- string-battle-first-look --- (round four M1.1)
+/**
+ * The HUD's rows while the steady verdict plays (`steadyThreadsPlay()`: the start look, its live threads crowning the winner)
+ * set their names and figures at this fraction of the square (the HUD's own 0.018 otherwise): the kill pips leave the rows, and
+ * the type grows into their room. The box keeps the size it has with the pips, so it covers no more of the ring and its anchors
+ * (a box 1.44 × as big covered the ring's top-right arc); measured in Chromium at squares of 450 and 800 px, the rows' type is
+ * 10 and 18 px against 8 and 14 px.
+ */
+export const SB_HUD_STEADY_ROW = 0.022;
+
+/**
+ * Whether the winner banner's second line says what crowned the winner, MOST THREADS HELD, instead of its kills: a clip-limit
+ * verdict of the steady threads (two balls or more still in; the start look ends so on 108 of seeds 1–200, its winner with no
+ * kill on 25 of them, "KILLS: 0") – but not where the HUD's THREADS column shows another survivor ahead of the winner (the
+ * average of the last seconds crowned it: 5 of those 108, seed 66 the first, 5 threads against 6), which the line would
+ * contradict. A knockout, the lives rule, the circle style and a run without the steady verdict keep the kills.
+ */
+export function sbHeldVerdict(view: Pick<StringBattleView, "settings" | "alive" | "winner" | "fighters">): boolean {
+  const w = view.fighters[view.winner];
+  if (!w || !w.alive || view.alive <= 1 || !steadyThreadsPlay(view.settings)) return false;
+  for (const f of view.fighters) if (f.alive && f.strings.length > w.strings.length) return false;
+  return true;
+}
+// --- end string-battle-first-look ---
 
 function hexRgb(color: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
@@ -776,6 +804,26 @@ export class StringBattleLayer {
     const w = pad * 2 + Math.max(rowW, titleW + labelW);
     const h = pad * 2 + 1.5 * titleFs + view.count * rowH + 1.4 * fs;
     const x = right - w;
+    // --- string-battle-first-look --- (round four M1.1) while the steady verdict plays, the rows without the kill pips, their
+    // type grown into the pips' room (SB_HUD_STEADY_ROW) – down to the HUD's own where a long name needs it – inside the same box
+    const steady = steadyThreadsPlay(view.settings);
+    let rf = fs;
+    let rowNameW = nameW;
+    if (steady) {
+      const inner = w - 2 * pad;
+      rf = Math.max(fs, SB_HUD_STEADY_ROW * side);
+      for (let pass = 0; ; pass++) {
+        ctx.font = this.font(rf, 800);
+        let widest = 0;
+        for (let i = 0; i < view.count; i++) widest = Math.max(widest, ctx.measureText(this.nameOf(i)).width);
+        const figureW = ctx.measureText("x00").width;
+        const need = 1.7 * rf + Math.min(widest, 6.5 * rf) + figureW; // the dot (1.1), the name, the gap (0.6), the figure
+        rowNameW = Math.max(0, Math.min(widest, 6.5 * rf, inner - 1.7 * rf - figureW));
+        if (need <= inner || rf <= fs || pass === 2) break;
+        rf = Math.max(fs, (rf * inner) / need);
+      }
+    }
+    // --- end string-battle-first-look ---
     this.hudX = x;
     this.hudW = w;
     this.hudBottom = top + h;
@@ -806,31 +854,31 @@ export class StringBattleLayer {
       if (!f || !look) continue;
       const alive = f.alive;
       ctx.globalAlpha = alive ? 1 : 0.38;
-      let cx = x + pad + 0.4 * fs;
+      let cx = x + pad + 0.4 * rf; // (--- string-battle-first-look --- rf: the row's type, the HUD's own fs but under the steady verdict)
       ctx.fillStyle = look.color;
       ctx.beginPath();
-      ctx.arc(cx, y, 0.4 * fs, 0, TWO_PI);
+      ctx.arc(cx, y, 0.4 * rf, 0, TWO_PI);
       ctx.fill();
-      cx += 0.7 * fs;
-      ctx.font = this.font(fs, 800);
+      cx += 0.7 * rf;
+      ctx.font = this.font(rf, 800);
       ctx.fillStyle = alive ? "#f4f4f5" : "#a1a1aa";
       const name = look.name;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(cx, y - rowH / 2, nameW, rowH);
+      ctx.rect(cx, y - rowH / 2, rowNameW, rowH);
       ctx.clip();
       ctx.fillText(name, cx, y);
       ctx.restore();
       if (!alive) {
         ctx.strokeStyle = "#a1a1aa";
-        ctx.lineWidth = Math.max(1, 0.08 * fs);
+        ctx.lineWidth = Math.max(1, 0.08 * rf);
         ctx.beginPath();
         ctx.moveTo(cx, y);
-        ctx.lineTo(cx + Math.min(nameW, ctx.measureText(name).width), y);
+        ctx.lineTo(cx + Math.min(rowNameW, ctx.measureText(name).width), y);
         ctx.stroke();
       }
       cx += nameW + 0.6 * fs + pip;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; !steady && k < 3; k++) {
         ctx.beginPath();
         ctx.arc(cx, y, pip, 0, TWO_PI);
         if (f.kills > k) {
@@ -869,7 +917,8 @@ export class StringBattleLayer {
     const winner = view.winner;
     const title = winner >= 0 ? `🏆 ${L.wins(this.nameOf(winner))}` : L.draw;
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
-    const sub = winner >= 0 ? L.kills(view.fighters[winner]?.kills ?? 0) : "";
+    // (--- string-battle-first-look --- round four M1.1: a clip-limit verdict of the steady threads names them, `sbHeldVerdict()`)
+    const sub = winner < 0 ? "" : sbHeldVerdict(view) ? (L.held ?? DEFAULT_STRING_BATTLE_LABELS.held ?? "") : L.kills(view.fighters[winner]?.kills ?? 0);
     let fs = Math.max(20, 0.075 * side);
     ctx.font = this.font(fs, 900);
     const tw = ctx.measureText(title).width;

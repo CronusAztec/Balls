@@ -212,7 +212,8 @@
     "canvasRacePlaceN": "[n].º",
     "canvasRaceNumber": "Carrera [n]",
     "canvasRacePoints": "pts",
-    "canvasPolyrhythmInLine": "en línea [count] %"
+    "canvasPolyrhythmInLine": "en línea [count] %",
+    "canvasSbHeld": "MÁS HILOS MANTENIDOS"
   },
   "HowItWorks": {
     "step1": {

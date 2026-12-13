@@ -212,7 +212,8 @@
     "canvasRacePlaceN": "[n].",
     "canvasRaceNumber": "Wyścig [n]",
     "canvasRacePoints": "pkt",
-    "canvasPolyrhythmInLine": "w linii [count]%"
+    "canvasPolyrhythmInLine": "w linii [count]%",
+    "canvasSbHeld": "NAJWIĘCEJ NICI"
   },
   "HowItWorks": {
     "step1": {

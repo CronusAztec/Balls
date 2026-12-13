@@ -4371,6 +4371,7 @@ export default function Simulator() {
         draw: t("Simulator.canvasSbDraw"),
         team: (n) => fill("Simulator.canvasTeamFallback", { n }),
         threads: t("StringDuel.threads"), // --- string-battle-alive --- (the HUD's figure under the strings rule)
+        held: t("Simulator.canvasSbHeld"), // --- string-battle-first-look --- (the banner's line when the steady threads crowned the winner)
       },
       stringDuel: { banner: t("StringDuel.banner") }, // --- string-battle-alive --- the FINAL DUEL banner
       // --- odd-power-layers ---

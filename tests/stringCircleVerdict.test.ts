@@ -337,7 +337,7 @@ describe("--- steady-verdict --- (round two Z1c) the web style's steady clip-lim
   });
 
   it("is what the start look and the card play, and 1.17.0's links do not", () => {
-    expect(clipStartSettings("stringBattle")).toEqual({ sbDuration: 25, sbSteady: true });
+    expect(clipStartSettings("stringBattle")).toEqual({ sbDuration: 25, sbSteady: true, sbBadge: false }); // --- string-battle-first-look --- (round four M1.1, D4: the badge off too)
     expect(new URLSearchParams(cardQuery("stringBattle")).get("sbv")).toBe("1");
     expect(settingsFromSearchParams(new URLSearchParams(START)).sbSteady).toBe(false);
     expect(settingsFromSearchParams(new URLSearchParams(`${START}&sbv=1`)).sbSteady).toBe(true);
