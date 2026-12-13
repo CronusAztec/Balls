@@ -2670,7 +2670,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `collide` | the jar pouring out: a stream of orbs falling through the opening onto the heap below it, the small ones first, the biggest still inside, the count of the orbs left in the jar | 1 | 17.3 s | `cpsy=1&cpsq=1&cpac=10&cppo=14&cppl=1` | – |
 | `glass` | a full glass smash: the pane under Gerald shattering, shards in the air | 1 | 8.5 s | `g=500&gll=1&face=cute` | x 0.5 · y 0.44 · zoom 1.55 |
 | `multipliers` | a swarm of clones pouring through the gates, HOME counting up | 1 | 5.5 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
-| `doublePendulum` | the double pendulum flung wide over the lit harp strings, its rainbow trail behind | 1 | 8.6 s | `dprs=0&dpa1=150&dpa2=120&dptr=8` | – |
+| `doublePendulum` | three double pendulums flung apart over the lit harp strings, their rainbow trails behind | 1 | 8.6 s | `dpn=3&dprs=0&dpa1=150&dpa2=120&dptr=2.5` | – |
 | `illusion` | the trick revealed: the eight balls on their straight lines riding the dashed rolling circle, its rainbow octagon lit | 1 | 13.2 s | `ilsg=1&ilc=4` | zoom 1.1 |
 | `stringBattle` | String Circle: flag balls with their strings fanned to the rim | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbb=0&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
 | `powerLayers` | a big hit shattering a band of the rainbow stack | 1 | 5.6 s | `pll=400&plb=none&plp=0` | x 0.5 · y 0.58 · zoom 1.55 |
@@ -2695,7 +2695,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `fightLeague` | Thor's Thunder Strike crashing down on Loki on the noir stage: white hit particles over the black arena, the HP numbers in the discs | 1 | 9.45 s | – | x 0.5 · y 0.361 · zoom 1.151 |
 | `landClaim` | half the wall taken: the columns a mosaic of the four countries' colours | 3 | 5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0` | x 0.5 · y 0.587 · zoom 1.25 |
 | `starChords` | the five stars just closed together: every chord drawn, the inner circles lit, the closing flash | 1 | 12.3 s | `lh=0` | zoom 1.2 |
-| `hoops` | all eight beads up at the top spin, lined up level across the face-on rainbow hoops (g/ω² under the centre) | 1 | 27.5 s | `bg1=0b1020&bg2=0b1020&lh=1&hpw0=0.56&hpr=24&hph=6&hprt=0&hpb=1` | – |
+| `hoops` | all eight beads up at the top spin, lined up level across the face-on rainbow hoops (g/ω² under the centre) | 1 | 18 s | `bg1=0b1020&bg2=0b1020&lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | – |
 | `ellipseFoci` | the volley mid-flight on the felt: a rainbow arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&lh=0` | – |
 | `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&lh=0` | – |
 | `beatMachine` | the marble xylophone mid-tune: Ode to Joy's marbles falling from their tubes onto the five lettered keys, one bouncing off a struck key, others riding the lift | 1 | 3.5 s | `bmSrc=tune&bmC=1&bmDh=20&lh=0` | zoom 1.15 |

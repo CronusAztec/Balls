@@ -225,7 +225,9 @@ export function isLookOnlyField(key: string): boolean {
  * 6.8–32 s; 30 s: 8 – no length stands out below the time limit, so the game's typical one). Spinning Hoops, Drawing Machines and
  * the Wave Tank loop (the finder reads them as endless) and Beat Machines (its search fits whole loops to any target) keep the
  * page's 30. (--- weak-start-looks --- round two A8b: Spinning Hoops' start look ends since, at 30.0 s on every seed, a fixed
- * length the page's 30 already names.)
+ * length the page's 30 already names. --- hoops-payoff-end --- round four M1.3: it ends at 19.0 s on every seed since, a fixed
+ * length – the ramp and the hold, `hoopsSchedule().cycle` –, so the page's 30 would find nothing: the finder answers a fixed
+ * length at once, with no seed (finder.ts `fixedRunDurationSec`). Its target is that length, 19.)
  *
  * --- weak-start-looks --- (round two A8a) The start looks added since, measured the same way: Multipliers' three balls into ten
  * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
@@ -273,6 +275,8 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   stringBattle: 25,
   // --- battle-in-clip --- (round three M1.2)
   battle: 17.5,
+  // --- hoops-payoff-end --- (round four M1.3) the ramp of 18 s and the hold of 1 s: 19.0 s on every seed, in both worlds
+  hoops: 19,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -521,7 +525,8 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  *    with a 15 s forward run is one 30 s palindrome loop; seeds 1–200 split within the forward run on 192 (the other 8 swing out
  *    and back as one line), by 8 s on 171, median 5.5 s, under 3 s on 3; it opens on one thin line (first motion at 6 s, the
  *    harp's at 0.5 s). The harp's ending (TIME! over a still rig, the final review's m2-13) gets its end sting and flash in lane B
- *    (B5a, B9b).
+ *    (B5a, B9b). (--- dp-three-start --- round four M1.3, D5: the harp's start look since, three pendulums with 2.5 s trails –
+ *    `DOUBLE_PENDULUM_START`, below.)
  *  - box (--- box-finale --- Lane E, E4): the square box that fills the export's square (the tall 0.56 box covered 56 % of its
  *    width, a shape 6 %; square, every shape is 1.8× as big, and ball size 11 makes it 2.5×), the speeds at 4:5:6 (the last
  *    shape alone for about 5 s, at 3:4:5 for 7) and ball speed 575, with the corner finale – seeds 1–12, both worlds (the box
@@ -739,6 +744,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return BRICK_REBUILD_START; // --- brick-smash-start-look --- (round three M2.2)
     case "maze":
       return MAZE_START; // --- maze-own-trails --- (round four M1.2, D12)
+    case "doublePendulum":
+      return DOUBLE_PENDULUM_START; // --- dp-three-start --- (round four M1.3, D5)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -780,8 +787,15 @@ const GLASS_START: Partial<SimulatorSettings> = Object.freeze({ glassLead: true,
  * eight of eight up from there to the run's end at 30.0 s, a fixed length on every seed – the page's 30 s clip –, never more than
  * 1.5 s without a sound. From 0.5 over 20.5 s and a 9.5 s hold, all up by 18.5 s and 11.5 s held; from 0.5 over 24 s, the first
  * bead not before 4.1 s.)
+ * --- hoops-payoff-end --- (round four M1.3) The clip ends on its payoff: the last 8.6 s brought nothing new (round four's audit,
+ * modesB-hoops-dead-tail: 8 of 8 up from 21.4 s, then the same picture spinning to 30.0 s). The same spin from 0.56 up over
+ * 18 s and held 1 s: seeds 1–12 in both worlds, the first bead up and the bed in at 0.95–1.32 s, all eight in strict size order
+ * at 16.07–16.10 s with the held chord (hoops.ts lift(): the payoff, no new sound), eight of eight up from there to the run's end
+ * at 19.0 s on every seed, never more than 1.3 s without a sound – the same sound kinds, 16 chimes instead of 26. (A sting at the
+ * end would be cut after 0.5 s: the export stops half a second after the finish.) Its Find target is that length
+ * (`START_FIND_SEC`).
  */
-const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, backgroundColors: [...HOOPS_LOOK.backgroundColors], hpOmegaStart: 0.56, hpRamp: 24, hpHold: 6, hpReturn: false, hpBed: true });
+const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, backgroundColors: [...HOOPS_LOOK.backgroundColors], hpOmegaStart: 0.56, hpRamp: 18, hpHold: 1, hpReturn: false, hpBed: true });
 /**
  * Drawing Machines' start look: Earth and Venus on their dark sky – the five-petal rose and its star drawn in 14 s, with its chord
  * bed and plucks (the link base, the harmonograph: one pale figure in 22.5 s over a drone, then the same one again).
@@ -853,6 +867,15 @@ const BRICK_REBUILD_START: Partial<SimulatorSettings> = Object.freeze({ brBalls:
  * its links and the gallery's red race keep the red trail.
  */
 const MAZE_START: Partial<SimulatorSettings> = Object.freeze({ ...MAZE_PACE, mzTrailOwn: true });
+/**
+ * --- dp-three-start --- (round four M1.3, D5) The Double Pendulum's start look: three pendulums a hair apart (0.05°) over the
+ * harp, their trails 2.5 s long, so the first visit sees one swing split into three and the harp still reads under them (the
+ * link base: one pendulum and 4 s of trail, nothing new until TIME! at 30 s). Seeds 1–12 in both worlds, which play it the same:
+ * the last bobs 0.3 arm lengths apart at 2.7–8.0 s (median 3.7 s; 0.1 apart at 2.2–7.6 s), 871–1,182 sound events (the
+ * strings plucked 1,123–1,756 times) and never more than 0.4 s without one; the run is the clip, over at 30.0 s on every seed
+ * with TIME!, so Find keeps the page's 30. Both fields are the harp's own, the link base keeps one pendulum and its fingerprint.
+ */
+const DOUBLE_PENDULUM_START: Partial<SimulatorSettings> = Object.freeze({ dpCount: 3, dpTrailSeconds: 2.5 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

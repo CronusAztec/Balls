@@ -105,8 +105,10 @@ describe("--- finder-target --- Find Simulation's target on a paced mode's page 
     expect(clipPacingFindSec(settingsFromSearchParams(new URLSearchParams("mode=paint&r=12&s=600")))).toBe(30);
     // a start look without a target of its own keeps the page's 30 (--- find-target-follows --- round two A2b: Collision
     // Playground's pour has one now, 19.5 s – every run empties the jar at 18.8–20.0 s –, so the check moves to Spinning Hoops,
-    // whose start look the finder reads as endless)
-    expect(clipPacingFindSec(startSettings("hoops"))).toBe(30);
+    // whose start look the finder reads as endless; --- hoops-payoff-end --- round four M1.3: the hoops' start look has one since,
+    // its fixed 19.0 s, so the check moves to Drawing Machines' orbits, a loop the finder reads as endless)
+    expect(clipPacingFindSec(startSettings("drawingMachine"))).toBe(30);
+    expect(clipPacingFindSec(startSettings("hoops"))).toBe(19);
     expect(clipPacingFindSec(startSettings("collide"))).toBe(19.5);
 
     const world = { width: 800, height: 450 };

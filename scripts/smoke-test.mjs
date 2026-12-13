@@ -20092,7 +20092,8 @@ await smokeBlock("bead-hoops", async () => {
   // --- weak-start-looks --- (round two A8b) The page's own start of the mode (picked on a bare studio visit) plays its start look,
   // whose clip ends on all eight beads up: a spin from 0.56 turns a second up over 24 s, held 6 s, without the return, the groove
   // bed on – the run over at 30.0 s with every bead up (before: the return wound them down to 0 by 29 s, the final review's
-  // modes-missed-21)
+  // modes-missed-21). (--- hoops-payoff-end --- round four M1.3: up over 18 s since, held 1 s – the link base's own hold, so the
+  // link leaves hph out –, all eight up at 16.1 s and the run over at 19.0 s: before, 24 s and 6 s, all up at 21.4 s)
   await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail: "hoops" })));
   await page.waitForFunction(() => new URL(location.href).searchParams.get("mode") === "hoops", null, { timeout: 15_000 }).catch(() => {});
@@ -20105,7 +20106,7 @@ await smokeBlock("bead-hoops", async () => {
   const end = await canvasData();
   check(
     "Spinning Hoops picked on a bare studio visit starts in its start look, whose run ends on all eight beads up (no return, the bed on)",
-    query.get("hpw0") === "0.56" && query.get("hpr") === "24" && query.get("hph") === "6" && query.get("hprt") === "0" && query.get("hpb") === "1" && query.get("lh") === "1" && done && end.hoopsUp === "8" && end.hoopsSettles === "0" && end.hoopsOrdered === "1" && Number(end.hoopsAllUp) > 20 && Number(end.hoopsAllUp) < 22,
+    query.get("hpw0") === "0.56" && query.get("hpr") === "18" && !query.has("hph") && query.get("hprt") === "0" && query.get("hpb") === "1" && query.get("lh") === "1" && done && end.hoopsUp === "8" && end.hoopsSettles === "0" && end.hoopsOrdered === "1" && Number(end.hoopsAllUp) > 15 && Number(end.hoopsAllUp) < 17,
     `(${query.toString()}, ${JSON.stringify({ done, up: end.hoopsUp, settles: end.hoopsSettles, allUp: end.hoopsAllUp, ordered: end.hoopsOrdered, phase: end.hoopsPhase })})`,
   );
 }

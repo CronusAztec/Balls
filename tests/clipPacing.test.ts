@@ -257,7 +257,7 @@ describe("--- finales-in-clip --- the finale inside the default clip", () => {
     expect(clipPacingDefaults("paddle")).toEqual({ pdGoal: 20 });
     expect(clipPacingDefaults("hoops")).toEqual({});
     expect(clipPacingDefaults("drawingMachine")).toEqual({});
-    expect(clipStartSettings("hoops")).toEqual({ backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", rainbowWalls: true, showWallGlow: true, loopHud: true, hpOmegaStart: 0.56, hpRamp: 24, hpHold: 6, hpReturn: false, hpBed: true }); // (--- weak-start-looks --- round two A8b: ending on all eight up)
+    expect(clipStartSettings("hoops")).toEqual({ backgroundType: "solid", backgroundColors: ["#0b1020", "#0b1020"], themeId: "", rainbowWalls: true, showWallGlow: true, loopHud: true, hpOmegaStart: 0.56, hpRamp: 18, hpHold: 1, hpReturn: false, hpBed: true }); // (--- weak-start-looks --- round two A8b: ending on all eight up; --- hoops-payoff-end --- round four M1.3: over 18 s and held 1 s, the run over at 19.0 s – 24 s and 6 s before)
     expect(clipStartSettings("drawingMachine")).toEqual({ dmMachine: "orbits", backgroundType: "solid", backgroundColors: ["#05060c", "#05060c"], loopHud: true });
     for (const mode of ["hoops", "drawingMachine"] as const) {
       const start: SimulatorSettings = startSettings(mode);
@@ -482,7 +482,10 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "powerLayers/power-800": 11.8, // --- find-target-follows --- (round three) 800 layers: ten hits in 11.8 s on every seed (before, the page's 30: "always 11.8 s")
     // --- weak-start-looks --- (round two A8b) Spinning Hoops' start look ends at 30.0 s on every seed, the page's 30; the Double
     // Pendulum's harp (no start look: the A-g6 review) ends at 30.0 s too, and Drawing Machines' orbits loop (the clip of one loop)
-    "hoops/start": 30,
+    // (--- hoops-payoff-end --- round four M1.3: the hoops' ramp of 18 s and hold of 1 s end at 19.0 s on every seed, a fixed
+    // length – the page's 30 would find nothing, the finder answering a fixed length at once –; --- dp-three-start --- the
+    // Double Pendulum's three pendulums, re-measured: still over at 30.0 s on every seed, the clip, so the page's 30)
+    "hoops/start": 19,
     "doublePendulum/start": 30,
     "drawingMachine/start": 30,
     // --- find-target-follows --- (round two A8a) the link bases two pages start on, without a start look: before, only Make me a
@@ -694,7 +697,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
         expect([mode, key, lengths(off)]).toEqual([mode, key, lengths(start)]);
       }
     }
-    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */].sort());
+    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */, "hoops.backgroundType", "hoops.hpHold", "hoops.rainbowWalls", "hoops.showWallGlow", "hoops.themeId" /* --- hoops-payoff-end --- (round four M1.3: the hoops' start look has a target since; these five of its fields – four of its page dressing, HOOPS_LOOK, and the 1 s hold – are the link base's own values, so the run without them is the start look's run) */].sort());
   });
 });
 // --- end find-target-follows ---
@@ -703,32 +706,75 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
 // measured as its start look, waits for its words and picture: the A-g6 review) and Conveyor Belt its rings (the gallery's Bowl
 // Overflow, measured as its start look, spills nothing before 13 s: lib/clipPacing.ts)
 describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", () => {
-  it("starts the Double Pendulum on its harp, the run its name, words and picture name, and Conveyor Belt on its rings", () => {
-    expect(clipStartSettings("doublePendulum")).toEqual({});
-    expect(startSettings("doublePendulum")).toEqual(defaultSettings("doublePendulum"));
+  // --- dp-three-start --- (round four M1.3, D5) the harp with three pendulums and 2.5 s trails since; the link base keeps one
+  it("starts the Double Pendulum on its harp with three pendulums (the link base keeps one), and Conveyor Belt on its rings", () => {
+    expect(clipStartSettings("doublePendulum")).toEqual({ dpCount: 3, dpTrailSeconds: 2.5 });
+    expect(startSettings("doublePendulum")).toEqual({ ...defaultSettings("doublePendulum"), dpCount: 3, dpTrailSeconds: 2.5 });
+    expect([defaultSettings("doublePendulum").dpCount, defaultSettings("doublePendulum").dpTrailSeconds, defaultSettings("doublePendulum").dpFan]).toEqual([1, 4, false]);
     expect(clipStartSettings("conveyor")).toEqual({ cvInterval: 2 });
+  });
+
+  // --- dp-three-start --- (round four M1.3, D5) measured when this was written: seeds 1–12 in both worlds, which play it the same –
+  // the last bobs 0.3 arm lengths apart at 2.67–8.03 s (median 3.7 s), the run over at 30.0 s with TIME! on every seed, never more
+  // than 0.4 s without a sound
+  it("splits the Double Pendulum's three pendulums within the first 8.5 s of its start look, the run the 30 s clip", { timeout: 120_000 }, () => {
+    const splits: number[] = [];
+    for (const world of WORLDS) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const request = finderRequestOfSettings(startSettings("doublePendulum"), world, 40);
+        const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+        let split = -1;
+        let end = -1;
+        let last = 0;
+        let gap = 0;
+        for (let frame = 1; frame <= 40 * 60 && end < 0; frame++) {
+          engine.update(1000 / 60, 0);
+          const t = frame / 60;
+          if (engine.consumeSoundEvents().length > 0) {
+            gap = Math.max(gap, t - last);
+            last = t;
+          }
+          const view = engine.getDoublePendulumView();
+          if (split < 0) {
+            const lasts = view.pendulums.map((p) => [p.bobX[p.bobX.length - 1], p.bobY[p.bobY.length - 1]] as const);
+            const spread = Math.max(...lasts.flatMap(([ax, ay]) => lasts.map(([bx, by]) => Math.hypot(ax - bx, ay - by))));
+            if (spread > 0.3) split = t;
+          }
+          if (engine.isSimulationFinished()) end = t;
+        }
+        const view = engine.getDoublePendulumView();
+        const label = `seed ${seed} ${world.width}`;
+        expect([label, view.pendulums.length, Math.round(end * 100) / 100, view.finale, split > 0.5 && split <= 8.5, gap <= 0.5]).toEqual([label, 3, 30, true, true, true]);
+        splits.push(split);
+      }
+    }
+    // most of them by 4 s: the harp has something new long before TIME!
+    expect(splits.filter((t) => t <= 4).length).toBeGreaterThanOrEqual(14);
   });
 
   // measured when this was written: seeds 1–12 in both worlds (the hoops follow the shorter side; their physics is in metres) –
   // the first bead up at 1.33–1.47 s, all eight at 21.42 s, the run over at 30.0 s (before: all eight at 18.5 s, then the return
-  // wound them down to 6 at 26 s and 0 at 29 s)
-  it("ends Spinning Hoops' start look on all eight beads up at 30.0 s on every seed, the first one up by 1.5 s with the bed", () => {
-    expect(hoopsClipSec(startSettings("hoops"))).toBe(30);
+  // wound them down to 6 at 26 s and 0 at 29 s). (--- hoops-payoff-end --- round four M1.3: over 18 s and held 1 s since – the
+  // first bead up at 0.95–1.32 s, all eight at 16.07–16.10 s, every one up on every frame from there to the run's end at 19.0 s;
+  // before, 8.6 s of the same picture after all eight were up, to 30.0 s)
+  it("ends Spinning Hoops' start look on all eight beads up at 19.0 s on every seed, the first one up by 1.5 s with the bed", () => {
+    expect(hoopsClipSec(startSettings("hoops"))).toBe(19);
     for (const world of WORLDS) {
       for (let seed = 1; seed <= 12; seed++) {
         const request = finderRequestOfSettings(startSettings("hoops"), world, 40);
+        expect(fixedRunDurationSec(request.mode, request.modeSettings)).toBe(19);
         const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
         let firstLift = -1;
         let bedAt = -1;
         let end = -1;
-        let upAt26 = -1;
+        let leastUpAfterAll = 8;
         for (let frame = 1; frame <= 40 * 60; frame++) {
           engine.update(1000 / 60, 0);
           const t = frame / 60;
           for (const event of engine.consumeSoundEvents()) if (event.loop === "bed" && bedAt < 0) bedAt = t;
           const view = engine.getHoopsView();
           if (firstLift < 0 && view.lifts > 0) firstLift = t;
-          if (frame === 26 * 60) upAt26 = view.upCount;
+          if (view.firstAllUpMs > 0) leastUpAfterAll = Math.min(leastUpAfterAll, view.upCount);
           if (engine.isSimulationFinished()) {
             end = t;
             break;
@@ -736,8 +782,8 @@ describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", 
         }
         const view = engine.getHoopsView();
         const label = `seed ${seed} ${world.width}`;
-        expect([label, Math.round(end * 100) / 100, view.upCount, upAt26, view.settles, view.orderOk]).toEqual([label, 30, 8, 8, 0, true]);
-        expect([label, firstLift > 0 && firstLift <= 1.5, bedAt === firstLift, view.firstAllUpMs > 0 && view.firstAllUpMs <= 21_500]).toEqual([label, true, true, true]);
+        expect([label, Math.round(end * 100) / 100, view.upCount, leastUpAfterAll, view.settles, view.orderOk]).toEqual([label, 19, 8, 8, 0, true]);
+        expect([label, firstLift > 0 && firstLift <= 1.5, bedAt === firstLift, view.firstAllUpMs > 0 && view.firstAllUpMs <= 16_500, end * 1000 - view.firstAllUpMs >= 2500]).toEqual([label, true, true, true, true]);
       }
     }
   });
