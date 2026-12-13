@@ -24276,11 +24276,20 @@ await smokeBlock("export-result", async () => {
         await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 });
         await p.waitForTimeout(1500);
       }
-      // (S2 review) from a page scrolled down: by some pixels, or ("bar") just as far as shows the bar's Fast export whole
+      // (S2 review) from a page scrolled down: by some pixels, or ("bar") just as far as shows the bar's Fast export whole.
+      // (--- sideways-phone --- round four S3.3) Or ("frame") as far as brings the stage frame's top to the header's bottom, the
+      // most a finished run's card scrolls the page (RunEndCard.tsx): held sideways at 844 × 390 the bar's Fast export is on
+      // the first screen now, so "bar" no longer scrolls there
       if (scroll === "bar")
         await p.evaluate(() => {
           const r = document.querySelector(".studio-transport [data-fast-export] button")?.getBoundingClientRect();
           if (r && r.bottom > innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - innerHeight) + 8, behavior: "instant" });
+        });
+      else if (scroll === "frame")
+        await p.evaluate(() => {
+          const top = document.querySelector(".stage-frame")?.getBoundingClientRect().top ?? 0;
+          const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+          if (top > header) window.scrollBy({ top: Math.floor(top - header), behavior: "instant" });
         });
       else if (scroll) await p.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
       if (scroll) await p.waitForTimeout(400);
@@ -24404,10 +24413,10 @@ await smokeBlock("export-result", async () => {
     fastShown(scrolled) && near(scrolled.before.y, 150) && !!scrolled.copied?.chip && near(scrolled.copied.y, scrolled.before.y) && scrolled.closed?.results === 0 && near(scrolled.closed.y, scrolled.before.y) && scrolled.closed.focus?.tag === "BUTTON" && scrolled.closed.focus.inBar === true,
     `(${JSON.stringify({ ...brief(scrolled), copied: scrolled.copied && { y: scrolled.copied.y, chip: scrolled.copied.chip }, closed: scrolled.closed && { y: scrolled.closed.y, results: scrolled.closed.results, focus: scrolled.closed.focus } })})`,
   );
-  const short = await clip({ width: 844, height: 390, scroll: "bar", shot: "844x390-scrolled" });
+  const short = await clip({ width: 844, height: 390, scroll: "frame", shot: "844x390-scrolled" });
   const narrow = await clip({ width: 900, height: 700, touch: false, shot: "900x700" });
   check(
-    "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled just to the Fast export) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
+    "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled until the stage frame meets the header) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
     [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.bottom <= r.after.frame.bottom) && short.before.y > 0,
     `(${JSON.stringify([short, narrow].map(brief))})`,
   );
@@ -25096,6 +25105,123 @@ await smokeBlock("preview-pause", async () => {
     "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
     touch.every((r) => !r.error && r.ok),
     `(${JSON.stringify(touch)})`,
+  );
+});
+
+// --- sideways-phone --- (round four S3.3) A large phone held sideways (844 × 390 in en, pl and es, 852 × 393, 915 × 412 es,
+// 932 × 430 pl; touch) has the studio's first screen whole (globals.css): the desk a column beside the stage, no sheet, the
+// stage frame whole between the header and the transport bar, 16:9 with its 800 × 450 world and a sharp canvas, the bar on one
+// line with Start in the first screen (it sat at 390-434 px, under a 390 px screen) and Fast export whole on it with no scroll,
+// and the page as wide as the screen. A tap on the tab strip and a slider moved leave the page at its top, the frame and its world
+// as they were. A run's end (8x) leaves the canvas whole: the page moves no further than the room above the frame, so the
+// frame's top is at or below the header's bottom, its bottom on the screen, and Restart Simulation in view. Phones under 768 px
+// held sideways (740 × 360 pl, 667 × 375 es) keep the sheet's layout, the frame at its 426 px, and the run's end card under the
+// bar (not the dock): the new layout is not theirs. Each size opens its own browser context, a free visitor's.
+await smokeBlock("sideways-phone", async () => {
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).Simulator]));
+  const look = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) };
+    };
+    const bar = document.querySelector(".studio-transport");
+    const shown = [...(bar?.querySelectorAll("button") ?? [])].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== "hidden");
+    const tops = shown.map((b) => b.getBoundingClientRect());
+    const canvas = document.querySelector("main canvas");
+    const end = document.querySelector('[data-testid="run-end"]');
+    const slider = document.activeElement?.matches('input[type="range"]') ? document.activeElement.getBoundingClientRect() : null;
+    return {
+      y: Math.round(scrollY),
+      ih: innerHeight,
+      sideways: document.documentElement.scrollWidth - innerWidth,
+      header: box(document.querySelector("header")),
+      frame: box(document.querySelector(".stage-frame")),
+      canvas: box(canvas),
+      world: canvas?.dataset.world ?? null,
+      sharp: !!canvas && Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2,
+      bar: box(bar),
+      // (one line: every shown button of the bar overlaps every other one up and down)
+      oneLine: tops.length > 1 && Math.max(...tops.map((r) => r.top)) < Math.min(...tops.map((r) => r.bottom)),
+      first: box(shown[0]),
+      firstName: (shown[0]?.textContent ?? "").trim(),
+      fast: box(bar?.querySelector("[data-fast-export] button")),
+      sheet: !!document.querySelector(".studio-sheet-open"),
+      desk: getComputedStyle(document.querySelector(".studio-desk")).position,
+      slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null,
+      end: end && { ...box(end), dock: end.classList.contains("run-dock"), position: getComputedStyle(end).position },
+    };
+  };
+  // the canvas whole on the screen: under the header, above the bar and the screen's foot
+  const whole = (g) => !!g?.canvas && !!g.header && g.canvas.top >= g.header.bottom - 1 && g.canvas.bottom <= Math.min(g.ih, g.bar.top) + 1;
+  const sixteenNine = (g) => !!g?.frame && Math.abs(g.frame.w / g.frame.h - 16 / 9) < 0.02;
+  const visit = async ({ locale, width, height }) => {
+    const seen = { locale, size: `${width}x${height}` };
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null /* (a free visitor: the video buttons carry the watermark tag, the widest bar) */ });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      seen.first = await p.evaluate(look);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}.png`) });
+      if (!seen.first.sheet && seen.first.desk === "sticky") {
+        // a tap on the tab strip (Ball & Physics) and a slider moved
+        await p.locator(".studio-rail-item").nth(2).tap();
+        await p.waitForTimeout(500);
+        const slider = p.locator('#studio-panel input[type="range"]').filter({ visible: true }).first();
+        await slider.focus();
+        await p.keyboard.press("ArrowRight");
+        await p.keyboard.press("ArrowRight");
+        await p.waitForTimeout(400);
+        seen.moved = await p.evaluate(look);
+      }
+      // a run to its end at 8x (the speed pressed by script: the bar's sideways scroll would bring it in view, the page stays)
+      await p.locator(".studio-transport button").first().tap();
+      await p.waitForTimeout(300);
+      await p.evaluate(() => [...document.querySelectorAll(".studio-transport button")].find((b) => (b.textContent ?? "").trim() === "8x")?.click());
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(look);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}-end.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const large = [];
+  for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430]]) large.push(await visit({ locale, width, height }));
+  const brief = (r) => ({ locale: r.locale, size: r.size, error: r.error, ended: r.ended, first: r.first && { y: r.first.y, frame: r.first.frame, canvas: r.first.canvas && [r.first.canvas.top, r.first.canvas.bottom], bar: r.first.bar && [r.first.bar.top, r.first.bar.bottom, r.first.bar.h], oneLine: r.first.oneLine, start: r.first.first && [r.first.first.top, r.first.first.bottom], name: r.first.firstName, fast: r.first.fast && [r.first.fast.right, r.first.fast.bottom], world: r.first.world, sharp: r.first.sharp, desk: r.first.desk, sheet: r.first.sheet, sideways: r.first.sideways }, moved: r.moved && { y: r.moved.y, frame: r.moved.frame && [r.moved.frame.w, r.moved.frame.h], world: r.moved.world, sharp: r.moved.sharp, slider: r.moved.slider }, end: r.end && { y: r.end.y, frame: r.end.frame && [r.end.frame.top, r.end.frame.bottom], header: r.end.header?.bottom, restart: r.end.first && [r.end.first.top, r.end.first.bottom], name: r.end.firstName, end: r.end.end } });
+  check(
+    "sideways-phone: held sideways at 844 × 390 (en, pl, es), 852 × 393, 915 × 412 (es) and 932 × 430 (pl) the desk is a column beside the stage (no sheet), the whole canvas (16:9, its 800 × 450 world, sharp) sits between the header and the transport bar, the bar is one line with Start and Fast export whole on the first screen, and nothing scrolls, sideways or down",
+    large.every((r) => {
+      const g = r.first;
+      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sharp && g.oneLine && g.bar.h <= 72 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && !!g.fast && g.fast.bottom <= g.ih && g.fast.right <= g.bar.right && g.sideways <= 0;
+    }),
+    `(${JSON.stringify(large.map(brief))})`,
+  );
+  check(
+    "sideways-phone: there a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world as they were",
+    large.every((r) => !!r.moved && r.moved.y === 0 && whole(r.moved) && r.moved.frame.w === r.first.frame.w && r.moved.frame.h === r.first.frame.h && r.moved.world === "800x450" && r.moved.sharp && r.moved.slider === true),
+    `(${JSON.stringify(large.map((r) => brief(r).moved))})`,
+  );
+  check(
+    "sideways-phone: there a run's end (the card beside the desk) moves the page no further than the room above the stage frame: the canvas stays whole, its top at or below the header's bottom, and Restart Simulation is in view",
+    large.every((r) => {
+      const g = r.end;
+      return !r.error && r.ended && !!g?.end && !g.end.dock && g.end.position === "static" && g.y <= r.first.frame.top - r.first.header.bottom + 1 && whole(g) && g.firstName === words[r.locale].restartSimulation && g.first.top >= g.header.bottom && g.first.bottom <= g.ih;
+    }),
+    `(${JSON.stringify(large.map((r) => brief(r).end))})`,
+  );
+  // phones under 768 px held sideways: the sheet's layout as before
+  const small = [];
+  for (const [locale, width, height] of [["pl", 740, 360], ["es", 667, 375]]) small.push(await visit({ locale, width, height }));
+  check(
+    "sideways-phone: under 768 px held sideways (740 × 360 pl, 667 × 375 es) the studio keeps the sheet's layout (the desk fixed at the foot), the stage frame at its 426 px, and a run's end is the card under the bar, not the dock",
+    small.every((r) => !r.error && !!r.first && r.first.desk === "fixed" && r.first.frame?.w === 426 && r.first.world === "800x450" && r.first.sideways <= 0 && r.ended && !!r.end?.end && !r.end.end.dock && r.end.end.position === "static"),
+    `(${JSON.stringify(small.map(brief))})`,
   );
 });
 

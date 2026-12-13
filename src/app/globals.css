@@ -1032,6 +1032,50 @@ dialog.ui-dialog[open] {
     }
   }
 
+  /* --- sideways-phone --- (round four S3.3) A large phone held sideways (844 × 390, 852 × 393, 915 × 412, 932 × 430), or a
+     window 500 px tall or less, from 768 px to 1279 px wide: the desk is the column beside the stage (above), and the stage
+     column fits the first screen whole: the strip, the stage frame and the transport bar on one line. The frame used to
+     keep a 426 px floor (426 × 240 at 844 × 390), so Start sat at 390-434 px, under the 390 px screen, and the bar took two
+     rows (123 px). Now the frame is as wide as the height left under the strip, its 8 px of room above and below and the
+     bar allows (--studio-short-chrome: the strip's 44 px, 48 px on a touch screen, 16 px and the bar's 59 px, 71 px on a
+     touch screen), still 16:9 with its 800 × 450 world, no wider than the stage column, and 240 px wide at least (an
+     upright phone's floor, which only a window under about 330 px tall meets). The bar keeps to one line and scrolls
+     sideways under a fade at its end, as over a phone's open sheet: the fitter (studio/transportWords.ts) gives it the
+     words that fit, a running export's readout is no wider than the bar shows at once, and FastExportSection.tsx keeps it
+     in view. The studio's skeleton (StudioSkeleton.tsx) has the same boxes, so its bar is one line too, as tall as the
+     studio's. The last clip's result is as wide as the frame, less 24 px. The desk column keeps its 340 px (the note
+     above). Phones under 768 px held sideways keep the sheet. */
+  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) {
+    .studio {
+      --studio-short-chrome: 119px;
+    }
+    .studio-stage-area {
+      padding: 8px 12px;
+    }
+    .stage-frame {
+      width: min(calc(100cqw - 24px), max(240px, calc((var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)));
+    }
+    .studio-transport {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-right: 32px;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    .studio-transport [data-fast-export="running"] {
+      flex: none;
+      max-width: 100cqw;
+    }
+    .export-result {
+      width: min(40rem, calc(min(100cqw - 24px, max(240px, (var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)) - 24px));
+    }
+  }
+  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) and (pointer: coarse) {
+    .studio {
+      --studio-short-chrome: 135px;
+    }
+  }
+
   /* Desktop: rail | stage | panel. */
   @media (width >= 1280px) {
     .studio {
