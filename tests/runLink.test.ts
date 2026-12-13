@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SEED_PARAM, exportSecondsOf, linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink";
+import { SEED_PARAM, exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink";
 import { parseSeed } from "@/lib/recording/batch";
 import { shareCodeUrl } from "@/lib/shareCode";
 
@@ -116,5 +116,35 @@ describe("the page's first run", () => {
     expect(sim.indexOf("const daily = useDailyChallenge({")).toBeGreaterThan(at);
     // the canvas's first measure (a child's effect, so before this one) sets the world it plays in
     expect(read("src/components/simulator/Canvas.tsx")).toContain("engine.setConfig({ width: world.width, height: world.height });");
+  });
+});
+
+// --- share-midrun --- (round four S4.1, owner decision D7) the bar's Share pressed mid-run copies a link that replays the run on
+// the stage: Classic at 3.1 s copied .../simulator/?c=... with no seed while the canvas played seed 810213316
+describe("the seed the bar's Share copies", () => {
+  it("is the seed of the run on the stage once a run has started, pinned or not", () => {
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: 810213316 })).toBe(810213316);
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: 0 })).toBe(0);
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: -42 })).toBe(-42);
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: 7.9 })).toBe(7);
+  });
+
+  it("is none before a run, in a split-screen race, under a daily challenge and without a seed: the link's own then", () => {
+    expect(shareSeedOf({ started: false, arenaCount: 1, daily: false, seed: 810213316 })).toBeUndefined();
+    expect(shareSeedOf({ started: true, arenaCount: 2, daily: false, seed: 810213316 })).toBeUndefined();
+    expect(shareSeedOf({ started: true, arenaCount: 4, daily: false, seed: 810213316 })).toBeUndefined();
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: true, seed: 810213316 })).toBeUndefined();
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: null })).toBeUndefined();
+    expect(shareSeedOf({ started: true, arenaCount: 1, daily: false, seed: Number.NaN })).toBeUndefined();
+  });
+
+  it("goes into the link the bar's Share copies, and only there: the end card's and the export result's keep their run's seed", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const copy = sim.slice(sim.indexOf("const copyShareLink = useCallback("), sim.indexOf("/* ------------------------------------------------------------ canvas labels */"));
+    expect(copy).toContain("runSeed !== undefined ? runSeed : (shareSeedOf({ started: isStarted, arenaCount: settings.arenaCount, daily: dailyOn, seed: engineRef.current?.getSeed() ?? null }) ?? currentLinkSeed())");
+    expect(copy).toMatch(/\[shortShareLink, currentLinkSeed, isStarted, settings\.arenaCount, dailyOn/);
+    expect(sim).toContain("onCopyLink={() => void copyShareLink(runEnd.seed)}");
+    expect(sim).toContain("void copyShareLink(exportResult.seed)");
+    expect(sim.match(/shareSeedOf\(/g)).toHaveLength(1);
   });
 });

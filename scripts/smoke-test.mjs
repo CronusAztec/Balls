@@ -25363,6 +25363,257 @@ await smokeBlock("sideways-phone", async () => {
   );
 });
 
+// --- share-midrun --- / --- record-tap --- (round four S4.1, owner decisions D7 and D8) Share and Record Video pressed in the
+// middle of a run keep the run being watched. (a) The bar's Copy share link 3 s into Classic's run copied .../simulator/?c=...
+// with no seed while the canvas played seed 810213316: now its seed= is the canvas's data-seed, and the link, opened and played
+// at 8x, ends at the same seconds within 0.1. (b) Record Video 2 s in went on recording from where the run was, so the clip
+// began mid-flight: now within 1 s the seed is the same, the stage clock reads under 1.0 and the clip's first frame is the
+// run's first (data-record-start-ms "0"), and the music bed starts over as the run is let go (its last start, at its start
+// offset, comes with data-record-start-ms already "0": it no longer leads the run by the recorder's start-up). (c) Record
+// Video pressed while Find searches a playing run leaves no hold behind: once the search and the clip are over the run plays
+// (after Resume, for a run found meanwhile). (d) On a 390 × 844 phone with a clip's result over the stage, Record Video
+// mid-run takes the result away and records the same seed from its first frame, and the next result's Copy link to this run
+// carries that seed.
+await smokeBlock("midrun-share-record", async () => {
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+      return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
+    });
+  const clockReaches = (p, sec, timeout = 20000) =>
+    p
+      .waitForFunction((s) => {
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
+      }, sec, { timeout })
+      .then(() => clockOf(p))
+      .catch(() => -1);
+  const canvasOf = (p) => p.evaluate(() => {
+    const c = document.querySelector("main canvas");
+    return { seed: c?.getAttribute("data-seed") ?? null, start: c?.getAttribute("data-record-start-ms") ?? null };
+  });
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const toEnd = async (p) => {
+    await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
+    return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 150000 }).catch(() => ""));
+  };
+  const open = (viewport, phone = false) =>
+    browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query) => {
+    await p.goto(`${BASE}/en/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(600);
+  };
+  const press = (p, name) => p.getByRole("button", { name }).first().click({ timeout: 10000 });
+  /** Record Video pressed: the canvas' data-* and the clock within 1 s, read as soon as the clip notes its first frame. */
+  const recordMidRun = async (p, shot) => {
+    const before = { clock: await clockOf(p), ...(await canvasOf(p)) };
+    await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+    const clickedAt = Date.now();
+    await press(p, /Record Video/);
+    await p.waitForFunction(() => document.querySelector("main canvas")?.hasAttribute("data-record-start-ms"), null, { timeout: 1000 }).catch(() => {});
+    if (shot) await p.screenshot({ path: path.join(outDir, `midrun-share-record-${shot}.png`) });
+    await p.waitForTimeout(Math.max(0, clickedAt + 700 - Date.now()));
+    const after = { clock: await clockOf(p), ...(await canvasOf(p)), within: Date.now() - clickedAt, stop: await p.getByRole("button", { name: /Stop & Export/ }).first().isVisible().catch(() => false) };
+    return { before, after };
+  };
+  const restarted = (r) => !!r && r.before.clock >= 1.5 && r.before.seed !== null && r.after.seed === r.before.seed && r.after.clock >= 0 && r.after.clock < 1 && r.after.start === "0" && r.after.within <= 1000 && r.after.stop;
+
+  // (a) Share mid-run: the run's seed, and the link replays the run
+  const shared = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      await press(p, /Start Simulator/);
+      shared.at = await clockReaches(p, 3);
+      shared.seed = (await canvasOf(p)).seed;
+      await press(p, /Copy share link/);
+      await p.getByText("Link copied!").first().waitFor({ timeout: 5000 }).catch(() => {});
+      shared.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+      shared.seedAfter = (await canvasOf(p)).seed;
+      shared.end = await toEnd(p);
+    } catch (err) {
+      shared.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const linkSeed = (() => {
+    try {
+      return new URL(shared.link).searchParams.get("seed");
+    } catch {
+      return null;
+    }
+  })();
+  if (!shared.error && linkSeed !== null) {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      const u = new URL(shared.link);
+      await p.goto(`${ORIGIN}${u.pathname}${u.search}`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await press(p, /Start Simulator/);
+      await p.waitForTimeout(300);
+      shared.replay = { seed: (await canvasOf(p)).seed, end: await toEnd(p) };
+    } catch (err) {
+      shared.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Copy share link 3 s into Classic's run (1280 × 720) copies a short link whose seed= is the canvas's data-seed",
+    !shared.error && shared.at >= 3 && /\/en\/simulator\/\?c=[A-Za-z0-9_-]+&seed=-?\d+$/.test(shared.link ?? "") && linkSeed === shared.seed && shared.seedAfter === shared.seed,
+    `(${JSON.stringify({ error: shared.error, at: shared.at, seed: shared.seed, link: shared.link })})`,
+  );
+  check(
+    "midrun-share-record: that link, opened and played at 8x, plays the same seed and ends at the same seconds within 0.1",
+    !shared.error && Number.isFinite(shared.end) && shared.replay?.seed === shared.seed && Math.abs(shared.replay.end - shared.end) <= 0.1,
+    `(${JSON.stringify({ error: shared.error, end: shared.end, replay: shared.replay })})`,
+  );
+
+  // (b) Record Video mid-run at 1280 × 720, with a music bed: the same seed from its first frame, the bed with it
+  const rec = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      await c.addInitScript(() => {
+        const starts = (window.__bedStarts = []);
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (when, offset) {
+          try {
+            starts.push({ at: Math.round(performance.now()), duration: this.buffer ? Math.round(this.buffer.duration * 10) / 10 : 0, offset: offset ?? 0, start: document.querySelector("main canvas")?.getAttribute("data-record-start-ms") ?? null });
+          } catch {
+            /* the log is for the check only */
+          }
+          return start.apply(this, arguments);
+        };
+      });
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Custom Sound/);
+      await p.locator("#music-file-input").setInputFiles({ name: "smoke-bed.wav", mimeType: "audio/wav", buffer: makeWav(4) });
+      rec.bed = await p.getByTestId("music-track").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      await p.evaluate(() => (window.__bedStarts.length = 0));
+      const download = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      rec.tap = await recordMidRun(p, "1280x720-first-frame");
+      await p.waitForTimeout(1200);
+      rec.bedStarts = await p.evaluate(() => window.__bedStarts.filter((s) => s.duration >= 3.9 && s.duration <= 4.1));
+      await press(p, /Stop & Export/);
+      const d = await download;
+      if (d) rec.bytes = fs.statSync(await d.path()).size;
+    } catch (err) {
+      rec.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Record Video 2 s into Classic's run (1280 × 720) starts the same seed over within 1 s: the clock under 1.0 and the clip's first frame the run's first (data-record-start-ms 0), and the clip downloads",
+    !rec.error && restarted(rec.tap) && rec.bytes > 10000,
+    `(${JSON.stringify({ error: rec.error, tap: rec.tap, bytes: rec.bytes })})`,
+  );
+  const lastBed = rec.bedStarts?.at(-1);
+  check(
+    "midrun-share-record: the music bed starts over with the restarted run as it is let go (its last start, at offset 0, comes once data-record-start-ms is 0), not ahead of it",
+    !rec.error && rec.bed === true && !!lastBed && lastBed.start === "0" && Math.abs(lastBed.offset) < 0.01,
+    `(${JSON.stringify({ error: rec.error, bed: rec.bed, bedStarts: rec.bedStarts })})`,
+  );
+
+  // (c) Record Video while Find searches a playing run: no hold left once both are over
+  const found = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 1.5);
+      await press(p, /Find [\d.]+s Simulation/);
+      found.searching = await p.getByRole("button", { name: /Cancel Search/ }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      const download = p.waitForEvent("download", { timeout: 150000 }).catch(() => null);
+      found.tap = await recordMidRun(p, null);
+      found.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 120000 }).then(() => true).catch(() => false);
+      found.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
+      await press(p, /Stop & Export/).catch(() => {});
+      found.download = !!(await download);
+      await p.waitForTimeout(600);
+      found.resume = await p.getByRole("button", { name: "Resume", exact: true }).first().click({ timeout: 2000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      const c0 = await clockOf(p);
+      await p.waitForTimeout(1500);
+      found.clocks = [c0, await clockOf(p)];
+    } catch (err) {
+      found.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Record Video pressed while Find searches a playing run restarts it, and once the search and the clip are over the run plays on (no hold is left: the clock runs)",
+    !found.error && found.searching && found.tap?.after.start === "0" && found.searchOver && found.download && found.clocks[1] > found.clocks[0] + 0.5,
+    `(${JSON.stringify(found)})`,
+  );
+
+  // (d) a phone with a clip's result over the stage
+  const phone = {};
+  {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      await c.addInitScript(() => {
+        try {
+          delete Navigator.prototype.share; // (the copied link is read from the clipboard, not a share sheet)
+        } catch {
+          /* no share sheet anyway */
+        }
+      });
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      const first = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      phone.first = await recordMidRun(p, "390x844-first-frame");
+      await p.waitForTimeout(800);
+      await press(p, /Stop & Export/);
+      phone.firstFile = !!(await first);
+      phone.result = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1000); // (a tap within 700 ms of the Stop is ignored: record-tap, round three S3.3)
+      await clockReaches(p, 2);
+      const second = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      phone.second = await recordMidRun(p, null);
+      phone.resultWhileRecording = await p.getByTestId("fast-export-result").count();
+      await p.waitForTimeout(800);
+      phone.seed = (await canvasOf(p)).seed;
+      await press(p, /Stop & Export/);
+      phone.secondFile = !!(await second);
+      phone.resultAgain = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await p.getByTestId("export-result-copy").click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      phone.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+    } catch (err) {
+      phone.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const phoneLinkSeed = /[?&]seed=(-?\d+)/.exec(phone.link ?? "")?.[1] ?? null;
+  check(
+    "midrun-share-record: on a 390 × 844 phone Record Video mid-run starts the same seed over from its first frame, twice, and the clip's result over the stage goes away while the next clip records",
+    !phone.error && restarted(phone.first) && phone.firstFile && phone.result && restarted(phone.second) && phone.second.before.seed === phone.first.before.seed && phone.resultWhileRecording === 0 && phone.secondFile,
+    `(${JSON.stringify({ error: phone.error, first: phone.first, firstFile: phone.firstFile, result: phone.result, second: phone.second, resultWhileRecording: phone.resultWhileRecording, secondFile: phone.secondFile })})`,
+  );
+  check(
+    "midrun-share-record: the new clip's result offers Copy link to this run, and its link carries the recorded run's seed",
+    !phone.error && phone.resultAgain && phoneLinkSeed !== null && phoneLinkSeed === phone.seed,
+    `(${JSON.stringify({ error: phone.error, resultAgain: phone.resultAgain, link: phone.link, seed: phone.seed })})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm
