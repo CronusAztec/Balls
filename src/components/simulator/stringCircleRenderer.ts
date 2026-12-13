@@ -77,6 +77,14 @@ const SHARDS = 16;
 const BANNER_DELAY_MS = 250;
 /** Chips of the standings strip at most (past it "+N"). */
 const STRIP_CHIPS = 6;
+// --- string-circle-strip --- (round four M1 review) a chip's share hovers about the 0.5 % that rounds to 1 % for seconds as a
+// team loses or wins back the last of its rim: a chip that has shown stays while its 0 % lasts under STRIP_ZERO_HOLD_MS of
+// simulation time, and one that left comes back no sooner than STRIP_RETURN_MS after, so the centred strip does not jump
+/** How long (simulation ms) a chip that has shown may read 0 % before it leaves the strip while the battle is on. */
+export const STRIP_ZERO_HOLD_MS = 800;
+/** How long (simulation ms) a chip that left the strip stays out before a share brings it back. */
+export const STRIP_RETURN_MS = 1000;
+// --- end string-circle-strip ---
 /** A fan's strings are stroked at this alpha (thin lines that add up to a dense sector) and width (device px). */
 const FAN_ALPHA = 0.42;
 const FAN_WIDTH = 1;
@@ -209,6 +217,13 @@ export class StringCircleLayer {
   // Run bookkeeping and the confetti (screen space).
   private generation = -1;
   private bannerStarted = false;
+  // --- string-circle-strip --- (round four M1 review) per team: its chip is on the strip; since when (simulation ms) it has read
+  // 0 % there (-1: a share); when it left (-Infinity: it never has). The simulation time they were last stepped at (-1: none yet).
+  private readonly stripOn: boolean[] = [];
+  private readonly stripZeroMs: number[] = [];
+  private readonly stripOffMs: number[] = [];
+  private stripMs = -1;
+  // --- end string-circle-strip ---
   private readonly cx = new Float32Array(CONFETTI_MAX);
   private readonly cy = new Float32Array(CONFETTI_MAX);
   private readonly cvx = new Float32Array(CONFETTI_MAX);
@@ -234,6 +249,8 @@ export class StringCircleLayer {
   verdictLine = "";
   /** The screen y the standings strip starts at (Infinity: none) – what the bottom captions stay above. */
   stripTop = Infinity;
+  /** --- string-circle-strip --- (round four M1 review) The teams whose chips the strip drew last frame, in the order drawn. */
+  readonly stripSlots: number[] = [];
   /** --- low-findings --- The title line's letters last frame (screen px) and the scoreboard it kept clear of (w 0: none). */
   readonly titleBox = { x: 0, y: 0, w: 0, h: 0 };
   readonly titleAvoid = { x: 0, y: 0, w: 0, h: 0 };
@@ -385,6 +402,7 @@ export class StringCircleLayer {
       this.generation = view.generation;
       this.bannerStarted = false;
       this.confetti = 0;
+      this.stripMs = -1; // --- string-circle-strip --- (round four M1 review) a new run starts the strip afresh
     }
     // The ball each slot is drawn at (the camera's slow motion may hand over balls between two steps).
     this.drawn.length = view.fighters.length;
@@ -777,7 +795,7 @@ export class StringCircleLayer {
     this.titleAvoid.h = avoid ? avoid.h : 0;
     const titleBottom = ty + TITLE_HALF * fs;
     this.hudDrawn = view.settings.hud;
-    this.stripTop = this.hudDrawn ? this.drawStrip(ctx, view, sx, sy, side, o.labels) : Infinity;
+    this.stripTop = this.hudDrawn ? this.drawStrip(ctx, view, sx, sy, side, o.labels, o.nowMs) : Infinity;
     this.bannerDrawn = false;
     this.verdictLine = ""; // --- verdict-freeze --- (drawBanner() sets it)
     if (view.finished && !frame.teamBanner && o.nowMs - view.finishedMs >= BANNER_DELAY_MS) {
@@ -837,23 +855,34 @@ export class StringCircleLayer {
 
   /**
    * The standings strip at the bottom of the square: a chip per team still in – its flag and share of the rim – the leader first
-   * (--- string-circle-strip --- while the battle is on, the teams with a share). Returns its top, drawn or not: the band it keeps.
+   * (--- string-circle-strip --- while the battle is on, the teams with a share, a chip that has shown kept through a short 0 %:
+   * `stripChip()`). Returns its top, drawn or not: the band it keeps.
    */
-  private drawStrip(ctx: CanvasRenderingContext2D, view: StringBattleView, sx: number, sy: number, side: number, L: StringCircleLabels): number {
+  private drawStrip(ctx: CanvasRenderingContext2D, view: StringBattleView, sx: number, sy: number, side: number, L: StringCircleLabels, nowMs: number): number {
     const c = view.circle;
     const order = this.order;
     order.length = 0;
     const share = c ? verdictShares(view) : null; // --- verdict-freeze --- (from the finish on: the shares the verdict was taken on)
     // --- string-circle-strip --- (round four M1.1) while the battle is on, a team that holds none of the rim – a chip that would
     // read 0%: every chip in the first frames, then 1.4–5 s of each card run on seeds 1–12, mostly as a team loses the last of its
-    // rim – is left out; from the verdict on, every team still in
-    for (const f of view.fighters) if (f.alive && (view.finished || !share || Math.round(100 * (share[f.slot] ?? 0)) > 0)) order.push(f.slot);
+    // rim – is left out; from the verdict on, every team still in. (M1 review: kept through a 0 % shorter than STRIP_ZERO_HOLD_MS,
+    // and out for STRIP_RETURN_MS at least once it left – the share left alone made the strip jump 28–60 times a run)
+    if (nowMs < this.stripMs) this.stripMs = -1; // the clock went back (a restart on the same run): afresh
+    if (this.stripMs < 0) {
+      this.stripOn.length = 0;
+      this.stripZeroMs.length = 0;
+      this.stripOffMs.length = 0;
+    }
+    this.stripMs = nowMs;
+    for (const f of view.fighters) if (f.alive && (view.finished || !share || this.stripChip(f.slot, Math.round(100 * (share[f.slot] ?? 0)) > 0, nowMs))) order.push(f.slot);
     order.sort((a, b) => (share ? (share[b] ?? 0) - (share[a] ?? 0) : 0) || a - b);
     const fs = Math.max(8, 0.026 * side);
     const chipH = 1.7 * fs;
     const badge = 1.25 * fs;
     const pad = 0.45 * fs;
     const shown = Math.min(order.length, STRIP_CHIPS);
+    this.stripSlots.length = 0;
+    for (let i = 0; i < shown; i++) this.stripSlots.push(order[i]); // --- string-circle-strip --- (round four M1 review)
     ctx.font = this.font(fs, 800);
     const widths: number[] = [];
     let total = 0;
@@ -896,6 +925,31 @@ export class StringCircleLayer {
       ctx.fillText(moreText, x, top + chipH / 2);
     }
     return top;
+  }
+
+  /**
+   * --- string-circle-strip --- (round four M1 review) Whether team `slot`'s chip is on the strip at `nowMs` (simulation ms) while
+   * the battle is on, given whether its share reads 1 % or more (`held`): it comes on with a share – no sooner than STRIP_RETURN_MS
+   * after it left –, and leaves once it has read 0 % for STRIP_ZERO_HOLD_MS.
+   */
+  private stripChip(slot: number, held: boolean, nowMs: number): boolean {
+    while (this.stripOn.length <= slot) {
+      this.stripOn.push(false);
+      this.stripZeroMs.push(-1);
+      this.stripOffMs.push(-Infinity);
+    }
+    if (this.stripOn[slot]) {
+      if (held) this.stripZeroMs[slot] = -1;
+      else if (this.stripZeroMs[slot] < 0) this.stripZeroMs[slot] = nowMs;
+      else if (nowMs - this.stripZeroMs[slot] >= STRIP_ZERO_HOLD_MS) {
+        this.stripOn[slot] = false;
+        this.stripOffMs[slot] = nowMs;
+      }
+    } else if (held && nowMs - this.stripOffMs[slot] >= STRIP_RETURN_MS) {
+      this.stripOn[slot] = true;
+      this.stripZeroMs[slot] = -1;
+    }
+    return this.stripOn[slot];
   }
 
   private drawBanner(ctx: CanvasRenderingContext2D, view: StringBattleView, cx: number, cy: number, side: number, o: StringCircleRenderOptions) {

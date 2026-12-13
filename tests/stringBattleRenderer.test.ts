@@ -6,7 +6,7 @@ import { createEngineForSettings } from "@/lib/simulation/finder";
 import { cardQuery } from "@/lib/thumbnails/heroMoments";
 import type { SimulatorSettings } from "@/lib/settings";
 import { DEFAULT_STRING_BATTLE_LABELS, SB_HUD_STEADY_ROW, StringBattleLayer, sbHeldVerdict, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
-import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer, verdictShares, type StringCircleRenderOptions } from "@/components/simulator/stringCircleRenderer";
+import { DEFAULT_STRING_CIRCLE_LABELS, STRIP_RETURN_MS, STRIP_ZERO_HOLD_MS, StringCircleLayer, verdictShares, type StringCircleRenderOptions } from "@/components/simulator/stringCircleRenderer";
 
 /**
  * --- string-battle-first-look --- (round four M1.1) What String Battle's overlay draws on its start look (the clip limit of 25 s
@@ -147,7 +147,8 @@ describe("--- string-circle-strip --- String Circle's standings strip", () => {
   };
 
   it("leaves out the chips that would read 0% while the battle is on, keeping its band", { timeout: 60_000 }, () => {
-    // card seed 5: three teams of four at 0% in the second frame, and one at 10.03–10.93 s
+    // card seed 5: three teams of four at 0% in the second frame, and one at 10.03–10.93 s (each drawn by a layer that has drawn
+    // nothing of the run before, so no chip has shown yet: the next test draws whole runs)
     const first = strip(5, 30);
     expect([first.finished, first.alive, first.zeros, first.chips]).toEqual([false, 4, 3, ["1%"]]);
     const late = strip(5, 10_500);
@@ -163,6 +164,60 @@ describe("--- string-circle-strip --- String Circle's standings strip", () => {
     // card seed 5: three balls in at the verdict, none of them holding the frozen rim
     const end = strip(5, Infinity);
     expect([end.finished, end.alive, end.chips]).toEqual([true, 3, ["0%", "0%", "0%"]]);
+  });
+
+  // (round four M1 review) a team's share hovers about the 0.5 % that rounds to 1 % for seconds as it loses or wins back the last
+  // of its rim: left to the share alone, the centred strip changed its chips 28–60 times a run on these seeds, some chips gone for
+  // one frame. Measured when this was written, the card's seeds 1–12 in the phone's world, drawn every frame: 4–8 changes a run
+  // with 1–2 knockouts (at most 6 beyond them, the first chips coming in among them), no chip back within 1 s of leaving, a shown
+  // chip at 0 % for 0.80 s at most (and 3,355 chip-frames at 0 % of 18,000, against 5,125 with every chip kept)
+  it("keeps a chip through a short 0% and brings none back soon after it left, so the strip holds still", { timeout: 120_000 }, () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const request = finderRequestOfSettings(card, PHONE, 60);
+      const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+      const view = engine.getStringBattleView();
+      const layer = new StringCircleLayer();
+      const rec = recordingCtx();
+      let changes = 0;
+      let knockouts = 0;
+      let alive = view.alive;
+      let longestZero = 0;
+      let backSoon = 0;
+      let prev: Set<number> | null = null;
+      const leftAt = new Map<number, number>();
+      const zeroSince = new Map<number, number>();
+      while (!view.finished && engine.getElapsedMs() < 60_000) {
+        engine.update(STEP, 0);
+        engine.consumeSoundEvents();
+        const t = engine.getElapsedMs();
+        const o: StringCircleRenderOptions = { dpr: 1, roster: [], showNames: false, wallThickness: 2, labels: DEFAULT_STRING_CIRCLE_LABELS, nowMs: t, width: PHONE.width, height: PHONE.height };
+        layer.drawStage(rec.ctx, view, engine.getBalls(), o);
+        rec.texts.length = 0;
+        layer.drawOverlay(rec.ctx, view, o, { inset: 0, dtMs: STEP, teamBanner: true });
+        if (view.finished) break;
+        const shown = new Set(layer.stripSlots);
+        // the strip draws a chip for every slot it names, and only those
+        expect([seed, rec.texts.filter((x) => /^\d+%$/.test(x.text)).length]).toEqual([seed, shown.size]);
+        const share = verdictShares(view);
+        for (const slot of shown) {
+          if (Math.round(100 * (share[slot] ?? 0)) === 0) {
+            if (!zeroSince.has(slot)) zeroSince.set(slot, t);
+            longestZero = Math.max(longestZero, t - zeroSince.get(slot)!);
+          } else zeroSince.delete(slot);
+          if (prev && !prev.has(slot) && leftAt.has(slot) && t - leftAt.get(slot)! < STRIP_RETURN_MS) backSoon++;
+        }
+        for (const slot of prev ?? []) {
+          if (shown.has(slot)) continue;
+          leftAt.set(slot, t);
+          zeroSince.delete(slot);
+        }
+        if (view.alive < alive) knockouts += alive - view.alive;
+        alive = view.alive;
+        if (prev && (prev.size !== shown.size || [...shown].some((slot) => !prev!.has(slot)))) changes++;
+        prev = shown;
+      }
+      expect([seed, view.finished, backSoon, longestZero <= STRIP_ZERO_HOLD_MS + STEP, changes - knockouts <= 8]).toEqual([seed, true, 0, true, true]);
+    }
   });
 });
 // --- end string-battle-first-look ---

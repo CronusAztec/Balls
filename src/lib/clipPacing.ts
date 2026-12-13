@@ -227,7 +227,9 @@ export function isLookOnlyField(key: string): boolean {
  * page's 30. (--- weak-start-looks --- round two A8b: Spinning Hoops' start look ends since, at 30.0 s on every seed, a fixed
  * length the page's 30 already names. --- hoops-payoff-end --- round four M1.3: it ends at 19.0 s on every seed since, a fixed
  * length – the ramp and the hold, `hoopsSchedule().cycle` –, so the page's 30 would find nothing: the finder answers a fixed
- * length at once, with no seed (finder.ts `fixedRunDurationSec`). Its target is that length, 19.)
+ * length at once, with no seed (finder.ts `fixedRunDurationSec`). Its target is that length, 19 – M1 review: by the fields that
+ * fix it, a row of `LOOK_FIND_SEC`, not here, where every field of the start look counts, its page dressing too, and a reload,
+ * the card's link, a carried theme or a background lost it.)
  *
  * --- weak-start-looks --- (round two A8a) The start looks added since, measured the same way: Multipliers' three balls into ten
  * rows 17.5 (19 of 200; median 18.0 s, 7.2–51.0 s; 30 s: 1 – 17 s holds 23, but lands none of tests/clipPacing.test.ts's 12
@@ -275,8 +277,6 @@ const START_FIND_SEC: Readonly<Partial<Record<ModeId, number>>> = Object.freeze(
   stringBattle: 25,
   // --- battle-in-clip --- (round three M1.2)
   battle: 17.5,
-  // --- hoops-payoff-end --- (round four M1.3) the ramp of 18 s and the hold of 1 s: 19.0 s on every seed, in both worlds
-  hoops: 19,
 });
 
 // --- find-target-follows --- (round two A2b)
@@ -421,6 +421,12 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // length; the fields are the ones that fix it, at the look's values (before, the page's 30: "always lasts exactly 11.8s"). A bare
   // link plays the link base's 120 layers, 8.8 s, under the Find slider's 10 s: no entry can, so it keeps the page's 30
   powerLayers: [{ look: "power-800", run: { plLayers: 800, plSequence: "double", plSpeed: 1 }, sec: 11.8 }], // ten hits in 11.8 s on every seed
+  // --- hoops-payoff-end --- (round four M1.3; M1 review) Spinning Hoops' start look and card: without the return a run lasts its
+  // ramp and its top hold whatever the seed (`hoopsSchedule().cycle`, the finder's `fixedRunDurationSec`), so the fields are the
+  // ones that fix that length, at the look's values – its spins, beads, sounds and page dressing are not (before, START_FIND_SEC
+  // asked for every field of the start look, and a reload, the card's link, a carried theme or a background gave the page's 30:
+  // "Didn't find simulation – always 19.0s")
+  hoops: [{ look: "card", run: { hpRamp: 18, hpHold: 1, hpReturn: false }, sec: 19 }], // the ramp of 18 s and the hold of 1 s: 19.0 s on every seed, in both worlds
 });
 // --- end find-target-follows ---
 
@@ -433,7 +439,7 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
  */
 export function clipPacingFindSec(settings: Pick<SimulatorSettings, "mode"> & Partial<SimulatorSettings>): number {
   const own = settings as unknown as Record<string, unknown>;
-  const runIs = (fields: Partial<SimulatorSettings>) => Object.entries(fields).every(([key, value]) => LOOK_ONLY_FIELDS.has(key) || own[key] === value);
+  const runIs = (fields: Partial<SimulatorSettings>) => Object.entries(fields).every(([key, value]) => LOOK_ONLY_FIELDS.has(key) || sameValue(own[key], value));
   // --- find-target-follows --- (round two A2b) an exact look first
   for (const look of LOOK_FIND_SEC[settings.mode] ?? []) if (runIs(look.run)) return look.sec;
   const startLook = clipStartSettings(settings.mode);
@@ -443,6 +449,14 @@ export function clipPacingFindSec(settings: Pick<SimulatorSettings, "mode"> & Pa
   const target = PACED_FIND_SEC[settings.mode];
   if (target !== undefined && runIs(clipPacingDefaults(settings.mode))) return target;
   return DEFAULT_FIND_SEC;
+}
+/**
+ * --- find-target-follows --- (round four M1 review) Whether a field of the page's settings has a look's value: a list (a
+ * background's colours) by its items, as a link read back or a copy of the settings carries an equal list, never the same one.
+ */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => item === b[i]);
+  return a === b;
 }
 // --- end finder-target ---
 
@@ -811,7 +825,7 @@ const GLASS_START: Partial<SimulatorSettings> = Object.freeze({ glassLead: true,
  * at 16.07–16.10 s with the held chord (hoops.ts lift(): the payoff, no new sound), eight of eight up from there to the run's end
  * at 19.0 s on every seed, never more than 1.3 s without a sound – the same sound kinds, 16 chimes instead of 26. (A sting at the
  * end would be cut after 0.5 s: the export stops half a second after the finish.) Its Find target is that length
- * (`START_FIND_SEC`).
+ * (`LOOK_FIND_SEC`, by the ramp, the hold and no return: M1 review).
  */
 const HOOPS_START: Partial<SimulatorSettings> = Object.freeze({ ...HOOPS_LOOK, backgroundColors: [...HOOPS_LOOK.backgroundColors], hpOmegaStart: 0.56, hpRamp: 18, hpHold: 1, hpReturn: false, hpBed: true });
 /**

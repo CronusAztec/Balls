@@ -20,6 +20,7 @@ import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings"; //
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- find-target-follows --- (the page's own Find request)
 import { hoopsClipSec } from "@/lib/physics/hoopsFields"; // --- weak-start-looks --- (round two A8b)
 import { WholeLoopCut } from "@/lib/loop/loopContract"; // --- loop-whole-cycles --- (round four M1.4: the recordings' whole-loop cut)
+import { cardQuery } from "@/lib/thumbnails/heroMoments"; // --- hoops-payoff-end --- (round four M1 review: the card's link)
 
 /*
  * --- clip-pacing --- The page's own defaults of the modes whose default run did not end inside the default 30 s clip
@@ -560,6 +561,47 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     }
   });
 
+  // --- hoops-payoff-end --- (round four M1 review) Spinning Hoops' start look lasts 19.0 s on every seed, a length its ramp and
+  // its top hold fix without the return, and the finder answers a fixed length that misses the target at once. Its 19 held only
+  // on the very settings object the start look put on the page: a reload, the card's link, a carried theme or any of its page
+  // dressing gave the page's 30, and Find said "Didn't find simulation – always 19.0s"
+  it("keeps Spinning Hoops' 19 through a reload, the card's link, a carried theme and its page dressing, and every start look's target through its link", () => {
+    const read = (query: string) => settingsFromSearchParams(new URLSearchParams(query));
+    const start = startSettings("hoops");
+    const base = defaultSettings("hoops");
+    const card = read(cardQuery("hoops"));
+    expect([card.hpRamp, card.hpHold, card.hpReturn]).toEqual([18, 1, false]);
+    const fixed = fixedRunDurationSec("hoops", finderRequestOfSettings(start, { width: 450, height: 450 }, 40).modeSettings);
+    expect(fixed).toBeCloseTo(19, 6);
+    const kept: [string, SimulatorSettings][] = [
+      ["the start look", start],
+      ["reloaded", read(settingsToSearchParams(start).toString())],
+      ["the card's link", card],
+      ["a copy", structuredClone(start)],
+      ["a black page", { ...start, backgroundColors: ["#000000", "#000000"] }],
+      ["the wall glow off", { ...start, showWallGlow: false }],
+      ["the rainbow off", { ...start, rainbowWalls: false }],
+      ["the loop HUD off", { ...start, loopHud: false }],
+      ["the groove bed off", { ...start, hpBed: false }],
+      ["a theme carried over", { ...start, themeId: "neon" }],
+      ["the link base's start spin", { ...start, hpOmegaStart: base.hpOmegaStart }],
+    ];
+    for (const [label, settings] of kept) expect([label, clipPacingFindSec(settings)]).toEqual([label, 19]);
+    // another ramp, another hold, the return (the link base) are other runs: the page's 30
+    const others: [string, SimulatorSettings][] = [
+      ["a ramp of 24 s", { ...start, hpRamp: 24 }],
+      ["a hold of 6 s", { ...start, hpHold: 6 }],
+      ["the return on", { ...start, hpReturn: true }],
+      ["the link base", base],
+    ];
+    for (const [label, settings] of others) expect([label, clipPacingFindSec(settings)]).toEqual([label, 30]);
+    // a link of any mode's start look, read back, keeps the start look's target (a list field is compared by its items)
+    for (const mode of MODE_IDS) {
+      const own = clipPacingFindSec(startSettings(mode));
+      expect([mode, clipPacingFindSec(read(settingsToSearchParams(startSettings(mode)).toString())), clipPacingFindSec(structuredClone(startSettings(mode)))]).toEqual([mode, own, own]);
+    }
+  });
+
   // --- gallery-in-clip --- (A-g5 review) the targets kept for the runs only 1.17.0's gallery links play now (LOOK_FIND_SEC's "link"
   // entries) land those runs the same way: seeds 1–12 of the laptop world, the page's own request (before round two A6 the looks'
   // own rows of TARGETS checked them)
@@ -698,7 +740,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
         expect([mode, key, lengths(off)]).toEqual([mode, key, lengths(start)]);
       }
     }
-    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */, "hoops.backgroundType", "hoops.hpHold", "hoops.rainbowWalls", "hoops.showWallGlow", "hoops.themeId" /* --- hoops-payoff-end --- (round four M1.3: the hoops' start look has a target since; these five of its fields – four of its page dressing, HOOPS_LOOK, and the 1 s hold – are the link base's own values, so the run without them is the start look's run) */].sort());
+    expect(ignored.sort()).toEqual(["classic.ringSound", "classic.screenShake", "classic.showGlow", "classic.wallBreakStyle", "accumulation.showGlow", "accumulation.wallThickness" /* --- aimed-launch --- (round two A10a: the card's ring of 4 px) */, "collide.cpPulse", "collide.cpSquishy", "glass.glassLead", "grow.growHue", "grow.growMarkers", "grow.growPitch", "lines.rainbowLines", "stringBattle.sbSteady" /* --- steady-verdict --- (round two Z1c: it judges at the same second, so the battle ends where it did – the crown, not the length; 1.17.0's sbd=25 links keep the 25 by LOOK_FIND_SEC's link row) */, "stringBattle.sbBadge" /* --- string-battle-first-look --- (round four M1.1, D4: the start look's badge off, the same battles) */, "hoops.backgroundType", "hoops.hpHold", "hoops.rainbowWalls", "hoops.showWallGlow", "hoops.themeId" /* --- hoops-payoff-end --- (round four M1.3: the hoops' start look has a target since; these five of its fields – four of its page dressing, HOOPS_LOOK, and the 1 s hold – are the link base's own values, so the run without them is the start look's run) */, "hoops.backgroundColors", "hoops.hpBed", "hoops.hpOmegaStart", "hoops.loopHud" /* (M1 review: the target goes by the fields that fix the run's length, the ramp, the hold and no return – the start spin, the groove bed and the rest of the page dressing leave the 19.0 s as it is) */].sort());
   });
 });
 // --- end find-target-follows ---

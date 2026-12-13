@@ -20109,6 +20109,29 @@ await smokeBlock("bead-hoops", async () => {
     query.get("hpw0") === "0.56" && query.get("hpr") === "18" && !query.has("hph") && query.get("hprt") === "0" && query.get("hpb") === "1" && query.get("lh") === "1" && done && end.hoopsUp === "8" && end.hoopsSettles === "0" && end.hoopsOrdered === "1" && Number(end.hoopsAllUp) > 15 && Number(end.hoopsAllUp) < 17,
     `(${query.toString()}, ${JSON.stringify({ done, up: end.hoopsUp, settles: end.hoopsSettles, allUp: end.hoopsAllUp, ordered: end.hoopsOrdered, phase: end.hoopsPhase })})`,
   );
+  // --- hoops-payoff-end --- (round four M1 review) Find aims at the start look's own 19 s wherever its run comes from – the start
+  // look reloaded and the landing card's link – and finds one at once (before, both read the page's 30 and answered "Didn't find
+  // simulation – Always 19.0s": the start look's target asked for its page dressing too, and a reload loses the very list it held)
+  const findHoops = async (url) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.waitForTimeout(600);
+    const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).first();
+    const label = (await button.innerText().catch(() => "")).trim();
+    await button.click().catch(() => {});
+    const result = page.getByText(/Found! [\d.]+s|Didn't find simulation/).first();
+    const text = await result.waitFor({ timeout: 60_000 }).then(() => result.innerText()).catch(() => "timeout");
+    return { label, text };
+  };
+  const reloaded = await findHoops(`${BASE}/en/simulator/?${query.toString()}`);
+  await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+  const cardHref = await page.locator('a[href*="mode=hoops"][href*="hpr="]').first().getAttribute("href").catch(() => null);
+  const cardUrl = cardHref ? new URL(cardHref, page.url()).toString() : "";
+  const fromCard = cardUrl ? await findHoops(cardUrl) : { label: "", text: "no card link" };
+  check(
+    "Find aims at Spinning Hoops' start look's 19 s on the start look reloaded and on the landing card's link, and finds a run",
+    [reloaded, fromCard].every((row) => /Find 19s Simulation/.test(row.label) && /Found! 19(\.0)?s/.test(row.text)) && /hpr=18/.test(cardUrl),
+    `(${JSON.stringify({ reloaded, fromCard, cardUrl })})`,
+  );
 }
 {
   // Find Simulation on a looping run: no length to find, but the lift order and "all up within" – found and played back.
