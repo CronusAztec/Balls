@@ -1210,3 +1210,29 @@ dialog.ui-dialog[open] {
     @apply break-words font-sans text-md font-medium tracking-normal text-ink group-hover:text-accent;
   }
 }
+
+/* --- link-pending --- (round four S1.3) A link on its way to another page (src/lib/linkPending.ts marks it in the tap itself:
+   data-pending, aria-busy) answers in the next frame with a 2 px bar of its own text colour along its foot and the progress
+   cursor; from 100 ms on, while the next page is still on its way, the link (and the card that holds it, a gallery's, a mode
+   page's or the landing's row's) shows at 60 %, so a page that arrives at once does not blink. A static state, nothing moves
+   (D10), with or without reduced motion. The bar is a background picture of the link, never a ::before or ::after: a Try it's
+   ::after is the card's click area (.poster-link) and the header's current link draws its underline with one. Outside every
+   layer, so it wins over a link's own utilities (its transition, its background). */
+[data-pending] {
+  opacity: 0.6;
+  cursor: progress;
+  transition: opacity 0s linear 100ms;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: left bottom;
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+}
+.group:has([data-pending]) {
+  opacity: 0.6;
+  cursor: progress;
+  transition: opacity 0s linear 100ms;
+}
+/* (the link inside a dimmed card is not dimmed a second time) */
+.group:has([data-pending]) [data-pending] {
+  opacity: 1;
+}

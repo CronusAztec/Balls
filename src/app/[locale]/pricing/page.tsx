@@ -20,6 +20,8 @@ import { Link } from "@/i18n/navigation"; // --- go-live-kit --- the refunds not
  * returns with (?claim=…&ref=…), this browser's licence with Manage subscription and its receipt reference, Restore
  * purchase and Paste a licence key. The static parts render here; the live ones are client components
  * (components/billing/PricingClient.tsx) with the Billing namespace (i18n/clientMessages.ts).
+ * --- inline-links --- (round four S1.3) the refund note's link to the terms is underlined: its colour alone was 1.73:1 against
+ * the words around it.
  */
 
 const PLAY_ROWS = ["modes", "sound", "finder", "presets", "gallery", "editor"] as const;
@@ -198,7 +200,7 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
                   {k === "refunds" && (
                     <>
                       {" "}
-                      <Link href="/terms#refunds" className="font-medium text-accent hover:text-accent-strong" data-testid="pricing-refunds-terms">
+                      <Link href="/terms#refunds" className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong" data-testid="pricing-refunds-terms">
                         {t("notes.termsLink")}
                       </Link>
                     </>

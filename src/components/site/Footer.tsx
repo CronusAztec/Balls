@@ -35,6 +35,8 @@ import { cx } from "@/components/ui/cx";
  * there for a studio that never asks.
  * --- modes-index --- (round three S2.3) The Modes column ends with All modes, the modes index (/modes/: every mode page,
  * shelf by shelf), so every page links to it, not only the mode pages. The landing page's See the modes keeps meaning the wall.
+ * --- inline-links --- (round four S1.3) The shortcuts line is a group named Keyboard shortcuts: a plain paragraph may not carry
+ * a name (axe: aria-prohibited-attr).
  */
 
 /** --- not-found-languages --- The page the language links lead to, where the page says so (null: the page itself). */
@@ -184,7 +186,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
             </p>
           </div>
           {inStudio && (
-            <p className="hidden items-center gap-2 sm:flex" aria-label={t("shortcuts")}>
+            <p role="group" className="hidden items-center gap-2 sm:flex" aria-label={t("shortcuts")}>
               <span>{t("shortcuts")}</span>
               <Kbd>Space</Kbd>
               <span>{t("pauseResume")}</span>
@@ -195,7 +197,7 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
             </p>
           )}
           {onLanding && (
-            <p className="hidden items-center gap-2 sm:flex" aria-label={t("shortcuts")}>
+            <p role="group" className="hidden items-center gap-2 sm:flex" aria-label={t("shortcuts")}>
               <span>{t("shortcuts")}</span>
               <Kbd>/</Kbd>
               <span>{s("modesWall.search")}</span>

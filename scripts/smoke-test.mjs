@@ -23811,6 +23811,89 @@ await smokeBlock("changelog", async () => {
   }
 });
 
+// --- link-pending --- (round four S1.3) A tapped link answers at once (src/lib/linkPending.ts, globals.css). Service workers are
+// blocked and the next page's RSC payload is held back 2 s (a warm service worker answers in 66-93 ms: nothing to see). On a
+// phone (390×844, touch) a card of the wall and the hero's Open the studio are marked (data-pending, aria-busy) and dimmed
+// 250 ms after the tap while the address is still the landing page's, with nothing that moves (D10); once the studio has
+// arrived, Back shows the landing page with no mark. At 1280×800 (the header's links in the bar) the header's Pricing is marked
+// the same way, and a click on the header's link to the page shown (Gallery on the gallery) leaves no mark, at once or 2 s later
+// (a mark there stayed for good).
+await smokeBlock("tap-feedback", async () => {
+  const held = (url) => url.search.includes("_rsc") || url.pathname.endsWith(".txt");
+  const hold = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue().catch(() => {});
+  };
+  const stateOf = (a) => ({ pending: a.hasAttribute("data-pending"), busy: a.getAttribute("aria-busy"), opacity: Number(getComputedStyle(a).opacity), animation: getComputedStyle(a).animationName });
+  const marks = () => document.querySelectorAll("[data-pending], a[aria-busy]").length;
+  const phone = [];
+  for (const [name, selector] of [["wall card", "a[data-mode-card]"], ["Open the studio", 'a[data-track-id="hero_studio"]']]) {
+    const run = { name };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route((url) => url.pathname.includes("/simulator") && held(url), hold);
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      const link = p.locator(selector).first();
+      await link.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(300);
+      run.before = await link.evaluate(stateOf);
+      const landing = p.url();
+      await link.tap();
+      await p.waitForTimeout(250);
+      run.at250 = { ...(await link.evaluate(stateOf)), sameUrl: p.url() === landing };
+      await p.screenshot({ path: path.join(outDir, `tap-feedback-${name.replace(/\s+/g, "-").toLowerCase()}.png`) });
+      await p.waitForURL(/\/simulator\//, { timeout: 30000 });
+      run.arrived = true;
+      await p.goBack({ waitUntil: "commit" }).catch(() => {});
+      await p.waitForURL((url) => url.href === landing, { timeout: 15000 });
+      await p.locator(selector).first().waitFor({ timeout: 15000 });
+      await p.waitForTimeout(300);
+      run.back = { marks: await p.evaluate(marks), opacity: await p.locator(selector).first().evaluate((a) => Number(getComputedStyle(a).opacity)) };
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    phone.push(run);
+  }
+  check(
+    "tap-feedback: on a phone a tapped wall card and the hero's Open the studio are marked and dimmed 250 ms after the tap, before the studio arrives, with nothing moving; Back shows the landing page unmarked",
+    phone.every((r) => !r.error && !r.before.pending && r.before.opacity === 1 && r.at250.pending && r.at250.busy === "true" && r.at250.opacity < 1 && r.at250.animation === "none" && r.at250.sameUrl && r.arrived && r.back.marks === 0 && r.back.opacity === 1),
+    `(${JSON.stringify(phone)})`,
+  );
+  const desk = {};
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+  try {
+    const p = await c.newPage();
+    await p.route(held, hold);
+    await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+    const gallery = p.url();
+    const current = p.locator('header nav a[aria-current="page"]').first();
+    desk.current = await current.getAttribute("href");
+    await current.click();
+    await p.waitForTimeout(250);
+    desk.currentAt250 = await p.evaluate(marks);
+    await p.waitForTimeout(2000);
+    desk.currentAt2s = { marks: await p.evaluate(marks), opacity: await current.evaluate((a) => Number(getComputedStyle(a).opacity)), sameUrl: p.url() === gallery };
+    const pricing = p.locator('header nav a[data-track-id="nav_pricing"]').first();
+    await pricing.click();
+    await p.waitForTimeout(250);
+    desk.pricingAt250 = { ...(await pricing.evaluate(stateOf)), sameUrl: p.url() === gallery };
+    await p.waitForURL(/\/pricing\/$/, { timeout: 30000 });
+    desk.arrived = true;
+  } catch (err) {
+    desk.error = String(err).split("\n")[0].slice(0, 200);
+  } finally {
+    await c.close().catch(() => {});
+  }
+  check(
+    "tap-feedback: in the header's bar Pricing is marked and dimmed 250 ms after the click, before its page arrives; the link to the page shown (Gallery on the gallery) is never marked, at once or 2 s later",
+    !desk.error && /\/gallery\/$/.test(desk.current ?? "") && desk.currentAt250 === 0 && desk.currentAt2s.marks === 0 && desk.currentAt2s.opacity === 1 && desk.currentAt2s.sameUrl && desk.pricingAt250.pending && desk.pricingAt250.busy === "true" && desk.pricingAt250.opacity < 1 && desk.pricingAt250.animation === "none" && desk.pricingAt250.sameUrl && desk.arrived,
+    `(${JSON.stringify(desk)})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

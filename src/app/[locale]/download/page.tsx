@@ -24,6 +24,8 @@ import { IconBolt, IconDesktop, IconDownload, IconFolder, IconSparkle, IconUsers
  * --- desktop-autorelease --- the version line is the build-time version (DESKTOP_VERSION): a release bumps it in the same push
  * that deploys the site. GitHub is not involved: the downloads come from jumpingballslive.com's own host (src/lib/desktop/release.ts).
  * --- site-nav --- the version line links to that version's notes on the changelog ("What's new in 1.7.0").
+ * --- inline-links --- (round four S1.3) the links inside the text (Terms, Privacy Policy, What's new, VirusTotal) are underlined:
+ * their colour alone set them apart from the words around them by 1.73:1, under the 3:1 a colour-only cue needs.
  */
 
 const REQUIREMENTS = ["os", "gpu", "disk", "ram"] as const;
@@ -94,8 +96,8 @@ export default async function DownloadPage({ params }: { params: Promise<{ local
           <p data-testid="download-free-note">{t("setupNote", { price: formatUsd(PLANS.monthly.usd, locale) })}</p>
           <p data-testid="download-legal">
             {t.rich("setupLegal", {
-              terms: (chunks) => <Link href="/terms" className="font-medium text-accent hover:text-accent-strong">{chunks}</Link>,
-              privacy: (chunks) => <Link href="/privacy" className="font-medium text-accent hover:text-accent-strong">{chunks}</Link>,
+              terms: (chunks) => <Link href="/terms" className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong">{chunks}</Link>,
+              privacy: (chunks) => <Link href="/privacy" className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong">{chunks}</Link>,
             })}
           </p>
         </div>
@@ -110,7 +112,7 @@ export default async function DownloadPage({ params }: { params: Promise<{ local
             <span className="font-medium text-ink" data-testid="download-version">
               {fix("downloadVersion", { version: DESKTOP_VERSION })}
             </span>
-            <Link href={`/changelog#${appReleaseId(DESKTOP_VERSION)}`} className="font-medium text-accent hover:text-accent-strong" data-testid="download-whats-new">
+            <Link href={`/changelog#${appReleaseId(DESKTOP_VERSION)}`} className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong" data-testid="download-whats-new">
               {whatsNew("title", { version: DESKTOP_VERSION })}
             </Link>
           </p>
@@ -140,7 +142,7 @@ export default async function DownloadPage({ params }: { params: Promise<{ local
             <p className="mt-3 text-md text-ink-2">
               {t.rich("smartScreenVerify", {
                 virustotal: (chunks) => (
-                  <a href="https://www.virustotal.com/gui/home/search" target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:text-accent-strong">
+                  <a href="https://www.virustotal.com/gui/home/search" target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong">
                     {chunks}
                   </a>
                 ),

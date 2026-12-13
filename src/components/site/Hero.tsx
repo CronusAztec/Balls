@@ -23,6 +23,9 @@ import PlayLink from "./PlayLink"; // --- play-on-arrival ---
  * page's only <img> of each preview, and a hidden row loads none.)
  * --- play-on-arrival --- (round two C2) The call to action and the pictures play their run as the studio opens (PlayLink,
  * lib/playOnArrival.ts).
+ * --- inline-links --- (round four S1.3) The pricing line's link is underlined: its colour alone was 2.37:1 against the line.
+ * --- link-pending --- (round four S1.3) The call to action and the pictures dim at the tap until the studio arrives
+ * (StudioLink, PlayLink, lib/linkPending.ts).
  */
 
 /** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
@@ -74,7 +77,7 @@ export default function Hero() {
           <p className="mt-4 max-w-[46ch] text-sm text-ink-3" data-testid="hero-pricing">
             {billing("landing.line", { price: formatUsd(PLANS.monthly.usd, locale) })}{" "}
             {/* --- site-nav --- (on a touch screen the link's target is 44 px high: the padding is taken back by the margin, so the line keeps its height) */}
-            <Link href="/pricing" className="font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-3" data-track="cta_click" data-track-id="hero_pricing">
+            <Link href="/pricing" className="font-medium text-accent underline decoration-accent-dim underline-offset-4 hover:text-accent-strong [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-3" data-track="cta_click" data-track-id="hero_pricing">
               {billing("landing.link")}
             </Link>
           </p>
