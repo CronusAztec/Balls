@@ -21,6 +21,8 @@ import { cx } from "@/components/ui/cx";
  * --- html-room --- (round four S1.1) the square, its placeholder ring, the picture and the name wear the site's classes
  * poster-frame, poster-dot, poster-img and poster-title (globals.css): a page of 50 or 58 cards carried their class strings in
  * every card. The square's border colour follows `current`, so it stays a utility here.
+ * --- lab-game-search --- (round four S3.1) A card with no `image` keeps its square, with the placeholder ring alone: a Mode Lab
+ * game a search found that has no gallery look shows no picture, never another game's.
  */
 export default function PosterCard({
   image,
@@ -35,7 +37,7 @@ export default function PosterCard({
   priority = false,
   low = false,
 }: {
-  image: string;
+  image?: string;
   alt: string;
   name: ReactNode;
   tag?: ReactNode;
@@ -57,7 +59,7 @@ export default function PosterCard({
         {/* --- mode-shelves --- the placeholder a loading picture covers */}
         <span aria-hidden="true" className="poster-dot" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : low ? "low" : undefined} decoding="async" width={360} height={360} className="poster-img" />
+        {image && <img src={image} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : low ? "low" : undefined} decoding="async" width={360} height={360} className="poster-img" />}
         {badge && <span className="absolute left-2 top-2">{badge}</span>}
       </div>
       <div className="mt-3 flex flex-col-reverse gap-0.5">

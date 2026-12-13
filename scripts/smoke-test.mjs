@@ -24606,6 +24606,189 @@ await smokeBlock("whole-run-export", async () => {
   );
 });
 
+// --- lab-game-search --- (round four S3.1) A Mode Lab game's own name opens that game (src/lib/modeSearch.ts findLabGame): typed
+// on the landing page's wall, its card comes first (data-lab-game, never data-mode-card: the modes found and their count stay as
+// they were), with its gallery look's picture or none (Tier Climb has no look: no picture, never Ring Breaker's), and it opens
+// blp=<id>, which plays on arrival (the canvas' data-blueprint-catalog). Checked in English at 1280 × 800 (Enter in the search),
+// in Polish at 360 × 740 ("cienki"), in Spanish at 390 × 844 ("hielo fino"; "hielo", 5 of its 9 letters, opens no game), on a
+// phone held sideways (844 × 390, the field at the page's top), in the studio's Ctrl+K palette (the game is the first option,
+// Enter switches to it) and in the studio's mode picker with Mode Lab already on (the game's card switches to it).
+await smokeBlock("search-lab-game", async () => {
+  const catalogOf = (p) => p.evaluate(() => document.querySelector("main canvas")?.getAttribute("data-blueprint-catalog") ?? null);
+  const waitCatalog = async (p, want, ms = 20000) => {
+    const deadline = Date.now() + ms;
+    let at = await catalogOf(p);
+    while (at !== want && Date.now() < deadline) {
+      await p.waitForTimeout(200);
+      at = await catalogOf(p);
+    }
+    return at;
+  };
+  // (it plays: the game's clock on the canvas runs past 1 s with no press, in any language)
+  const playing = (p) => p.waitForFunction(() => Number(document.querySelector("main canvas")?.getAttribute("data-blueprint-time") ?? 0) >= 1, null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const blpOf = (url) => new URL(url).searchParams.get("blp");
+  /** The wall after a search: the game's card (if any), what leads the grid and the modes it found. */
+  const wallState = (p) =>
+    p.evaluate(() => {
+      const lab = [...document.querySelectorAll("#modes [data-lab-game]")];
+      const lead = document.querySelector("#modes [data-lab-game], #modes [data-mode-card]");
+      const card = lab[0];
+      const box = card?.getBoundingClientRect();
+      return {
+        games: lab.map((el) => el.getAttribute("data-lab-game")),
+        lead: lead ? (lead.hasAttribute("data-lab-game") ? `game:${lead.getAttribute("data-lab-game")}` : `mode:${lead.getAttribute("data-mode-card")}`) : null,
+        alsoModeCard: !!card?.hasAttribute("data-mode-card"),
+        href: card?.getAttribute("href") ?? null,
+        img: card ? card.querySelector("img")?.getAttribute("src") ?? "" : null,
+        name: card?.querySelector("h3")?.textContent ?? null,
+        modes: [...document.querySelectorAll("#modes [data-mode-card]")].map((el) => el.getAttribute("data-mode-card")),
+        found: document.querySelector('[data-testid="modes-found"]')?.textContent ?? null,
+        inView: !!box && box.top >= 0 && box.top < innerHeight && box.left >= 0 && box.right <= innerWidth,
+        scrollWide: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    });
+  const wall = async ({ locale, q, width, height, touch = false, open = null }) => {
+    const run = { locale, q, width, height };
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      run.bare = await p.locator("[data-lab-game]").count();
+      const input = p.getByTestId("modes-search");
+      await input.scrollIntoViewIfNeeded();
+      await input.fill(q);
+      await p.waitForTimeout(500);
+      run.scrollY = await p.evaluate(() => Math.round(scrollY));
+      run.wall = await wallState(p);
+      // (a phone held sideways: the bar scrolls with the wall there, so the visitor's field is brought to the page's top)
+      if (height < 500) {
+        run.centred = run.wall.inView;
+        await input.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 64));
+        await p.waitForTimeout(200);
+        run.wall = await wallState(p);
+      }
+      if (open) {
+        const landing = p.url();
+        if (open === "enter") {
+          await input.focus();
+          await p.keyboard.press("Enter");
+        } else {
+          const card = p.locator("#modes [data-lab-game]").first();
+          await card.scrollIntoViewIfNeeded();
+          if (touch) await card.tap();
+          else await card.click();
+        }
+        await p.waitForURL((url) => url.href !== landing && url.pathname.includes("/simulator/"), { timeout: 30000 });
+        run.blp = blpOf(p.url());
+        run.catalog = await waitCatalog(p, run.blp);
+        run.played = await playing(p);
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  const opened = (r, id) => !r.error && r.blp === id && r.catalog === id && r.played === true;
+  const leads = (r, id) => !r.error && r.bare === 0 && r.wall.games.length === 1 && r.wall.games[0] === id && r.wall.lead === `game:${id}` && !r.wall.alsoModeCard && r.wall.modes.includes("blueprint") && !r.wall.scrollWide;
+
+  const en = await wall({ locale: "en", q: "last one", width: 1280, height: 800, open: "enter" });
+  check(
+    "search-lab-game: 'last one' on the English wall (1280 × 800) shows Last One In first, on its gallery picture, the three modes found as before, and Enter opens blp=lastIn, which plays",
+    leads(en, "lastIn") && en.wall.name === "Last One In" && /\/gallery\/last-one-in\.webp$/.test(en.wall.img) && /blp=lastIn/.test(en.wall.href) && JSON.stringify(en.wall.modes) === JSON.stringify(["blueprint", "fightLeague", "sandPlate"]) && en.wall.found === "3 modes" && opened(en, "lastIn"),
+    `(${JSON.stringify(en)})`,
+  );
+  const pl = await wall({ locale: "pl", q: "cienki", width: 360, height: 740, touch: true, open: "tap" });
+  check(
+    "search-lab-game: 'cienki' on the Polish wall (360 × 740) shows Cienki lód first, on its picture, in view under the bar, and a tap opens blp=thinIce, which plays",
+    leads(pl, "thinIce") && pl.wall.name === "Cienki lód" && /\/gallery\/thin-ice\.webp$/.test(pl.wall.img) && pl.wall.inView && opened(pl, "thinIce"),
+    `(${JSON.stringify(pl)})`,
+  );
+  const es = await wall({ locale: "es", q: "hielo fino", width: 390, height: 844, touch: true, open: "tap" });
+  const esShort = await wall({ locale: "es", q: "hielo", width: 390, height: 844, touch: true });
+  check(
+    "search-lab-game: 'hielo fino' on the Spanish wall (390 × 844) opens Hielo fino (blp=thinIce, it plays); 'hielo', 5 of its 9 letters, shows no game, only the Mode Lab card",
+    leads(es, "thinIce") && es.wall.name === "Hielo fino" && opened(es, "thinIce") && !esShort.error && esShort.wall.games.length === 0 && esShort.wall.lead === "mode:blueprint",
+    `(${JSON.stringify({ es, esShort })})`,
+  );
+  const side = await wall({ locale: "en", q: "thin ice", width: 844, height: 390, touch: true, open: "tap" });
+  const bare = await wall({ locale: "en", q: "tier climb", width: 1280, height: 800, open: "click" });
+  check(
+    "search-lab-game: held sideways (844 × 390) 'thin ice' shows Thin Ice first, in view with the field at the top, and opens it; Tier Climb, a game with no gallery look, shows no picture (never Ring Breaker's) and opens blp=tierClimb with no seed",
+    leads(side, "thinIce") && side.wall.inView && opened(side, "thinIce") && leads(bare, "tierClimb") && bare.wall.img === "" && /blp=tierClimb/.test(bare.wall.href) && !/seed=/.test(bare.wall.href) && opened(bare, "tierClimb"),
+    `(${JSON.stringify({ side, bare })})`,
+  );
+  const sideways = [];
+  for (const [locale, q, width, height, id] of [["pl", "cienki", 740, 360, "thinIce"], ["es", "hielo fino", 667, 375, "thinIce"], ["en", "last one", 915, 412, "lastIn"], ["pl", "thin ice", 932, 430, "thinIce"]]) sideways.push(await wall({ locale, q, width, height, touch: true }));
+  check(
+    "search-lab-game: held sideways at 740 × 360 (pl), 667 × 375 (es), 915 × 412 and 932 × 430 (pl, by its English name) the game leads the wall, in view with the field at the top, and the page does not scroll sideways",
+    sideways.every((r, i) => leads(r, ["thinIce", "thinIce", "lastIn", "thinIce"][i]) && r.wall.inView),
+    `(${JSON.stringify(sideways)})`,
+  );
+
+  // the studio: the Ctrl+K palette (in English and Polish) and the mode picker with Mode Lab on
+  const studio = async (locale, from, act) => {
+    const run = { locale, from };
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?${from}`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 });
+      await p.waitForTimeout(300);
+      await act(p, run);
+      await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      run.open = await p.locator("dialog[open]").count();
+      run.catalog = await waitCatalog(p, run.want);
+      run.played = await playing(p);
+      for (let i = 0; i < 20 && blpOf(p.url()) !== run.want; i++) await p.waitForTimeout(200);
+      run.blp = blpOf(p.url());
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  const palette = (q, want) => async (p, run) => {
+    run.want = want;
+    await p.keyboard.press("Control+k");
+    const box = p.locator('dialog input[role="combobox"]');
+    await box.waitFor({ timeout: 5000 });
+    await box.fill(q);
+    await p.waitForTimeout(300);
+    run.first = await p.locator('dialog [role="option"]').first().evaluate((el) => ({ game: el.getAttribute("data-lab-game"), selected: el.getAttribute("aria-selected"), text: (el.textContent ?? "").replace(/\s+/g, " ").trim() })).catch(() => null);
+    run.active = await box.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") ?? "")?.getAttribute("data-lab-game") ?? null);
+    await p.keyboard.press("Enter");
+  };
+  const palEn = await studio("en", "mode=classic", palette("last one", "lastIn"));
+  const palPl = await studio("pl", "mode=classic", palette("cienki", "thinIce"));
+  check(
+    "search-lab-game: in the studio's Ctrl+K palette 'last one' (and Polish 'cienki') is the first option, selected, the game beside Mode Lab's name; Enter closes the palette and plays that game (blp=lastIn, thinIce)",
+    [palEn, palPl].every((r) => !r.error && r.first?.game === r.want && r.first.selected === "true" && r.active === r.want && r.open === 0 && r.catalog === r.want && r.played && r.blp === r.want) && palEn.first.text === "Last One InMode Lab" && palPl.first.text.startsWith("Cienki lód"),
+    `(${JSON.stringify({ palEn, palPl })})`,
+  );
+  const picker = await studio("en", "mode=blueprint&blp=ringBreaker", async (p, run) => {
+    run.want = "thinIce";
+    run.before = await waitCatalog(p, "ringBreaker");
+    await p.getByTestId("stage-strip").getByRole("button").first().click();
+    const search = p.locator('dialog [data-testid="modes-search"]');
+    await search.waitFor({ timeout: 10000 });
+    await search.fill("thin ice");
+    await p.waitForTimeout(400);
+    run.lead = await p.evaluate(() => {
+      const el = document.querySelector("dialog [data-lab-game], dialog [data-mode-card]");
+      return el ? (el.hasAttribute("data-lab-game") ? `game:${el.getAttribute("data-lab-game")}` : `mode:${el.getAttribute("data-mode-card")}`) : null;
+    });
+    await p.locator("dialog [data-lab-game]").first().click();
+  });
+  check(
+    "search-lab-game: in the studio's mode picker with Mode Lab on Ring Breaker, 'thin ice' leads with Thin Ice's card, which switches to Thin Ice and plays it",
+    !picker.error && picker.before === "ringBreaker" && picker.lead === "game:thinIce" && picker.open === 0 && picker.catalog === "thinIce" && picker.played && picker.blp === "thinIce",
+    `(${JSON.stringify(picker)})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

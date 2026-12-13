@@ -1,5 +1,6 @@
 import type { ModeId } from "@/lib/physics/types";
 import { fold, shelfOf, type ShelfId } from "@/lib/siteDesign";
+import { cardQuery } from "@/lib/thumbnails/heroMoments"; // --- lab-game-search --- (round four S3.1) Mode Lab's card look, for a game with no gallery look
 
 /*
  * --- mode-search --- What the search of the modes wall and of the studio's mode picker matches. A visitor types what they
@@ -211,3 +212,106 @@ export function searchModes(items: readonly ModeSearchItem[], query: string, loc
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
   return scored.map((x) => x.id);
 }
+
+// --- lab-game-search ---
+/*
+ * --- lab-game-search --- (round four S3.1) A Mode Lab game opens by its own name. Typed on the landing page's wall, in the
+ * studio's mode picker or in its command palette, "last one" or "thin ice" (Polish "cienki", Spanish "hielo fino") shows that
+ * game first and opens it: until now they listed only Mode Lab's card, which opens Ring Breaker, the game of its picture.
+ * A game is found by its names alone (no hidden words: D15's stay as they are): the folded query, as searchModes folds it, must
+ * start one of its folded names and hold at least 60% of that name's letters, so a query still being typed ("thin", 4 of 7
+ * letters; "hielo", 5 of 9) and a word that names modes ("peg", "ring", "glass", "colour") open no game. Exactly one game must
+ * answer; with two, none is shown (the Mode Lab card lists them all).
+ * The games are the page's Blueprints messages, one entry per game of the catalog keyed by its id (tests/siteRedesign.test.ts
+ * pins the keys to the catalog), so a new game of the catalog opens by its name with no edit here, and the Blueprint language
+ * stays imported by Mode Lab's own files alone (tests/blueprintSchema.test.ts). The landing page builds its list on the server
+ * (its client messages hold no Blueprints namespace): the page's names, the English names on a Polish or Spanish page, and each
+ * game's gallery look with its picture. The studio's picker and palette read the page's messages, so on a Polish or Spanish
+ * studio page a game opens by that language's name alone, on Mode Lab's card look with its own blp (labGameLook).
+ */
+
+/** A Mode Lab game a search can open, in the page's language. */
+export interface LabGame {
+  /** Its catalog id: the Blueprints message key and the link's `blp`. */
+  id: string;
+  /** The names it opens by: the page's language's, and on a landing page in another language the English one too. */
+  names: string[];
+  /** Its name in the page's language. */
+  name: string;
+  /** Its one-liner in the page's language (the Blueprints message's `line`). */
+  line: string;
+  /** The studio link's query (no "?"): its gallery look, or Mode Lab's card look on this game. */
+  look: string;
+  /** Its gallery look's picture (`/gallery/<id>.webp`, before assetPath); none without one, never another game's. */
+  image?: string;
+}
+
+/** A game's look in the gallery (src/content/gallery.ts): the link's query and the picture's address. */
+export interface LabGameGalleryLook {
+  query: string;
+  image: string;
+}
+
+/** The share of a name's letters a query must hold before it opens that name's game. */
+export const LAB_GAME_MIN_SHARE = 0.6;
+
+/** A game's studio link (a query string): its gallery look's, or else Mode Lab's card look with `blp` set to it and no seed. */
+export function labGameLook(id: string, galleryQuery?: string): string {
+  if (galleryQuery) return galleryQuery;
+  const params = new URLSearchParams(cardQuery("blueprint"));
+  params.set("blp", id);
+  params.delete("seed");
+  return params.toString();
+}
+
+/** The gallery's Mode Lab looks by game: the first look of each `blp`, with its picture. */
+export function labGalleryLooks(presets: readonly { id: string; mode: string; query: string }[]): Record<string, LabGameGalleryLook> {
+  const looks: Record<string, LabGameGalleryLook> = {};
+  for (const preset of presets) {
+    const id = preset.mode === "blueprint" ? new URLSearchParams(preset.query).get("blp") : null;
+    if (id && !looks[id]) looks[id] = { query: preset.query, image: `/gallery/${preset.id}.webp` };
+  }
+  return looks;
+}
+
+/** A text of a Blueprints message's game ("" where there is none). */
+function gameText(game: unknown, key: "name" | "line"): string {
+  const value = game && typeof game === "object" ? (game as Record<string, unknown>)[key] : undefined;
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * The games of a page's Blueprints messages, in their order. `english`: the English Blueprints messages, whose names open each
+ * game too (the landing page in Polish or Spanish); `looks`: each game's gallery look (labGalleryLooks).
+ */
+export function labGamesOf(blueprints: unknown, english?: unknown, looks: Readonly<Record<string, LabGameGalleryLook | undefined>> = {}): LabGame[] {
+  if (!blueprints || typeof blueprints !== "object") return [];
+  const en = english && typeof english === "object" ? (english as Record<string, unknown>) : {};
+  const games: LabGame[] = [];
+  for (const [id, game] of Object.entries(blueprints as Record<string, unknown>)) {
+    const name = gameText(game, "name");
+    if (!name) continue;
+    const other = gameText(en[id], "name");
+    const look = looks[id];
+    games.push({ id, names: other && other !== name ? [name, other] : [name], name, line: gameText(game, "line"), look: labGameLook(id, look?.query), ...(look ? { image: look.image } : {}) });
+  }
+  return games;
+}
+
+/** A text as searchModes reads it: folded, its words joined by one space. */
+const foldedWords = (text: string) => tokens(text).join(" ");
+const letterCount = (text: string) => text.replace(/[^a-z0-9]/g, "").length;
+
+/** The one game a query names (it starts one of the game's names and holds 60% of its letters or more), or null. */
+export function findLabGame<G extends Pick<LabGame, "names">>(games: readonly G[], query: string): G | null {
+  const typed = foldedWords(query);
+  if (!typed) return null;
+  const hits = games.filter((game) =>
+    game.names.some((name) => {
+      const full = foldedWords(name);
+      return full.startsWith(typed) && letterCount(typed) >= LAB_GAME_MIN_SHARE * letterCount(full);
+    }),
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+// --- end lab-game-search ---

@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { ModeId } from "@/lib/physics/types";
 import { MODE_SHELF_IDS, MODE_SORT_IDS, SHOW_SHELF_EVENT, WALL_QUERY_MAX, isNewMode, modeShelves, shelfOf, sortModes, wallStateFromSearch, wallStateToSearch, type ModeSort, type ShelfId } from "@/lib/siteDesign";
-import { searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
+import { findLabGame, searchModes, type LabGame, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search --- --- lab-game-search ---
 import { readRecentModes, rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
 import { takeHandedState } from "@/lib/siteTrail"; // --- site-nav --- a language switch hands the wall's history state over
 import { cardHref, cardQuery } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
@@ -98,6 +98,13 @@ function wallHistory(): { q: string } | null {
  * --- mode-search --- (round three S2.3) `searchWords` gives a mode more words its search finds it by: the landing page and the
  * picker hand Mode Lab the names of its catalog's games in the page's language (this wall reads no Blueprints message: the
  * landing page's client messages do not hold them).
+ * --- lab-game-search --- (round four S3.1) `labGames`: Mode Lab's games, of which the one a search names (lib/modeSearch.ts
+ * findLabGame: "last one", "cienki", "hielo fino") comes first, on a card of its own while Mode Lab is in the list. The landing
+ * page's card links to the game's look (its gallery look, or Mode Lab's card look on that game) and plays it on arrival; the
+ * picker's sends Mode Lab with that look, the current mode or not. Its picture is its gallery look's, or none (never Ring
+ * Breaker's, the Mode Lab card's). It carries data-lab-game, not data-mode-card: it is no mode card, so the picker's arrow keys,
+ * its tab stop, the found count and the card counts stay the modes'. Enter in the search opens it, and in the picker the down
+ * arrow goes to it first.
  */
 export default function ModesOverview({
   interactive = false,
@@ -107,6 +114,7 @@ export default function ModesOverview({
   focusRef,
   surpriseLabel,
   searchWords,
+  labGames,
 }: {
   interactive?: boolean;
   current?: ModeId;
@@ -118,6 +126,8 @@ export default function ModesOverview({
   surpriseLabel?: string;
   /** --- mode-search --- (round three S2.3) More search words per mode, in the page's language (Mode Lab: its games' names). */
   searchWords?: Partial<Record<ModeId, string>>;
+  /** --- lab-game-search --- (round four S3.1) Mode Lab's games, in the page's language: the one a search names opens first. */
+  labGames?: readonly LabGame[];
 }) {
   const t = useTranslations("Modes");
   const headings = useTranslations("Headings");
@@ -162,6 +172,8 @@ export default function ModesOverview({
   const flat = !!q || sort !== "featured";
   const listed = sort === "featured" ? onShelf : sortModes(onShelf, sort, nameOf, locale);
   const tabStop = stoodOn && listed.includes(stoodOn) ? stoodOn : current && listed.includes(current) ? current : listed[0];
+  // --- lab-game-search --- (round four S3.1) the game the search names, while Mode Lab is in the list (a shelf without it hides it too)
+  const labHit = q && labGames?.length && listed.includes("blueprint") ? findLabGame(labGames, q) : null;
 
   const changeQuery = (value: string) => {
     const next = value.slice(0, WALL_QUERY_MAX);
@@ -191,6 +203,13 @@ export default function ModesOverview({
     // --- card-looks --- (a card of another mode brings the look its picture shows; the current mode's card, the Recent row and
     // Surprise me switch the mode as before)
     const detail: ModeId | SelectModeLook = withLook && id !== current ? { mode: id, look: cardQuery(id) } : id;
+    window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail }));
+    onPicked?.();
+  };
+  // --- lab-game-search --- (round four S3.1) the picker's game card: Mode Lab with the game's look, even when Mode Lab is shown
+  const pickGame = (game: LabGame) => {
+    rememberRecentMode("blueprint", current);
+    const detail: SelectModeLook = { mode: "blueprint", look: game.look };
     window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail }));
     onPicked?.();
   };
@@ -416,7 +435,8 @@ export default function ModesOverview({
     else to.focus();
   };
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const first = () => sectionRef.current?.querySelector<HTMLElement>("[data-mode-card]");
+    // (--- lab-game-search --- the game a search names leads: Enter opens it, the picker's down arrow goes to it)
+    const first = () => sectionRef.current?.querySelector<HTMLElement>("[data-lab-game]") ?? sectionRef.current?.querySelector<HTMLElement>("[data-mode-card]");
     if (e.key === "Enter" && q) {
       e.preventDefault();
       // On a touch screen the keyboard's key says "Search": it closes the keyboard and the list stays.
@@ -425,7 +445,7 @@ export default function ModesOverview({
       else first()?.click();
     } else if (e.key === "ArrowDown" && interactive) {
       e.preventDefault();
-      (sectionRef.current?.querySelector<HTMLElement>('[data-mode-card][tabindex="0"]') ?? first())?.focus();
+      (sectionRef.current?.querySelector<HTMLElement>("[data-lab-game]") ?? sectionRef.current?.querySelector<HTMLElement>('[data-mode-card][tabindex="0"]') ?? first())?.focus();
     } else if (e.key === "Escape" && query) {
       // Esc empties a search first (in the picker too: the dialog closes on the next one)
       e.preventDefault();
@@ -500,6 +520,56 @@ export default function ModesOverview({
             {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
             <MaskIcon name="info" className="h-4 w-4" />
           </span>
+        </Link>
+      </div>
+    );
+  };
+
+  // --- lab-game-search --- (round four S3.1) the card of the game a search names, ahead of the modes it found
+  const labCard = (game: LabGame) => {
+    const content = (
+      <PosterCard
+        image={game.image ? assetPath(game.image) : undefined}
+        alt={t("previewAlt", { name: game.name })}
+        name={game.name}
+        tag={nameOf("blueprint")}
+        description={game.line}
+        headingLevel="h3"
+      />
+    );
+    const cardClass = cx("group block min-w-0 rounded-xl cursor-pointer", picker ? "scroll-mt-40" : "scroll-mt-48");
+    if (interactive) {
+      const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          pickGame(game);
+        } else if ((e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "ArrowUp") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          // (the modes' cards are its neighbours: the arrows lead there, or back up to the search)
+          e.preventDefault();
+          if (e.key === "ArrowUp") inputRef.current?.focus();
+          else (sectionRef.current?.querySelector<HTMLElement>('[data-mode-card][tabindex="0"]') ?? sectionRef.current?.querySelector<HTMLElement>("[data-mode-card]"))?.focus();
+        }
+      };
+      return (
+        <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className={cardClass} onClick={() => pickGame(game)} onKeyDown={onKey}>
+          {content}
+        </div>
+      );
+    }
+    const href = `/simulator?${game.look}`;
+    return (
+      <div key={`lab-${game.id}`} className="relative min-w-0">
+        <Link
+          href={href}
+          data-lab-game={game.id}
+          className={cardClass}
+          onClick={(e) => {
+            rememberRecentMode("blueprint");
+            playOnArrivalClick(e, href); // --- play-on-arrival --- the game plays as the studio opens
+            pendingClick(e); // --- link-pending --- the card dims until the studio arrives
+          }}
+        >
+          {content}
         </Link>
       </div>
     );
@@ -649,6 +719,7 @@ export default function ModesOverview({
         )}
       </div>
       <div className={cx(wallGrid, picker ? "mt-6" : "mt-10")}>
+        {labHit && labCard(labHit) /* --- lab-game-search --- (a search: the flat grid, the game first) */}
         {flat
           ? listed.map((m) => card(m, "h3"))
           : shelves
