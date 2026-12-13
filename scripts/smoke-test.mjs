@@ -15761,18 +15761,24 @@ await smokeBlock("paywall-gate", async () => {
 });
 
 await smokeBlock("code-obfuscation", async () => {
-// --- code-obfuscation --- the shipped simulator app chunk is obfuscated (the proprietary banner, hexadecimal-mangled
-// identifiers, and no readable PhysicsEngine / bounceMath / FinderRequest), and no source map is served for it. The
+// --- code-obfuscation --- the shipped simulator app chunk is obfuscated (the proprietary banner, the obfuscator's own
+// marks, and no readable PhysicsEngine / bounceMath / FinderRequest), and no source map is served for it. The
 // expectation follows the build: OBFUSCATE=0 serves a debug (un-obfuscated) build, so the check inverts there; the .map
 // 404 holds either way (productionBrowserSourceMaps is off). page.request.get() fires no page "response" event, so the
 // deliberate .map 404 is not counted by the "no failed same-origin requests" check below. Note PhysicsEngine and
 // FinderRequest are logic identifiers obfuscation removes outright; bounceMath is a SimulatorSettings key, so property
 // access and label strings keep that name (renameProperties must stay off for React/Next) – it is only checked for not
-// being declared as readable code, while the hex-mangling signature (_0x…, which plain minified output never has) proves
-// the chunk really was obfuscated.
+// being declared as readable code, while the obfuscator's marks prove the chunk really was obfuscated.
+// --- obfuscator-marks --- (round four S1.2, D1) The marks are two signatures that only the obfuscator leaves, whatever
+// names it gives (hexadecimal `_0x…` names until 1.19.0, short mangled ones since): it writes `undefined` as `void 0x0`
+// and every number in hexadecimal, so webpack's numeric module keys become `{0x1a2:(` or `,0x1a2:(`. Plain minified output
+// has neither (it writes `void 0` and decimal keys): at least 20 of each, in the page chunk, the engine's chunk and the
+// drawing chunk.
 {
   const expectObfuscated = process.env.OBFUSCATE !== "0";
   const BANNER = "/*! JumpingBallsLive - proprietary software.";
+  const marksOf = (text) => ({ voids: (text.match(/void 0x0/g) || []).length, keys: (text.match(/[{,]0x[0-9a-f]+:\(/g) || []).length }); // --- obfuscator-marks ---
+  const marked = (marks) => marks.voids >= 20 && marks.keys >= 20;
   const simHtml = await (await page.request.get(`${BASE}/en/simulator/`)).text();
   const m = simHtml.match(/_next\/static\/chunks\/app\/[^"'\\\s]*?simulator\/page-[^"'\\\s]*?\.js/);
   const chunkRel = m ? m[0] : null;
@@ -15782,14 +15788,14 @@ await smokeBlock("code-obfuscation", async () => {
     const res = await page.request.get(`${BASE}/${chunkRel}`);
     const js = res.ok() ? await res.text() : "";
     const banner = js.startsWith(BANNER);
-    const mangled = (js.match(/_0x[0-9a-f]{4,}/g) || []).length;
+    const marks = marksOf(js); // --- obfuscator-marks ---
     const present = ["PhysicsEngine", "FinderRequest"].filter((id) => js.includes(id));
     const readableDecl = /\b(?:class|function)\s+(?:PhysicsEngine|bounceMath|FinderRequest)\b/.test(js);
     if (expectObfuscated) {
       check(
-        "code-obfuscation: the shipped simulator chunk is obfuscated (banner, hex-mangled identifiers, no readable PhysicsEngine/bounceMath/FinderRequest)",
-        res.ok() && banner && mangled >= 20 && present.length === 0 && !readableDecl,
-        `(${chunkRel}: ok ${res.ok()}, banner ${banner}, _0x×${mangled}, present [${present.join(", ") || "none"}], readableDecl ${readableDecl})`,
+        "code-obfuscation: the shipped simulator chunk is obfuscated (banner, the obfuscator's marks: void 0x0 and hexadecimal module keys, no readable PhysicsEngine/bounceMath/FinderRequest)",
+        res.ok() && banner && marked(marks) && present.length === 0 && !readableDecl,
+        `(${chunkRel}: ok ${res.ok()}, banner ${banner}, void 0x0×${marks.voids}, 0x keys×${marks.keys}, present [${present.join(", ") || "none"}], readableDecl ${readableDecl})`,
       );
     } else {
       check(
@@ -15803,22 +15809,36 @@ await smokeBlock("code-obfuscation", async () => {
   }
   // --- low-findings --- where the hot loop really is (README "Obfuscation and the licence", scripts/obfuscate.mjs): the engine –
   // found by the director's "near-disaster" string, which survives obfuscation (the string array is off) – sits in a shared
-  // numbered chunk of the simulator page, not in its page chunk, and that chunk is obfuscated as well (inverted for OBFUSCATE=0)
+  // numbered chunk of the simulator page, not in its page chunk, and that chunk is obfuscated as well (inverted for OBFUSCATE=0).
+  // --- obfuscator-marks --- (round four S1.2) So is the mode drawing's numbered chunk (studio-chunk-split,
+  // scripts/lib/studio-chunks.cjs), found by the renderers' "FLASHING LIGHTS" badge, a string that survives the same way
+  // (with its space written as \x20 once obfuscated).
   {
     const shared = [...new Set(simHtml.match(/_next\/static\/chunks\/\d+-[0-9a-f]+\.js/g) || [])];
     const engine = [];
+    const drawing = []; // --- obfuscator-marks ---
+    const drawingBadge = /FLASHING(?: |\\x20)LIGHTS/;
     for (const rel of shared) {
       const r = await page.request.get(`${BASE}/${rel}`);
       const text = r.ok() ? await r.text() : "";
-      if (text.includes("near-disaster")) engine.push({ rel, banner: text.startsWith(BANNER), mangled: (text.match(/_0x[0-9a-f]{4,}/g) || []).length, readable: /\b(?:class|function)\s+PhysicsEngine\b/.test(text) });
+      if (text.includes("near-disaster")) engine.push({ rel, banner: text.startsWith(BANNER), ...marksOf(text), readable: /\b(?:class|function)\s+PhysicsEngine\b/.test(text) });
+      if (drawingBadge.test(text)) drawing.push({ rel, banner: text.startsWith(BANNER), ...marksOf(text) }); // --- obfuscator-marks ---
     }
     const pageJs = chunkRel ? await (await page.request.get(`${BASE}/${chunkRel}`)).text() : "";
     const inPage = pageJs.includes("near-disaster");
     const e = engine[0];
     check(
       expectObfuscated ? "code-obfuscation: the engine's hot loop is in a shared numbered chunk of the simulator page (not its page chunk), obfuscated too" : "code-obfuscation: OBFUSCATE=0 – the engine's hot loop is in a shared numbered chunk of the simulator page (not its page chunk), un-obfuscated",
-      engine.length === 1 && !inPage && (expectObfuscated ? e.banner && e.mangled >= 20 && !e.readable : !e.banner),
+      engine.length === 1 && !inPage && (expectObfuscated ? e.banner && marked(e) && !e.readable : !e.banner),
       `(${shared.length} shared chunks, engine in ${JSON.stringify(engine)}, in the page chunk ${inPage})`,
+    );
+    // --- obfuscator-marks ---
+    const d = drawing[0];
+    const drawingInPage = drawingBadge.test(pageJs);
+    check(
+      expectObfuscated ? "code-obfuscation: the mode drawing is in a shared numbered chunk of the simulator page of its own (not its page chunk, not the engine's), obfuscated too" : "code-obfuscation: OBFUSCATE=0 – the mode drawing is in a shared numbered chunk of the simulator page of its own (not its page chunk, not the engine's), un-obfuscated",
+      drawing.length === 1 && !drawingInPage && d.rel !== e?.rel && (expectObfuscated ? d.banner && marked(d) : !d.banner),
+      `(${shared.length} shared chunks, drawing in ${JSON.stringify(drawing)}, in the page chunk ${drawingInPage})`,
     );
   }
 }
