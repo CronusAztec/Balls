@@ -99,7 +99,8 @@ export function describeBlueprint(bp: Blueprint): string {
       case "ringsCleared":
         return `every ring is broken ${say}`;
       case "count":
-        return `${c.what} reaches ${c.atLeast !== null ? `${c.atLeast}` : `${c.atMost} or less`} ${say}`;
+        // (--- lab-summary-crowd --- round four M2 review: a count of one body's balls says which, as Wake the Sleepers' sleepers)
+        return `${c.what}${c.of ? ` of ${c.of}` : ""} reaches ${c.atLeast !== null ? `${c.atLeast}` : `${c.atMost} or less`} ${say}`;
       case "tier":
         return `a ball reaches tier ${c.atLeast} ${say}`;
       case "teamsLeft":

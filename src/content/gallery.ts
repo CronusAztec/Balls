@@ -860,14 +860,14 @@ export const GALLERY: readonly GalleryPreset[] = [
   // games with no trigonometry: Node and Chromium play the same run of a seed (each seed below measured in both, in the 800 × 450,
   // 450 × 450 and 450 × 800 worlds). Each picture's camera leaves out the game's English title and counters in the box's top-left
   // corner (the crop's top runs under them).
-  // Wake the Sleepers, seed 22: RED WOKE MORE, 23 to 20, over at 17.75 s in the 800 × 450 world (26 to 17 at 17.63 s in 450 × 450,
-  // 25 to 18 at 17.18 s in 450 × 800), the same in Chromium (the page's banner at 16.3 s on a laptop and 16.1 s on a phone, 1.5 s
-  // before the run's end). The picture: red and blue among the grey crowd at 6 s, two sleepers waking in bursts of grey dust at the
-  // bottom left
+  // Wake the Sleepers, seed 15 (--- lab-lastin-spawn --- re-picked in the M2 review, when the crowd began to start apart: seed 22
+  // then ended 37 to 6): RED WOKE MORE, 28 to 15, over at 16.88 s in the 800 × 450 world (28 to 15 at 17.18 s in 450 × 450, 26
+  // to 17 at 17.8 s in 450 × 800), the same in Chromium (the finder's engine). The picture: 12 red and 6 blue among 25 grey
+  // sleepers at 6 s
   {
     id: "wake-the-sleepers",
     mode: "blueprint",
-    query: "mode=blueprint&glow=1&blp=sleepers&seed=22",
+    query: "mode=blueprint&glow=1&blp=sleepers&seed=15",
     previewAt: 6,
     camera: { y: 0.66, zoom: 1.15 },
     name: { en: "Wake the Sleepers", pl: "Pobudka", es: "Hora de despertar" },

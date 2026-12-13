@@ -4651,7 +4651,8 @@
         "tier": "the top tier",
         "time": "the clock",
         "fit": "the count of balls that fit through an exit",
-        "var": "“{name}”"
+        "var": "“{name}”",
+        "ballsOf": "the count of balls called {body}"
       },
       "target": {
         "self": "the ball",

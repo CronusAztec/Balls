@@ -4651,7 +4651,8 @@
         "tier": "najwyższy poziom",
         "time": "zegar",
         "fit": "liczba kulek mieszczących się w wyjściu",
-        "var": "licznik „{name}”"
+        "var": "licznik „{name}”",
+        "ballsOf": "liczba kulek {body}"
       },
       "target": {
         "self": "kulka",

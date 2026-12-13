@@ -1909,13 +1909,13 @@ Ends: when 1 team or fewer are left "{winner} STAYS IN"; after 60 s at the lates
 
 A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins.
 
-Link: `?mode=blueprint&blp=sleepers` · digest `2069f4dd` · check: playable, median end 15.75 s, outcomes "BLUE WOKE MORE", "RED WOKE MORE".
+Link: `?mode=blueprint&blp=sleepers` · digest `36e709f1` · check: playable, median end 15.66 s, outcomes "RED WOKE MORE", "BLUE WOKE MORE".
 
 ```text
 "Wake the Sleepers": "A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins."
 Arena: a box, no gravity, bounce 1.
 Bodies: sleeper (9 px, team 5), red (10 px), blue (10 px, team 1).
-Start: (max(0, min(8, total))) sleepers at random places; (max(0, min(8, total - 8))) sleepers at random places; (max(0, min(8, total - 16))) sleepers at random places; (max(0, min(8, total - 24))) sleepers at random places; (max(0, min(8, total - 32))) sleepers at random places; (max(0, min(8, total - 32 - 8 * n))) sleepers at random places, again every 0.02 s (up to 400).
+Start: (max(0, min(8, total))) sleepers at random places apart; (max(0, min(8, total - 8))) sleepers at random places apart; (max(0, min(8, total - 16))) sleepers at random places apart; (max(0, min(8, total - 24))) sleepers at random places apart; (max(0, min(8, total - 32))) sleepers at random places apart; (max(0, min(8, total - 32 - 8 * n))) sleepers at random places apart, again every 0.02 s (up to 400).
 Rule: at the start: spawn 1 red at the left, then spawn 1 blue at the right.
 Rule: when sleeper touches red (18% of the time): spawn 1 red at the ball, then remove it, then red + 1, then a burst.
 Rule: when sleeper touches blue (18% of the time): spawn 1 blue at the ball, then remove it, then blue + 1, then a burst.
@@ -1924,7 +1924,7 @@ Rule: when sleeper touches blue: a hit note.
 Rule: every 0.25 s: speed every ball × 0.2.
 Rule: every 0.25 s: speed every ball × ((200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)).
 Rule: every 0.25 s: speed every ball × ((200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)).
-Ends: when balls reaches 0 or less "{winner} WOKE MORE"; after 60 s at the latest "{winner} LEADS"; the winner is mostBalls.
+Ends: when balls of sleeper reaches 0 or less "{winner} WOKE MORE"; after 60 s at the latest "{winner} LEADS"; the winner is mostBalls.
 ```
 
 ```json
@@ -2142,37 +2142,37 @@ Ends: when balls reaches 0 or less "{winner} WOKE MORE"; after 60 s at the lates
  },
  "spawners": [
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total))",
    "speed": 0
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total - 8))",
    "speed": 0
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total - 16))",
    "speed": 0
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total - 24))",
    "speed": 0
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total - 32))",
    "speed": 0
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "sleeper",
    "count": "max(0, min(8, total - 32 - 8 * n))",
    "everySec": 0.02,

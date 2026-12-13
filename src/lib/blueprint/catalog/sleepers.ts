@@ -8,9 +8,14 @@
  * and more when only a few sleepers are left, so the last sleeper cannot hide in a corner for long. Heard: a touch (a note a
  * colour), each wake (a merge chord) and the wall bounces; the sleepers' clashes are not.
  * The box has no exits and turns no wall, so the run takes no trigonometry: Node and Chromium play the same run of a seed.
- * Measured (round four M2.3, the finder's engine): seeds 1-100 end by 27 s in each of the 800 × 450, 450 × 450
- * and 450 × 800 worlds (median 16.47, 16.4 and 16.47 s; 10.72-25.08 s in all), every one by its finish rule, RED and BLUE
- * about half each (51, 48 and 46 RED), and Chromium plays the same run as Node on all 300.
+ * --- lab-lastin-spawn --- (round four M2 review) The crowd starts apart, at 'scatter' as Last One In's: at 'random' two
+ * sleepers overlapped on all of seeds 1-100 (877 pairs, as deep as 17.9 px); at 'scatter' none do on the ready frame, at every
+ * slider value. Past 48 the slider's top values place the rest a step or two later, in a fuller box, where scatter's 16 draws
+ * ran out on 2 of 100 seeds (seed 36 at 53-61, seed 20 at 59 and 61: one pair each, up to 9.9 px deep).
+ * The wakers still fly in from the sides on the first step, where one lands on a sleeper on 61 of 100 seeds (its first touch).
+ * Measured (round four M2 review, the finder's engine): seeds 1-100 end by 27 s in each of the 800 × 450, 450 × 450 and
+ * 450 × 800 worlds (median 16.05, 16.5 and 16.58 s; 11-23.43 s in all), every one by its finish rule, RED and BLUE about half
+ * each (51, 50 and 47 RED), and Chromium plays the same run as Node on all 300.
  */
 export const sleepers = {
   v: 1,
@@ -26,15 +31,15 @@ export const sleepers = {
     { id: "red", start: 1 },
     { id: "blue", start: 1 },
   ],
-  // the whole crowd at once: five spawners of eight on the first step, and a sixth for the rest, eight a firing (n is its
+  // the whole crowd at once, apart: five spawners of eight on the first step, and a sixth for the rest, eight a firing (n is its
   // firing, 1 the first): 41 sleepers take one more, the slider's 61 three; the two wakers come in by the start rule
   spawners: [
-    { body: "sleeper", at: "random", count: "max(0, min(8, total))", speed: 0 },
-    { body: "sleeper", at: "random", count: "max(0, min(8, total - 8))", speed: 0 },
-    { body: "sleeper", at: "random", count: "max(0, min(8, total - 16))", speed: 0 },
-    { body: "sleeper", at: "random", count: "max(0, min(8, total - 24))", speed: 0 },
-    { body: "sleeper", at: "random", count: "max(0, min(8, total - 32))", speed: 0 },
-    { body: "sleeper", at: "random", count: "max(0, min(8, total - 32 - 8 * n))", speed: 0, everySec: 0.02, maxTotal: 400 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total))", speed: 0 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total - 8))", speed: 0 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total - 16))", speed: 0 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total - 24))", speed: 0 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total - 32))", speed: 0 },
+    { body: "sleeper", at: "scatter", count: "max(0, min(8, total - 32 - 8 * n))", speed: 0, everySec: 0.02, maxTotal: 400 },
   ],
   rules: [
     { when: "start", do: [{ act: "spawn", body: "red", count: 1, at: "left", speed: 240, dir: "right" }, { act: "spawn", body: "blue", count: 1, at: "right", speed: 240, dir: "left" }] },

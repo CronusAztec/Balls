@@ -7,8 +7,9 @@
  * nothing else, and a recolouring the rule's merge or team change already implies. A value is a number, a plain string
  * (an id the spec's author chose), or another phrase to say first. Pure data: no DOM, no messages, no engine.
  */
+import { compileBlueprintFormula, evaluateBlueprintFormula, SLOT } from "./formula";
 import { BLUEPRINT_LIMITS as L } from "./limits";
-import { BALL_TRIGGERS, COUNT_REFS, type Blueprint, type BlueprintAction, type BlueprintRule, type Num } from "./schema";
+import { BALL_TRIGGERS, COUNT_REFS, type Blueprint, type BlueprintAction, type BlueprintRule, type BlueprintSpawner, type Num } from "./schema";
 
 /** One message (`Blueprint.how.<key>`) with its values; a phrase value is said first and put in its place. */
 export interface SummaryPhrase {
@@ -70,10 +71,74 @@ function fixed(c: Ctx, n: Num): number | null {
 
 /**
  * --- blueprint-catalog-c2 --- review fix (C2): a body that is not a player but a token – a ball its own ballHit rule removes
- * at its first touch (Hot Potato's spark) – is left out of the start's balls and teams.
+ * at its first touch (Hot Potato's spark) – is left out of the start's balls and teams. --- lab-summary-crowd --- (round four
+ * M2 review) At its first touch only: a rule that fires on some touches (a chance, every n-th) leaves a player, as Wake the
+ * Sleepers' grey crowd, which a touch wakes 18% of the time.
  */
 function isToken(c: Ctx, body: string): boolean {
-  return c.bp.rules.some((r) => r.when === "ballHit" && r.of === body && r.do.some((a) => a.act === "remove" && a.target === "self"));
+  return c.bp.rules.some((r) => r.when === "ballHit" && r.of === body && r.chance >= 1 && r.every <= 1 && r.do.some((a) => a.act === "remove" && a.target === "self"));
+}
+
+// --- lab-summary-crowd --- (round four M2 review) the start's crowd as the runtime makes it: Wake the Sleepers said "2 balls,
+// one more every 0.02 s" for its 41 sleepers and two wakers, as its sleepers' counts are formulas of the firing and the slider
+/** How long after the run starts a spawner that then stops on its own still makes the start's crowd (s): a top-up. */
+const START_TOPUP_SEC = 1;
+
+/**
+ * A spawner's count at its firing `n` (1 the first), as the start fixes it: a plain number, a variable's start, or a formula of
+ * n and the spec's variables alone, worked out with each variable at its start (the first firings come before any rule). Null
+ * for a formula that reads the run (the clock, a draw, the balls…) or that does not compile.
+ */
+function countAtFiring(c: Ctx, num: Num, n: number): number | null {
+  if (typeof num === "number" || c.bp.vars.some((v) => v.id === num.trim())) return plain(c, num);
+  const ids = c.bp.vars.map((v) => v.id);
+  const compiled = compileBlueprintFormula(num, ids);
+  if (!compiled.ok) return null;
+  // (every slot below the variables but n is the run's: t, b, r, balls, tiles, escaped, tier, size, speed)
+  const runSlots = ((1 << SLOT.firstVar) - 1) & ~(1 << SLOT.n);
+  if (compiled.formula.slotMask & runSlots) return null;
+  const slots = new Float64Array(SLOT.firstVar + ids.length);
+  slots[SLOT.n] = n;
+  c.bp.vars.forEach((v, i) => (slots[SLOT.firstVar + i] = v.start));
+  const value = evaluateBlueprintFormula(compiled.formula, slots);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Whether a count slot is a formula that reads its firing (n). */
+function readsFiring(c: Ctx, num: Num): boolean {
+  if (typeof num === "number") return false;
+  const compiled = compileBlueprintFormula(num, c.bp.vars.map((v) => v.id));
+  return compiled.ok && (compiled.formula.slotMask & (1 << SLOT.n)) !== 0;
+}
+
+/**
+ * A spawner's balls at the start (null: its count is a formula of the run) and whether it goes on making balls. Its first
+ * firing is the start's; a spawner whose count is worked out from its firing (n) and that stops on its own inside
+ * START_TOPUP_SEC – its count 0 at the last firing inside and at the next one – is a top-up: every firing until it stops is.
+ * The balls it makes stop at its maxTotal, as the runtime's do.
+ */
+function spawnerStart(c: Ctx, s: BlueprintSpawner): { count: number | null; more: boolean } {
+  const repeats = s.onBeat || s.everySec > 0;
+  // (the balls a firing makes, as the runtime takes its count: whole, 0 to perSpawn)
+  const at = (n: number) => {
+    const k = countAtFiring(c, s.count, n);
+    return k === null ? null : perSpawn(k);
+  };
+  const first = at(1);
+  if (first === null) return { count: null, more: repeats };
+  const once = Math.min(s.maxTotal, first);
+  if (!repeats || s.onBeat) return { count: once, more: repeats };
+  if (!readsFiring(c, s.count)) return { count: once, more: once < s.maxTotal };
+  const last = Math.floor(START_TOPUP_SEC / s.everySec + 1e-9) + 1;
+  let made = once;
+  let n = 2;
+  for (; n <= last && made < s.maxTotal; n++) {
+    const k = at(n);
+    if (k === null) return { count: once, more: true };
+    made = Math.min(s.maxTotal, made + k);
+  }
+  const stops = made >= s.maxTotal || (n > 2 && at(n - 1) === 0 && at(n) === 0);
+  return stops ? { count: made, more: false } : { count: once, more: true };
 }
 
 /** The place new balls appear, said after them. */
@@ -248,9 +313,9 @@ function startLine(c: Ctx): SummaryLine {
   const places = new Set<string>();
   for (const s of c.bp.spawners) {
     if (s.startSec > 0 || isToken(c, s.body)) continue; // (--- blueprint-catalog-c2 --- a token is no player)
-    const n = plain(c, s.count);
+    const n = spawnerStart(c, s).count; // (--- lab-summary-crowd --- a top-up's balls too)
     if (n === null) some = true;
-    else first += perSpawn(n);
+    else first += n;
     places.add(s.at);
   }
   // --- blueprint-catalog-c2 --- review fix (C2): the balls a start rule adds are there at once too, and the teams its team
@@ -273,7 +338,7 @@ function startLine(c: Ctx): SummaryLine {
   if (teams > 1) parts.push(p("teams", { count: teams }));
   for (const s of c.bp.spawners) {
     if (s.onBeat) parts.push(p("moreOnBeat"));
-    else if (s.everySec > 0) parts.push(p("moreEvery", { sec: shown(s.everySec) }));
+    else if (s.everySec > 0 && spawnerStart(c, s).more) parts.push(p("moreEvery", { sec: shown(s.everySec) })); // (--- lab-summary-crowd --- not a top-up done)
   }
   return { head: p("start"), parts };
 }
@@ -293,7 +358,12 @@ function endLine(c: Ctx): SummaryLine {
       case "count":
         // --- review fix (blueprint) --- (a growing ball's loss, said as what the viewer sees: no ball fits through an exit any more)
         if (f.what === "fit" && f.atLeast === null && f.atMost !== null && f.atMost >= 0 && f.atMost < 1) conds.push(p("end.noneFits"));
-        else conds.push(f.atMost !== null && f.atLeast === null ? p("end.countAtMost", { what: countName(c, f.what), n: shown(f.atMost) }) : p("end.countAtLeast", { what: countName(c, f.what), n: shown(f.atLeast ?? 0) }));
+        else {
+          // --- lab-summary-crowd --- (round four M2 review) a count of one body's balls says which ("the count of balls called
+          // sleeper"): Wake the Sleepers ends when no sleeper is left, not when no ball is
+          const what = f.what === "balls" && f.of ? p("count.ballsOf", { body: f.of }) : countName(c, f.what);
+          conds.push(f.atMost !== null && f.atLeast === null ? p("end.countAtMost", { what, n: shown(f.atMost) }) : p("end.countAtLeast", { what, n: shown(f.atLeast ?? 0) }));
+        }
         break;
       case "tier":
         conds.push(p("end.tier", { n: shown(f.atLeast ?? 0) }));

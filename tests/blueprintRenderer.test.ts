@@ -585,8 +585,9 @@ function frame(layer: BlueprintLayer, view: ReturnType<typeof finishedView>["vie
 
 describe("blueprint renderer: the end of a lab run", () => {
   it("--- lab-crowned --- shows the winner through the end banner: clipped to the band, ringed in white, under its hairline and its words", () => {
-    // Hot Potato's gallery seed (GREEN SURVIVES, one ball) and Last One In seed 2 (GREEN STAYS IN with two of its balls)
-    for (const [blp, seed, alive] of [["hotPotato", 5, 1], ["lastIn", 2, 2]] as const) {
+    // Hot Potato's gallery seed (GREEN SURVIVES, one ball) and Thin Ice seed 14 (GOLD STAYS DRY with two of its balls), each
+    // winner under the band (--- lab-crowned --- round four M2 review: Last One In seed 2's two winners end away from it, below)
+    for (const [blp, seed, alive] of [["hotPotato", 5, 1], ["thinIce", 14, 2]] as const) {
       const { view } = finishedView(blp, seed);
       expect([blp, view.result.finished, view.result.winner >= 0]).toEqual([blp, true, true]);
       const crowned = crownedBalls(view);
@@ -612,6 +613,25 @@ describe("blueprint renderer: the end of a lab run", () => {
       expect(title, blp).toBeGreaterThan(last);
       expect(calls.findIndex((c, i) => i > last && c.name === "restore"), blp).toBeLessThan(title);
       expect(calls.some((c, i) => i > last && i < title && c.name === "stroke" && c.strokeStyle !== "#ffffff"), blp).toBe(true);
+    }
+  });
+
+  // --- lab-crowned --- (round four M2 review) the dataset counted every winner alive, the discs the band showed or not
+  it("--- lab-crowned --- draws and counts only the winners the band shows: none for a winner away from it, one of two when one is under it", () => {
+    // Last One In seed 2: GREEN STAYS IN with two balls, both away from the band; seed 1: RED STAYS IN with two, one under it
+    for (const [seed, alive, shown] of [[2, 2, 0], [1, 2, 1]] as const) {
+      const { view } = finishedView("lastIn", seed);
+      const crowned = crownedBalls(view);
+      expect([seed, crowned.length]).toEqual([seed, alive]);
+      const { screen, data } = frame(new BlueprintLayer(fakeCanvases().factory), view);
+      expect([seed, data.blueprintCrowned]).toEqual([seed, String(shown)]);
+      const calls = screen.calls;
+      const clip = calls.findIndex((c) => c.name === "clip");
+      expect([seed, clip >= 0]).toEqual([seed, shown > 0]);
+      const discs = crowned.filter((b) => calls.some((c, i) => clip >= 0 && i > clip && c.name === "arc" && c.args[0] === b.x && c.args[1] === b.y && c.args[2] === b.r));
+      expect([seed, discs.length]).toEqual([seed, shown]);
+      // the banner itself is drawn either way
+      expect(calls.some((c) => c.name === "fillText" && c.args[0] === data.blueprintBanner), String(seed)).toBe(true);
     }
   });
 

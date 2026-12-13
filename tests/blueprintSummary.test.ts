@@ -208,7 +208,10 @@ describe("blueprint summary: How it plays", () => {
   it("says Wake the Sleepers' waking touch, its pace and who wins, with no formula read out", () => {
     const wake = say("en", summarizeBlueprint(catalogBlueprint("sleepers")));
     expect(wake[0]).toBe("Arena: a box");
-    // (the start line counts the two wakers: a sleeper is a ball its own touch rule removes, which the summary leaves out of the start)
+    // --- lab-summary-crowd --- (round four M2 review) the start counts the crowd and the two wakers: a sleeper is a player (a
+    // touch wakes it 18% of the time, not at its first), its five spawners' counts and the top-up's are worked out from the
+    // slider, and the top-up, done at the start, is no "one more every 0.02 s"; the end counts the sleepers, not every ball
+    expect(wake[1]).toBe("Start: 43 balls, 3 teams");
     expect(wake.slice(2)).toEqual([
       "At the start: 1 new ball appears on the left, 1 new ball appears on the right",
       "When a ball called sleeper touches a ball called red, 18% of the time: 1 new ball appears at the ball, the ball disappears, “red” goes up by 1",
@@ -218,10 +221,20 @@ describe("blueprint summary: How it plays", () => {
       "Every 0.25 s: every ball called sleeper slows down",
       "Every 0.25 s: every ball called red speeds up",
       "Every 0.25 s: every ball called blue speeds up",
-      "End: when the ball count drops to 0, or after 60 s, the team with the most balls wins",
+      "End: when the count of balls called sleeper drops to 0, or after 60 s, the team with the most balls wins",
     ]);
     for (const line of wake) expect(line).not.toMatch(/min\(|max\(|\*/);
-    expect(say("pl", summarizeBlueprint(catalogBlueprint("sleepers"))).pop()).toBe("Koniec: gdy liczba kulek spadnie do 0, albo po 60 s, wygrywa drużyna z największą liczbą kulek");
+    const wakePl = say("pl", summarizeBlueprint(catalogBlueprint("sleepers")));
+    const wakeEs = say("es", summarizeBlueprint(catalogBlueprint("sleepers")));
+    expect([wakePl[1], wakeEs[1]]).toEqual(["Start: 43 kulki, 3 drużyny", "Inicio: 43 bolas, 3 equipos"]);
+    expect(wakePl.pop()).toBe("Koniec: gdy liczba kulek sleeper spadnie do 0, albo po 60 s, wygrywa drużyna z największą liczbą kulek");
+    expect(wakeEs.pop()).toBe("Final: cuando el número de bolas sleeper baja a 0, o a los 60 s, gana el equipo con más bolas");
+    // the slider's ends: 31 and 61 sleepers (61 is five spawners of eight and a top-up of 8, 8 and 5 in its first 0.04 s)
+    for (const total of [31, 61]) {
+      const bp = structuredClone(catalogBlueprint("sleepers"));
+      bp.vars[0].start = total;
+      expect(say("en", summarizeBlueprint(bp))[1]).toBe(`Start: ${total + 2} balls, 3 teams`);
+    }
     expect(say("es", summarizeBlueprint(catalogBlueprint("sleepers")))[3]).toBe("Cuando la bola sleeper toca la bola red, el 18% de las veces: aparece 1 bola nueva junto a la bola, la bola desaparece, el contador «red» sube 1");
   });
 

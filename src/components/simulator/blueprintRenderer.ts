@@ -341,6 +341,22 @@ export function crownedBalls(view: BlueprintView, out: WorldBall[] = []): WorldB
   return out;
 }
 
+/**
+ * --- lab-crowned --- (round four M2 review) Keeps, in place, the balls whose disc and white ring reach into a band: a rounded
+ * rectangle centred on (cx, cy) with half its width `hw`, half its height `hh` and corners of radius `corner`, all in world px.
+ */
+export function keepInBand(balls: WorldBall[], cx: number, cy: number, hw: number, hh: number, corner: number): WorldBall[] {
+  const k = Math.max(0, Math.min(corner, hw, hh));
+  let kept = 0;
+  for (const b of balls) {
+    const dx = Math.max(0, Math.abs(b.x - cx) - (hw - k));
+    const dy = Math.max(0, Math.abs(b.y - cy) - (hh - k));
+    if (Math.hypot(dx, dy) - k < b.r + CROWNED_RING / 2) balls[kept++] = b;
+  }
+  balls.length = kept;
+  return balls;
+}
+
 /** --- lab-crowned --- What the layer drew of a view in its last frame, for the canvas' dataset (BlueprintDataset). */
 interface DrawnFacts {
   crowned: number;
@@ -1188,6 +1204,9 @@ export class BlueprintLayer {
     const crowned = this.crowned;
     if (crown) crownedBalls(view, crowned);
     else crowned.length = 0;
+    // --- lab-crowned --- (round four M2 review) only the discs the band shows: a winner away from it leaves no pixel there, and
+    // the dataset's count says what the viewer sees (its band in world px: the square's centre, scaled by the pop-in)
+    keepInBand(crowned, cx, cy, (scale * bw) / 2, (scale * bh) / 2, scale * r);
     if (crowned.length > 0) {
       ctx.save();
       ctx.clip();

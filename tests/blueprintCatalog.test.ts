@@ -252,6 +252,35 @@ describe("blueprint catalog: endings a clip can use", () => {
         }
       }
   });
+
+  // --- lab-lastin-spawn --- (round four M2 review) Wake the Sleepers' crowd starts apart: at 'random' two sleepers overlapped
+  // on every seed. Up to 48 sleepers stand on the ready frame; past 48 the slider's top values place the rest a step or two
+  // later, in a fuller box, where scatter's 16 draws can run out (it then keeps the last): on seeds 1-30 that is seed 20 at 59
+  // and 61, one pair each
+  it("Wake the Sleepers never starts two sleepers on one spot on the ready frame, at every slider value", () => {
+    const late: string[] = [];
+    for (let total = 31; total <= 61; total += 2)
+      for (let seed = 1; seed <= 30; seed++) {
+        const h = new HeadlessBlueprint(catalogBlueprint("sleepers"), { seed, params: String(total) });
+        const seen = new Set<number>();
+        // the ready frame, and the sleepers that join over the next 0.1 s, each at the moment it joins (the two wakers fly in
+        // from the sides on the first step and are left out: one lands on a sleeper on most seeds, its first touch)
+        for (let i = 0; i <= 6; i++) {
+          if (i > 0) h.step();
+          const live = h.world.balls.filter((b) => b.alive && b.body === 0);
+          if (i === 0) expect([total, seed, live.length]).toEqual([total, seed, Math.min(total, 48)]);
+          for (const b of live) {
+            if (seen.has(b.id)) continue;
+            seen.add(b.id);
+            const apart = live.every((o) => o === b || Math.hypot(o.x - b.x, o.y - b.y) >= o.r + b.r);
+            if (i === 0) expect([total, seed, apart]).toEqual([total, seed, true]);
+            else if (!apart) late.push(`${total}:${seed}`);
+          }
+        }
+        expect([total, seed, seen.size]).toEqual([total, seed, total]);
+      }
+    expect(late).toEqual(["59:20", "61:20"]);
+  });
 });
 
 describe("blueprint catalog: three locales", () => {

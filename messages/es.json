@@ -4651,7 +4651,8 @@
         "tier": "el nivel más alto",
         "time": "el reloj",
         "fit": "el número de bolas que caben por una salida",
-        "var": "el contador «{name}»"
+        "var": "el contador «{name}»",
+        "ballsOf": "el número de bolas {body}"
       },
       "target": {
         "self": "la bola",
