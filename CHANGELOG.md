@@ -7,7 +7,7 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
-## Website 1.19.0 · 2026-12-06
+## Website 1.19.0 · 2026-12-13
 
 An easier phone studio and runs that end in time
 
@@ -43,7 +43,7 @@ An easier phone studio and runs that end in time
 - When String Battle's Circle style ends on a winner with none of the rim, the banner shows the name alone, not 0%.
 - In Mode Lab's Peg Race, the balls left in the bowl no longer fall out through the exit once a colour has won.
 
-## Website 1.18.0 · 2026-11-29
+## Website 1.18.0 · 2026-12-13
 
 Song Ring, Sand Plate and rebuilt modes
 
