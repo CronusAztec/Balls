@@ -677,6 +677,22 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
  * 228 balls, once a clip. Sounds: 46 events a second against 28.6 (no level changed). The phone page at 4× CPU throttle: 46–51 fps
  * in the slowest stretch, about 300 balls before a clear, against the link base's 52–57. A loop, so Find keeps the page's 30. The
  * link base, its links, the gallery's Emblem Smash and the bot's templates keep the mode's own three balls.
+ *
+ * --- loop-whole-cycles --- (round four M1.4) Three loop start looks record whole cycles, not repeats. With Export whole loops (on
+ * by default) a recording ends on the seam that closes its last whole cycle, and a seam is the run's first frame again, so the
+ * page's 30 s clip held the same loop several times – Focus Shot five passes of 6 s, Chord Stars two loops of 15 s, Colour Sort two
+ * or three sorts –, while the platform's own replay loops a seamless clip anyway. Their clip is now one or two whole cycles: Focus
+ * Shot 12 s (two passes) and Chord Stars 16 s (one loop), whose seams are analytic – every 6.0 and 15.0 s on every seed in both
+ * worlds, in Node and in Chromium, the cut on the seam at 12.0 and 15.0 s. (Chord Stars' clip is a second past its loop: a clip of
+ * exactly 15 s ends at its set length on the seam's own frame, which the cut is never shown – the fast export, seed 1, counted no
+ * loop – and the live recorder ends it on the wall clock, a frame either side of the seam; Focus Shot's first seam at 6 s already
+ * lets its cut run on to the one at 12 s.) Colour Sort's cycle is its sort, the 0.5 s hold and the
+ * 2.8 s remix, so its length is the run's: seeds 1–200 in both worlds, the first seam (on the recording's clock) at 8.17–16.43 s
+ * through the finder's engine (medians 10.4 and 10.2 s) and at 8.02–16.5 s in Chromium, which plays other runs (medians 10.5 and
+ * 10.4 s). A clip of 13 s, about seed 1's 12.73 s in the phone world, would end 26 of those 400 runs and 27 of the 400 in Chromium
+ * before their seam, mid-sort; 17 s ends all 800 on a seam, after one cycle on 784 and two on the 16 whose cycle is 8.5 s or
+ * shorter (30 s: one on 6, two on 504, three on 290). The clip length is no field these engines read, so the runs, their links,
+ * Find (the page's 30) and the fingerprints stay; a link keeps the length it carries.
  */
 export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
   switch (mode) {
@@ -746,6 +762,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return MAZE_START; // --- maze-own-trails --- (round four M1.2, D12)
     case "doublePendulum":
       return DOUBLE_PENDULUM_START; // --- dp-three-start --- (round four M1.3, D5)
+    case "starChords":
+      return STAR_CHORDS_START; // --- loop-whole-cycles --- (round four M1.4)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -846,14 +864,17 @@ const BATTLE_START: Partial<SimulatorSettings> = Object.freeze({ btCount: 12, ba
 /**
  * --- colour-sort-payoff --- (round three M2.2) Colour Sort's start look: 50 balls a colour (200), nearly twice as wide (size 8
  * against 4.5), at ball speed 340 through gates of 55°, so the bullseye sorts and mixes again two to four times a clip instead
- * of once at about 15.6 s.
+ * of once at about 15.6 s. (--- loop-whole-cycles --- round four M1.4: a clip of 17 s, so a recording with Export whole loops is
+ * one sort, its hold and its remix, cut on the seam at 8.0–16.5 s – two on a cycle of 8.5 s or less –, where the page's 30 s held
+ * the same cycle two or three times.)
  */
-const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 } as const);
+const COLOUR_SORT_START: Partial<SimulatorSettings> = Object.freeze({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340, recordingDuration: 17 } as const);
 /**
  * --- focus-shot-full-table --- (round three M2.2) Focus Shot's start look: a fresh volley at every pass, the paths drawn, a transit
  * of 3 s, so the table is full on every pass and the volley meets ten times a clip (the link base: seven, a cluster from about 9 s).
+ * (--- loop-whole-cycles --- round four M1.4: a clip of 12 s, two passes of its 6 s loop, where the page's 30 s held five.)
  */
-const ELLIPSE_FOCI_START: Partial<SimulatorSettings> = Object.freeze({ efReset: "every", efPaths: true, efTransit: 3 } as const);
+const ELLIPSE_FOCI_START: Partial<SimulatorSettings> = Object.freeze({ efReset: "every", efPaths: true, efTransit: 3, recordingDuration: 12 } as const);
 /**
  * --- brick-smash-start-look --- (round three M2.2) Brick Smash's start look: six balls, a ball more every 3rd break and balls of
  * size 7, so the emblem breaks open in the first seconds and is gone at about 12.6 s, not 20 s; no gold capsules.
@@ -876,6 +897,13 @@ const MAZE_START: Partial<SimulatorSettings> = Object.freeze({ ...MAZE_PACE, mzT
  * with TIME!, so Find keeps the page's 30. Both fields are the harp's own, the link base keeps one pendulum and its fingerprint.
  */
 const DOUBLE_PENDULUM_START: Partial<SimulatorSettings> = Object.freeze({ dpCount: 3, dpTrailSeconds: 2.5 } as const);
+/**
+ * --- loop-whole-cycles --- (round four M1.4) Chord Stars' start look: the link base's stars in a clip of 16 s, cut on the seam at
+ * 15.0 s to one whole loop of its drawing, hold and fade (the five stars closing once), where the page's 30 s held the same loop
+ * twice (16, not 15: the cut sees the seam only before the set length). The run is the link base's, so its fingerprint, its links
+ * and Find (the page's 30, whole loops fitted to it) stay.
+ */
+const STAR_CHORDS_START: Partial<SimulatorSettings> = Object.freeze({ recordingDuration: 16 } as const);
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and

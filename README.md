@@ -2694,10 +2694,10 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `orbGrid` | the orbs' wave at its peak | 3 | 12.5 s | `ogC=44&ogR=43&ogD=corner&ogS=0.8&ogB=0.882&ogRhythm=corner&ogCycle=26&ogHud=0` | x 0.506 · y 0.567 · zoom 1.25 |
 | `fightLeague` | Thor's Thunder Strike crashing down on Loki on the noir stage: white hit particles over the black arena, the HP numbers in the discs | 1 | 9.45 s | – | x 0.5 · y 0.361 · zoom 1.151 |
 | `landClaim` | half the wall taken: the columns a mosaic of the four countries' colours | 3 | 5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0` | x 0.5 · y 0.587 · zoom 1.25 |
-| `starChords` | the five stars just closed together: every chord drawn, the inner circles lit, the closing flash | 1 | 12.3 s | `lh=0` | zoom 1.2 |
+| `starChords` | the five stars just closed together: every chord drawn, the inner circles lit, the closing flash | 1 | 12.3 s | `dur=16&lh=0` | zoom 1.2 |
 | `hoops` | all eight beads up at the top spin, lined up level across the face-on rainbow hoops (g/ω² under the centre) | 1 | 18 s | `bg1=0b1020&bg2=0b1020&lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | – |
-| `ellipseFoci` | the volley mid-flight on the felt: a rainbow arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&lh=0` | – |
-| `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&lh=0` | – |
+| `ellipseFoci` | the volley mid-flight on the felt: a rainbow arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&dur=12&lh=0` | – |
+| `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&dur=17&lh=0` | – |
 | `beatMachine` | the marble xylophone mid-tune: Ode to Joy's marbles falling from their tubes onto the five lettered keys, one bouncing off a struck key, others riding the lift | 1 | 3.5 s | `bmSrc=tune&bmC=1&bmDh=20&lh=0` | zoom 1.15 |
 | `waveTank` | the seven-gap grating: tall spiky ridges just past the slate barrier, a few sharp beams fanning toward the bells, the centre bells glowing amber | 1 | 22 s | `lh=0&wtR=56&wtT=42&wtG=2%4013%2C%201%408%2C%207%409&wtD=2.5` | y 0.51 · zoom 1.28 |
 | `brickRebuild` | the emblem half smashed: 130 hollow balls tearing through the navy field, the teal ring and the amber square, grey ghosts of the last bricks shrinking away | 1 | 4.8 s | `brB=6&brE=3&brV=600&brS=7&lh=0` | – |

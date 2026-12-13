@@ -19,6 +19,7 @@ import { lookPatch, lookRow, startSettings } from "@/lib/studioLooks"; // --- pa
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings"; // --- find-target-follows ---
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- find-target-follows --- (the page's own Find request)
 import { hoopsClipSec } from "@/lib/physics/hoopsFields"; // --- weak-start-looks --- (round two A8b)
+import { WholeLoopCut } from "@/lib/loop/loopContract"; // --- loop-whole-cycles --- (round four M1.4: the recordings' whole-loop cut)
 
 /*
  * --- clip-pacing --- The page's own defaults of the modes whose default run did not end inside the default 30 s clip
@@ -937,15 +938,16 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
   };
 
   it("starts on 50 balls a colour of size 8 at speed 340 through gates of 55°, and leaves the link base as it was", () => {
-    expect(clipStartSettings("colourSort")).toEqual({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340 });
+    expect(clipStartSettings("colourSort")).toEqual({ csGateWidth: 55, csPerColour: 50, csSize: 8, csSpeed: 340, recordingDuration: 17 }); // (--- loop-whole-cycles --- round four M1.4: its clip of one whole cycle)
     expect(clipPacingDefaults("colourSort")).toEqual({});
     const base = defaultSettings("colourSort");
     expect([base.csGateWidth, base.csPerColour, base.csSize, base.csSpeed, base.csColours, base.csGates]).toEqual([35, 90, 4.5, 300, 4, 4]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=colourSort");
     // the start look writes its fields out in a link, and a bare link still reads the link base
-    expect(settingsToSearchParams(startSettings("colourSort")).toString()).toBe("mode=colourSort&csn=50&csw=55&csv=340&csr=8");
+    expect(settingsToSearchParams(startSettings("colourSort")).toString()).toBe("mode=colourSort&dur=17&csn=50&csw=55&csv=340&csr=8");
     const bare = settingsFromSearchParams(new URLSearchParams("mode=colourSort"));
     expect([bare.csGateWidth, bare.csPerColour, bare.csSize, bare.csSpeed]).toEqual([35, 90, 4.5, 300]);
+    expect([bare.recordingDuration, base.recordingDuration]).toEqual([30, 30]); // --- loop-whole-cycles --- (round four M1.4: the link base keeps the page's 30)
     // a loop: Find keeps the page's 30 on the start look and on the link base
     expect([clipPacingFindSec(startSettings("colourSort")), clipPacingFindSec(base)]).toEqual([30, 30]);
   });
@@ -959,6 +961,9 @@ describe("--- colour-sort-payoff --- (round three M2.2) Colour Sort's start look
     // the card is the start look under the hero look's trails; the gallery chip plays the mode's own balls, as before
     expect([run(on("card")), on("card").showTrails, start.showTrails]).toEqual([[55, 50, 8, 340], true, false]);
     expect(run(on("colour-bullseye"))).toEqual([35, 90, 4.5, 300]);
+    // --- loop-whole-cycles --- (round four M1.4) the card keeps the start look's clip of one whole cycle; the gallery chip puts the
+    // page's 30 back, the clip of the link base's longer sorts
+    expect([start.recordingDuration, on("card").recordingDuration, on("colour-bullseye").recordingDuration]).toEqual([17, 17, 30]);
   });
 
   // measured when this was written, through the finder's engine on seeds 1–60 in both worlds: the first sort at a median 6.6 s
@@ -1016,15 +1021,16 @@ describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start lo
   };
 
   it("starts on a volley every pass, the paths drawn and a transit of 3 s, and leaves the link base as it was", () => {
-    expect(clipStartSettings("ellipseFoci")).toEqual({ efReset: "every", efPaths: true, efTransit: 3 });
+    expect(clipStartSettings("ellipseFoci")).toEqual({ efReset: "every", efPaths: true, efTransit: 3, recordingDuration: 12 }); // (--- loop-whole-cycles --- round four M1.4: its clip of two whole passes)
     expect(clipPacingDefaults("ellipseFoci")).toEqual({});
     const base = defaultSettings("ellipseFoci");
     expect([base.efReset, base.efPaths, base.efTransit, base.efPasses, base.efTrail]).toEqual(["refire", false, 4, 4, 0.2]);
     expect(settingsToSearchParams(base).toString()).toBe("mode=ellipseFoci");
     // the start look writes its fields out in a link, and a bare link still reads the link base
-    expect(settingsToSearchParams(startSettings("ellipseFoci")).toString()).toBe("mode=ellipseFoci&efT=3&efR=every&efPa=1");
+    expect(settingsToSearchParams(startSettings("ellipseFoci")).toString()).toBe("mode=ellipseFoci&dur=12&efT=3&efR=every&efPa=1");
     const bare = settingsFromSearchParams(new URLSearchParams("mode=ellipseFoci"));
     expect([bare.efReset, bare.efPaths, bare.efTransit]).toEqual(["refire", false, 4]);
+    expect([bare.recordingDuration, base.recordingDuration]).toEqual([30, 30]); // --- loop-whole-cycles --- (round four M1.4: the link base keeps the page's 30)
     // a loop: Find keeps the page's 30 on the start look and on the link base
     expect([clipPacingFindSec(startSettings("ellipseFoci")), clipPacingFindSec(base)]).toEqual([30, 30]);
   });
@@ -1038,6 +1044,9 @@ describe("--- focus-shot-full-table --- (round three M2.2) Focus Shot's start lo
     // the card is the start look under the hero look's glow and long trails; the gallery chip plays the refire, as before
     expect([run(on("card")), on("card").showGlow, start.showGlow]).toEqual([["every", true, 3, 0.45], true, false]);
     expect(run(on("comet-volley"))).toEqual(["refire", false, 4, 0.45]);
+    // --- loop-whole-cycles --- (round four M1.4) the card keeps the start look's clip of two whole passes; the gallery chip puts the
+    // page's 30 back, the clip of the link base's 16 s refire
+    expect([start.recordingDuration, on("card").recordingDuration, on("comet-volley").recordingDuration]).toEqual([12, 12, 30]);
   });
 
   // measured when this was written, through the finder's engine on seeds 1–12 in both worlds, and in Chromium the same: the motion
@@ -1139,3 +1148,115 @@ describe("--- brick-smash-start-look --- (round three M2.2) Brick Smash's start 
   }
 });
 // --- end brick-smash-start-look ---
+
+// --- loop-whole-cycles --- (round four M1.4) Three loop start looks record whole cycles, not repeats (lib/clipPacing.ts): with Export
+// whole loops on (the default) a recording ends on the seam that closes its last whole cycle, and a seam is the run's first frame
+// again, so the page's 30 s held the same loop several times – Focus Shot five passes of 6 s, Chord Stars two loops of 15 s, Colour
+// Sort two or three sorts –, while the platform's own replay loops a seamless clip anyway. Their clips: 12 s (two passes), 16 s (one
+// loop of 15 s, cut on its seam) and 17 s (one sort with its hold and remix: Colour Sort's cycle is its run's, 8.0–16.5 s on seeds
+// 1–200 in both worlds, in Node and in Chromium). The clip length reaches no engine, so the runs, their links, Find and the
+// fingerprints stay
+describe("--- loop-whole-cycles --- (round four M1.4) Loop start looks record whole cycles", () => {
+  /**
+   * A run of `settings` for `seed` in `world`, 60 frames a second, under the recordings' whole-loop cut of its own clip and of the
+   * page's 30 s, ended as the fast export ends a clip (lib/recording/fastRender.ts: the frame at the set length is not exported,
+   * nor shown to the cut, unless the cut waits for a seam past it): each cut's end (s), whole cycles and whether it ended on a
+   * seam, and the run's seams (s, on the recording's clock: the frames a cut without an end takes for seams).
+   */
+  const cutsOf = (settings: SimulatorSettings, seed: number, world: { width: number; height: number }) => {
+    const request = finderRequestOfSettings(settings, world, 35);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const cuts = [new WholeLoopCut(settings.recordingDuration, 1 / 60), new WholeLoopCut(30, 1 / 60)];
+    const endless = new WholeLoopCut(Infinity, 1 / 60);
+    const ends: (number | null)[] = [null, null];
+    const seams: number[] = [];
+    const sec = (frame: number) => Math.round((1000 * frame) / 60) / 1000;
+    for (let frame = 1; frame <= 31 * 60 && ends.some((end) => end === null); frame++) {
+      engine.update(1000 / 60, 0);
+      engine.consumeSoundEvents();
+      const now = engine.getLoopSeams();
+      endless.frame(frame / 60, engine.getElapsedMs(), now);
+      if (endless.cycles > seams.length) seams.push(sec(frame));
+      cuts.forEach((cut, i) => {
+        if (ends[i] !== null) return;
+        if (frame / 60 >= cut.durationSec - 1e-9 && frame / 60 >= cut.limitSec - 1e-9) ends[i] = sec(frame);
+        else if (cut.frame(frame / 60, engine.getElapsedMs(), now) === "stop") ends[i] = sec(frame);
+      });
+    }
+    const of = (i: number) => ({ end: ends[i], cycles: cuts[i].cycles, onSeam: cuts[i].cutOnSeam });
+    return { clip: of(0), page: of(1), seams };
+  };
+
+  it("starts Chord Stars on its link base's run in a clip of 16 s, and leaves every run, link and Find target as it was", () => {
+    expect(clipStartSettings("starChords")).toEqual({ recordingDuration: 16 });
+    expect(startSettings("starChords")).toEqual({ ...defaultSettings("starChords"), recordingDuration: 16 });
+    expect(settingsToSearchParams(startSettings("starChords")).toString()).toBe("mode=starChords&dur=16");
+    expect(settingsFromSearchParams(new URLSearchParams("mode=starChords")).recordingDuration).toBe(30);
+    // the Looks row: Plain and the card play the clip of one loop, the gallery's Golden Stars the page's 30
+    expect(lookRow("starChords").looks.map((look) => [look.id, look.settings.recordingDuration])).toEqual([["plain", 16], ["card", 16], ["golden-stars", 30]]);
+    for (const mode of ["ellipseFoci", "colourSort", "starChords"] as const) {
+      const start = startSettings(mode);
+      // the clip length reaches neither the engine nor its world: the run is the start look's at any length, and Find keeps 30 (it
+      // reaches only the modes that end on it – Double Pendulum, Capture the Flag and Beat Drop –, never these three)
+      const runOf = (s: SimulatorSettings) => {
+        const { physicsConfig, modeSettings } = finderRequestOfSettings(s);
+        const bag = { ...modeSettings } as unknown as Record<string, Record<string, unknown>>;
+        for (const [key, field] of [["doublePendulum", "clipSeconds"], ["ctf", "clipSeconds"], ["beatDrop", "clipSec"]] as const) bag[key] = { ...bag[key], [field]: null };
+        return JSON.stringify([physicsConfig, bag]);
+      };
+      expect([mode, runOf(start)]).toEqual([mode, runOf({ ...start, recordingDuration: 30 })]);
+      expect([mode, clipPacingFindSec(start), clipPacingFindSec(defaultSettings(mode)), defaultSettings(mode).recordingDuration]).toEqual([mode, 30, 30, 30]);
+    }
+  });
+
+  // measured when this was written, and in Chromium the same: both motions are analytic, Focus Shot's seam every 6.0 s and Chord
+  // Stars' every 15.0 s on every seed in both worlds. A clip of exactly 15 s ends at its length on the seam's own frame, which the
+  // cut is never shown (the fast export of seed 1 counted no loop): Chord Stars' clip is 16 s, cut on that seam; Focus Shot's seam
+  // at 6 s already lets its cut of 12 s run on to the one at 12 s
+  for (const world of WORLDS) {
+    it(`cuts Focus Shot's and Chord Stars' start looks on their seams at 12.0 and 15.0 s, where 30 s held five and two loops (seeds 1–12, ${world.width} × ${world.height})`, { timeout: 60_000 }, async () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const focus = cutsOf(startSettings("ellipseFoci"), seed, world);
+        expect([label, focus.seams.slice(0, 2), focus.clip, focus.page]).toEqual([label, [6, 12], { end: 12, cycles: 2, onSeam: true }, { end: 30, cycles: 5, onSeam: true }]);
+        const stars = cutsOf(startSettings("starChords"), seed, world);
+        expect([label, stars.seams.slice(0, 2), stars.clip, stars.page]).toEqual([label, [15, 30], { end: 15, cycles: 1, onSeam: true }, { end: 30, cycles: 2, onSeam: true }]);
+        if (seed === 1) expect([label, cutsOf({ ...startSettings("starChords"), recordingDuration: 15 }, seed, world).clip]).toEqual([label, { end: 15, cycles: 0, onSeam: false }]);
+        await breathe();
+      }
+    });
+  }
+
+  // measured when this was written, through the finder's engine on seeds 1–200 in both worlds: the first seam at 8.17–16.43 s
+  // (medians 10.4 s at 450 × 450, 10.2 s at 800 × 450), and in Chromium, which plays other runs, at 8.02–16.5 s – 13 s, about seed
+  // 1's cycle in the phone world, would cut 26 of the 400 runs and 27 of the 400 in Chromium mid-sort; 17 s cuts all 800 on a seam,
+  // after one cycle on 784 and two on the 16 whose cycle is 8.5 s or shorter (30 s: one on 6, two on 504, three on 290). A seam is
+  // the run's first frame again, so every cycle of a run is as long as its first. Below: seeds 1–12 (first seams 8.3–16.43 s; two
+  // cycles on seed 6 in the phone world, 8.3 s), one world a test so the worker answers between them
+  for (const world of WORLDS) {
+    it(`cuts Colour Sort's start look on a seam after one whole sort, two where it takes 8.5 s or less, where 30 s held two or three (seeds 1–12, ${world.width} × ${world.height})`, { timeout: 120_000 }, async () => {
+      let twice = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const label = `seed ${seed} ${world.width}`;
+        const sort = cutsOf(startSettings("colourSort"), seed, world);
+        const cycle = sort.seams[0];
+        const cycles = 2 * cycle <= 17 + 1 / 60 ? 2 : 1;
+        if (cycles === 2) twice++;
+        expect([label, cycle >= 8 && cycle <= 16.5, sort.clip]).toEqual([label, true, { end: sort.seams[cycles - 1], cycles, onSeam: true }]);
+        // the page's 30 s: the same cycle again on every seed but the longest (16.43 s: seed 2 in the phone world)
+        expect([label, sort.page.onSeam, sort.page.end === sort.seams[sort.page.cycles - 1], sort.page.cycles > cycles || cycle > 15]).toEqual([label, true, true, true]);
+        await breathe();
+      }
+      expect(twice).toBe(world.width === 450 ? 1 : 0);
+    });
+  }
+
+  it("ends Colour Sort's longest first sort of seeds 1–12, 16.43 s, on its seam, where a clip of 13 s ends it mid-sort", () => {
+    const phone = { width: 450, height: 450 };
+    const sort = cutsOf(startSettings("colourSort"), 2, phone);
+    expect([sort.seams[0], sort.clip]).toEqual([16.433, { end: 16.433, cycles: 1, onSeam: true }]);
+    const short = cutsOf({ ...startSettings("colourSort"), recordingDuration: 13 }, 2, phone);
+    expect(short.clip).toEqual({ end: 13, cycles: 0, onSeam: false });
+  });
+});
+// --- end loop-whole-cycles ---
