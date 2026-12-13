@@ -4604,7 +4604,8 @@
         "left": "on the left",
         "right": "on the right",
         "random": "in random spots",
-        "rim": "along the rim"
+        "rim": "along the rim",
+        "scatter": "in open spots"
       },
       "who": "a ball",
       "whoBody": "a ball called {body}",

@@ -64,7 +64,9 @@ nominal 800 × 600 world unless `world` says otherwise. The page's canvas is usu
 page can play differently here. `preview` and `render` run in the page and use its world. A link with `smo=0` (the Slow
 motion switch off) plays as the page plays it then: Bullseye opens no slow-motion window, Fight League has no KO finale,
 and `finishSec` is the playback time with the engine's time dilation repaid. Balls and sounds per second count seconds of
-that playback time too, so a dilated run plays more than 60 steps in one. The result's `slowMotion` says which.
+that playback time too, so a dilated run plays more than 60 steps in one. The result's `slowMotion` says which. For a Mode
+Lab game (`mode=blueprint`), `finishSec` is the end banner's time (the time `bp-check` reports and the banner says) plus the
+1.5 s the page holds the result under it, so a clip that shows the ending lasts `finishSec`.
 
 ## The rules every tool keeps
 

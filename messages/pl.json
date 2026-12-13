@@ -4604,7 +4604,8 @@
         "left": "po lewej",
         "right": "po prawej",
         "random": "w losowych miejscach",
-        "rim": "przy krawędzi"
+        "rim": "przy krawędzi",
+        "scatter": "w wolnych miejscach"
       },
       "who": "kulka",
       "whoBody": "kulka {body}",

@@ -1094,7 +1094,7 @@ const LAB_GAME_HIDDEN: Readonly<Partial<Record<LabGameId, string>>> = {
   // --- blueprint-catalog-c2 ---
   hotPotato: "no edge of the square is clear for its hook: the game's title block takes the top (G5), and at the bottom the hook hid the moving balls on more than half of its samples on 10 of 16 plans (1.5-2 s of its 2; plan seeds 1-16 in en, pl and es at 800x600, 800x450 and 450x450, measured with the plan tool): six balls and the spark fly all over the ring, and a smaller ring (0.84 and 0.76 of the square) failed as often (crew/clarity.ts hookPushedOverAction)",
   // --- blueprint-catalog-m3 ---
-  lastIn: "its twelve balls bounce off each other and the turning gap, and the page's run parted from the planner's: Node and Chromium played different runs of seeds 1-100 on 35 to 41 of them in each of the 800x450, 450x450 and 450x800 worlds (measured with the finder's engine in both), so a plan's payoff second is not the page's",
+  lastIn: "its twelve balls bounce off each other and the turning gap, and the page's run parted from the planner's: Node and Chromium played different runs of seeds 1-100 on 35 to 47 of them in each of the 800x450, 450x450 and 450x800 worlds (measured with the finder's engine in both, round four's start apart), so a plan's payoff second is not the page's",
 };
 /** What the viewer's screen view sees of each game, in neutral words. */
 const LAB_GAME_SCENES: Readonly<Record<LabGameId, string>> = {

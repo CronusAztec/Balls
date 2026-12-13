@@ -2,6 +2,8 @@
  * --- blueprint --- The built-in Blueprints: catalog entries in the compact form a link carries (every one sanitizes with no
  * note and is 'playable' on the check's seeds – tests/blueprintCheck.test.ts). Mode Lab (P4) offers them by id
  * (`?mode=blueprint&blp=<id>`); new ones arrive as data, approved by the owner.
+ * --- lab-lastin-spawn --- Approved: Last One In (lastIn), by the owner on 13 Dec 2026 (D13), with its start apart and aimed in
+ * (M3-F1, round four: its spawners at `scatter`).
  */
 import { sanitizeBlueprint } from "../sanitize";
 import type { Blueprint } from "../schema";

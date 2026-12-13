@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HeadlessBlueprint, TRIGGERS, ACTIONS, catalogBlueprint, sanitizeBlueprint, validateBlueprint, type Blueprint } from "@/lib/blueprint";
+import { SCATTER_GAP } from "@/lib/blueprint/runtime/actions";
 
 /*
  * --- blueprint --- The interpreter (src/lib/blueprint/runtime/): one scenario per trigger and per action, each with a
@@ -343,5 +344,76 @@ describe("blueprint runtime: its contracts", () => {
       }
       expect([seed, emptied]).toEqual([seed, -1]);
     }
+  });
+});
+
+// --- lab-lastin-spawn --- (round four M2.1, M3-F1) `scatter`: random spots that keep clear of the balls already placed
+describe("blueprint runtime: a crowd that starts apart", () => {
+  /** The closest pair of a run's first balls: their gap, edge to edge (px). */
+  const closestGap = (h: HeadlessBlueprint) => {
+    const balls = h.world.balls.filter((b) => b.alive);
+    let gap = Infinity;
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) gap = Math.min(gap, Math.hypot(balls[i].x - balls[j].x, balls[i].y - balls[j].y) - balls[i].r - balls[j].r);
+    return gap;
+  };
+
+  it("places twelve balls at scatter with no two touching, in a circle and in a box, on 100 seeds", () => {
+    for (const shape of ["circle", "box"]) {
+      const bp = spec({ arena: { shape }, bodies: [{ id: "a", radius: 12 }, { id: "b", radius: 12, team: 1 }, { id: "c", radius: 12, team: 2 }, { id: "d", radius: 12, team: 3 }], spawners: ["a", "b", "c", "d"].map((body) => ({ body, at: "scatter", count: 3, speed: 200, dir: "in" })) });
+      for (let seed = 1; seed <= 100; seed++) {
+        const h = new HeadlessBlueprint(bp, { seed });
+        expect([shape, seed, h.world.aliveCount()]).toEqual([shape, seed, 12]);
+        // (no pair closer than r1 + r2: every ball found its clear spot, SCATTER_GAP px from every other edge)
+        expect([shape, seed, closestGap(h) >= SCATTER_GAP]).toEqual([shape, seed, true]);
+      }
+    }
+  });
+
+  it("knows the word scatter and still refuses a word it does not know", () => {
+    const words = (at: string) => validateBlueprint({ v: 1, meta: { name: "Scenario" }, finish: { timeoutSec: 30 }, bodies: [ball], spawners: [{ body: "ball", at }], rules: [{ when: "timer", sec: 1, do: [{ act: "spawn", body: "ball", at }] }] });
+    expect(words("scatter")).toEqual([]);
+    expect(words("random")).toEqual([]);
+    const unknown = words("scattered");
+    expect(unknown.some((e) => e.startsWith("spawners[0].at:"))).toBe(true);
+    expect(unknown.some((e) => e.startsWith("rules[0].do[0].at:"))).toBe(true);
+  });
+
+  it("starts Last One In apart, aimed at the centre, on 100 seeds", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const h = new HeadlessBlueprint(catalogBlueprint("lastIn"), { seed });
+      expect([seed, h.world.aliveCount(), closestGap(h) >= SCATTER_GAP]).toEqual([seed, 12, true]);
+      for (const b of h.world.balls) expect((b.x - h.world.cx) * b.vx + (b.y - h.world.cy) * b.vy).toBeLessThan(0);
+    }
+  });
+});
+
+// --- quality-bp-empty-run --- (round four M2.1) a lab link with no ball played an empty ring to its 60 s timeout
+describe("blueprint runtime: a run with no ball", () => {
+  it("ends Last One In with 0 balls a colour by 1.1 s, as its timeout would, with no winner", () => {
+    for (const params of ["0", "0,30"]) {
+      const h = new HeadlessBlueprint(catalogBlueprint("lastIn"), { seed: 1, params });
+      for (let i = 0; i < 66 && !h.finished; i++) h.step();
+      expect([params, h.finished, h.world.aliveCount()]).toEqual([params, true, 0]);
+      expect(h.result()).toMatchObject({ finished: true, reason: "timeout", winner: -1, result: "Nobody LEADS" });
+      expect(h.result().timeSec).toBeLessThanOrEqual(1.1);
+    }
+  });
+
+  it("waits for balls that come later: a spawner's start, its period, a timer's spawn", () => {
+    const later = [
+      { spawners: [{ body: "ball", startSec: 2 }] },
+      { spawners: [{ body: "ball", count: "min(n - 1, 1)", everySec: 1.5, maxTotal: 3 }] },
+      { vars: [{ id: "k", start: 0 }], spawners: [{ body: "ball", count: "k" }], rules: [{ when: "timer", sec: 2, maxFires: 1, do: [{ act: "spawn", body: "ball", count: 1, at: "center" }] }] },
+    ];
+    for (const raw of later) {
+      const r = run(spec({ bodies: [ball], ...raw }), 4);
+      expect([JSON.stringify(raw), r.finished, r.stats.spawned > 0]).toEqual([JSON.stringify(raw), false, true]);
+    }
+  });
+
+  it("ends a run whose only spawns need a ball, since none can come", () => {
+    const r = run(spec({ bodies: [ball], vars: [{ id: "k", start: 0 }], spawners: [{ body: "ball", count: "k" }], rules: [{ when: "wallHit", do: [{ act: "spawn", body: "ball", count: 2, at: "self" }] }] }), 2);
+    expect([r.finished, r.result().reason, r.stats.spawned]).toEqual([true, "timeout", 0]);
+    expect(r.result().timeSec).toBeLessThanOrEqual(1.1);
   });
 });

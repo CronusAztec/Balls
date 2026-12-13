@@ -24,7 +24,7 @@
  */
 import { BLUEPRINT_LIMITS as L, BLUEPRINT_STEP_BUDGETS as BUDGET, BLUEPRINT_BALL_CEILING, BLUEPRINT_RADIUS_CEILING, BLUEPRINT_SPEED_CEILING } from "../limits";
 import { evaluateBlueprintFormula, SLOT } from "../formula";
-import type { Blueprint, FxKind, Trigger, Voice, VoiceTrigger } from "../schema";
+import { BALL_TRIGGERS, type Blueprint, type FxKind, type Trigger, type Voice, type VoiceTrigger } from "../schema";
 import { compileBlueprint, type CompiledBlueprint, type CompiledNum } from "./compile";
 import { EventQueue, type WorldEvents } from "./events";
 import { checkFinish, endWithFault } from "./finish";
@@ -553,6 +553,32 @@ export class BlueprintRun implements WorldEvents {
     }
     this.spawnQueue.push(ball);
     return true;
+  }
+
+  /**
+   * --- quality-bp-empty-run --- (round four M2.1) Whether a ball may still come: one queued, a spawner that fires again (every
+   * `everySec`, on the beat, or not started yet) with balls left to make, or a rule that spawns on a trigger that needs no ball
+   * (start, timer, beat, bar, countReached) and may still fire. A ball trigger cannot fire with no ball in the arena.
+   */
+  spawnsLeft(): boolean {
+    if (this.spawnQueue.length) return true;
+    for (let i = 0; i < this.compiled.spawners.length; i++) {
+      const spec = this.compiled.spawners[i].spec;
+      if (this.spawnerMade[i] >= spec.maxTotal) continue;
+      if (spec.onBeat || spec.everySec > 0 || this.spawnerFired[i] === 0) return true;
+    }
+    for (const rule of this.compiled.rules) {
+      if (BALL_TRIGGERS.has(rule.trigger) || !rule.spec.do.some((a) => a.act === "spawn")) continue;
+      if (rule.spec.maxFires > 0 && this.ruleFires[rule.index] >= rule.spec.maxFires) continue;
+      if (rule.trigger === "start" && this.stats.steps > 1) continue; // (the start fired on the first step, once)
+      return true;
+    }
+    return false;
+  }
+
+  /** --- lab-lastin-spawn --- The balls queued to join at the end of this step, in order (read only: a `scatter` spawn keeps clear of them). */
+  queuedBalls(): readonly NewWorldBall[] {
+    return this.spawnQueue;
   }
 
   /** --- review fix (blueprint) --- How many more balls the arena takes: the ball ceiling less the balls in play and those queued. */

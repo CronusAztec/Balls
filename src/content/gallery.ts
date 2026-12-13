@@ -838,16 +838,17 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Cuatro bolas caen entre seis filas de clavos y persiguen una salida que gira por el borde. Gana la primera en salir.",
     },
   },
-  // Last One In, seed 33: BLUE STAYS IN at 14.45 s in the 800 × 450 world (14.05 s in 450 × 450, 13.12 s in 450 × 800), two colours
-  // left from 9.3 s and the last exit at 12.95 s (12.55 s, 11.62 s). (The plan's seed 1 leaves its last two balls in the ring from
-  // 9.5 s to 16 to 19 s, and in a 450 × 800 world Chromium ends it RED STAYS IN where Node ends it BLUE.) The picture: a red ball
-  // slipping out through the gap at 6.16 s, the frame before the flash
+  // --- lab-lastin-spawn --- (round four M2.1) Last One In, seed 215, re-picked for the start apart (M3-F1: seed 33 now ends GOLD,
+  // RED and BLUE STAYS IN in the three worlds): BLUE STAYS IN at 14.52 s and over at 16.02 s in the 800 × 450, 450 × 450 and
+  // 450 × 800 worlds alike, the same run in Node and Chromium. Five balls out by 3.5 s, two colours left from 6.8 s and the
+  // last two balls, blue and gold, from 9.48 s. The picture: a red ball slipping out through the gap at 5.85 s, the frame before
+  // the flash, with the gold one just gone and both blues in the square (a camera that leaves the corner's English title out)
   {
     id: "last-one-in",
     mode: "blueprint",
-    query: "mode=blueprint&glow=1&blp=lastIn&seed=33",
-    previewAt: 6.16,
-    camera: { x: 0.57, y: 0.48, zoom: 1.25 },
+    query: "mode=blueprint&glow=1&blp=lastIn&seed=215",
+    previewAt: 5.85,
+    camera: { x: 0.6, y: 0.42, zoom: 1.3 },
     name: { en: "Last One In", pl: "Ostatni w środku", es: "El último dentro" },
     description: {
       en: "Twelve balls in four colours bounce in a turning ring with one gap. Slip out and you are gone. The last colour inside wins.",

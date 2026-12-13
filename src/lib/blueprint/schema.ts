@@ -41,7 +41,12 @@ export type TilePitch = (typeof TILE_PITCH)[number];
 export const OBSTACLE_KINDS = ["peg", "bumper", "pegGrid", "pegRing", "bar", "spinner"] as const;
 export type ObstacleKind = (typeof OBSTACLE_KINDS)[number];
 
-export const SPAWN_AT = ["center", "top", "bottom", "left", "right", "random", "rim"] as const;
+/**
+ * Where a spawner's balls appear. --- lab-lastin-spawn --- (round four M2.1) `scatter` is `random` (uniform in 0.75 of the arena)
+ * that keeps a new ball clear of every ball alive or queued (runtime/actions.ts placeBalls): the place a crowd starts apart in.
+ * `random` itself is unchanged, so every spec and link that says it replays as before.
+ */
+export const SPAWN_AT = ["center", "top", "bottom", "left", "right", "random", "rim", "scatter"] as const;
 export type SpawnAt = (typeof SPAWN_AT)[number];
 /** Where an action's new balls appear: a spawner's places plus the subject ball and the event's tile. */
 export const ACTION_AT = ["self", "tile", ...SPAWN_AT] as const;
@@ -102,7 +107,7 @@ export type ActionKind = (typeof ACTIONS)[number];
 
 /** One line per action. `target` (self | other | all) picks the balls a ball action changes; formulas are allowed where a number says "(f)". */
 export const ACTION_DOCS: Readonly<Record<ActionKind, string>> = {
-  spawn: "new balls: body, count (f), at self|tile|center|top|bottom|left|right|random|rim, speed (f, px/s), dir",
+  spawn: "new balls: body, count (f), at self|tile|center|top|bottom|left|right|random|rim|scatter (random, clear of the other balls), speed (f, px/s), dir",
   split: "the ball becomes `into` (f, 2-8) balls fanned out, each radius × `scale`",
   merge: "other merges into self: tier + 1, radius = max × `scale` (default: areas add up)",
   remove: "the ball disappears (no escape)",

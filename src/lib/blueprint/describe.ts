@@ -35,7 +35,7 @@ function target(t: string): string {
 function action(a: BlueprintAction): string {
   switch (a.act) {
     case "spawn":
-      return `spawn ${plural(a.count, a.body)} ${a.at === "self" ? "at the ball" : a.at === "tile" ? "at the tile" : a.at === "random" ? "at random places" : a.at === "rim" ? "along the rim" : `at the ${a.at}`}`;
+      return `spawn ${plural(a.count, a.body)} ${a.at === "self" ? "at the ball" : a.at === "tile" ? "at the tile" : a.at === "random" ? "at random places" : a.at === "rim" ? "along the rim" : a.at === "scatter" ? "at random places apart" : `at the ${a.at}`}`;
     case "split":
       return `split ${target(a.target)} into ${num(a.into)}`;
     case "merge":
@@ -84,7 +84,7 @@ export function describeBlueprint(bp: Blueprint): string {
     lines.push(`Tiles: ${t.rows} × ${t.cols} ${t.style} tiles in a ${t.layout}, ${t.hp} HP${t.hpStep ? ` (+${t.hpStep} a row)` : ""}${t.pierce ? ", a ball breaking one flies through" : ""}.`);
   }
   if (bp.obstacles.length) lines.push(`Obstacles: ${bp.obstacles.map((o) => o.kind).join(", ")}.`);
-  lines.push(`Start: ${bp.spawners.map((s) => `${plural(s.count, s.body)} ${s.at === "random" ? "at random places" : s.at === "rim" ? "along the rim" : `at the ${s.at}`}${s.speed !== 0 ? ` at ${num(s.speed)} px/s` : ""}${s.everySec > 0 ? `, again every ${s.everySec} s (up to ${s.maxTotal})` : s.onBeat ? ", again on every beat" : ""}`).join("; ")}.`);
+  lines.push(`Start: ${bp.spawners.map((s) => `${plural(s.count, s.body)} ${s.at === "random" ? "at random places" : s.at === "rim" ? "along the rim" : s.at === "scatter" ? "at random places apart" : `at the ${s.at}`}${s.speed !== 0 ? ` at ${num(s.speed)} px/s` : ""}${s.everySec > 0 ? `, again every ${s.everySec} s (up to ${s.maxTotal})` : s.onBeat ? ", again on every beat" : ""}`).join("; ")}.`);
   for (const r of bp.rules) {
     const filters = [r.every > 1 ? `every ${r.every}th time` : "", r.chance < 1 ? `${Math.round(r.chance * 100)}% of the time` : "", r.cooldownSec > 0 ? `at most every ${r.cooldownSec} s` : "", r.maxFires > 0 ? `at most ${r.maxFires} times` : ""].filter(Boolean);
     lines.push(`Rule: ${WHEN[r.when](r)}${filters.length ? ` (${filters.join(", ")})` : ""}: ${r.do.map(action).join(", then ")}.`);

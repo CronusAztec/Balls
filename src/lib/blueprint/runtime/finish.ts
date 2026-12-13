@@ -1,7 +1,8 @@
 /*
  * --- blueprint --- How a run ends: the first finish condition met (each only after it was once unmet – balls not spawned
  * yet never "cleared" anything), else the timeout, else – a run the engine slowed past recognition (time dilation) –
- * BLUEPRINT_STEP_CEILING_FACTOR × the timeout's steps; a fault ends it 1 s after the rules stopped. The winner (a team, or
+ * BLUEPRINT_STEP_CEILING_FACTOR × the timeout's steps; a fault ends it 1 s after the rules stopped. --- quality-bp-empty-run ---
+ * A run with no ball by BLUEPRINT_EMPTY_RUN_SEC and none to come ends then, as its timeout would. The winner (a team, or
  * none) and the result line with its placeholders filled ({winner}, {time}, {balls}, {escaped}, {tier}, {tiles}, {rings}
  * and the spec's variable ids) are fixed at that moment.
  */
@@ -11,6 +12,13 @@ import type { WorldBall } from "./world";
 
 /** A run ends after at most this many times its timeout in steps, however slowly the engine let simulated time pass. */
 export const BLUEPRINT_STEP_CEILING_FACTOR = 8;
+
+/**
+ * --- quality-bp-empty-run --- (round four M2.1) A run that has placed no ball by this time (s), and can place none any more
+ * (run.spawnsLeft()), ends as its timeout would: a Mode Lab link with 0 balls a colour played an empty ring for 60 s. A spec
+ * whose balls come later (a spawner's startSec, everySec or beat, a timer's spawn) still waits for them.
+ */
+export const BLUEPRINT_EMPTY_RUN_SEC = 1;
 
 /** Whether finish condition `i` holds now. */
 export function met(run: BlueprintRun, c: BlueprintFinishCondition, i: number): boolean {
@@ -47,7 +55,9 @@ export function checkFinish(run: BlueprintRun) {
     }
     if (m) return finish(run, "condition", i);
   }
-  if (run.timeSec >= run.bp.finish.timeoutSec - 1e-9 || run.stats.steps >= Math.ceil(run.bp.finish.timeoutSec * 60 * BLUEPRINT_STEP_CEILING_FACTOR)) finish(run, "timeout", -1);
+  if (run.timeSec >= run.bp.finish.timeoutSec - 1e-9 || run.stats.steps >= Math.ceil(run.bp.finish.timeoutSec * 60 * BLUEPRINT_STEP_CEILING_FACTOR)) return finish(run, "timeout", -1);
+  // --- quality-bp-empty-run --- no ball came and none can: the run ends now, as its timeout would
+  if (run.stats.spawned === 0 && run.timeSec >= BLUEPRINT_EMPTY_RUN_SEC - 1e-9 && !run.spawnsLeft()) finish(run, "timeout", -1);
 }
 
 /** The winning team by the spec's rule (−1: none). */

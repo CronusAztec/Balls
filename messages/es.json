@@ -4604,7 +4604,8 @@
         "left": "a la izquierda",
         "right": "a la derecha",
         "random": "en sitios al azar",
-        "rim": "junto al borde"
+        "rim": "junto al borde",
+        "scatter": "en sitios libres"
       },
       "who": "una bola",
       "whoBody": "la bola {body}",

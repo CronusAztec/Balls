@@ -8,6 +8,7 @@ import { blueprintDigest, blueprintJson, catalogQuery } from "./codec";
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "./catalog";
 import { blueprintVocabulary, describeBlueprint } from "./describe";
 import { BLUEPRINT_CEILINGS, BLUEPRINT_LIMITS as L, BLUEPRINT_MAX_SUBSTEPS } from "./limits";
+import { BLUEPRINT_EMPTY_RUN_SEC } from "./runtime/finish";
 import { LITE_AMOUNTS, LITE_BOUNCE, LITE_GRAVITY, LITE_HP, LITE_SIZES, LITE_SPEEDS, LITE_SPIN, LITE_TIMEOUTS } from "./lite";
 import {
   ACTION_DEFAULTS,
@@ -120,6 +121,14 @@ export function renderBlueprintDocs(): string {
   p(
     "A condition ends the run only after it was once unmet. `timeoutSec` (5-180 s) is required: every run ends. The result line",
     "(`say`, `timeoutSay`) may hold `{winner}`, `{time}`, `{balls}`, `{escaped}`, `{tier}`, `{tiles}`, `{rings}` and variable ids.",
+    // --- quality-bp-empty-run --- and --- newGames-docs-finish-time --- (round four M2.1)
+    `A run that has placed no ball by ${BLUEPRINT_EMPTY_RUN_SEC} s and has none to come (no spawner or rule left that can spawn) ends`,
+    "then, as its timeout would.",
+    "",
+    // (the hold is END_HOLD_SEC of src/lib/physics/modes/blueprint.ts, which this pure module may not import)
+    "The end banner shows the result at the moment the run ends: that is the time `bp-check` reports, and `{time}`. The page holds",
+    "the result under the banner for 1.5 s more before the run counts as over, so `simulate`'s `finishSec`, the seed finder and a",
+    "clip's length read the banner's time plus 1.5 s. A clip that shows the ending must last that long.",
     "",
     table(["Winner", "Who"], WINNERS.map((w) => [code(w), WINNER_DOCS[w]])),
   );

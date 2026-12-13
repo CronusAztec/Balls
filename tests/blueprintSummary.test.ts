@@ -194,12 +194,13 @@ describe("blueprint summary: How it plays", () => {
   it("says Last One In's turning exit, its start in four teams, its speed-up and who wins", () => {
     expect(say("en", summarizeBlueprint(catalogBlueprint("lastIn")))).toEqual([
       "Arena: a circle with one exit, the exit turns",
-      "Start: 12 balls in random spots, 4 teams",
+      "Start: 12 balls in open spots, 4 teams", // --- lab-lastin-spawn --- (round four M2.1: it starts at scatter, M3-F1)
       "When a ball escapes: a flash",
       "Every 0.25 s: every ball speeds up",
       "End: when one team is left, or after 60 s, the team with the most balls wins",
     ]);
-    expect(say("pl", summarizeBlueprint(catalogBlueprint("lastIn")))[1]).toBe("Start: 12 kulek w losowych miejscach, 4 drużyny");
+    expect(say("pl", summarizeBlueprint(catalogBlueprint("lastIn")))[1]).toBe("Start: 12 kulek w wolnych miejscach, 4 drużyny");
+    expect(say("es", summarizeBlueprint(catalogBlueprint("lastIn")))[1]).toBe("Inicio: 12 bolas en sitios libres, 4 equipos");
     expect(say("es", summarizeBlueprint(catalogBlueprint("lastIn"))).pop()).toBe("Final: cuando queda un equipo, o a los 60 s, gana el equipo con más bolas");
   });
 

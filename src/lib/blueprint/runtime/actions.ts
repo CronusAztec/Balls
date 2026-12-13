@@ -77,6 +77,59 @@ export function holdableRadius(r: number): number {
   return r > BLUEPRINT_RADIUS_CEILING ? BLUEPRINT_RADIUS_CEILING : r;
 }
 
+// --- lab-lastin-spawn --- (round four M2.1, M3-F1) a crowd that starts apart
+/** The gap (px) a `scatter` ball keeps from every other ball's edge. */
+export const SCATTER_GAP = 4;
+/** The draws a `scatter` ball takes at most to find a clear spot; past them it keeps the last one. */
+export const SCATTER_TRIES = 16;
+
+/**
+ * A `scatter` spot: a draw like `random`'s (uniform in 0.75 of the arena: a disc, or a box's square), taken again while it lands
+ * within r1 + r2 + SCATTER_GAP of a ball alive or queued (this spawn's earlier balls are queued already), at most SCATTER_TRIES
+ * times. Every draw is the run's own (run.random()), so a seed replays exactly.
+ */
+function scatterPlace(run: BlueprintRun, radius: number): [number, number] {
+  const w = run.world;
+  const R = w.R;
+  const queued = run.queuedBalls();
+  let x = w.cx;
+  let y = w.cy;
+  for (let attempt = 0; attempt < SCATTER_TRIES; attempt++) {
+    if (w.shape === "box") {
+      x = w.cx + (run.random() * 2 - 1) * 0.75 * R;
+      y = w.cy + (run.random() * 2 - 1) * 0.75 * R;
+    } else {
+      const rr = 0.75 * R * Math.sqrt(run.random());
+      const a = run.random() * TAU;
+      x = w.cx + rr * Math.cos(a);
+      y = w.cy + rr * Math.sin(a);
+    }
+    let clear = true;
+    for (const b of w.balls) {
+      if (!b.alive) continue;
+      const near = b.r + radius + SCATTER_GAP;
+      const dx = b.x - x;
+      const dy = b.y - y;
+      if (dx * dx + dy * dy < near * near) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear)
+      for (const q of queued) {
+        const near = q.r + radius + SCATTER_GAP;
+        const dx = q.x - x;
+        const dy = q.y - y;
+        if (dx * dx + dy * dy < near * near) {
+          clear = false;
+          break;
+        }
+      }
+    if (clear) break;
+  }
+  return [x, y];
+}
+
 /** Queues `count` balls of a body at a place, moving at `speed` towards `dir`. */
 export function placeBalls(run: BlueprintRun, body: number, count: number, at: SpawnAt | "self" | "tile", self: WorldBall | null, tile: number, speed: number, dir: Direction) {
   const b = run.bp.bodies[body];
@@ -134,6 +187,9 @@ export function placeBalls(run: BlueprintRun, body: number, count: number, at: S
         y = w.cy + rr * Math.sin(a);
         break;
       }
+      case "scatter":
+        [x, y] = scatterPlace(run, radius);
+        break;
       default:
         break;
     }

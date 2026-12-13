@@ -85,7 +85,7 @@ on each other or passing through each other raise no more, until they part or a 
 
 | Action | What it does | Fields and defaults |
 | --- | --- | --- |
-| `spawn` | new balls: body, count (f), at self\|tile\|center\|top\|bottom\|left\|right\|random\|rim, speed (f, px/s), dir | body (required), count 1, at "self", speed 250, dir "random" |
+| `spawn` | new balls: body, count (f), at self\|tile\|center\|top\|bottom\|left\|right\|random\|rim\|scatter (random, clear of the other balls), speed (f, px/s), dir | body (required), count 1, at "self", speed 250, dir "random" |
 | `split` | the ball becomes `into` (f, 2-8) balls fanned out, each radius × `scale` | target "self", into 2, scale 1 |
 | `merge` | other merges into self: tier + 1, radius = max × `scale` (default: areas add up) | scale 0 |
 | `remove` | the ball disappears (no escape) | target "self" |
@@ -115,6 +115,12 @@ on each other or passing through each other raise no more, until they part or a 
 
 A condition ends the run only after it was once unmet. `timeoutSec` (5-180 s) is required: every run ends. The result line
 (`say`, `timeoutSay`) may hold `{winner}`, `{time}`, `{balls}`, `{escaped}`, `{tier}`, `{tiles}`, `{rings}` and variable ids.
+A run that has placed no ball by 1 s and has none to come (no spawner or rule left that can spawn) ends
+then, as its timeout would.
+
+The end banner shows the result at the moment the run ends: that is the time `bp-check` reports, and `{time}`. The page holds
+the result under the banner for 1.5 s more before the run counts as over, so `simulate`'s `finishSec`, the seed finder and a
+clip's length read the banner's time plus 1.5 s. A clip that shows the ending must last that long.
 
 | Winner | Who |
 | --- | --- |
@@ -1723,13 +1729,13 @@ Ends: when balls reaches 1 or less "{winner} SURVIVES"; after 60 s at the latest
 
 One gap in a turning ring. Slip through it and you are out. The last colour inside wins.
 
-Link: `?mode=blueprint&blp=lastIn` · digest `e924b624` · check: playable, median end 17.37 s, outcomes "BLUE STAYS IN", "RED STAYS IN".
+Link: `?mode=blueprint&blp=lastIn` · digest `3e7e15d8` · check: playable, median end 16.17 s, outcomes "RED STAYS IN", "GREEN STAYS IN", "GOLD STAYS IN".
 
 ```text
 "Last One In": "One gap in a turning ring. Slip through it and you are out. The last colour inside wins."
 Arena: a circle with an exit that turns, no gravity, bounce 1.
 Bodies: red (12 px), blue (12 px, team 1), green (12 px, team 2), gold (12 px, team 3).
-Start: (per) reds at random places at 200 px/s; (per) blues at random places at 200 px/s; (per) greens at random places at 200 px/s; (per) golds at random places at 200 px/s.
+Start: (per) reds at random places apart at 200 px/s; (per) blues at random places apart at 200 px/s; (per) greens at random places apart at 200 px/s; (per) golds at random places apart at 200 px/s.
 Rule: when a ball escapes: a flash, then a shake.
 Rule: every 0.25 s: speed every ball × ((200 * 1.06 ^ t) * 1.04 ^ (4 * per - balls) / max(speed, 1)).
 Ends: when 1 team or fewer are left "{winner} STAYS IN"; after 60 s at the latest "{winner} LEADS"; the winner is mostBalls.
@@ -1861,27 +1867,31 @@ Ends: when 1 team or fewer are left "{winner} STAYS IN"; after 60 s at the lates
  },
  "spawners": [
   {
-   "at": "random",
+   "at": "scatter",
    "body": "red",
    "count": "per",
+   "dir": "in",
    "speed": 200
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "blue",
    "count": "per",
+   "dir": "in",
    "speed": 200
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "green",
    "count": "per",
+   "dir": "in",
    "speed": 200
   },
   {
-   "at": "random",
+   "at": "scatter",
    "body": "gold",
    "count": "per",
+   "dir": "in",
    "speed": 200
   }
  ],
