@@ -24291,6 +24291,163 @@ await smokeBlock("export-result", async () => {
   );
 });
 
+// --- whole-run-export --- (round four S2.3) Export this run renders the run that just ended, all of it: on Classic's start look
+// with &seed=21 at 1280 × 720 the run is over at 36.4 s, and its file used to stop at the Clip Length's 30.0 s; now the export
+// lasts at least the card's seconds (data-fast-seconds and the file's own length), and the card's button is off and busy while
+// its export runs (a second press did nothing). And the page's first run, with no seed pinned, plays the run its seed names
+// (Simulator.tsx's pin effect sets the engine up again in the stage's world): Last One In's first run and the link of its seed
+// played two runs (this block's first seed: 11.2 s against 24.1 s); its seconds and escaped balls now equal those of
+// &seed=<data-seed>, in a plain load and in a load that plays on arrival (Mode Lab's page's Plain look, whose first run
+// differed as well: 20.5 s against 19.0 s). Math.random is seeded, so every run of the block plays the same seeds.
+await smokeBlock("whole-run-export", async () => {
+  /** Length (s) of an MP4 (mvhd) or WebM (Segment Info Duration) file, as the fast-render block reads it. */
+  const fileSeconds = (buf) => {
+    if (buf.includes(Buffer.from("ftyp"))) {
+      const at = buf.indexOf(Buffer.from("mvhd"));
+      if (at < 0) return -1;
+      const v1 = buf[at + 4] === 1;
+      const timescale = buf.readUInt32BE(at + (v1 ? 24 : 16));
+      return (v1 ? Number(buf.readBigUInt64BE(at + 28)) : buf.readUInt32BE(at + 20)) / timescale;
+    }
+    for (let i = buf.indexOf(Buffer.from([0x44, 0x89])); i >= 0 && i < buf.length - 10; i = buf.indexOf(Buffer.from([0x44, 0x89]), i + 1)) {
+      const sec = buf[i + 2] === 0x88 ? buf.readDoubleBE(i + 3) / 1000 : buf[i + 2] === 0x84 ? buf.readFloatBE(i + 3) / 1000 : -1;
+      if (sec > 0) return sec;
+    }
+    return -1;
+  };
+  const seeded = (start) => {
+    let s = start;
+    Math.random = () => {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      return s / 0x80000000;
+    };
+  };
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const toEnd = async (p) => {
+    await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
+    await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 150000 }).catch(() => {});
+    return p.evaluate(() => {
+      const c = document.querySelector("main canvas");
+      return { line: document.querySelector('[data-testid="run-end"] .num')?.textContent ?? null, seed: c?.getAttribute("data-seed") ?? null, escaped: c?.getAttribute("data-blueprint-escaped") ?? null, world: c?.getAttribute("data-world") ?? null };
+    });
+  };
+  // (a) a run longer than the Clip Length, exported from its run-end card
+  const long = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&seed=21&res=500x500`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(600);
+      await p.locator(".studio-transport button").first().click();
+      await p.waitForTimeout(300);
+      long.end = await toEnd(p);
+      await p.waitForTimeout(800);
+      const button = p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ });
+      long.before = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
+      const download = p.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+      await button.click();
+      const seen = new Set();
+      for (let i = 0; i < 600; i++) {
+        const now = await p.evaluate(() => {
+          const b = [...document.querySelectorAll('[data-testid="run-end"] button')].find((x) => /^Export this run/.test((x.textContent ?? "").trim()));
+          return { status: document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? null, disabled: b ? b.disabled : null, busy: b ? b.getAttribute("aria-busy") : null };
+        });
+        if (now.status === "running") seen.add(`${now.disabled}/${now.busy}`);
+        if (now.status !== "running" && seen.size) break;
+        await p.waitForTimeout(250);
+      }
+      long.during = [...seen];
+      const d = await download;
+      if (d) {
+        const file = path.join(outDir, `whole-run-export-${d.suggestedFilename()}`);
+        await d.saveAs(file);
+        long.file = { name: d.suggestedFilename(), bytes: fs.statSync(file).size, seconds: fileSeconds(fs.readFileSync(file)) };
+      }
+      await p.waitForTimeout(500);
+      long.fast = { status: await p.locator("[data-fast-export]").first().getAttribute("data-fast-export").catch(() => null), seconds: Number(await p.locator("[data-fast-export]").first().getAttribute("data-fast-seconds").catch(() => null)) };
+      long.after = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
+      await p.screenshot({ path: path.join(outDir, "whole-run-export-1280x720.png") });
+    } catch (err) {
+      long.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const ran = cardSeconds(long.end?.line);
+  check(
+    "whole-run-export: a 36.4 s run exported from its run-end card (Classic's start look, seed 21, 1280 × 720) gives a file as long as the run at least, not the Clip Length's 30 s",
+    !long.error && ran > 30 && long.fast?.status === "done" && long.fast.seconds >= ran && !!long.file && long.file.bytes > 10000 && long.file.seconds >= ran && Math.abs(long.file.seconds - long.fast.seconds) < 0.1,
+    `(${JSON.stringify({ error: long.error, end: long.end, fast: long.fast, file: long.file })})`,
+  );
+  check(
+    "whole-run-export: Export this run is off and busy while its export runs, and on again once it is done",
+    !long.error && long.before?.disabled === false && long.before.busy === null && long.during?.length === 1 && long.during[0] === "true/true" && long.after?.disabled === false && long.after.busy === null,
+    `(${JSON.stringify({ before: long.before, during: long.during, after: long.after })})`,
+  );
+  // (b) the first run with no seed pinned, against its own seed's link: a plain load and one that plays on arrival
+  const firstRun = async (k, arrival) => {
+    const seen = { arrival };
+    const open = async (seedStart) => {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+      await c.addInitScript(seeded, seedStart);
+      return c;
+    };
+    const c1 = await open(k);
+    try {
+      const p = await c1.newPage();
+      if (arrival) {
+        await p.goto(`${BASE}/en/modes/blueprint/`, { waitUntil: "networkidle" });
+        const look = p.locator('[data-mode-page-other-look="plain"]').first();
+        await look.scrollIntoViewIfNeeded();
+        await look.click();
+        await p.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+        // (it plays with no press: Pause shows in the bar once the studio is up)
+        seen.played = await p.getByRole("button", { name: /^Pause/ }).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+      } else {
+        await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=lastIn`, { waitUntil: "networkidle" });
+        await p.waitForTimeout(800);
+        await p.getByRole("button", { name: /Start Simulator/ }).click();
+      }
+      seen.query = new URL(p.url()).searchParams;
+      seen.first = await toEnd(p);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c1.close().catch(() => {});
+    }
+    if (seen.error || !seen.first?.seed) return { ...seen, query: String(seen.query ?? "") };
+    seen.query.delete("seed");
+    const c2 = await open(k + 1000);
+    try {
+      const p = await c2.newPage();
+      await p.goto(`${BASE}/en/simulator/?${seen.query}&seed=${seen.first.seed}`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(800);
+      await p.getByRole("button", { name: /Start Simulator/ }).click();
+      seen.again = await toEnd(p);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c2.close().catch(() => {});
+    }
+    return { ...seen, query: String(seen.query) };
+  };
+  const same = (s) => !s.error && !!s.first?.line && s.first.line === s.again?.line && s.first.escaped !== null && s.first.escaped === s.again.escaped && s.first.seed === s.again.seed;
+  const plain = [await firstRun(12345, false), await firstRun(12346, false)];
+  check(
+    "whole-run-export: Last One In's first run (no seed pinned) plays the run its seed names: its seconds and escaped balls equal those of &seed=<data-seed>, on two seeds",
+    plain.every(same) && plain.every((s) => s.query === "mode=blueprint&blp=lastIn"),
+    `(${JSON.stringify(plain)})`,
+  );
+  const arrived = await firstRun(777, true);
+  check(
+    "whole-run-export: a first run that plays on arrival (Mode Lab's page's Plain look) plays the run its seed names too",
+    same(arrived) && arrived.played === true && arrived.query === "mode=blueprint",
+    `(${JSON.stringify(arrived)})`,
+  );
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

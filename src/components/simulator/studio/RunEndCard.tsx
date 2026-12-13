@@ -39,6 +39,8 @@ import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next
  * globals.css. Beside the stage (a laptop, a phone held sideways at 768 px and up) the card stays under the bar, and the
  * page moves only as far as keeps the stage frame whole under the sticky header: at 844 × 390 the card used to scroll the
  * canvas's top to -131.
+ * --- whole-run-export --- (round four S2.3) Export this run renders the whole run, however long (the page asks the fast export
+ * for its length), and is off while an export runs, with aria-busy, as a second press did nothing.
  */
 export default function RunEndCard({
   seconds,
@@ -52,7 +54,8 @@ export default function RunEndCard({
   seconds: number;
   /** The run's seed is pinned: Restart plays it again, New run plays another. */
   pinned: boolean;
-  exportDisabled: boolean;
+  /** Export this run is off; "busy": off while an export runs (--- whole-run-export --- the button says it is busy). */
+  exportDisabled: boolean | "busy";
   onExport: () => void;
   onCopyLink: () => void;
   onNewRun: () => void;
@@ -106,7 +109,7 @@ export default function RunEndCard({
       <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
         {verdict("flex min-w-0 items-center gap-2 text-sm font-medium text-ink")}
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto">
-          <Button variant="primary" size="sm" onClick={onExport} disabled={exportDisabled} icon={<IconBolt size={16} />}>
+          <Button variant="primary" size="sm" onClick={onExport} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
             {t("exportThisRun")}
             <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (the clip carries the watermark on Free; the filled button's own ink) */ />
           </Button>
@@ -131,7 +134,7 @@ export default function RunEndCard({
   return (
     <div className="run-dock" data-testid="run-end">
       {verdict("run-dock-verdict")}
-      <Button variant="primary" size="sm" onClick={onExport} disabled={exportDisabled} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
+      <Button variant="primary" size="sm" onClick={onExport} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
         <span className="sr-only">{t("exportThisRun")}</span>
         <span aria-hidden="true" data-dock-word="">
           {fast("runEndExport")}

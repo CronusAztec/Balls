@@ -2,6 +2,9 @@
  * --- run-link --- The seed a link to the studio carries. While a run is pinned (a found run, a seed from a link, the clip
  * planner's), the address bar and the copied share link name its seed, so a reload, a bookmark, the language switch or a
  * friend opens the same run. Pure: Simulator.tsx reads the engine's pinned seed and writes the address with these.
+ * --- whole-run-export --- (round four S2.3) and the length of a run's file: Export this run on the run-end card renders the
+ * run that just ended, so its file lasts the whole run even when the run outlasts the Clip Length (a 36.4 s run gave a file
+ * of 30.0 s). The fast export still ends the file at the run's own finish plus the recorder's 0.5 s (ExportEndTracker).
  */
 
 /** The address parameter of a run's seed (the page reads it once, on load: parseSeed in lib/recording/batch.ts). */
@@ -34,3 +37,15 @@ export function linkWithSeed(link: string, seed: number | null): string {
   const query = withLinkSeed(queryAt >= 0 ? bare.slice(queryAt + 1) : "", seed);
   return `${base}${query ? `?${query}` : ""}${hash}`;
 }
+
+// --- whole-run-export --- (round four S2.3)
+/**
+ * The seconds a fast export of a finished run renders: the Clip Length, or the run's length rounded up plus a second when the
+ * run lasted longer, so the run's finish and the end hold after it land inside the file (the export stops 0.5 s after the
+ * finish by itself). A length that is not a finite number leaves the Clip Length.
+ */
+export function exportSecondsOf(clipSec: number, runEndSec: number): number {
+  if (!Number.isFinite(runEndSec) || runEndSec < 0) return clipSec;
+  return Math.max(clipSec, Math.ceil(runEndSec) + 1);
+}
+// --- end whole-run-export ---

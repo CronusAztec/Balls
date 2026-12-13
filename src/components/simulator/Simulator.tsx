@@ -24,7 +24,7 @@ import StageStrip from "./studio/StageStrip";
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
-import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
+import { exportSecondsOf, linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file)
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
@@ -3122,7 +3122,10 @@ export default function Simulator() {
     if (fastRunning || isRecording) setExportResult((last) => exportResultReducer(last, { type: "start" }));
   }, [fastRunning, isRecording]);
   const exportResultLinked = useMemo(() => exportResult !== null && settingsToSearchParams(settings).toString() === exportResult.linkKey, [exportResult, settings]);
-  const startFastExport = useCallback(async () => {
+  // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
+  // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the
+  // Clip Length. The bar's button hands its click event here and the batch nothing: both keep the Clip Length.
+  const startFastExport = useCallback(async (untilSec?: number) => {
     const batchJob = batchExportRef.current; // --- batch-render ---
     batchExportRef.current = null;
     const page = engineRef.current;
@@ -3139,6 +3142,7 @@ export default function Simulator() {
     }
     const resolution = resolutionToSize(s.recordingResolution);
     const fps = resolveFastExportFps(s.fastExportFps);
+    const clipSec = !batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration; // --- whole-run-export ---
     if (!fastRenderSupported()) {
       setFastExport({ status: "fallback", reason: "webcodecs" });
       void toggleRecording();
@@ -3146,7 +3150,7 @@ export default function Simulator() {
     }
     const controller = new AbortController();
     fastAbortRef.current = controller;
-    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(s.recordingDuration * fps), clipSec: 0, elapsedMs: 0 });
+    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(clipSec * fps), clipSec: 0, elapsedMs: 0 });
     if (!(await pickExportFormat(resolution.width, resolution.height, fps))) {
       fastAbortRef.current = null;
       setFastExport({ status: "fallback", reason: "codecs" });
@@ -3188,8 +3192,8 @@ export default function Simulator() {
         },
         world: { width: page.config.width, height: page.config.height },
         resolution,
-        durationSec: s.recordingDuration,
-        slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * s.recordingDuration) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
+        durationSec: clipSec, // --- whole-run-export --- (the Clip Length, or a finished run's whole length)
+        slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * clipSec) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
         fps,
         audio: audioRef.current,
         endHolds: (engine) => fastExportEndHolds(engine, teamsPlay),
@@ -3760,6 +3764,25 @@ export default function Simulator() {
     if (!engineReady || urlSeedPinned.current) return;
     urlSeedPinned.current = true;
     if (urlSeed !== null) pinBotSeed(urlSeed);
+    // --- first-run-seed --- (round four S2.3) a first run with no seed pinned plays the run its seed names: the engine was
+    // set up in an 800 × 600 world before the canvas measured the stage (800 × 450, a phone's 450 × 450), and the canvas's
+    // first measure sets the world without a new set-up, so Last One In's first runs played in a mis-sized world and Copy
+    // link to this run, Export this run and the seed's own link replayed another run. Set up once more on the same seed in
+    // the measured world (the canvas's effect ran before this one), as the pinned path above and Restart's sameSeed do; the
+    // seed stays unpinned. Never under a daily challenge's seed (pinned after this) nor in a split-screen race (its arenas
+    // keep their seeds); a ?c= code's settings arrive later and set the engine up again in the measured world themselves.
+    else {
+      const engine = engineRef.current;
+      const own = themeLookRef.current;
+      if (engine && engine.getPinnedSeed() === null && own.arenaCount < 2 && !dailyAtLoad) {
+        const seed = engine.getSeed();
+        engine.setSeed(seed);
+        engine.setConfig({ ballRadius: own.ballRadius });
+        initEngineForMode(engine, own);
+        engine.setSeed(null);
+      }
+    }
+    // --- end first-run-seed ---
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineReady]);
   // --- run-link --- a ?c= link with a seed: the code's settings arrive after the seed was pinned, and the effects above let a
@@ -5128,8 +5151,8 @@ export default function Simulator() {
         <RunEndCard
           seconds={runEnd.seconds}
           pinned={runEnd.pinned}
-          exportDisabled={(fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running)}
-          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport())}
+          exportDisabled={fastRunning ? "busy" : (fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running) /* --- whole-run-export --- (off while an export runs, and busy) */}
+          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport(runEnd.seconds)) /* --- whole-run-export --- (the file lasts the whole run; Record Video still stops at the Clip Length) */}
           onCopyLink={() => void copyShareLink(runEnd.seed)}
           onNewRun={newRun}
         />
