@@ -204,6 +204,41 @@ describe("blueprint summary: How it plays", () => {
     expect(say("es", summarizeBlueprint(catalogBlueprint("lastIn"))).pop()).toBe("Final: cuando queda un equipo, o a los 60 s, gana el equipo con más bolas");
   });
 
+  // --- blueprint-catalog-m23 --- Wake the Sleepers and Bar Jump: their box, their rules and how each ends, in plain words
+  it("says Wake the Sleepers' waking touch, its pace and who wins, with no formula read out", () => {
+    const wake = say("en", summarizeBlueprint(catalogBlueprint("sleepers")));
+    expect(wake[0]).toBe("Arena: a box");
+    // (the start line counts the two wakers: a sleeper is a ball its own touch rule removes, which the summary leaves out of the start)
+    expect(wake.slice(2)).toEqual([
+      "At the start: 1 new ball appears on the left, 1 new ball appears on the right",
+      "When a ball called sleeper touches a ball called red, 18% of the time: 1 new ball appears at the ball, the ball disappears, “red” goes up by 1",
+      "When a ball called sleeper touches a ball called blue, 18% of the time: 1 new ball appears at the ball, the ball disappears, “blue” goes up by 1",
+      "When a ball called sleeper touches a ball called red: a note plays",
+      "When a ball called sleeper touches a ball called blue: a note plays",
+      "Every 0.25 s: every ball called sleeper slows down",
+      "Every 0.25 s: every ball called red speeds up",
+      "Every 0.25 s: every ball called blue speeds up",
+      "End: when the ball count drops to 0, or after 60 s, the team with the most balls wins",
+    ]);
+    for (const line of wake) expect(line).not.toMatch(/min\(|max\(|\*/);
+    expect(say("pl", summarizeBlueprint(catalogBlueprint("sleepers"))).pop()).toBe("Koniec: gdy liczba kulek spadnie do 0, albo po 60 s, wygrywa drużyna z największą liczbą kulek");
+    expect(say("es", summarizeBlueprint(catalogBlueprint("sleepers")))[3]).toBe("Cuando la bola sleeper toca la bola red, el 18% de las veces: aparece 1 bola nueva junto a la bola, la bola desaparece, el contador «red» sube 1");
+  });
+
+  it("says Bar Jump's bricks, its leap on every bar and its two endings", () => {
+    expect(say("en", summarizeBlueprint(catalogBlueprint("barJump")))).toEqual([
+      "Arena: a box, gravity pulls the balls down, 48 neon tiles in 6 rows, one hit breaks a tile",
+      "Start: 4 balls at the bottom, 4 teams",
+      "On every bar, up to 12 times: “jumps” goes down by 1, every ball slows down, every ball gets a push",
+      "On every bar: “song” goes down by 1",
+      "On every beat: a note plays",
+      "When a ball breaks a tile: a flash",
+      "End: when every tile is broken or “song” drops to 0, or after 45 s",
+    ]);
+    expect(say("pl", summarizeBlueprint(catalogBlueprint("barJump")))[0]).toBe("Arena: pudełko, grawitacja ciągnie kulki w dół, 48 neonowych płytek w 6 rzędach, płytka pęka po jednym uderzeniu");
+    expect(say("es", summarizeBlueprint(catalogBlueprint("barJump")))[2]).toBe("En cada compás, hasta 12 veces: el contador «jumps» baja 1, cada bola frena, cada bola recibe un empujón");
+  });
+
   // --- review fix (blueprint) --- a stranger's 1e300 printed every digit: about 400 characters with no break across the panel
   it("says a stranger's huge numbers short in every language, with no run of digits and no plural of 1e300", () => {
     const huge = sanitizeBlueprint({

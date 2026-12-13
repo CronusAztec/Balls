@@ -856,6 +856,44 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Doce bolas de cuatro colores rebotan en un anillo que gira y tiene un solo hueco. Quien sale queda fuera. Gana el último color dentro.",
     },
   },
+  // --- blueprint-catalog-m23 --- (round four M2.3) Mode Lab's two new games, so the Lab shelf shows eight of its eleven. Both are box
+  // games with no trigonometry: Node and Chromium play the same run of a seed (each seed below measured in both, in the 800 × 450,
+  // 450 × 450 and 450 × 800 worlds). Each picture's camera leaves out the game's English title and counters in the box's top-left
+  // corner (the crop's top runs under them).
+  // Wake the Sleepers, seed 22: RED WOKE MORE, 23 to 20, over at 17.75 s in the 800 × 450 world (26 to 17 at 17.63 s in 450 × 450,
+  // 25 to 18 at 17.18 s in 450 × 800), the same in Chromium (the page's banner at 16.3 s on a laptop and 16.1 s on a phone, 1.5 s
+  // before the run's end). The picture: red and blue among the grey crowd at 6 s, two sleepers waking in bursts of grey dust at the
+  // bottom left
+  {
+    id: "wake-the-sleepers",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=sleepers&seed=22",
+    previewAt: 6,
+    camera: { y: 0.66, zoom: 1.15 },
+    name: { en: "Wake the Sleepers", pl: "Pobudka", es: "Hora de despertar" },
+    description: {
+      en: "A crowd of grey balls sleeps in a box. A touch from red or blue can wake one on that side. The bigger colour wins.",
+      pl: "W pudełku śpi tłum szarych kulek. Dotyk czerwonej lub niebieskiej może obudzić jedną po jej stronie. Wygrywa liczniejszy kolor.",
+      es: "Una multitud de bolas grises duerme en una caja. Un toque de la roja o la azul puede despertar una en su equipo. Gana el color con más bolas.",
+    },
+  },
+  // Bar Jump, seed 1, re-picked for the bricks below the title (the audit's seed 27 now ends BRICKS LEFT: 1 at 27.5 s in 800 × 450):
+  // CEILING DOWN, over at 19.7 s in the 800 × 450 world (17.83 s in 450 × 450, 19.93 s in 450 × 800), the same in Chromium (the
+  // page's banner at 18.2 s on a laptop and 16.3 s on a phone). The picture: the four balls in flight after the second leap at
+  // 5.5 s, under a band of bricks with its first holes
+  {
+    id: "bar-jump",
+    mode: "blueprint",
+    query: "mode=blueprint&glow=1&blp=barJump&seed=1",
+    previewAt: 5.5,
+    camera: { y: 0.66, zoom: 1.15 },
+    name: { en: "Bar Jump", pl: "Skok na takt", es: "Salto al compás" },
+    description: {
+      en: "Four balls leap on every bar of the song and smash the neon bricks above. Can they bring the ceiling down before it ends?",
+      pl: "Cztery kulki skaczą na każdy takt piosenki i rozbijają neonowe cegły nad sobą. Czy sufit runie, zanim piosenka się skończy?",
+      es: "Cuatro bolas saltan en cada compás de la canción y rompen los ladrillos de neón de arriba. ¿Caerá el techo antes de que termine?",
+    },
+  },
 ];
 
 /**

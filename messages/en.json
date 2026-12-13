@@ -2698,7 +2698,7 @@
     },
     "blueprint": {
       "name": "Mode Lab",
-      "description": "New games built from rules, like glass that hatches balls or rings that double them. Pick one and play."
+      "description": "Ball games built from rules, like Ring Breaker, Wake the Sleepers and Bar Jump. Pick one and play."
     },
     "beatDrop": {
       "name": "Beat Drop",
@@ -4399,7 +4399,9 @@
       "growEscape": "Grow or Go",
       "thinIce": "Thin Ice",
       "hotPotato": "Hot Potato",
-      "lastIn": "Last One In"
+      "lastIn": "Last One In",
+      "sleepers": "Wake the Sleepers",
+      "barJump": "Bar Jump"
     },
     "ownHooks": {
       "mergeRing": "How far can it merge?",
@@ -4418,7 +4420,9 @@
       "growEscape": "Bigger every bounce. Will it still fit?",
       "thinIce": "Bounces crack the ice. Who stays dry?",
       "hotPotato": "Touch passes the bomb. Last one wins.",
-      "lastIn": "Slip out, you lose. Who stays in?"
+      "lastIn": "Slip out, you lose. Who stays in?",
+      "sleepers": "A touch wakes them. Which colour wins?",
+      "barJump": "Can the beat bring the ceiling down?"
     },
     "ownPayoffs": {
       "journey": "Home! 🏠"
@@ -4862,6 +4866,32 @@
       "params": {
         "per": "Balls per colour",
         "gap": "Gap width"
+      }
+    },
+    "sleepers": {
+      "name": "Wake the Sleepers",
+      "description": "A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins.",
+      "line": "Wake them up and they join your side",
+      "hud0": "red",
+      "hud1": "blue",
+      "say0": "[winner] WOKE MORE",
+      "timeoutSay": "[winner] LEADS",
+      "params": {
+        "total": "Sleepers"
+      }
+    },
+    "barJump": {
+      "name": "Bar Jump",
+      "description": "On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?",
+      "line": "Jump on the bar, break the ceiling",
+      "hud0": "bricks",
+      "hud1": "jumps left",
+      "say0": "CEILING DOWN",
+      "say1": "BRICKS LEFT: [tiles]",
+      "timeoutSay": "BRICKS LEFT: [tiles]",
+      "params": {
+        "rows": "Rows of bricks",
+        "bpm": "Tempo"
       }
     }
   },

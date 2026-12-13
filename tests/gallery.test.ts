@@ -46,10 +46,11 @@ describe("preset gallery (src/content/gallery.ts)", () => {
 
   // --- gallery-every-mode --- (Lane E, E2) a finished look for every mode, Mode Lab's games included
   // --- lab-looks --- (round three M3.3) and four more of them: Ring Breaker, Colour Conquest, Peg Race and Last One In
-  it("holds a preset for every mode, and six of Mode Lab's games", () => {
+  // --- blueprint-catalog-m23 --- (round four M2.3) and the two new games: Wake the Sleepers and Bar Jump
+  it("holds a preset for every mode, and eight of Mode Lab's games", () => {
     for (const mode of MODE_IDS) expect(GALLERY.some((p) => p.mode === mode), mode).toBe(true);
     const lab = GALLERY.filter((p) => p.mode === "blueprint").map((p) => new URLSearchParams(p.query).get("blp"));
-    expect(lab).toEqual(expect.arrayContaining(["thinIce", "hotPotato", "ringBreaker", "conquer", "plinkoRace", "lastIn"]));
+    expect(lab).toEqual(expect.arrayContaining(["thinIce", "hotPotato", "ringBreaker", "conquer", "plinkoRace", "lastIn", "sleepers", "barJump"]));
   });
 
   // --- home-looks --- the landing page's row under the hero
@@ -88,8 +89,9 @@ describe("preset gallery (src/content/gallery.ts)", () => {
   // --- lab-looks --- (round three M3.3) and the four new Mode Lab looks. Node is not the page for every lab game (on seeds 1–60
   // Colour Conquest plays another run on about half, Last One In on about two in five), so Colour Conquest's and Last One In's seeds
   // were also measured in Chromium, where the page and the pictures play them: the same run up to its result in both, in both worlds
+  // --- blueprint-catalog-m23 --- (round four M2.3) and the two new Mode Lab looks, box games Node and Chromium play alike (measured)
   it("ends the runs of the looks that used to run past their clip inside it", { timeout: 120_000 }, () => {
-    const ENDS_BY_27: readonly string[] = ["neon-escape", "galaxy-pendulum", "sunset-shatter", "string-art", "rainbow-paint", "grand-prix", "matrix-grow", "neon-vortex", "countdown-squares", "squishy-orbs", "aurora-portals", "web-dominion", "sunset-keep-up", "red-maze-race" /* --- looks-in-clip --- */, "ring-breaker", "colour-conquest", "peg-race", "last-one-in" /* --- lab-looks --- */];
+    const ENDS_BY_27: readonly string[] = ["neon-escape", "galaxy-pendulum", "sunset-shatter", "string-art", "rainbow-paint", "grand-prix", "matrix-grow", "neon-vortex", "countdown-squares", "squishy-orbs", "aurora-portals", "web-dominion", "sunset-keep-up", "red-maze-race" /* --- looks-in-clip --- */, "ring-breaker", "colour-conquest", "peg-race", "last-one-in" /* --- lab-looks --- */, "wake-the-sleepers", "bar-jump" /* --- blueprint-catalog-m23 --- */];
     for (const world of [{ width: 800, height: 450 }, { width: 450, height: 450 }]) {
       for (const id of ENDS_BY_27) {
         const preset = GALLERY.find((p) => p.id === id)!;

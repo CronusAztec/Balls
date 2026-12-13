@@ -1061,6 +1061,9 @@ export const LAB_GAMES = [
   { id: "hotPotato", family: "battle" },
   // --- blueprint-catalog-m3 --- Last One In, a contest where leaving loses (the catalog's battle series)
   { id: "lastIn", family: "battle" },
+  // --- blueprint-catalog-m23 --- Wake the Sleepers, a contest for a sleeping crowd (battle), and Bar Jump, leaps on the bar (rhythm)
+  { id: "sleepers", family: "battle" },
+  { id: "barJump", family: "rhythm" },
 ] as const satisfies readonly { id: string; family: BotFamily }[];
 /** A built-in Mode Lab game's catalog id (lib/blueprint/catalog BlueprintCatalogId, held to it by tests/botTemplates.test.ts). */
 export type LabGameId = (typeof LAB_GAMES)[number]["id"];
@@ -1080,7 +1083,7 @@ const labGameVariant = (id: LabGameId): VariantOwn => ({ patch: { blPreset: id }
  * about 9 s in and Grow or Go ends about 14 s in, so a standard clip took the seeds that drag – four balls waiting 8 s for the last
  * rings, the racers resting 10 s on the bowl's floor for the exit, a ball 4 bounces big after 17 s (watched) – the short length.
  */
-const LAB_GAME_BUCKETS: Readonly<Record<LabGameId, readonly LengthBucket[]>> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"] /* --- blueprint-catalog-c2 --- (their last colour stands about 18 s in) */, lastIn: ["standard"] /* --- blueprint-catalog-m3 --- (its last colour stands about 18.7 s in) */ };
+const LAB_GAME_BUCKETS: Readonly<Record<LabGameId, readonly LengthBucket[]>> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"] /* --- blueprint-catalog-c2 --- (their last colour stands about 18 s in) */, lastIn: ["standard"] /* --- blueprint-catalog-m3 --- (its last colour stands about 18.7 s in) */, sleepers: ["standard"], barJump: ["standard"] /* --- blueprint-catalog-m23 --- (on 144 plans each the last sleeper woke 13.2-28.3 s in, median 16.8 s, and the ceiling fell 14.2-26 s in, median 18.1 s) */ };
 /**
  * The games hidden after they were watched, each with its reason: Colour Conquest's 24 balls collide and convert each other, and the
  * page's run of them parted from the planner's – rendered twice, its run ended 0.8 s after the plan's finish once, and the other time
@@ -1095,6 +1098,9 @@ const LAB_GAME_HIDDEN: Readonly<Partial<Record<LabGameId, string>>> = {
   hotPotato: "no edge of the square is clear for its hook: the game's title block takes the top (G5), and at the bottom the hook hid the moving balls on more than half of its samples on 10 of 16 plans (1.5-2 s of its 2; plan seeds 1-16 in en, pl and es at 800x600, 800x450 and 450x450, measured with the plan tool): six balls and the spark fly all over the ring, and a smaller ring (0.84 and 0.76 of the square) failed as often (crew/clarity.ts hookPushedOverAction)",
   // --- blueprint-catalog-m3 ---
   lastIn: "its twelve balls bounce off each other and the turning gap, and the page's run parted from the planner's: Node and Chromium played different runs of seeds 1-100 on 35 to 47 of them in each of the 800x450, 450x450 and 450x800 worlds (measured with the finder's engine in both, round four's start apart), so a plan's payoff second is not the page's",
+  // --- blueprint-catalog-m23 ---
+  sleepers: "no edge of the square is clear for its hook: the game's title block takes the top (G5), and at the bottom the hook hid the moving balls on more than half of its samples on 69 of 144 plans (1.5-2 s of its 2; plan seeds 1-16 in en, pl and es at 800x600, 800x450 and 450x450, measured with the plan tool; 25 of 48 in each of the two page worlds): the woken balls fly all over the box, the bottom edge included (crew/clarity.ts hookPushedOverAction)",
+  barJump: "no edge of the square is clear for its hook: the game's title block takes the top (G5), and at the bottom the hook hid the moving balls on more than half of its samples on every plan, 72 of 72 (1.5-2 s of its 2; plan seeds 1-8 in en, pl and es at 800x600, 800x450 and 450x450, measured with the plan tool): its four balls rest on the floor and leap from it on every bar, right under the hook (crew/clarity.ts hookPushedOverAction)",
 };
 /** What the viewer's screen view sees of each game, in neutral words. */
 const LAB_GAME_SCENES: Readonly<Record<LabGameId, string>> = {
@@ -1109,6 +1115,9 @@ const LAB_GAME_SCENES: Readonly<Record<LabGameId, string>> = {
   hotPotato: "balls in three colours inside a circle, one of them big and orange",
   // --- blueprint-catalog-m3 ---
   lastIn: "balls in four colours inside a turning ring with one gap",
+  // --- blueprint-catalog-m23 ---
+  sleepers: "a crowd of still grey balls in a box, with one red and one blue ball flying among them",
+  barJump: "four balls in four colours on the floor of a box, under rows of neon bricks",
 };
 // --- end of group D's settings
 

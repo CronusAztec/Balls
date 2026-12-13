@@ -5,7 +5,7 @@ import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { TileField } from "@/lib/physics/tiles";
 import { BANNER_POP_SEC, BlueprintDataset, BlueprintLayer, CALM_FLASH_RADIUS, CLOCK_LAST_SEC, CORNER_MIN_SCALE, CROWNED_MAX, CROWNED_RING, DEFAULT_BLUEPRINT_LABELS, LayerCache, RING_BREAK_SEC, RING_SHARDS, bannerPop, crownedBalls, endSub, endTitle, fillResultLine, mixHex, overlayPlacement, recorderSquare } from "@/components/simulator/blueprintRenderer";
-import { BLUEPRINT_CATALOG_IDS, encodeBlueprint, sanitizeBlueprint } from "@/lib/blueprint";
+import { BLUEPRINT_CATALOG_IDS, catalogBlueprint, encodeBlueprint, sanitizeBlueprint } from "@/lib/blueprint"; // --- blueprint-catalog-m23 --- (catalogBlueprint)
 import { WALL_HALF } from "@/lib/blueprint/runtime/world";
 import { TilesLayer, crackHash, traceCracks } from "@/components/simulator/tilesRenderer";
 import en from "../messages/en.json";
@@ -133,7 +133,7 @@ describe("blueprint renderer: still layers in bitmaps", () => {
   });
 
   it("sets no blur on the page's canvas in a running game's frames: the glows are in the bitmaps or gradients", () => {
-    for (const blp of ["hatchery", "ringBreaker", "growEscape", "plinkoRace", "conquer", "tierClimb", "thinIce", "hotPotato", "lastIn"]) {
+    for (const blp of ["hatchery", "ringBreaker", "growEscape", "plinkoRace", "conquer", "tierClimb", "thinIce", "hotPotato", "lastIn", "sleepers", "barJump"]) {
       const engine = engineFor({ blPreset: blp });
       const view = engine.getBlueprintView();
       const { factory, made } = fakeCanvases();
@@ -396,10 +396,48 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
       }
       return out;
     };
+    // --- blueprint-catalog-m23 --- (round four M2.3) a box that fills the square (Wake the Sleepers, Bar Jump) leaves no corner free,
+    // so its title block goes on the plate (fitCorner(): by design, at full size) and only there: the plate is its one problem, and
+    // the plate and every line on it stay in the square's top-left quarter and, in Bar Jump, above the first row of bricks
+    const BOXES = BLUEPRINT_CATALOG_IDS.filter((id) => catalogBlueprint(id).arena.shape === "box");
+    expect(BOXES).toEqual(["sleepers", "barJump"]);
+    const plateBox = (view: ReturnType<typeof square>, labels: typeof DEFAULT_BLUEPRINT_LABELS, inset: number) => {
+      const { ctx, texts } = textContext();
+      const points: number[][] = [];
+      const plates: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      const path = new Proxy(ctx, {
+        get: (t, prop: string) => {
+          if (prop === "beginPath") return () => (points.length = 0);
+          if (prop === "moveTo" || prop === "lineTo") return (x: number, y: number) => points.push([x, y]);
+          if (prop === "arcTo") return (x1: number, y1: number, x2: number, y2: number) => points.push([x1, y1], [x2, y2]);
+          if (prop === "fill") return () => { if (String(t.fillStyle) === PLATE) plates.push({ x0: Math.min(...points.map((p) => p[0])), y0: Math.min(...points.map((p) => p[1])), x1: Math.max(...points.map((p) => p[0])), y1: Math.max(...points.map((p) => p[1])) }); };
+          return (t as unknown as Record<string, unknown>)[prop];
+        },
+        set: (t, prop: string, value) => { (t as unknown as Record<string, unknown>)[prop] = value; return true; },
+      }) as unknown as CanvasRenderingContext2D;
+      new BlueprintLayer(fakeCanvases().factory).drawOverlay(path, view, labels, inset);
+      const lines = texts.map((t) => { const width = Math.min(0.68 * t.size * t.text.length, t.maxWidth); return { x0: t.x, y0: t.y - 0.62 * t.size, x1: t.x + width, y1: t.y + 0.62 * t.size }; });
+      return { plates, lines };
+    };
     for (const [locale, msgs] of Object.entries(MESSAGES)) {
       const labels = labelsOf(msgs);
       for (const id of BLUEPRINT_CATALOG_IDS) {
         const view = square({ blPreset: id }, 3);
+        if (BOXES.includes(id)) {
+          const w = view.world!;
+          const tiles = w.tiles;
+          let brickTop = Infinity;
+          for (let i = 0; i < tiles.count; i++) brickTop = Math.min(brickTop, tiles.y0[i]);
+          if (id === "barJump") expect([id, tiles.count, brickTop < w.cy]).toEqual([id, 48, true]);
+          for (const inset of [0, 52]) {
+            // (every corner line is over a box that fills the square, which is why it is on the plate; none of them set smaller)
+            expect([locale, id, inset, problems(view, labels, inset).filter((p) => !p.endsWith(" over the arena"))]).toEqual([locale, id, inset, ["a plate"]]);
+            const { plates, lines } = plateBox(view, labels, inset);
+            expect([locale, id, inset, plates.length, lines.length >= 3]).toEqual([locale, id, inset, 1, true]);
+            for (const r of [...plates, ...lines]) expect([locale, id, inset, r.x0 >= 0, r.x1 <= w.cx, r.y0 >= 0, r.y1 <= Math.min(w.cy, brickTop)]).toEqual([locale, id, inset, true, true, true, true]);
+          }
+          continue;
+        }
         // a 1:1 clip (no inset) and a phone's live stage (the page's 52 px inset: no block keeps clear below it)
         for (const inset of [0, 52]) expect([locale, id, inset, problems(view, labels, inset)]).toEqual([locale, id, inset, []]);
       }

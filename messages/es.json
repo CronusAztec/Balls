@@ -2698,7 +2698,7 @@
     },
     "blueprint": {
       "name": "Lab de modos",
-      "description": "Juegos nuevos hechos de reglas, como cristal que hace nacer bolas o anillos que las duplican. Elige uno y juega."
+      "description": "Juegos de bolas hechos de reglas, como Rompeanillos, Hora de despertar y Salto al compás. Elige uno y juega."
     },
     "beatDrop": {
       "name": "Caída al ritmo",
@@ -4399,7 +4399,9 @@
       "growEscape": "Crece o escapa",
       "thinIce": "Hielo fino",
       "hotPotato": "Patata caliente",
-      "lastIn": "El último dentro"
+      "lastIn": "El último dentro",
+      "sleepers": "Hora de despertar",
+      "barJump": "Salto al compás"
     },
     "ownHooks": {
       "mergeRing": "¿Hasta dónde llegará la fusión?",
@@ -4418,7 +4420,9 @@
       "growEscape": "Más grande en cada rebote. ¿Aún cabe?",
       "thinIce": "El hielo se agrieta. ¿Quién sigue seco?",
       "hotPotato": "Un toque pasa la bomba. ¿Quién queda?",
-      "lastIn": "Quien sale, pierde. ¿Quién sigue dentro?"
+      "lastIn": "Quien sale, pierde. ¿Quién sigue dentro?",
+      "sleepers": "Un toque las despierta. ¿Qué color gana?",
+      "barJump": "¿Podrá el ritmo derribar el techo?"
     },
     "ownPayoffs": {
       "journey": "¡En casa! 🏠"
@@ -4862,6 +4866,32 @@
       "params": {
         "per": "Bolas por color",
         "gap": "Ancho del hueco"
+      }
+    },
+    "sleepers": {
+      "name": "Hora de despertar",
+      "description": "Un toque puede despertar a una bola dormida, y despierta en tu equipo. Cuando nadie duerme, gana el color con más bolas.",
+      "line": "Despiértalas y se unen a tu equipo",
+      "hud0": "rojas",
+      "hud1": "azules",
+      "say0": "EL [winner] DESPERTÓ MÁS",
+      "timeoutSay": "EL [winner] VA EN CABEZA",
+      "params": {
+        "total": "Dormidas"
+      }
+    },
+    "barJump": {
+      "name": "Salto al compás",
+      "description": "En cada compás las bolas saltan y rompen los ladrillos de arriba. ¿Caerá el techo antes de que acabe la canción?",
+      "line": "Salta al compás, rompe el techo",
+      "hud0": "ladrillos",
+      "hud1": "saltos",
+      "say0": "EL TECHO CAYÓ",
+      "say1": "LADRILLOS EN PIE: [tiles]",
+      "timeoutSay": "LADRILLOS EN PIE: [tiles]",
+      "params": {
+        "rows": "Filas de ladrillos",
+        "bpm": "Tempo"
       }
     }
   },

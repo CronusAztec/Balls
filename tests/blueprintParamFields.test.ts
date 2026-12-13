@@ -96,6 +96,10 @@ describe("Mode Lab: each slider's number field is bounded by the language, not b
       // --- blueprint-catalog-m3 --- (Last One In's balls a colour: a variable its spawners count by, as Colour Conquest's; its gap
       // an exit's width)
       lastIn: { per: { min: 0, max: BLUEPRINT_LIMITS.perSpawn, integer: true }, gap: { min: 1, max: 180 } },
+      // --- blueprint-catalog-m23 --- (Wake the Sleepers' crowd: a plain variable its spawners' formulas read, as Hot Potato's fuse;
+      // Bar Jump's rows of bricks stop at the language's row ceiling, and its tempo is a song's, above 0)
+      sleepers: { total: {} },
+      barJump: { rows: { min: 1, max: BLUEPRINT_LIMITS.tileRows, integer: true }, bpm: { min: 0, above: true } },
     });
     for (const id of BLUEPRINT_CATALOG_IDS) {
       const bp = catalogBlueprint(id);

@@ -2169,8 +2169,9 @@ describe("group D: the Drawing Machine's flower, Mode Lab's games, the boss rush
     expect(LAB.map((t) => t.id)).toEqual(BLUEPRINT_CATALOG_IDS.map((id, i) => (i === 0 ? "lab-game-blueprint" : `lab-game-blueprint-${kebabOf(id)}`)));
     expect(defaultSettings("blueprint").blPreset).toBe(BLUEPRINT_CATALOG_IDS[0]);
     // (--- blueprint-catalog-c2 --- and Thin Ice and Hot Potato, whose last colour stands about 18 s in: the standard length;
-    // --- blueprint-catalog-m3 --- and Last One In, whose last colour stands about 18.7 s in)
-    const lengths: Record<string, string[]> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"], lastIn: ["standard"] };
+    // --- blueprint-catalog-m3 --- and Last One In, whose last colour stands about 18.7 s in; --- blueprint-catalog-m23 --- and Wake
+    // the Sleepers and Bar Jump, whose last sleeper wakes and ceiling falls about 17 and 18 s in)
+    const lengths: Record<string, string[]> = { hatchery: ["standard"], ringBreaker: ["short"], conquer: ["short"], tierClimb: ["standard"], plinkoRace: ["short"], growEscape: ["short"], thinIce: ["standard"], hotPotato: ["standard"], lastIn: ["standard"], sleepers: ["standard"], barJump: ["standard"] };
     for (const [i, t] of LAB.entries()) {
       const game = BLUEPRINT_CATALOG_IDS[i];
       const hidden = t.binding.variants.find((v) => v.id === t.id)!.hidden;
@@ -2178,12 +2179,13 @@ describe("group D: the Drawing Machine's flower, Mode Lab's games, the boss rush
       // --- templates --- (studio2 review round 2, 8) and Tier Climb: no edge of the square is clear for its hook
       // --- blueprint-catalog-c2 --- and Hot Potato: no edge clear either, its balls all over the ring (measured with the plan tool)
       // --- blueprint-catalog-m3 --- and Last One In: Node and the page play different runs of it (measured in both)
-      expect([t.id, hidden === undefined]).toEqual([t.id, game !== "conquer" && game !== "tierClimb" && game !== "hotPotato" && game !== "lastIn"]);
+      // --- blueprint-catalog-m23 --- and Wake the Sleepers and Bar Jump: no edge clear for their hooks either (measured with the plan tool)
+      expect([t.id, hidden === undefined]).toEqual([t.id, game !== "conquer" && game !== "tierClimb" && game !== "hotPotato" && game !== "lastIn" && game !== "sleepers" && game !== "barJump"]);
       expect([t.id, t.ready, templateRecipeById(t.id) === undefined]).toEqual([t.id, !hidden, !!hidden]);
       const r = plannedRecipe(t)!;
       expect([t.id, t.binding.tier, t.family, r.formatCopy, r.musicFirst, r.strategy, r.endings, r.buckets, r.hookKey]).toEqual([t.id, "trial", catalogBlueprint(game).meta.family, true, true, "finish", ["resolved"], lengths[game], `own.${game}`]);
       if (hidden) {
-        expect(hidden).toMatch(game === "tierClimb" ? /no edge of the square is clear.*watched/ : game === "hotPotato" ? /no edge of the square is clear.*measured with the plan tool/ : game === "lastIn" ? /page's run parted from the planner's.*Node and Chromium played different runs.*measured/ : /page's run parted from the planner's.*watched/);
+        expect(hidden).toMatch(game === "tierClimb" ? /no edge of the square is clear.*watched/ : game === "hotPotato" || game === "sleepers" || game === "barJump" ? /no edge of the square is clear.*measured with the plan tool/ : game === "lastIn" ? /page's run parted from the planner's.*Node and Chromium played different runs.*measured/ : /page's run parted from the planner's.*watched/);
         continue;
       }
       const platforms = platformsOf(t.id);
@@ -2204,6 +2206,8 @@ describe("group D: the Drawing Machine's flower, Mode Lab's games, the boss rush
     // where the battle family is asked for (--- blueprint-catalog-c2 --- as Thin Ice is, ready, and Hot Potato, hidden)
     expect(readyTemplates().filter((t) => t.mode === "blueprint").map((t) => t.id)).toEqual(LAB.filter((t) => t.ready && t.family !== "battle").map((t) => t.id));
     expect([templateById("lab-game-blueprint-conquer")!.family, templateById("lab-game-blueprint-thin-ice")!.family, templateById("lab-game-blueprint-hot-potato")!.family, readyTemplates("battle").filter((t) => t.mode === "blueprint").map((t) => t.id)]).toEqual(["battle", "battle", "battle", ["lab-game-blueprint-thin-ice"]]);
+    // --- blueprint-catalog-m23 --- Wake the Sleepers is a battle and Bar Jump a rhythm game, as their catalog entries say, both hidden
+    expect([templateById("lab-game-blueprint-sleepers")!.family, templateById("lab-game-blueprint-bar-jump")!.family, templateById("lab-game-blueprint-sleepers")!.ready, templateById("lab-game-blueprint-bar-jump")!.ready]).toEqual(["battle", "rhythm", false, false]);
   });
 
   it("readies Glass Hatchery's template as the others (sampled: one platform a seed, rotating, en; its game, rule and notes; the same inputs plan the same JSON; the seed of the bot look's and the run untouched)", { timeout: 180_000 }, async () => {

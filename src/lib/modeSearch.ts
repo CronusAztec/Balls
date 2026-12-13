@@ -44,7 +44,7 @@ export function labGameNames(blueprints: unknown, locale = "en"): string {
  * catalog stays out of Mode Lab's importers and a Polish or Spanish page holds its own language's Blueprints messages
  * alone. tests/siteRedesign.test.ts pins it to labGameNames(en.Blueprints), so a new game fails that test until it is here.
  */
-export const LAB_GAME_NAMES_EN = "Glass Hatchery Ring Breaker Colour Conquest Tier Climb Peg Race Grow or Go Thin Ice Hot Potato Last One In";
+export const LAB_GAME_NAMES_EN = "Glass Hatchery Ring Breaker Colour Conquest Tier Climb Peg Race Grow or Go Thin Ice Hot Potato Last One In Wake the Sleepers Bar Jump";
 
 export const SEARCH_LOCALES = ["en", "pl", "es"] as const;
 export type SearchLocale = (typeof SEARCH_LOCALES)[number];

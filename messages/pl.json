@@ -2698,7 +2698,7 @@
     },
     "blueprint": {
       "name": "Laboratorium trybów",
-      "description": "Nowe gry zbudowane z reguł, jak szkło, z którego wykluwają się kulki, albo pierścienie, które je podwajają. Wybierz i graj."
+      "description": "Gry z kulkami zbudowane z reguł, jak Łamacz pierścieni, Pobudka i Skok na takt. Wybierz i graj."
     },
     "beatDrop": {
       "name": "Spadanie w rytm",
@@ -4399,7 +4399,9 @@
       "growEscape": "Rośnij albo uciekaj",
       "thinIce": "Cienki lód",
       "hotPotato": "Gorący ziemniak",
-      "lastIn": "Ostatni w środku"
+      "lastIn": "Ostatni w środku",
+      "sleepers": "Pobudka",
+      "barJump": "Skok na takt"
     },
     "ownHooks": {
       "mergeRing": "Do którego poziomu się połączą?",
@@ -4418,7 +4420,9 @@
       "growEscape": "Rośnie z każdym odbiciem. Zmieści się?",
       "thinIce": "Odbicia kruszą lód. Kto zostanie suchy?",
       "hotPotato": "Dotyk podaje bombę. Wygrywa ostatni.",
-      "lastIn": "Kto wyleci, przegrywa. Kto zostanie w środku?"
+      "lastIn": "Kto wyleci, przegrywa. Kto zostanie w środku?",
+      "sleepers": "Dotyk je budzi. Który kolor wygra?",
+      "barJump": "Czy rytm zburzy sufit?"
     },
     "ownPayoffs": {
       "journey": "W domu! 🏠"
@@ -4862,6 +4866,32 @@
       "params": {
         "per": "Kulki na kolor",
         "gap": "Szerokość szczeliny"
+      }
+    },
+    "sleepers": {
+      "name": "Pobudka",
+      "description": "Dotyk może obudzić śpiącą kulkę, a ta budzi się po twojej stronie. Gdy nikt już nie śpi, wygrywa liczniejszy kolor.",
+      "line": "Obudź je, a przejdą na twoją stronę",
+      "hud0": "czerwone",
+      "hud1": "niebieskie",
+      "say0": "[winner] OBUDZIŁ WIĘCEJ",
+      "timeoutSay": "[winner] PROWADZI",
+      "params": {
+        "total": "Śpiochy"
+      }
+    },
+    "barJump": {
+      "name": "Skok na takt",
+      "description": "Na każdy takt kulki skaczą i rozbijają cegły nad sobą. Czy sufit runie, zanim skończy się piosenka?",
+      "line": "Skok na takt, cegły w gruzach",
+      "hud0": "cegły",
+      "hud1": "zostało skoków",
+      "say0": "SUFIT RUNĄŁ",
+      "say1": "ZOSTAŁO CEGIEŁ: [tiles]",
+      "timeoutSay": "ZOSTAŁO CEGIEŁ: [tiles]",
+      "params": {
+        "rows": "Rzędy cegieł",
+        "bpm": "Tempo"
       }
     }
   },

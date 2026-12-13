@@ -59,6 +59,9 @@ describe("blueprint panel: a slider says its unit", () => {
       hotPotato: [""],
       // --- blueprint-catalog-m3 --- (Last One In's balls a colour: a count; its gap: degrees)
       lastIn: ["", "deg"],
+      // --- blueprint-catalog-m23 --- (Wake the Sleepers' crowd: a count; Bar Jump's rows of bricks: a count, and its tempo, shown bare)
+      sleepers: [""],
+      barJump: ["", ""],
     });
   });
 

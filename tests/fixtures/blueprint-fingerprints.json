@@ -383,6 +383,100 @@
       "tilesBroken": 0,
       "sounds": 161,
       "peakBalls": 12
+    },
+    "sleepers": {
+      "digest": "2069f4dd",
+      "samples": [
+        [
+          212695,
+          334552
+        ],
+        [
+          128361,
+          519649
+        ],
+        [
+          214661,
+          335569
+        ],
+        [
+          128363,
+          519681
+        ],
+        [
+          215657,
+          336085
+        ],
+        [
+          74857,
+          508175
+        ],
+        [
+          206695,
+          328786
+        ],
+        [
+          73904,
+          501731
+        ]
+      ],
+      "reason": "condition",
+      "condition": 0,
+      "steps": 998,
+      "result": "BLUE WOKE MORE",
+      "winner": 1,
+      "spawned": 84,
+      "escaped": 0,
+      "tilesBroken": 0,
+      "sounds": 619,
+      "peakBalls": 43
+    },
+    "barJump": {
+      "digest": "e9e6955a",
+      "samples": [
+        [
+          411422,
+          495902
+        ],
+        [
+          207679,
+          484061
+        ],
+        [
+          241115,
+          423763
+        ],
+        [
+          62988,
+          564943
+        ],
+        [
+          233431,
+          559563
+        ],
+        [
+          48446,
+          474780
+        ],
+        [
+          126180,
+          572165
+        ],
+        [
+          151331,
+          398849
+        ]
+      ],
+      "reason": "condition",
+      "condition": 0,
+      "steps": 1106,
+      "result": "CEILING DOWN",
+      "winner": -1,
+      "spawned": 4,
+      "escaped": 0,
+      "tilesBroken": 48,
+      "sounds": 93,
+      "peakBalls": 4
     }
   }
 }

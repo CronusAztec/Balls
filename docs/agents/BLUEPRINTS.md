@@ -1904,3 +1904,525 @@ Ends: when 1 team or fewer are left "{winner} STAYS IN"; after 60 s at the lates
  ]
 }
 ```
+
+### Wake the Sleepers (`sleepers`)
+
+A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins.
+
+Link: `?mode=blueprint&blp=sleepers` · digest `2069f4dd` · check: playable, median end 15.75 s, outcomes "BLUE WOKE MORE", "RED WOKE MORE".
+
+```text
+"Wake the Sleepers": "A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins."
+Arena: a box, no gravity, bounce 1.
+Bodies: sleeper (9 px, team 5), red (10 px), blue (10 px, team 1).
+Start: (max(0, min(8, total))) sleepers at random places; (max(0, min(8, total - 8))) sleepers at random places; (max(0, min(8, total - 16))) sleepers at random places; (max(0, min(8, total - 24))) sleepers at random places; (max(0, min(8, total - 32))) sleepers at random places; (max(0, min(8, total - 32 - 8 * n))) sleepers at random places, again every 0.02 s (up to 400).
+Rule: at the start: spawn 1 red at the left, then spawn 1 blue at the right.
+Rule: when sleeper touches red (18% of the time): spawn 1 red at the ball, then remove it, then red + 1, then a burst.
+Rule: when sleeper touches blue (18% of the time): spawn 1 blue at the ball, then remove it, then blue + 1, then a burst.
+Rule: when sleeper touches red: a hit note.
+Rule: when sleeper touches blue: a hit note.
+Rule: every 0.25 s: speed every ball × 0.2.
+Rule: every 0.25 s: speed every ball × ((200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)).
+Rule: every 0.25 s: speed every ball × ((200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)).
+Ends: when balls reaches 0 or less "{winner} WOKE MORE"; after 60 s at the latest "{winner} LEADS"; the winner is mostBalls.
+```
+
+```json
+{
+ "arena": {
+  "shape": "box"
+ },
+ "bodies": [
+  {
+   "color": 5,
+   "id": "sleeper",
+   "radius": 9,
+   "team": 5
+  },
+  {
+   "id": "red"
+  },
+  {
+   "color": 1,
+   "id": "blue",
+   "team": 1
+  }
+ ],
+ "finish": {
+  "any": [
+   {
+    "atMost": 0,
+    "of": "sleeper",
+    "say": "{winner} WOKE MORE",
+    "when": "count"
+   }
+  ],
+  "timeoutSay": "{winner} LEADS",
+  "timeoutSec": 60,
+  "winner": "mostBalls"
+ },
+ "hud": [
+  {
+   "label": "red",
+   "show": "red"
+  },
+  {
+   "label": "blue",
+   "show": "blue"
+  }
+ ],
+ "look": {
+  "palette": [
+   "#ff4d6d",
+   "#4dabf7",
+   "#51cf66",
+   "#ffd43b",
+   "#b197fc",
+   "#6b7385"
+  ],
+  "rim": 4,
+  "teamNames": [
+   "RED",
+   "BLUE",
+   "GREEN",
+   "GOLD",
+   "PURPLE",
+   "GREY"
+  ]
+ },
+ "meta": {
+  "author": "builtin",
+  "description": "A touch can wake a sleeping ball, and it wakes up on your side. When nobody sleeps, the bigger colour wins.",
+  "family": "battle",
+  "name": "Wake the Sleepers"
+ },
+ "params": [
+  {
+   "at": "vars[0].start",
+   "id": "total",
+   "label": "sleepers",
+   "max": 61,
+   "min": 31,
+   "step": 2
+  }
+ ],
+ "rules": [
+  {
+   "do": [
+    {
+     "act": "spawn",
+     "at": "left",
+     "body": "red",
+     "dir": "right",
+     "speed": 240
+    },
+    {
+     "act": "spawn",
+     "at": "right",
+     "body": "blue",
+     "dir": "left",
+     "speed": 240
+    }
+   ],
+   "when": "start"
+  },
+  {
+   "chance": 0.18,
+   "do": [
+    {
+     "act": "spawn",
+     "body": "red",
+     "dir": "out",
+     "speed": 200
+    },
+    {
+     "act": "remove"
+    },
+    {
+     "act": "var",
+     "id": "red"
+    },
+    {
+     "act": "fx"
+    }
+   ],
+   "of": "sleeper",
+   "when": "ballHit",
+   "with": "red"
+  },
+  {
+   "chance": 0.18,
+   "do": [
+    {
+     "act": "spawn",
+     "body": "blue",
+     "dir": "out",
+     "speed": 200
+    },
+    {
+     "act": "remove"
+    },
+    {
+     "act": "var",
+     "id": "blue"
+    },
+    {
+     "act": "fx"
+    }
+   ],
+   "of": "sleeper",
+   "when": "ballHit",
+   "with": "blue"
+  },
+  {
+   "do": [
+    {
+     "act": "sound"
+    }
+   ],
+   "of": "sleeper",
+   "when": "ballHit",
+   "with": "red"
+  },
+  {
+   "do": [
+    {
+     "act": "sound",
+     "pitch": 2
+    }
+   ],
+   "of": "sleeper",
+   "when": "ballHit",
+   "with": "blue"
+  },
+  {
+   "do": [
+    {
+     "act": "speed",
+     "scale": 0.2,
+     "target": "all"
+    }
+   ],
+   "of": "sleeper",
+   "sec": 0.25,
+   "when": "timer"
+  },
+  {
+   "do": [
+    {
+     "act": "speed",
+     "scale": "(200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)",
+     "target": "all"
+    }
+   ],
+   "of": "red",
+   "sec": 0.25,
+   "when": "timer"
+  },
+  {
+   "do": [
+    {
+     "act": "speed",
+     "scale": "(200 + 4 * t) * (1 + 0.2 * max(0, red + blue - total + 1)) / max(speed, 1)",
+     "target": "all"
+    }
+   ],
+   "of": "blue",
+   "sec": 0.25,
+   "when": "timer"
+  }
+ ],
+ "sound": {
+  "root": 7,
+  "scale": "pentatonic",
+  "voices": {
+   "ballHit": "none",
+   "spawn": "merge"
+  }
+ },
+ "spawners": [
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total))",
+   "speed": 0
+  },
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total - 8))",
+   "speed": 0
+  },
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total - 16))",
+   "speed": 0
+  },
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total - 24))",
+   "speed": 0
+  },
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total - 32))",
+   "speed": 0
+  },
+  {
+   "at": "random",
+   "body": "sleeper",
+   "count": "max(0, min(8, total - 32 - 8 * n))",
+   "everySec": 0.02,
+   "maxTotal": 400,
+   "speed": 0
+  }
+ ],
+ "v": 1,
+ "vars": [
+  {
+   "id": "total",
+   "start": 41
+  },
+  {
+   "id": "red",
+   "start": 1
+  },
+  {
+   "id": "blue",
+   "start": 1
+  }
+ ]
+}
+```
+
+### Bar Jump (`barJump`)
+
+On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?
+
+Link: `?mode=blueprint&blp=barJump` · digest `e9e6955a` · check: playable, median end 20.66 s, outcomes "CEILING DOWN".
+
+```text
+"Bar Jump": "On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?"
+Arena: a box, gravity 0, 900 px/s², bounce 0.8.
+Bodies: red (12 px), blue (12 px, team 1), green (12 px, team 2), gold (12 px, team 3).
+Tiles: 6 × 8 neon tiles in a grid, 1 HP.
+Start: 1 red at the bottom; 1 blue at the bottom; 1 green at the bottom; 1 gold at the bottom.
+Rule: on every bar (at most 12 times): jumps + -1, then speed every ball × 0, then push every ball up at (900 + 200 * r) px/s, then push every ball left at ((r - 0.5) * 360) px/s.
+Rule: on every bar: song + -1, then a merge note.
+Rule: on every beat: a hit note.
+Rule: when a ball breaks a tile: a burst.
+Ends: when every tile is broken "CEILING DOWN", or when song reaches 0 or less "BRICKS LEFT: {tiles}"; after 45 s at the latest "BRICKS LEFT: {tiles}".
+```
+
+```json
+{
+ "arena": {
+  "gravity": {
+   "x": 0,
+   "y": 900
+  },
+  "restitution": 0.8,
+  "shape": "box"
+ },
+ "bodies": [
+  {
+   "id": "red",
+   "radius": 12
+  },
+  {
+   "color": 1,
+   "id": "blue",
+   "radius": 12,
+   "team": 1
+  },
+  {
+   "color": 2,
+   "id": "green",
+   "radius": 12,
+   "team": 2
+  },
+  {
+   "color": 3,
+   "id": "gold",
+   "radius": 12,
+   "team": 3
+  }
+ ],
+ "finish": {
+  "any": [
+   {
+    "say": "CEILING DOWN",
+    "when": "tilesCleared"
+   },
+   {
+    "atMost": 0,
+    "say": "BRICKS LEFT: {tiles}",
+    "what": "song",
+    "when": "count"
+   }
+  ],
+  "timeoutSay": "BRICKS LEFT: {tiles}",
+  "timeoutSec": 45
+ },
+ "hud": [
+  {
+   "label": "bricks",
+   "show": "tiles"
+  },
+  {
+   "label": "jumps left",
+   "show": "jumps"
+  }
+ ],
+ "look": {
+  "rim": 4,
+  "teamNames": [
+   "RED",
+   "BLUE",
+   "GREEN",
+   "GOLD",
+   "PURPLE",
+   "CYAN"
+  ],
+  "trail": true
+ },
+ "meta": {
+  "author": "builtin",
+  "description": "On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?",
+  "family": "rhythm",
+  "name": "Bar Jump"
+ },
+ "params": [
+  {
+   "at": "tiles.rows",
+   "id": "rows",
+   "label": "rows",
+   "max": 6,
+   "min": 2
+  },
+  {
+   "at": "sound.bpm",
+   "id": "bpm",
+   "label": "tempo",
+   "max": 150,
+   "min": 110,
+   "step": 5
+  }
+ ],
+ "rules": [
+  {
+   "do": [
+    {
+     "act": "var",
+     "id": "jumps",
+     "value": -1
+    },
+    {
+     "act": "speed",
+     "scale": 0,
+     "target": "all"
+    },
+    {
+     "act": "impulse",
+     "amount": "900 + 200 * r",
+     "dir": "up",
+     "target": "all"
+    },
+    {
+     "act": "impulse",
+     "amount": "(r - 0.5) * 360",
+     "dir": "left",
+     "target": "all"
+    }
+   ],
+   "maxFires": 12,
+   "when": "bar"
+  },
+  {
+   "do": [
+    {
+     "act": "var",
+     "id": "song",
+     "value": -1
+    },
+    {
+     "act": "sound",
+     "voice": "merge"
+    }
+   ],
+   "when": "bar"
+  },
+  {
+   "do": [
+    {
+     "act": "sound",
+     "pitch": 7
+    }
+   ],
+   "when": "beat"
+  },
+  {
+   "do": [
+    {
+     "act": "fx"
+    }
+   ],
+   "when": "tileBroken"
+  }
+ ],
+ "sound": {
+  "scale": "pentatonic",
+  "voices": {
+   "ballHit": "none",
+   "wallHit": "none"
+  }
+ },
+ "spawners": [
+  {
+   "at": "bottom",
+   "body": "red",
+   "speed": 0
+  },
+  {
+   "at": "bottom",
+   "body": "blue",
+   "speed": 0
+  },
+  {
+   "at": "bottom",
+   "body": "green",
+   "speed": 0
+  },
+  {
+   "at": "bottom",
+   "body": "gold",
+   "speed": 0
+  }
+ ],
+ "tiles": {
+  "area": {
+   "h": 0.42,
+   "w": 2,
+   "x": -1,
+   "y": -0.5
+  },
+  "pitchBy": "col",
+  "rows": 6,
+  "style": "neon"
+ },
+ "v": 1,
+ "vars": [
+  {
+   "id": "jumps",
+   "start": 12
+  },
+  {
+   "id": "song",
+   "start": 13
+  }
+ ]
+}
+```
