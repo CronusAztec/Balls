@@ -22,7 +22,8 @@ import { cx } from "@/components/ui/cx";
  * poster-frame, poster-dot, poster-img and poster-title (globals.css): a page of 50 or 58 cards carried their class strings in
  * every card. The square's border colour follows `current`, so it stays a utility here.
  * --- lab-game-search --- (round four S3.1) A card with no `image` keeps its square, with the placeholder ring alone: a Mode Lab
- * game a search found that has no gallery look shows no picture, never another game's.
+ * game a search found that has no gallery look shows no picture, never another game's. (S3 review) There `glyph` takes the
+ * ring's place, so the square reads as a card with no picture, not as a picture that never loaded.
  */
 export default function PosterCard({
   image,
@@ -36,6 +37,7 @@ export default function PosterCard({
   headingLevel = "h4",
   priority = false,
   low = false,
+  glyph,
 }: {
   image?: string;
   alt: string;
@@ -51,13 +53,21 @@ export default function PosterCard({
   priority?: boolean;
   /** The picture comes after the page's other requests (fetchpriority="low"). */
   low?: boolean;
+  /** --- lab-game-search --- (S3 review) A card with no `image`: drawn in the square's middle instead of the loading ring. */
+  glyph?: ReactNode;
 }) {
   const Heading = headingLevel;
   return (
     <>
       <div className={cx("poster-frame", current ? "border-accent" : "border-line group-hover:border-line-strong")}>
-        {/* --- mode-shelves --- the placeholder a loading picture covers */}
-        <span aria-hidden="true" className="poster-dot" />
+        {/* --- mode-shelves --- the placeholder a loading picture covers (--- lab-game-search --- or a card's glyph, with no picture) */}
+        {glyph && !image ? (
+          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-ink-3">
+            {glyph}
+          </span>
+        ) : (
+          <span aria-hidden="true" className="poster-dot" />
+        )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {image && <img src={image} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : low ? "low" : undefined} decoding="async" width={360} height={360} className="poster-img" />}
         {badge && <span className="absolute left-2 top-2">{badge}</span>}

@@ -24798,6 +24798,38 @@ await smokeBlock("search-lab-game", async () => {
     !picker.error && picker.before === "ringBreaker" && picker.lead === "game:thinIce" && picker.open === 0 && picker.catalog === "thinIce" && picker.played && picker.blp === "thinIce",
     `(${JSON.stringify(picker)})`,
   );
+  // (S3 review) the picker's arrow keys walk the game's card as the first of the cards, there and back: down from the search to
+  // it, right to Mode Lab's card, left back to it, up to the search, down again and Enter opens it
+  const focused = (p) => p.evaluate(() => { const el = document.activeElement; return el?.hasAttribute("data-lab-game") ? `game:${el.getAttribute("data-lab-game")}` : el?.hasAttribute("data-mode-card") ? `mode:${el.getAttribute("data-mode-card")}` : el?.matches('[data-testid="modes-search"]') ? "search" : (el?.tagName ?? null); });
+  const keys = await studio("en", "mode=classic", async (p, run) => {
+    run.want = "thinIce";
+    await p.getByTestId("stage-strip").getByRole("button").first().click();
+    const search = p.locator('dialog [data-testid="modes-search"]');
+    await search.waitFor({ timeout: 10000 });
+    await search.fill("thin ice");
+    await p.waitForTimeout(400);
+    run.path = [];
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+      await p.keyboard.press(key);
+      run.path.push(await focused(p));
+    }
+    await p.keyboard.press("Enter");
+  });
+  check(
+    "search-lab-game: in the studio's picker the arrow keys reach the game's card and come back to it ('thin ice': down to Thin Ice, right to Mode Lab, left back to Thin Ice, up to the search, down to Thin Ice), and Enter plays it",
+    !keys.error && JSON.stringify(keys.path) === JSON.stringify(["game:thinIce", "mode:blueprint", "game:thinIce", "search", "game:thinIce"]) && keys.open === 0 && keys.catalog === "thinIce" && keys.played && keys.blp === "thinIce",
+    `(${JSON.stringify(keys)})`,
+  );
+  // (S3 review) a game opened from the palette keeps the mode it left among the picker's recent modes, as every other pick does
+  const recent = await studio("en", "mode=race", async (p, run) => {
+    await palette("thin ice", "thinIce")(p, run);
+    run.recent = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem("jbl-recent-modes") ?? "[]"); } catch { return null; } });
+  });
+  check(
+    "search-lab-game: a game opened from the Ctrl+K palette over Race leaves Mode Lab and then Race at the head of the recent modes",
+    !recent.error && recent.catalog === "thinIce" && Array.isArray(recent.recent) && recent.recent[0] === "blueprint" && recent.recent[1] === "race",
+    `(${JSON.stringify(recent)})`,
+  );
 });
 
 // --- last-studio --- (round four S3.2) A returning visitor's way back from the landing page (src/components/site/ContinueLastVisit.tsx,
@@ -24944,6 +24976,18 @@ await smokeBlock("landing-continue", async () => {
     "landing-continue: a first visit (en) and a stored query of a mode the page does not know (es) keep the eyebrow, with no link",
     !first.error && first.hero.link === null && first.hero.rowText === "Ball physics studio" && !unknown.error && unknown.kept === "?mode=notAMode&seed=3" && unknown.hero.link === null && unknown.hero.rowText === "Estudio de física de pelotas",
     `(${JSON.stringify({ first: first.hero ?? first, unknown: unknown.hero ?? unknown })})`,
+  );
+  // (S3 review) a name every object answers to is no mode either: the messages' lookup found "toString" and "constructor"
+  // ("· Object"), with a picture that does not exist
+  const inherited = [];
+  for (const [locale, stored, eyebrow] of [["en", "?mode=toString", "Ball physics studio"], ["es", "?mode=constructor&seed=1", "Estudio de física de pelotas"]]) {
+    const r = await visit({ locale, width: 390, height: 844, touch: true, stored });
+    inherited.push({ locale, stored, error: r.error, kept: r.kept, link: r.hero?.link ?? null, rowText: r.hero?.rowText, ok: !r.error && r.kept === stored && r.hero.link === null && r.hero.rowText === eyebrow });
+  }
+  check(
+    "landing-continue: a stored ?mode=toString (en) or ?mode=constructor (es) keeps the eyebrow, with no link and no picture",
+    inherited.every((r) => r.ok),
+    `(${JSON.stringify(inherited)})`,
   );
 
   // --- sideways-hero --- the hero on phones held sideways, and Download for Windows on touch phones
@@ -25222,6 +25266,99 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: under 768 px held sideways (740 × 360 pl, 667 × 375 es) the studio keeps the sheet's layout (the desk fixed at the foot), the stage frame at its 426 px, and a run's end is the card under the bar, not the dock",
     small.every((r) => !r.error && !!r.first && r.first.desk === "fixed" && r.first.frame?.w === 426 && r.first.world === "800x450" && r.first.sideways <= 0 && r.ended && !!r.end?.end && !r.end.end.dock && r.end.end.position === "static"),
     `(${JSON.stringify(small.map(brief))})`,
+  );
+  // (S3 review) From 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar is too narrow for its
+  // buttons on one line (on one line Fast export lay cut under the fade and Copy share link off the bar): it wraps, as it did,
+  // with every button whole inside it and nothing scrolled sideways, before a run and while one plays, and its first button
+  // (Start, then Pause) on the first screen under the whole canvas.
+  const barOf = () => {
+    const bar = document.querySelector(".studio-transport");
+    const b = bar.getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll("button")].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden").map((el) => {
+      const r = el.getBoundingClientRect();
+      return { name: (el.getAttribute("title") || el.textContent || "").trim().slice(0, 24), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+    return { box: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, scrollLeft: bar.scrollLeft, over: bar.scrollWidth - bar.clientWidth, buttons };
+  };
+  const inside = (bar) => !!bar && bar.buttons.length >= 5 && bar.scrollLeft === 0 && bar.over <= 0 && bar.buttons.every((b) => b.left >= bar.box.left && b.right <= bar.box.right && b.top >= bar.box.top && b.bottom <= bar.box.bottom);
+  const band = [];
+  for (const [locale, width, height] of [["en", 812, 375], ["pl", 800, 360], ["es", 780, 360]]) {
+    const seen = { locale, size: `${width}x${height}` };
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      seen.first = await p.evaluate(look);
+      seen.idle = await p.evaluate(barOf);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}.png`) });
+      // a fast export: the bar is one scrolling line while it runs, scrolled to its readout, Cancel whole on the bar
+      await p.locator(".studio-transport [data-fast-export] button").first().tap();
+      await p.waitForSelector('.studio-transport [data-fast-export="running"]', { timeout: 15000 });
+      await p.waitForTimeout(1200);
+      seen.exporting = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const b = bar.getBoundingClientRect();
+        const cancel = [...bar.querySelectorAll('[data-fast-export="running"] button')].pop()?.getBoundingClientRect();
+        return { bar: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, cancel: cancel ? { left: Math.round(cancel.left), right: Math.round(cancel.right), top: Math.round(cancel.top), bottom: Math.round(cancel.bottom) } : null, ih: innerHeight, sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+      await p.locator('.studio-transport [data-fast-export="running"] button').last().tap();
+      await p.waitForSelector('.studio-transport [data-fast-export="running"]', { state: "detached", timeout: 15000 });
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.waitForTimeout(500);
+      await p.locator(".studio-transport button").first().tap();
+      await p.waitForTimeout(800);
+      seen.run = await p.evaluate(barOf);
+      seen.playing = await p.evaluate(look);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    band.push(seen);
+  }
+  check(
+    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar wraps with every button whole inside it and no sideways scroll, before a run and while one plays; the whole canvas and Start (then Pause) on the first screen, the desk a column; a fast export's Cancel is whole on the bar and the screen",
+    band.every((r) => {
+      const g = r.first;
+      const x = r.exporting;
+      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sideways <= 0 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= x.bar.left && x.cancel.right <= x.bar.right && x.cancel.top >= 0 && x.cancel.bottom <= x.ih && x.sideways <= 0;
+    }),
+    `(${JSON.stringify(band)})`,
+  );
+  // (S3 review) From 844 px, where the bar is one line, a button the keyboard reaches is clear of the fade at the bar's end:
+  // Copy share link (half under the fade at 844 × 390 in Polish) scrolls into the bar's scroll padding, or the fade goes
+  // while the keyboard is in the bar.
+  const keyed = [];
+  for (const locale of ["pl", "en"]) {
+    const seen = { locale, size: "844x390" };
+    const c = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport [data-fast-export] button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await p.evaluate(() => document.querySelector(".studio-transport [data-fast-export] button").focus());
+      await p.keyboard.press("Tab");
+      seen.focus = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const el = document.activeElement;
+        const b = bar.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return { inBar: bar.contains(el), name: (el.getAttribute("title") ?? "").slice(0, 40), right: Math.round(r.right - b.left), left: Math.round(r.left - b.left), width: Math.round(b.width), mask: getComputedStyle(bar).maskImage || getComputedStyle(bar).webkitMaskImage, y: scrollY };
+      });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    keyed.push(seen);
+  }
+  check(
+    "sideways-phone: at 844 × 390 (pl, en) Tab from Fast export to Copy share link leaves the button whole in the bar and clear of its end fade (scrolled to the bar's 32 px end, or the fade off while the keyboard is in the bar), and the page stays put",
+    keyed.every((r) => !r.error && !!r.focus && r.focus.inBar && r.focus.name === words[r.locale].shareLink && r.focus.left >= 0 && r.focus.right <= r.focus.width && (r.focus.right <= r.focus.width - 28 || r.focus.mask === "none") && r.focus.y === 0),
+    `(${JSON.stringify(keyed)})`,
   );
 });
 

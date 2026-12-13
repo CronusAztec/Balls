@@ -32,10 +32,16 @@ export function studioQueryOf(search: string | null | undefined): string | null 
   return `?${params.toString()}`;
 }
 
-/** The mode a remembered query opens (null: none). */
+/**
+ * The mode a remembered query opens (null: none). (S3 review) Only a name shaped like a mode's id (letters and digits) that is
+ * no name every object answers to: a stored "?mode=toString" or "?mode=constructor" (an address once opened, which the studio
+ * then corrected) passed the messages' lookup, which finds inherited names, and the landing page offered "Continue where you
+ * left off · toString" or "· Object" with a picture that does not exist.
+ */
 export function studioQueryMode(query: string): string | null {
   try {
-    return new URLSearchParams(query).get("mode");
+    const mode = new URLSearchParams(query).get("mode");
+    return mode && /^[a-z][A-Za-z0-9]*$/.test(mode) && !(mode in Object.prototype) ? mode : null;
   } catch {
     return null;
   }
@@ -43,12 +49,13 @@ export function studioQueryMode(query: string): string | null {
 
 /**
  * The remembered query as studioQueryOf reads it, or null: none stored, no storage, a blocked or damaged store, or a stored
- * value that is no query with a mode. (The studio's own readStudioQuery also leaves out the bare studio's query, which needs
- * the settings: the studio never stores that one.)
+ * value that is no query with a mode (S3 review: a mode studioQueryMode takes). (The studio's own readStudioQuery also leaves
+ * out the bare studio's query, which needs the settings: the studio never stores that one.)
  */
 export function readLastStudio(): string | null {
   try {
-    return studioQueryOf(window.localStorage.getItem(LAST_STUDIO_KEY));
+    const query = studioQueryOf(window.localStorage.getItem(LAST_STUDIO_KEY));
+    return query && studioQueryMode(query) ? query : null;
   } catch {
     return null;
   }

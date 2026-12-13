@@ -1044,7 +1044,15 @@ dialog.ui-dialog[open] {
      words that fit, a running export's readout is no wider than the bar shows at once, and FastExportSection.tsx keeps it
      in view. The studio's skeleton (StudioSkeleton.tsx) has the same boxes, so its bar is one line too, as tall as the
      studio's. The last clip's result is as wide as the frame, less 24 px. The desk column keeps its 340 px (the note
-     above). Phones under 768 px held sideways keep the sheet. */
+     above). Phones under 768 px held sideways keep the sheet.
+     (S3 review) The one line only from 844 px: under it the bar is too narrow for its buttons even as icons (en 477, es 484,
+     pl 502 px of buttons against 380-428 px of bar at 768-843 px), so on one line Fast export lay cut under the fade and
+     Copy share link wholly off the bar (812 × 375, 800 × 360, 780 × 360, 768 × 400). There the bar wraps as it did: its
+     first row (Start, or Pause and the speeds) on the first screen under the whole canvas, the second (Find, Record Video,
+     Fast export, Copy share link) whole, a scroll down. Only while a fast export runs is it the one line there too: its
+     readout and Cancel (212 px at the least) do not fit the second row beside the other buttons, and on the line the bar
+     keeps them in view. From 844 px Fast export is whole on the line before a run in all three languages. A button the
+     keyboard reaches clears the fade (the bar's scroll padding at its end, and no fade while the keyboard is in the bar). */
   @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) {
     .studio {
       --studio-short-chrome: 119px;
@@ -1055,12 +1063,16 @@ dialog.ui-dialog[open] {
     .stage-frame {
       width: min(calc(100cqw - 24px), max(240px, calc((var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)));
     }
-    .studio-transport {
+    .studio-transport:has([data-fast-export="running"]) {
       flex-wrap: nowrap;
       overflow-x: auto;
       padding-right: 32px;
+      scroll-padding-inline-end: 32px;
       scrollbar-width: none;
       mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    .studio-transport:has(:focus-visible) {
+      mask-image: none;
     }
     .studio-transport [data-fast-export="running"] {
       flex: none;
@@ -1068,6 +1080,16 @@ dialog.ui-dialog[open] {
     }
     .export-result {
       width: min(40rem, calc(min(100cqw - 24px, max(240px, (var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)) - 24px));
+    }
+  }
+  @media (orientation: landscape) and (max-height: 500px) and (844px <= width < 1280px) {
+    .studio-transport {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-right: 32px;
+      scroll-padding-inline-end: 32px;
+      scrollbar-width: none;
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     }
   }
   @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) and (pointer: coarse) {

@@ -38,8 +38,9 @@ import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-wor
  * with its word, Fast export and Copy share link, as icons, each video button with the free watermark's tag), so it wraps
  * onto a second row exactly where the studio's does before a run: a phone (390 px), a phone held sideways (844 × 390) and
  * an 800 × 600 window, where the bar was 71 px (59 px with a mouse) and the studio's 117 px (93 px), and the notes under it
- * moved down when the studio took over. (--- sideways-phone --- round four S3.3: held sideways from 768 px, 500 px tall or
- * less, both bars keep to one line that scrolls sideways under a fade, by the classes they share, globals.css.) The fitter gives the studio's bar no word where the icons wrap
+ * moved down when the studio took over. (--- sideways-phone --- round four S3.3: held sideways from 844 px, 500 px tall or
+ * less, both bars keep to one line that scrolls sideways under a fade, by the classes they share, globals.css; from 768 px to
+ * 843 px both wrap, S3 review.) The fitter gives the studio's bar no word where the icons wrap
  * (transportWords.ts), so the icons are what it draws there, and the studio holds Find's room unseen in a mode or a look
  * without Find (Simulator.tsx), so the bar wraps at the same width for every mode. The boxes are plain spans with what sizes
  * the buttons and nothing that draws (16 px for an icon, Record Video's word): no button, no word read out. The tags go

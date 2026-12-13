@@ -17,7 +17,7 @@ import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
 import Kbd from "@/components/ui/Kbd";
 import { inputClass } from "@/components/ui/Field";
-import { IconClose, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { IconClose, IconGrid, IconSearch, IconSparkle } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
@@ -405,9 +405,12 @@ export default function ModesOverview({
     if (box.left < frame.left + 16 || box.right > frame.right - 16) row.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
   }, [shelf]);
 
-  /** Where an arrow key leads from a card of the picker: the cards in reading order, a row being the cards at one height. */
+  /**
+   * Where an arrow key leads from a card of the picker: the cards in reading order, a row being the cards at one height.
+   * (--- lab-game-search --- S3 review: the game a search names is the first of them, so the arrows lead back to it too)
+   */
   const moveFrom = (from: HTMLElement, key: string): HTMLElement | "search" | null => {
-    const cards = Array.from(sectionRef.current?.querySelectorAll<HTMLElement>("[data-mode-card]") ?? []);
+    const cards = Array.from(sectionRef.current?.querySelectorAll<HTMLElement>("[data-lab-game], [data-mode-card]") ?? []);
     const index = cards.indexOf(from);
     if (index < 0) return null;
     if (key === "ArrowRight") return cards[index + 1] ?? null;
@@ -535,6 +538,7 @@ export default function ModesOverview({
         tag={nameOf("blueprint")}
         description={game.line}
         headingLevel="h3"
+        glyph={<IconGrid size={32} /> /* (S3 review: a game with no gallery look, the studio's mode glyph, as the palette shows beside it) */}
       />
     );
     const cardClass = cx("group block min-w-0 rounded-xl cursor-pointer", picker ? "scroll-mt-40" : "scroll-mt-48");
@@ -543,12 +547,15 @@ export default function ModesOverview({
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           pickGame(game);
-        } else if ((e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "ArrowUp") && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          // (the modes' cards are its neighbours: the arrows lead there, or back up to the search)
-          e.preventDefault();
-          if (e.key === "ArrowUp") inputRef.current?.focus();
-          else (sectionRef.current?.querySelector<HTMLElement>('[data-mode-card][tabindex="0"]') ?? sectionRef.current?.querySelector<HTMLElement>("[data-mode-card]"))?.focus();
+          return;
         }
+        // (the modes' cards are its neighbours, as they are each other's: the arrows lead there, or back up to the search)
+        if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+        const to = moveFrom(e.currentTarget, e.key);
+        if (!to) return;
+        e.preventDefault();
+        if (to === "search") inputRef.current?.focus();
+        else to.focus();
       };
       return (
         <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className={cardClass} onClick={() => pickGame(game)} onKeyDown={onKey}>

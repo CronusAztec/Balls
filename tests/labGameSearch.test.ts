@@ -155,6 +155,6 @@ describe("lab-game-search: a Mode Lab game opens by its name", () => {
     const palette = read("src/components/simulator/studio/CommandPalette.tsx");
     expect(palette).toMatch(/findLabGame\(/);
     expect(palette).toMatch(/jumpingballslive:select-mode/);
-    expect(palette).toMatch(/rememberRecentMode\("blueprint"\)/);
+    expect(palette).toMatch(/rememberRecentMode\("blueprint", leaving\)/); // (S3 review: and the mode it leaves, as every pick)
   });
 });

@@ -66,6 +66,21 @@ describe("last-studio: the studio's last address, for the landing page", () => {
     expect(lastStudio.readLastStudio()).toBeNull(); // (Node has no window)
   });
 
+  // --- last-studio --- (S3 review) the messages' lookup finds inherited names: "toString" read as a mode, "constructor" as "Object"
+  it("gives null for a stored mode that is no mode's id: a name every object answers to, or a dotted path", () => {
+    const store = new Map<string, string>();
+    withStore(store);
+    for (const bad of ["?mode=toString", "?mode=constructor&seed=1", "?mode=hasOwnProperty", "?mode=valueOf", "?mode=__proto__", "?mode=classic.constructor", "?mode=Classic", "?mode=race%20"]) {
+      store.set(lastStudio.LAST_STUDIO_KEY, bad);
+      expect(lastStudio.readLastStudio(), bad).toBeNull();
+      expect(lastStudio.studioQueryMode(bad), bad).toBeNull();
+    }
+    for (const good of ["?mode=race&seed=5", "?mode=polyrhythm", "?mode=blueprint&blp=thinIce", "?mode=fightLeague&r=2"]) {
+      store.set(lastStudio.LAST_STUDIO_KEY, good);
+      expect(lastStudio.readLastStudio(), good).toBe(good);
+    }
+  });
+
   it("imports nothing but the campaign names: no settings, no engine, no mode", () => {
     const imports = [...read("src/lib/lastStudio.ts").matchAll(/^import[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
     expect(imports).toEqual(["@/lib/analytics/attribution"]);

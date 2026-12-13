@@ -10,6 +10,7 @@ import { paletteMatches, type PaletteEntry } from "@/lib/siteDesign";
 import { findLabGame, labGamesOf, type LabGame } from "@/lib/modeSearch"; // --- lab-game-search ---
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- lab-game-search ---
 import type { SelectModeLook } from "@/lib/studioLooks"; // --- lab-game-search --- (a type only)
+import { MODE_IDS, type ModeId } from "@/lib/physics/types"; // --- lab-game-search --- (S3 review) the mode left for a game
 
 /*
  * --- site-redesign --- The studio's command palette (Cmd/Ctrl+K, or the rail's Search item): one field over every group
@@ -53,8 +54,12 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
 
   const openGame = (found: LabGame) => {
     const detail: SelectModeLook = { mode: "blueprint", look: found.look };
+    // (S3 review) and before it, among the recent modes, the mode it leaves, as every other pick of the palette and the picker
+    // remembers it: the studio's address names that mode (Simulator.tsx mirrors the settings there, the mode always)
+    const left = new URLSearchParams(window.location.search).get("mode") ?? "";
+    const leaving = (MODE_IDS as readonly string[]).includes(left) ? (left as ModeId) : undefined;
     window.dispatchEvent(new CustomEvent("jumpingballslive:select-mode", { detail }));
-    rememberRecentMode("blueprint");
+    rememberRecentMode("blueprint", leaving);
     onClose();
   };
   const choose = (at: number) => {
