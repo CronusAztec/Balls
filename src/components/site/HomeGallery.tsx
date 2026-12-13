@@ -60,7 +60,7 @@ export default function HomeGallery() {
                       <PlayLink
                         href={galleryHref(preset)}
                         aria-label={t("tryAria", { name })}
-                        className="mt-2 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong"
+                        className="poster-link mt-2" /* --- html-room --- (round four S1.1) globals.css */
                         data-testid="home-gallery-try"
                       >
                         <MaskIcon name="play" className="h-3.5 w-3.5" />

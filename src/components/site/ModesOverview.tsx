@@ -490,10 +490,10 @@ export default function ModesOverview({
           href={modePagePath(id)}
           aria-label={s("modesWall.about", { name })}
           title={s("modesWall.about", { name })}
-          className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-bg/80 text-ink-2 backdrop-blur-sm transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:right-1 [@media(pointer:coarse)]:top-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:border-transparent [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:backdrop-blur-none"
+          className="wall-info" /* --- html-room --- (round four S1.1) the class strings of 50 info links, once in globals.css */
           data-mode-info={id}
         >
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-bg/80 [@media(pointer:coarse)]:backdrop-blur-sm">
+          <span className="wall-info-icon">
             {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
             <MaskIcon name="info" className="h-4 w-4" />
           </span>

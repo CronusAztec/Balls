@@ -1153,3 +1153,60 @@ dialog.ui-dialog[open] {
     color: var(--color-accent);
   }
 }
+
+/* --- html-room --- (round four S1.1) The site's repeated card classes, written once here instead of in every card of the
+   exported HTML and its RSC payload: the gallery's 58 cards and 59 chips, the landing's 56 cards and 50 info links and the
+   modes index's 50 rows carried the same long class strings, most of them twice (measured on a /smoke export: the gallery
+   106 KB, the landing 54 KB and the modes index 28 KB lighter unpacked, in every locale, which leaves room for new cards
+   under the HTML budgets of tests/perfGuards.test.ts). Each class is the @apply of the static string its call site carried,
+   in the same order, so a card looks and behaves exactly as before in every state (idle, hover, keyboard focus, a checked
+   chip, a touch screen's 44 px targets). What changes with a card's state stays a utility at the call site (PosterCard's
+   current border, a Try link's top margin): the utilities layer comes after this one, so those always win. `group` stays at
+   the call sites too (Tailwind cannot @apply it). */
+@layer components {
+  /* the gallery's shelf chips: radio buttons drawn as chips, without scripts (gallery/page.tsx) */
+  .chip-shelf {
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11;
+  }
+  /* --- gallery-every-mode --- a mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target) */
+  .chip-mode {
+    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11;
+  }
+  /* the poster card (PosterCard.tsx): the picture's square (its border colour is the caller's state), the placeholder ring a
+     loading picture covers, the picture and the name */
+  .poster-frame {
+    @apply relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-colors duration-150;
+  }
+  .poster-dot {
+    @apply absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-line;
+  }
+  .poster-img {
+    @apply absolute inset-0 h-full w-full object-cover transition-opacity duration-150 group-hover:opacity-90;
+  }
+  .poster-title {
+    @apply min-w-0 break-words font-sans text-md font-medium tracking-normal text-ink;
+  }
+  /* a poster card's Try it: its ::after covers the whole card, so the picture opens the link too (the gallery, the landing's
+     row of looks, a mode page's looks; each keeps its own top margin) */
+  .poster-link {
+    @apply inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong;
+  }
+  /* the modes wall's info link over a card's top-right corner, and its round icon (ModesOverview.tsx): 32 px with a mouse, a
+     44 px target on a touch screen whose ring stays 32 px */
+  .wall-info {
+    @apply absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-bg/80 text-ink-2 backdrop-blur-sm transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:right-1 [@media(pointer:coarse)]:top-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:border-transparent [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:backdrop-blur-none;
+  }
+  .wall-info-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-full [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-bg/80 [@media(pointer:coarse)]:backdrop-blur-sm;
+  }
+  /* --- modes-index --- a row of the modes index (modes/page.tsx): the whole row is the link, its thumbnail and its name */
+  .modes-row {
+    @apply -mx-2 flex min-w-0 flex-1 items-start gap-4 rounded-xl border border-transparent p-2 transition-colors duration-150 hover:border-line hover:bg-surface-1;
+  }
+  .modes-thumb {
+    @apply h-16 w-16 shrink-0 rounded-lg border border-line bg-surface-2 object-cover;
+  }
+  .modes-name {
+    @apply break-words font-sans text-md font-medium tracking-normal text-ink group-hover:text-accent;
+  }
+}

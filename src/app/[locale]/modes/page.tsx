@@ -22,6 +22,8 @@ import { IconArrowRight } from "@/components/ui/icons";
  * names (SiteRedesign.families) and this page's few lines (ModePage.index). Drawn on the server: no client messages.
  * --- play-on-arrival --- (round three S2.2) the closing Open the studio plays the studio's run as it opens, as the hero's and
  * the header's do (StudioLink, lib/playOnArrival.ts).
+ * --- html-room --- (round four S1.1) a row, its thumbnail and its name wear the site's classes modes-row, modes-thumb and
+ * modes-name (globals.css), written once instead of in each of the fifty rows; `group` stays here (Tailwind cannot @apply it).
  */
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -84,12 +86,12 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
                 {shelf.modes.map((mode) => (
                   <li key={mode} className="flex min-w-0">
                     {/* (the row reaches 8 px past its column on each side, so the picture lines up with the family's heading) */}
-                    <Link href={modePagePath(mode)} className="group -mx-2 flex min-w-0 flex-1 items-start gap-4 rounded-xl border border-transparent p-2 transition-colors duration-150 hover:border-line hover:bg-surface-1" data-modes-index-mode={mode}>
+                    <Link href={modePagePath(mode)} className="group modes-row" data-modes-index-mode={mode}>
                       {/* (the name follows: the picture says nothing a reader of the row would miss) */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={assetPath(`/modes/${mode}.webp`)} alt="" width={64} height={64} loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg border border-line bg-surface-2 object-cover" />
+                      <img src={assetPath(`/modes/${mode}.webp`)} alt="" width={64} height={64} loading="lazy" decoding="async" className="modes-thumb" />
                       <div className="min-w-0">
-                        <h3 className="break-words font-sans text-md font-medium tracking-normal text-ink group-hover:text-accent">{modes(`${mode}.name`)}</h3>
+                        <h3 className="modes-name">{modes(`${mode}.name`)}</h3>
                         <p className="mt-1 text-sm leading-relaxed text-ink-2">{modes(`${mode}.description`)}</p>
                       </div>
                     </Link>
