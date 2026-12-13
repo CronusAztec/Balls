@@ -157,7 +157,7 @@ export default function PlanCards({ variant = "page" }: { variant?: "page" | "di
                     data-pay={provider}
                     disabled={billing.configState === "loading" || busy !== null}
                     onClick={() => void pay(plan, provider)}
-                    className={buttonClass({ variant: yearly && provider === "stripe" && !compact ? "primary" : "secondary", size: "md", block: true, className: "whitespace-normal text-center" })}
+                    className={buttonClass({ variant: yearly && provider === "stripe" && !compact ? "primary" : "secondary", size: "md", block: true, wrap: true /* --- pay-buttons --- a long provider label wraps inside its button */ })}
                   >
                     {busy === `${plan}-${provider}` ? t("pay.redirecting") : label(provider)}
                   </button>

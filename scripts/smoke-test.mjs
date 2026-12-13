@@ -958,21 +958,33 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
           overlap: items.some((box, i) => i > 0 && box.left < items[i - 1].right - 1),
           menu: shown(header.querySelector("button[aria-controls]")),
           sideways: document.documentElement.scrollWidth - window.innerWidth,
+          // --- pay-buttons --- the pricing page's pay buttons whose words run past the button's padding (a long provider name)
+          payOut: [...document.querySelectorAll("button[data-pay]")].filter((b) => {
+            const words = document.createRange();
+            words.selectNodeContents(b);
+            const w = words.getBoundingClientRect();
+            const box = b.getBoundingClientRect();
+            const s = getComputedStyle(b);
+            return w.left < box.left + parseFloat(s.paddingLeft) - 0.5 || w.right > box.right - parseFloat(s.paddingRight) + 0.5 || w.top < box.top - 0.5 || w.bottom > box.bottom + 0.5;
+          }).map((b) => b.getAttribute("data-pay")),
+          pays: document.querySelectorAll("button[data-pay]").length,
         placeholder: /\{\w+\}/.test(document.querySelector("main")?.textContent ?? ""),
           studioLinks: [...header.querySelectorAll("a")].filter((a) => shown(a) && !a.closest('[data-testid="mobile-menu"]') && /\/simulator\/$/.test(a.getAttribute("href") ?? "")).length,
         };
       });
     const seen = {};
     for (const locale of ["en", "pl", "es"]) {
-      for (const width of [320, 360, 768, 1024, 1280]) {
+      for (const width of [320, 360, 390, 768, 1024, 1280]) {
         await bp.setViewportSize({ width, height: 780 });
         await bp.goto(`${BASE}/${locale}/pricing/`, { waitUntil: "domcontentloaded" });
         await bp.locator("header a.font-display").waitFor({ timeout: 10000 });
+        // --- pay-buttons --- every provider's button is on the page (PayPal shows once the billing config has answered)
+        await bp.waitForFunction(() => { const cards = document.querySelector('[data-testid="plan-cards"]'); return !!cards && cards.getAttribute("data-billing-config") !== "loading" && !!cards.querySelector("button[data-pay]"); }, null, { timeout: 10000 }).catch(() => {});
         seen[`${locale}@${width}`] = await measure();
       }
     }
     const whole = Object.values(seen).every((m) => m.logo >= 0 && m.sideways <= 0 && !m.overlap && m.twoLines === 0);
-    const menuBelow = ["en", "pl", "es"].every((l) => [320, 360, 768].every((w) => seen[`${l}@${w}`].menu && seen[`${l}@${w}`].links.length === 0) && [1024, 1280].every((w) => !seen[`${l}@${w}`].menu));
+    const menuBelow = ["en", "pl", "es"].every((l) => [320, 360, 390, 768].every((w) => seen[`${l}@${w}`].menu && seen[`${l}@${w}`].links.length === 0) && [1024, 1280].every((w) => !seen[`${l}@${w}`].menu));
     const names = (m) => m.links.map((link) => link.split(">")[0]).join();
     const barLinks = names(seen["en@1024"]) === "Modes,Gallery,Windows app,Pricing,About" && names(seen["en@1280"]) === "Modes,Gallery,Windows app,Pricing,About,Changelog" && ["pl", "es"].every((l) => seen[`${l}@1024`].links.length === 5 && seen[`${l}@1280`].links.length === 6);
     const oneStudioLink = Object.entries(seen).every(([key, m]) => m.studioLinks === (Number(key.split("@")[1]) >= 390 ? 1 : 0));
@@ -980,6 +992,13 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       "header: the wordmark is whole and nothing wraps, overlaps or scrolls sideways from 320 to 1280 px in English, Polish and Spanish; the links are in the menu below 1024 px",
       whole && menuBelow,
       `(${JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, m]) => [k, `logo${m.logo >= 0 ? "+" : ""}${m.logo} side${m.sideways} wrap${m.twoLines}${m.overlap ? " overlap" : ""}${m.menu ? " menu" : ""}`])))})`,
+    );
+    // --- pay-buttons --- a provider's words stay inside its pay button on every width (the Spanish crypto label ran 28 px past
+    // both edges of its button at 320 and 360 px, and pushed the page sideways where the font was wider)
+    check(
+      "pricing: every pay button's words stay inside the button, wrapped if need be, from 320 to 1280 px in English, Polish and Spanish",
+      Object.values(seen).every((m) => m.pays > 0 && m.payOut.length === 0),
+      `(${JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([, m]) => m.pays === 0 || m.payOut.length > 0).map(([k, m]) => [k, m.pays === 0 ? "no pay buttons" : m.payOut.join()])))})`,
     );
     check(
       "header: the bar lists Modes, Gallery, Windows app, Pricing and About from 1024 px and the Changelog from 1280 px, with one link to the studio (the call to action)",
@@ -6884,7 +6903,9 @@ await smokeBlock("fast-render", async () => {
           try {
             const p = await c.newPage();
             await openStudio(p, "es");
-            await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+            // the visitor is at the page's foot before the export starts: an instant scroll, as the page scrolls smoothly and a
+            // reading taken while that animation runs is not where the page is (a slow runner read it 1600 px short)
+            await p.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
             await p.waitForTimeout(300);
             row.before = await reach(p);
             await p.evaluate(() => document.querySelector(".studio-transport [data-fast-export] button").click()); // (as the palette's Fast export starts one: the bar is not on the screen)
