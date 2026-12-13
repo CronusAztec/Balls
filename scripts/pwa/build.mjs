@@ -42,6 +42,11 @@ export const MAX_CRITICAL_PRECACHE_BYTES = 1.5 * 1024 * 1024;
  * obfuscated build: the projection fires at about 80 % of the real cap for the page chunk and 91 % for the engine's, but at
  * 98.6 % for the drawing chunk, which grows by almost the factor itself, so that one gets almost no early warning.
  * A stricter check, not a budget to relax: only the owner lowers it.
+ * --- obfuscator-marks --- (round four S1.2, D1) Since the obfuscator gives short mangled names instead of hexadecimal ones,
+ * a chunk grows much less: measured on the round-four build, the engine's x1.29 (1,737,786 → 2,243,239 B), the studio's
+ * page chunk x1.26, the drawing chunk x1.28, every chunk of 40 KB or more x1.34 at most (one of 10-40 KB x1.52). The
+ * factor stays 2.1 all the same, so tier 1 now projects far more than ships (the engine's chunk at 3.65 MB for 2.24 MB
+ * shipped): whether to lower it to the mangled growth is the owner's call, as above.
  */
 export const OBFUSCATION_GROWTH = 2.1;
 /** --- studio-chunk-split --- How every obfuscated chunk starts (scripts/obfuscate.mjs BANNER; tests/pwa.test.ts keeps the two in step), as text so its readers need no obfuscator. */

@@ -39,6 +39,8 @@ import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival --
  * were 19 KB of the HTML and as much again of its RSC payload.
  * --- play-on-arrival --- (round two C2) a card's Try it plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  * (round three S2.2) and so does the page's closing button (StudioLink).
+ * --- html-room --- (round four S1.1) the chips and the Try links wear the site's classes chip-shelf, chip-mode and poster-link
+ * (globals.css), written once in the stylesheet instead of 59 chips' and 58 cards' long class strings in the HTML.
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -51,11 +53,6 @@ const SHELF_FILTER: Record<ShelfId, string> = {
   journey: "has-[#gallery-shelf-journey:checked]:[&_li:not([data-shelf=journey])]:hidden",
   lab: "has-[#gallery-shelf-lab:checked]:[&_li:not([data-shelf=lab])]:hidden",
 };
-const CHIP_CLASS =
-  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11";
-/** --- gallery-every-mode --- A mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target). */
-const MODE_CHIP_CLASS =
-  "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11";
 /**
  * --- gallery-every-mode --- The page's own rules for the mode chips: All hides the mode row; a shelf chip on keeps the mode
  * row to that shelf's modes (its All chip stays); a mode chip on, together with its own shelf's chip, hides the other modes'
@@ -127,7 +124,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 {[{ id: "all" as const, count: GALLERY.length }, ...shelves].map((shelf) => (
                   <span key={shelf.id} className="contents">
                     <input type="radio" name="gallery-shelf" id={`gallery-shelf-${shelf.id}`} value={shelf.id} defaultChecked={shelf.id === "all"} className="peer sr-only" />
-                    <label htmlFor={`gallery-shelf-${shelf.id}`} className={CHIP_CLASS}>
+                    <label htmlFor={`gallery-shelf-${shelf.id}`} className="chip-shelf">
                       {shelf.id === "all" ? site("modesWall.all") : site(`families.${shelf.id}`)}
                       <span className="num text-xs opacity-70">{shelf.count}</span>
                     </label>
@@ -143,14 +140,14 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
               <div className="-mx-4 mt-2 flex min-w-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [@media(pointer:fine)]:sm:flex-wrap [&::-webkit-scrollbar]:hidden" data-testid="gallery-mode-chips">
                 <span className="contents">
                   <input type="radio" name="gallery-mode" id="gallery-mode-all" value="all" defaultChecked className="peer sr-only" />
-                  <label htmlFor="gallery-mode-all" className={MODE_CHIP_CLASS}>
+                  <label htmlFor="gallery-mode-all" className="chip-mode">
                     {site("modesWall.all")}
                   </label>
                 </span>
                 {modeChips.map((chip) => (
                   <span key={chip.id} className="contents" data-mode-chip={chip.id} data-shelf={shelfOf(chip.id)}>
                     <input type="radio" name="gallery-mode" id={`gallery-mode-${chip.id}`} value={chip.id} className="peer sr-only" />
-                    <label htmlFor={`gallery-mode-${chip.id}`} className={MODE_CHIP_CLASS}>
+                    <label htmlFor={`gallery-mode-${chip.id}`} className="chip-mode">
                       {modes(`${chip.id}.name`)}
                       {chip.count > 1 && <span className="num opacity-70">{chip.count}</span>}
                     </label>
@@ -184,7 +181,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                           <PlayLink
                             href={galleryHref(preset)}
                             aria-label={t("tryAria", { name })}
-                            className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong"
+                            className="poster-link mt-3"
                             data-testid="gallery-try"
                             data-track="cta_click"
                             data-track-id="gallery_try"

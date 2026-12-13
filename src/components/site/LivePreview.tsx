@@ -9,6 +9,7 @@ import { cx } from "@/components/ui/cx";
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
+import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
 
 /*
  * --- site-redesign --- The hero's live, muted mini simulation in a 9:16 phone frame: the real engine with a fixed seed
@@ -24,6 +25,8 @@ import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival
  * frame is in view and the browser is idle (4 s at most), so it never freezes a first screen it is not on; with Save-Data or
  * a slow connection (2g, 3g) the picture stays, as with reduced motion. The dots under the frame are buttons: each shows its
  * mode in the frame.
+ * --- link-pending --- (round four S1.3) The frame's link dims at the tap until the studio arrives (lib/linkPending.ts), through a
+ * capture handler of its own beside the play-on-arrival click.
  * --- review fix (studio-first-open) --- The start comes in steps, each a task of its own with the browser free in between
  * (a tap or a scroll is handled there): the engine's code in parts (ENGINE_STEPS), the preview's own module and the
  * watermark's, the engine, and its first frame. The code in one import ran for about half a second at once on a mid-range
@@ -264,7 +267,8 @@ export default function LivePreview() {
           visible text fails WCAG 2.5.3 (label in name), and the badges are decoration, so the link carries no text and is named by its label */}
       <div className="relative">
         {/* --- play-on-arrival --- (round two C2) the run plays as the studio opens (lib/playOnArrival.ts) */}
-        <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
+        {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
+        <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
           <div ref={frameRef} className="relative aspect-[9/16] overflow-hidden rounded-[var(--radius-stage)] border border-line-strong bg-black transition-colors duration-150 group-hover:border-ink-3">
             <div aria-hidden="true" className="absolute inset-0 bg-black bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}

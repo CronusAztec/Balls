@@ -27,6 +27,8 @@ import { IconDownload, IconPlay } from "@/components/ui/icons";
  * --- site-nav --- An item that announces modes (its `modes` in the data) ends with "Try it" and a link per mode, which
  * opens that mode in the studio: what is new is one tap from where it is announced.
  * --- play-on-arrival --- (round three S2.2) a Try link plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
+ * --- inline-links --- (round four S1.3) the newest versions under the title are underlined links: they had the colour of the
+ * words around them.
  */
 
 const KIND_STYLE: Record<ChangeKind, string> = { new: "text-accent", improved: "text-ink-2", fixed: "text-warn" };
@@ -84,7 +86,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
               {newest.map((r, i) => (
                 <span key={r.id}>
                   {i > 0 && " · "}
-                  <a href={`#${r.id}`} className="hover:text-accent">
+                  <a href={`#${r.id}`} className="underline decoration-line-strong underline-offset-4 hover:text-accent">
                     {nameOf(r)}
                   </a>
                 </span>

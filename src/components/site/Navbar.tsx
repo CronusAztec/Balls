@@ -12,6 +12,7 @@ import { IconArrowLeft, IconArrowRight, IconClose, IconMenu, IconUsers } from "@
 import { useAccountHint } from "@/lib/account/hint"; // --- user-accounts ---
 import { cx } from "@/components/ui/cx";
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival --- (C-g3 review) Open the studio plays, as the hero's does
+import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
 
 /*
  * --- site-redesign --- The header of every page: a 56 px bar with the wordmark, the destinations, the language switcher
@@ -32,6 +33,9 @@ import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival
  * site's.
  * --- play-on-arrival --- (C-g3 review) Open the studio plays the studio's run as it opens, as the hero's button of the same
  * words does (lib/playOnArrival.ts): a click on the site's own way into the studio.
+ * --- link-pending --- (round four S1.3) A destination and Open the studio dim at the tap until their page arrives
+ * (lib/linkPending.ts), through a capture handler of their own beside their clicks; the link to the page shown
+ * (aria-current) is never marked.
  */
 
 export default function Navbar({ variant = "default" }: { variant?: "default" | "studio" }) {
@@ -145,7 +149,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
                 {link.label}
               </a>
             ) : (
-              <Link key={link.href} href={link.href} aria-current={current ? "page" : undefined} {...tracked(link.track)} className={className}>
+              <Link key={link.href} href={link.href} aria-current={current ? "page" : undefined} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
                 {link.label}
               </Link>
             );
@@ -170,7 +174,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           </div>
           {/* --- site-nav --- (max-[389px]: a variant wins over the button's own inline-flex, which a bare "hidden" did not) */}
           {!studio && (
-            <Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm}>
+            <Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm", className: "shrink-0 max-[389px]:hidden" })} {...tracked("nav_cta")} {...warm} onClickCapture={pendingClick}>
               {t("nav.openStudio")}
               <IconArrowRight size={16} />
             </Link>
@@ -203,7 +207,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
                     {link.label}
                   </a>
                 ) : (
-                  <Link key={link.href} href={link.href} aria-current={isCurrent(link.href) ? "page" : undefined} onClick={() => setMenuOpen(false)} {...tracked(link.track)} className={className}>
+                  <Link key={link.href} href={link.href} aria-current={isCurrent(link.href) ? "page" : undefined} onClick={() => setMenuOpen(false)} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
                     {link.label}
                   </Link>
                 );
@@ -221,7 +225,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             </nav>
             <LanguageSwitcher isMobileMenu />
             {!studio && (
-              <Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm}>
+              <Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })} {...tracked("nav_cta")} {...warm} onClickCapture={pendingClick}>
                 {t("nav.openStudio")}
               </Link>
             )}

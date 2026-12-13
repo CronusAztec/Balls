@@ -1,6 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import vm from "vm";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BANNER,
@@ -9,6 +10,7 @@ import {
   isExcludedChunk,
   obfuscateChunk,
   obfuscateExport,
+  obfuscatorOptions,
   selectChunks,
 } from "../scripts/obfuscate.mjs";
 
@@ -128,6 +130,44 @@ describe("obfuscate: obfuscation in place", () => {
 
   it("the banner is the proprietary notice", () => {
     expect(BANNER).toBe("/*! JumpingBallsLive - proprietary software. Copying, modification, reverse engineering and reuse are prohibited. */");
+  });
+});
+
+// --- obfuscator-marks --- (round four S1.2, D1) short mangled names instead of hexadecimal `_0x…` ones: the same renaming in
+// a quarter less JavaScript, and the two marks the code-obfuscation smoke block counts in their place
+describe("obfuscate: short mangled names (D1)", () => {
+  it("renames with the mangled generator", () => {
+    expect(obfuscatorOptions(1).identifierNamesGenerator).toBe("mangled");
+    expect(obfuscatorOptions(2, { compact: true }).identifierNamesGenerator).toBe("mangled");
+  });
+
+  it("a webpack-shaped chunk keeps none of its long local names, has no _0x name, carries the obfuscator's marks and runs the same", () => {
+    const LONG = ["stepTheEngineOnce", "currentPosition", "currentVelocity", "gravityStrength", "nextVelocity", "collectedPositions", "simulationAccumulator", "stepCounter"];
+    const src =
+      "(self.webpackChunk_N_E=self.webpackChunk_N_E||[]).push([[123],{4567:(module,exports,require)=>{" +
+      "function stepTheEngineOnce(currentPosition,currentVelocity,gravityStrength){var nextVelocity=currentVelocity+gravityStrength;return[currentPosition+nextVelocity,nextVelocity]}" +
+      "var collectedPositions=[],simulationAccumulator=[0,0];for(var stepCounter=0;stepCounter<5;stepCounter++){simulationAccumulator=stepTheEngineOnce(simulationAccumulator[0],simulationAccumulator[1],Math.max(2,1));collectedPositions.push(simulationAccumulator[0])}" +
+      'exports.result=collectedPositions.join(",")+(void 0===self.missing?"#":"!")}}]);';
+    for (const name of LONG) expect(src).toContain(name); // (never a vacuous pass)
+    const out = obfuscateChunk(src, { name: "123-sample.js" });
+    expect(out.startsWith(BANNER)).toBe(true);
+    for (const name of LONG) expect(out, name).not.toContain(name);
+    expect(out).not.toMatch(/_0x[0-9a-f]/);
+    // the marks: undefined written void 0x0, the module key in hexadecimal (4567 = 0x11d7)
+    expect(out).toContain("void 0x0");
+    expect(out).toMatch(/[{,]0x11d7:\(/);
+    // ... and the renamed module computes what the readable one does
+    const run = (code: string) => {
+      const sandbox: { self: Record<string, unknown>; Math: Math } = { self: {}, Math };
+      sandbox.self.self = sandbox.self;
+      vm.runInNewContext(code, sandbox);
+      const [[, modules]] = sandbox.self.webpackChunk_N_E as [unknown, Record<string, (m: unknown, e: Record<string, unknown>, r: unknown) => void>][];
+      const exports: Record<string, unknown> = {};
+      modules[4567]({}, exports, () => null);
+      return exports.result;
+    };
+    expect(run(src)).toBe("2,6,12,20,30#");
+    expect(run(out)).toBe(run(src));
   });
 });
 

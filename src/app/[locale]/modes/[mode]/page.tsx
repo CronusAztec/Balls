@@ -178,7 +178,7 @@ export default async function ModePage({ params }: Params) {
                           description={preset.description[lang]}
                           headingLevel="h3"
                           footer={
-                            <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} className="mt-3 inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong" data-testid="mode-page-try">
+                            <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} className="poster-link mt-3" data-testid="mode-page-try">
                               <IconPlay size={14} />
                               {gallery("tryIt")}
                             </PlayLink>

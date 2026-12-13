@@ -23,10 +23,14 @@
  * the mode renderers in a numbered chunk of their own (studio-chunk-split, next.config.ts); the string array on every
  * other chunk (identifier renaming only on those) was measured too and
  * still cost ~15 % of the finder's throughput (~108 → ~92 seeds/s, interleaved runs) for +0.25 MB of JavaScript, so the
- * array is off for every chunk. Hexadecimal identifier renaming stays on for every chunk, so the logic (every local,
- * function and class name, including the engine's) is still unreadable, at native speed; see obfuscatorOptions. `seed` is
- * a stable hash of the file name, so a given source builds to the same obfuscated output every time (reproducible builds,
- * stable PWA version).
+ * array is off for every chunk. Identifier renaming stays on for every chunk, so the logic (every local, function and
+ * class name, including the engine's) is still unreadable, at native speed; see obfuscatorOptions. --- obfuscator-marks ---
+ * (round four S1.2, D1) The new names are short mangled ones (a, b … Z, a0, a1 …), no longer hexadecimal `_0x…` ones: just as
+ * unreadable, and the shipped JavaScript is about a quarter smaller (the studio's first load about 470 KB lighter in
+ * brotli: the engine's chunk 3.31 → 2.24 MB, the page chunk 2.84 → 2.12 MB, the drawing chunk 1.65 → 1.02 MB). What
+ * proves a chunk was obfuscated is then the obfuscator's own marks (`void 0x0` and hexadecimal module keys), which the
+ * code-obfuscation smoke block counts. `seed` is a stable hash of the file name, so a given source builds to the same
+ * obfuscated output every time (reproducible builds, stable PWA version).
  *
  * OBFUSCATE=0 skips the whole step (debug builds); the default for `npm run build` is ON. This file is not linted
  * (scripts/** is ignored by ESLint) and is covered by tests/obfuscate.test.ts.
@@ -97,7 +101,16 @@ export function seedForName(name) {
 export function obfuscatorOptions(seed, overrides = {}) {
   return {
     compact: true,
-    identifierNamesGenerator: "hexadecimal",
+    // --- obfuscator-marks --- (round four S1.2, D1) short mangled names (a … z, A … Z, a0 … aZ, b0 …, then a00 …) instead
+    // of hexadecimal `_0x…` ones: the same renaming, a quarter less JavaScript (a chunk of 40 KB or more grows x1.34 at most
+    // over the minified build, the engine's x1.29, where `_0x…` names grew it up to x2.07). The obfuscator never reuses a
+    // name a scope can see declared, but it does not look at the globals a scope reads: a local renamed to `Map` would take
+    // over the code's reads of the global Map. Webpack's chunks read globals only by names of three letters or more (Map,
+    // Set, URL, NaN, CSS, self, Math …), and the names reach three letters only in the busiest scopes, from a00 (a9V at
+    // most on the build of round four), far from any of them. On that build the globals every chunk reads are the same,
+    // name for name and count for count, before and after the renaming (eslint-scope), and the obfuscated smoke run (every
+    // mode, the finder, the recording and export blocks) plays the same.
+    identifierNamesGenerator: "mangled",
     renameGlobals: false,
     renameProperties: false,
     // --- speed vs the physics hot loop ---
@@ -110,7 +123,7 @@ export function obfuscatorOptions(seed, overrides = {}) {
     // (studio-chunk-split); keeping the array for
     // every other chunk was measured as well: ~15 % fewer finder seeds a second (~108 → ~92) for +0.25 MB. So the string
     // array is OFF for every chunk: every chunk still
-    // gets hexadecimal identifier renaming (PhysicsEngine / bounceMath / FinderRequest and all locals become _0x… – the
+    // gets identifier renaming (PhysicsEngine / bounceMath / FinderRequest and all locals become short mangled names – the
     // logic stays unreadable) and compacting, at native speed. The heavier transforms stay off for the same reason, and
     // debugProtection is off on purpose (hostile to real users). `seed` is a stable hash of the file name, so a build is
     // reproducible. See README "### Obfuscation and the licence".

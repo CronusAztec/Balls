@@ -12,9 +12,9 @@ import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-wor
  * A small inline script, run as the page is parsed (before the first paint), puts in the poster and the name of the mode the
  * address names (?mode=, else Classic; none for a share code or the daily challenge, whose mode is inside them), and watches
  * the load: when a script under /_next/static fails (its error event; for one that failed before the script ran, an error
- * status in its resource timing, or, while one still has none after 15 s, a HEAD request for it that fails), the page
- * reloads once (sessionStorage, in try/catch), and a second failure, or nothing that has taken over 15 s after the page's
- * scripts have all arrived (a minute at most), turns the skeleton into "The studio did not load" with a Reload button. (The button's click is taken on the window, in the capture phase: React, once its root is
+ * status in its resource timing – or a network failure's, see load-watcher below –, or, while one still has none after 15 s,
+ * a HEAD request for it that fails), the page reloads once (sessionStorage, in try/catch), and a second failure, or nothing
+ * that has taken over 15 s after the page's scripts have all arrived (a minute at most), turns the skeleton into "The studio did not load" with a Reload button. (The button's click is taken on the window, in the capture phase: React, once its root is
  * up, holds back clicks inside a boundary it has not hydrated yet, and a boundary whose script failed never is.) With
  * scripts off a noscript line says what is missing. Nothing here is recorded, and
  * nothing is kept but the one reload's flag, which goes once the studio has taken over.
@@ -25,6 +25,15 @@ import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-wor
  * once again. Drawn by React in the browser (the simulator layout's skeleton, shown on a client-side navigation into the
  * studio), the skeleton has no inline script, which would not run: the layout hands it `fill`, the client part that puts in
  * the mode instead (StudioLoading.tsx; imported there and not here, so the page's scripts are not what it waits for).
+ * --- load-watcher --- (round four S1.2) A page chunk that failed on the network (an aborted request, a dropped connection)
+ * was missed in most runs (2 of 3 and 3 of 3 measured on 1.19.0): it is an async script in the head, so it can fail before
+ * this script, in the body, listens for its error event, and the resource timing it leaves has no HTTP status
+ * (responseStatus 0, decodedBodySize 0), which the error-status test (400 or more) never saw; and the script still loading
+ * was always the nomodule polyfills, which a modern browser never fetches, so the 15 s check asked for it, the request
+ * itself made its timing entry, and the page ended on the card after 18-20 s with no reload. Now a same-origin entry with
+ * status 0 and no body counts as failed (a browser without responseStatus, or a cross-origin entry, which has status 0 by
+ * rule, never does), a nomodule script is never waited for, and one check runs when the window's load event fires, when
+ * every script has arrived or failed: the one reload comes at once, and the card within a second if the chunk fails again.
  * --- transport-words --- (round two Z1d) The transport bar holds the studio's right-hand buttons unseen (Find, Record Video
  * with its word, Fast export and Copy share link, as icons, each video button with the free watermark's tag), so it wraps
  * onto a second row exactly where the studio's does before a run: a phone (390 px), a phone held sideways (844 × 390) and
@@ -91,12 +100,13 @@ function fail(){if(over||!root.isConnected)return;stop();root.setAttribute("data
 function chunkFailed(){if(over||!root.isConnected)return;var again=false;try{if(!sessionStorage.getItem(d.key)){sessionStorage.setItem(d.key,"1");again=true;}}catch(e){}if(again){stop();location.reload();}else fail();}
 addEventListener("error",function(e){var t=e.target,src=!t?"":t.tagName==="SCRIPT"?t.src:t.tagName==="LINK"&&t.rel==="stylesheet"?t.href:"";if(typeof src==="string"&&src.indexOf("/_next/static/")>=0)chunkFailed();},true);
 addEventListener("unhandledrejection",function(e){if(e.reason&&e.reason.name==="ChunkLoadError")chunkFailed();});
-function scripts(test){var s=document.querySelectorAll('script[src*="/_next/static/"]');for(var i=0;i<s.length;i++)if(test(performance.getEntriesByName(s[i].src)))return s[i].src;return "";}
+function scripts(test){var s=document.querySelectorAll('script[src*="/_next/static/"]');for(var i=0;i<s.length;i++)if(!s[i].noModule&&test(performance.getEntriesByName(s[i].src),s[i].src))return s[i].src;return "";}
 function pending(){return scripts(function(e){return !e.length;});}
-function broken(){return scripts(function(e){return e.length>0&&e[e.length-1].responseStatus>=400;});}
+function broken(){return scripts(function(e,src){var l=e[e.length-1];return !!l&&(l.responseStatus>=400||l.responseStatus===0&&l.decodedBodySize===0&&src.indexOf(location.origin+"/")===0);});}
 var probing=false;function probe(src){if(probing||typeof fetch!=="function")return;probing=true;fetch(src,{method:"HEAD",cache:"no-store"}).then(function(r){probing=false;if(r.status>=400)chunkFailed();},function(){probing=false;chunkFailed();});}
 function check(){if(over||!root.isConnected)return;if(broken())return chunkFailed();var s=pending();if(s&&performance.now()<60000){probe(s);timer=setTimeout(check,3000);return;}fail();}
 var button=root.querySelector("[data-skeleton-reload]");addEventListener("click",function(e){if(root.isConnected&&e.target instanceof Node&&button.contains(e.target))location.reload();},true);
+addEventListener("load",function(){if(over||!root.isConnected)return;if(broken())return chunkFailed();var s=pending();if(s)probe(s);});
 timer=setTimeout(check,d.wait);watch=setInterval(function(){if(!root.isConnected){stop();clearInterval(watch);try{sessionStorage.removeItem(d.key);}catch(e){}}},500);
 if(broken())chunkFailed();})();`;
 }

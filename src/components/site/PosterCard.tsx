@@ -18,6 +18,9 @@ import { cx } from "@/components/ui/cx";
  * other card waits until it is scrolled near.
  * --- home-looks --- (E2 review) `low` asks for a picture after everything else (the landing page's row of looks, which a
  * phone's lazy loading fetches on the first open, 600 px under the first screen): it never competes with the studio's prefetch.
+ * --- html-room --- (round four S1.1) the square, its placeholder ring, the picture and the name wear the site's classes
+ * poster-frame, poster-dot, poster-img and poster-title (globals.css): a page of 50 or 58 cards carried their class strings in
+ * every card. The square's border colour follows `current`, so it stays a utility here.
  */
 export default function PosterCard({
   image,
@@ -50,15 +53,15 @@ export default function PosterCard({
   const Heading = headingLevel;
   return (
     <>
-      <div className={cx("relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-colors duration-150", current ? "border-accent" : "border-line group-hover:border-line-strong")}>
+      <div className={cx("poster-frame", current ? "border-accent" : "border-line group-hover:border-line-strong")}>
         {/* --- mode-shelves --- the placeholder a loading picture covers */}
-        <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-line" />
+        <span aria-hidden="true" className="poster-dot" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={image} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : low ? "low" : undefined} decoding="async" width={360} height={360} className="absolute inset-0 h-full w-full object-cover transition-opacity duration-150 group-hover:opacity-90" />
+        <img src={image} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : low ? "low" : undefined} decoding="async" width={360} height={360} className="poster-img" />
         {badge && <span className="absolute left-2 top-2">{badge}</span>}
       </div>
       <div className="mt-3 flex flex-col-reverse gap-0.5">
-        <Heading className="min-w-0 break-words font-sans text-md font-medium tracking-normal text-ink">{name}</Heading>
+        <Heading className="poster-title">{name}</Heading>
         {tag && <span className="eyebrow min-w-0 break-words text-ink-3">{tag}</span>}
       </div>
       {description && <p className="mt-1 text-sm text-ink-2" data-poster-description="">{description}</p>}

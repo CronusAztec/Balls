@@ -1523,6 +1523,48 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       carry.studioFailed === 1 && carry.opened && carry.studioLoads === 2 && !carry.appError && !carry.skeletonFailed && !carry.studioCard && carry.flagAfterStudio === null,
     `(gallery chunk ${galleryChunk || "none"}, ${JSON.stringify(carry)})`,
   );
+  // --- load-watcher --- (round four S1.2) a studio page chunk that fails on the network (the request aborted: no HTTP status,
+  // its resource timing status 0 with no body) at an address typed in, service workers blocked: the skeleton's watcher sees it
+  // whether it failed before its script ran or after, the page reloads once and, the chunk failing again, ends on the studio's
+  // own card within 3 s of the visit, with no reload after; three visits in a row (1.19.0 missed it in 2 of 3 and showed the
+  // card after 18-20 s with no reload)
+  const aborted = [];
+  for (let i = 0; i < 3; i++) {
+    const run = { loads: 0, aborted: 0 };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      p.on("request", (r) => {
+        if (r.isNavigationRequest() && r.frame() === p.mainFrame()) run.loads++;
+      });
+      await p.route((url) => !!target && url.pathname.endsWith(last(target)), (route) => {
+        run.aborted++;
+        return route.abort("failed");
+      });
+      const t0 = Date.now();
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "commit" });
+      run.card = await p.waitForSelector("[data-studio-skeleton][data-failed]", { timeout: 30000 }).then(() => true).catch(() => false);
+      run.ms = Date.now() - t0;
+      const loadsAtCard = run.loads;
+      await p.waitForTimeout(2000);
+      run.laterLoads = run.loads - loadsAtCard;
+      Object.assign(run, await p.evaluate(() => ({
+        navType: performance.getEntriesByType("navigation")[0]?.type ?? null,
+        alert: document.querySelector("[data-studio-skeleton][data-failed] [role='alert']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        appError: /Application error/.test(document.body.innerText),
+      })));
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    aborted.push(run);
+  }
+  check(
+    "a studio page chunk that fails on the network at an address typed in (aborted, service workers blocked; three visits): each reloads once and ends on the studio's own card within 3 s, with no reload after and never 'Application error'",
+    !!target && aborted.every((r) => !r.error && r.card && r.ms <= 3000 && r.loads === 2 && r.laterLoads === 0 && r.navType === "reload" && r.aborted >= 2 && !r.appError && !!r.alert?.startsWith(catalogs.en.SimulatorPage.notLoaded)),
+    `(chunk ${target || "none"}, ${JSON.stringify(aborted)})`,
+  );
 }
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
@@ -15772,18 +15814,24 @@ await smokeBlock("paywall-gate", async () => {
 });
 
 await smokeBlock("code-obfuscation", async () => {
-// --- code-obfuscation --- the shipped simulator app chunk is obfuscated (the proprietary banner, hexadecimal-mangled
-// identifiers, and no readable PhysicsEngine / bounceMath / FinderRequest), and no source map is served for it. The
+// --- code-obfuscation --- the shipped simulator app chunk is obfuscated (the proprietary banner, the obfuscator's own
+// marks, and no readable PhysicsEngine / bounceMath / FinderRequest), and no source map is served for it. The
 // expectation follows the build: OBFUSCATE=0 serves a debug (un-obfuscated) build, so the check inverts there; the .map
 // 404 holds either way (productionBrowserSourceMaps is off). page.request.get() fires no page "response" event, so the
 // deliberate .map 404 is not counted by the "no failed same-origin requests" check below. Note PhysicsEngine and
 // FinderRequest are logic identifiers obfuscation removes outright; bounceMath is a SimulatorSettings key, so property
 // access and label strings keep that name (renameProperties must stay off for React/Next) – it is only checked for not
-// being declared as readable code, while the hex-mangling signature (_0x…, which plain minified output never has) proves
-// the chunk really was obfuscated.
+// being declared as readable code, while the obfuscator's marks prove the chunk really was obfuscated.
+// --- obfuscator-marks --- (round four S1.2, D1) The marks are two signatures that only the obfuscator leaves, whatever
+// names it gives (hexadecimal `_0x…` names until 1.19.0, short mangled ones since): it writes `undefined` as `void 0x0`
+// and every number in hexadecimal, so webpack's numeric module keys become `{0x1a2:(` or `,0x1a2:(`. Plain minified output
+// has neither (it writes `void 0` and decimal keys): at least 20 of each, in the page chunk, the engine's chunk and the
+// drawing chunk.
 {
   const expectObfuscated = process.env.OBFUSCATE !== "0";
   const BANNER = "/*! JumpingBallsLive - proprietary software.";
+  const marksOf = (text) => ({ voids: (text.match(/void 0x0/g) || []).length, keys: (text.match(/[{,]0x[0-9a-f]+:\(/g) || []).length }); // --- obfuscator-marks ---
+  const marked = (marks) => marks.voids >= 20 && marks.keys >= 20;
   const simHtml = await (await page.request.get(`${BASE}/en/simulator/`)).text();
   const m = simHtml.match(/_next\/static\/chunks\/app\/[^"'\\\s]*?simulator\/page-[^"'\\\s]*?\.js/);
   const chunkRel = m ? m[0] : null;
@@ -15793,14 +15841,14 @@ await smokeBlock("code-obfuscation", async () => {
     const res = await page.request.get(`${BASE}/${chunkRel}`);
     const js = res.ok() ? await res.text() : "";
     const banner = js.startsWith(BANNER);
-    const mangled = (js.match(/_0x[0-9a-f]{4,}/g) || []).length;
+    const marks = marksOf(js); // --- obfuscator-marks ---
     const present = ["PhysicsEngine", "FinderRequest"].filter((id) => js.includes(id));
     const readableDecl = /\b(?:class|function)\s+(?:PhysicsEngine|bounceMath|FinderRequest)\b/.test(js);
     if (expectObfuscated) {
       check(
-        "code-obfuscation: the shipped simulator chunk is obfuscated (banner, hex-mangled identifiers, no readable PhysicsEngine/bounceMath/FinderRequest)",
-        res.ok() && banner && mangled >= 20 && present.length === 0 && !readableDecl,
-        `(${chunkRel}: ok ${res.ok()}, banner ${banner}, _0x×${mangled}, present [${present.join(", ") || "none"}], readableDecl ${readableDecl})`,
+        "code-obfuscation: the shipped simulator chunk is obfuscated (banner, the obfuscator's marks: void 0x0 and hexadecimal module keys, no readable PhysicsEngine/bounceMath/FinderRequest)",
+        res.ok() && banner && marked(marks) && present.length === 0 && !readableDecl,
+        `(${chunkRel}: ok ${res.ok()}, banner ${banner}, void 0x0×${marks.voids}, 0x keys×${marks.keys}, present [${present.join(", ") || "none"}], readableDecl ${readableDecl})`,
       );
     } else {
       check(
@@ -15814,22 +15862,36 @@ await smokeBlock("code-obfuscation", async () => {
   }
   // --- low-findings --- where the hot loop really is (README "Obfuscation and the licence", scripts/obfuscate.mjs): the engine –
   // found by the director's "near-disaster" string, which survives obfuscation (the string array is off) – sits in a shared
-  // numbered chunk of the simulator page, not in its page chunk, and that chunk is obfuscated as well (inverted for OBFUSCATE=0)
+  // numbered chunk of the simulator page, not in its page chunk, and that chunk is obfuscated as well (inverted for OBFUSCATE=0).
+  // --- obfuscator-marks --- (round four S1.2) So is the mode drawing's numbered chunk (studio-chunk-split,
+  // scripts/lib/studio-chunks.cjs), found by the renderers' "FLASHING LIGHTS" badge, a string that survives the same way
+  // (with its space written as \x20 once obfuscated).
   {
     const shared = [...new Set(simHtml.match(/_next\/static\/chunks\/\d+-[0-9a-f]+\.js/g) || [])];
     const engine = [];
+    const drawing = []; // --- obfuscator-marks ---
+    const drawingBadge = /FLASHING(?: |\\x20)LIGHTS/;
     for (const rel of shared) {
       const r = await page.request.get(`${BASE}/${rel}`);
       const text = r.ok() ? await r.text() : "";
-      if (text.includes("near-disaster")) engine.push({ rel, banner: text.startsWith(BANNER), mangled: (text.match(/_0x[0-9a-f]{4,}/g) || []).length, readable: /\b(?:class|function)\s+PhysicsEngine\b/.test(text) });
+      if (text.includes("near-disaster")) engine.push({ rel, banner: text.startsWith(BANNER), ...marksOf(text), readable: /\b(?:class|function)\s+PhysicsEngine\b/.test(text) });
+      if (drawingBadge.test(text)) drawing.push({ rel, banner: text.startsWith(BANNER), ...marksOf(text) }); // --- obfuscator-marks ---
     }
     const pageJs = chunkRel ? await (await page.request.get(`${BASE}/${chunkRel}`)).text() : "";
     const inPage = pageJs.includes("near-disaster");
     const e = engine[0];
     check(
       expectObfuscated ? "code-obfuscation: the engine's hot loop is in a shared numbered chunk of the simulator page (not its page chunk), obfuscated too" : "code-obfuscation: OBFUSCATE=0 – the engine's hot loop is in a shared numbered chunk of the simulator page (not its page chunk), un-obfuscated",
-      engine.length === 1 && !inPage && (expectObfuscated ? e.banner && e.mangled >= 20 && !e.readable : !e.banner),
+      engine.length === 1 && !inPage && (expectObfuscated ? e.banner && marked(e) && !e.readable : !e.banner),
       `(${shared.length} shared chunks, engine in ${JSON.stringify(engine)}, in the page chunk ${inPage})`,
+    );
+    // --- obfuscator-marks ---
+    const d = drawing[0];
+    const drawingInPage = drawingBadge.test(pageJs);
+    check(
+      expectObfuscated ? "code-obfuscation: the mode drawing is in a shared numbered chunk of the simulator page of its own (not its page chunk, not the engine's), obfuscated too" : "code-obfuscation: OBFUSCATE=0 – the mode drawing is in a shared numbered chunk of the simulator page of its own (not its page chunk, not the engine's), un-obfuscated",
+      drawing.length === 1 && !drawingInPage && d.rel !== e?.rel && (expectObfuscated ? d.banner && marked(d) : !d.banner),
+      `(${shared.length} shared chunks, drawing in ${JSON.stringify(drawing)}, in the page chunk ${drawingInPage})`,
     );
   }
 }
@@ -23782,6 +23844,178 @@ await smokeBlock("changelog", async () => {
   } finally {
     await app.close().catch(() => {});
   }
+});
+
+// --- link-pending --- (round four S1.3) A tapped link answers at once (src/lib/linkPending.ts, globals.css). Service workers are
+// blocked and the next page's RSC payload is held back 2 s (a warm service worker answers in 66-93 ms: nothing to see). On a
+// phone (390×844, touch) a card of the wall and the hero's Open the studio are marked (data-pending, aria-busy) and dimmed
+// 250 ms after the tap while the address is still the landing page's, with nothing that moves (D10); once the studio has
+// arrived, Back shows the landing page with no mark. At 1280×800 (the header's links in the bar) the header's Pricing is marked
+// the same way, and a click on the header's link to the page shown (Gallery on the gallery) leaves no mark, at once or 2 s later
+// (a mark there stayed for good).
+// (S1 review) A later tap takes the first link's mark away: the router follows the last navigation, so a tap that replaces one
+// (the header's link to the page shown after Pricing at 1280, a shelf chip after a gallery Try it on a phone) left the first
+// link dimmed for good. On a phone the header's links sit in its sheet, which closes at the tap: the header answers instead,
+// with its accent bar along its foot, until the page arrives.
+await smokeBlock("tap-feedback", async () => {
+  const held = (url) => url.search.includes("_rsc") || url.pathname.endsWith(".txt");
+  const hold = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue().catch(() => {});
+  };
+  const stateOf = (a) => ({ pending: a.hasAttribute("data-pending"), busy: a.getAttribute("aria-busy"), opacity: Number(getComputedStyle(a).opacity), animation: getComputedStyle(a).animationName });
+  const marks = () => document.querySelectorAll("[data-pending], a[aria-busy]").length;
+  const phone = [];
+  for (const [name, selector] of [["wall card", "a[data-mode-card]"], ["Open the studio", 'a[data-track-id="hero_studio"]']]) {
+    const run = { name };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route((url) => url.pathname.includes("/simulator") && held(url), hold);
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      const link = p.locator(selector).first();
+      await link.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(300);
+      run.before = await link.evaluate(stateOf);
+      const landing = p.url();
+      await link.tap();
+      await p.waitForTimeout(250);
+      run.at250 = { ...(await link.evaluate(stateOf)), sameUrl: p.url() === landing };
+      await p.screenshot({ path: path.join(outDir, `tap-feedback-${name.replace(/\s+/g, "-").toLowerCase()}.png`) });
+      await p.waitForURL(/\/simulator\//, { timeout: 30000 });
+      run.arrived = true;
+      await p.goBack({ waitUntil: "commit" }).catch(() => {});
+      await p.waitForURL((url) => url.href === landing, { timeout: 15000 });
+      await p.locator(selector).first().waitFor({ timeout: 15000 });
+      await p.waitForTimeout(300);
+      run.back = { marks: await p.evaluate(marks), opacity: await p.locator(selector).first().evaluate((a) => Number(getComputedStyle(a).opacity)) };
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    phone.push(run);
+  }
+  check(
+    "tap-feedback: on a phone a tapped wall card and the hero's Open the studio are marked and dimmed 250 ms after the tap, before the studio arrives, with nothing moving; Back shows the landing page unmarked",
+    phone.every((r) => !r.error && !r.before.pending && r.before.opacity === 1 && r.at250.pending && r.at250.busy === "true" && r.at250.opacity < 1 && r.at250.animation === "none" && r.at250.sameUrl && r.arrived && r.back.marks === 0 && r.back.opacity === 1),
+    `(${JSON.stringify(phone)})`,
+  );
+  const desk = {};
+  const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+  try {
+    const p = await c.newPage();
+    await p.route(held, hold);
+    await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+    const gallery = p.url();
+    const current = p.locator('header nav a[aria-current="page"]').first();
+    desk.current = await current.getAttribute("href");
+    await current.click();
+    await p.waitForTimeout(250);
+    desk.currentAt250 = await p.evaluate(marks);
+    await p.waitForTimeout(2000);
+    desk.currentAt2s = { marks: await p.evaluate(marks), opacity: await current.evaluate((a) => Number(getComputedStyle(a).opacity)), sameUrl: p.url() === gallery };
+    const pricing = p.locator('header nav a[data-track-id="nav_pricing"]').first();
+    await pricing.click();
+    await p.waitForTimeout(250);
+    desk.pricingAt250 = { ...(await pricing.evaluate(stateOf)), sameUrl: p.url() === gallery };
+    await p.waitForURL(/\/pricing\/$/, { timeout: 30000 });
+    desk.arrived = true;
+  } catch (err) {
+    desk.error = String(err).split("\n")[0].slice(0, 200);
+  } finally {
+    await c.close().catch(() => {});
+  }
+  check(
+    "tap-feedback: in the header's bar Pricing is marked and dimmed 250 ms after the click, before its page arrives; the link to the page shown (Gallery on the gallery) is never marked, at once or 2 s later",
+    !desk.error && /\/gallery\/$/.test(desk.current ?? "") && desk.currentAt250 === 0 && desk.currentAt2s.marks === 0 && desk.currentAt2s.opacity === 1 && desk.currentAt2s.sameUrl && desk.pricingAt250.pending && desk.pricingAt250.busy === "true" && desk.pricingAt250.opacity < 1 && desk.pricingAt250.animation === "none" && desk.pricingAt250.sameUrl && desk.arrived,
+    `(${JSON.stringify(desk)})`,
+  );
+  // (S1 review) a later tap: Pricing, then the header's link to the page shown (1280); a gallery Try it, then a shelf chip (phone)
+  const later = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route(held, hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const gallery = p.url();
+      const pricing = p.locator('header nav a[data-track-id="nav_pricing"]').first();
+      await pricing.click();
+      await p.waitForTimeout(250);
+      later.pricingAt250 = (await pricing.evaluate(stateOf)).pending;
+      await p.locator('header nav a[aria-current="page"]').first().click();
+      await p.waitForTimeout(2500);
+      later.desk = { marks: await p.evaluate(marks), opacity: await pricing.evaluate((a) => Number(getComputedStyle(a).opacity)), sameUrl: p.url() === gallery };
+    } catch (err) {
+      later.deskError = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route((url) => url.pathname.includes("/simulator") && held(url), hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const tryIt = p.locator('[data-testid="gallery-try"]').first();
+      await tryIt.scrollIntoViewIfNeeded();
+      await tryIt.tap();
+      await p.waitForTimeout(250);
+      later.tryAt250 = (await tryIt.evaluate(stateOf)).pending;
+      await p.locator('label[for="gallery-shelf-battle"]').first().tap();
+      await p.waitForTimeout(2500);
+      later.phone = { marks: await p.evaluate(marks), dimmed: await p.evaluate(() => [...document.querySelectorAll(".group")].filter((g) => getComputedStyle(g).opacity !== "1").length), url: new URL(p.url()).pathname + new URL(p.url()).search };
+    } catch (err) {
+      later.phoneError = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "tap-feedback: a later click takes the first link's mark away: Pricing, then the header's link to the page shown (1280), and a gallery Try it, then a shelf chip (phone), leave no mark and nothing dimmed 2.5 s later",
+    !later.deskError && !later.phoneError && later.pricingAt250 && later.desk.marks === 0 && later.desk.opacity === 1 && later.desk.sameUrl && later.tryAt250 && later.phone.marks === 0 && later.phone.dimmed === 0,
+    `(${JSON.stringify(later)})`,
+  );
+  // (S1 review) the phone's sheet: it closes at the tap, so the header shows the answer (its accent bar along its foot)
+  const sheet = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.route(held, hold);
+      await p.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+      const gallery = p.url();
+      const header = p.locator("header").filter({ has: p.locator('[data-testid="mobile-menu"]') }).first();
+      const shadow = () => header.evaluate((h) => getComputedStyle(h).boxShadow);
+      /** the header's last 3 rows of pixels (its border and the bar's place above it) */
+      const foot = async () => {
+        const box = await header.boundingBox();
+        return p.screenshot({ clip: { x: 0, y: box.y + box.height - 3, width: box.width, height: 3 } });
+      };
+      sheet.before = await shadow();
+      const footBefore = await foot();
+      await p.locator("header button[aria-controls]").first().tap();
+      await p.waitForTimeout(400);
+      await p.locator('[data-testid="mobile-menu"] a[data-track-id="nav_pricing"]').tap();
+      await p.waitForTimeout(250);
+      sheet.at250 = { sameUrl: p.url() === gallery, open: await p.locator("header button[aria-controls]").first().getAttribute("aria-expanded"), marks: await p.evaluate(marks), shadow: await shadow(), footChanged: !(await foot()).equals(footBefore) };
+      await p.screenshot({ path: path.join(outDir, "tap-feedback-phone-sheet.png") });
+      await p.waitForURL(/\/pricing\/$/, { timeout: 30000 });
+      await p.waitForTimeout(300);
+      sheet.arrived = { marks: await p.evaluate(marks), shadow: await shadow() };
+    } catch (err) {
+      sheet.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "tap-feedback: on a phone Pricing in the header's sheet answers too: the sheet closes at the tap and the header shows its accent bar 250 ms after it, before the page arrives, and none once it has",
+    !sheet.error && sheet.before === "none" && sheet.at250.sameUrl && sheet.at250.open === "false" && sheet.at250.marks === 1 && /rgb\(176, 240, 42\)/.test(sheet.at250.shadow) && sheet.at250.footChanged && sheet.arrived.marks === 0 && sheet.arrived.shadow === "none",
+    `(${JSON.stringify(sheet)})`,
+  );
 });
 
 await smokeBlock("merge-ring", async () => {
