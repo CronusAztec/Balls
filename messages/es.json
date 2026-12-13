@@ -3491,6 +3491,7 @@
   },
   "FastExport": {
     "button": "Exportación rápida",
+    "runEndExport": "Exportar",
     "buttonTip": "Genera el clip fotograma a fotograma desde el inicio de la partida actual en lugar de grabar la pantalla: normalmente más rápido que en tiempo real, sin perder fotogramas, y la misma semilla siempre da el mismo vídeo. Usa la resolución, la duración y los fotogramas de la sección Grabación; mientras tanto la simulación se pausa.",
     "preparing": "Preparando la exportación…",
     "rendering": "Renderizando el fotograma {frame} de {frames}",
@@ -3503,6 +3504,8 @@
     "doneLoops": "Recortado a {count, plural, one {# bucle completo} other {# bucles completos}} de {cycle} s, para que se repita sin cortes.",
     "doneGain": "Sonido nivelado hacia −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# fotograma va} other {# fotogramas van}} más lento que en tiempo real.",
+    "resultSave": "Descargar de nuevo",
+    "resultClose": "Cerrar",
     "cancelled": "Exportación rápida cancelada: no se guardó nada.",
     "fallbackWebCodecs": "Este navegador no puede codificar vídeo por sí mismo (no tiene WebCodecs), así que el clip se graba en tiempo real con Grabar vídeo.",
     "fallbackCodecs": "Este navegador no tiene un codificador H.264, VP9 ni VP8 con sonido AAC u Opus para la exportación rápida, así que el clip se graba en tiempo real con Grabar vídeo.",
@@ -5185,8 +5188,8 @@
         "2": "Juega una ruta al azar con tantas etapas, o elige cero para jugar la tuya."
       }
     },
-    "basicsAlso": "Todos los modos empiezan también con lo básico.",
-    "basicsOnly": "El primer bloque del estudio tiene lo básico con lo que empieza cada modo.",
+    "basicsAlso": "Este modo también empieza con estos ajustes básicos.",
+    "basicsOnly": "El primer bloque del estudio tiene los ajustes básicos de este modo.",
     "basicsTitle": "Empieza por lo básico",
     "relatedTitle": "Modos parecidos",
     "allModes": "Ver todos los modos",
@@ -6096,6 +6099,8 @@
       "preview": "Vista previa",
       "previewLabel": "Vista previa en vivo: {mode}",
       "previewOpen": "Abrir {mode} en el estudio",
+      "previewPause": "Pausar vista previa",
+      "previewPlay": "Reproducir vista previa",
       "statModes": "Modos",
       "statExport": "Exportación",
       "statPrice": "Jugar",

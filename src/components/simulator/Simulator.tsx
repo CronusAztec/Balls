@@ -24,7 +24,7 @@ import StageStrip from "./studio/StageStrip";
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
-import { linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link
+import { exportSecondsOf, linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file)
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
@@ -120,6 +120,7 @@ import { barSeconds } from "@/lib/simulation/outcomes";
 import { hoopsClipSec, hoopsSettingsOf } from "@/lib/physics/hoopsFields";
 import { resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
 import { FastExportButton, FastExportStatus, type FastExportState } from "./sections/FastExportSection";
+import ExportResult, { exportResultReducer, type ExportResultState } from "./studio/ExportResult"; // --- export-result --- (round four S2.2)
 // --- project-files ---
 import ProjectDropZone from "./ProjectDropZone";
 import { ShareCodeNotice, useShareCodeLoader, useShortShareLink } from "./shareLinks";
@@ -2878,6 +2879,10 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ recording */
 
+  // --- export-result --- (round four S2.2) the last clip's result over the stage (studio/ExportResult.tsx): a recording's, set
+  // where it is saved (below), or a fast export's (startFastExport), until it is closed or the next clip starts; never a batch's
+  const [exportResult, setExportResult] = useState<ExportResultState | null>(null);
+
   // --- record-tap --- (round three S3.3) `quietIfEmpty`: the recording ends because the page takes other settings (a mode change,
   // a preset, Reset All, an Undo across modes); a clip with nothing in it is then dropped without a word
   const stopRecordingAndDownload = useCallback(async (quietIfEmpty = false) => {
@@ -2893,6 +2898,7 @@ export default function Simulator() {
       // the clip is still being sealed
       const look = themeLookRef.current;
       const made = { mode: look.mode, res: look.recordingResolution, secs: look.recordingDuration, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(look) };
+      const linkKey = settingsToSearchParams(look).toString(); // --- export-result --- (the clip's settings, as its link writes them)
       const blob = await recorder.stopRecording();
       // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
       // the recording did not work (a null blob is a recorder that had already stopped: nothing to say)
@@ -2901,6 +2907,7 @@ export default function Simulator() {
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
       if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
+      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: look.arenaCount > 1 ? null : made.seed, linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
   }, []);
@@ -3106,24 +3113,35 @@ export default function Simulator() {
     return () => window.removeEventListener("beforeunload", ask);
   }, [makingClip]);
   // --- end leave-guard ---
-  // --- transport-words --- (Round two, C9) a finished fast export's card under the bar (its file and Publish) shows whole: the
-  // page scrolls just enough to lift it above the window's bottom edge, or above a phone's tab strip, never its top under
-  // the header; not for a batch's clips (one after the other) nor with a phone's sheet open (the stage is fitted above it)
+  // --- export-result --- (round four S2.2) A finished clip's result lies over the stage (studio/ExportResult.tsx) and the page
+  // never scrolls for it: the fast export's card under the bar used to scroll the page to show itself (a 1280 × 720 laptop's
+  // stage went under the header) and with a phone's sheet open it lay behind the panel. A new clip on its way (a fast export,
+  // a batch's job, Record Video) takes the last result away; Copy link to this run is offered while the page's settings are
+  // still the clip's.
   useEffect(() => {
-    if (fastExport.status !== "done" || batchActiveRef.current) return;
-    // (a frame on: the phone's fixed tab strip is placed anew as the export hands the page back)
-    const frame = requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLElement>('[data-testid="fast-export-result"]');
-      if (!card || document.querySelector(".studio-sheet-open")) return;
-      const desk = document.querySelector<HTMLElement>(".studio-desk");
-      const floor = window.innerHeight - (desk && getComputedStyle(desk).position === "fixed" ? desk.offsetHeight : 0);
-      const box = card.getBoundingClientRect();
-      const by = Math.min(box.bottom + 8 - floor, box.top - 72);
-      if (by > 0) window.scrollBy({ top: by, behavior: scrollBehavior() });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [fastExport.status]);
-  const startFastExport = useCallback(async () => {
+    if (fastRunning || isRecording) setExportResult((last) => exportResultReducer(last, { type: "start" }));
+  }, [fastRunning, isRecording]);
+  // --- export-result --- (S2 review) ...and so does a run that begins (Start, Restart Simulation or New run on a finished run,
+  // a mode picked and played), and a run that ends takes away a result of another run (another seed or other settings, as
+  // after a Restart mid-run): an old result hid the next run's end on a phone (the dock yields to it) and lay over the next
+  // run's canvas on a laptop. The fast export's own pause and resume start no run.
+  const runWas = useRef({ started: false, finished: false });
+  useEffect(() => {
+    const was = runWas.current;
+    runWas.current = { started: isStarted, finished };
+    if (isStarted && !finished && (!was.started || was.finished)) setExportResult((last) => exportResultReducer(last, { type: "run" }));
+    else if (isStarted && finished && !was.finished) {
+      const seed = settings.arenaCount > 1 ? null : (engineRef.current?.getSeed() ?? null); // (the seed the run-end card's link carries)
+      const linkKey = settingsToSearchParams(settings).toString();
+      setExportResult((last) => exportResultReducer(last, { type: "ended", seed, linkKey }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStarted, finished]);
+  const exportResultLinked = useMemo(() => exportResult !== null && settingsToSearchParams(settings).toString() === exportResult.linkKey, [exportResult, settings]);
+  // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
+  // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the
+  // Clip Length. The bar's button hands its click event here and the batch nothing: both keep the Clip Length.
+  const startFastExport = useCallback(async (untilSec?: number) => {
     const batchJob = batchExportRef.current; // --- batch-render ---
     batchExportRef.current = null;
     const page = engineRef.current;
@@ -3140,6 +3158,7 @@ export default function Simulator() {
     }
     const resolution = resolutionToSize(s.recordingResolution);
     const fps = resolveFastExportFps(s.fastExportFps);
+    const clipSec = !batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration; // --- whole-run-export ---
     if (!fastRenderSupported()) {
       setFastExport({ status: "fallback", reason: "webcodecs" });
       void toggleRecording();
@@ -3147,7 +3166,7 @@ export default function Simulator() {
     }
     const controller = new AbortController();
     fastAbortRef.current = controller;
-    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(s.recordingDuration * fps), clipSec: 0, elapsedMs: 0 });
+    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(clipSec * fps), clipSec: 0, elapsedMs: 0 });
     if (!(await pickExportFormat(resolution.width, resolution.height, fps))) {
       fastAbortRef.current = null;
       setFastExport({ status: "fallback", reason: "codecs" });
@@ -3189,8 +3208,8 @@ export default function Simulator() {
         },
         world: { width: page.config.width, height: page.config.height },
         resolution,
-        durationSec: s.recordingDuration,
-        slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * s.recordingDuration) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
+        durationSec: clipSec, // --- whole-run-export --- (the Clip Length, or a finished run's whole length)
+        slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * clipSec) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
         fps,
         audio: audioRef.current,
         endHolds: (engine) => fastExportEndHolds(engine, teamsPlay),
@@ -3214,7 +3233,9 @@ export default function Simulator() {
         if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
         if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
-        setFastExport({ status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ });
+        const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
+        setFastExport(done);
+        setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked })); // --- export-result --- (a batch's clip sets none)
       }
     } catch (err) {
       batchJob?.settle({ error: err instanceof Error ? err.message : String(err) }); // --- batch-render ---
@@ -3759,6 +3780,25 @@ export default function Simulator() {
     if (!engineReady || urlSeedPinned.current) return;
     urlSeedPinned.current = true;
     if (urlSeed !== null) pinBotSeed(urlSeed);
+    // --- first-run-seed --- (round four S2.3) a first run with no seed pinned plays the run its seed names: the engine was
+    // set up in an 800 × 600 world before the canvas measured the stage (800 × 450, a phone's 450 × 450), and the canvas's
+    // first measure sets the world without a new set-up, so Last One In's first runs played in a mis-sized world and Copy
+    // link to this run, Export this run and the seed's own link replayed another run. Set up once more on the same seed in
+    // the measured world (the canvas's effect ran before this one), as the pinned path above and Restart's sameSeed do; the
+    // seed stays unpinned. Never under a daily challenge's seed (pinned after this) nor in a split-screen race (its arenas
+    // keep their seeds); a ?c= code's settings arrive later and set the engine up again in the measured world themselves.
+    else {
+      const engine = engineRef.current;
+      const own = themeLookRef.current;
+      if (engine && engine.getPinnedSeed() === null && own.arenaCount < 2 && !dailyAtLoad) {
+        const seed = engine.getSeed();
+        engine.setSeed(seed);
+        engine.setConfig({ ballRadius: own.ballRadius });
+        initEngineForMode(engine, own);
+        engine.setSeed(null);
+      }
+    }
+    // --- end first-run-seed ---
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [engineReady]);
   // --- run-link --- a ?c= link with a seed: the code's settings arrive after the seed was pinned, and the effects above let a
@@ -4881,13 +4921,17 @@ export default function Simulator() {
         {runStatusWords}
       </p>
       <div className="studio-stage-area stage-vignette relative">
-        {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
-        {shareCopied && (
-          <span className="pointer-events-none absolute bottom-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-3 px-3 py-1.5 text-sm font-medium text-ink shadow-lg ring-1 ring-line-strong animate-fadeIn" role="status" data-testid="share-copied">
-            <IconCheck size={14} className="text-accent" />
-            {t("Simulator.shareLinkCopied")}
-          </span>
-        )}
+        {/* --- export-result --- (round four S2.2) the foot of the stage (globals.css): the chip, and the last clip's result under it */}
+        <div className="stage-foot">
+          {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
+          {shareCopied && (
+            <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-3 px-3 py-1.5 text-sm font-medium text-ink shadow-lg ring-1 ring-line-strong animate-fadeIn" role="status" data-testid="share-copied">
+              <IconCheck size={14} className="text-accent" />
+              {t("Simulator.shareLinkCopied")}
+            </span>
+          )}
+          {exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} />}
+        </div>
         <div className="stage-frame relative overflow-hidden rounded-[var(--radius-stage)] border border-line bg-black">
           {engineReady && engineRef.current && (
             <Canvas
@@ -5124,8 +5168,8 @@ export default function Simulator() {
         <RunEndCard
           seconds={runEnd.seconds}
           pinned={runEnd.pinned}
-          exportDisabled={(fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running)}
-          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport())}
+          exportDisabled={fastRunning ? "busy" : (fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running) /* --- whole-run-export --- (off while an export runs, and busy) */}
+          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport(runEnd.seconds)) /* --- whole-run-export --- (the file lasts the whole run; Record Video still stops at the Clip Length) */}
           onCopyLink={() => void copyShareLink(runEnd.seed)}
           onNewRun={newRun}
         />

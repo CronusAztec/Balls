@@ -10,6 +10,7 @@ import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
+import { IconPause, IconPlay } from "@/components/ui/icons"; // --- preview-pause ---
 
 /*
  * --- site-redesign --- The hero's live, muted mini simulation in a 9:16 phone frame: the real engine with a fixed seed
@@ -32,6 +33,10 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * watermark's, the engine, and its first frame. The code in one import ran for about half a second at once on a mid-range
  * phone, and the engine with its first frame for a quarter more, while the visitor was scrolling to the frame. Each later
  * mode the frame rotates to gets its engine and first frame the same way.
+ * --- preview-pause --- (round four S3.2, WCAG 2.2.2) A pause button after the dots stops the frame and the rotation: the canvas
+ * keeps its last frame (the watermark already in its pixels), the caption keeps its mode, and the badge says Preview, not Live.
+ * Under reduced motion the frame starts paused, so nothing changes by itself. A dot still shows its mode (its first frame,
+ * paused). Play goes on where the run stopped. The inactive dots are drawn in ink-3, 3:1 against the page.
  */
 
 const MODES: readonly ModeId[] = ["classic", "multiply", "drop", "grow"];
@@ -99,24 +104,42 @@ export default function LivePreview() {
   // --- studio-first-open --- the mode whose picture is under the canvas once the canvas has drawn (null before): the canvas
   // covers it from then on, so the picture stops following the rotation
   const [drawn, setDrawn] = useState<ModeId | null>(null);
+  // --- preview-pause --- paused by the visitor, or from the start under reduced motion; the ref is what the frame loop reads,
+  // set at the press itself (no frame after it), and `resumeRef` restarts a loop that has been set up
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const resumeRef = useRef<(() => void) | null>(null);
+  const pauseTo = (next: boolean) => {
+    pausedRef.current = next;
+    setPaused(next);
+    if (!next) resumeRef.current?.();
+  };
   const mode = MODES[index];
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const decide = () => setView(reduce.matches || lightweight() ? "still" : modulesRef.current ? "live" : "wait");
+    const decide = () => {
+      setView(reduce.matches || lightweight() ? "still" : modulesRef.current ? "live" : "wait");
+      // --- preview-pause --- reduced motion: nothing moves by itself (the visitor may still press play)
+      if (reduce.matches) {
+        pausedRef.current = true;
+        setPaused(true);
+      }
+    };
     decide();
     reduce.addEventListener("change", decide);
     return () => reduce.removeEventListener("change", decide);
   }, []);
 
-  // Rotate through the modes (also in the still view, so the picture changes with the caption).
+  // Rotate through the modes (also in the still view, so the picture changes with the caption). --- preview-pause --- (not
+  // while paused: Play starts the 8 s again)
   useEffect(() => {
-    if (view === null) return;
+    if (view === null || paused) return;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") setIndex((i) => (i + 1) % MODES.length);
     }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [view, rotation]);
+  }, [view, rotation, paused]);
 
   // --- studio-first-open --- the engine's chunk: once at least half the frame is in view, when the browser is idle
   useEffect(() => {
@@ -177,7 +200,7 @@ export default function LivePreview() {
       if (visible) schedule();
     });
     const schedule = () => {
-      if (!raf && visible && document.visibilityState === "visible" && !cancelled) raf = requestAnimationFrame(tick);
+      if (!raf && visible && document.visibilityState === "visible" && !cancelled && !pausedRef.current) raf = requestAnimationFrame(tick); // --- preview-pause ---
     };
     let tick: (now: number) => void = () => {};
     const onVisibility = () => {
@@ -226,7 +249,7 @@ export default function LivePreview() {
               setDrawn((shown) => shown ?? mode); // --- studio-first-open --- the first frame is drawn (and marked): the canvas fades in
               tick = (now: number) => {
                 raf = 0;
-                if (cancelled || !visible || document.visibilityState !== "visible") return;
+                if (cancelled || !visible || document.visibilityState !== "visible" || pausedRef.current) return; // --- preview-pause ---
                 const frameMs = last ? Math.min(now - last, 100) : 16.666;
                 last = now;
                 stepPreview(engine, state, frameMs);
@@ -235,6 +258,8 @@ export default function LivePreview() {
                 stampLiveFrame(mark); // --- watermark-everywhere --- (the frame's last pass)
                 schedule();
               };
+              // --- preview-pause --- Play goes on from this frame (as after a hidden tab: no catch-up step)
+              resumeRef.current = onVisibility;
               observer.observe(frame);
               document.addEventListener("visibilitychange", onVisibility);
               schedule();
@@ -255,12 +280,14 @@ export default function LivePreview() {
       if (raf) cancelAnimationFrame(raf);
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      if (resumeRef.current === onVisibility) resumeRef.current = null; // --- preview-pause ---
     };
   }, [view, mode]);
 
   const name = modes(`${mode}.name`);
-  const live = view === "live" && drawn !== null;
-  const picture = live && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
+  const shown = view === "live" && drawn !== null;
+  const live = shown && !paused; // --- preview-pause --- (a paused frame is a preview, not Live)
+  const picture = shown && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
   return (
     <figure className="mx-auto w-[min(270px,72vw)] lg:mx-0" aria-label={t("hero.previewLabel", { mode: name })}>
       {/* --- perf-pass --- the "Live" / "9:16" badges sit over the frame but outside the link: a link whose accessible name does not contain its
@@ -298,9 +325,21 @@ export default function LivePreview() {
               aria-pressed={i === index}
               className="group/dot inline-flex h-8 w-6 items-center justify-center cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9"
             >
-              <span aria-hidden="true" className={cx("h-1 rounded-full transition-all duration-200", i === index ? "w-4 bg-ink" : "w-1.5 bg-surface-3 group-hover/dot:bg-ink-3")} />
+              <span aria-hidden="true" className={cx("h-1 rounded-full transition-all duration-200", i === index ? "w-4 bg-ink" : "w-1.5 bg-ink-3 group-hover/dot:bg-ink-2")} />
             </button>
           ))}
+          {/* --- preview-pause --- stops the frame and the rotation (pressed: paused); the dots' hit area, outside the frame's link */}
+          <button
+            type="button"
+            onClick={() => pauseTo(!paused)}
+            aria-label={t("hero.previewPause")}
+            aria-pressed={paused}
+            title={paused ? t("hero.previewPlay") : t("hero.previewPause")}
+            className="inline-flex h-8 w-7 items-center justify-center text-ink-2 cursor-pointer hover:text-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9"
+            data-testid="live-preview-pause"
+          >
+            {paused ? <IconPlay size={14} /> : <IconPause size={14} />}
+          </button>
         </span>
       </figcaption>
     </figure>

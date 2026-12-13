@@ -3491,6 +3491,7 @@
   },
   "FastExport": {
     "button": "Fast export",
+    "runEndExport": "Export",
     "buttonTip": "Builds the clip frame by frame from the start of the current run instead of recording the screen – usually faster than real time, never drops a frame, and the same seed always gives the same video. Uses the resolution, duration and frame rate of the Recording section; the run pauses meanwhile.",
     "preparing": "Preparing the export…",
     "rendering": "Rendering frame {frame} of {frames}",
@@ -3503,6 +3504,8 @@
     "doneLoops": "Cut to {count, plural, one {# whole loop} other {# whole loops}} of {cycle} s, so it loops seamlessly.",
     "doneGain": "Sound levelled towards −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# frame plays} other {# frames play}} slower than real time.",
+    "resultSave": "Download again",
+    "resultClose": "Close",
     "cancelled": "Fast export cancelled – nothing was saved.",
     "fallbackWebCodecs": "This browser can't encode video by itself (no WebCodecs), so the clip is being recorded in real time with Record Video instead.",
     "fallbackCodecs": "This browser has no H.264, VP9 or VP8 encoder with AAC or Opus sound for the fast export, so the clip is being recorded in real time with Record Video instead.",
@@ -5185,8 +5188,8 @@
         "2": "Play a random route of this many stages, or set it to zero to play your own."
       }
     },
-    "basicsAlso": "Every mode also starts with the basics.",
-    "basicsOnly": "The studio's first block holds the basics every mode starts with.",
+    "basicsAlso": "This mode also starts with these basic settings.",
+    "basicsOnly": "The studio's first block holds this mode's basic settings.",
     "basicsTitle": "Start with the basics",
     "relatedTitle": "Related modes",
     "allModes": "See every mode",
@@ -6096,6 +6099,8 @@
       "preview": "Preview",
       "previewLabel": "Live preview: {mode}",
       "previewOpen": "Open {mode} in the studio",
+      "previewPause": "Pause preview",
+      "previewPlay": "Play preview",
       "statModes": "Modes",
       "statExport": "Export",
       "statPrice": "Playing",

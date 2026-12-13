@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
@@ -10,11 +10,6 @@ import { FAST_EXPORT_FPS, FAST_EXPORT_RANGES, realtimeFactor, resolveFastExportF
 import NumberField from "../NumberField"; // --- uncap-all ---
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 import type { SimulatorSettings } from "@/lib/settings";
-// --- panel-basics --- the finished export's card: its file, and the way to the Publish block
-import { EXPORT_BASE_NAME } from "@/lib/recording/recorder";
-import { publishClips, subscribePublishClips, type PublishClip } from "@/lib/publish/clips";
-import { formatBytes } from "@/lib/project";
-import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
 import { isChunkLoadFailure } from "@/lib/chunkLoad"; // --- page-failed --- (round three S3.2)
 
 /*
@@ -65,20 +60,26 @@ export function fastExportDoneDetail(state: Extract<FastExportState, { status: "
   return { loops, gain };
 }
 
+/**
+ * The done line of a finished fast export ("Exported a 4.0 s WEBM in 1.4 s (2.8× real time)."). --- export-result --- (round
+ * four S2.2) The export result over the stage says it (studio/ExportResult.tsx), no longer the card under the bar.
+ */
+export function fastExportDoneLine(t: ReturnType<typeof useTranslations>, state: Extract<FastExportState, { status: "done" }>): string {
+  // --- low-findings --- and why the clip is shorter than asked (cut to whole loops) or louder / quieter than the live page
+  const detail = fastExportDoneDetail(state);
+  const parts = [t("done", { seconds: one(state.durationSec), format: state.extension.toUpperCase(), wall: one(state.wallMs / 1000), speed: one(realtimeFactor(state.durationSec, state.wallMs)) })];
+  if (detail.loops) parts.push(t("doneLoops", { count: detail.loops.count, cycle: detail.loops.cycle }));
+  if (detail.gain) parts.push(t("doneGain", { gain: detail.gain }));
+  // --- slow-motion --- with the Slow motion switch off: the frames too heavy to export in real time (they play slower)
+  if (state.laggedFrames !== undefined && state.laggedFrames > 0) parts.push(t("doneLagged", { count: state.laggedFrames }));
+  return parts.join(" ");
+}
+
 /** How the fast export went, or why its button is off – the line under the studio's transport bar (null: nothing to say). */
 function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, supported, handPlay = false }: Pick<FastExportPanelProps, "state" | "supported" | "handPlay">): { message: string; tone: string } | null {
   const running = state.status === "running";
   if (handPlay && !running) return { message: t("handPlayNote"), tone: "text-warn" }; // why the button is off – it outranks how the last export went
-  if (state.status === "done") {
-    // --- low-findings --- and why the clip is shorter than asked (cut to whole loops) or louder / quieter than the live page
-    const detail = fastExportDoneDetail(state);
-    const parts = [t("done", { seconds: one(state.durationSec), format: state.extension.toUpperCase(), wall: one(state.wallMs / 1000), speed: one(realtimeFactor(state.durationSec, state.wallMs)) })];
-    if (detail.loops) parts.push(t("doneLoops", { count: detail.loops.count, cycle: detail.loops.cycle }));
-    if (detail.gain) parts.push(t("doneGain", { gain: detail.gain }));
-    // --- slow-motion --- with the Slow motion switch off: the frames too heavy to export in real time (they play slower)
-    if (state.laggedFrames !== undefined && state.laggedFrames > 0) parts.push(t("doneLagged", { count: state.laggedFrames }));
-    return { message: parts.join(" "), tone: "text-accent" };
-  }
+  if (state.status === "done") return null; // --- export-result --- (round four S2.2) the export result over the stage says how it went
   if (state.status === "fallback") return { message: t(state.reason === "webcodecs" ? "fallbackWebCodecs" : "fallbackCodecs"), tone: "text-warn" };
   if (state.status === "cancelled") return { message: t("cancelled"), tone: "text-ink-2" };
   // --- page-failed --- (round three S3.2) the export's code that did not arrive (a flaky connection) is said in the visitor's
@@ -193,39 +194,15 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
   );
 }
 
-const NO_CLIPS: readonly PublishClip[] = [];
-
 /**
- * --- site-redesign --- The fast export's outcome line (done, fallback, cancelled, error) or why it is off, under the transport
- * bar. --- panel-basics --- A finished export is a card: the file's name (the clip the Publish block lists, else the
- * download's), its length and size, the line saying how it went, and a button that opens the Publish block.
+ * --- site-redesign --- The fast export's outcome line (fallback, cancelled, error) or why it is off, under the transport
+ * bar. --- export-result --- (round four S2.2) A finished export is no card here any more: the export result over the stage
+ * shows its file, its length and size, the done line and Publish (studio/ExportResult.tsx), as it does a recording's.
  */
 export function FastExportStatus(props: Pick<FastExportPanelProps, "state" | "supported" | "handPlay">) {
   const t = useTranslations("FastExport");
-  const controls = useTranslations("Controls");
-  const clips = useSyncExternalStore(subscribePublishClips, publishClips, () => NO_CLIPS);
   const line = fastExportMessage(t, props);
   if (!line) return null;
-  const { state } = props;
-  if (state.status === "done" && !(props.handPlay ?? false)) {
-    const clip = clips.find((c) => c.source !== "recording" && c.bytes === state.bytes) ?? null;
-    return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-surface-1 px-3 py-2.5" role="status" data-testid="fast-export-result">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-ink" data-testid="fast-export-file">
-            {clip?.name ?? `${EXPORT_BASE_NAME}.${state.extension}`}
-          </p>
-          <p className="num text-xs text-ink-2">
-            {one(state.durationSec)} s · {formatBytes(state.bytes)}
-          </p>
-          <p className={`mt-1 text-xs leading-snug ${line.tone}`}>{line.message}</p>
-        </div>
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }))} className={buttonClass({ variant: "secondary", size: "sm" })} data-testid="fast-export-publish">
-          {controls("publish")}
-        </button>
-      </div>
-    );
-  }
   return (
     <p className={`text-xs leading-snug ${line.tone}`} role="status">
       {line.message}

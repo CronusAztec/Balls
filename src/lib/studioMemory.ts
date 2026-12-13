@@ -1,5 +1,5 @@
 import { defaultSettings, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
-import { isAttributionParam } from "@/lib/analytics/attribution";
+import { LAST_STUDIO_KEY, studioQueryOf } from "@/lib/lastStudio"; // --- last-studio ---
 
 /*
  * --- panel-basics --- What the studio remembers for a visitor, pure (Controls.tsx holds the React side):
@@ -62,37 +62,9 @@ export function pressesItself(target: EventTarget | null): boolean {
   return !!(target as Element).closest('button, a[href], summary, [role="button"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"]');
 }
 
-/** --- panel-basics --- The storage key of the studio's last address query. */
-export const LAST_STUDIO_KEY = "jumpingballslive_last_studio";
-
-/** The longest query kept (a share code can be long; past this the address is not remembered). */
-export const LAST_STUDIO_MAX = 8000;
-
-/**
- * A query worth remembering or offering, without the campaign's attribution (utm_*, gclid…: a visit it brought is not
- * brought again): a mode among its keys, short enough. Else null.
- */
-export function studioQueryOf(search: string | null | undefined): string | null {
-  if (typeof search !== "string" || search.length > LAST_STUDIO_MAX) return null;
-  let params: URLSearchParams;
-  try {
-    params = new URLSearchParams(search);
-  } catch {
-    return null;
-  }
-  for (const key of [...params.keys()]) if (isAttributionParam(key)) params.delete(key);
-  if (!params.get("mode")) return null;
-  return `?${params.toString()}`;
-}
-
-/** The mode a remembered query opens (null: none). */
-export function studioQueryMode(query: string): string | null {
-  try {
-    return new URLSearchParams(query).get("mode");
-  } catch {
-    return null;
-  }
-}
+// --- last-studio --- (round four S3.2) The last address's key, its length cap and its two readers moved to lib/lastStudio.ts, which
+// the landing page's Continue reads without the settings; they are re-exported here, so the studio's callers stay as they were.
+export { LAST_STUDIO_KEY, LAST_STUDIO_MAX, studioQueryMode, studioQueryOf } from "@/lib/lastStudio";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 const store = (): Store | null => {

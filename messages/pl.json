@@ -3491,6 +3491,7 @@
   },
   "FastExport": {
     "button": "Szybki eksport",
+    "runEndExport": "Eksportuj",
     "buttonTip": "Tworzy klip klatka po klatce od początku bieżącego przebiegu zamiast nagrywać ekran – zwykle szybciej niż w czasie rzeczywistym, bez gubienia klatek, a to samo ziarno zawsze daje ten sam film. Używa rozdzielczości, czasu trwania i liczby klatek z sekcji Nagrywanie; symulacja jest w tym czasie wstrzymana.",
     "preparing": "Przygotowywanie eksportu…",
     "rendering": "Renderowanie klatki {frame} z {frames}",
@@ -3503,6 +3504,8 @@
     "doneLoops": "Przycięto do {count, plural, one {# pełnej pętli} few {# pełnych pętli} many {# pełnych pętli} other {# pełnej pętli}} po {cycle} s, więc klip zapętla się płynnie.",
     "doneGain": "Dźwięk wyrównano w stronę −14 LUFS ({gain} dB).",
     "doneLagged": "W {count, plural, one {# klatce} few {# klatkach} many {# klatkach} other {# klatki}} ruch jest wolniejszy niż w czasie rzeczywistym.",
+    "resultSave": "Pobierz ponownie",
+    "resultClose": "Zamknij",
     "cancelled": "Szybki eksport anulowany – nic nie zostało zapisane.",
     "fallbackWebCodecs": "Ta przeglądarka nie potrafi sama kodować wideo (brak WebCodecs), więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
     "fallbackCodecs": "Ta przeglądarka nie ma kodera H.264, VP9 ani VP8 z dźwiękiem AAC lub Opus do szybkiego eksportu, więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
@@ -5185,8 +5188,8 @@
         "2": "Zagraj losową trasę z tyloma etapami albo ustaw zero, by zagrać własną."
       }
     },
-    "basicsAlso": "Każdy tryb zaczyna się też od podstaw.",
-    "basicsOnly": "Pierwszy blok studia ma podstawy, od których zaczyna każdy tryb.",
+    "basicsAlso": "Ten tryb zaczyna się też od tych podstawowych ustawień.",
+    "basicsOnly": "Pierwszy blok studia ma podstawowe ustawienia tego trybu.",
     "basicsTitle": "Zacznij od podstaw",
     "relatedTitle": "Podobne tryby",
     "allModes": "Zobacz wszystkie tryby",
@@ -6096,6 +6099,8 @@
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",
       "previewOpen": "Otwórz tryb {mode} w studiu",
+      "previewPause": "Wstrzymaj podgląd",
+      "previewPlay": "Odtwórz podgląd",
       "statModes": "Tryby",
       "statExport": "Eksport",
       "statPrice": "Zabawa",

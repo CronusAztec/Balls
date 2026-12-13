@@ -48,6 +48,16 @@ export const IconRestart = (p: IconProps) => (
     <path d="M4.5 3.5v3.3h3.3" />
   </Icon>
 );
+/** --- run-end-dock --- (round four, S2 review) New run: another run with a new seed, two crossing arrows (not Restart's one). */
+export const IconShuffle = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 6h2.2c1.1 0 2.1.5 2.7 1.4l4.2 5.2c.6.9 1.6 1.4 2.7 1.4H17" />
+    <path d="M3 14h2.2c1.1 0 2.1-.5 2.7-1.4l.6-.8" />
+    <path d="M11.5 7l.5-.6c.6-.9 1.6-1.4 2.7-1.4H17" />
+    <path d="m15 3.5 2.5 2.5L15 8.5" />
+    <path d="m15 11.5 2.5 2.5-2.5 2.5" />
+  </Icon>
+);
 export const IconRecord = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none" />

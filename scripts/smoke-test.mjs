@@ -1065,7 +1065,9 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 // returns to the card the visitor left from the landing page, and is a link to the wall for a visitor who came another way.
 {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const heroLinks = await page.$$eval("section[aria-labelledby=hero-title] a", (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
+  // (--- last-studio --- round four S3.2: the eyebrow's Continue, which a visitor with a last studio gets above the headline, is
+  // no hero action: this suite's page has one from the earlier blocks, and the landing-continue block checks it)
+  const heroLinks = await page.$$eval('section[aria-labelledby=hero-title] a:not([data-testid="landing-continue"])', (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
   const shortcutsOf = () => page.$$eval("footer p[aria-label]", (rows) => rows.map((p) => [...p.querySelectorAll("kbd")].map((k) => (k.textContent ?? "").trim()).join("+")));
   const shortcuts = { landing: await shortcutsOf() };
   await page.goto(`${BASE}/en/pricing/`, { waitUntil: "networkidle" });
@@ -24015,6 +24017,1384 @@ await smokeBlock("tap-feedback", async () => {
     "tap-feedback: on a phone Pricing in the header's sheet answers too: the sheet closes at the tap and the header shows its accent bar 250 ms after it, before the page arrives, and none once it has",
     !sheet.error && sheet.before === "none" && sheet.at250.sameUrl && sheet.at250.open === "false" && sheet.at250.marks === 1 && /rgb\(176, 240, 42\)/.test(sheet.at250.shadow) && sheet.at250.footChanged && sheet.arrived.marks === 0 && sheet.arrived.shadow === "none",
     `(${JSON.stringify(sheet)})`,
+  );
+});
+
+// --- run-end-dock --- (round four S2.1) On a phone (the sheet's layout) a finished run's end is a dock of one row fixed right
+// above the tab rail (RunEndCard.tsx, globals.css), and the page never moves. With the sheet closed, at 360 × 740 in Polish,
+// 360 × 640 and 390 × 844 (a pinned run on Free: New run and the watermark tag), the scroll and the stage frame stay where they
+// were while the run played (the card under the bar scrolled both 60 px at 360 px wide and still ended under the rail, Next
+// mode hidden); the dock lies on the rail, clear of the frame, its buttons 44 px, Next mode in it, nothing wider than the
+// screen, and the studio's foot as tall as the dock, so the bar's second row scrolls clear of it. On 320 × 568 in Polish a
+// pinned run's dock still fits. With the sheet open the dock hides (the card lay wholly behind the panel) and the stage stays;
+// closing the sheet shows it. Held sideways at 844 × 390 (the card beside the desk) the page moves no further than keeps the
+// frame under the header (the canvas's top went to -131), and on a 1280 × 720 laptop the card is under the bar as before.
+// (S2 review) Held sideways under 768 px (740 × 360, 667 × 375 in Polish) the card stays under the bar too, Restart Simulation
+// on top (the dock lay over the whole sticky bar there); and the dock's verdict shows its tick and words together or neither.
+await smokeBlock("run-end-dock", async () => {
+  const geometry = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, left: Math.round(r.left), right: Math.round(r.right) };
+    };
+    const end = document.querySelector('[data-testid="run-end"]');
+    const style = end && getComputedStyle(end);
+    return {
+      y: scrollY,
+      ih: innerHeight,
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+      frame: box(document.querySelector(".stage-frame")),
+      header: box(document.querySelector("header")),
+      rail: box(document.querySelector(".studio-rail")),
+      transport: box(document.querySelector(".studio-transport")),
+      open: !!document.querySelector(".studio-sheet-open"),
+      pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
+      // (S2 review) the bar's first button (Restart Simulation) is on top at its middle, and so is the stage frame at its own
+      bar: (() => {
+        const b = document.querySelector(".studio-transport button");
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        const hit = y >= 0 && y < innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
+        return { name: (b.textContent ?? "").trim().slice(0, 40), onTop: !!hit && b.contains(hit) };
+      })(),
+      stageClear: (() => {
+        const f = document.querySelector(".stage-frame");
+        if (!f) return null;
+        const r = f.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && f.contains(hit);
+      })(),
+      end: end && {
+        ...box(end),
+        height: Math.round(end.getBoundingClientRect().height),
+        dock: end.classList.contains("run-dock"),
+        position: style.position,
+        shown: style.display !== "none",
+        line: end.querySelector("p")?.textContent ?? null,
+        // (S2 review) the verdict's tick and its words, each inside the verdict's line or wrapped out of sight
+        verdict: (() => {
+          const line = end.querySelector("p");
+          const tick = line?.querySelector("svg");
+          const words = line?.querySelector(".num");
+          if (!line || !tick || !words) return null;
+          const room = line.getBoundingClientRect();
+          const inside = (el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.top >= room.top - 1 && r.bottom <= room.bottom + 1 && r.right <= room.right + 1;
+          };
+          return { tick: inside(tick), words: inside(words) };
+        })(),
+        next: !!end.querySelector('[data-testid="run-end-next"]'),
+        buttons: [...end.querySelectorAll("button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { name: (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) };
+        }),
+      },
+    };
+  };
+  const finish = async ({ width, height, locale = "en", link = "?mode=classic&wc=3&s=900", touch = true, sheet = false, free = false, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, locale, serviceWorkers: "block", ...(free ? { license: null } : {}) });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/${locale}/simulator/${link}`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      if (sheet) {
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(700);
+      }
+      await press(p.locator(".studio-transport button").first());
+      await p.waitForTimeout(300);
+      await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+      await p.waitForTimeout(400);
+      seen.playing = await p.evaluate(geometry);
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `run-end-dock-${shot}.png`) });
+      if (sheet) {
+        // closing the sheet (a press on its open tab puts it away on a phone) shows the dock
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(800);
+        seen.closed = await p.evaluate(geometry);
+        if (shot) await p.screenshot({ path: path.join(outDir, `run-end-dock-${shot}-closed.png`) });
+      } else if (seen.end.end?.dock) {
+        // the bar's second row scrolls clear of the dock (a sticky bar comes off its place as the page scrolls: a few steps)
+        await p.evaluate(() => {
+          const bar = document.querySelector(".studio-transport");
+          const dock = document.querySelector(".run-dock");
+          for (let i = 0; i < 4 && bar && dock; i++) {
+            const by = bar.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
+            if (by <= 0) break;
+            window.scrollBy({ top: Math.ceil(by) + 1, behavior: "instant" });
+          }
+        });
+        await p.waitForTimeout(300);
+        seen.cleared = await p.evaluate(geometry);
+      }
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
+  const still = (s) => near(s.playing?.y, s.end?.y) && near(s.playing?.frame?.top, s.end?.frame?.top) && near(s.playing?.frame?.bottom, s.end?.frame?.bottom);
+  const docked = (g) =>
+    !!g?.end && g.end.dock && g.end.position === "fixed" && g.end.shown && near(g.end.bottom, g.rail?.top) && g.end.top >= g.frame.bottom && g.end.next && g.end.buttons.length >= 3 && g.end.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= g.iw) && g.sw <= g.iw && near(g.pad, g.end.height);
+  const phones = [
+    await finish({ width: 360, height: 740, locale: "pl", shot: "360x740-pl" }),
+    await finish({ width: 360, height: 640, shot: "360x640" }),
+    await finish({ width: 390, height: 844, link: "?mode=classic&wc=3&s=900&seed=7", free: true, shot: "390x844-pinned-free" }),
+  ];
+  check(
+    "run-end-dock: on a phone with the sheet closed (360 × 740 pl, 360 × 640, 390 × 844) a finished run's end is a dock fixed on the tab rail, clear of the stage frame, with Next mode and 44 px buttons, and neither the page nor the stage frame moves",
+    phones.every((s) => !s.error && s.ended && still(s) && docked(s.end) && !s.end.open),
+    `(${JSON.stringify(phones.map((s) => ({ error: s.error, ended: s.ended, playing: s.playing && { y: s.playing.y, frame: s.playing.frame }, end: s.end && { y: s.end.y, frame: s.end.frame, rail: s.end.rail, pad: s.end.pad, sw: s.end.sw, end: s.end.end } })))})`,
+  );
+  check(
+    "run-end-dock: the studio's foot is as tall as the dock, so the bar's second row (Find, Record Video, Fast export, the share link) scrolls clear of it",
+    phones.every((s) => !!s.cleared && s.cleared.transport.bottom <= s.cleared.end.top + 1 && near(s.cleared.pad, s.cleared.end.height)),
+    `(${JSON.stringify(phones.map((s) => s.cleared && { y: s.cleared.y, transport: s.cleared.transport, dock: [s.cleared.end?.top, s.cleared.end?.bottom], pad: s.cleared.pad }))})`,
+  );
+  const pinned = phones[2].end?.end;
+  check(
+    "run-end-dock: a pinned run's dock offers New run beside Copy link to this run, and Export this run keeps its whole name and the watermark tag on Free",
+    !!pinned && pinned.buttons.some((b) => b.name === "New run") && pinned.buttons.some((b) => b.name === "Copy link to this run") && pinned.buttons.some((b) => /^Export this run/.test(b.name)) && /^Run over · \d+\.\ds$/.test(pinned.line ?? ""),
+    `(${JSON.stringify(pinned)})`,
+  );
+  const small = await finish({ width: 320, height: 568, locale: "pl", link: "?mode=classic&wc=3&s=900&seed=7", free: true, shot: "320x568-pl-pinned-free" });
+  check(
+    "run-end-dock: on a 320 × 568 phone in Polish a pinned run's dock on Free still fits its four buttons on one row, clear of the frame, and moves nothing",
+    !small.error && small.ended && still(small) && docked(small.end) && small.end.end.buttons.length === 4,
+    `(${JSON.stringify({ error: small.error, playing: small.playing && { y: small.playing.y, frame: small.playing.frame }, end: small.end && { y: small.end.y, frame: small.end.frame, sw: small.end.sw, end: small.end.end } })})`,
+  );
+  const open = await finish({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
+  check(
+    "run-end-dock: with the sheet open the run's end hides behind nothing and moves nothing: the dock is hidden and the stage stays; closing the sheet shows the dock on the rail",
+    !open.error && open.ended && open.playing?.open && open.end?.open && still(open) && open.end.end && !open.end.end.shown && open.closed && !open.closed.open && docked(open.closed) && near(open.closed.y, open.end.y),
+    `(${JSON.stringify({ error: open.error, playing: open.playing && { y: open.playing.y, frame: open.playing.frame, open: open.playing.open }, end: open.end && { y: open.end.y, frame: open.end.frame, end: open.end.end && { shown: open.end.end.shown, dock: open.end.end.dock } }, closed: open.closed && { y: open.closed.y, frame: open.closed.frame, rail: open.closed.rail, end: open.closed.end } })})`,
+  );
+  const side = await finish({ width: 844, height: 390, shot: "844x390" });
+  check(
+    "run-end-dock: held sideways at 844 × 390 the card stays beside the desk and the page moves no further than keeps the stage frame's top at or below the header",
+    !side.error && side.ended && !!side.end?.end && !side.end.end.dock && side.end.end.position === "static" && side.end.frame.top >= side.end.header.bottom - 1 && side.end.frame.top < side.end.ih,
+    `(${JSON.stringify({ error: side.error, playing: side.playing && { y: side.playing.y, frame: side.playing.frame }, end: side.end && { y: side.end.y, frame: side.end.frame, header: side.end.header, end: side.end.end } })})`,
+  );
+  const laptop = await finish({ width: 1280, height: 720, touch: false, shot: "1280x720" });
+  check(
+    "run-end-dock: on a 1280 × 720 laptop the card is under the bar as before, wholly on the screen, and the page stays at the top",
+    !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.top >= laptop.end.transport.bottom - 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
+    `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, transport: laptop.end.transport, end: laptop.end.end } })})`,
+  );
+  // --- run-end-dock --- (S2 review) a phone held sideways under 768 px keeps the card under the bar: the dock lay over the
+  // whole sticky transport bar there (740 × 360: the dock 237-298, the bar 227-298), and Restart Simulation could not be pressed
+  const sideways = [await finish({ width: 740, height: 360, shot: "740x360" }), await finish({ width: 667, height: 375, locale: "pl", link: "?mode=classic&wc=3&s=900&seed=7", shot: "667x375-pl-pinned" })];
+  check(
+    "run-end-dock: held sideways under 768 px (740 × 360, 667 × 375 pl) the card stays under the bar, the bar's Restart Simulation can be pressed, the stage frame's middle (the run's banner) is uncovered and its top stays at or below the header",
+    sideways.every((s) => !s.error && s.ended && !!s.end?.end && !s.end.end.dock && s.end.end.position === "static" && s.end.bar?.onTop === true && s.end.stageClear === true && s.end.frame.top >= s.end.header.bottom - 1 && s.end.sw <= s.end.iw),
+    `(${JSON.stringify(sideways.map((s) => ({ error: s.error, ended: s.ended, end: s.end && { y: s.end.y, frame: s.end.frame, header: s.end.header, transport: s.end.transport, bar: s.end.bar, stageClear: s.end.stageClear, end: s.end.end && { dock: s.end.end.dock, position: s.end.end.position, top: s.end.end.top } } })))})`,
+  );
+  // the verdict, its tick and its words in one piece, shows whole or not at all: a lone tick stood before the buttons on phones
+  const tablet = await finish({ width: 820, height: 1180, shot: "820x1180" });
+  const oneVerdict = (s) => !!s.end?.end?.verdict && s.end.end.verdict.tick === s.end.end.verdict.words;
+  check(
+    "run-end-dock: the dock's verdict shows its tick and its words together or neither (360-390 px phones, 320 × 568 pl with four buttons), and an 820 × 1180 tablet's dock shows both, moving nothing",
+    [...phones, small].every(oneVerdict) && !small.end.end.verdict.tick && !tablet.error && tablet.ended && still(tablet) && docked(tablet.end) && tablet.end.end.verdict?.tick === true && tablet.end.end.verdict.words === true,
+    `(${JSON.stringify([...phones, small, tablet].map((s) => ({ error: s.error, iw: s.end?.iw, verdict: s.end?.end?.verdict, buttons: s.end?.end?.buttons?.length })))})`,
+  );
+});
+
+// --- export-result --- (round four S2.2) A finished clip ends the same way on every screen: one result over the foot of the
+// stage (studio/ExportResult.tsx, globals.css) with the file's name, its length and size, the done line, Download again, Copy
+// link to this run, Publish and Close, and the page never moves for it. After a fast export at 1280 × 720 (the card under the
+// bar scrolled the page 53 px from the bar, 134 px from the run-end card), 820 × 1180 and 390 × 844 with the sheet closed (one
+// row fixed above the tab rail) and open (the card lay wholly behind the panel: one row at the stage's foot, above the bar),
+// the scroll and the stage frame stay put and the result is wholly on the screen; Download again saves the same file, Close
+// takes it away, and a Free clip carries the watermark tag. After Record Video stops (which said nothing before) the same
+// result shows, without a length. On a phone the result takes the run-end dock's place, which comes back once it is closed;
+// on a laptop "Link copied!" shows above it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
+// (740 × 360) the transport bar stands above the result's row; from a page scrolled down nothing moves for the result or the
+// chip; a card under 34rem is one row; Close from the keyboard hands the focus to the bar; Start takes an old result away.
+await smokeBlock("export-result", async () => {
+  const geometry = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, left: Math.round(r.left), right: Math.round(r.right), height: Math.round(r.height) };
+    };
+    const result = document.querySelector('[data-testid="fast-export-result"]');
+    const meta = result?.querySelector(".export-result-meta");
+    const dock = document.querySelector(".run-dock");
+    return {
+      y: scrollY,
+      ih: innerHeight,
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+      open: !!document.querySelector(".studio-sheet-open"),
+      header: box(document.querySelector("header")),
+      frame: box(document.querySelector(".stage-frame")),
+      transport: box(document.querySelector(".studio-transport")),
+      rail: box(document.querySelector(".studio-rail")),
+      panel: box(document.querySelector(".studio-sheet-open .studio-panel")),
+      chip: box(document.querySelector('[data-testid="share-copied"]')),
+      dock: dock && { ...box(dock), shown: getComputedStyle(dock).display !== "none" },
+      pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
+      results: document.querySelectorAll('[data-testid="fast-export-result"]').length,
+      notes: document.querySelector(".studio-notes")?.textContent ?? "",
+      // (S2 review) each of the bar's buttons on the screen is on top at its middle (not the speeds' hidden room before a run),
+      // and where the keyboard's focus is
+      bar: [...document.querySelectorAll(".studio-transport button")]
+        .filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility === "visible")
+        .map((b) => {
+          const r = b.getBoundingClientRect();
+          const y = r.top + r.height / 2;
+          const hit = y >= 0 && y < innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
+          return { name: (b.getAttribute("aria-label") || b.textContent || "").trim().slice(0, 30), onTop: !!hit && b.contains(hit) };
+        }),
+      focus: document.activeElement && { tag: document.activeElement.tagName, inBar: !!document.activeElement.closest(".studio-transport") },
+      result: result && {
+        ...box(result),
+        source: result.getAttribute("data-export-source"),
+        position: getComputedStyle(result).position,
+        whole: result.hasAttribute("data-whole"),
+        cut: (() => {
+          const sub = result.querySelector(".export-result-sub");
+          return sub ? sub.scrollWidth > sub.clientWidth + 1 : null;
+        })(),
+        name: result.querySelector('[data-testid="fast-export-file"]')?.textContent ?? null,
+        length: meta ? [...meta.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") : null,
+        line: result.querySelector(".export-result-line")?.textContent ?? null,
+        // (S2 review) one row: the done line lies beside the buttons, not under them
+        beside: (() => {
+          const line = result.querySelector(".export-result-line")?.getBoundingClientRect();
+          const button = result.querySelector("button")?.getBoundingClientRect();
+          return !!line && !!button && line.top < button.bottom;
+        })(),
+        tag: !!result.querySelector("[data-watermark-tag]"),
+        buttons: [...result.querySelectorAll("button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { name: b.getAttribute("aria-label") ?? "", w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
+        }),
+      },
+    };
+  };
+  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, ...(free ? { license: null } : {}) });
+    try {
+      if (copy) await c.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      const saved = async (d) => {
+        if (!d) return null;
+        const file = await d.path().catch(() => null);
+        return { name: d.suggestedFilename(), bytes: file ? fs.statSync(file).size : -1 };
+      };
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=${how === "record" ? 3 : 4}&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      if (sheet) {
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(700);
+      }
+      if (how === "runend") {
+        await press(p.locator(".studio-transport button").first());
+        await p.waitForTimeout(300);
+        await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+        await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 });
+        await p.waitForTimeout(1500);
+      }
+      // (S2 review) from a page scrolled down: by some pixels, or ("bar") just as far as shows the bar's Fast export whole.
+      // (--- sideways-phone --- round four S3.3) Or ("frame") as far as brings the stage frame's top to the header's bottom, the
+      // most a finished run's card scrolls the page (RunEndCard.tsx): held sideways at 844 × 390 the bar's Fast export is on
+      // the first screen now, so "bar" no longer scrolls there
+      if (scroll === "bar")
+        await p.evaluate(() => {
+          const r = document.querySelector(".studio-transport [data-fast-export] button")?.getBoundingClientRect();
+          if (r && r.bottom > innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - innerHeight) + 8, behavior: "instant" });
+        });
+      else if (scroll === "frame")
+        await p.evaluate(() => {
+          const top = document.querySelector(".stage-frame")?.getBoundingClientRect().top ?? 0;
+          const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+          if (top > header) window.scrollBy({ top: Math.floor(top - header), behavior: "instant" });
+        });
+      else if (scroll) await p.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+      if (scroll) await p.waitForTimeout(400);
+      seen.before = await p.evaluate(geometry);
+      const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+      if (how === "record") await press(p.getByRole("button", { name: /^Record Video/ }).first());
+      else if (how === "runend") await press(p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ }));
+      else await press(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.download = await saved(await download);
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(1200);
+      seen.after = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
+      if (expand) {
+        // (S2 review) a tap on the words shows the done line whole, and another cuts it short again
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.whole = await p.evaluate(geometry);
+        if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}-whole.png`) });
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.folded = await p.evaluate(geometry);
+      }
+      if (copy) {
+        await press(p.getByTestId("export-result-copy"));
+        await p.getByTestId("share-copied").waitFor({ timeout: 5000 }).catch(() => {});
+        seen.copied = await p.evaluate(geometry);
+        seen.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+        if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}-copied.png`) });
+      }
+      const again = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
+      await press(p.getByTestId("export-result-save"));
+      seen.again = await saved(await again);
+      if (keys) {
+        // (S2 review) Close from the keyboard hands the focus back to the bar, not to the page's body
+        await p.getByTestId("export-result-close").focus();
+        await p.keyboard.press("Enter");
+      } else await press(p.getByTestId("export-result-close"));
+      await p.waitForTimeout(500);
+      seen.closed = await p.evaluate(geometry);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
+  const still = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && near(s.before?.frame?.bottom, s.after?.frame?.bottom);
+  const inView = (g) => !!g?.result && g.result.top >= 0 && g.result.bottom <= g.ih && g.result.left >= 0 && g.result.right <= g.iw && g.sw <= g.iw;
+  const fastShown = (s) =>
+    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && still(s) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
+  const savedAgain = (s) => !!s.again && s.again.name === s.download?.name && s.again.bytes === s.download.bytes && s.again.bytes > 10000 && s.closed?.results === 0;
+  const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
+  const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
+  const tablet = await clip({ width: 820, height: 1180, shot: "820x1180" });
+  const phone = await clip({ width: 390, height: 844, free: true, expand: true, shot: "390x844-free" });
+  const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
+  check(
+    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
+    [laptop, tablet, phone, open].every(fastShown),
+    `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
+  );
+  const r = laptop.after?.result;
+  check(
+    "export-result: on a 1280 × 720 laptop the result is a card of at most two rows inside the stage frame's foot, Pro's clip without the watermark tag",
+    !!r && r.position === "static" && r.left >= laptop.after.frame.left && r.right <= laptop.after.frame.right && r.bottom <= laptop.after.frame.bottom - 8 && r.top >= laptop.after.frame.top && r.height <= 72 && !r.tag && r.buttons.length === 4,
+    `(${JSON.stringify(brief(laptop).after)})`,
+  );
+  const c = laptop.copied;
+  check(
+    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied!\" shows above the result, clear of it",
+    !!c?.chip && !!c.result && c.chip.bottom <= c.result.top && /[?&]seed=\d+/.test(laptop.link ?? ""),
+    `(${JSON.stringify({ chip: c?.chip, result: c?.result && { top: c.result.top, bottom: c.result.bottom }, link: laptop.link })})`,
+  );
+  const docked = (s) => s.after.result.position === "fixed" && near(s.after.result.bottom, s.after.rail?.top) && s.after.result.top >= s.after.frame.bottom && near(s.after.pad, s.after.result.height) && s.after.result.buttons.length === 4 && s.after.result.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= s.after.iw);
+  check(
+    "export-result: on a phone and a portrait tablet with the sheet closed the result is one row fixed above the tab rail, clear of the stage frame, its buttons 44 px, and the studio's foot as tall; a Free clip carries the watermark tag",
+    fastShown(tablet) && fastShown(phone) && docked(tablet) && docked(phone) && phone.after.result.tag,
+    `(${JSON.stringify([tablet, phone].map((s) => brief(s).after))})`,
+  );
+  check(
+    "export-result: with the sheet open the result is one row at the stage's foot, above the transport bar and the panel, wholly on the screen",
+    fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.buttons.every((b) => b.h >= 44),
+    `(${JSON.stringify(brief(open).after)})`,
+  );
+  check(
+    "export-result: Download again saves the same file again, and Close takes the result away",
+    [laptop, tablet, phone, open].every(savedAgain),
+    `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ download: s.download, again: s.again, closed: s.closed?.results })))})`,
+  );
+  const recorded = [await clip({ width: 1280, height: 720, touch: false, how: "record", shot: "1280x720-record" }), await clip({ width: 390, height: 844, how: "record", shot: "390x844-record" })];
+  check(
+    "export-result: after Record Video stops the same result shows the recording without a length (the recorder does not know it) and with no done line, and saves it again",
+    recorded.every((s) => !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "recording" && inView(s.after) && /^\d+(\.\d)? (B|KB|MB)$/.test(s.after.result.length ?? "") && s.after.result.line === null && s.after.result.name === s.download.name && savedAgain(s)),
+    `(${JSON.stringify(recorded.map(brief))})`,
+  );
+  const ended = await clip({ width: 390, height: 844, how: "runend", shot: "390x844-runend" });
+  check(
+    "export-result: on a phone the result of Export this run takes the run-end dock's place above the tab rail, and the dock comes back once it is closed",
+    !ended.error && !!ended.before?.dock?.shown && fastShown(ended) && docked(ended) && !!ended.after.dock && !ended.after.dock.shown && !!ended.closed?.dock?.shown && near(ended.closed.dock.bottom, ended.closed.rail?.top),
+    `(${JSON.stringify(brief(ended))})`,
+  );
+  // --- export-result --- (S2 review) the cases the review found: the done line cut short on a phone, a phone held sideways,
+  // a page scrolled down, a narrow card beside the desk, Close from the keyboard, and a run that begins after the export
+  check(
+    "export-result: on a phone a tap on the result's words shows its done line whole (the row grows upwards, still on the rail) and another cuts it short again, the page unmoved",
+    phone.after?.result?.cut === true && !!phone.whole?.result && phone.whole.result.whole && phone.whole.result.cut === false && inView(phone.whole) && near(phone.whole.result.bottom, phone.whole.rail?.top) && phone.whole.result.height > phone.after.result.height && !!phone.folded?.result && !phone.folded.result.whole && phone.folded.result.cut === true && near(phone.folded.y, phone.before?.y),
+    `(${JSON.stringify({ after: phone.after?.result && { height: phone.after.result.height, cut: phone.after.result.cut }, whole: phone.whole && { y: phone.whole.y, rail: phone.whole.rail, result: phone.whole.result && { top: phone.whole.result.top, bottom: phone.whole.result.bottom, height: phone.whole.result.height, whole: phone.whole.result.whole, cut: phone.whole.result.cut } }, folded: phone.folded && { y: phone.folded.y, whole: phone.folded.result?.whole, cut: phone.folded.result?.cut } })})`,
+  );
+  const sideways = await clip({ width: 740, height: 360, shot: "740x360" });
+  const s = sideways.after;
+  check(
+    "export-result: on a phone held sideways (740 × 360) the result is the row above the tab rail, the sticky transport bar stands right above it with every button on top (the row lay over the whole bar), and nothing moves",
+    fastShown(sideways) && s.result.position === "fixed" && near(s.result.bottom, s.rail?.top) && s.transport.bottom <= s.result.top + 1 && s.bar.length >= 3 && s.bar.every((b) => b.onTop) && s.result.buttons.length === 4 && s.result.buttons.every((b) => b.h >= 44 && b.right <= s.iw),
+    `(${JSON.stringify({ ...brief(sideways).after, bar: s?.bar })})`,
+  );
+  const scrolled = await clip({ width: 1280, height: 720, touch: false, scroll: 150, copy: true, keys: true, shot: "1280x720-scrolled" });
+  check(
+    "export-result: from a 1280 × 720 page scrolled down 150 px the result and then \"Link copied!\" come with the page unmoved (it jumped up 84 px and 31 px), and Close from the keyboard hands the focus back to the bar",
+    fastShown(scrolled) && near(scrolled.before.y, 150) && !!scrolled.copied?.chip && near(scrolled.copied.y, scrolled.before.y) && scrolled.closed?.results === 0 && near(scrolled.closed.y, scrolled.before.y) && scrolled.closed.focus?.tag === "BUTTON" && scrolled.closed.focus.inBar === true,
+    `(${JSON.stringify({ ...brief(scrolled), copied: scrolled.copied && { y: scrolled.copied.y, chip: scrolled.copied.chip }, closed: scrolled.closed && { y: scrolled.closed.y, results: scrolled.closed.results, focus: scrolled.closed.focus } })})`,
+  );
+  const short = await clip({ width: 844, height: 390, scroll: "frame", shot: "844x390-scrolled" });
+  const narrow = await clip({ width: 900, height: 700, touch: false, shot: "900x700" });
+  check(
+    "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled until the stage frame meets the header) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
+    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.bottom <= r.after.frame.bottom) && short.before.y > 0,
+    `(${JSON.stringify([short, narrow].map(brief))})`,
+  );
+  // a run that begins takes the last clip's result away: on a phone it hid the run's end (the dock yields to it), on a laptop
+  // it lay over the new run's canvas
+  const fresh = async ({ width, height, touch = true, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=4&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+      await press(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.download = (await download)?.suggestedFilename() ?? null;
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      seen.after = await p.evaluate(geometry);
+      await press(p.locator(".studio-transport button").first());
+      await p.waitForTimeout(600);
+      seen.playing = await p.evaluate(geometry);
+      await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const begun = [await fresh({ width: 390, height: 844, shot: "390x844-new-run" }), await fresh({ width: 1280, height: 720, touch: false, shot: "1280x720-new-run" })];
+  check(
+    "export-result: Start after a fast export takes its result away (390 × 844, 1280 × 720), and on a phone the run's end then shows on the rail",
+    begun.every((r) => !r.error && /^jumpingballslive-export\./.test(r.download ?? "") && r.after?.results === 1 && r.playing?.results === 0 && r.ended && r.end?.results === 0) && !!begun[0].end?.dock?.shown && near(begun[0].end.dock.bottom, begun[0].end.rail?.top),
+    `(${JSON.stringify(begun.map((r) => ({ error: r.error, download: r.download, after: r.after?.results, playing: r.playing?.results, ended: r.ended, end: r.end && { results: r.end.results, dock: r.end.dock, rail: r.end.rail } })))})`,
+  );
+});
+
+// --- whole-run-export --- (round four S2.3) Export this run renders the run that just ended, all of it: on Classic's start look
+// with &seed=21 at 1280 × 720 the run is over at 36.4 s, and its file used to stop at the Clip Length's 30.0 s; now the export
+// lasts at least the card's seconds (data-fast-seconds and the file's own length), and the card's button is off and busy while
+// its export runs (a second press did nothing). And the page's first run, with no seed pinned, plays the run its seed names
+// (Simulator.tsx's pin effect sets the engine up again in the stage's world): Last One In's first run and the link of its seed
+// played two runs (this block's first seed: 11.2 s against 24.1 s); its seconds and escaped balls now equal those of
+// &seed=<data-seed>, in a plain load and in a load that plays on arrival (Mode Lab's page's Plain look, whose first run
+// differed as well: 20.5 s against 19.0 s). Math.random is seeded, so every run of the block plays the same seeds.
+await smokeBlock("whole-run-export", async () => {
+  /** Length (s) of an MP4 (mvhd) or WebM (Segment Info Duration) file, as the fast-render block reads it. */
+  const fileSeconds = (buf) => {
+    if (buf.includes(Buffer.from("ftyp"))) {
+      const at = buf.indexOf(Buffer.from("mvhd"));
+      if (at < 0) return -1;
+      const v1 = buf[at + 4] === 1;
+      const timescale = buf.readUInt32BE(at + (v1 ? 24 : 16));
+      return (v1 ? Number(buf.readBigUInt64BE(at + 28)) : buf.readUInt32BE(at + 20)) / timescale;
+    }
+    for (let i = buf.indexOf(Buffer.from([0x44, 0x89])); i >= 0 && i < buf.length - 10; i = buf.indexOf(Buffer.from([0x44, 0x89]), i + 1)) {
+      const sec = buf[i + 2] === 0x88 ? buf.readDoubleBE(i + 3) / 1000 : buf[i + 2] === 0x84 ? buf.readFloatBE(i + 3) / 1000 : -1;
+      if (sec > 0) return sec;
+    }
+    return -1;
+  };
+  const seeded = (start) => {
+    let s = start;
+    Math.random = () => {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      return s / 0x80000000;
+    };
+  };
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const toEnd = async (p) => {
+    await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
+    await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 150000 }).catch(() => {});
+    return p.evaluate(() => {
+      const c = document.querySelector("main canvas");
+      return { line: document.querySelector('[data-testid="run-end"] .num')?.textContent ?? null, seed: c?.getAttribute("data-seed") ?? null, escaped: c?.getAttribute("data-blueprint-escaped") ?? null, world: c?.getAttribute("data-world") ?? null };
+    });
+  };
+  // (a) a run longer than the Clip Length, exported from its run-end card
+  const long = {};
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&seed=21&res=500x500`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(600);
+      await p.locator(".studio-transport button").first().click();
+      await p.waitForTimeout(300);
+      long.end = await toEnd(p);
+      await p.waitForTimeout(800);
+      const button = p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ });
+      long.before = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
+      const download = p.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+      await button.click();
+      const seen = new Set();
+      for (let i = 0; i < 600; i++) {
+        const now = await p.evaluate(() => {
+          const b = [...document.querySelectorAll('[data-testid="run-end"] button')].find((x) => /^Export this run/.test((x.textContent ?? "").trim()));
+          return { status: document.querySelector("[data-fast-export]")?.getAttribute("data-fast-export") ?? null, disabled: b ? b.disabled : null, busy: b ? b.getAttribute("aria-busy") : null };
+        });
+        if (now.status === "running") seen.add(`${now.disabled}/${now.busy}`);
+        if (now.status !== "running" && seen.size) break;
+        await p.waitForTimeout(250);
+      }
+      long.during = [...seen];
+      const d = await download;
+      if (d) {
+        const file = path.join(outDir, `whole-run-export-${d.suggestedFilename()}`);
+        await d.saveAs(file);
+        long.file = { name: d.suggestedFilename(), bytes: fs.statSync(file).size, seconds: fileSeconds(fs.readFileSync(file)) };
+      }
+      await p.waitForTimeout(500);
+      long.fast = { status: await p.locator("[data-fast-export]").first().getAttribute("data-fast-export").catch(() => null), seconds: Number(await p.locator("[data-fast-export]").first().getAttribute("data-fast-seconds").catch(() => null)) };
+      long.after = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
+      await p.screenshot({ path: path.join(outDir, "whole-run-export-1280x720.png") });
+    } catch (err) {
+      long.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const ran = cardSeconds(long.end?.line);
+  check(
+    "whole-run-export: a 36.4 s run exported from its run-end card (Classic's start look, seed 21, 1280 × 720) gives a file as long as the run at least, not the Clip Length's 30 s",
+    !long.error && ran > 30 && long.fast?.status === "done" && long.fast.seconds >= ran && !!long.file && long.file.bytes > 10000 && long.file.seconds >= ran && Math.abs(long.file.seconds - long.fast.seconds) < 0.1,
+    `(${JSON.stringify({ error: long.error, end: long.end, fast: long.fast, file: long.file })})`,
+  );
+  check(
+    "whole-run-export: Export this run is off and busy while its export runs, and on again once it is done",
+    !long.error && long.before?.disabled === false && long.before.busy === null && long.during?.length === 1 && long.during[0] === "true/true" && long.after?.disabled === false && long.after.busy === null,
+    `(${JSON.stringify({ before: long.before, during: long.during, after: long.after })})`,
+  );
+  // (b) the first run with no seed pinned, against its own seed's link: a plain load and one that plays on arrival
+  const firstRun = async (k, arrival) => {
+    const seen = { arrival };
+    const open = async (seedStart) => {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+      await c.addInitScript(seeded, seedStart);
+      return c;
+    };
+    const c1 = await open(k);
+    try {
+      const p = await c1.newPage();
+      if (arrival) {
+        await p.goto(`${BASE}/en/modes/blueprint/`, { waitUntil: "networkidle" });
+        const look = p.locator('[data-mode-page-other-look="plain"]').first();
+        await look.scrollIntoViewIfNeeded();
+        await look.click();
+        await p.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
+        // (it plays with no press: Pause shows in the bar once the studio is up)
+        seen.played = await p.getByRole("button", { name: /^Pause/ }).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+      } else {
+        await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=lastIn`, { waitUntil: "networkidle" });
+        await p.waitForTimeout(800);
+        await p.getByRole("button", { name: /Start Simulator/ }).click();
+      }
+      seen.query = new URL(p.url()).searchParams;
+      seen.first = await toEnd(p);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c1.close().catch(() => {});
+    }
+    if (seen.error || !seen.first?.seed) return { ...seen, query: String(seen.query ?? "") };
+    seen.query.delete("seed");
+    const c2 = await open(k + 1000);
+    try {
+      const p = await c2.newPage();
+      await p.goto(`${BASE}/en/simulator/?${seen.query}&seed=${seen.first.seed}`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(800);
+      await p.getByRole("button", { name: /Start Simulator/ }).click();
+      seen.again = await toEnd(p);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c2.close().catch(() => {});
+    }
+    return { ...seen, query: String(seen.query) };
+  };
+  const same = (s) => !s.error && !!s.first?.line && s.first.line === s.again?.line && s.first.escaped !== null && s.first.escaped === s.again.escaped && s.first.seed === s.again.seed;
+  const plain = [await firstRun(12345, false), await firstRun(12346, false)];
+  check(
+    "whole-run-export: Last One In's first run (no seed pinned) plays the run its seed names: its seconds and escaped balls equal those of &seed=<data-seed>, on two seeds",
+    plain.every(same) && plain.every((s) => s.query === "mode=blueprint&blp=lastIn"),
+    `(${JSON.stringify(plain)})`,
+  );
+  const arrived = await firstRun(777, true);
+  check(
+    "whole-run-export: a first run that plays on arrival (Mode Lab's page's Plain look) plays the run its seed names too",
+    same(arrived) && arrived.played === true && arrived.query === "mode=blueprint",
+    `(${JSON.stringify(arrived)})`,
+  );
+});
+
+// --- lab-game-search --- (round four S3.1) A Mode Lab game's own name opens that game (src/lib/modeSearch.ts findLabGame): typed
+// on the landing page's wall, its card comes first (data-lab-game, never data-mode-card: the modes found and their count stay as
+// they were), with its gallery look's picture or none (Tier Climb has no look: no picture, never Ring Breaker's), and it opens
+// blp=<id>, which plays on arrival (the canvas' data-blueprint-catalog). Checked in English at 1280 × 800 (Enter in the search),
+// in Polish at 360 × 740 ("cienki"), in Spanish at 390 × 844 ("hielo fino"; "hielo", 5 of its 9 letters, opens no game), on a
+// phone held sideways (844 × 390, the field at the page's top), in the studio's Ctrl+K palette (the game is the first option,
+// Enter switches to it) and in the studio's mode picker with Mode Lab already on (the game's card switches to it).
+await smokeBlock("search-lab-game", async () => {
+  const catalogOf = (p) => p.evaluate(() => document.querySelector("main canvas")?.getAttribute("data-blueprint-catalog") ?? null);
+  const waitCatalog = async (p, want, ms = 20000) => {
+    const deadline = Date.now() + ms;
+    let at = await catalogOf(p);
+    while (at !== want && Date.now() < deadline) {
+      await p.waitForTimeout(200);
+      at = await catalogOf(p);
+    }
+    return at;
+  };
+  // (it plays: the game's clock on the canvas runs past 1 s with no press, in any language)
+  const playing = (p) => p.waitForFunction(() => Number(document.querySelector("main canvas")?.getAttribute("data-blueprint-time") ?? 0) >= 1, null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const blpOf = (url) => new URL(url).searchParams.get("blp");
+  /** The wall after a search: the game's card (if any), what leads the grid and the modes it found. */
+  const wallState = (p) =>
+    p.evaluate(() => {
+      const lab = [...document.querySelectorAll("#modes [data-lab-game]")];
+      const lead = document.querySelector("#modes [data-lab-game], #modes [data-mode-card]");
+      const card = lab[0];
+      const box = card?.getBoundingClientRect();
+      return {
+        games: lab.map((el) => el.getAttribute("data-lab-game")),
+        lead: lead ? (lead.hasAttribute("data-lab-game") ? `game:${lead.getAttribute("data-lab-game")}` : `mode:${lead.getAttribute("data-mode-card")}`) : null,
+        alsoModeCard: !!card?.hasAttribute("data-mode-card"),
+        href: card?.getAttribute("href") ?? null,
+        img: card ? card.querySelector("img")?.getAttribute("src") ?? "" : null,
+        name: card?.querySelector("h3")?.textContent ?? null,
+        modes: [...document.querySelectorAll("#modes [data-mode-card]")].map((el) => el.getAttribute("data-mode-card")),
+        found: document.querySelector('[data-testid="modes-found"]')?.textContent ?? null,
+        inView: !!box && box.top >= 0 && box.top < innerHeight && box.left >= 0 && box.right <= innerWidth,
+        scrollWide: document.documentElement.scrollWidth > innerWidth + 1,
+      };
+    });
+  const wall = async ({ locale, q, width, height, touch = false, open = null }) => {
+    const run = { locale, q, width, height };
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      run.bare = await p.locator("[data-lab-game]").count();
+      const input = p.getByTestId("modes-search");
+      await input.scrollIntoViewIfNeeded();
+      await input.fill(q);
+      await p.waitForTimeout(500);
+      run.scrollY = await p.evaluate(() => Math.round(scrollY));
+      run.wall = await wallState(p);
+      // (a phone held sideways: the bar scrolls with the wall there, so the visitor's field is brought to the page's top)
+      if (height < 500) {
+        run.centred = run.wall.inView;
+        await input.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 64));
+        await p.waitForTimeout(200);
+        run.wall = await wallState(p);
+      }
+      if (open) {
+        const landing = p.url();
+        if (open === "enter") {
+          await input.focus();
+          await p.keyboard.press("Enter");
+        } else {
+          const card = p.locator("#modes [data-lab-game]").first();
+          await card.scrollIntoViewIfNeeded();
+          if (touch) await card.tap();
+          else await card.click();
+        }
+        await p.waitForURL((url) => url.href !== landing && url.pathname.includes("/simulator/"), { timeout: 30000 });
+        run.blp = blpOf(p.url());
+        run.catalog = await waitCatalog(p, run.blp);
+        run.played = await playing(p);
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  const opened = (r, id) => !r.error && r.blp === id && r.catalog === id && r.played === true;
+  const leads = (r, id) => !r.error && r.bare === 0 && r.wall.games.length === 1 && r.wall.games[0] === id && r.wall.lead === `game:${id}` && !r.wall.alsoModeCard && r.wall.modes.includes("blueprint") && !r.wall.scrollWide;
+
+  const en = await wall({ locale: "en", q: "last one", width: 1280, height: 800, open: "enter" });
+  check(
+    "search-lab-game: 'last one' on the English wall (1280 × 800) shows Last One In first, on its gallery picture, the three modes found as before, and Enter opens blp=lastIn, which plays",
+    leads(en, "lastIn") && en.wall.name === "Last One In" && /\/gallery\/last-one-in\.webp$/.test(en.wall.img) && /blp=lastIn/.test(en.wall.href) && JSON.stringify(en.wall.modes) === JSON.stringify(["blueprint", "fightLeague", "sandPlate"]) && en.wall.found === "3 modes" && opened(en, "lastIn"),
+    `(${JSON.stringify(en)})`,
+  );
+  const pl = await wall({ locale: "pl", q: "cienki", width: 360, height: 740, touch: true, open: "tap" });
+  check(
+    "search-lab-game: 'cienki' on the Polish wall (360 × 740) shows Cienki lód first, on its picture, in view under the bar, and a tap opens blp=thinIce, which plays",
+    leads(pl, "thinIce") && pl.wall.name === "Cienki lód" && /\/gallery\/thin-ice\.webp$/.test(pl.wall.img) && pl.wall.inView && opened(pl, "thinIce"),
+    `(${JSON.stringify(pl)})`,
+  );
+  const es = await wall({ locale: "es", q: "hielo fino", width: 390, height: 844, touch: true, open: "tap" });
+  const esShort = await wall({ locale: "es", q: "hielo", width: 390, height: 844, touch: true });
+  check(
+    "search-lab-game: 'hielo fino' on the Spanish wall (390 × 844) opens Hielo fino (blp=thinIce, it plays); 'hielo', 5 of its 9 letters, shows no game, only the Mode Lab card",
+    leads(es, "thinIce") && es.wall.name === "Hielo fino" && opened(es, "thinIce") && !esShort.error && esShort.wall.games.length === 0 && esShort.wall.lead === "mode:blueprint",
+    `(${JSON.stringify({ es, esShort })})`,
+  );
+  const side = await wall({ locale: "en", q: "thin ice", width: 844, height: 390, touch: true, open: "tap" });
+  const bare = await wall({ locale: "en", q: "tier climb", width: 1280, height: 800, open: "click" });
+  check(
+    "search-lab-game: held sideways (844 × 390) 'thin ice' shows Thin Ice first, in view with the field at the top, and opens it; Tier Climb, a game with no gallery look, shows no picture (never Ring Breaker's) and opens blp=tierClimb with no seed",
+    leads(side, "thinIce") && side.wall.inView && opened(side, "thinIce") && leads(bare, "tierClimb") && bare.wall.img === "" && /blp=tierClimb/.test(bare.wall.href) && !/seed=/.test(bare.wall.href) && opened(bare, "tierClimb"),
+    `(${JSON.stringify({ side, bare })})`,
+  );
+  const sideways = [];
+  for (const [locale, q, width, height, id] of [["pl", "cienki", 740, 360, "thinIce"], ["es", "hielo fino", 667, 375, "thinIce"], ["en", "last one", 915, 412, "lastIn"], ["pl", "thin ice", 932, 430, "thinIce"]]) sideways.push(await wall({ locale, q, width, height, touch: true }));
+  check(
+    "search-lab-game: held sideways at 740 × 360 (pl), 667 × 375 (es), 915 × 412 and 932 × 430 (pl, by its English name) the game leads the wall, in view with the field at the top, and the page does not scroll sideways",
+    sideways.every((r, i) => leads(r, ["thinIce", "thinIce", "lastIn", "thinIce"][i]) && r.wall.inView),
+    `(${JSON.stringify(sideways)})`,
+  );
+
+  // the studio: the Ctrl+K palette (in English and Polish) and the mode picker with Mode Lab on
+  const studio = async (locale, from, act) => {
+    const run = { locale, from };
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?${from}`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 });
+      await p.waitForTimeout(300);
+      await act(p, run);
+      await p.locator("dialog[open]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      run.open = await p.locator("dialog[open]").count();
+      run.catalog = await waitCatalog(p, run.want);
+      run.played = await playing(p);
+      for (let i = 0; i < 20 && blpOf(p.url()) !== run.want; i++) await p.waitForTimeout(200);
+      run.blp = blpOf(p.url());
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  const palette = (q, want) => async (p, run) => {
+    run.want = want;
+    await p.keyboard.press("Control+k");
+    const box = p.locator('dialog input[role="combobox"]');
+    await box.waitFor({ timeout: 5000 });
+    await box.fill(q);
+    await p.waitForTimeout(300);
+    run.first = await p.locator('dialog [role="option"]').first().evaluate((el) => ({ game: el.getAttribute("data-lab-game"), selected: el.getAttribute("aria-selected"), text: (el.textContent ?? "").replace(/\s+/g, " ").trim() })).catch(() => null);
+    run.active = await box.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") ?? "")?.getAttribute("data-lab-game") ?? null);
+    await p.keyboard.press("Enter");
+  };
+  const palEn = await studio("en", "mode=classic", palette("last one", "lastIn"));
+  const palPl = await studio("pl", "mode=classic", palette("cienki", "thinIce"));
+  check(
+    "search-lab-game: in the studio's Ctrl+K palette 'last one' (and Polish 'cienki') is the first option, selected, the game beside Mode Lab's name; Enter closes the palette and plays that game (blp=lastIn, thinIce)",
+    [palEn, palPl].every((r) => !r.error && r.first?.game === r.want && r.first.selected === "true" && r.active === r.want && r.open === 0 && r.catalog === r.want && r.played && r.blp === r.want) && palEn.first.text === "Last One InMode Lab" && palPl.first.text.startsWith("Cienki lód"),
+    `(${JSON.stringify({ palEn, palPl })})`,
+  );
+  const picker = await studio("en", "mode=blueprint&blp=ringBreaker", async (p, run) => {
+    run.want = "thinIce";
+    run.before = await waitCatalog(p, "ringBreaker");
+    await p.getByTestId("stage-strip").getByRole("button").first().click();
+    const search = p.locator('dialog [data-testid="modes-search"]');
+    await search.waitFor({ timeout: 10000 });
+    await search.fill("thin ice");
+    await p.waitForTimeout(400);
+    run.lead = await p.evaluate(() => {
+      const el = document.querySelector("dialog [data-lab-game], dialog [data-mode-card]");
+      return el ? (el.hasAttribute("data-lab-game") ? `game:${el.getAttribute("data-lab-game")}` : `mode:${el.getAttribute("data-mode-card")}`) : null;
+    });
+    await p.locator("dialog [data-lab-game]").first().click();
+  });
+  check(
+    "search-lab-game: in the studio's mode picker with Mode Lab on Ring Breaker, 'thin ice' leads with Thin Ice's card, which switches to Thin Ice and plays it",
+    !picker.error && picker.before === "ringBreaker" && picker.lead === "game:thinIce" && picker.open === 0 && picker.catalog === "thinIce" && picker.played && picker.blp === "thinIce",
+    `(${JSON.stringify(picker)})`,
+  );
+  // (S3 review) the picker's arrow keys walk the game's card as the first of the cards, there and back: down from the search to
+  // it, right to Mode Lab's card, left back to it, up to the search, down again and Enter opens it
+  const focused = (p) => p.evaluate(() => { const el = document.activeElement; return el?.hasAttribute("data-lab-game") ? `game:${el.getAttribute("data-lab-game")}` : el?.hasAttribute("data-mode-card") ? `mode:${el.getAttribute("data-mode-card")}` : el?.matches('[data-testid="modes-search"]') ? "search" : (el?.tagName ?? null); });
+  const keys = await studio("en", "mode=classic", async (p, run) => {
+    run.want = "thinIce";
+    await p.getByTestId("stage-strip").getByRole("button").first().click();
+    const search = p.locator('dialog [data-testid="modes-search"]');
+    await search.waitFor({ timeout: 10000 });
+    await search.fill("thin ice");
+    await p.waitForTimeout(400);
+    run.path = [];
+    for (const key of ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"]) {
+      await p.keyboard.press(key);
+      run.path.push(await focused(p));
+    }
+    await p.keyboard.press("Enter");
+  });
+  check(
+    "search-lab-game: in the studio's picker the arrow keys reach the game's card and come back to it ('thin ice': down to Thin Ice, right to Mode Lab, left back to Thin Ice, up to the search, down to Thin Ice), and Enter plays it",
+    !keys.error && JSON.stringify(keys.path) === JSON.stringify(["game:thinIce", "mode:blueprint", "game:thinIce", "search", "game:thinIce"]) && keys.open === 0 && keys.catalog === "thinIce" && keys.played && keys.blp === "thinIce",
+    `(${JSON.stringify(keys)})`,
+  );
+  // (S3 review) a game opened from the palette keeps the mode it left among the picker's recent modes, as every other pick does
+  const recent = await studio("en", "mode=race", async (p, run) => {
+    await palette("thin ice", "thinIce")(p, run);
+    run.recent = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem("jbl-recent-modes") ?? "[]"); } catch { return null; } });
+  });
+  check(
+    "search-lab-game: a game opened from the Ctrl+K palette over Race leaves Mode Lab and then Race at the head of the recent modes",
+    !recent.error && recent.catalog === "thinIce" && Array.isArray(recent.recent) && recent.recent[0] === "blueprint" && recent.recent[1] === "race",
+    `(${JSON.stringify(recent)})`,
+  );
+});
+
+// --- last-studio --- (round four S3.2) A returning visitor's way back from the landing page (src/components/site/ContinueLastVisit.tsx,
+// lib/lastStudio.ts): after a visit to ?mode=polyrhythm&seed=5 (Metronomes & Polyrhythms, the longest mode name), the hero's
+// eyebrow is "Continue where you left off · <mode>", a link to that very query. Each check opens its own browser contexts (this
+// suite's main page keeps a last studio from the earlier blocks). At 360 × 740 in Polish (touch) and 1280 × 800 in English: the
+// row has the box the page's HTML gives the eyebrow (a context without JavaScript), the headline stays where it was, no layout
+// shift, one line (on the phone the name ends in an ellipsis, the link's name and title hold the whole text), a 44 px target on
+// touch, no <img>; the link opens the stored query and the run waits for Start there (no play on arrival: D16 is the owner's).
+// A first visit and a stored query of a mode the page does not know keep the eyebrow.
+// --- sideways-hero --- (round four S3.2) Held sideways (844 × 390 in en, pl and es, 915 × 412 es, 932 × 430 pl) the hero's
+// buttons sit in the first screen; at 740 × 360 (pl) and 667 × 375 (es) the Continue row keeps one line and the page does not
+// scroll sideways. Download for Windows is hidden on a touch phone under 768 px (360 × 740, 390 × 844, 740 × 360, 667 × 375) and
+// shown at 1280 × 720 (its link to the download page) and on a phone held sideways from 768 px.
+await smokeBlock("landing-continue", async () => {
+  const STORED = "?mode=polyrhythm&seed=5";
+  const WORDS = { en: "Continue where you left off · Metronomes & Polyrhythms", pl: "Wróć do ostatniej sesji · Metronomy i polirytmy", es: "Sigue donde lo dejaste · Metrónomos y polirritmos" };
+  // (every layout shift of the landing page, from its first byte: the page's own, none of the visitor's)
+  const watchShifts = () => {
+    window.__jblShifts = [];
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput && e.value > 0) window.__jblShifts.push(Math.round(e.value * 10000) / 10000);
+      }).observe({ type: "layout-shift", buffered: true });
+    } catch {
+      window.__jblShifts = null;
+    }
+  };
+  const heroOf = (p) =>
+    p.evaluate(() => {
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) };
+      };
+      const title = document.querySelector("#hero-title");
+      const row = title?.previousElementSibling ?? null;
+      const link = document.querySelector('[data-testid="landing-continue"]');
+      const name = link?.lastElementChild ?? null;
+      const download = document.querySelector('[data-testid="hero-download"]');
+      return {
+        row: box(row),
+        rowText: (row?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        title: box(title),
+        link: link
+          ? {
+              href: link.getAttribute("href"),
+              label: link.getAttribute("aria-label"),
+              title: link.getAttribute("title"),
+              target: Math.round(link.getBoundingClientRect().height),
+              imgs: link.querySelectorAll("img").length,
+              picture: /\/modes\/[a-zA-Z]+\.webp/.exec(getComputedStyle(link.firstElementChild).backgroundImage)?.[0] ?? null,
+              cut: !!name && name.scrollWidth > name.clientWidth + 1,
+              ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis",
+              inView: link.getBoundingClientRect().bottom <= window.innerHeight,
+            }
+          : null,
+        studio: box(document.querySelector('a[data-track-id="hero_studio"]')),
+        download: download ? { href: download.getAttribute("href"), shown: download.getBoundingClientRect().height > 0 } : null,
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+        shifts: window.__jblShifts ?? null,
+      };
+    });
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
+    });
+  /** The landing page in `locale` at `width` × `height`: its HTML's hero (no JavaScript), then the hero after a visit to `stored`. */
+  const visit = async ({ locale, width, height, touch = false, stored = STORED, html = false, open = false }) => {
+    const run = { locale, size: `${width}x${height}` };
+    const opts = { viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null };
+    if (html) {
+      const bare = await browser.newContext({ ...opts, javaScriptEnabled: false });
+      try {
+        const p = await bare.newPage();
+        await p.goto(`${BASE}/${locale}/`, { waitUntil: "load" });
+        await p.waitForTimeout(300);
+        run.html = await heroOf(p);
+      } catch (err) {
+        run.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await bare.close().catch(() => {});
+      }
+    }
+    const c = await browser.newContext(opts);
+    try {
+      await c.addInitScript(watchShifts);
+      const p = await c.newPage();
+      if (stored) {
+        if (stored.startsWith("?mode=polyrhythm")) {
+          await p.goto(`${BASE}/${locale}/simulator/${stored}`, { waitUntil: "networkidle" });
+          await p.waitForTimeout(800);
+        } else {
+          // (a query the studio did not write: put into this browser's memory as it is)
+          await p.goto(`${BASE}/${locale}/about/`, { waitUntil: "domcontentloaded" });
+          await p.evaluate((q) => localStorage.setItem("jumpingballslive_last_studio", q), stored);
+        }
+        run.kept = await p.evaluate(() => localStorage.getItem("jumpingballslive_last_studio"));
+      }
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(800);
+      run.hero = await heroOf(p);
+      if (open && run.hero.link) {
+        const landing = p.url();
+        const link = p.getByTestId("landing-continue");
+        if (touch) await link.tap();
+        else await link.click();
+        await p.waitForURL((url) => url.href !== landing && url.pathname.includes("/simulator/"), { timeout: 30000 });
+        const at = new URL(p.url());
+        run.opened = { path: at.pathname, mode: at.searchParams.get("mode"), seed: at.searchParams.get("seed") };
+        await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(3000);
+        run.clock = await clockOf(p);
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  /** The Continue row where the page's HTML had the eyebrow: the same box, the headline in place, no layout shift, one line. */
+  const inPlace = (r) =>
+    !r.error && !!r.html && !!r.hero.link && r.hero.row.y === r.html.row.y && r.hero.row.h === r.html.row.h && r.hero.row.h === 18 && r.hero.title.y === r.html.title.y && Array.isArray(r.hero.shifts) && r.hero.shifts.length === 0 && r.hero.sideways <= 0;
+  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.picture === "/modes/polyrhythm.webp" && r.hero.link.ellipsis;
+  const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
+
+  const phone = await visit({ locale: "pl", width: 360, height: 740, touch: true, html: true, open: true });
+  check(
+    "landing-continue: at 360 × 740 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the eyebrow's very box (no layout shift, the headline in place, one line, the name cut with an ellipsis, a 44 px target, no <img>); a tap opens that query and the run waits for Start",
+    inPlace(phone) && linkOk(phone) && phone.hero.link.cut && phone.hero.link.target >= 44 && !phone.hero.download?.shown && waits(phone),
+    `(${JSON.stringify(phone)})`,
+  );
+  const wide = await visit({ locale: "en", width: 1280, height: 800, html: true, open: true });
+  check(
+    "landing-continue: at 1280 × 800 (en) the eyebrow is \"Continue where you left off · Metronomes & Polyrhythms\" in its very box, whole on one line, with no layout shift; a click opens the stored query and the run waits for Start",
+    inPlace(wide) && linkOk(wide) && !wide.hero.link.cut && waits(wide),
+    `(${JSON.stringify(wide)})`,
+  );
+  const first = await visit({ locale: "en", width: 390, height: 844, touch: true, stored: null });
+  const unknown = await visit({ locale: "es", width: 390, height: 844, touch: true, stored: "?mode=notAMode&seed=3" });
+  check(
+    "landing-continue: a first visit (en) and a stored query of a mode the page does not know (es) keep the eyebrow, with no link",
+    !first.error && first.hero.link === null && first.hero.rowText === "Ball physics studio" && !unknown.error && unknown.kept === "?mode=notAMode&seed=3" && unknown.hero.link === null && unknown.hero.rowText === "Estudio de física de pelotas",
+    `(${JSON.stringify({ first: first.hero ?? first, unknown: unknown.hero ?? unknown })})`,
+  );
+  // (S3 review) a name every object answers to is no mode either: the messages' lookup found "toString" and "constructor"
+  // ("· Object"), with a picture that does not exist
+  const inherited = [];
+  for (const [locale, stored, eyebrow] of [["en", "?mode=toString", "Ball physics studio"], ["es", "?mode=constructor&seed=1", "Estudio de física de pelotas"]]) {
+    const r = await visit({ locale, width: 390, height: 844, touch: true, stored });
+    inherited.push({ locale, stored, error: r.error, kept: r.kept, link: r.hero?.link ?? null, rowText: r.hero?.rowText, ok: !r.error && r.kept === stored && r.hero.link === null && r.hero.rowText === eyebrow });
+  }
+  check(
+    "landing-continue: a stored ?mode=toString (en) or ?mode=constructor (es) keeps the eyebrow, with no link and no picture",
+    inherited.every((r) => r.ok),
+    `(${JSON.stringify(inherited)})`,
+  );
+
+  // --- sideways-hero --- the hero on phones held sideways, and Download for Windows on touch phones
+  const sideways = [];
+  for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375]]) sideways.push(await visit({ locale, width, height, touch: true }));
+  const firstScreen = (r) => !r.error && !!r.hero.studio && r.hero.studio.bottom <= Number(r.size.split("x")[1]);
+  check(
+    "sideways-hero: held sideways at 844 × 390 (en, pl, es), 915 × 412 (es) and 932 × 430 (pl) the hero's buttons sit in the first screen and Download for Windows is there; at 740 × 360 (pl) and 667 × 375 (es) it is not; at every size the Continue row keeps one line in view and the page does not scroll sideways",
+    sideways.every((r) => !r.error && !!r.hero.link && r.hero.row.h === 18 && r.hero.link.inView && r.hero.sideways <= 0 && linkOk(r)) && sideways.slice(0, 5).every((r) => firstScreen(r) && r.hero.download?.shown === true) && sideways.slice(5).every((r) => r.hero.download?.shown === false),
+    `(${JSON.stringify(sideways.map((r) => ({ locale: r.locale, size: r.size, error: r.error, studio: r.hero?.studio, row: r.hero?.row, download: r.hero?.download, sideways: r.hero?.sideways })))})`,
+  );
+  const downloadAt = async (width, height, touch) => {
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      return await p.evaluate(() => {
+        const a = document.querySelector('[data-testid="hero-download"]');
+        const r = a?.getBoundingClientRect();
+        return a ? { href: a.getAttribute("href"), shown: r.height > 0, rows: [...new Set([...document.querySelectorAll('section[aria-labelledby=hero-title] .flex-wrap > a, section[aria-labelledby=hero-title] .flex-wrap a')].filter((el) => el.getBoundingClientRect().height > 0).map((el) => Math.round(el.getBoundingClientRect().top)))].length } : null;
+      });
+    } catch (err) {
+      return { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+  };
+  const touchPhone = await downloadAt(390, 844, true);
+  const desk = await downloadAt(1280, 720, false);
+  check(
+    "sideways-hero: Download for Windows takes no row on a touch phone (390 × 844: the hero's actions on one row) and stays at 1280 × 720, linking the download page",
+    !!touchPhone && !touchPhone.error && touchPhone.shown === false && touchPhone.rows === 1 && !!desk && !desk.error && desk.shown === true && desk.href === `${BASE_PATH}/en/download/`,
+    `(${JSON.stringify({ touchPhone, desk })})`,
+  );
+});
+
+// --- preview-pause --- (round four S3.2, WCAG 2.2.2) The landing page's live preview can be paused (src/components/site/LivePreview.tsx):
+// a button after the dots, outside the frame's link, pressed while paused. Paused (a free visitor, 1280 × 800, en): the canvas
+// keeps its frame (two frames 1.5 s apart are the same pixels), the caption keeps its mode 9 s on (the 8 s rotation is off) and the
+// badge says Preview, not Live; a dot still shows its mode (its first frame, paused); Play moves the frame again under the Live
+// badge. Under emulated reduced motion it is paused from the start and nothing rotates. On a phone (390 × 844, pl, scrolled to
+// the frame) and held sideways (844 × 390, es, scrolled) its target is 44 px high, it is named in the page's language and a tap
+// pauses the frame.
+await smokeBlock("preview-pause", async () => {
+  const frameOf = (p) => p.evaluate(() => document.querySelector('[data-testid="live-preview"] canvas')?.toDataURL() ?? null);
+  const stateOf = (p) =>
+    p.evaluate(() => {
+      const fig = document.querySelector('[data-testid="live-preview"]')?.closest("figure");
+      const pause = fig?.querySelector('[data-testid="live-preview-pause"]');
+      if (!fig || !pause) return null;
+      const r = pause.getBoundingClientRect();
+      return {
+        caption: fig.querySelector("figcaption span")?.textContent ?? null,
+        badge: (fig.querySelector(".eyebrow")?.textContent ?? "").trim(),
+        pressed: pause.getAttribute("aria-pressed"),
+        name: pause.getAttribute("aria-label"),
+        target: Math.round(r.height),
+        inLink: !!pause.closest("a"),
+        canvas: !!fig.querySelector("canvas.opacity-100"),
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+  const drawn = (p) => p.waitForFunction(() => !!document.querySelector('[data-testid="live-preview"] canvas.opacity-100'), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const open = async (options) => {
+    const c = await browser.newContext({ serviceWorkers: "block", license: null, ...options });
+    const p = await c.newPage();
+    return { c, p };
+  };
+
+  // a free visitor at 1280 × 800: pause, a dot while paused, play
+  const desk = {};
+  {
+    const { c, p } = await open({ viewport: { width: 1280, height: 800 } });
+    try {
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      desk.live = await drawn(p);
+      await p.waitForTimeout(500);
+      desk.before = await stateOf(p);
+      await p.getByRole("button", { name: "Pause preview", exact: true }).click();
+      await p.waitForTimeout(300);
+      const a = await frameOf(p);
+      await p.waitForTimeout(1500);
+      desk.still = !!a && a === (await frameOf(p));
+      desk.paused = await stateOf(p);
+      await p.waitForTimeout(9000);
+      desk.later = await stateOf(p);
+      await p.getByRole("button", { name: "Ball Drop", exact: true }).click();
+      await p.waitForTimeout(2500);
+      const b = await frameOf(p);
+      await p.waitForTimeout(1500);
+      desk.dot = { ...(await stateOf(p)), still: !!b && b === (await frameOf(p)), changed: !!a && !!b && a !== b };
+      await p.getByRole("button", { name: "Pause preview", exact: true }).click();
+      await p.waitForTimeout(400);
+      const d = await frameOf(p);
+      await p.waitForTimeout(1200);
+      desk.played = { ...(await stateOf(p)), moved: !!d && d !== (await frameOf(p)) };
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Live badge",
+    !desk.error && desk.live && desk.before?.badge === "Live" && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === "Live",
+    `(${JSON.stringify(desk)})`,
+  );
+
+  // reduced motion: paused from the start, nothing rotates
+  const calm = {};
+  {
+    const { c, p } = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+    try {
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(500);
+      calm.first = await stateOf(p);
+      await p.waitForTimeout(9000);
+      calm.later = await stateOf(p);
+    } catch (err) {
+      calm.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "preview-pause: under reduced motion the preview is paused from the start (Pause pressed, the badge at Preview) and its caption has not moved 9 s on",
+    !calm.error && calm.first?.pressed === "true" && calm.first.badge === "Preview" && calm.later?.caption === calm.first.caption && calm.later.caption === "Classic" && calm.later.pressed === "true",
+    `(${JSON.stringify(calm)})`,
+  );
+
+  // touch: a phone (pl) and a phone held sideways (es), each scrolled to the frame
+  const touch = [];
+  for (const [locale, width, height, name, badge] of [["pl", 390, 844, "Wstrzymaj podgląd", "Podgląd"], ["es", 844, 390, "Pausar vista previa", "Vista previa"]]) {
+    const run = { locale, size: `${width}x${height}` };
+    const { c, p } = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    try {
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      await p.getByTestId("live-preview").scrollIntoViewIfNeeded();
+      run.live = await drawn(p);
+      await p.waitForTimeout(500);
+      const button = p.getByRole("button", { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      run.scrollY = await p.evaluate(() => Math.round(window.scrollY));
+      await button.tap();
+      await p.waitForTimeout(300);
+      const a = await frameOf(p);
+      await p.waitForTimeout(1500);
+      run.still = !!a && a === (await frameOf(p));
+      run.state = await stateOf(p);
+      run.ok = run.live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    touch.push(run);
+  }
+  check(
+    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
+    touch.every((r) => !r.error && r.ok),
+    `(${JSON.stringify(touch)})`,
+  );
+});
+
+// --- sideways-phone --- (round four S3.3) A large phone held sideways (844 × 390 in en, pl and es, 852 × 393, 915 × 412 es,
+// 932 × 430 pl; touch) has the studio's first screen whole (globals.css): the desk a column beside the stage, no sheet, the
+// stage frame whole between the header and the transport bar, 16:9 with its 800 × 450 world and a sharp canvas, the bar on one
+// line with Start in the first screen (it sat at 390-434 px, under a 390 px screen) and Fast export whole on it with no scroll,
+// and the page as wide as the screen. A tap on the tab strip and a slider moved leave the page at its top, the frame and its world
+// as they were. A run's end (8x) leaves the canvas whole: the page moves no further than the room above the frame, so the
+// frame's top is at or below the header's bottom, its bottom on the screen, and Restart Simulation in view. Phones under 768 px
+// held sideways (740 × 360 pl, 667 × 375 es) keep the sheet's layout, the frame at its 426 px, and the run's end card under the
+// bar (not the dock): the new layout is not theirs. Each size opens its own browser context, a free visitor's.
+await smokeBlock("sideways-phone", async () => {
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).Simulator]));
+  const look = () => {
+    const box = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height) };
+    };
+    const bar = document.querySelector(".studio-transport");
+    const shown = [...(bar?.querySelectorAll("button") ?? [])].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== "hidden");
+    const tops = shown.map((b) => b.getBoundingClientRect());
+    const canvas = document.querySelector("main canvas");
+    const end = document.querySelector('[data-testid="run-end"]');
+    const slider = document.activeElement?.matches('input[type="range"]') ? document.activeElement.getBoundingClientRect() : null;
+    return {
+      y: Math.round(scrollY),
+      ih: innerHeight,
+      sideways: document.documentElement.scrollWidth - innerWidth,
+      header: box(document.querySelector("header")),
+      frame: box(document.querySelector(".stage-frame")),
+      canvas: box(canvas),
+      world: canvas?.dataset.world ?? null,
+      sharp: !!canvas && Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2,
+      bar: box(bar),
+      // (one line: every shown button of the bar overlaps every other one up and down)
+      oneLine: tops.length > 1 && Math.max(...tops.map((r) => r.top)) < Math.min(...tops.map((r) => r.bottom)),
+      first: box(shown[0]),
+      firstName: (shown[0]?.textContent ?? "").trim(),
+      fast: box(bar?.querySelector("[data-fast-export] button")),
+      sheet: !!document.querySelector(".studio-sheet-open"),
+      desk: getComputedStyle(document.querySelector(".studio-desk")).position,
+      slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null,
+      end: end && { ...box(end), dock: end.classList.contains("run-dock"), position: getComputedStyle(end).position },
+    };
+  };
+  // the canvas whole on the screen: under the header, above the bar and the screen's foot
+  const whole = (g) => !!g?.canvas && !!g.header && g.canvas.top >= g.header.bottom - 1 && g.canvas.bottom <= Math.min(g.ih, g.bar.top) + 1;
+  const sixteenNine = (g) => !!g?.frame && Math.abs(g.frame.w / g.frame.h - 16 / 9) < 0.02;
+  const visit = async ({ locale, width, height }) => {
+    const seen = { locale, size: `${width}x${height}` };
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null /* (a free visitor: the video buttons carry the watermark tag, the widest bar) */ });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      seen.first = await p.evaluate(look);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}.png`) });
+      if (!seen.first.sheet && seen.first.desk === "sticky") {
+        // a tap on the tab strip (Ball & Physics) and a slider moved
+        await p.locator(".studio-rail-item").nth(2).tap();
+        await p.waitForTimeout(500);
+        const slider = p.locator('#studio-panel input[type="range"]').filter({ visible: true }).first();
+        await slider.focus();
+        await p.keyboard.press("ArrowRight");
+        await p.keyboard.press("ArrowRight");
+        await p.waitForTimeout(400);
+        seen.moved = await p.evaluate(look);
+      }
+      // a run to its end at 8x (the speed pressed by script: the bar's sideways scroll would bring it in view, the page stays)
+      await p.locator(".studio-transport button").first().tap();
+      await p.waitForTimeout(300);
+      await p.evaluate(() => [...document.querySelectorAll(".studio-transport button")].find((b) => (b.textContent ?? "").trim() === "8x")?.click());
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(look);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}-end.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const large = [];
+  for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430]]) large.push(await visit({ locale, width, height }));
+  const brief = (r) => ({ locale: r.locale, size: r.size, error: r.error, ended: r.ended, first: r.first && { y: r.first.y, frame: r.first.frame, canvas: r.first.canvas && [r.first.canvas.top, r.first.canvas.bottom], bar: r.first.bar && [r.first.bar.top, r.first.bar.bottom, r.first.bar.h], oneLine: r.first.oneLine, start: r.first.first && [r.first.first.top, r.first.first.bottom], name: r.first.firstName, fast: r.first.fast && [r.first.fast.right, r.first.fast.bottom], world: r.first.world, sharp: r.first.sharp, desk: r.first.desk, sheet: r.first.sheet, sideways: r.first.sideways }, moved: r.moved && { y: r.moved.y, frame: r.moved.frame && [r.moved.frame.w, r.moved.frame.h], world: r.moved.world, sharp: r.moved.sharp, slider: r.moved.slider }, end: r.end && { y: r.end.y, frame: r.end.frame && [r.end.frame.top, r.end.frame.bottom], header: r.end.header?.bottom, restart: r.end.first && [r.end.first.top, r.end.first.bottom], name: r.end.firstName, end: r.end.end } });
+  check(
+    "sideways-phone: held sideways at 844 × 390 (en, pl, es), 852 × 393, 915 × 412 (es) and 932 × 430 (pl) the desk is a column beside the stage (no sheet), the whole canvas (16:9, its 800 × 450 world, sharp) sits between the header and the transport bar, the bar is one line with Start and Fast export whole on the first screen, and nothing scrolls, sideways or down",
+    large.every((r) => {
+      const g = r.first;
+      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sharp && g.oneLine && g.bar.h <= 72 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && !!g.fast && g.fast.bottom <= g.ih && g.fast.right <= g.bar.right && g.sideways <= 0;
+    }),
+    `(${JSON.stringify(large.map(brief))})`,
+  );
+  check(
+    "sideways-phone: there a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world as they were",
+    large.every((r) => !!r.moved && r.moved.y === 0 && whole(r.moved) && r.moved.frame.w === r.first.frame.w && r.moved.frame.h === r.first.frame.h && r.moved.world === "800x450" && r.moved.sharp && r.moved.slider === true),
+    `(${JSON.stringify(large.map((r) => brief(r).moved))})`,
+  );
+  check(
+    "sideways-phone: there a run's end (the card beside the desk) moves the page no further than the room above the stage frame: the canvas stays whole, its top at or below the header's bottom, and Restart Simulation is in view",
+    large.every((r) => {
+      const g = r.end;
+      return !r.error && r.ended && !!g?.end && !g.end.dock && g.end.position === "static" && g.y <= r.first.frame.top - r.first.header.bottom + 1 && whole(g) && g.firstName === words[r.locale].restartSimulation && g.first.top >= g.header.bottom && g.first.bottom <= g.ih;
+    }),
+    `(${JSON.stringify(large.map((r) => brief(r).end))})`,
+  );
+  // phones under 768 px held sideways: the sheet's layout as before
+  const small = [];
+  for (const [locale, width, height] of [["pl", 740, 360], ["es", 667, 375]]) small.push(await visit({ locale, width, height }));
+  check(
+    "sideways-phone: under 768 px held sideways (740 × 360 pl, 667 × 375 es) the studio keeps the sheet's layout (the desk fixed at the foot), the stage frame at its 426 px, and a run's end is the card under the bar, not the dock",
+    small.every((r) => !r.error && !!r.first && r.first.desk === "fixed" && r.first.frame?.w === 426 && r.first.world === "800x450" && r.first.sideways <= 0 && r.ended && !!r.end?.end && !r.end.end.dock && r.end.end.position === "static"),
+    `(${JSON.stringify(small.map(brief))})`,
+  );
+  // (S3 review) From 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar is too narrow for its
+  // buttons on one line (on one line Fast export lay cut under the fade and Copy share link off the bar): it wraps, as it did,
+  // with every button whole inside it and nothing scrolled sideways, before a run and while one plays, and its first button
+  // (Start, then Pause) on the first screen under the whole canvas.
+  const barOf = () => {
+    const bar = document.querySelector(".studio-transport");
+    const b = bar.getBoundingClientRect();
+    const buttons = [...bar.querySelectorAll("button")].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden").map((el) => {
+      const r = el.getBoundingClientRect();
+      return { name: (el.getAttribute("title") || el.textContent || "").trim().slice(0, 24), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+    return { box: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, scrollLeft: bar.scrollLeft, over: bar.scrollWidth - bar.clientWidth, buttons };
+  };
+  const inside = (bar) => !!bar && bar.buttons.length >= 5 && bar.scrollLeft === 0 && bar.over <= 0 && bar.buttons.every((b) => b.left >= bar.box.left && b.right <= bar.box.right && b.top >= bar.box.top && b.bottom <= bar.box.bottom);
+  const band = [];
+  for (const [locale, width, height] of [["en", 812, 375], ["pl", 800, 360], ["es", 780, 360]]) {
+    const seen = { locale, size: `${width}x${height}` };
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      seen.first = await p.evaluate(look);
+      seen.idle = await p.evaluate(barOf);
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}.png`) });
+      // a fast export: the bar is one scrolling line while it runs, scrolled to its readout, Cancel whole on the bar
+      await p.locator(".studio-transport [data-fast-export] button").first().tap();
+      await p.waitForSelector('.studio-transport [data-fast-export="running"]', { timeout: 15000 });
+      await p.waitForTimeout(1200);
+      seen.exporting = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const b = bar.getBoundingClientRect();
+        const cancel = [...bar.querySelectorAll('[data-fast-export="running"] button')].pop()?.getBoundingClientRect();
+        // (the page's own overflow, not against innerWidth: a phone zooms a wider page out, and innerWidth grows with it)
+        return { bar: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, cancel: cancel ? { left: Math.round(cancel.left), right: Math.round(cancel.right), top: Math.round(cancel.top), bottom: Math.round(cancel.bottom) } : null, ih: innerHeight, iw: innerWidth, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+      await p.locator('.studio-transport [data-fast-export="running"] button').last().tap();
+      await p.waitForSelector('.studio-transport [data-fast-export="running"]', { state: "detached", timeout: 15000 });
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await p.waitForTimeout(500);
+      await p.locator(".studio-transport button").first().tap();
+      await p.waitForTimeout(800);
+      seen.run = await p.evaluate(barOf);
+      seen.playing = await p.evaluate(look);
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    band.push(seen);
+  }
+  check(
+    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar wraps with every button whole inside it and no sideways scroll, before a run and while one plays; the whole canvas and Start (then Pause) on the first screen, the desk a column; a fast export's Cancel is whole on the bar and the screen, and the page no wider than the screen (not zoomed out)",
+    band.every((r) => {
+      const g = r.first;
+      const x = r.exporting;
+      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sideways <= 0 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= x.bar.left && x.cancel.right <= x.bar.right && x.cancel.top >= 0 && x.cancel.bottom <= x.ih && x.sideways <= 0 && x.iw === Number(r.size.split("x")[0]);
+    }),
+    `(${JSON.stringify(band)})`,
+  );
+  // (S3 review) From 844 px, where the bar is one line, a button the keyboard reaches is clear of the fade at the bar's end:
+  // Copy share link (half under the fade at 844 × 390 in Polish) scrolls into the bar's scroll padding, or the fade goes
+  // while the keyboard is in the bar.
+  const keyed = [];
+  for (const locale of ["pl", "en"]) {
+    const seen = { locale, size: "844x390" };
+    const c = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport [data-fast-export] button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await p.evaluate(() => document.querySelector(".studio-transport [data-fast-export] button").focus());
+      await p.keyboard.press("Tab");
+      seen.focus = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const el = document.activeElement;
+        const b = bar.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return { inBar: bar.contains(el), name: (el.getAttribute("title") ?? "").slice(0, 40), right: Math.round(r.right - b.left), left: Math.round(r.left - b.left), width: Math.round(b.width), mask: getComputedStyle(bar).maskImage || getComputedStyle(bar).webkitMaskImage, y: scrollY };
+      });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    keyed.push(seen);
+  }
+  check(
+    "sideways-phone: at 844 × 390 (pl, en) Tab from Fast export to Copy share link leaves the button whole in the bar and clear of its end fade (scrolled to the bar's 32 px end, or the fade off while the keyboard is in the bar), and the page stays put",
+    keyed.every((r) => !r.error && !!r.focus && r.focus.inBar && r.focus.name === words[r.locale].shareLink && r.focus.left >= 0 && r.focus.right <= r.focus.width && (r.focus.right <= r.focus.width - 28 || r.focus.mask === "none") && r.focus.y === 0),
+    `(${JSON.stringify(keyed)})`,
   );
 });
 

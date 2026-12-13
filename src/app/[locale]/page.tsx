@@ -15,7 +15,9 @@ import HomeGallery from "@/components/site/HomeGallery"; // --- home-looks ---
 import { SITE_NAME } from "@/lib/site";
 import { organizationJsonLd, webApplicationJsonLd, webSiteJsonLd } from "@/lib/seo"; // --- seo ---
 import { MODE_CARD_ORDER } from "@/lib/modes"; // --- review fix (ui-i18n) --- the mode count comes from the code
-import { labGameNames } from "@/lib/modeSearch"; // --- mode-search --- (round three S2.3) Mode Lab's games, found by name
+import { labGalleryLooks, labGameNames, labGamesOf } from "@/lib/modeSearch"; // --- mode-search --- (round three S2.3) Mode Lab's games, found by name; --- lab-game-search --- (round four S3.1) and opened by it
+import { GALLERY } from "@/content/gallery"; // --- lab-game-search --- each game's gallery look and picture (read on the server)
+import enMessages from "../../../messages/en.json"; // --- lab-game-search --- the games' English names, on a Polish or Spanish page
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -30,6 +32,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // the server, as the page's client messages do not hold the Blueprints namespace (a new game of the catalog comes along);
   // (round three, fix) and by their English names on a Polish or Spanish page
   const labWords = labGameNames(messages.Blueprints, locale);
+  // --- lab-game-search --- (round four S3.1) ... and a game's own name opens that game, first on the wall (lib/modeSearch.ts
+  // findLabGame): its name in this language and in English, on its gallery look with its picture where it has one
+  const labGames = labGamesOf(messages.Blueprints, locale === "en" ? undefined : enMessages.Blueprints, labGalleryLooks(GALLERY));
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -65,7 +70,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <HomeGallery />
           {/* --- daily-gallery --- today's challenge, below the hero */}
           <DailyChallengeCard />
-          <ModesOverview searchWords={{ blueprint: labWords }} />
+          <ModesOverview searchWords={{ blueprint: labWords }} labGames={labGames} />
           <HowItWorks />
           <FAQ {...prices} />
         </main>
