@@ -4,7 +4,7 @@ import { defaultCanvasFactory, fillStrokeGlow, plainTransform, rgbOfHex, type Ca
 import type { LiveHud } from "@/lib/watermark/liveLayout";
 import type { Ball } from "@/lib/physics/types";
 import { ballLabel, bannerText, endTimeTenths, type BlueprintView } from "@/lib/blueprint/runtime/view";
-import { WALL_HALF } from "@/lib/blueprint/runtime/world";
+import { WALL_HALF, type WorldBall } from "@/lib/blueprint/runtime/world";
 
 /**
  * Canvas drawing of Mode Lab (feature blueprint, lib/physics/modes/blueprint.ts): a Blueprint's arena and everything in it.
@@ -12,13 +12,16 @@ import { WALL_HALF } from "@/lib/blueprint/runtime/world";
  *  - `drawWorld()` under the balls: the arena's floor (a soft glow of the rim's colour in the spec's background), the
  *    tiles (tilesRenderer.ts TilesLayer: glass, brick or neon, cracking as they lose hit points), the pegs, bumpers, bars and
  *    spinners (a peg lights up when hit), the rings with their turning gaps (a broken ring shatters outwards) and the rim with its
- *    exits – each opening marked by two white posts – or the box;
+ *    exits – --- lab-doorways --- each opening a lit doorway between two white posts, and in a game that ends when no ball
+ *    fits through any more, a ghost of the largest ball that still does – or the box;
  *  - `drawTrail()` for each ball while the spec's look asks for trails: a tapering streak in the ball's own colour;
  *  - `drawEffects()` over the balls: a ring in its new colour round a ball a hit just converted to another team, each
- *    ball's label (its tier, or its hit points) and the spec's flash (--- blueprint-catalog-c2 --- in its colour);
+ *    ball's label (its tier, or its hit points) and the spec's flash (--- blueprint-catalog-c2 --- in its colour; --- lab-calm-flash
+ *    --- under `prefers-reduced-motion` a still ring where it happened, no wash over the arena);
  *  - `drawOverlay()` round the recorder's square: the title and the HUD counters (top left), the clock counting down to the
  *    timeout (top right), ARENA FULL when the ball ceiling refused a ball and, once the run is over, the end banner (the
- *    result line in the winner's colour on a dark band, popping in on the run's clock). --- review fix (blueprint) --- The
+ *    result line in the winner's colour on a dark band, popping in on the run's clock; --- lab-crowned --- the winner's
+ *    balls show through the band, under its words). --- review fix (blueprint) --- The
  *    title block and the clock sit in the frame's free band when it has one (above the square in a portrait frame, beside
  *    it in a landscape one), so they never cover the arena; in a square frame (a phone's stage, a 1:1 clip) they hug its top
  *    corners, which a circle leaves free, set smaller when they must (fitCorner()), and only an arena that leaves no corner
@@ -185,6 +188,16 @@ export const TEAM_PULSE_SEC = 0.4;
 export const TEAM_PULSE_MAX = 48;
 /** The end banner's pop-in (s of the run after the finish). */
 export const BANNER_POP_SEC = 0.3;
+/** --- lab-crowned --- The most winning balls the end banner shows through its band (more is a crowd, not a winner). */
+export const CROWNED_MAX = 3;
+/** --- lab-crowned --- The white ring round a ball shown through the band (world px). */
+export const CROWNED_RING = 2;
+/** --- lab-doorways --- The light across an opening at the rim's line (its alpha), and how far it reaches into the arena (× the posts' length). */
+export const DOORWAY_ALPHA = 0.5;
+export const DOORWAY_DEPTH = 3;
+/** --- lab-calm-flash --- Under reduced motion, the flash's still ring: its radius (× the arena's) and its alpha at the flash. */
+export const CALM_FLASH_RADIUS = 0.07;
+export const CALM_FLASH_ALPHA = 0.85;
 /** The glow of the rim and the rings (a `shadowBlur` in device px, drawn as a gradient or once into the bitmap). */
 export const RIM_GLOW = 10;
 /** Largest side of an offscreen bitmap (device px): beyond it the layer is drawn live. */
@@ -307,6 +320,33 @@ export function endColor(view: BlueprintView): string {
   if (view.bp && r.winner >= 0) return view.bp.look.palette[r.winner % view.bp.look.palette.length] ?? "#f8fafc";
   return "#f8fafc";
 }
+
+/**
+ * --- lab-crowned --- The balls the end banner shows through its band, so the winner never hides under it on the last frame
+ * (the export's thumbnail): the winning team's balls in the arena when 1 to CROWNED_MAX of them are left, or – a run
+ * without a winner – its one ball left. None before the finish, and none for a crowd.
+ */
+export function crownedBalls(view: BlueprintView, out: WorldBall[] = []): WorldBall[] {
+  out.length = 0;
+  const w = view.world;
+  if (!w || !view.result.finished) return out;
+  const winner = view.result.winner;
+  for (const b of w.balls) {
+    if (!b.alive || (winner >= 0 && b.team !== winner)) continue;
+    if (!(Number.isFinite(b.x) && Number.isFinite(b.y) && b.r > 0 && Number.isFinite(b.r))) continue; // (never a disc the canvas cannot draw)
+    out.push(b);
+    if (out.length > CROWNED_MAX) break;
+  }
+  if (out.length > CROWNED_MAX || (winner < 0 && out.length !== 1)) out.length = 0;
+  return out;
+}
+
+/** --- lab-crowned --- What the layer drew of a view in its last frame, for the canvas' dataset (BlueprintDataset). */
+interface DrawnFacts {
+  crowned: number;
+  reducedMotion: boolean;
+}
+const DRAWN = new WeakMap<BlueprintView, DrawnFacts>();
 
 /** The banner's pop-in at `age` s after the finish: its scale (0.7 → a little over 1 → 1) and its opacity. */
 export function bannerPop(age: number): { scale: number; alpha: number } {
@@ -445,10 +485,35 @@ export class BlueprintLayer {
   private teamRun: object | null = null;
   private teamClock = -1;
   private readonly pulses: { x: number; y: number; r: number; color: string; at: number }[] = [];
+  /** --- lab-calm-flash --- The visitor asked for reduced motion (followed as it changes, as String Battle's layer does). */
+  private reduced = false;
+  /**
+   * --- lab-crowned --- The transform the balls were drawn under this frame (drawEffects(), inside the page's camera): the
+   * overlay draws in screen space after the camera, so it shows the winner through the band only when the two agree.
+   */
+  private worldMatrix: { a: number; b: number; c: number; d: number; e: number; f: number } | null = null;
+  private readonly crowned: WorldBall[] = [];
 
   constructor(createCanvas: CanvasFactory = defaultCanvasFactory) {
     this.staticLayer = new LayerCache(createCanvas);
     this.tileLayer = new LayerCache(createCanvas);
+    // --- lab-calm-flash --- prefers-reduced-motion: the flash becomes a still ring (on the page and in the clips made there)
+    try {
+      if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+        const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+        this.reduced = query.matches;
+        query.addEventListener?.("change", (e: MediaQueryListEvent) => {
+          this.reduced = e.matches;
+        });
+      }
+    } catch {
+      this.reduced = false;
+    }
+  }
+
+  /** --- lab-calm-flash --- True while the flash is a still ring (prefers-reduced-motion). */
+  get reducedMotion() {
+    return this.reduced;
   }
 
   /** Under the balls: the floor, the tiles, the obstacles, the rings and the rim. */
@@ -618,21 +683,76 @@ export class BlueprintLayer {
       if (to <= from) to += TWO_PI;
       if (to - from > 1e-3) arc(from, to);
     }
+    const post = 2.2 * lw + 3;
+    // --- lab-doorways --- each opening a lit doorway: the rim's colour, lightened, across the gap – brightest on the rim's
+    // line, fading into the arena and outwards (a gradient, never a blur) – between two thicker posts. Nothing reaches past
+    // where the old posts' round ends reached (`reach` beyond the rim's line): the overlay keeps clear of exactly that
+    // (drawOverlay's margin), so the corner HUD sits where it sat.
+    const reach = post + lw / 2;
+    const inner = Math.max(0, r - DOORWAY_DEPTH * post);
+    const light = mixHex(rim, "#ffffff", 0.4);
+    const sill = (r - inner) / (r + reach - inner);
+    for (let q = 0; q < n; q++) {
+      const a0 = start(q);
+      const a1 = a0 + 2 * w.exitHalf[q];
+      const glow = ctx.createRadialGradient(w.cx, w.cy, inner, w.cx, w.cy, r + reach);
+      glow.addColorStop(0, withAlpha(light, 0));
+      glow.addColorStop(sill, withAlpha(light, DOORWAY_ALPHA));
+      glow.addColorStop(1, withAlpha(light, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(w.cx, w.cy, r + reach, a0, a1);
+      ctx.arc(w.cx, w.cy, inner, a1, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
     // the posts: a short white bar across the rim at both edges of every opening, so the way out reads at a glance
     ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
-    ctx.lineWidth = Math.max(2, 0.9 * lw);
+    const postW = Math.max(3, 1.3 * lw);
+    ctx.lineWidth = postW;
     ctx.lineCap = "round";
-    const post = 2.2 * lw + 3;
+    // (the round end inside `reach`: a thicker post is a little shorter outside)
+    const outer = r + Math.max(0, reach - postW / 2);
     ctx.beginPath();
     for (let q = 0; q < n; q++) {
       for (const a of [start(q), start(q) + 2 * w.exitHalf[q]]) {
         const c = Math.cos(a);
         const s = Math.sin(a);
         ctx.moveTo(w.cx + (r - post) * c, w.cy + (r - post) * s);
-        ctx.lineTo(w.cx + (r + post) * c, w.cy + (r + post) * s);
+        ctx.lineTo(w.cx + outer * c, w.cy + outer * s);
       }
     }
     ctx.stroke();
+    this.drawFitGauge(ctx, view, light, lw);
+  }
+
+  /**
+   * --- lab-fit-gauge --- A game that ends when no ball fits through an exit any more (a `fit` count in its finish, Grow or
+   * Go): a ghost of the largest ball that still fits (world.exitFitRadius()), snug inside the widest opening and turning with
+   * it from the first frame, so the question – can it get out before it no longer fits? – reads before the first bounce.
+   * Inside the rim, so the overlay's corners are untouched; none for an exit so wide the ghost would fill half the arena.
+   */
+  private drawFitGauge(ctx: CanvasRenderingContext2D, view: BlueprintView, light: string, lw: number) {
+    const w = view.world!;
+    if (!view.bp!.finish.any.some((c) => c.when === "count" && c.what === "fit")) return;
+    const fit = w.exitFitRadius();
+    if (!(fit > 0) || fit > 0.5 * w.R) return;
+    let widest = 0;
+    for (const h of w.exitHalf) widest = Math.max(widest, Math.min(h, Math.PI / 2));
+    ctx.lineWidth = Math.max(1.5, 0.6 * lw);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.fillStyle = withAlpha(light, 0.1);
+    ctx.setLineDash([5, 4]);
+    for (let i = 0; i < w.exitHalf.length; i++) {
+      if (Math.min(w.exitHalf[i], Math.PI / 2) < widest - 1e-9) continue;
+      const mid = w.exitAt[i] + w.rimAngle;
+      const d = w.R - fit;
+      ctx.beginPath();
+      ctx.arc(w.cx + d * Math.cos(mid), w.cy + d * Math.sin(mid), fit, 0, TWO_PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
 
   /** The rings with their gaps (each in its palette colour, its glow as a gradient when `k` > 0) and a broken ring shattering. */
@@ -761,6 +881,9 @@ export class BlueprintLayer {
   drawEffects(ctx: CanvasRenderingContext2D, view: BlueprintView) {
     const w = view.world;
     if (!w) return;
+    // --- lab-crowned --- the transform the balls were drawn under (the overlay compares it with its own)
+    const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+    this.worldMatrix = m ? { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f } : null;
     ctx.save();
     this.drawTeamPulses(ctx, view);
     if (view.showTiers || view.showHp) {
@@ -781,7 +904,15 @@ export class BlueprintLayer {
       }
     }
     const flash = 1 - (view.clockSec - view.flashAtSec) / 0.3;
-    if (flash > 0) {
+    if (flash > 0 && this.reduced) {
+      // --- lab-calm-flash --- under reduced motion: a still ring where it happened, in the colour of what made it, fading
+      // over the same 0.3 s – it never grows, and nothing washes over the arena (the full flash doubled its brightness)
+      ctx.strokeStyle = withAlpha(view.bp?.look.palette[view.flashColor] ?? "#ffffff", CALM_FLASH_ALPHA * flash);
+      ctx.lineWidth = Math.max(2, 0.012 * w.R);
+      ctx.beginPath();
+      ctx.arc(view.flashX, view.flashY, CALM_FLASH_RADIUS * w.R, 0, TWO_PI);
+      ctx.stroke();
+    } else if (flash > 0) {
       // --- blueprint-catalog-c2 --- review fix (C2): the flash glows out from where it happened, white at its heart and in
       // the colour of what made it further out (a flat white veil over a dark arena read as a grey fog, not a blast)
       const hue = view.bp?.look.palette[view.flashColor] ?? "#ffffff";
@@ -987,20 +1118,37 @@ export class BlueprintLayer {
       }
     }
     ctx.restore();
-    if (view.result.finished) this.drawBanner(ctx, view, labels, sq);
+    // --- lab-crowned --- the winner through the band only where the balls were drawn in this space: never under the page's
+    // Camera Zoom, Follow or shake, whose transform the overlay no longer has (a frame without drawEffects() knows no camera)
+    const facts = DRAWN.get(view) ?? { crowned: 0, reducedMotion: false };
+    DRAWN.set(view, facts);
+    facts.reducedMotion = this.reduced;
+    facts.crowned = view.result.finished ? this.drawBanner(ctx, view, labels, sq, this.sameSpace(ctx)) : 0;
+    this.worldMatrix = null;
+  }
+
+  /** --- lab-crowned --- Whether the overlay draws in the space the balls were drawn in this frame (the page's camera is plain). */
+  private sameSpace(ctx: CanvasRenderingContext2D): boolean {
+    const a = this.worldMatrix;
+    const b = a && typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+    if (!a || !b) return true;
+    const near = (x: number, y: number) => Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(x), Math.abs(y));
+    return near(a.a, b.a) && near(a.b, b.b) && near(a.c, b.c) && near(a.d, b.d) && near(a.e, b.e) && near(a.f, b.f);
   }
 
   /**
    * The end banner in the middle of the square: the result line (fitted to the square) in the winner's colour over a dark
    * band, and when the run ended under it, popping in on the run's clock. Drawn opaque, whatever alpha the frame left.
+   * --- lab-crowned --- With `crown`, the winning balls (crownedBalls()) show through the band – clipped to it, in their own
+   * colour with a white ring – under its hairline and its words, so a ball never covers the title. Returns how many.
    */
-  private drawBanner(ctx: CanvasRenderingContext2D, view: BlueprintView, labels: BlueprintLabels, sq: HudSquare) {
+  private drawBanner(ctx: CanvasRenderingContext2D, view: BlueprintView, labels: BlueprintLabels, sq: HudSquare, crown: boolean): number {
     const title = endTitle(view, labels);
-    if (!title) return;
+    if (!title) return 0;
     const sub = endSub(view, labels);
     const color = endColor(view);
     const { scale, alpha } = bannerPop(view.clockSec - view.result.timeSec);
-    if (alpha <= 0) return;
+    if (alpha <= 0) return 0;
     const cx = sq.x0 + sq.side / 2;
     const cy = sq.y0 + sq.side / 2;
     ctx.save();
@@ -1024,15 +1172,39 @@ export class BlueprintLayer {
     const bw = tw + 1.4 * fs;
     const bh = 1.55 * fs + 1.3 * sfs;
     const r = Math.min(0.35 * fs, bh / 2);
-    ctx.beginPath();
-    ctx.moveTo(-bw / 2 + r, -bh / 2);
-    ctx.arcTo(bw / 2, -bh / 2, bw / 2, bh / 2, r);
-    ctx.arcTo(bw / 2, bh / 2, -bw / 2, bh / 2, r);
-    ctx.arcTo(-bw / 2, bh / 2, -bw / 2, -bh / 2, r);
-    ctx.arcTo(-bw / 2, -bh / 2, bw / 2, -bh / 2, r);
-    ctx.closePath();
+    const band = () => {
+      ctx.beginPath();
+      ctx.moveTo(-bw / 2 + r, -bh / 2);
+      ctx.arcTo(bw / 2, -bh / 2, bw / 2, bh / 2, r);
+      ctx.arcTo(bw / 2, bh / 2, -bw / 2, bh / 2, r);
+      ctx.arcTo(-bw / 2, bh / 2, -bw / 2, -bh / 2, r);
+      ctx.arcTo(-bw / 2, -bh / 2, bw / 2, -bh / 2, r);
+      ctx.closePath();
+    };
+    band();
     ctx.fillStyle = "rgba(6, 8, 16, 0.72)";
     ctx.fill();
+    // --- lab-crowned --- the winner shows through the band (back in world px, clipped to it)
+    const crowned = this.crowned;
+    if (crown) crownedBalls(view, crowned);
+    else crowned.length = 0;
+    if (crowned.length > 0) {
+      ctx.save();
+      ctx.clip();
+      ctx.scale(1 / scale, 1 / scale);
+      ctx.translate(-cx, -cy);
+      ctx.lineWidth = CROWNED_RING;
+      ctx.strokeStyle = "#ffffff";
+      for (const b of crowned) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, TWO_PI);
+        ctx.fillStyle = b.ball.color;
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      band();
+    }
     ctx.lineWidth = Math.max(1.5, 0.06 * fs);
     ctx.strokeStyle = withAlpha(color, 0.75);
     ctx.stroke();
@@ -1047,6 +1219,7 @@ export class BlueprintLayer {
     ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
     ctx.fillText(sub, 0, ty + 0.62 * fs + 0.55 * sfs);
     ctx.restore();
+    return crowned.length;
   }
 
   /** The HUD this frame drew, so the live watermark badge keeps clear of it: the title block and the clock where they were drawn. */
@@ -1061,7 +1234,7 @@ export class BlueprintLayer {
 }
 
 /** The data-blueprint-* attributes the canvas mirrors for tools and the smoke test. */
-export const BLUEPRINT_DATA_KEYS = ["blueprintName", "blueprintCatalog", "blueprintFinished", "blueprintReason", "blueprintResult", "blueprintBanner", "blueprintHud", "blueprintBalls", "blueprintTiles", "blueprintTime", "blueprintSteps", "blueprintDropped", "blueprintFault", "blueprintEscaped"];
+export const BLUEPRINT_DATA_KEYS = ["blueprintName", "blueprintCatalog", "blueprintFinished", "blueprintReason", "blueprintResult", "blueprintBanner", "blueprintHud", "blueprintBalls", "blueprintTiles", "blueprintTime", "blueprintSteps", "blueprintDropped", "blueprintFault", "blueprintEscaped", "blueprintCrowned", "blueprintReducedMotion"];
 
 /** Writes the view's state into the data-blueprint-* attributes (`set` only writes a changed value). */
 export class BlueprintDataset {
@@ -1084,6 +1257,11 @@ export class BlueprintDataset {
     set("blueprintDropped", String(view.dropped));
     set("blueprintFault", view.faults > 0 ? "1" : "0");
     set("blueprintEscaped", String(view.escaped));
+    // --- lab-crowned --- --- lab-calm-flash --- what the layer drew of it last frame: the balls shown through the end
+    // banner, and whether its flash is the still ring of reduced motion
+    const drawn = DRAWN.get(view);
+    set("blueprintCrowned", String(drawn?.crowned ?? 0));
+    set("blueprintReducedMotion", drawn?.reducedMotion ? "1" : "0");
   }
 }
 

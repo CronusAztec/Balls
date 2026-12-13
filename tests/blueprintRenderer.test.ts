@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createEngineForSettings, type ModeSettings } from "@/lib/simulation/finder";
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { TileField } from "@/lib/physics/tiles";
-import { BANNER_POP_SEC, BlueprintDataset, BlueprintLayer, CLOCK_LAST_SEC, CORNER_MIN_SCALE, DEFAULT_BLUEPRINT_LABELS, LayerCache, RING_BREAK_SEC, RING_SHARDS, bannerPop, endSub, endTitle, fillResultLine, mixHex, overlayPlacement, recorderSquare } from "@/components/simulator/blueprintRenderer";
+import { BANNER_POP_SEC, BlueprintDataset, BlueprintLayer, CALM_FLASH_RADIUS, CLOCK_LAST_SEC, CORNER_MIN_SCALE, CROWNED_MAX, CROWNED_RING, DEFAULT_BLUEPRINT_LABELS, LayerCache, RING_BREAK_SEC, RING_SHARDS, bannerPop, crownedBalls, endSub, endTitle, fillResultLine, mixHex, overlayPlacement, recorderSquare } from "@/components/simulator/blueprintRenderer";
 import { BLUEPRINT_CATALOG_IDS, encodeBlueprint, sanitizeBlueprint } from "@/lib/blueprint";
 import { WALL_HALF } from "@/lib/blueprint/runtime/world";
 import { TilesLayer, crackHash, traceCracks } from "@/components/simulator/tilesRenderer";
@@ -491,5 +491,246 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
     };
     expect(drawn({ blSpec: encodeBlueprint(own) })).toEqual(expect.arrayContaining(["MINE", "Z LINKU"]));
     expect(drawn({ blPreset: "hatchery" })).not.toContain("Z LINKU");
+  });
+});
+
+// --- lab-crowned --- --- lab-doorways --- --- lab-fit-gauge --- --- lab-calm-flash --- the end of a lab run reads: the
+// winner through the end banner, the exits as lit doorways, Grow or Go's ghost of what still fits, a calm flash
+
+/** A 2D context that records every call in order with the stroke and fill state it was made in, and every gradient made. */
+function drawContext(transform: { a: number; b: number; c: number; d: number; e: number; f: number } = { a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) {
+  const state: Record<string, unknown> = { globalAlpha: 1, shadowBlur: 0, fillStyle: "", strokeStyle: "", lineWidth: 1, lineCap: "butt", font: "10px sans-serif", textAlign: "left" };
+  const calls: { name: string; args: unknown[]; lineWidth: number; lineCap: string; strokeStyle: string; fillStyle: string }[] = [];
+  const gradients: { args: number[]; stops: [number, string][] }[] = [];
+  const blurs: number[] = [];
+  const ctx = new Proxy(state, {
+    get: (_t, prop: string) => {
+      if (prop in state) return state[prop];
+      if (prop === "getTransform") return () => transform;
+      if (prop === "measureText") return (text: string) => ({ width: 10 * String(text).length });
+      if (prop === "createRadialGradient" || prop === "createLinearGradient")
+        return (...args: number[]) => {
+          const g = { args, stops: [] as [number, string][] };
+          gradients.push(g);
+          return { addColorStop: (at: number, color: string) => g.stops.push([at, color]) };
+        };
+      return (...args: unknown[]) => calls.push({ name: prop, args, lineWidth: Number(state.lineWidth), lineCap: String(state.lineCap), strokeStyle: String(state.strokeStyle), fillStyle: String(state.fillStyle) });
+    },
+    set: (_t, prop: string, value) => {
+      state[prop] = value;
+      if (prop === "shadowBlur" && Number(value) > 0) blurs.push(Number(value));
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, calls, gradients, blurs };
+}
+
+/** A catalog game played at 800 × 450 (or `world`) until it is over, then `after` frames of the hold. */
+function finishedView(blp: string, seed: number, after = 30, world = { width: 800, height: 450 }) {
+  const settings = { ...defaultSettings("blueprint"), blPreset: blp };
+  const engine = createEngineForSettings({ ...config, ...world }, "blueprint", modeSettingsOfSettings(settings) as ModeSettings, seed);
+  const view = engine.getBlueprintView();
+  for (let i = 0; i < 60 * 130 && !view.result.finished; i++) engine.update(1000 / 60, 0);
+  for (let i = 0; i < after; i++) engine.update(1000 / 60, 0);
+  return { engine, view };
+}
+
+/** One frame as the canvas draws it: the world, the effects inside the camera (`world`), the overlay after it (`screen`), then the dataset. */
+function frame(layer: BlueprintLayer, view: ReturnType<typeof finishedView>["view"], world = drawContext(), screen = world) {
+  layer.drawWorld(world.ctx, view, render);
+  layer.drawEffects(world.ctx, view);
+  layer.drawOverlay(screen.ctx, view, DEFAULT_BLUEPRINT_LABELS, 0);
+  const data: Record<string, string> = {};
+  new BlueprintDataset().write(view, (k, v) => (data[k] = v), DEFAULT_BLUEPRINT_LABELS);
+  return { world, screen, data };
+}
+
+describe("blueprint renderer: the end of a lab run", () => {
+  it("--- lab-crowned --- shows the winner through the end banner: clipped to the band, ringed in white, under its hairline and its words", () => {
+    // Hot Potato's gallery seed (GREEN SURVIVES, one ball) and Last One In seed 2 (GREEN STAYS IN with two of its balls)
+    for (const [blp, seed, alive] of [["hotPotato", 5, 1], ["lastIn", 2, 2]] as const) {
+      const { view } = finishedView(blp, seed);
+      expect([blp, view.result.finished, view.result.winner >= 0]).toEqual([blp, true, true]);
+      const crowned = crownedBalls(view);
+      expect([blp, crowned.length]).toEqual([blp, alive]);
+      for (const b of crowned) expect([blp, b.alive, b.team]).toEqual([blp, true, view.result.winner]);
+      const { screen, data } = frame(new BlueprintLayer(fakeCanvases().factory), view);
+      expect([blp, data.blueprintCrowned]).toEqual([blp, String(alive)]);
+      const calls = screen.calls;
+      const clip = calls.findIndex((c) => c.name === "clip");
+      expect(clip, blp).toBeGreaterThan(0);
+      const discs = crowned.map((b) => calls.findIndex((c, i) => i > clip && c.name === "arc" && c.args[0] === b.x && c.args[1] === b.y && c.args[2] === b.r));
+      for (const at of discs) expect(at, blp).toBeGreaterThan(clip);
+      const last = Math.max(...discs);
+      // each disc filled in its own colour and ringed in white at CROWNED_RING px
+      for (const [k, b] of crowned.entries()) {
+        const fill = calls.findIndex((c, i) => i > discs[k] && c.name === "fill");
+        expect([blp, calls[fill].fillStyle]).toEqual([blp, b.ball.color]);
+        const ring = calls.findIndex((c, i) => i > discs[k] && c.name === "stroke");
+        expect([blp, calls[ring].lineWidth, calls[ring].strokeStyle]).toEqual([blp, CROWNED_RING, "#ffffff"]);
+      }
+      // then the band's hairline and the words over them: a disc never covers the title
+      const title = calls.findIndex((c) => c.name === "fillText" && c.args[0] === data.blueprintBanner);
+      expect(title, blp).toBeGreaterThan(last);
+      expect(calls.findIndex((c, i) => i > last && c.name === "restore"), blp).toBeLessThan(title);
+      expect(calls.some((c, i) => i > last && i < title && c.name === "stroke" && c.strokeStyle !== "#ffffff"), blp).toBe(true);
+    }
+  });
+
+  it("--- lab-crowned --- crowns 1 to CROWNED_MAX balls of the winner, or a game's one ball left, never a crowd and never before the finish", () => {
+    // before the finish: none
+    const running = engineFor({ blPreset: "hotPotato" }, 5);
+    for (let i = 0; i < 120; i++) running.update(1000 / 60, 0);
+    const runningView = running.getBlueprintView();
+    expect(crownedBalls(runningView)).toEqual([]);
+    expect(frame(new BlueprintLayer(fakeCanvases().factory), runningView).data.blueprintCrowned).toBe("0");
+    // a crowd: Colour Conquest's winning colour holds 24 balls, Ring Breaker ends with no winner and a hundred balls
+    for (const blp of ["conquer", "ringBreaker"]) {
+      const { view } = finishedView(blp, 1);
+      expect([blp, view.result.finished, view.world!.aliveCount() > CROWNED_MAX]).toEqual([blp, true, true]);
+      const { screen, data } = frame(new BlueprintLayer(fakeCanvases().factory), view);
+      expect([blp, crownedBalls(view).length, data.blueprintCrowned, screen.calls.some((c) => c.name === "clip")]).toEqual([blp, 0, "0", false]);
+    }
+    // Grow or Go has no winner: its ball, too big to escape, is crowned; a ball that escaped is not there to crown
+    const tooBig = finishedView("growEscape", 1).view;
+    expect([tooBig.result.result, tooBig.result.winner, crownedBalls(tooBig).length]).toEqual(["TOO BIG TO ESCAPE", -1, 1]);
+    const escaped = finishedView("growEscape", 3).view;
+    expect([escaped.result.result.startsWith("ESCAPED"), crownedBalls(escaped).length]).toEqual([true, 0]);
+  });
+
+  it("--- lab-crowned --- never draws the winner through the band while the page's camera moves the view (Camera Zoom, Follow, shake)", () => {
+    const { view } = finishedView("hotPotato", 5);
+    const layer = new BlueprintLayer(fakeCanvases().factory);
+    // the balls drawn zoomed in, the overlay in screen space: a disc there would sit off its ball
+    const zoomed = frame(layer, view, drawContext({ a: 2.6, b: 0, c: 0, d: 2.6, e: -310, f: -140 }), drawContext({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }));
+    expect(zoomed.screen.calls.some((c) => c.name === "clip")).toBe(false);
+    expect(zoomed.data.blueprintCrowned).toBe("0");
+    expect(zoomed.screen.calls.some((c) => c.name === "fillText" && c.args[0] === "GREEN SURVIVES")).toBe(true);
+    // the camera at rest again: the same space, the winner shows
+    const plain = frame(layer, view, drawContext({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }), drawContext({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }));
+    expect(plain.screen.calls.some((c) => c.name === "clip")).toBe(true);
+    expect(plain.data.blueprintCrowned).toBe("1");
+  });
+
+  it("--- lab-calm-flash --- turns the escape flash into a still ring under prefers-reduced-motion: no wash over the arena, and the dataset says so", () => {
+    const media = (reduce: boolean) => {
+      vi.stubGlobal("window", { matchMedia: (q: string) => ({ matches: reduce && q.includes("reduce"), addEventListener: () => {} }) });
+      try {
+        return new BlueprintLayer(fakeCanvases().factory);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    const calm = media(true);
+    const full = media(false);
+    expect([calm.reducedMotion, full.reducedMotion, new BlueprintLayer(fakeCanvases().factory).reducedMotion]).toEqual([true, false, false]);
+    // Last One In's first escape flashes; every frame of the flash's 0.3 s drawn by both layers
+    const engine = engineFor({ blPreset: "lastIn" }, 1);
+    const view = engine.getBlueprintView();
+    for (let i = 0; i < 60 * 30 && !(view.flashAtSec > 0); i++) engine.update(1000 / 60, 0);
+    expect(view.flashAtSec).toBeGreaterThan(0);
+    const R = view.world!.R;
+    const rings: { r: number; style: string }[] = [];
+    let frames = 0;
+    for (; view.clockSec - view.flashAtSec < 0.3; frames++) {
+      const c = drawContext();
+      calm.drawEffects(c.ctx, view);
+      // no gradient, no fill: only the ring, where the flash happened
+      expect(c.gradients).toEqual([]);
+      expect(c.calls.filter((k) => k.name === "fill")).toEqual([]);
+      const ring = c.calls.find((k) => k.name === "arc" && k.args[0] === view.flashX && k.args[1] === view.flashY)!;
+      expect(ring).toBeDefined();
+      rings.push({ r: Number(ring.args[2]), style: c.calls[c.calls.indexOf(ring) + 1]?.strokeStyle ?? "" });
+      const f = drawContext();
+      full.drawEffects(f.ctx, view);
+      // the full flash: a glow over the whole arena from where it happened
+      expect(f.gradients.some((g) => g.args[0] === view.flashX && g.args[1] === view.flashY && Math.abs(g.args[5] - 1.6 * R) < 1e-9)).toBe(true);
+      engine.update(1000 / 60, 0);
+    }
+    expect(frames).toBeGreaterThanOrEqual(15);
+    // a still ring: one radius all through, fading
+    expect(new Set(rings.map((r) => r.r))).toEqual(new Set([CALM_FLASH_RADIUS * R]));
+    const alphas = rings.map((r) => Number(/([\d.]+)\)$/.exec(r.style)?.[1]));
+    for (let i = 1; i < alphas.length; i++) expect(alphas[i]).toBeLessThan(alphas[i - 1]);
+    // the canvas mirrors the layer's setting (data-blueprint-reduced-motion)
+    expect(frame(calm, view).data.blueprintReducedMotion).toBe("1");
+    expect(frame(full, view).data.blueprintReducedMotion).toBe("0");
+  });
+
+  it("--- lab-doorways --- draws each exit as a lit doorway with no blur, and nothing of it past the margin the corner HUD keeps from the arena", () => {
+    const still = sanitizeBlueprint({ v: 1, meta: { name: "Still" }, arena: { shape: "circle", size: 0.92, exits: [{ atDeg: 90, widthDeg: 30 }, { atDeg: 270, widthDeg: 18 }] }, bodies: [{ id: "b" }], spawners: [{ body: "b", speed: 200 }], finish: { timeoutSec: 30 } }).blueprint;
+    for (const [name, patch] of [["lastIn", { blPreset: "lastIn" }], ["growEscape", { blPreset: "growEscape" }], ["a still rim", { blSpec: encodeBlueprint(still) }]] as [string, Partial<SimulatorSettings>][]) {
+      for (const thickness of [1, 2, 4, 10]) {
+        const engine = engineFor(patch);
+        const view = engine.getBlueprintView();
+        const w = view.world!;
+        const lw = Math.max(2, thickness);
+        // drawOverlay's margin round the arena (the rim's line, the posts' round ends): the doorway stays inside it
+        const limit = w.R + WALL_HALF + lw / 2 + 2.2 * lw + 3;
+        const { factory, made } = fakeCanvases();
+        const layer = new BlueprintLayer(factory);
+        let doorways = 0;
+        for (let f = 0; f < 3; f++) {
+          engine.update(1000 / 60, 0);
+          const c = drawContext();
+          layer.drawWorld(c.ctx, view, { ...render, wallThickness: thickness, showWallGlow: false });
+          if (f >= 1) expect([name, thickness, c.blurs]).toEqual([name, thickness, []]);
+          // the doorways: a gradient about the arena's centre, from inside the arena to the margin (the floor's ends at R)
+          const glows = c.gradients.filter((g) => g.args[0] === w.cx && g.args[1] === w.cy && g.args[5] > w.R + WALL_HALF);
+          for (const g of glows) expect([name, thickness, g.args[5] <= limit + 1e-9, g.args[2] < w.R]).toEqual([name, thickness, true, true]);
+          doorways += glows.length;
+          // the posts: thicker round-capped bars, each end (its cap included) inside the margin
+          let path: number[][] = [];
+          let posts = 0;
+          for (const call of c.calls) {
+            if (call.name === "beginPath") path = [];
+            else if (call.name === "moveTo" || call.name === "lineTo") path.push(call.args as number[]);
+            else if (call.name === "stroke" && call.lineCap === "round" && path.length > 0) {
+              posts += path.length / 2;
+              expect([name, thickness, call.lineWidth]).toEqual([name, thickness, Math.max(3, 1.3 * lw)]);
+              for (const [x, y] of path) expect(Math.hypot(x - w.cx, y - w.cy) + call.lineWidth / 2, `${name} ${thickness}`).toBeLessThanOrEqual(limit + 1e-9);
+            }
+          }
+          if (name !== "a still rim") expect([name, thickness, posts]).toEqual([name, thickness, 2 * w.exitAt.length]);
+        }
+        if (name === "a still rim") {
+          // a rim that does not turn: its doorways are in the still bitmap, drawn once
+          expect(layer.staticLayer.builds).toBe(1);
+          expect(made.length).toBeGreaterThanOrEqual(1);
+        } else expect([name, thickness, doorways]).toEqual([name, thickness, 3 * w.exitAt.length]);
+      }
+    }
+  });
+
+  it("--- lab-fit-gauge --- draws a ghost of the largest ball that still fits inside Grow or Go's exit from the first frame, turning with it, and none in a game without a fit finish", () => {
+    const ghost = (blp: string, frames: number) => {
+      const engine = engineFor({ blPreset: blp });
+      for (let i = 0; i < frames; i++) engine.update(1000 / 60, 0);
+      const view = engine.getBlueprintView();
+      const c = drawContext();
+      new BlueprintLayer(fakeCanvases().factory).drawWorld(c.ctx, view, render);
+      return { view, c };
+    };
+    for (const frames of [1, 90]) {
+      const { view, c } = ghost("growEscape", frames);
+      const w = view.world!;
+      const fit = w.exitFitRadius();
+      expect(fit).toBeGreaterThan(0);
+      const discs = c.calls.filter((k) => k.name === "arc" && Math.abs(Number(k.args[2]) - fit) < 1e-9);
+      expect(discs.length).toBe(1);
+      // snug inside the exit: its middle, the rim as it has turned, the disc touching the arena's edge from inside
+      const [x, y] = discs[0].args as number[];
+      const mid = w.exitAt[0] + w.rimAngle;
+      expect(x).toBeCloseTo(w.cx + (w.R - fit) * Math.cos(mid), 9);
+      expect(y).toBeCloseTo(w.cy + (w.R - fit) * Math.sin(mid), 9);
+      expect(Math.hypot(x - w.cx, y - w.cy) + fit).toBeLessThanOrEqual(w.R + 1e-9);
+      // dashed, and the dash put back
+      const dashes = c.calls.filter((k) => k.name === "setLineDash").map((k) => k.args[0]);
+      expect(dashes).toEqual([[5, 4], []]);
+    }
+    // Last One In ends on colours, not on a fit: no ghost
+    const { view, c } = ghost("lastIn", 1);
+    expect(c.calls.some((k) => k.name === "setLineDash")).toBe(false);
+    expect(c.calls.some((k) => k.name === "arc" && Math.abs(Number(k.args[2]) - view.world!.exitFitRadius()) < 1e-9)).toBe(false);
   });
 });
