@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
-import { IconBolt, IconCheck, IconChevronRight, IconLink, IconRestart } from "@/components/ui/icons";
+import { IconBolt, IconCheck, IconChevronRight, IconLink, IconShuffle } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
@@ -41,6 +41,12 @@ import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next
  * canvas's top to -131.
  * --- whole-run-export --- (round four S2.3) Export this run renders the whole run, however long (the page asks the fast export
  * for its length), and is off while an export runs, with aria-busy, as a second press did nothing.
+ * --- run-end-dock --- (S2 review) A phone held sideways (under 500 px tall) keeps the card under the bar: there the stage
+ * frame alone fills the room between the header and the rail and the sticky bar lies over its foot, so the dock covered the
+ * whole bar (Restart Simulation, Record Video, Fast export) and the canvas's end banner, and only a 211 px scroll freed
+ * them. The card's end scroll (at most the room above the stage frame) leaves the banner and the bar in view, the card a
+ * swipe away. In the dock the verdict's tick and words are one piece, shown whole or not at all (a lone tick was left on a
+ * 390 px phone), and New run is a shuffle, not Restart Simulation's arrow (another run, not this one again).
  */
 export default function RunEndCard({
   seconds,
@@ -70,6 +76,9 @@ export default function RunEndCard({
   const fast = useTranslations("FastExport"); // --- run-end-dock --- (a namespace only the studio page carries: no page's HTML grows)
   // --- run-end-dock --- (round four S2.1) the sheet's layout, where the tab rail covers the page's foot: the dock, not the card
   const sheet = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
+  // --- run-end-dock --- (S2 review) ...but not on a phone held sideways, where the dock lay over the whole transport bar
+  const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");
+  const dock = sheet && !sideways;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -86,25 +95,28 @@ export default function RunEndCard({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || sheet) return;
+    if (!el || dock) return;
     const over = el.getBoundingClientRect().bottom - window.innerHeight;
     if (over <= 0) return;
     const behavior = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     const frame = document.querySelector(".stage-frame")?.getBoundingClientRect().top;
     const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
     window.scrollBy({ top: Math.min(over, room), behavior });
-  }, [sheet]);
+  }, [dock]);
   const copy = () => {
     onCopyLink();
     setCopied(true);
   };
+  // (--- run-end-dock --- S2 review: the tick and the words in one piece, which the dock shows whole or not at all)
   const verdict = (className: string) => (
     <p className={className}>
-      <IconCheck size={16} className="shrink-0 text-ok" />
-      <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
+      <span className="inline-flex items-center gap-2">
+        <IconCheck size={16} className="shrink-0 text-ok" />
+        <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
+      </span>
     </p>
   );
-  if (!sheet)
+  if (!dock)
     return (
       <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
         {verdict("flex min-w-0 items-center gap-2 text-sm font-medium text-ink")}
@@ -117,7 +129,7 @@ export default function RunEndCard({
             {t("copyRunLink")}
           </Button>
           {pinned && (
-            <Button variant="ghost" size="sm" onClick={onNewRun} title={t("newRunTip")} icon={<IconRestart size={16} />}>
+            <Button variant="ghost" size="sm" onClick={onNewRun} title={t("newRunTip")} icon={<IconShuffle size={16} /> /* --- run-end-dock --- (S2 review) another run: not Restart's arrow */}>
               {t("newRun")}
             </Button>
           )}
@@ -142,7 +154,7 @@ export default function RunEndCard({
         <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (its words stay in the button's name) */ />
       </Button>
       <Button variant="secondary" size="sm" onClick={copy} aria-label={t("copyRunLink")} title={t("copyRunLink")} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
-      {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconRestart size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />}
+      {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />}
       {next && mode && (
         <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">
           <span className="min-w-0 truncate">{modes(`${next}.name`)}</span>

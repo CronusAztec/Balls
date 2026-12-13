@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
@@ -27,6 +27,10 @@ import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
  * the size on the row's second line, cut short. A short row cuts the file's name, never its extension. A batch's clips are the
  * batch's (its block names, zips and lists them): they set no result. The testids of the fast export's card it replaces
  * (fast-export-result, fast-export-file, fast-export-publish) are kept. No Web Share of the file (D19: no free Share).
+ * (S2 review) A run that begins takes the result away, and a run that ends takes away a result of another run (the page,
+ * through the reducer below): an old result hid the next run's end on a phone and lay over its canvas on a laptop. Where the
+ * row cuts the done line short (a phone, a narrow card) a tap on the words shows it whole. Close from the keyboard hands the
+ * focus back to the control that made the clip, or to the bar's Fast export, never to the page.
  */
 
 type FastDone = Extract<FastExportState, { status: "done" }>;
@@ -56,9 +60,16 @@ export type ExportResultAction =
   | { type: "recording"; blob: Blob; seed: number | null; linkKey: string }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
+  /** --- export-result --- (S2 review) A run begins (Start, Restart Simulation, New run, a mode picked and played): the result goes. */
+  | { type: "run" }
+  /** A run ends: a result of another run (another seed, or other settings) goes, so that run's own end shows. */
+  | { type: "ended"; seed: number | null; linkKey: string }
   | { type: "close" };
 
-/** The result after `action`: a fast export's or a recording's clip, nothing for a batch's (the last result stays), none once closed. */
+/**
+ * The result after `action`: a fast export's or a recording's clip, nothing for a batch's (the last result stays), none once
+ * closed, once a run begins, or once a run of another seed or other settings ends (the clip of the run that ended stays).
+ */
 export function exportResultReducer(state: ExportResultState | null, action: ExportResultAction): ExportResultState | null {
   switch (action.type) {
     case "fast":
@@ -68,7 +79,10 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
       return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, blob: action.blob };
     }
+    case "ended":
+      return state && state.seed === action.seed && state.linkKey === action.linkKey ? state : null;
     case "start":
+    case "run":
     case "close":
       return null;
   }
@@ -91,16 +105,38 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
   const line = result.detail ? fastExportDoneLine(t, result.detail) : null;
   const dot = result.name.lastIndexOf(".");
   const icon = "min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11";
+  // (S2 review) where the row cuts the done line short, a tap on the words shows it whole (globals.css), and another cuts it again
+  const [whole, setWhole] = useState(false);
+  // (S2 review) Close pressed while the result has the focus (from the keyboard) hands it to the control that made the clip
+  // (the bar's Fast export or Record Video keeps the focus through its clip), else to the bar's Fast export or its first
+  // button: the focus fell to the page. A tap that gives no focus moves none.
+  const root = useRef<HTMLDivElement>(null);
+  const maker = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const at = document.activeElement;
+    maker.current = at instanceof HTMLElement && at.closest(".studio-transport") ? at : null;
+  }, [result]);
+  const close = () => {
+    const held = !!root.current?.contains(document.activeElement);
+    onClose();
+    if (!held) return;
+    window.requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const bar = document.querySelector(".studio-transport");
+      const to = [maker.current, bar?.querySelector<HTMLElement>("[data-fast-export] button"), bar?.querySelector<HTMLElement>("button")].find((b) => !!b && b.isConnected && !(b as HTMLButtonElement).disabled);
+      to?.focus({ preventScroll: true });
+    });
+  };
   return (
-    <div className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source}>
+    <div ref={root} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
-      <div className="export-result-text">
+      <div className="export-result-text" onClick={line ? () => setWhole((w) => !w) : undefined}>
         <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
           {/* a short row cuts the name, never its extension: "jumpingballslive-ex….webm" */}
           <span className="export-result-base">{result.name.slice(0, dot)}</span>
           <span className="shrink-0">{result.name.slice(dot)}</span>
         </p>
-        <p className="export-result-sub">
+        <p className="export-result-sub" title={line ?? undefined}>
           <span className="export-result-meta num">
             {result.durationSec !== null && `${one(result.durationSec)} s · `}
             {formatBytes(result.bytes)}
@@ -129,7 +165,7 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
         <Button size="sm" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }))} aria-label={controls("publish")} title={controls("publish")} icon={<IconUpload size={16} />} className="shrink-0 [@media(pointer:coarse)]:min-w-11" data-testid="fast-export-publish">
           <span data-result-word="">{controls("publish")}</span>
         </Button>
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("resultClose")} title={t("resultClose")} icon={<IconClose size={16} />} className={icon} data-testid="export-result-close" />
+        <Button size="sm" variant="ghost" onClick={close} aria-label={t("resultClose")} title={t("resultClose")} icon={<IconClose size={16} />} className={icon} data-testid="export-result-close" />
       </div>
     </div>
   );

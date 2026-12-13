@@ -23992,6 +23992,8 @@ await smokeBlock("tap-feedback", async () => {
 // pinned run's dock still fits. With the sheet open the dock hides (the card lay wholly behind the panel) and the stage stays;
 // closing the sheet shows it. Held sideways at 844 × 390 (the card beside the desk) the page moves no further than keeps the
 // frame under the header (the canvas's top went to -131), and on a 1280 × 720 laptop the card is under the bar as before.
+// (S2 review) Held sideways under 768 px (740 × 360, 667 × 375 in Polish) the card stays under the bar too, Restart Simulation
+// on top (the dock lay over the whole sticky bar there); and the dock's verdict shows its tick and words together or neither.
 await smokeBlock("run-end-dock", async () => {
   const geometry = () => {
     const box = (el) => {
@@ -24012,6 +24014,22 @@ await smokeBlock("run-end-dock", async () => {
       transport: box(document.querySelector(".studio-transport")),
       open: !!document.querySelector(".studio-sheet-open"),
       pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
+      // (S2 review) the bar's first button (Restart Simulation) is on top at its middle, and so is the stage frame at its own
+      bar: (() => {
+        const b = document.querySelector(".studio-transport button");
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        const y = r.top + r.height / 2;
+        const hit = y >= 0 && y < innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
+        return { name: (b.textContent ?? "").trim().slice(0, 40), onTop: !!hit && b.contains(hit) };
+      })(),
+      stageClear: (() => {
+        const f = document.querySelector(".stage-frame");
+        if (!f) return null;
+        const r = f.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && f.contains(hit);
+      })(),
       end: end && {
         ...box(end),
         height: Math.round(end.getBoundingClientRect().height),
@@ -24019,6 +24037,19 @@ await smokeBlock("run-end-dock", async () => {
         position: style.position,
         shown: style.display !== "none",
         line: end.querySelector("p")?.textContent ?? null,
+        // (S2 review) the verdict's tick and its words, each inside the verdict's line or wrapped out of sight
+        verdict: (() => {
+          const line = end.querySelector("p");
+          const tick = line?.querySelector("svg");
+          const words = line?.querySelector(".num");
+          if (!line || !tick || !words) return null;
+          const room = line.getBoundingClientRect();
+          const inside = (el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.top >= room.top - 1 && r.bottom <= room.bottom + 1 && r.right <= room.right + 1;
+          };
+          return { tick: inside(tick), words: inside(words) };
+        })(),
         next: !!end.querySelector('[data-testid="run-end-next"]'),
         buttons: [...end.querySelectorAll("button")].map((b) => {
           const r = b.getBoundingClientRect();
@@ -24125,6 +24156,22 @@ await smokeBlock("run-end-dock", async () => {
     !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.top >= laptop.end.transport.bottom - 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
     `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, transport: laptop.end.transport, end: laptop.end.end } })})`,
   );
+  // --- run-end-dock --- (S2 review) a phone held sideways under 768 px keeps the card under the bar: the dock lay over the
+  // whole sticky transport bar there (740 × 360: the dock 237-298, the bar 227-298), and Restart Simulation could not be pressed
+  const sideways = [await finish({ width: 740, height: 360, shot: "740x360" }), await finish({ width: 667, height: 375, locale: "pl", link: "?mode=classic&wc=3&s=900&seed=7", shot: "667x375-pl-pinned" })];
+  check(
+    "run-end-dock: held sideways under 768 px (740 × 360, 667 × 375 pl) the card stays under the bar, the bar's Restart Simulation can be pressed, the stage frame's middle (the run's banner) is uncovered and its top stays at or below the header",
+    sideways.every((s) => !s.error && s.ended && !!s.end?.end && !s.end.end.dock && s.end.end.position === "static" && s.end.bar?.onTop === true && s.end.stageClear === true && s.end.frame.top >= s.end.header.bottom - 1 && s.end.sw <= s.end.iw),
+    `(${JSON.stringify(sideways.map((s) => ({ error: s.error, ended: s.ended, end: s.end && { y: s.end.y, frame: s.end.frame, header: s.end.header, transport: s.end.transport, bar: s.end.bar, stageClear: s.end.stageClear, end: s.end.end && { dock: s.end.end.dock, position: s.end.end.position, top: s.end.end.top } } })))})`,
+  );
+  // the verdict, its tick and its words in one piece, shows whole or not at all: a lone tick stood before the buttons on phones
+  const tablet = await finish({ width: 820, height: 1180, shot: "820x1180" });
+  const oneVerdict = (s) => !!s.end?.end?.verdict && s.end.end.verdict.tick === s.end.end.verdict.words;
+  check(
+    "run-end-dock: the dock's verdict shows its tick and its words together or neither (360-390 px phones, 320 × 568 pl with four buttons), and an 820 × 1180 tablet's dock shows both, moving nothing",
+    [...phones, small].every(oneVerdict) && !small.end.end.verdict.tick && !tablet.error && tablet.ended && still(tablet) && docked(tablet.end) && tablet.end.end.verdict?.tick === true && tablet.end.end.verdict.words === true,
+    `(${JSON.stringify([...phones, small, tablet].map((s) => ({ error: s.error, iw: s.end?.iw, verdict: s.end?.end?.verdict, buttons: s.end?.end?.buttons?.length })))})`,
+  );
 });
 
 // --- export-result --- (round four S2.2) A finished clip ends the same way on every screen: one result over the foot of the
@@ -24135,7 +24182,9 @@ await smokeBlock("run-end-dock", async () => {
 // the scroll and the stage frame stay put and the result is wholly on the screen; Download again saves the same file, Close
 // takes it away, and a Free clip carries the watermark tag. After Record Video stops (which said nothing before) the same
 // result shows, without a length. On a phone the result takes the run-end dock's place, which comes back once it is closed;
-// on a laptop "Link copied!" shows above it.
+// on a laptop "Link copied!" shows above it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
+// (740 × 360) the transport bar stands above the result's row; from a page scrolled down nothing moves for the result or the
+// chip; a card under 34rem is one row; Close from the keyboard hands the focus to the bar; Start takes an old result away.
 await smokeBlock("export-result", async () => {
   const geometry = () => {
     const box = (el) => {
@@ -24162,13 +24211,35 @@ await smokeBlock("export-result", async () => {
       pad: parseFloat(getComputedStyle(document.querySelector(".studio-main")).paddingBottom),
       results: document.querySelectorAll('[data-testid="fast-export-result"]').length,
       notes: document.querySelector(".studio-notes")?.textContent ?? "",
+      // (S2 review) each of the bar's buttons on the screen is on top at its middle (not the speeds' hidden room before a run),
+      // and where the keyboard's focus is
+      bar: [...document.querySelectorAll(".studio-transport button")]
+        .filter((b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility === "visible")
+        .map((b) => {
+          const r = b.getBoundingClientRect();
+          const y = r.top + r.height / 2;
+          const hit = y >= 0 && y < innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
+          return { name: (b.getAttribute("aria-label") || b.textContent || "").trim().slice(0, 30), onTop: !!hit && b.contains(hit) };
+        }),
+      focus: document.activeElement && { tag: document.activeElement.tagName, inBar: !!document.activeElement.closest(".studio-transport") },
       result: result && {
         ...box(result),
         source: result.getAttribute("data-export-source"),
         position: getComputedStyle(result).position,
+        whole: result.hasAttribute("data-whole"),
+        cut: (() => {
+          const sub = result.querySelector(".export-result-sub");
+          return sub ? sub.scrollWidth > sub.clientWidth + 1 : null;
+        })(),
         name: result.querySelector('[data-testid="fast-export-file"]')?.textContent ?? null,
         length: meta ? [...meta.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") : null,
         line: result.querySelector(".export-result-line")?.textContent ?? null,
+        // (S2 review) one row: the done line lies beside the buttons, not under them
+        beside: (() => {
+          const line = result.querySelector(".export-result-line")?.getBoundingClientRect();
+          const button = result.querySelector("button")?.getBoundingClientRect();
+          return !!line && !!button && line.top < button.bottom;
+        })(),
         tag: !!result.querySelector("[data-watermark-tag]"),
         buttons: [...result.querySelectorAll("button")].map((b) => {
           const r = b.getBoundingClientRect();
@@ -24177,7 +24248,7 @@ await smokeBlock("export-result", async () => {
       },
     };
   };
-  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, shot }) => {
+  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, shot }) => {
     const seen = {};
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, ...(free ? { license: null } : {}) });
     try {
@@ -24203,6 +24274,14 @@ await smokeBlock("export-result", async () => {
         await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 });
         await p.waitForTimeout(1500);
       }
+      // (S2 review) from a page scrolled down: by some pixels, or ("bar") just as far as shows the bar's Fast export whole
+      if (scroll === "bar")
+        await p.evaluate(() => {
+          const r = document.querySelector(".studio-transport [data-fast-export] button")?.getBoundingClientRect();
+          if (r && r.bottom > innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - innerHeight) + 8, behavior: "instant" });
+        });
+      else if (scroll) await p.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
+      if (scroll) await p.waitForTimeout(400);
       seen.before = await p.evaluate(geometry);
       const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
       if (how === "record") await press(p.getByRole("button", { name: /^Record Video/ }).first());
@@ -24213,6 +24292,16 @@ await smokeBlock("export-result", async () => {
       await p.waitForTimeout(1200);
       seen.after = await p.evaluate(geometry);
       if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
+      if (expand) {
+        // (S2 review) a tap on the words shows the done line whole, and another cuts it short again
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.whole = await p.evaluate(geometry);
+        if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}-whole.png`) });
+        await press(p.locator(".export-result-text"));
+        await p.waitForTimeout(300);
+        seen.folded = await p.evaluate(geometry);
+      }
       if (copy) {
         await press(p.getByTestId("export-result-copy"));
         await p.getByTestId("share-copied").waitFor({ timeout: 5000 }).catch(() => {});
@@ -24223,7 +24312,11 @@ await smokeBlock("export-result", async () => {
       const again = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
       await press(p.getByTestId("export-result-save"));
       seen.again = await saved(await again);
-      await press(p.getByTestId("export-result-close"));
+      if (keys) {
+        // (S2 review) Close from the keyboard hands the focus back to the bar, not to the page's body
+        await p.getByTestId("export-result-close").focus();
+        await p.keyboard.press("Enter");
+      } else await press(p.getByTestId("export-result-close"));
       await p.waitForTimeout(500);
       seen.closed = await p.evaluate(geometry);
     } catch (err) {
@@ -24242,7 +24335,7 @@ await smokeBlock("export-result", async () => {
   const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
   const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
   const tablet = await clip({ width: 820, height: 1180, shot: "820x1180" });
-  const phone = await clip({ width: 390, height: 844, free: true, shot: "390x844-free" });
+  const phone = await clip({ width: 390, height: 844, free: true, expand: true, shot: "390x844-free" });
   const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
   check(
     "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
@@ -24288,6 +24381,71 @@ await smokeBlock("export-result", async () => {
     "export-result: on a phone the result of Export this run takes the run-end dock's place above the tab rail, and the dock comes back once it is closed",
     !ended.error && !!ended.before?.dock?.shown && fastShown(ended) && docked(ended) && !!ended.after.dock && !ended.after.dock.shown && !!ended.closed?.dock?.shown && near(ended.closed.dock.bottom, ended.closed.rail?.top),
     `(${JSON.stringify(brief(ended))})`,
+  );
+  // --- export-result --- (S2 review) the cases the review found: the done line cut short on a phone, a phone held sideways,
+  // a page scrolled down, a narrow card beside the desk, Close from the keyboard, and a run that begins after the export
+  check(
+    "export-result: on a phone a tap on the result's words shows its done line whole (the row grows upwards, still on the rail) and another cuts it short again, the page unmoved",
+    phone.after?.result?.cut === true && !!phone.whole?.result && phone.whole.result.whole && phone.whole.result.cut === false && inView(phone.whole) && near(phone.whole.result.bottom, phone.whole.rail?.top) && phone.whole.result.height > phone.after.result.height && !!phone.folded?.result && !phone.folded.result.whole && phone.folded.result.cut === true && near(phone.folded.y, phone.before?.y),
+    `(${JSON.stringify({ after: phone.after?.result && { height: phone.after.result.height, cut: phone.after.result.cut }, whole: phone.whole && { y: phone.whole.y, rail: phone.whole.rail, result: phone.whole.result && { top: phone.whole.result.top, bottom: phone.whole.result.bottom, height: phone.whole.result.height, whole: phone.whole.result.whole, cut: phone.whole.result.cut } }, folded: phone.folded && { y: phone.folded.y, whole: phone.folded.result?.whole, cut: phone.folded.result?.cut } })})`,
+  );
+  const sideways = await clip({ width: 740, height: 360, shot: "740x360" });
+  const s = sideways.after;
+  check(
+    "export-result: on a phone held sideways (740 × 360) the result is the row above the tab rail, the sticky transport bar stands right above it with every button on top (the row lay over the whole bar), and nothing moves",
+    fastShown(sideways) && s.result.position === "fixed" && near(s.result.bottom, s.rail?.top) && s.transport.bottom <= s.result.top + 1 && s.bar.length >= 3 && s.bar.every((b) => b.onTop) && s.result.buttons.length === 4 && s.result.buttons.every((b) => b.h >= 44 && b.right <= s.iw),
+    `(${JSON.stringify({ ...brief(sideways).after, bar: s?.bar })})`,
+  );
+  const scrolled = await clip({ width: 1280, height: 720, touch: false, scroll: 150, copy: true, keys: true, shot: "1280x720-scrolled" });
+  check(
+    "export-result: from a 1280 × 720 page scrolled down 150 px the result and then \"Link copied!\" come with the page unmoved (it jumped up 84 px and 31 px), and Close from the keyboard hands the focus back to the bar",
+    fastShown(scrolled) && near(scrolled.before.y, 150) && !!scrolled.copied?.chip && near(scrolled.copied.y, scrolled.before.y) && scrolled.closed?.results === 0 && near(scrolled.closed.y, scrolled.before.y) && scrolled.closed.focus?.tag === "BUTTON" && scrolled.closed.focus.inBar === true,
+    `(${JSON.stringify({ ...brief(scrolled), copied: scrolled.copied && { y: scrolled.copied.y, chip: scrolled.copied.chip }, closed: scrolled.closed && { y: scrolled.closed.y, results: scrolled.closed.results, focus: scrolled.closed.focus } })})`,
+  );
+  const short = await clip({ width: 844, height: 390, scroll: "bar", shot: "844x390-scrolled" });
+  const narrow = await clip({ width: 900, height: 700, touch: false, shot: "900x700" });
+  check(
+    "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled just to the Fast export) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
+    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.bottom <= r.after.frame.bottom) && short.before.y > 0,
+    `(${JSON.stringify([short, narrow].map(brief))})`,
+  );
+  // a run that begins takes the last clip's result away: on a phone it hid the run's end (the dock yields to it), on a laptop
+  // it lay over the new run's canvas
+  const fresh = async ({ width, height, touch = true, shot }) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const press = (l) => (touch ? l.tap() : l.click());
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=4&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+      await press(p.locator(".studio-transport [data-fast-export] button").first());
+      seen.download = (await download)?.suggestedFilename() ?? null;
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(800);
+      seen.after = await p.evaluate(geometry);
+      await press(p.locator(".studio-transport button").first());
+      await p.waitForTimeout(600);
+      seen.playing = await p.evaluate(geometry);
+      await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+      seen.ended = await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1500);
+      seen.end = await p.evaluate(geometry);
+      if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const begun = [await fresh({ width: 390, height: 844, shot: "390x844-new-run" }), await fresh({ width: 1280, height: 720, touch: false, shot: "1280x720-new-run" })];
+  check(
+    "export-result: Start after a fast export takes its result away (390 × 844, 1280 × 720), and on a phone the run's end then shows on the rail",
+    begun.every((r) => !r.error && /^jumpingballslive-export\./.test(r.download ?? "") && r.after?.results === 1 && r.playing?.results === 0 && r.ended && r.end?.results === 0) && !!begun[0].end?.dock?.shown && near(begun[0].end.dock.bottom, begun[0].end.rail?.top),
+    `(${JSON.stringify(begun.map((r) => ({ error: r.error, download: r.download, after: r.after?.results, playing: r.playing?.results, ended: r.ended, end: r.end && { results: r.end.results, dock: r.end.dock, rail: r.end.rail } })))})`,
   );
 });
 

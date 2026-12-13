@@ -13,7 +13,7 @@ import es from "../messages/es.json";
  * --- export-result --- (round four S2.2) One result for every finished clip (studio/ExportResult.tsx): a fast export's
  * with its length and done line, a recording's without a length (the recorder does not know it), none for a batch's clips
  * (the batch keeps its own), gone once closed or once the next clip starts. Where it shows on each screen is the smoke
- * suite's export-result block.
+ * suite's export-result block. (S2 review) Gone too once a run begins, and once a run of another seed or other settings ends.
  */
 
 type FastDone = Extract<FastExportState, { status: "done" }>;
@@ -61,6 +61,33 @@ describe("the export result", () => {
     expect(exportResultReducer(null, { type: "close" })).toBeNull();
   });
 
+  // --- export-result --- (S2 review) an old result hid the next run's end on a phone and lay over its canvas on a laptop
+  it("goes when a run begins, and when a run of another seed or other settings ends; the clip of the run that ended stays", () => {
+    const shown = exportResultReducer(null, fastClip());
+    expect(exportResultReducer(shown, { type: "run" })).toBeNull();
+    expect(exportResultReducer(null, { type: "run" })).toBeNull();
+    // the run the clip was made of ends (an export mid-run, then the run plays on to its end): the result stays
+    expect(exportResultReducer(shown, { type: "ended", seed: 21, linkKey: "mode=classic&s=900" })).toBe(shown);
+    // another seed (a Restart mid-run), other settings, or a race's run (no seed) against a seeded clip: it goes
+    expect(exportResultReducer(shown, { type: "ended", seed: 22, linkKey: "mode=classic&s=900" })).toBeNull();
+    expect(exportResultReducer(shown, { type: "ended", seed: 21, linkKey: "mode=classic&s=800" })).toBeNull();
+    expect(exportResultReducer(shown, { type: "ended", seed: null, linkKey: "mode=classic&s=900" })).toBeNull();
+    expect(exportResultReducer(null, { type: "ended", seed: 21, linkKey: "mode=classic&s=900" })).toBeNull();
+    // a race's recording (no seed) stays at the end of that race
+    const race = exportResultReducer(null, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: null, linkKey: "mode=race&ar=2" });
+    expect(exportResultReducer(race, { type: "ended", seed: null, linkKey: "mode=race&ar=2" })).toBe(race);
+  });
+
+  it("is wired to the run: a run that begins or ends tells the result, and the fast export's own pause and resume do not", () => {
+    const page = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    const block = page.slice(page.indexOf("const runWas = useRef({ started: false, finished: false });"), page.indexOf("}, [isStarted, finished]);"));
+    expect(block.length).toBeGreaterThan(200);
+    expect(block).toContain('if (isStarted && !finished && (!was.started || was.finished)) setExportResult((last) => exportResultReducer(last, { type: "run" }));');
+    expect(block).toContain("else if (isStarted && finished && !was.finished) {");
+    expect(block).toContain('setExportResult((last) => exportResultReducer(last, { type: "ended", seed, linkKey }));');
+    expect(block).not.toMatch(/isPaused/);
+  });
+
   it("says a fast export's done line as the card under the bar did, whole loops and the levelled sound included, in the three languages", () => {
     const line = (messages: unknown, locale: string) => fastExportDoneLine(createTranslator({ locale, messages: messages as never, namespace: "FastExport" as never }) as never, DONE);
     // the smoke suite reads these words (/Exported a .* s (MP4|WEBM) in/, "Cut to N whole loops of X s", "(+1.1 dB)")
@@ -102,5 +129,11 @@ describe("the export result", () => {
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.studio-stage-column:has\(\.export-result\) \.run-dock \{\s*display: none;/);
     expect(css).toMatch(/\.studio-main:has\(\.studio:not\(\.studio-sheet-open\) \.export-result\) \{\s*padding-bottom: var\(--run-dock-h\);/);
+    // (S2 review) the stage's foot is never the browser's scroll anchor (a page scrolled down jumped as the result or the chip
+    // came), a narrow card is one row, and on a phone held sideways the sticky bar sits on the result's row, not under it
+    const foot = css.slice(css.indexOf("  .stage-foot {"), css.indexOf("}", css.indexOf("  .stage-foot {")));
+    expect(foot).toContain("overflow-anchor: none;");
+    expect(css).toMatch(/@container export-result \(width < 34rem\) \{\s*\.export-result-text \{\s*display: block;/);
+    expect(css).toMatch(/@media \(width < 768px\) and \(orientation: landscape\) and \(max-height: 500px\) \{\s*\.studio:not\(\.studio-sheet-open\):has\(\.export-result\) \.studio-transport \{\s*bottom: calc\(var\(--studio-rail-h\) \+ var\(--run-dock-h\)\);/);
   });
 });

@@ -134,9 +134,12 @@ describe("the run-end card", () => {
     // the sheet's own query (the panel's bottom sheet of a phone or a portrait tablet), the same literal in both files
     expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
     expect(card).toContain(`const sheet = useMediaQuery("${query}");`);
-    // the sheet's layout scrolls nothing: the effect stops there, before any measure
-    expect(card).toContain("if (!el || sheet) return;");
-    expect(card.indexOf("if (!el || sheet) return;")).toBeLessThan(card.indexOf("window.scrollBy("));
+    // (S2 review) ...but a phone held sideways keeps the card: there the dock lay over the whole sticky bar and the end banner
+    expect(card).toContain('const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");');
+    expect(card).toContain("const dock = sheet && !sideways;");
+    // the dock scrolls nothing: the effect stops there, before any measure
+    expect(card).toContain("if (!el || dock) return;");
+    expect(card.indexOf("if (!el || dock) return;")).toBeLessThan(card.indexOf("window.scrollBy("));
     // beside the stage only the fold counts, and the page moves at most as far as keeps the stage frame's top at or below
     // the sticky header's bottom (round three, fix: a scroll took a 360 × 740 phone's stage 54 px under it; at 844 × 390 the
     // card scrolled the canvas's top to -131)
@@ -154,7 +157,8 @@ describe("the run-end card", () => {
     // as tall as the dock while it shows
     const dock = card.slice(card.indexOf('<div className="run-dock" data-testid="run-end">'));
     expect(dock.length).toBeGreaterThan(200);
-    expect(card.indexOf("if (!sheet)")).toBeLessThan(card.indexOf('<div className="run-dock"'));
+    expect(card).toContain("if (!dock)\n");
+    expect(card.indexOf("if (!dock)")).toBeLessThan(card.indexOf('<div className="run-dock"'));
     expect(dock).toContain('data-testid="run-end-next"');
     expect(dock).toContain('{verdict("run-dock-verdict")}');
     expect(dock).toContain('aria-label={t("newRun")}');

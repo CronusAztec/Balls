@@ -3121,6 +3121,22 @@ export default function Simulator() {
   useEffect(() => {
     if (fastRunning || isRecording) setExportResult((last) => exportResultReducer(last, { type: "start" }));
   }, [fastRunning, isRecording]);
+  // --- export-result --- (S2 review) ...and so does a run that begins (Start, Restart Simulation or New run on a finished run,
+  // a mode picked and played), and a run that ends takes away a result of another run (another seed or other settings, as
+  // after a Restart mid-run): an old result hid the next run's end on a phone (the dock yields to it) and lay over the next
+  // run's canvas on a laptop. The fast export's own pause and resume start no run.
+  const runWas = useRef({ started: false, finished: false });
+  useEffect(() => {
+    const was = runWas.current;
+    runWas.current = { started: isStarted, finished };
+    if (isStarted && !finished && (!was.started || was.finished)) setExportResult((last) => exportResultReducer(last, { type: "run" }));
+    else if (isStarted && finished && !was.finished) {
+      const seed = settings.arenaCount > 1 ? null : (engineRef.current?.getSeed() ?? null); // (the seed the run-end card's link carries)
+      const linkKey = settingsToSearchParams(settings).toString();
+      setExportResult((last) => exportResultReducer(last, { type: "ended", seed, linkKey }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStarted, finished]);
   const exportResultLinked = useMemo(() => exportResult !== null && settingsToSearchParams(settings).toString() === exportResult.linkKey, [exportResult, settings]);
   // --- whole-run-export --- (round four S2.3) `untilSec`: the length of the finished run the run-end card's Export this run
   // renders (only that caller passes it): the file lasts the whole run (lib/runLink.ts exportSecondsOf), never less than the

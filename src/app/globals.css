@@ -777,16 +777,13 @@ dialog.ui-dialog[open] {
     line-height: 20px;
     white-space: nowrap;
   }
-  /* (an empty first item a line tall: the tick and the words after it show whole on that line or wrap out of sight) */
+  /* (an empty first item a line tall: the tick and the words, one item, show whole on that line or wrap out of sight) */
   .run-dock-verdict::before {
     content: "";
     height: 20px;
   }
   .run-dock-verdict svg {
     height: 20px;
-  }
-  .run-dock-verdict > span {
-    margin-inline-start: 8px;
   }
   .run-dock-next {
     min-width: 3rem;
@@ -817,6 +814,9 @@ dialog.ui-dialog[open] {
     align-items: center;
     gap: 8px;
     padding-bottom: 12px;
+    /* (S2 review) never the browser's scroll anchor: the foot grows upwards as the result or the chip comes, and a page
+       scrolled down jumped up by as much (84 px at 1280 × 720, 31 px and back for the chip) */
+    overflow-anchor: none;
   }
   .export-result {
     pointer-events: auto;
@@ -891,6 +891,35 @@ dialog.ui-dialog[open] {
       display: none;
     }
   }
+  /* (S2 review) A card under 34rem (a stage beside the desk at 900 × 700, or 844 × 390) is the phone's one row, not three or
+     four rows over half the frame: the name over the length and size, the done line after them, cut short; a tap on the
+     words shows the line whole (the row grows upwards), and another puts it back */
+  @container export-result (width < 34rem) {
+    .export-result-text {
+      display: block;
+      min-width: 0;
+      flex: 1 1 0;
+    }
+    .export-result-sub {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .export-result-meta {
+      vertical-align: top;
+    }
+    .export-result-line {
+      padding: 0;
+    }
+    .export-result-line::before {
+      content: " · ";
+      color: var(--color-ink-3);
+    }
+    .export-result[data-whole] .export-result-sub {
+      white-space: normal;
+    }
+  }
   @media (width < 768px), (width < 900px) and (orientation: portrait) {
     .studio .export-result {
       width: auto;
@@ -933,6 +962,15 @@ dialog.ui-dialog[open] {
       z-index: 25;
       margin: 0;
     }
+    /* (S2 review) the done line whole on a tap: the row as tall as its words */
+    .studio .export-result[data-whole] {
+      height: auto;
+      min-height: var(--run-dock-h);
+      padding-block: 6px;
+    }
+    .studio .export-result[data-whole] .export-result-sub {
+      white-space: normal;
+    }
     .studio-sheet-open .export-result {
       align-self: stretch;
       margin-bottom: -12px;
@@ -942,6 +980,15 @@ dialog.ui-dialog[open] {
     }
     .studio-stage-column:has(.export-result) .run-dock {
       display: none;
+    }
+  }
+  /* (S2 review) A phone held sideways (under 500 px tall): the stage frame fills the room between the header and the rail,
+     and the sticky bar lies over its foot, so the result's row covered the whole bar (Start, Record Video, Fast export).
+     While it shows, the bar sits on it instead, and comes back down once it is closed. (The run's end is the card there:
+     RunEndCard.tsx.) */
+  @media (width < 768px) and (orientation: landscape) and (max-height: 500px) {
+    .studio:not(.studio-sheet-open):has(.export-result) .studio-transport {
+      bottom: calc(var(--studio-rail-h) + var(--run-dock-h));
     }
   }
 
