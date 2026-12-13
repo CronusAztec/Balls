@@ -1052,7 +1052,11 @@ dialog.ui-dialog[open] {
      Fast export, Copy share link) whole, a scroll down. Only while a fast export runs is it the one line there too: its
      readout and Cancel (212 px at the least) do not fit the second row beside the other buttons, and on the line the bar
      keeps them in view. From 844 px Fast export is whole on the line before a run in all three languages. A button the
-     keyboard reaches clears the fade (the bar's scroll padding at its end, and no fade while the keyboard is in the bar). */
+     keyboard reaches clears the fade (the bar's scroll padding at its end, and no fade while the keyboard is in the bar).
+     The scrolling bar is the box its unseen words are placed in (position: relative, as the sticky bar over a phone's sheet
+     is): their box was the studio's, so a word stayed where its button stood before the bar scrolled, past the scroll's
+     clip, and a running export widened the page by 17 px at 800 × 360 (pl) and 22 px at 780 × 360 (es), which a phone
+     met by zooming the whole page out. */
   @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) {
     .studio {
       --studio-short-chrome: 119px;
@@ -1064,6 +1068,7 @@ dialog.ui-dialog[open] {
       width: min(calc(100cqw - 24px), max(240px, calc((var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)));
     }
     .studio-transport:has([data-fast-export="running"]) {
+      position: relative;
       flex-wrap: nowrap;
       overflow-x: auto;
       padding-right: 32px;
@@ -1084,6 +1089,7 @@ dialog.ui-dialog[open] {
   }
   @media (orientation: landscape) and (max-height: 500px) and (844px <= width < 1280px) {
     .studio-transport {
+      position: relative;
       flex-wrap: nowrap;
       overflow-x: auto;
       padding-right: 32px;

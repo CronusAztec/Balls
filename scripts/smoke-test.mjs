@@ -25301,7 +25301,8 @@ await smokeBlock("sideways-phone", async () => {
         const bar = document.querySelector(".studio-transport");
         const b = bar.getBoundingClientRect();
         const cancel = [...bar.querySelectorAll('[data-fast-export="running"] button')].pop()?.getBoundingClientRect();
-        return { bar: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, cancel: cancel ? { left: Math.round(cancel.left), right: Math.round(cancel.right), top: Math.round(cancel.top), bottom: Math.round(cancel.bottom) } : null, ih: innerHeight, sideways: document.documentElement.scrollWidth - innerWidth };
+        // (the page's own overflow, not against innerWidth: a phone zooms a wider page out, and innerWidth grows with it)
+        return { bar: { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top), bottom: Math.round(b.bottom) }, cancel: cancel ? { left: Math.round(cancel.left), right: Math.round(cancel.right), top: Math.round(cancel.top), bottom: Math.round(cancel.bottom) } : null, ih: innerHeight, iw: innerWidth, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       });
       await p.locator('.studio-transport [data-fast-export="running"] button').last().tap();
       await p.waitForSelector('.studio-transport [data-fast-export="running"]', { state: "detached", timeout: 15000 });
@@ -25319,11 +25320,11 @@ await smokeBlock("sideways-phone", async () => {
     band.push(seen);
   }
   check(
-    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar wraps with every button whole inside it and no sideways scroll, before a run and while one plays; the whole canvas and Start (then Pause) on the first screen, the desk a column; a fast export's Cancel is whole on the bar and the screen",
+    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar wraps with every button whole inside it and no sideways scroll, before a run and while one plays; the whole canvas and Start (then Pause) on the first screen, the desk a column; a fast export's Cancel is whole on the bar and the screen, and the page no wider than the screen (not zoomed out)",
     band.every((r) => {
       const g = r.first;
       const x = r.exporting;
-      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sideways <= 0 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= x.bar.left && x.cancel.right <= x.bar.right && x.cancel.top >= 0 && x.cancel.bottom <= x.ih && x.sideways <= 0;
+      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sideways <= 0 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= x.bar.left && x.cancel.right <= x.bar.right && x.cancel.top >= 0 && x.cancel.bottom <= x.ih && x.sideways <= 0 && x.iw === Number(r.size.split("x")[0]);
     }),
     `(${JSON.stringify(band)})`,
   );
