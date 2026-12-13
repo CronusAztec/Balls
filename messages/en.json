@@ -5155,8 +5155,8 @@
         "2": "Play a random route of this many stages, or set it to zero to play your own."
       }
     },
-    "basicsAlso": "Every mode also starts with the basics.",
-    "basicsOnly": "The studio's first block holds the basics every mode starts with.",
+    "basicsAlso": "This mode also starts with these basic settings.",
+    "basicsOnly": "The studio's first block holds this mode's basic settings.",
     "basicsTitle": "Start with the basics",
     "relatedTitle": "Related modes",
     "allModes": "See every mode",
@@ -6066,6 +6066,8 @@
       "preview": "Preview",
       "previewLabel": "Live preview: {mode}",
       "previewOpen": "Open {mode} in the studio",
+      "previewPause": "Pause preview",
+      "previewPlay": "Play preview",
       "statModes": "Modes",
       "statExport": "Export",
       "statPrice": "Playing",

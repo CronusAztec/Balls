@@ -12,6 +12,7 @@ import type { ModeId } from "@/lib/physics/types";
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
 import PlayLink from "./PlayLink"; // --- play-on-arrival ---
+import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
 
 /*
  * --- site-redesign --- The landing hero: the headline (at most eight words), one sentence, the primary action, the way
@@ -26,6 +27,12 @@ import PlayLink from "./PlayLink"; // --- play-on-arrival ---
  * --- inline-links --- (round four S1.3) The pricing line's link is underlined: its colour alone was 2.37:1 against the line.
  * --- link-pending --- (round four S1.3) The call to action and the pictures dim at the tap until the studio arrives
  * (StudioLink, PlayLink, lib/linkPending.ts).
+ * --- last-studio --- (round four S3.2) A returning visitor's eyebrow is "Continue where you left off · <mode>", a link back to
+ * their last studio (ContinueLastVisit: after mount, from this browser's own memory; the page's HTML keeps the eyebrow).
+ * --- sideways-hero --- (round four S3.2) On a phone held sideways (landscape, at most 500 px high) the hero's paddings and gaps
+ * shrink and the headline and its line take the screen's width, so the buttons sit in the first screen from 844 × 390 in every
+ * language (in English they started at 404 px there). Download for Windows takes no row on a touch phone under 768 px, which
+ * cannot run the app (the footer and the menu still link the download page).
  */
 
 /** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
@@ -40,14 +47,19 @@ export default function Hero() {
   const count = modesForFilter("all").length;
   return (
     <section className="border-b border-line" aria-labelledby="hero-title">
-      <div className="site-container grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_270px] lg:gap-20 lg:py-20 xl:gap-28">
+      <div className="site-container grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_270px] lg:gap-20 lg:py-20 xl:gap-28 [@media(orientation:landscape)_and_(max-height:500px)]:py-6">
         <div className="min-w-0">
-          <div className="eyebrow text-ink-3">{t("hero.eyebrow")}</div>
-          <h1 id="hero-title" className="mt-5 max-w-[17ch] text-2xl font-bold text-ink sm:text-3xl lg:text-4xl">
+          {/* --- last-studio --- the eyebrow, or for a returning visitor the way back to their last studio */}
+          <ContinueLastVisit>
+            <div className="eyebrow text-ink-3">{t("hero.eyebrow")}</div>
+          </ContinueLastVisit>
+          {/* --- sideways-hero --- (a phone held sideways: smaller gaps, and the headline and the line take the screen's width, two lines
+              each instead of four in Polish and Spanish) */}
+          <h1 id="hero-title" className="mt-5 max-w-[17ch] text-2xl font-bold text-ink sm:text-3xl lg:text-4xl [@media(orientation:landscape)_and_(max-height:500px)]:mt-3 [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none">
             {t("hero.title")}
           </h1>
-          <p className="mt-6 max-w-[46ch] text-base text-ink-2 sm:text-lg">{t("hero.sub", { count })}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <p className="mt-6 max-w-[46ch] text-base text-ink-2 sm:text-lg [@media(orientation:landscape)_and_(max-height:500px)]:mt-3 [@media(orientation:landscape)_and_(max-height:500px)]:max-w-[70ch]">{t("hero.sub", { count })}</p>
+          <div className="mt-8 flex flex-wrap items-center gap-3 [@media(orientation:landscape)_and_(max-height:500px)]:mt-5">
             <StudioLink className={buttonClass({ variant: "primary", size: "md" })} data-track="cta_click" data-track-id="hero_studio">
               {t("nav.openStudio")}
               <IconArrowRight size={18} />
@@ -57,7 +69,10 @@ export default function Hero() {
             <a href="#modes" className={buttonClass({ variant: "ghost", size: "md" })}>
               {t("hero.seeModes")}
             </a>
-            <DownloadAppButton label={desktop("heroButton")} note={desktop("heroNote")} />
+            {/* --- sideways-hero --- not on a touch phone under 768 px: it cannot run the app (the wrapper adds no box of its own) */}
+            <span className="contents [@media(pointer:coarse)_and_(max-width:767px)]:hidden">
+              <DownloadAppButton label={desktop("heroButton")} note={desktop("heroNote")} />
+            </span>
           </div>
           {/* --- studio-first-open --- below 1024 px: four modes' pictures, each a way into the studio with that mode */}
           <ul className="mt-6 grid max-w-md grid-cols-4 gap-2 sm:gap-3 lg:hidden" data-testid="hero-modes">

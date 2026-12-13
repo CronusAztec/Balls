@@ -1,0 +1,53 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { Link, useWarmUp } from "@/i18n/navigation";
+import { assetPath } from "@/lib/site";
+import { readLastStudio, studioQueryMode } from "@/lib/lastStudio";
+import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
+
+/*
+ * --- last-studio --- (round four S3.2) The landing hero's way back: a returning visitor sees "Continue where you left off ·
+ * <mode>" where the hero's eyebrow stands, and is back in their last studio in one tap. The studio's last address is kept in
+ * this browser only (lib/lastStudio.ts, the studio's own key: no new stored value), so the page's HTML shows the eyebrow
+ * (`children`) and the link takes its place only after mount, and only for a mode this page can name (Modes.<id>.name).
+ * The row keeps the eyebrow's 18 px and one line: the mode's name is cut with an ellipsis (the longest, "Continue where you
+ * left off · Metronomes & Polyrhythms", is wider than a 360 px phone's line), and the link's title and name carry the whole
+ * text. On a touch screen its target is 44 px high (18 + 2 × 13): the padding is taken back by the margin, as the hero's
+ * pricing link does, so the row keeps its 18 px.
+ * A plain link: it warms the studio up on intent and dims at the tap, but it does not play on arrival (D16, the owner's) –
+ * the studio opens the run paused, as its own Continue does. Its picture is a background, not an <img>: the mode cards stay
+ * the page's only <img> of each preview.
+ */
+export default function ContinueLastVisit({ children }: { children: ReactNode }) {
+  const site = useTranslations("SiteRedesign");
+  const modes = useTranslations("Modes");
+  const warm = useWarmUp("/simulator");
+  const [query, setQuery] = useState<string | null>(null);
+  useEffect(() => setQuery(readLastStudio()), []);
+  const mode = query ? studioQueryMode(query) : null;
+  if (!query || !mode || !modes.has(`${mode}.name`)) return <>{children}</>;
+  const name = modes(`${mode}.name`);
+  const words = site("studio.continueLast");
+  const label = `${words} · ${name}`;
+  return (
+    <div className="eyebrow flex min-w-0 text-ink-3">
+      <Link
+        {...warm}
+        href={`/simulator${query}`}
+        onClick={pendingClick}
+        title={label}
+        aria-label={label}
+        className="flex min-w-0 max-w-full items-center gap-2 text-accent hover:text-accent-strong [@media(pointer:coarse)]:-my-[13px] [@media(pointer:coarse)]:py-[13px]"
+        data-testid="landing-continue"
+        data-mode={mode}
+      >
+        <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-sm border border-line bg-surface-2 bg-cover bg-center" style={{ backgroundImage: `url("${assetPath(`/modes/${mode}.webp`)}")` }} />
+        <span className="shrink-0 whitespace-nowrap">{words} ·</span>
+        <span className="min-w-0 truncate">{name}</span>
+      </Link>
+    </div>
+  );
+}
+// --- end last-studio ---

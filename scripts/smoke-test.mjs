@@ -1065,7 +1065,9 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 // returns to the card the visitor left from the landing page, and is a link to the wall for a visitor who came another way.
 {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const heroLinks = await page.$$eval("section[aria-labelledby=hero-title] a", (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
+  // (--- last-studio --- round four S3.2: the eyebrow's Continue, which a visitor with a last studio gets above the headline, is
+  // no hero action: this suite's page has one from the earlier blocks, and the landing-continue block checks it)
+  const heroLinks = await page.$$eval('section[aria-labelledby=hero-title] a:not([data-testid="landing-continue"])', (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
   const shortcutsOf = () => page.$$eval("footer p[aria-label]", (rows) => rows.map((p) => [...p.querySelectorAll("kbd")].map((k) => (k.textContent ?? "").trim()).join("+")));
   const shortcuts = { landing: await shortcutsOf() };
   await page.goto(`${BASE}/en/pricing/`, { waitUntil: "networkidle" });
@@ -24786,6 +24788,314 @@ await smokeBlock("search-lab-game", async () => {
     "search-lab-game: in the studio's mode picker with Mode Lab on Ring Breaker, 'thin ice' leads with Thin Ice's card, which switches to Thin Ice and plays it",
     !picker.error && picker.before === "ringBreaker" && picker.lead === "game:thinIce" && picker.open === 0 && picker.catalog === "thinIce" && picker.played && picker.blp === "thinIce",
     `(${JSON.stringify(picker)})`,
+  );
+});
+
+// --- last-studio --- (round four S3.2) A returning visitor's way back from the landing page (src/components/site/ContinueLastVisit.tsx,
+// lib/lastStudio.ts): after a visit to ?mode=polyrhythm&seed=5 (Metronomes & Polyrhythms, the longest mode name), the hero's
+// eyebrow is "Continue where you left off · <mode>", a link to that very query. Each check opens its own browser contexts (this
+// suite's main page keeps a last studio from the earlier blocks). At 360 × 740 in Polish (touch) and 1280 × 800 in English: the
+// row has the box the page's HTML gives the eyebrow (a context without JavaScript), the headline stays where it was, no layout
+// shift, one line (on the phone the name ends in an ellipsis, the link's name and title hold the whole text), a 44 px target on
+// touch, no <img>; the link opens the stored query and the run waits for Start there (no play on arrival: D16 is the owner's).
+// A first visit and a stored query of a mode the page does not know keep the eyebrow.
+// --- sideways-hero --- (round four S3.2) Held sideways (844 × 390 in en, pl and es, 915 × 412 es, 932 × 430 pl) the hero's
+// buttons sit in the first screen; at 740 × 360 (pl) and 667 × 375 (es) the Continue row keeps one line and the page does not
+// scroll sideways. Download for Windows is hidden on a touch phone under 768 px (360 × 740, 390 × 844, 740 × 360, 667 × 375) and
+// shown at 1280 × 720 (its link to the download page) and on a phone held sideways from 768 px.
+await smokeBlock("landing-continue", async () => {
+  const STORED = "?mode=polyrhythm&seed=5";
+  const WORDS = { en: "Continue where you left off · Metronomes & Polyrhythms", pl: "Wróć do ostatniej sesji · Metronomy i polirytmy", es: "Sigue donde lo dejaste · Metrónomos y polirritmos" };
+  // (every layout shift of the landing page, from its first byte: the page's own, none of the visitor's)
+  const watchShifts = () => {
+    window.__jblShifts = [];
+    try {
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput && e.value > 0) window.__jblShifts.push(Math.round(e.value * 10000) / 10000);
+      }).observe({ type: "layout-shift", buffered: true });
+    } catch {
+      window.__jblShifts = null;
+    }
+  };
+  const heroOf = (p) =>
+    p.evaluate(() => {
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: Math.round(r.left), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) };
+      };
+      const title = document.querySelector("#hero-title");
+      const row = title?.previousElementSibling ?? null;
+      const link = document.querySelector('[data-testid="landing-continue"]');
+      const name = link?.lastElementChild ?? null;
+      const download = document.querySelector('[data-testid="hero-download"]');
+      return {
+        row: box(row),
+        rowText: (row?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        title: box(title),
+        link: link
+          ? {
+              href: link.getAttribute("href"),
+              label: link.getAttribute("aria-label"),
+              title: link.getAttribute("title"),
+              target: Math.round(link.getBoundingClientRect().height),
+              imgs: link.querySelectorAll("img").length,
+              picture: /\/modes\/[a-zA-Z]+\.webp/.exec(getComputedStyle(link.firstElementChild).backgroundImage)?.[0] ?? null,
+              cut: !!name && name.scrollWidth > name.clientWidth + 1,
+              ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis",
+              inView: link.getBoundingClientRect().bottom <= window.innerHeight,
+            }
+          : null,
+        studio: box(document.querySelector('a[data-track-id="hero_studio"]')),
+        download: download ? { href: download.getAttribute("href"), shown: download.getBoundingClientRect().height > 0 } : null,
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+        shifts: window.__jblShifts ?? null,
+      };
+    });
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
+    });
+  /** The landing page in `locale` at `width` × `height`: its HTML's hero (no JavaScript), then the hero after a visit to `stored`. */
+  const visit = async ({ locale, width, height, touch = false, stored = STORED, html = false, open = false }) => {
+    const run = { locale, size: `${width}x${height}` };
+    const opts = { viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null };
+    if (html) {
+      const bare = await browser.newContext({ ...opts, javaScriptEnabled: false });
+      try {
+        const p = await bare.newPage();
+        await p.goto(`${BASE}/${locale}/`, { waitUntil: "load" });
+        await p.waitForTimeout(300);
+        run.html = await heroOf(p);
+      } catch (err) {
+        run.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await bare.close().catch(() => {});
+      }
+    }
+    const c = await browser.newContext(opts);
+    try {
+      await c.addInitScript(watchShifts);
+      const p = await c.newPage();
+      if (stored) {
+        if (stored.startsWith("?mode=polyrhythm")) {
+          await p.goto(`${BASE}/${locale}/simulator/${stored}`, { waitUntil: "networkidle" });
+          await p.waitForTimeout(800);
+        } else {
+          // (a query the studio did not write: put into this browser's memory as it is)
+          await p.goto(`${BASE}/${locale}/about/`, { waitUntil: "domcontentloaded" });
+          await p.evaluate((q) => localStorage.setItem("jumpingballslive_last_studio", q), stored);
+        }
+        run.kept = await p.evaluate(() => localStorage.getItem("jumpingballslive_last_studio"));
+      }
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(800);
+      run.hero = await heroOf(p);
+      if (open && run.hero.link) {
+        const landing = p.url();
+        const link = p.getByTestId("landing-continue");
+        if (touch) await link.tap();
+        else await link.click();
+        await p.waitForURL((url) => url.href !== landing && url.pathname.includes("/simulator/"), { timeout: 30000 });
+        const at = new URL(p.url());
+        run.opened = { path: at.pathname, mode: at.searchParams.get("mode"), seed: at.searchParams.get("seed") };
+        await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(3000);
+        run.clock = await clockOf(p);
+      }
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return run;
+  };
+  /** The Continue row where the page's HTML had the eyebrow: the same box, the headline in place, no layout shift, one line. */
+  const inPlace = (r) =>
+    !r.error && !!r.html && !!r.hero.link && r.hero.row.y === r.html.row.y && r.hero.row.h === r.html.row.h && r.hero.row.h === 18 && r.hero.title.y === r.html.title.y && Array.isArray(r.hero.shifts) && r.hero.shifts.length === 0 && r.hero.sideways <= 0;
+  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.picture === "/modes/polyrhythm.webp" && r.hero.link.ellipsis;
+  const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
+
+  const phone = await visit({ locale: "pl", width: 360, height: 740, touch: true, html: true, open: true });
+  check(
+    "landing-continue: at 360 × 740 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the eyebrow's very box (no layout shift, the headline in place, one line, the name cut with an ellipsis, a 44 px target, no <img>); a tap opens that query and the run waits for Start",
+    inPlace(phone) && linkOk(phone) && phone.hero.link.cut && phone.hero.link.target >= 44 && !phone.hero.download?.shown && waits(phone),
+    `(${JSON.stringify(phone)})`,
+  );
+  const wide = await visit({ locale: "en", width: 1280, height: 800, html: true, open: true });
+  check(
+    "landing-continue: at 1280 × 800 (en) the eyebrow is \"Continue where you left off · Metronomes & Polyrhythms\" in its very box, whole on one line, with no layout shift; a click opens the stored query and the run waits for Start",
+    inPlace(wide) && linkOk(wide) && !wide.hero.link.cut && waits(wide),
+    `(${JSON.stringify(wide)})`,
+  );
+  const first = await visit({ locale: "en", width: 390, height: 844, touch: true, stored: null });
+  const unknown = await visit({ locale: "es", width: 390, height: 844, touch: true, stored: "?mode=notAMode&seed=3" });
+  check(
+    "landing-continue: a first visit (en) and a stored query of a mode the page does not know (es) keep the eyebrow, with no link",
+    !first.error && first.hero.link === null && first.hero.rowText === "Ball physics studio" && !unknown.error && unknown.kept === "?mode=notAMode&seed=3" && unknown.hero.link === null && unknown.hero.rowText === "Estudio de física de pelotas",
+    `(${JSON.stringify({ first: first.hero ?? first, unknown: unknown.hero ?? unknown })})`,
+  );
+
+  // --- sideways-hero --- the hero on phones held sideways, and Download for Windows on touch phones
+  const sideways = [];
+  for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375]]) sideways.push(await visit({ locale, width, height, touch: true }));
+  const firstScreen = (r) => !r.error && !!r.hero.studio && r.hero.studio.bottom <= Number(r.size.split("x")[1]);
+  check(
+    "sideways-hero: held sideways at 844 × 390 (en, pl, es), 915 × 412 (es) and 932 × 430 (pl) the hero's buttons sit in the first screen and Download for Windows is there; at 740 × 360 (pl) and 667 × 375 (es) it is not; at every size the Continue row keeps one line in view and the page does not scroll sideways",
+    sideways.every((r) => !r.error && !!r.hero.link && r.hero.row.h === 18 && r.hero.link.inView && r.hero.sideways <= 0 && linkOk(r)) && sideways.slice(0, 5).every((r) => firstScreen(r) && r.hero.download?.shown === true) && sideways.slice(5).every((r) => r.hero.download?.shown === false),
+    `(${JSON.stringify(sideways.map((r) => ({ locale: r.locale, size: r.size, error: r.error, studio: r.hero?.studio, row: r.hero?.row, download: r.hero?.download, sideways: r.hero?.sideways })))})`,
+  );
+  const downloadAt = async (width, height, touch) => {
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      return await p.evaluate(() => {
+        const a = document.querySelector('[data-testid="hero-download"]');
+        const r = a?.getBoundingClientRect();
+        return a ? { href: a.getAttribute("href"), shown: r.height > 0, rows: [...new Set([...document.querySelectorAll('section[aria-labelledby=hero-title] .flex-wrap > a, section[aria-labelledby=hero-title] .flex-wrap a')].filter((el) => el.getBoundingClientRect().height > 0).map((el) => Math.round(el.getBoundingClientRect().top)))].length } : null;
+      });
+    } catch (err) {
+      return { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+  };
+  const touchPhone = await downloadAt(390, 844, true);
+  const desk = await downloadAt(1280, 720, false);
+  check(
+    "sideways-hero: Download for Windows takes no row on a touch phone (390 × 844: the hero's actions on one row) and stays at 1280 × 720, linking the download page",
+    !!touchPhone && !touchPhone.error && touchPhone.shown === false && touchPhone.rows === 1 && !!desk && !desk.error && desk.shown === true && desk.href === `${BASE_PATH}/en/download/`,
+    `(${JSON.stringify({ touchPhone, desk })})`,
+  );
+});
+
+// --- preview-pause --- (round four S3.2, WCAG 2.2.2) The landing page's live preview can be paused (src/components/site/LivePreview.tsx):
+// a button after the dots, outside the frame's link, pressed while paused. Paused (a free visitor, 1280 × 800, en): the canvas
+// keeps its frame (two frames 1.5 s apart are the same pixels), the caption keeps its mode 9 s on (the 8 s rotation is off) and the
+// badge says Preview, not Live; a dot still shows its mode (its first frame, paused); Play moves the frame again under the Live
+// badge. Under emulated reduced motion it is paused from the start and nothing rotates. On a phone (390 × 844, pl, scrolled to
+// the frame) and held sideways (844 × 390, es, scrolled) its target is 44 px high, it is named in the page's language and a tap
+// pauses the frame.
+await smokeBlock("preview-pause", async () => {
+  const frameOf = (p) => p.evaluate(() => document.querySelector('[data-testid="live-preview"] canvas')?.toDataURL() ?? null);
+  const stateOf = (p) =>
+    p.evaluate(() => {
+      const fig = document.querySelector('[data-testid="live-preview"]')?.closest("figure");
+      const pause = fig?.querySelector('[data-testid="live-preview-pause"]');
+      if (!fig || !pause) return null;
+      const r = pause.getBoundingClientRect();
+      return {
+        caption: fig.querySelector("figcaption span")?.textContent ?? null,
+        badge: (fig.querySelector(".eyebrow")?.textContent ?? "").trim(),
+        pressed: pause.getAttribute("aria-pressed"),
+        name: pause.getAttribute("aria-label"),
+        target: Math.round(r.height),
+        inLink: !!pause.closest("a"),
+        canvas: !!fig.querySelector("canvas.opacity-100"),
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+  const drawn = (p) => p.waitForFunction(() => !!document.querySelector('[data-testid="live-preview"] canvas.opacity-100'), null, { timeout: 30000 }).then(() => true).catch(() => false);
+  const open = async (options) => {
+    const c = await browser.newContext({ serviceWorkers: "block", license: null, ...options });
+    const p = await c.newPage();
+    return { c, p };
+  };
+
+  // a free visitor at 1280 × 800: pause, a dot while paused, play
+  const desk = {};
+  {
+    const { c, p } = await open({ viewport: { width: 1280, height: 800 } });
+    try {
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      desk.live = await drawn(p);
+      await p.waitForTimeout(500);
+      desk.before = await stateOf(p);
+      await p.getByRole("button", { name: "Pause preview", exact: true }).click();
+      await p.waitForTimeout(300);
+      const a = await frameOf(p);
+      await p.waitForTimeout(1500);
+      desk.still = !!a && a === (await frameOf(p));
+      desk.paused = await stateOf(p);
+      await p.waitForTimeout(9000);
+      desk.later = await stateOf(p);
+      await p.getByRole("button", { name: "Ball Drop", exact: true }).click();
+      await p.waitForTimeout(2500);
+      const b = await frameOf(p);
+      await p.waitForTimeout(1500);
+      desk.dot = { ...(await stateOf(p)), still: !!b && b === (await frameOf(p)), changed: !!a && !!b && a !== b };
+      await p.getByRole("button", { name: "Pause preview", exact: true }).click();
+      await p.waitForTimeout(400);
+      const d = await frameOf(p);
+      await p.waitForTimeout(1200);
+      desk.played = { ...(await stateOf(p)), moved: !!d && d !== (await frameOf(p)) };
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Live badge",
+    !desk.error && desk.live && desk.before?.badge === "Live" && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === "Live",
+    `(${JSON.stringify(desk)})`,
+  );
+
+  // reduced motion: paused from the start, nothing rotates
+  const calm = {};
+  {
+    const { c, p } = await open({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" });
+    try {
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(500);
+      calm.first = await stateOf(p);
+      await p.waitForTimeout(9000);
+      calm.later = await stateOf(p);
+    } catch (err) {
+      calm.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "preview-pause: under reduced motion the preview is paused from the start (Pause pressed, the badge at Preview) and its caption has not moved 9 s on",
+    !calm.error && calm.first?.pressed === "true" && calm.first.badge === "Preview" && calm.later?.caption === calm.first.caption && calm.later.caption === "Classic" && calm.later.pressed === "true",
+    `(${JSON.stringify(calm)})`,
+  );
+
+  // touch: a phone (pl) and a phone held sideways (es), each scrolled to the frame
+  const touch = [];
+  for (const [locale, width, height, name, badge] of [["pl", 390, 844, "Wstrzymaj podgląd", "Podgląd"], ["es", 844, 390, "Pausar vista previa", "Vista previa"]]) {
+    const run = { locale, size: `${width}x${height}` };
+    const { c, p } = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    try {
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      await p.getByTestId("live-preview").scrollIntoViewIfNeeded();
+      run.live = await drawn(p);
+      await p.waitForTimeout(500);
+      const button = p.getByRole("button", { name, exact: true });
+      await button.scrollIntoViewIfNeeded();
+      run.scrollY = await p.evaluate(() => Math.round(window.scrollY));
+      await button.tap();
+      await p.waitForTimeout(300);
+      const a = await frameOf(p);
+      await p.waitForTimeout(1500);
+      run.still = !!a && a === (await frameOf(p));
+      run.state = await stateOf(p);
+      run.ok = run.live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    touch.push(run);
+  }
+  check(
+    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
+    touch.every((r) => !r.error && r.ok),
+    `(${JSON.stringify(touch)})`,
   );
 });
 

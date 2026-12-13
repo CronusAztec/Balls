@@ -5155,8 +5155,8 @@
         "2": "Juega una ruta al azar con tantas etapas, o elige cero para jugar la tuya."
       }
     },
-    "basicsAlso": "Todos los modos empiezan también con lo básico.",
-    "basicsOnly": "El primer bloque del estudio tiene lo básico con lo que empieza cada modo.",
+    "basicsAlso": "Este modo también empieza con estos ajustes básicos.",
+    "basicsOnly": "El primer bloque del estudio tiene los ajustes básicos de este modo.",
     "basicsTitle": "Empieza por lo básico",
     "relatedTitle": "Modos parecidos",
     "allModes": "Ver todos los modos",
@@ -6066,6 +6066,8 @@
       "preview": "Vista previa",
       "previewLabel": "Vista previa en vivo: {mode}",
       "previewOpen": "Abrir {mode} en el estudio",
+      "previewPause": "Pausar vista previa",
+      "previewPlay": "Reproducir vista previa",
       "statModes": "Modos",
       "statExport": "Exportación",
       "statPrice": "Jugar",

@@ -5155,8 +5155,8 @@
         "2": "Zagraj losową trasę z tyloma etapami albo ustaw zero, by zagrać własną."
       }
     },
-    "basicsAlso": "Każdy tryb zaczyna się też od podstaw.",
-    "basicsOnly": "Pierwszy blok studia ma podstawy, od których zaczyna każdy tryb.",
+    "basicsAlso": "Ten tryb zaczyna się też od tych podstawowych ustawień.",
+    "basicsOnly": "Pierwszy blok studia ma podstawowe ustawienia tego trybu.",
     "basicsTitle": "Zacznij od podstaw",
     "relatedTitle": "Podobne tryby",
     "allModes": "Zobacz wszystkie tryby",
@@ -6066,6 +6066,8 @@
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",
       "previewOpen": "Otwórz tryb {mode} w studiu",
+      "previewPause": "Wstrzymaj podgląd",
+      "previewPlay": "Odtwórz podgląd",
       "statModes": "Tryby",
       "statExport": "Eksport",
       "statPrice": "Zabawa",
