@@ -14477,24 +14477,80 @@ await smokeBlock("studio-looks", async () => {
     const readyButton = await p.getByTestId("make-clip-ready").isVisible().catch(() => false);
     const make = p.getByTestId("make-clip");
     await p.waitForFunction(() => document.querySelectorAll("[data-watermark-tag]").length >= 2, null, { timeout: 15000 }).catch(() => {});
-    // (E1 review) the button's states as they come, read every 15 ms: a press goes from busy straight to made
+    // (E1 review) the button's states as they come: a press goes from busy straight to made. --- ci-smoke --- Both presses run at
+    // a phone's speed (4x CPU throttle, the usual mid-range phone figure): there a plan takes several of runSliced's 24 ms slices,
+    // which is when "Making your clip…" matters. At full speed on a fast runner the Enter press's plan could fit the first slice,
+    // which runs inside the key press: Pendulum's template is musicFirst (no melody to fetch) and React flushes every update of
+    // a click's microtasks at once, so busy came and went within one task and nothing could see it (once on GitHub, once in a
+    // local shard-4 run: "second made, focus while busy never busy", with the new clip made; reproduced by freezing or slowing
+    // the plan's clock in the press, as on a faster runner). Every change of the one make-clip button is recorded as it lands
+    // (a MutationObserver); busy must land within 5 s of the press, still be on the button at the next task (a MessageChannel
+    // message sent when busy lands) and be seen by a 15 ms timer and by a frame (it reached the screen); while busy the focus
+    // is read at every change and any focus leaving the button is caught.
     const recordStates = () =>
       p.evaluate(() => {
-        const seen = [];
-        const read = () => {
-          const at = document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") ?? "none";
-          if (seen.at(-1) !== at) seen.push(at);
+        window.__makeStatesStop?.();
+        const buttons = () => document.querySelectorAll('[data-testid="make-clip"]');
+        const state = () => buttons()[0]?.getAttribute("data-make-state") ?? "none";
+        const focused = () => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null;
+        const log = { seen: [], busyMs: [], crossed: [], focusBusy: [], lostFocus: [], many: buttons().length, remounts: 0, ticks: 0, frames: 0, atBusy: "never busy", toBusyMs: null };
+        let el = buttons()[0] ?? null;
+        let busyAt = null;
+        let pressAt = null;
+        const onPress = (e) => {
+          if (pressAt === null && e.target instanceof Element && e.target.closest('[data-testid="make-clip"]')) pressAt = performance.now();
         };
-        read();
-        window.clearInterval(window.__makeStatesTimer);
-        window.__makeStates = seen;
-        window.__makeStatesTimer = window.setInterval(read, 15);
+        document.addEventListener("click", onPress, true);
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => log.crossed.push(state());
+        const push = (at) => {
+          if (log.seen.at(-1) === at) return;
+          const now = performance.now();
+          if (log.seen.at(-1) === "busy" && busyAt !== null) log.busyMs.push(Math.round(now - busyAt));
+          log.seen.push(at);
+          if (at === "busy") busyAt = now;
+        };
+        push(state());
+        const observer = new MutationObserver((records) => {
+          const now = buttons();
+          log.many = Math.max(log.many, now.length);
+          if (now[0] !== el) { log.remounts += 1; el = now[0] ?? null; }
+          const was = log.seen.at(-1);
+          // (a record's oldValue is the state before its change: in order, then the state now, they replay every step)
+          for (const r of records) if (r.type === "attributes" && r.target === el) push(r.oldValue ?? "none");
+          push(state());
+          if (state() !== "busy") return;
+          log.focusBusy.push(focused());
+          if (was === "busy") return;
+          if (log.toBusyMs === null && pressAt !== null) log.toBusyMs = Math.round(performance.now() - pressAt);
+          log.atBusy = `${document.visibilityState}, focus ${document.hasFocus()}`;
+          channel.port2.postMessage(0);
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ["data-make-state"] });
+        const onFocusOut = (e) => {
+          if (state() === "busy" && e.target === buttons()[0]) log.lostFocus.push(`${e.relatedTarget?.getAttribute?.("data-testid") ?? e.relatedTarget?.tagName ?? "nothing"} (window focus ${document.hasFocus()}, in the page ${e.target.isConnected})`);
+        };
+        document.addEventListener("focusout", onFocusOut, true);
+        const timer = window.setInterval(() => { if (state() === "busy") log.ticks += 1; }, 15);
+        let frame = window.requestAnimationFrame(function count() { if (state() === "busy") log.frames += 1; frame = window.requestAnimationFrame(count); });
+        window.__makeStates = log;
+        window.__makeStatesStop = () => {
+          observer.disconnect();
+          document.removeEventListener("focusout", onFocusOut, true);
+          document.removeEventListener("click", onPress, true);
+          window.clearInterval(timer);
+          window.cancelAnimationFrame(frame);
+          channel.port1.close();
+          window.__makeStatesStop = null;
+        };
       });
-    await recordStates();
-    await make.click();
-    const made = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 45000 }).then(() => true).catch(() => false);
-    await p.waitForTimeout(500);
-    const firstStates = await p.evaluate(() => (window.__makeStates ?? []).join()); // (after the wait: the 15 ms reader has seen "made" too)
+    const statesSeen = () =>
+      p.evaluate(() => {
+        const log = window.__makeStates ?? { seen: [], busyMs: [], crossed: [], focusBusy: [], lostFocus: [], many: 0, remounts: 0, ticks: 0, frames: 0, atBusy: "no recorder", toBusyMs: null };
+        return { ...log, states: log.seen.join() };
+      });
+    const seenNote = (s) => `${s.states} busy ${s.toBusyMs ?? "never"} ms after the press for ${s.busyMs.join("/")} ms, next task ${s.crossed.join("/") || "none"}${s.crossed[0] === "made" ? " (busy came and went in one task)" : ""}, ${s.ticks} ticks and ${s.frames} frames while busy, ${s.many} button(s), ${s.remounts} remount(s), page ${s.atBusy}`;
+    const seenOk = (s) => s.toBusyMs !== null && s.toBusyMs <= 5000 && s.crossed[0] === "busy" && s.ticks >= 1 && s.frames >= 1 && s.many === 1 && s.remounts === 0;
     const clip = async () => ({
       mode: query().get("mode"),
       seed: query().get("seed"),
@@ -14506,22 +14562,37 @@ await smokeBlock("studio-looks", async () => {
       playing: await p.getByRole("button", { name: /^(Pause|Resume)$/ }).first().isVisible().catch(() => false),
       watermark: await p.getByRole("group", { name: "Playback and export" }).getByRole("button", { name: /Record Video/ }).locator("[data-watermark-tag]").count().catch(() => -1),
     });
-    const first = await clip();
-    // (E1 review) Another clip from the keyboard: the button keeps the focus while it plans and after
-    await recordStates();
-    await make.focus();
-    await p.keyboard.press("Enter");
-    const focusBusy = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "busy", null, { timeout: 5000 }).then(() => p.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null)).catch(() => "never busy");
-    await p.waitForFunction((seed) => { const el = document.querySelector('[data-testid="make-clip"]'); return el?.getAttribute("data-make-state") === "made" && new URL(location.href).searchParams.get("seed") !== seed; }, first.seed, { timeout: 45000 }).catch(() => {});
-    await p.waitForTimeout(500);
-    const second = await clip();
-    const secondStates = await p.evaluate(() => (window.__makeStates ?? []).join());
-    const focusMade = await p.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null);
-    await p.evaluate(() => window.clearInterval(window.__makeStatesTimer));
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 }); // (the phone's speed, until both presses are read)
+    let made, firstSeen, first, second, secondSeen, focusMade;
+    try {
+      await recordStates();
+      await make.click();
+      made = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 45000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(500);
+      firstSeen = await statesSeen();
+      first = await clip();
+      // (E1 review) Another clip from the keyboard: the button keeps the focus while it plans and after
+      await recordStates();
+      await make.focus();
+      await p.keyboard.press("Enter");
+      await p.waitForFunction((seed) => { const el = document.querySelector('[data-testid="make-clip"]'); return el?.getAttribute("data-make-state") === "made" && new URL(location.href).searchParams.get("seed") !== seed; }, first.seed, { timeout: 45000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      second = await clip();
+      secondSeen = await statesSeen();
+      focusMade = await p.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? document.activeElement?.tagName ?? null);
+    } finally {
+      await p.evaluate(() => window.__makeStatesStop?.()).catch(() => {});
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+      await cdp.detach().catch(() => {});
+    }
+    const firstStates = firstSeen.states;
+    const secondStates = secondSeen.states;
+    const focusBusy = secondSeen.focusBusy.length === 0 ? "never busy" : [...new Set(secondSeen.focusBusy)].join("/");
     check(
       "make a clip: a press goes from Making your clip straight to Another clip, and a press from the keyboard keeps the focus on the button",
-      firstStates === "idle,busy,made" && secondStates === "made,busy,made" && focusBusy === "make-clip" && focusMade === "make-clip",
-      `(first ${firstStates}, second ${secondStates}, focus while busy ${focusBusy}, after ${focusMade})`,
+      firstStates === "idle,busy,made" && secondStates === "made,busy,made" && seenOk(firstSeen) && seenOk(secondSeen) && focusBusy === "make-clip" && secondSeen.lostFocus.length === 0 && focusMade === "make-clip",
+      `(at 4x CPU: first ${seenNote(firstSeen)}; second ${seenNote(secondSeen)}; focus while busy ${focusBusy}, lost ${secondSeen.lostFocus.join("/") || "never"}, after ${focusMade})`,
     );
     const clipOk = (c) => c.mode === "pendulum" && !!c.seed && c.canvas === c.seed && c.cap > 0 && Number.isInteger(c.length) && c.length >= 10 && c.length <= 60 && (c.dur === null ? c.length === 30 : Number(c.dur) === c.length) && c.playing;
     check(
