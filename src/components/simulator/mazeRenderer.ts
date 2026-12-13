@@ -3,7 +3,7 @@ import { MZ_DX, MZ_DY, MZ_E, MZ_N, MZ_S, MZ_W, mazeWallH, mazeWallV, type MazeFi
 import { MZ_PALETTE, mazeBallName, mazeProgress, type MazeView } from "@/lib/physics/modes/maze";
 import type { TeamEntry } from "@/lib/teams";
 import { inCaptionColumn } from "@/lib/captions";
-import { EndBannerLayer, drawEndBannerStrip } from "./endBanner"; // --- end-banner ---
+import { EndBannerLayer, contrast, drawEndBannerStrip, luminance } from "./endBanner"; // --- end-banner --- (--- maze-own-trails --- round four M1.2: luminance, contrast)
 
 /**
  * Canvas drawing of the Maze escape mode (feature odd-maze; lib/physics/modes/maze.ts), one `MazeLayer` per draw loop,
@@ -79,6 +79,25 @@ const TWO_PI = Math.PI * 2;
 const MIN_OVERLAY_FONT = 4;
 /** How long a wall flares after a hit (simulation ms). */
 const HIT_GLOW_MS = 320;
+// --- maze-scoreboard --- (round four M1.2) The HUD's type and rows, in its font size: a distance bar is at least MAZE_HUD_BAR long,
+// and a racer takes MAZE_HUD_ROW on one line or MAZE_HUD_ROW_STACKED on two (its name; its bar and distance under it).
+const MAZE_HUD_BAR = 2.4;
+const MAZE_HUD_ROW = 1.45;
+const MAZE_HUD_ROW_STACKED = 2.3;
+/** The HUD's font (CSS px) before it shrinks into the band beside the maze: 9 px at least, 2.4 % of the square's side. */
+export function mazeHudFont(side: number): number {
+  return Math.max(9, 0.024 * side);
+}
+interface HudFit {
+  fs: number;
+  nameW: number;
+  tagW: number;
+  titleFs: number;
+  w: number;
+  h: number;
+  stacked: boolean;
+}
+// --- end maze-scoreboard ---
 /** The fog's clear circle around a ball, in cells. */
 const FOG_RADIUS = 2.6;
 const BANNER_DELAY_MS = 200;
@@ -216,6 +235,39 @@ function hexRgb(color: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// --- maze-own-trails ---
+/**
+ * (Round four M1.2, D12) Own-colour trails (`mzto`, on in the start look): every racer painted its corridors in its own colour and
+ * vanished on its own paint (the planner's seed 7 at 14–20 s: a racer on its own colour at 1:1). The trail is the racer's colour
+ * mixed toward the field's near-black – from MAZE_OWN_TRAIL_MIX, 5 % more at a time – until the racer reads on it at
+ * MAZE_OWN_TRAIL_CONTRAST (WCAG), measured against the trail at full opacity (a lower Trail only darkens it), and never more than
+ * MAZE_OWN_TRAIL_MIX_MAX, so a dark roster colour still paints a trail of its own hue. The board still reads as a map of who went
+ * where, a shade darker than the racers on it. Draw-only.
+ */
+export const MAZE_OWN_TRAIL_MIX = 0.45;
+export const MAZE_OWN_TRAIL_MIX_MAX = 0.85;
+export const MAZE_OWN_TRAIL_CONTRAST = 3;
+
+/** The colour `color` (r, g, b: 0–255) mixed `k` (0–1) of the way toward the field's near-black. */
+function towardField(color: [number, number, number], k: number): [number, number, number] {
+  const f = hexRgb(FIELD_FILL);
+  return [0, 1, 2].map((i) => Math.round(color[i] + (f[i] - color[i]) * k)) as [number, number, number];
+}
+
+/** The own-colour trail of a racer of colour `color` ("#rrggbb"): its colour darkened until the racer reads on it (above). */
+export function mazeOwnTrailColor(color: string): string {
+  const c = hexRgb(color);
+  const lc = luminance(c[0], c[1], c[2]);
+  let k = MAZE_OWN_TRAIL_MIX;
+  let t = towardField(c, k);
+  while (k < MAZE_OWN_TRAIL_MIX_MAX - 1e-9 && contrast(lc, luminance(t[0], t[1], t[2])) < MAZE_OWN_TRAIL_CONTRAST) {
+    k = Math.min(MAZE_OWN_TRAIL_MIX_MAX, k + 0.05);
+    t = towardField(c, k);
+  }
+  return `#${t.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+// --- end maze-own-trails ---
+
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -233,6 +285,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 interface Look {
   color: string;
+  /** --- maze-own-trails --- The trail it paints with own-colour trails on (`mazeOwnTrailColor()`). */
+  trail: string;
   name: string;
   /** rgba strings at alpha 0, 0.05 … 1. */
   alpha: string[];
@@ -270,6 +324,12 @@ export class MazeLayer {
   private hudX = 0;
   private hudW = 0;
   private hudBottom = 0;
+  // --- maze-scoreboard --- (round four M1.2) the HUD's two fits, reused every frame, and the one it was drawn in this frame
+  private readonly hudOne: HudFit = { fs: 0, nameW: 0, tagW: 0, titleFs: 0, w: 0, h: 0, stacked: false };
+  private readonly hudTwo: HudFit = { fs: 0, nameW: 0, tagW: 0, titleFs: 0, w: 0, h: 0, stacked: true };
+  /** The HUD's font (CSS px) this frame, and whether a racer took two lines (tests and tools). */
+  hudFont = 0;
+  hudStacked = false;
   // Mirrored onto the canvas as data-mz-* for tools and the smoke test.
   badgeDrawn = false;
   hudDrawn = false;
@@ -301,7 +361,7 @@ export class MazeLayer {
       const rgb = hexRgb(color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(k / 20).toFixed(2)})`);
-      looks.push({ color, alpha, name: team ? team.name || o.labels.team(i + 1) : mazeBallName(i) });
+      looks.push({ color, trail: mazeOwnTrailColor(color), alpha, name: team ? team.name || o.labels.team(i + 1) : mazeBallName(i) });
     }
     this.looks = looks;
   }
@@ -488,7 +548,7 @@ export class MazeLayer {
   }
 
   private trailColor(view: MazeView, slot: number): string {
-    return view.settings.trailOwn ? this.colorOf(slot) : view.settings.trailColor;
+    return view.settings.trailOwn ? (this.looks[slot]?.trail ?? mazeOwnTrailColor(this.colorOf(slot))) : view.settings.trailColor; // --- maze-own-trails --- (round four M1.2: a shade darker than the racer)
   }
 
   private ensurePaint(view: MazeView, o: MazeRenderOptions) {
@@ -772,7 +832,8 @@ export class MazeLayer {
       this.drawBadge(ctx, badgeRight ? sx + side - margin : sx + margin, top, side, o.labels, badgeRight, room);
     }
     this.hudDrawn = view.settings.hud;
-    if (view.settings.hud) this.drawHud(ctx, view, sx + side - margin, top, side, o.labels, sx + side - margin - mazeRight);
+    // (--- maze-scoreboard --- round four M1.2: and no lower than three quarters down the square, clear of the watermark's corner)
+    if (view.settings.hud) this.drawHud(ctx, view, sx + side - margin, top, side, o.labels, sx + side - margin - mazeRight, sy + 0.75 * side - top);
     // Whether they stayed off the maze and its chute (data-mz-clear; only a canvas too small for their smallest font fails).
     const covers = (x: number, w: number, bottom: number) =>
       (x < f.left + f.width && x + w > f.left && bottom > f.top && top < f.top + f.height) ||
@@ -868,38 +929,61 @@ export class MazeLayer {
     return this.paletteWidth;
   }
 
-  /** The HUD with its top-right corner at (right, top), at most `maxW` wide (the band beside the maze: a wider HUD shrinks). */
-  private drawHud(ctx: CanvasRenderingContext2D, view: MazeView, right: number, top: number, side: number, L: MazeLabels, maxW: number) {
-    // Narrow enough for the band beside the maze column (about a fifth of the square) with eight balls – and made to fit it.
-    let fs = Math.max(7, 0.0145 * side);
+  /**
+   * --- maze-scoreboard --- (round four M1.2) How big the HUD fits at a start font `fs0`, one line per racer (`stacked` false:
+   * dot, name, bar, distance) or two (its name; its bar and distance under it): at most `maxW` wide and `maxH` tall, shrunk in
+   * up to three passes (every width scales with the font). Written into `out` (a frame draws without allocating).
+   */
+  private fitHud(ctx: CanvasRenderingContext2D, view: MazeView, L: MazeLabels, fs0: number, maxW: number, maxH: number, stacked: boolean, out: HudFit): HudFit {
+    let fs = fs0;
+    for (let pass = 0; pass < 3; pass++) {
+      ctx.font = this.font(fs, 800);
+      let nameW = 0;
+      for (let i = 0; i < view.count; i++) nameW = Math.max(nameW, ctx.measureText(this.nameOf(i)).width);
+      nameW = Math.min(nameW, this.paletteNameWidth(ctx, fs)); // every palette name (HOTPINK…) fits; a longer roster name is clipped
+      ctx.font = this.font(0.85 * fs, 800);
+      const tagW = Math.max(ctx.measureText(this.tagText).width, ctx.measureText("000").width);
+      const titleFs = 1.05 * fs;
+      ctx.font = this.font(titleFs, 900);
+      const titleW = ctx.measureText(L.title).width;
+      const inner = stacked
+        ? Math.max(1.1 * fs + nameW, 1.1 * fs + MAZE_HUD_BAR * fs + 0.5 * fs + tagW, titleW)
+        : Math.max(1.1 * fs + nameW + 0.5 * fs + MAZE_HUD_BAR * fs + 0.5 * fs + tagW, titleW);
+      out.fs = fs;
+      out.nameW = nameW;
+      out.tagW = tagW;
+      out.titleFs = titleFs;
+      out.w = 1.1 * fs + inner;
+      out.h = 1.1 * fs + 1.5 * titleFs + view.count * (stacked ? MAZE_HUD_ROW_STACKED : MAZE_HUD_ROW) * fs;
+      out.stacked = stacked;
+      const scale = Math.min(Math.max(0, maxW) / out.w, Math.max(0, maxH) / out.h);
+      if (pass === 2 || scale >= 1 || fs <= MIN_OVERLAY_FONT) break;
+      fs = Math.max(MIN_OVERLAY_FONT, 0.97 * fs * scale); // (rounded: a pass more)
+    }
+    return out;
+  }
+
+  /**
+   * The HUD with its top-right corner at (right, top), at most `maxW` wide (the band beside the maze: a wider HUD shrinks).
+   * --- maze-scoreboard --- (round four M1.2) Its type starts at `mazeHudFont(side)` – it was max(7, 1.45 % of the square), about
+   * 6 CSS px on a phone – and each racer takes two lines (its name; its bar and distance under it) where that keeps the type
+   * larger inside the band and above `maxH`: one line per racer filled the phone's band at 7 px already.
+   */
+  private drawHud(ctx: CanvasRenderingContext2D, view: MazeView, right: number, top: number, side: number, L: MazeLabels, maxW: number, maxH: number) {
     if (this.tagLabels !== L) {
       this.tagLabels = L;
       this.tagText = L.out(8);
     }
-    let nameW = 0;
-    let tagW = 0;
-    let titleFs = 0;
-    let w = 0;
-    for (let pass = 0; pass < 3; pass++) {
-      ctx.font = this.font(fs, 800);
-      nameW = 0;
-      for (let i = 0; i < view.count; i++) nameW = Math.max(nameW, ctx.measureText(this.nameOf(i)).width);
-      nameW = Math.min(nameW, this.paletteNameWidth(ctx, fs)); // every palette name (HOTPINK…) fits; a longer roster name is clipped
-      ctx.font = this.font(0.85 * fs, 800);
-      tagW = Math.max(ctx.measureText(this.tagText).width, ctx.measureText("000").width);
-      titleFs = 1.05 * fs;
-      ctx.font = this.font(titleFs, 900);
-      const titleW = ctx.measureText(L.title).width;
-      const rowW = 1.1 * fs + nameW + 0.5 * fs + 2.4 * fs + 0.5 * fs + tagW;
-      w = 1.1 * fs + Math.max(rowW, titleW);
-      if (pass === 2 || w <= maxW || fs <= MIN_OVERLAY_FONT) break;
-      fs = Math.max(MIN_OVERLAY_FONT, 0.97 * fs * (Math.max(0, maxW) / w)); // every width scales with the font (rounded: a pass more)
-    }
-    const rowH = 1.45 * fs;
+    const fs0 = mazeHudFont(side);
+    const one = this.fitHud(ctx, view, L, fs0, maxW, Infinity, false, this.hudOne);
+    const two = this.fitHud(ctx, view, L, fs0, maxW, maxH, true, this.hudTwo);
+    const fit = two.fs > one.fs + 1e-6 && two.w <= maxW + 1e-6 && two.h <= maxH + 1e-6 ? two : one;
+    const { fs, nameW, tagW, titleFs, w, h, stacked } = fit;
+    this.hudFont = fs;
+    this.hudStacked = stacked;
+    const rowH = (stacked ? MAZE_HUD_ROW_STACKED : MAZE_HUD_ROW) * fs;
     const pad = 0.55 * fs;
-    const barW = 2.4 * fs;
     const barH = 0.42 * fs;
-    const h = pad * 2 + 1.5 * titleFs + view.count * rowH;
     const x = right - w;
     this.hudX = x;
     this.hudW = w;
@@ -915,7 +999,8 @@ export class MazeLayer {
     ctx.fillStyle = "#ffffff";
     ctx.font = this.font(titleFs, 900);
     ctx.fillText(L.title, x + pad, top + pad + 0.6 * titleFs);
-    let y = top + pad + 1.5 * titleFs + rowH / 2;
+    // a row's name line (y) and its bar line (barY): one and the same line, or the bar under the name
+    let y = top + pad + 1.5 * titleFs + (stacked ? 0.65 * fs : rowH / 2);
     for (let i = 0; i < view.count; i++) {
       const r = view.runners[i];
       if (!r) continue;
@@ -930,26 +1015,27 @@ export class MazeLayer {
       ctx.fillStyle = winner ? "#facc15" : "#f4f4f5";
       ctx.save();
       ctx.beginPath();
-      ctx.rect(cx, y - rowH / 2, nameW, rowH);
+      ctx.rect(cx, y - (stacked ? 0.65 * fs : rowH / 2), nameW, stacked ? 1.3 * fs : rowH);
       ctx.clip();
       ctx.fillText(this.nameOf(i), cx, y);
       ctx.restore();
-      cx += nameW + 0.5 * fs;
-      // The distance-to-exit bar: full at the exit.
+      const barY = stacked ? y + 1.05 * fs : y;
+      if (!stacked) cx += nameW + 0.5 * fs;
+      // The distance-to-exit bar: full at the exit (stacked: from under the name to the distance).
+      const barW = stacked ? Math.max(MAZE_HUD_BAR * fs, x + w - pad - tagW - 0.5 * fs - cx) : MAZE_HUD_BAR * fs;
       const p = r.exited ? 1 : mazeProgress(r.dist, view.entranceDist);
       ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-      roundRect(ctx, cx, y - barH / 2, barW, barH, barH / 2);
+      roundRect(ctx, cx, barY - barH / 2, barW, barH, barH / 2);
       ctx.fill();
       if (p > 0) {
         ctx.fillStyle = this.rgba(i, 0.95);
-        roundRect(ctx, cx, y - barH / 2, Math.max(barH, barW * p), barH, barH / 2);
+        roundRect(ctx, cx, barY - barH / 2, Math.max(barH, barW * p), barH, barH / 2);
         ctx.fill();
       }
-      cx += barW + 0.6 * fs;
       ctx.textAlign = "right";
       ctx.font = this.font(0.85 * fs, 800);
       ctx.fillStyle = r.exited ? "#facc15" : "rgba(255, 255, 255, 0.7)";
-      ctx.fillText(r.exited ? L.out(r.place) : String(Math.max(0, r.dist)), x + w - pad, y);
+      ctx.fillText(r.exited ? L.out(r.place) : String(Math.max(0, r.dist)), x + w - pad, barY);
       ctx.textAlign = "left";
       y += rowH;
     }
@@ -981,7 +1067,7 @@ export class MazeLayer {
     const words = this.endBanner.text;
     words.title = title;
     words.sub = sub;
-    words.note = L.caption;
+    words.note = view.settings.trailOwn ? "" : L.caption; // --- maze-own-trails --- (round four M1.2: the "blood" caption only over the red trail)
     words.color = color;
     const lay = this.endBanner.layout(ctx, words, side);
     const cy = sy + 0.46 * side;

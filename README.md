@@ -2689,7 +2689,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `blueprint` | Ring Breaker: the swarm filling the arena as the last ring shatters | 1 | 11.9 s | `blp=ringBreaker` | – |
 | `beatDrop` | the ball landing on a pad on the beat in a burst of sparks | 1 | 12.6 s | `face=cute&bdd=1&bda=1` | x 0.38 · y 0.58 · zoom 1.8 |
 | `territory` | the territory map half painted, borders jagged, a blast and a whirl biting into the other side | 1 | 14.5 s | `tyr=4&tye=2&tyb=3&tybg=0` | x 0.5 · y 0.545 · zoom 1.1 |
-| `maze` | the leader one turn from the exit, blood-red trails filling the maze behind it | 6 | 6.7 s | `mzn=4&mzbg=0&mzhud=0&mzfo=1&mzd=25` | zoom 1.12 |
+| `maze` | the leader one turn from the exit, every racer's trail in its own colour mapping the maze behind it | 6 | 6.7 s | `mzn=4&mzto=1&mzbg=0&mzhud=0&mzfo=1&mzd=25` | zoom 1.12 |
 | `conveyor` | balls riding the belt and dropping into the rainbow rings | 1 | 6.8 s | `cvi=2&face=cute` | – |
 | `orbGrid` | the orbs' wave at its peak | 3 | 12.5 s | `ogC=44&ogR=43&ogD=corner&ogS=0.8&ogB=0.882&ogRhythm=corner&ogCycle=26&ogHud=0` | x 0.506 · y 0.567 · zoom 1.25 |
 | `fightLeague` | Thor's Thunder Strike crashing down on Loki on the noir stage: white hit particles over the black arena, the HP numbers in the discs | 1 | 9.45 s | – | x 0.5 · y 0.361 · zoom 1.151 |

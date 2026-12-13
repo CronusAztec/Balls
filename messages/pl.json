@@ -2710,7 +2710,7 @@
     },
     "maze": {
       "name": "Ucieczka z labiryntu",
-      "description": "Piłki wpadają do świecącego labiryntu i szukają wyjścia, malując każdy korytarz na czerwono. Wygrywa pierwsza."
+      "description": "Piłki wpadają do świecącego labiryntu i szukają wyjścia, malując każdy korytarz na swojej drodze. Wygrywa pierwsza."
     },
     "conveyor": {
       "name": "Taśmociąg",

@@ -68,6 +68,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { MEMORY_CEILINGS } from "@/lib/uncap"; // --- uncap-all ---
 import { liveWorldOf } from "@/lib/simulation/world";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest"; // --- finales-in-clip ---
+import { END_STING_LEVEL, endStingEvent } from "@/lib/physics/endSting"; // --- end-sting --- (round four M1.2)
 
 /**
  * Maze escape (lib/physics/mazeGrid.ts, lib/physics/modes/maze.ts; feature odd-maze): the seeded perfect maze (n − 1
@@ -472,7 +473,8 @@ describe("maze settings", () => {
       for (const key of ["mzc", "mzn", "mzb", "mzh", "mzg", "mzs", "mzt", "mztc", "mzto", "mzf", "mzwc", "mzd", "mzbg", "mzhud"]) expect(params.has(key)).toBe(false);
     }
     // --- finales-in-clip --- (the page's pace: lib/clipPacing.ts, --- pace-as-look --- its start look; review fix: 14 columns)
-    expect(resolveMazeFields(startSettings("maze"))).toEqual({ ...defaultMazeFields(), mzFirstOut: true, mzDuration: 25, mzCols: 14 });
+    // (--- maze-own-trails --- round four M1.2, D12: and each racer paints its own colour, a look the engine only hands to the drawing)
+    expect(resolveMazeFields(startSettings("maze"))).toEqual({ ...defaultMazeFields(), mzFirstOut: true, mzDuration: 25, mzCols: 14, mzTrailOwn: true });
     // The ladder: C major pentatonic up from C4, rising toward the exit.
     expect(mazeNoteMidi(0)).toBe(60);
     expect(mazeNoteMidi(4)).toBe(69);
@@ -650,7 +652,8 @@ describe("the maze in the engine", () => {
     const pitches: { f: number; d: number }[] = [];
     for (let t = 0; t < 60_000 && !engine.isSimulationFinished(); t += 1000 / 60) {
       engine.update(1000 / 60, 0);
-      for (const e of engine.consumeSoundEvents()) if (e.type === "hit" && !e.accent) pitches.push({ f: e.frequency ?? 0, d: view.runners[0].dist });
+      // (--- end-sting --- round four M1.2: the run's end sting is no wall hit: the "extra" voice, pinned on its own below)
+      for (const e of engine.consumeSoundEvents()) if (e.type === "hit" && !e.accent && e.ringVoice !== "extra") pitches.push({ f: e.frequency ?? 0, d: view.runners[0].dist });
     }
     expect(pitches.length).toBeGreaterThan(10);
     const ladder = Array.from({ length: MZ_NOTE_STEPS }, (_, k) => midiToFrequency(mazeNoteMidi(k)));
@@ -669,7 +672,7 @@ describe("the maze in the engine", () => {
     for (let t = 0; t < 20_000 && !engine.isSimulationFinished(); t += 1000 / 60) {
       for (const b of engine.getBalls()) b.pitchShift = 12;
       engine.update(1000 / 60, 0);
-      for (const e of engine.consumeSoundEvents()) if (e.type === "hit" && !e.accent) notes.push(e.frequency ?? 0);
+      for (const e of engine.consumeSoundEvents()) if (e.type === "hit" && !e.accent && e.ringVoice !== "extra") notes.push(e.frequency ?? 0); // (--- end-sting --- round four M1.2: not the end sting)
     }
     expect(notes.length).toBeGreaterThan(5);
     for (const f of notes) expect(ladder.some((l) => Math.abs(2 * l - f) < 1e-6)).toBe(true);
@@ -962,5 +965,64 @@ describe("--- finales-in-clip --- the first ball out ends the run", () => {
       expect(all.firstOutMs, `seed ${seed}`).toBe(first.firstOutMs); // (the same race up to the win: the rule moves only its end)
       expect(all.endMs, `seed ${seed}`).toBeGreaterThan(first.endMs);
     }
+  });
+});
+
+// --- end-sting --- (round four M1.2) The run's end rings the end sting once, on the exit's own note – the top of the ladder the
+// wall hits climb – on the very step the run ends: the first ball out with the page's rule, the last one out at the link base (its
+// first exit, mid-run, keeps only the wall-break sound) or the clip limit. Audio only: the races replay as they did.
+describe("--- end-sting --- the run's end rings one sting", () => {
+  /** A run of `query` in the phone's world: the step its end was set on, the steps of the stings and of the first exit's "gap". */
+  const stingsOf = (seed: number, query: string) => {
+    const s = settingsFromSearchParams(new URLSearchParams(query));
+    const request = finderRequestOfSettings(s, { width: 450, height: 450 }, 70);
+    const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
+    const view = engine.getMazeView();
+    const stings: { step: number; ev: SoundEvent }[] = [];
+    let gapStep = -1;
+    let endStep = -1;
+    for (let step = 0; !engine.isSimulationFinished() && engine.getElapsedMs() < 70_000; step++) {
+      engine.update(1000 / 60, 0);
+      for (const e of engine.consumeSoundEvents()) {
+        if (e.ringVoice === "extra") stings.push({ step, ev: e });
+        if (e.type === "gap" && gapStep < 0) gapStep = step;
+      }
+      if (endStep < 0 && view.endMs >= 0) endStep = step;
+    }
+    return { view, stings, gapStep, endStep, finished: engine.isSimulationFinished() };
+  };
+  const sting = (entranceDist: number) => endStingEvent(mazeNoteFrequency(0, entranceDist));
+
+  it("on the start look, once, on the step the first ball out ends the run", { timeout: 60_000 }, () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const run = stingsOf(seed, `mode=maze&${settingsToSearchParams(startSettings("maze")).toString()}`);
+      expect([run.finished, run.view.verdict], `seed ${seed}`).toEqual([true, "exit"]);
+      expect(run.stings, `seed ${seed}`).toEqual([{ step: run.endStep, ev: sting(run.view.entranceDist) }]);
+      expect(run.gapStep, `seed ${seed}`).toBe(run.endStep); // (the winner's wall-break sound and the sting together)
+      expect(run.stings[0].ev.level).toBe(END_STING_LEVEL);
+    }
+  });
+
+  it("at the link base, once, when the last ball is out – not at the first exit mid-run", { timeout: 60_000 }, () => {
+    let allOut = 0;
+    for (const seed of [1, 2, 3, 4, 6, 7]) {
+      const run = stingsOf(seed, "mode=maze");
+      expect(run.finished, `seed ${seed}`).toBe(true);
+      expect(run.stings, `seed ${seed}`).toEqual([{ step: run.endStep, ev: sting(run.view.entranceDist) }]);
+      expect(run.gapStep, `seed ${seed}`).toBeGreaterThanOrEqual(0);
+      if (run.view.exited === run.view.count) {
+        allOut++;
+        expect(run.gapStep, `seed ${seed}`).toBeLessThan(run.endStep); // (the first exit came mid-run, without the sting)
+      }
+    }
+    expect(allOut).toBeGreaterThan(0);
+  });
+
+  it("at the clip limit, once, with nobody out", { timeout: 60_000 }, () => {
+    const run = stingsOf(5, "mode=maze&mzc=12&mzfo=1&mzd=25");
+    expect(run.view.verdict).toBe("time");
+    expect(run.gapStep).toBe(-1);
+    expect(run.stings).toEqual([{ step: run.endStep, ev: sting(run.view.entranceDist) }]);
+    expect(run.view.endMs).toBeCloseTo(25_000, -2);
   });
 });

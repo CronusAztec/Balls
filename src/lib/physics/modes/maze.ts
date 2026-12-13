@@ -1,6 +1,7 @@
 import { midiToFrequency } from "@/lib/audio/scales";
 import { MAX_TEAMS } from "../ballStats";
 import { shiftedObstacleFrequency } from "../bounceMathRuntime";
+import { ringEndSting } from "../endSting"; // --- end-sting --- (round four M1.2)
 import { atLeastMin, memoryCeiling } from "@/lib/uncap"; // --- uncap-all --- no maximum, the memory-safety ceilings only
 import type { Ball, GameMode, ModeContext } from "../types";
 import {
@@ -51,6 +52,8 @@ import {
  *  - **Sound**: every wall hit plays a note whose pitch follows the BFS distance of the ball's cell to the exit
  *    (`mazeNoteFrequency()`: a pentatonic ladder, the lowest note at the entrance), so the melody climbs as a ball closes
  *    in on the way out. Ordinary "hit" events: melodies, instruments, hit samples, the beat lock and the music bed apply.
+ *    (--- end-sting --- round four M1.2) The run's end – the first ball out with `firstOut`, every ball out, or the clip limit –
+ *    rings the end sting on the exit's own note (`endRun()`), held under the banner to the clip's end.
  *  - **The race**: the first ball through the exit wins (an escape in the team stats, the wall-break sound, a shake);
  *    the others keep going until every ball is out or the clip limit (`duration`) – then the ball closest to the exit
  *    wins if none got out. The run finishes `MZ_FINISH_HOLD_MS` after that, so the banner stays in the clip. With
@@ -1080,7 +1083,18 @@ export class MazeMode implements GameMode {
       ctx.addPendingSoundEvent({ type: "gap", wallIndex: 0 });
       v.impacts++;
     } else ctx.addPendingSoundEvent({ type: "hit", wallIndex: 0, frequency: mazeNoteFrequency(0, v.entranceDist), accent: true });
-    if ((v.exited >= v.count || v.settings.firstOut) && v.endMs < 0) v.endMs = now; // (--- finales-in-clip --- or the first one out, with the rule on)
+    if ((v.exited >= v.count || v.settings.firstOut) && v.endMs < 0) this.endRun(ctx, now); // (--- finales-in-clip --- or the first one out, with the rule on)
+  }
+
+  /**
+   * --- end-sting --- (round four M1.2) The run's end (every ball out, the first one with `firstOut`, or the clip limit): its time,
+   * and the end sting on the exit's own note – the top of the ladder the wall hits climb – held under the banner through the hold.
+   * Audio only (ringVoice "extra": no random draw, no physics state), so the races and their fingerprints stay as they were.
+   */
+  private endRun(ctx: ModeContext, now: number) {
+    const v = this.view;
+    v.endMs = now;
+    ringEndSting(ctx, mazeNoteFrequency(0, v.entranceDist));
   }
 
   onPostSubStep() {}
@@ -1108,7 +1122,7 @@ export class MazeMode implements GameMode {
           ctx.creditEscape?.(lead.team >= 0 ? { id: lead.id, team: lead.team } : { id: lead.id });
         }
       }
-      v.endMs = now;
+      this.endRun(ctx, now); // --- end-sting --- (round four M1.2)
     }
     if (v.endMs >= 0 && !v.finished && now >= v.endMs + MZ_FINISH_HOLD_MS) {
       v.finished = true;

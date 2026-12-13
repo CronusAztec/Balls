@@ -12997,7 +12997,8 @@ await smokeBlock("odd-maze", async () => {
     window.__mzOsc = osc;
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function () {
-      if (this.frequency.value > 20) osc.push(this.frequency.value);
+      // (--- end-sting --- round four M1.2) with its type and the audio time it starts at: the run's end sting shares its tremolo's
+      if (this.frequency.value !== 1) osc.push({ f: this.frequency.value, type: this.type, at: arguments[0] ?? this.context.currentTime });
       return start.apply(this, arguments);
     };
   });
@@ -13026,12 +13027,22 @@ await smokeBlock("odd-maze", async () => {
     banner && ended && endScreen && winner >= 0 && (data.mzVerdict === "time" || places[winner] === 1) && !!data.mzWinnerName && atVerdict.mzFinished === "0" && data.mzLeaks === "0" && Number(data.mzPaint) > 20,
     `(${JSON.stringify({ verdict: data.mzVerdict, winner: data.mzWinner, name: data.mzWinnerName, at: data.mzVerdictMs, places: data.mzPlaces, exited: data.mzExited, dist: data.mzDist, paint: data.mzPaint, leaks: data.mzLeaks })}, banner=${banner}, finished=${ended}, end screen=${endScreen})`,
   );
-  const pitches = await page.evaluate(() => window.__mzOsc);
-  const notes = pitches.filter((f) => f < 2000).map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
+  const tones = await page.evaluate(() => window.__mzOsc);
+  const midi = (f) => Math.round(69 + 12 * Math.log2(f / 440));
+  // --- end-sting --- (round four M1.2) the run's end rings the end sting once (lib/physics/endSting.ts: the held completion chord,
+  // its 1.7 Hz tremolo and every voice started together) on the exit's own note – the ladder's top, A6, folded into G2–G3: A2 –;
+  // every other voice under 2000 Hz is a wall hit on the ladder (as the string battle's check since B-g5)
+  const stingHz = 110;
+  const tremolos = stingTremolos(tones);
+  const stingAt = tremolos.length === 1 ? tremolos[0].at : NaN;
+  const sting = tones.filter((o) => isStingVoice(o, stingAt, stingHz));
+  const stingMidi = new Set(sting.filter((o) => o.type === "sine" && o !== tremolos[0]).map((o) => midi(o.f)));
+  const stingOk = tremolos.length === 1 && [0, 7, 12, 19].every((d) => stingMidi.has(midi(stingHz) + d));
+  const notes = tones.filter((o) => !sting.includes(o) && o.f > 20 && o.f < 2000).map((o) => midi(o.f));
   check(
     "maze wall hits play the pentatonic ladder, higher near the exit",
-    notes.length >= 10 && notes.every((m) => [0, 2, 4, 7, 9].includes(((m % 12) + 12) % 12) && m >= 60 && m <= 96) && new Set(notes).size >= 4 && Math.max(...notes) >= 81,
-    `(${notes.length} notes, MIDI ${[...new Set(notes)].sort((a, b) => a - b).join("/")})`,
+    notes.length >= 10 && notes.every((m) => [0, 2, 4, 7, 9].includes(((m % 12) + 12) % 12) && m >= 60 && m <= 96) && new Set(notes).size >= 4 && Math.max(...notes) >= 81 && stingOk,
+    `(${notes.length} notes, MIDI ${[...new Set(notes)].sort((a, b) => a - b).join("/")}; the sting: ${tremolos.length} tremolo(s), ${sting.length} voices, MIDI ${[...stingMidi].sort((a, b) => a - b).join("/")} on A2)`,
   );
 }
 {

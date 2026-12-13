@@ -2710,7 +2710,7 @@
     },
     "maze": {
       "name": "Maze Escape",
-      "description": "Balls drop into a glowing maze and bounce their way out, painting every corridor red. First one out wins."
+      "description": "Balls drop into a glowing maze and bounce their way out, painting every path they take. First one out wins."
     },
     "conveyor": {
       "name": "Conveyor Belt",

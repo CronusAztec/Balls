@@ -2710,7 +2710,7 @@
     },
     "maze": {
       "name": "Escape del laberinto",
-      "description": "Las pelotas caen en un laberinto brillante y rebotan hasta la salida, pintando de rojo cada pasillo. Gana la primera."
+      "description": "Las pelotas caen en un laberinto brillante y rebotan hasta la salida, pintando cada pasillo que cruzan. Gana la primera."
     },
     "conveyor": {
       "name": "Cinta transportadora",

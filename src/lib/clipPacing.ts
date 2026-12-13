@@ -193,6 +193,7 @@ const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "cpSquishy", "cpPulse", // collide
   "rainbowLines", // lines
   "sbBadge", // --- string-battle-first-look --- (round four M1.1, D4: String Battle's start look leaves its badge off; the engine never reads it)
+  "mzTrailOwn", // --- maze-own-trails --- (round four M1.2, D12: the Maze's start look paints each racer's own colour; the engine only hands it to the drawing)
 ]);
 /** --- find-target-follows --- (A-g1 review) Whether a field of a pace or a start look is its look, not its run (`LOOK_ONLY_FIELDS`). */
 export function isLookOnlyField(key: string): boolean {
@@ -736,6 +737,8 @@ export function clipStartSettings(mode: ModeId): Partial<SimulatorSettings> {
       return ELLIPSE_FOCI_START; // --- focus-shot-full-table --- (round three M2.2)
     case "brickRebuild":
       return BRICK_REBUILD_START; // --- brick-smash-start-look --- (round three M2.2)
+    case "maze":
+      return MAZE_START; // --- maze-own-trails --- (round four M1.2, D12)
     default:
       return clipPacingDefaults(mode); // --- pace-as-look --- (round two A3a) a paced mode's pace is its start look; the link base keeps the mode's own values
   }
@@ -842,6 +845,14 @@ const ELLIPSE_FOCI_START: Partial<SimulatorSettings> = Object.freeze({ efReset: 
  * size 7, so the emblem breaks open in the first seconds and is gone at about 12.6 s, not 20 s; no gold capsules.
  */
 const BRICK_REBUILD_START: Partial<SimulatorSettings> = Object.freeze({ brBalls: 6, brEvery: 3, brSize: 7 } as const);
+/**
+ * --- maze-own-trails --- (round four M1.2, D12) The Maze's start look: its pace (`MAZE_PACE`, the first ball out within 25 s in
+ * 14 columns) with each racer painting its corridors in a darker shade of its own colour (mazeRenderer.ts `mazeOwnTrailColor()`), so
+ * the board reads as a map of who went where and a racer never vanishes on its own paint. A look, not the run: the engine only
+ * hands it to the drawing (`LOOK_ONLY_FIELDS`), so the races, the pace's Find target and every fingerprint stay. The link base,
+ * its links and the gallery's red race keep the red trail.
+ */
+const MAZE_START: Partial<SimulatorSettings> = Object.freeze({ ...MAZE_PACE, mzTrailOwn: true });
 
 /**
  * A studio address the page starts itself (`clipStartSettings()`): no mode, no seed, no daily challenge, no share code and
