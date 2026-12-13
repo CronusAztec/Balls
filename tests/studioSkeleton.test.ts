@@ -18,7 +18,9 @@ import es from "../messages/es.json";
 
 const NAMES: Record<string, string> = { classic: "Classic", maze: "Maze Escape", fightLeague: "Fight League" };
 
-function page(search: string, opts: { stored?: string | null; scripts?: { src: string; loaded: boolean; status?: number }[]; storage?: "throws"; head?: (src: string) => Promise<{ status: number }> } = {}) {
+// (--- load-watcher --- round four S1.2: a script's timing entry has a body, `size` bytes, 1000 unless given; status null is a
+// browser without responseStatus; a nomodule script, which a modern browser never fetches, has no entry)
+function page(search: string, opts: { stored?: string | null; scripts?: { src: string; loaded: boolean; status?: number | null; size?: number; nomodule?: boolean }[]; storage?: "throws"; head?: (src: string) => Promise<{ status: number }> } = {}) {
   const attrs = new Map<string, string>();
   const img = { src: "", attrs: new Map<string, string>(), setAttribute(k: string, v: string) { this.attrs.set(k, v); } };
   const name = { textContent: "" };
@@ -47,15 +49,15 @@ function page(search: string, opts: { stored?: string | null; scripts?: { src: s
     throw new Error("no storage");
   };
   const sandbox = {
-    document: { currentScript: { parentNode: root }, querySelectorAll: () => scripts.map((s) => ({ src: s.src })) },
-    location: { search, reload: () => reloads++ },
+    document: { currentScript: { parentNode: root }, querySelectorAll: () => scripts.map((s) => ({ src: s.src, noModule: s.nomodule === true })) },
+    location: { search, origin: "http://x", reload: () => reloads++ },
     URLSearchParams,
     Object,
     Node: FakeNode,
     ...(opts.head ? { fetch: (src: string, init: { method?: string }) => (heads.push(`${init.method} ${src}`), opts.head!(src)) } : {}),
     addEventListener: (type: string, f: (e: unknown) => void, capture?: boolean) => (listeners[type] = f, (captured[type] = capture === true)),
     sessionStorage: opts.storage === "throws" ? { getItem: throwing, setItem: throwing, removeItem: throwing } : { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
-    performance: { now: () => now, getEntriesByName: (src: string) => scripts.filter((s) => s.src === src && s.loaded).map((s) => ({ responseStatus: s.status ?? 200 })) },
+    performance: { now: () => now, getEntriesByName: (src: string) => scripts.filter((s) => s.src === src && s.loaded).map((s) => ({ responseStatus: s.status === null ? undefined : (s.status ?? 200), decodedBodySize: s.size ?? 1000 })) },
     setTimeout: (f: () => void, ms: number) => (timers.set(nextId, { at: now + ms, every: 0, f }), nextId++),
     setInterval: (f: () => void, ms: number) => (timers.set(nextId, { at: now + ms, every: ms, f }), nextId++),
     clearTimeout: (id: number) => timers.delete(id),
@@ -214,6 +216,58 @@ describe("the studio skeleton's script", () => {
     slow.root.isConnected = false;
     slow.advance(600);
     expect(slow.store.has(STUDIO_RELOAD_KEY)).toBe(false);
+  });
+
+  // --- load-watcher --- (round four S1.2)
+  it("takes a studio script that failed on the network (status 0, no body) for a failed one, at once or at the window's load, and never waits for a nomodule script", async () => {
+    const PAGE = "http://x/_next/static/chunks/app/page.js";
+    const flush = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+    // failed before the skeleton's script ran: its timing entry has status 0 and no body; one reload, then the card
+    const early = page("", { scripts: [{ src: PAGE, loaded: true, status: 0, size: 0 }] });
+    expect([early.reloads(), early.store.get(STUDIO_RELOAD_KEY)]).toEqual([1, "1"]);
+    const again = page("", { stored: "1", scripts: [{ src: PAGE, loaded: true, status: 0, size: 0 }] });
+    expect([again.reloads(), again.failed()]).toEqual([0, true]);
+    // failed after it ran, with no error event seen: the window's load event finds it
+    const late = page("", { scripts: [{ src: PAGE, loaded: false }] });
+    expect(late.reloads()).toBe(0);
+    Object.assign(late.scripts[0], { loaded: true, status: 0, size: 0 });
+    late.fire("load", {});
+    expect(late.reloads()).toBe(1);
+    // a 200 with a body, an empty 200, a status 0 with a body (a cached copy), a cross-origin status 0 (no timing allowed) and
+    // an entry without responseStatus never count, at once or at the load event, and the page waits on as before
+    for (const entry of [
+      { src: PAGE, status: 200, size: 5000 },
+      { src: PAGE, status: 200, size: 0 },
+      { src: PAGE, status: 0, size: 5000 },
+      { src: "http://cdn.example/_next/static/chunks/app/page.js", status: 0, size: 0 },
+      { src: PAGE, status: null, size: 0 },
+    ]) {
+      const p = page("", { scripts: [{ ...entry, loaded: true }] });
+      p.fire("load", {});
+      p.advance(STUDIO_LOAD_TIMEOUT_MS - 1);
+      expect([p.reloads(), p.failed()], JSON.stringify(entry)).toEqual([0, false]);
+    }
+    // a nomodule script is never pending: no HEAD request for it at the load event or at 15 s, and the 15 s wait ends as for a
+    // page whose scripts have all arrived
+    const nomodule = page("", { scripts: [{ src: "http://x/_next/static/chunks/polyfills.js", loaded: false, nomodule: true }, { src: PAGE, loaded: true }], head: () => Promise.resolve({ status: 200 }) });
+    nomodule.fire("load", {});
+    await flush();
+    nomodule.advance(STUDIO_LOAD_TIMEOUT_MS);
+    await flush();
+    expect([nomodule.heads, nomodule.reloads(), nomodule.failed()]).toEqual([[], 0, true]);
+    // ... while a script with no timing entry at the load event is asked for at once: unreachable, one reload
+    const gone = page("", { scripts: [{ src: PAGE, loaded: false }], head: () => Promise.reject(new Error("offline")) });
+    gone.fire("load", {});
+    await flush();
+    expect([gone.heads, gone.reloads()]).toEqual([[`HEAD ${PAGE}`], 1]);
+    // ... and once the studio has taken over, the load event does nothing
+    const over = page("", { scripts: [{ src: PAGE, loaded: false }] });
+    over.root.isConnected = false;
+    Object.assign(over.scripts[0], { loaded: true, status: 0, size: 0 });
+    over.fire("load", {});
+    expect([over.reloads(), over.failed()]).toEqual([0, false]);
   });
 
   it("names the same mode as the skeleton React draws on a client-side navigation", () => {

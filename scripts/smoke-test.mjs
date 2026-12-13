@@ -1523,6 +1523,48 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       carry.studioFailed === 1 && carry.opened && carry.studioLoads === 2 && !carry.appError && !carry.skeletonFailed && !carry.studioCard && carry.flagAfterStudio === null,
     `(gallery chunk ${galleryChunk || "none"}, ${JSON.stringify(carry)})`,
   );
+  // --- load-watcher --- (round four S1.2) a studio page chunk that fails on the network (the request aborted: no HTTP status,
+  // its resource timing status 0 with no body) at an address typed in, service workers blocked: the skeleton's watcher sees it
+  // whether it failed before its script ran or after, the page reloads once and, the chunk failing again, ends on the studio's
+  // own card within 3 s of the visit, with no reload after; three visits in a row (1.19.0 missed it in 2 of 3 and showed the
+  // card after 18-20 s with no reload)
+  const aborted = [];
+  for (let i = 0; i < 3; i++) {
+    const run = { loads: 0, aborted: 0 };
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      p.on("request", (r) => {
+        if (r.isNavigationRequest() && r.frame() === p.mainFrame()) run.loads++;
+      });
+      await p.route((url) => !!target && url.pathname.endsWith(last(target)), (route) => {
+        run.aborted++;
+        return route.abort("failed");
+      });
+      const t0 = Date.now();
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "commit" });
+      run.card = await p.waitForSelector("[data-studio-skeleton][data-failed]", { timeout: 30000 }).then(() => true).catch(() => false);
+      run.ms = Date.now() - t0;
+      const loadsAtCard = run.loads;
+      await p.waitForTimeout(2000);
+      run.laterLoads = run.loads - loadsAtCard;
+      Object.assign(run, await p.evaluate(() => ({
+        navType: performance.getEntriesByType("navigation")[0]?.type ?? null,
+        alert: document.querySelector("[data-studio-skeleton][data-failed] [role='alert']")?.innerText.replace(/\s+/g, " ").trim() ?? null,
+        appError: /Application error/.test(document.body.innerText),
+      })));
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    aborted.push(run);
+  }
+  check(
+    "a studio page chunk that fails on the network at an address typed in (aborted, service workers blocked; three visits): each reloads once and ends on the studio's own card within 3 s, with no reload after and never 'Application error'",
+    !!target && aborted.every((r) => !r.error && r.card && r.ms <= 3000 && r.loads === 2 && r.laterLoads === 0 && r.navType === "reload" && r.aborted >= 2 && !r.appError && !!r.alert?.startsWith(catalogs.en.SimulatorPage.notLoaded)),
+    `(chunk ${target || "none"}, ${JSON.stringify(aborted)})`,
+  );
 }
 await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 await page.screenshot({ path: path.join(outDir, "landing.png"), fullPage: true });
