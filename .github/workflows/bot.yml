@@ -41,7 +41,8 @@ concurrency:
 
 jobs:
   bot:
-    runs-on: ubuntu-latest
+    # --- ci-runner --- Ubuntu 24.04: ubuntu-latest is 26.04, where Playwright 1.56 cannot install its Chromium (owner, 13 Dec)
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - name: Check out

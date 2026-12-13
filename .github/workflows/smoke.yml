@@ -17,7 +17,8 @@ permissions:
 jobs:
   smoke:
     name: smoke (shard ${{ matrix.shard }} of 4)
-    runs-on: ubuntu-latest
+    # --- ci-runner --- Ubuntu 24.04: ubuntu-latest is 26.04, where Playwright 1.56 cannot install its Chromium (owner, 13 Dec)
+    runs-on: ubuntu-24.04
     # --- review fix (site-static) --- the suite waits up to 120 s at a time: bound a hang instead of the 6-hour default
     timeout-minutes: 45
     strategy:
