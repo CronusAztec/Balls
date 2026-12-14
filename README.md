@@ -151,6 +151,9 @@ keyboard hints and the uppercase `eyebrow` labels. The `num` utility gives tabul
 The canvas frame is sized from the viewport only (the stage column's width and the screen height), so it changes size
 exactly when the window does – the moment the canvas re-measures itself. The world keeps its shapes (square below
 640 px, 16:9 above); the export format and its ratio (9:16 by default) are shown in the stage strip.
+--- frame-guide --- (round four S4.2, the owner's D6) Where the strip shows the frame guide's toggle (a stage column of 38rem
+and wider), a visitor who never chose sees the guide at 9:16 (the square the clip keeps, the rest dimmed); a stored off wins.
+--- clip-end-mark --- The strip's clock turns its clip length to the accent colour from the second the clip ends.
 
 **Components** (`src/components/ui/`): `Button` / `buttonClass` (primary, secondary, ghost, danger), `IconButton`,
 `Chip`, `Segmented`, `Field` with `inputClass` / `selectClass` / `textareaClass`, `Switch`, `Panel`, `Tooltip`, `Dialog`
@@ -1476,7 +1479,9 @@ one planner. Everything is client-side or runs on your own machine / runner – 
 - **Make me a clip** – --- make-clip --- the studio's one press into a finished clip of the page's mode: a primary button in a
   row of its own directly under the Mode block's mode card (--- phone-studio --- round three S1.2: above the Looks row and the
   starter block's three steps, so a phone's sheet shows it without a scroll; on a phone or an upright tablet with a group
-  open, a tap on the Mode tab brings the Mode block back from its top), a button on the ready screen and `?make=1` on a
+  open, a tap on the Mode tab brings the Mode block back from its top; --- mode-order --- round four S4.2, the owner's D3: the
+  Mode block reads the mode card, Make me a clip, the Looks row, the three steps with Continue where you left off at their end,
+  the mode's own controls, then the Make It Yours fold), a button on the ready screen and `?make=1` on a
   studio address. `src/lib/bot/makeClip.ts` picks one of two kinds, and both keep the page's mode. A mode with a ready
   template of its own that ends resolved gets a template's clip: `useViralBot`'s `makeClip` plans it (the template's
   Simple look, the resolved ending) and opens it as Open in simulator does, with its settings, its hook, its melody, its

@@ -5,6 +5,8 @@
  * --- whole-run-export --- (round four S2.3) and the length of a run's file: Export this run on the run-end card renders the
  * run that just ended, so its file lasts the whole run even when the run outlasts the Clip Length (a 36.4 s run gave a file
  * of 30.0 s). The fast export still ends the file at the run's own finish plus the recorder's 0.5 s (ExportEndTracker).
+ * --- share-midrun --- (round four S4.1, owner decision D7) and the seed the bar's Share copies: the run on the stage's, pinned
+ * or not, so a link copied mid-run replays the run being watched (Classic at 3.1 s copied a link with no seed at all).
  */
 
 /** The address parameter of a run's seed (the page reads it once, on load: parseSeed in lib/recording/batch.ts). */
@@ -49,3 +51,16 @@ export function exportSecondsOf(clipSec: number, runEndSec: number): number {
   return Math.max(clipSec, Math.ceil(runEndSec) + 1);
 }
 // --- end whole-run-export ---
+
+// --- share-midrun --- (round four S4.1, D7)
+/**
+ * The seed the transport's Share puts in its link: the seed of the run on the stage once a run has started (pinned or not,
+ * as Copy link to this run on the run-end card), so the link replays the very run being watched. Undefined before a run, in
+ * a split-screen race (its arenas keep their seeds in the settings) and under a daily challenge (its link is its date): the
+ * page then copies the link's own seed (linkSeedOf), as before.
+ */
+export function shareSeedOf(o: { started: boolean; arenaCount: number; daily: boolean; seed: number | null }): number | undefined {
+  if (!o.started || o.arenaCount > 1 || o.daily || o.seed === null || !Number.isFinite(o.seed)) return undefined;
+  return Math.trunc(o.seed);
+}
+// --- end share-midrun ---

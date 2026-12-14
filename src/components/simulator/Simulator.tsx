@@ -20,13 +20,14 @@ import type { PaintBeatInfo, PaintPictureInfo } from "./sections/PicturePaintSec
 import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
-import StageStrip from "./studio/StageStrip";
+import StageStrip, { writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
-import { exportSecondsOf, linkSeedOf, linkWithSeed, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file)
+import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
+import { recordStartPlan } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
-import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
+import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
 import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
@@ -305,13 +306,6 @@ const FAST_PROGRESS_MS = 120;
 
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
 const subscribeNever = () => () => {};
-
-/** --- find-answers --- (round three S1.3) The stage strip's run clock: "12.3s", "1:02.3" from a minute on, "0.0s" at a run's start. */
-function runClockText(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const sec = secs % 60;
-  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
-}
 
 /**
  * --- review fix (performance) --- The FPS badge's number, twice a second. It re-renders only itself: as page state it
@@ -2036,10 +2030,13 @@ export default function Simulator() {
   // The music bed follows the run: it plays while the simulation runs, pauses with it (keeping its
   // position) and stops when the run ends or a mode / preset change resets it. A track uploaded
   // mid-run starts right away. restart() handles the R key / Restart button.
+  // --- record-tap --- (S4 review) while Record Video holds a restarted run at its first frame the bed waits too: a paused or
+  // finished run's restart flips isPaused or finished here, and the bed played on the held frame (35-40 ms, then cut as the
+  // hold let go). It starts once, from its start offset, as the hold lets the run go (toggleRecording's letGo)
   useEffect(() => {
     const bed = audioRef.current?.getMusicBed();
     if (!bed) return;
-    if (!isStarted || finished) bed.stop();
+    if (!isStarted || finished || recorderHoldsRef.current) bed.stop();
     else if (isPaused) bed.pause();
     else bed.play();
   }, [isStarted, isPaused, finished, musicTrack]);
@@ -2799,18 +2796,20 @@ export default function Simulator() {
   }, [isStarted, isPaused, audioEnabled]);
 
   // Elapsed time readout (written directly to the DOM to avoid re-renders).
+  // --- clip-end-mark --- (round four S4.2) every write goes through writeRunClock (StageStrip.tsx), which also marks the
+  // second the clip ends: the clip length is read anew when it changes
   useEffect(() => {
     // --- studio-undo --- a run set back to its start (a mode, a preset, Reset All, an undo) reads 0.0s again
-    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+    if (!isStarted && timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, s.recordingDuration);
     if (!isStarted || isPaused || finished) return;
     const id = setInterval(() => {
       const el = timeLabelRef.current;
       const engine = engineRef.current;
       if (!el || !engine) return;
-      el.textContent = runClockText(engine.getElapsedMs() / 1000); // --- find-answers --- (the one formatter, as the found run's 0.0s)
+      writeRunClock(el, engine.getElapsedMs() / 1000, s.recordingDuration); // --- find-answers --- (the one formatter, as the found run's 0.0s)
     }, 100);
     return () => clearInterval(id);
-  }, [isStarted, isPaused, finished]);
+  }, [isStarted, isPaused, finished, s.recordingDuration]);
 
   // Keyboard shortcuts: Space = pause/resume, R = restart.
   // --- studio-play --- Space also starts a run that has not started (when Start Simulator would), and leaves a focused
@@ -2927,39 +2926,58 @@ export default function Simulator() {
       taps.stopAsked = true;
       return;
     }
-    if (isRecording) {
-      await stopRecordingAndDownload();
-      return;
-    }
     // --- free-watermark --- (was paywall-gate: Record Video is no longer refused – the recorder seals whether it is watermarked)
+    // --- record-tap --- (round four S4.1, owner decision D8) what the tap does (lib/recordTap.ts recordStartPlan): it stops a
+    // recording; it starts a run that has not started with the clip; and it starts the run on the stage over on its own seed
+    // and records it from its first frame – a run in the middle (Classic 4.1 s in gave a clip that began mid-flight; a paused
+    // one plays again), a finished run and a whole-loop clip. A hand-played run (the visitor's own play) and a found run
+    // waiting at its start (at its first frame already) are recorded from where they are.
     // --- review fix (recording-export) --- a finished run (its end screen, or the hold before it) is recorded again from
     // its own seed, as the fast export renders it – not as half a second of the frozen end screen. restartRun() clears
     // `finished` in this same handler, so the stop-after-the-finish effect below never sees the old run's end.
     const engineNow = engineRef.current;
     const runOver = isStarted && !!engineNow && (finished || (engineNow.isSimulationFinished() && (splitRunnerRef.current?.allFinished() ?? true)));
-    if (runOver) restartRun(false, { sameSeed: true });
     const foundWaits = foundReadyRef.current; // --- find-answers --- (round three S1.3) a found run held at its start (read now: recording ends the hold)
     // --- loop-foundation --- Export whole loops: a looping run is recorded from its start (the first frame is a seam), its own seed
     const wholeLoops = settings.exportWholeLoops && !!engineNow?.getLoopSeams();
+    // (S4 review) a split-screen race in the middle is recorded from where it is: a restart replays its first arena's seed only
+    const plan = recordStartPlan({ recording: isRecording, started: isStarted, elapsedMs: engineNow?.getElapsedMs() ?? 0, finished: runOver, foundWaits, handPlayed: jdmRhythmPlayedByHand(settings), wholeLoops, paused: isPaused, race: settings.arenaCount > 1 });
+    if (plan.action === "stop") {
+      await stopRecordingAndDownload();
+      return;
+    }
     // --- low-findings --- ...held at that start until the recorder has copied it as the clip's first frame: the engine used to run
     // on through the awaits below (the audio, the recorder's start), so the clip began a few frames after the seam it ends on
+    // (--- record-tap --- (S4.1) every restart is held so, as is a whole-loop clip's plain start: `held`)
     const holdRun = (on: boolean) => {
       recorderHoldsRef.current = on; // --- find-answers --- (S1 review) a find that ends meanwhile leaves this hold alone
       canvasRef.current?.holdRun?.(on);
     };
-    if (wholeLoops) holdRun(true);
-    if (wholeLoops && isStarted && !runOver) restartRun(false, { sameSeed: true });
+    const held = plan.holdFirstFrame;
+    // --- record-tap --- (S4.1) the hold let go: the run plays from its first frame, its beat grid and music bed starting over
+    // with it (restartRun or Start began them before the hold, so they led the run by the recorder's start-up)
+    const letGo = () => {
+      holdRun(false);
+      audioRef.current?.resetBeatGrid();
+      audioRef.current?.getMusicBed().restart();
+    };
+    if (held) holdRun(true);
+    if (plan.action === "restart-same-seed-then-record") {
+      restartRun(false, { sameSeed: true });
+      // --- record-tap --- (S4.1) the music bed waits for the held run: it starts over as the hold lets the run go (below)
+      if (held) audioRef.current?.getMusicBed().stop();
+    }
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
     taps.starting = true; // --- record-tap --- (until the recorder's start settles)
     taps.stopAsked = false;
     try {
-      if (!isStarted) await start();
+      if (plan.action === "start-then-record") await start();
       recorderRef.current = recorderRef.current || new VideoRecorder(canvas);
       await audioRef.current?.start();
       // (the recorder copies the canvas as it is: a frame of the held start must be on it first – at most a few frames' wait)
-      if (wholeLoops) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
+      if (held) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
     } catch (err) {
-      holdRun(false);
+      if (held) letGo(); // --- record-tap --- (S4.1: only a hold of its own; a found run's hold is the finder's)
       taps.starting = false; // --- record-tap ---
       throw err;
     }
@@ -2992,7 +3010,7 @@ export default function Simulator() {
     taps.starting = false;
     taps.stopAsked = false;
     if (!ok) {
-      holdRun(false); // --- low-findings ---
+      if (held) letGo(); // --- low-findings --- (--- record-tap --- S4.1: only a hold of its own)
       canvasRef.current?.setRecording(false);
       setIsRecording(false);
       setRecordingError(true); // --- review fix (security-robustness) --- (said under the canvas) --- free-watermark --- (no refusal any more)
@@ -3013,12 +3031,13 @@ export default function Simulator() {
     loopRecordStartRef.current = performance.now();
     wholeLoopCutRef.current = wholeLoops ? new WholeLoopCut(settings.recordingDuration, 1 / 60) : null;
     // --- low-findings --- the recorder has the seam as its first frame: the run goes on from here, on the cut's clock; the
-    // canvas notes the run's time of that first frame (data-loop-record-start-ms: 0, the seam)
-    if (wholeLoops) {
-      const recordedCanvas = canvasRef.current?.getCanvas();
-      if (recordedCanvas) recordedCanvas.dataset.loopRecordStartMs = String(engineRef.current?.getElapsedMs() ?? -1);
-      holdRun(false);
-    }
+    // canvas notes the run's time of that first frame (data-loop-record-start-ms: 0, the seam). --- record-tap --- (S4.1) It
+    // notes it for every recording (data-record-start-ms: 0 for a clip from the run's start), and a held run goes on from here
+    const recordedCanvas = canvasRef.current?.getCanvas();
+    const firstFrameMs = String(engineRef.current?.getElapsedMs() ?? -1);
+    if (recordedCanvas) recordedCanvas.dataset.recordStartMs = firstFrameMs;
+    if (recordedCanvas && wholeLoops) recordedCanvas.dataset.loopRecordStartMs = firstFrameMs;
+    if (held) letGo();
     const onClipEnd = () => {
       // --- loop-foundation --- a whole-loop cut waiting for its seam just past the clip runs on to it
       const cut = wholeLoopCutRef.current;
@@ -3044,7 +3063,7 @@ export default function Simulator() {
     };
     recordTimerRef.current = setTimeout(onClipEnd, 1000 * settings.recordingDuration);
     if (stopAsked) void stopRecordingAndDownload(); // --- record-tap --- (in the same task as the start's end: no Stop is dropped)
-  }, [isRecording, isStarted, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf]);
+  }, [isRecording, isStarted, isPaused /* --- record-tap --- (S4.1) */, finished, recordingSupported, settings, start, stopRecordingAndDownload, restartRun, loopHudFrameOf]);
 
   // Stop the recording shortly after the run finishes.
   useEffect(() => {
@@ -3938,6 +3957,10 @@ export default function Simulator() {
     arrivalAskedRef.current = true;
     const audio = audioRef.current;
     if (!takePlayOnArrival(arrivalQuery) || !audio || dailyAtLoad || makeAtLoad || isRecording || isSearching || isStarted || batchActiveRef.current) return;
+    // --- arrival-focus --- (round four S4.3) a link pressed from the keyboard (Enter) left the focus on the page: the run-focus
+    // effect below hands it to Pause once the run plays, as it does for a press of the bar's own Start (a click elsewhere
+    // before then forgets it). A mouse, a finger or a pen leaves the focus where it is.
+    if (arrivalByKeyboard()) transportFocused.current = true;
     let alive = true;
     const heard = () => {
       soundWaitsRef.current = false;
@@ -4044,7 +4067,7 @@ export default function Simulator() {
       engine.setSeed(result.seed);
       // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
       // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
-      if (timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+      if (timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, settings.recordingDuration); // --- clip-end-mark --- (and the mark goes)
       if (!recorderHoldsRef.current) {
         finderHoldsRef.current = true; // (S1 review: the finder's own hold; a starting whole-loop recording keeps its own)
         canvasRef.current?.holdRun?.(true);
@@ -4289,12 +4312,15 @@ export default function Simulator() {
   // --- run-link --- the copied link carries the pinned seed (`runSeed`: the end card's link to the run just watched, null for
   // none), and on a phone the button opens the system share sheet where there is one (the clipboard when it is closed with
   // an error, not when the visitor cancels it). "Link copied!" shows as a chip for 2 s at every width.
+  // --- share-midrun --- (round four S4.1, D7) the bar's Share (no `runSeed`) carries the seed of the run on the stage once a
+  // run has started, pinned or not (lib/runLink.ts shareSeedOf), so a link copied mid-run replays the run being watched; before
+  // a run, in a split-screen race and under a daily challenge it carries the link's own seed, as before
   const shareCopiedTimer = useRef(0);
   const copyShareLink = useCallback(
     async (runSeed?: number | null) => {
       try {
         const choice = shortShareLink.get() ?? (await shortShareLink.make()); // --- project-files --- the short ?c= link (the long one without CompressionStream)
-        const link = linkWithSeed(choice.link, runSeed !== undefined ? runSeed : currentLinkSeed());
+        const link = linkWithSeed(choice.link, runSeed !== undefined ? runSeed : (shareSeedOf({ started: isStarted, arenaCount: settings.arenaCount, daily: dailyOn, seed: engineRef.current?.getSeed() ?? null }) ?? currentLinkSeed()));
         setShareTooLarge(choice.tooLarge); // --- unlimited-sizes --- (and the long one for settings too big for a code, said under the canvas)
         if (typeof navigator.share === "function" && window.matchMedia?.("(hover: none) and (pointer: coarse)").matches) {
           try {
@@ -4314,7 +4340,7 @@ export default function Simulator() {
         /* clipboard unavailable */
       }
     },
-    [shortShareLink, currentLinkSeed],
+    [shortShareLink, currentLinkSeed, isStarted, settings.arenaCount, dailyOn /* --- share-midrun --- */],
   );
 
   /* ------------------------------------------------------------ canvas labels */

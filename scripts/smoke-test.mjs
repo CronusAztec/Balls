@@ -11444,6 +11444,78 @@ await smokeBlock("uncap-all", async () => {
       await phone.close();
     }
   }
+
+  // --- wide-tap --- (round four S4.3, the owner's D9) (J) a finger's tap at 80 % of the Ball Speed track (400) stops at the
+  // comfort range's end, 800, where it jumped to hundreds of millions; a finger that drags on to 90 % goes past it, and so
+  // does a mouse's click at 80 % (as before), on a phone and on a phone held sideways
+  {
+    const taps = [];
+    const trackOf = async (pp) => {
+      const visible = pp.locator('input[type="range"][data-unlimited-slider="ballSpeed"]:visible').first();
+      if (!(await visible.count()) && pp.viewportSize().width < 768) {
+        // (a phone's sheet; from 768 px the rail's Mode opens the mode picker instead)
+        const rail = pp.locator('.studio-rail-item[data-section="mode"]');
+        if (await rail.isVisible().catch(() => false)) await rail.tap().catch(() => rail.click());
+        await pp.waitForTimeout(700);
+      }
+      if (!(await visible.count())) {
+        await pp.getByRole("button", { name: /Ball & Physics/ }).first().click().catch(() => {});
+        await pp.waitForTimeout(500);
+      }
+      await visible.scrollIntoViewIfNeeded();
+      return visible;
+    };
+    for (const [viewport, how] of [[{ width: 390, height: 844 }, "touch"], [{ width: 844, height: 390 }, "touch"], [{ width: 1280, height: 720 }, "mouse"]]) {
+      const touch = how === "touch";
+      const ctxTap = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+      const row = { size: `${viewport.width}x${viewport.height}`, how };
+      try {
+        const pp = await ctxTap.newPage();
+        await pp.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await pp.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+        await pp.waitForTimeout(400);
+        const track = await trackOf(pp);
+        const field = pp.locator('input[data-number-field="ballSpeed"]:visible').first();
+        row.before = await field.inputValue();
+        const box = await track.boundingBox();
+        const y = box.y + box.height / 2;
+        if (touch) await pp.touchscreen.tap(box.x + 0.8 * box.width, y);
+        else await pp.mouse.click(box.x + 0.8 * box.width, y);
+        await pp.waitForTimeout(500);
+        row.tapped = await field.inputValue();
+        if (touch && viewport.width === 390) {
+          // a drag from the thumb (now at the comfort range's end, the track's middle) on to 90 %, in small moves
+          const cdp = await ctxTap.newCDPSession(pp);
+          const b2 = await track.boundingBox();
+          const x0 = b2.x + 0.5 * b2.width;
+          const x1 = b2.x + 0.9 * b2.width;
+          const y2 = b2.y + b2.height / 2;
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y2 }] });
+          for (let i = 1; i <= 10; i++) {
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / 10, y: y2 }] });
+            await pp.waitForTimeout(16);
+          }
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await pp.waitForTimeout(500);
+          row.dragged = await field.inputValue();
+        }
+        row.sideways = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (touch && viewport.width === 390) await pp.screenshot({ path: path.join(outDir, "uncap-wide-tap-390.png") });
+      } catch (err) {
+        row.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await ctxTap.close().catch(() => {});
+      }
+      taps.push(row);
+    }
+    const [phone390, phone844, desk] = taps;
+    check(
+      "uncap: a finger's tap at 80 % of the Ball Speed track stops at the comfort range's end (400 → 800) on a phone and one held sideways, and a drag on to 90 % goes past it",
+      taps.length === 3 && !phone390.error && !phone844.error && phone390.before === "400" && phone390.tapped === "800" && phone844.before === "400" && phone844.tapped === "800" && Number(phone390.dragged) > 800 && phone390.sideways <= 0 && phone844.sideways <= 0,
+      `(${JSON.stringify(taps)})`,
+    );
+    check("uncap: a mouse's click at 80 % of the Ball Speed track still goes past the comfort range (as before the tap rule)", !!desk && !desk.error && desk.before === "400" && Number(desk.tapped) > 1e6, `(${JSON.stringify(desk ?? null)})`);
+  }
 }
 // --- end uncap-all ---
 });
@@ -13629,7 +13701,7 @@ await smokeBlock("studio-fit", async () => {
         blocks: [...body.querySelectorAll('[id^="studio-block-"]')].map((el) => el.id.replace("studio-block-", "")),
         pressed: [...document.querySelectorAll('.studio-rail [aria-pressed="true"]')].map((el) => el.getAttribute("data-section")).join(),
         scrollTop: Math.round(body.scrollTop),
-        steps: !!document.querySelector('[data-testid="studio-starter"] [data-testid="studio-steps"]'),
+        steps: !!document.querySelector('[data-testid="studio-steps-row"] [data-testid="studio-steps"]'), // --- mode-order --- (round four S4.2, D3: the steps' own row)
         makeInReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
       };
     });
@@ -14215,6 +14287,8 @@ await smokeBlock("panel-basics", async () => {
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
 // find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
+// (--- mode-order --- round four S4.2, owner decision D3: the three steps in a row of their own, then the mode's own
+// controls, then the starter block, the Make It Yours fold, last.)
 // (--- dead-controls --- round three S3.1: in Accumulation, where all four ball rows change the run; Pendulum Wave, the mode
 // these checks used before, keeps only its Ball Size now, and check 9 reads its rows. --- review fix (dead-controls) --- not
 // in Classic: the studio opens Classic with nothing remembered, so check 6 could not tell the last visit's mode from it.)
@@ -14230,22 +14304,27 @@ await smokeBlock("panel-basics", async () => {
     await p.goto(`${BASE}/en/simulator/?mode=accumulation&r=14`, { waitUntil: "networkidle" });
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
     await p.waitForTimeout(300);
-    // 1. the steps and the starter block
+    // 1. the steps and the starter block (--- mode-order --- round four S4.2, D3: the steps' row, the mode's own controls, the fold)
     const starter = await p.evaluate(() => {
       const box = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
-      if (!box) return null;
+      const row = document.querySelector('#studio-block-mode [data-testid="studio-steps-row"]');
+      const own = document.querySelector("#studio-block-mode #studio-mode-own");
+      if (!box || !row) return null;
+      const span = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
       return {
-        steps: [...box.querySelectorAll('[data-testid="studio-steps"] button')].map((b) => (b.textContent ?? "").replace(/^\d/, "").trim()),
+        steps: [...row.querySelectorAll('[data-testid="studio-steps"] button')].map((b) => (b.textContent ?? "").replace(/^\d/, "").trim()),
         theme: !!box.querySelector('[role="group"][aria-label="Theme"]'),
         sliders: [...box.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")),
         colour: !!box.querySelector('input[type="color"]'),
         topText: !!box.querySelector("#starter-topText-input"),
         expanded: box.querySelector('[aria-controls="studio-starter-body"]')?.getAttribute("aria-expanded"),
+        apart: !row.contains(box) && !box.contains(row) && !box.querySelector('[data-testid="studio-steps"]'),
+        order: { row: span(row), own: own ? span(own) : null, box: span(box) },
       };
     });
     check(
-      "panel basics: the Mode group opens with the three steps and the starter block (theme cards, ball colour, size and speed, clip length, top text)",
-      !!starter && starter.steps.join() === "Pick a Mode,Make It Yours,Export and Share" && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true",
+      "panel basics: the Mode group opens with the three steps in their own row, then Accumulation's own controls, then the starter block last (theme cards, ball colour, size and speed, clip length, top text)",
+      !!starter && starter.steps.join() === "Pick a Mode,Make It Yours,Export and Share" && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
       `(${JSON.stringify(starter)})`,
     );
     // 2. Ball & Physics: the basics first, Gravity with the switch off, the row of what the switch adds
@@ -14334,10 +14413,10 @@ await smokeBlock("panel-basics", async () => {
   }
   // 8. --- phone-studio --- (round three S1.2) in a phone's sheet (390×844, touch) Make me a clip is the first thing under
   // the mode card, above the Looks row, whole and in reach without a scroll, in en, pl and es (it began at the fold, under
-  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row. With a
-  // group open the Mode tab puts the group away and shows the Mode block from its top again, the same way from a closed
-  // sheet that remembers a group (the starter was gone for good after any group tab), and the press after it opens the
-  // mode picker.
+  // the Looks row); (--- mode-order --- round four S4.2, D3) the three steps sit in their own row under the Looks row and
+  // the Make It Yours fold below the mode's own block, neither holding Make me a clip. With a group open the Mode tab puts
+  // the group away and shows the Mode block from its top again, the same way from a closed sheet that remembers a group
+  // (the starter was gone for good after any group tab), and the press after it opens the mode picker.
   {
     const sheets = {};
     try {
@@ -14355,6 +14434,7 @@ await smokeBlock("panel-basics", async () => {
             const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
             const m = make?.getBoundingClientRect();
             const starter = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+            const stepsRow = document.querySelector('#studio-block-mode [data-testid="studio-steps-row"]'); // --- mode-order ---
             return {
               open: document.getElementById("studio-panel")?.hidden === false,
               group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
@@ -14365,7 +14445,8 @@ await smokeBlock("panel-basics", async () => {
               looks: at('#studio-block-mode [data-testid="studio-looks"]'),
               steps: at('#studio-block-mode [data-testid="studio-steps"]'),
               inReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
-              inStarter: !!starter && !!starter.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]'),
+              // --- mode-order --- (round four S4.2, D3) the steps row holds the steps, the fold its title, neither Make me a clip, and the row is above the fold
+              inStarter: !!starter && !!stepsRow && !!stepsRow.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]') && !stepsRow.querySelector('[data-testid="make-clip"]') && stepsRow.getBoundingClientRect().bottom <= starter.getBoundingClientRect().top,
               picker: !!document.querySelector("dialog[open]"),
             };
           });
@@ -14408,9 +14489,10 @@ await smokeBlock("panel-basics", async () => {
     }
     const langs = ["en", "pl", "es"];
     // Make me a clip with its line: whole in the sheet with no scroll, in reach, above the Looks row; the steps under the row
+    // (--- mode-order --- and above the fold)
     const starterShown = (s) => !!s && s.open && s.group === "mode" && s.scrollTop === 0 && !s.picker && !!s.make && !!s.note && !!s.looks && !!s.steps && s.make[0] >= 0 && s.note[1] <= s.height && s.inReach && s.note[1] <= s.looks[0] && s.looks[1] <= s.steps[0] && s.inStarter;
     check(
-      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps and the Make It Yours fold stay in the starter block under the Looks row",
+      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps (their own row) and the Make It Yours fold below them stay under the Looks row",
       !sheets.error && langs.every((l) => starterShown(sheets[l]?.first)),
       `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, sheets[l]?.first])))}${sheets.error ? `, ${sheets.error}` : ""})`,
     );
@@ -25453,6 +25535,750 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: at 844 × 390 (pl, en) Tab from Fast export to Copy share link leaves the button whole in the bar and clear of its end fade (scrolled to the bar's 32 px end, or the fade off while the keyboard is in the bar), and the page stays put",
     keyed.every((r) => !r.error && !!r.focus && r.focus.inBar && r.focus.name === words[r.locale].shareLink && r.focus.left >= 0 && r.focus.right <= r.focus.width && (r.focus.right <= r.focus.width - 28 || r.focus.mask === "none") && r.focus.y === 0),
     `(${JSON.stringify(keyed)})`,
+  );
+});
+
+// --- share-midrun --- / --- record-tap --- (round four S4.1, owner decisions D7 and D8) Share and Record Video pressed in the
+// middle of a run keep the run being watched. (a) The bar's Copy share link 3 s into Classic's run copied .../simulator/?c=...
+// with no seed while the canvas played seed 810213316: now its seed= is the canvas's data-seed, and the link, opened and played
+// at 8x, ends at the same seconds within 0.1. (b) Record Video 2 s in went on recording from where the run was, so the clip
+// began mid-flight: now within 1 s the seed is the same, the stage clock reads under 1.0 and the clip's first frame is the
+// run's first (data-record-start-ms "0"), and the music bed starts over as the run is let go (its last start, at its start
+// offset, comes with data-record-start-ms already "0": it no longer leads the run by the recorder's start-up). (c) Record
+// Video pressed while Find searches a playing run leaves no hold behind: once the search and the clip are over the run plays
+// (after Resume, for a run found meanwhile). (d) On a 390 × 844 phone with a clip's result over the stage, Record Video
+// mid-run takes the result away and records the same seed from its first frame, and the next result's Copy link to this run
+// carries that seed. (S4 review) (b) also pauses the run mid-run and records again: the bed no longer sounds while the
+// restarted run is held (it played 35-40 ms on the held frame, then was cut), only as it is let go. (e) A split-screen race
+// (two arenas) in the middle is recorded from where it is: every arena keeps its seed and its clock (a restart replayed the
+// first arena only, the second on a new seed, so the clip was another race).
+await smokeBlock("midrun-share-record", async () => {
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+      return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
+    });
+  const clockReaches = (p, sec, timeout = 20000) =>
+    p
+      .waitForFunction((s) => {
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
+      }, sec, { timeout })
+      .then(() => clockOf(p))
+      .catch(() => -1);
+  const canvasOf = (p) => p.evaluate(() => {
+    const c = document.querySelector("main canvas");
+    return { seed: c?.getAttribute("data-seed") ?? null, start: c?.getAttribute("data-record-start-ms") ?? null };
+  });
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const toEnd = async (p) => {
+    await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
+    return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 150000 }).catch(() => ""));
+  };
+  const open = (viewport, phone = false) =>
+    browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query) => {
+    await p.goto(`${BASE}/en/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(600);
+  };
+  const press = (p, name) => p.getByRole("button", { name }).first().click({ timeout: 10000 });
+  /** Record Video pressed: the canvas' data-* and the clock within 1 s, read as soon as the clip notes its first frame. */
+  const recordMidRun = async (p, shot) => {
+    const before = { clock: await clockOf(p), ...(await canvasOf(p)) };
+    await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+    const clickedAt = Date.now();
+    await press(p, /Record Video/);
+    await p.waitForFunction(() => document.querySelector("main canvas")?.hasAttribute("data-record-start-ms"), null, { timeout: 1000 }).catch(() => {});
+    if (shot) await p.screenshot({ path: path.join(outDir, `midrun-share-record-${shot}.png`) });
+    await p.waitForTimeout(Math.max(0, clickedAt + 700 - Date.now()));
+    const after = { clock: await clockOf(p), ...(await canvasOf(p)), within: Date.now() - clickedAt, stop: await p.getByRole("button", { name: /Stop & Export/ }).first().isVisible().catch(() => false) };
+    return { before, after };
+  };
+  const restarted = (r) => !!r && r.before.clock >= 1.5 && r.before.seed !== null && r.after.seed === r.before.seed && r.after.clock >= 0 && r.after.clock < 1 && r.after.start === "0" && r.after.within <= 1000 && r.after.stop;
+
+  // (a) Share mid-run: the run's seed, and the link replays the run
+  const shared = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      await press(p, /Start Simulator/);
+      shared.at = await clockReaches(p, 3);
+      shared.seed = (await canvasOf(p)).seed;
+      await press(p, /Copy share link/);
+      await p.getByText("Link copied!").first().waitFor({ timeout: 5000 }).catch(() => {});
+      shared.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+      shared.seedAfter = (await canvasOf(p)).seed;
+      shared.end = await toEnd(p);
+    } catch (err) {
+      shared.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const linkSeed = (() => {
+    try {
+      return new URL(shared.link).searchParams.get("seed");
+    } catch {
+      return null;
+    }
+  })();
+  if (!shared.error && linkSeed !== null) {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      const u = new URL(shared.link);
+      await p.goto(`${ORIGIN}${u.pathname}${u.search}`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      await press(p, /Start Simulator/);
+      await p.waitForTimeout(300);
+      shared.replay = { seed: (await canvasOf(p)).seed, end: await toEnd(p) };
+    } catch (err) {
+      shared.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Copy share link 3 s into Classic's run (1280 × 720) copies a short link whose seed= is the canvas's data-seed",
+    !shared.error && shared.at >= 3 && /\/en\/simulator\/\?c=[A-Za-z0-9_-]+&seed=-?\d+$/.test(shared.link ?? "") && linkSeed === shared.seed && shared.seedAfter === shared.seed,
+    `(${JSON.stringify({ error: shared.error, at: shared.at, seed: shared.seed, link: shared.link })})`,
+  );
+  check(
+    "midrun-share-record: that link, opened and played at 8x, plays the same seed and ends at the same seconds within 0.1",
+    !shared.error && Number.isFinite(shared.end) && shared.replay?.seed === shared.seed && Math.abs(shared.replay.end - shared.end) <= 0.1,
+    `(${JSON.stringify({ error: shared.error, end: shared.end, replay: shared.replay })})`,
+  );
+
+  // (b) Record Video mid-run at 1280 × 720, with a music bed: the same seed from its first frame, the bed with it
+  const rec = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      await c.addInitScript(() => {
+        const starts = (window.__bedStarts = []);
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (when, offset) {
+          try {
+            const entry = { at: Math.round(performance.now()), duration: this.buffer ? Math.round(this.buffer.duration * 10) / 10 : 0, offset: offset ?? 0, start: document.querySelector("main canvas")?.getAttribute("data-record-start-ms") ?? null };
+            starts.push(entry);
+            // (S4 review) a source stopped by the same handler that started it never sounds (restartRun's restart, stopped by
+            // toggleRecording at once): noted once that handler is over
+            const node = this;
+            queueMicrotask(() => (entry.stoppedAtOnce = node.__smokeStopped === true));
+          } catch {
+            /* the log is for the check only */
+          }
+          return start.apply(this, arguments);
+        };
+        const stop = AudioBufferSourceNode.prototype.stop;
+        AudioBufferSourceNode.prototype.stop = function () {
+          this.__smokeStopped = true;
+          return stop.apply(this, arguments);
+        };
+      });
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Custom Sound/);
+      await p.locator("#music-file-input").setInputFiles({ name: "smoke-bed.wav", mimeType: "audio/wav", buffer: makeWav(4) });
+      rec.bed = await p.getByTestId("music-track").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      await p.evaluate(() => (window.__bedStarts.length = 0));
+      const download = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      rec.tap = await recordMidRun(p, "1280x720-first-frame");
+      await p.waitForTimeout(1200);
+      rec.bedStarts = await p.evaluate(() => window.__bedStarts.filter((s) => s.duration >= 3.9 && s.duration <= 4.1));
+      await press(p, /Stop & Export/);
+      const d = await download;
+      if (d) rec.bytes = fs.statSync(await d.path()).size;
+      // (S4 review) paused mid-run, Record Video again: the restart unpauses the run, and the bed waits for the hold
+      await p.waitForTimeout(1000); // (a tap within 700 ms of the Stop is ignored: record-tap, round three S3.3)
+      await clockReaches(p, 2);
+      await press(p, /^Pause/);
+      await p.waitForTimeout(400);
+      await p.evaluate(() => (window.__bedStarts.length = 0));
+      const again = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      rec.paused = await recordMidRun(p, null);
+      await p.waitForTimeout(1200);
+      rec.pausedBedStarts = await p.evaluate(() => window.__bedStarts.filter((s) => s.duration >= 3.9 && s.duration <= 4.1));
+      await press(p, /Stop & Export/);
+      rec.pausedFile = !!(await again);
+    } catch (err) {
+      rec.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Record Video 2 s into Classic's run (1280 × 720) starts the same seed over within 1 s: the clock under 1.0 and the clip's first frame the run's first (data-record-start-ms 0), and the clip downloads",
+    !rec.error && restarted(rec.tap) && rec.bytes > 10000,
+    `(${JSON.stringify({ error: rec.error, tap: rec.tap, bytes: rec.bytes })})`,
+  );
+  const lastBed = rec.bedStarts?.at(-1);
+  check(
+    "midrun-share-record: the music bed starts over with the restarted run as it is let go (its last start, at offset 0, comes once data-record-start-ms is 0), not ahead of it",
+    !rec.error && rec.bed === true && !!lastBed && lastBed.start === "0" && Math.abs(lastBed.offset) < 0.01,
+    `(${JSON.stringify({ error: rec.error, bed: rec.bed, bedStarts: rec.bedStarts })})`,
+  );
+  // (a start before the clip's first frame that its own handler stopped at once is restartRun's, which never sounds)
+  const heldPlays = (starts) => (starts ?? []).filter((s) => s.start !== "0" && s.stoppedAtOnce !== true);
+  const pausedLast = rec.pausedBedStarts?.at(-1);
+  check(
+    "midrun-share-record: Record Video on a run paused mid-run starts the same seed over from its first frame, and the music bed sounds only as the run is let go (nothing plays while the restarted run is held, playing or paused before)",
+    !rec.error && restarted(rec.paused) && rec.pausedFile && rec.bed === true && heldPlays(rec.pausedBedStarts).length === 0 && heldPlays(rec.bedStarts).length === 0 && !!pausedLast && pausedLast.start === "0" && Math.abs(pausedLast.offset) < 0.01,
+    `(${JSON.stringify({ error: rec.error, paused: rec.paused, pausedFile: rec.pausedFile, pausedBedStarts: rec.pausedBedStarts, bedStarts: rec.bedStarts })})`,
+  );
+
+  // (c) Record Video while Find searches a playing run: no hold left once both are over
+  const found = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 1.5);
+      await press(p, /Find [\d.]+s Simulation/);
+      found.searching = await p.getByRole("button", { name: /Cancel Search/ }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      const download = p.waitForEvent("download", { timeout: 150000 }).catch(() => null);
+      found.tap = await recordMidRun(p, null);
+      found.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 120000 }).then(() => true).catch(() => false);
+      found.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
+      await press(p, /Stop & Export/).catch(() => {});
+      found.download = !!(await download);
+      await p.waitForTimeout(600);
+      found.resume = await p.getByRole("button", { name: "Resume", exact: true }).first().click({ timeout: 2000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      const c0 = await clockOf(p);
+      await p.waitForTimeout(1500);
+      found.clocks = [c0, await clockOf(p)];
+    } catch (err) {
+      found.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "midrun-share-record: Record Video pressed while Find searches a playing run restarts it, and once the search and the clip are over the run plays on (no hold is left: the clock runs)",
+    !found.error && found.searching && found.tap?.after.start === "0" && found.searchOver && found.download && found.clocks[1] > found.clocks[0] + 0.5,
+    `(${JSON.stringify(found)})`,
+  );
+
+  // (d) a phone with a clip's result over the stage
+  const phone = {};
+  {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      await c.addInitScript(() => {
+        try {
+          delete Navigator.prototype.share; // (the copied link is read from the clipboard, not a share sheet)
+        } catch {
+          /* no share sheet anyway */
+        }
+      });
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      const first = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      phone.first = await recordMidRun(p, "390x844-first-frame");
+      await p.waitForTimeout(800);
+      await press(p, /Stop & Export/);
+      phone.firstFile = !!(await first);
+      phone.result = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(1000); // (a tap within 700 ms of the Stop is ignored: record-tap, round three S3.3)
+      await clockReaches(p, 2);
+      const second = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      phone.second = await recordMidRun(p, null);
+      phone.resultWhileRecording = await p.getByTestId("fast-export-result").count();
+      await p.waitForTimeout(800);
+      phone.seed = (await canvasOf(p)).seed;
+      await press(p, /Stop & Export/);
+      phone.secondFile = !!(await second);
+      phone.resultAgain = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      await p.getByTestId("export-result-copy").click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      phone.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+    } catch (err) {
+      phone.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const phoneLinkSeed = /[?&]seed=(-?\d+)/.exec(phone.link ?? "")?.[1] ?? null;
+  check(
+    "midrun-share-record: on a 390 × 844 phone Record Video mid-run starts the same seed over from its first frame, twice, and the clip's result over the stage goes away while the next clip records",
+    !phone.error && restarted(phone.first) && phone.firstFile && phone.result && restarted(phone.second) && phone.second.before.seed === phone.first.before.seed && phone.resultWhileRecording === 0 && phone.secondFile,
+    `(${JSON.stringify({ error: phone.error, first: phone.first, firstFile: phone.firstFile, result: phone.result, second: phone.second, resultWhileRecording: phone.resultWhileRecording, secondFile: phone.secondFile })})`,
+  );
+  check(
+    "midrun-share-record: the new clip's result offers Copy link to this run, and its link carries the recorded run's seed",
+    !phone.error && phone.resultAgain && phoneLinkSeed !== null && phoneLinkSeed === phone.seed,
+    `(${JSON.stringify({ error: phone.error, resultAgain: phone.resultAgain, link: phone.link, seed: phone.seed })})`,
+  );
+
+  // (e) (S4 review) a split-screen race in the middle: recorded from where it is, every arena on its own seed and clock
+  const race = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&ac=2&res=500x500");
+      await p.waitForFunction(() => document.querySelector("main canvas")?.dataset.splitDrawn === "2", null, { timeout: 15000 }).catch(() => {});
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      const arenas = () => p.evaluate(() => {
+        const c = document.querySelector("main canvas");
+        return { seeds: c?.dataset.splitSeeds ?? null, elapsed: (c?.dataset.splitElapsed ?? "").split(",").map(Number), start: c?.getAttribute("data-record-start-ms") ?? null };
+      });
+      race.before = await arenas();
+      await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+      const download = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      await press(p, /Record Video/);
+      await p.waitForFunction(() => document.querySelector("main canvas")?.hasAttribute("data-record-start-ms"), null, { timeout: 2000 }).catch(() => {});
+      await p.waitForTimeout(700);
+      race.after = await arenas();
+      race.stop = await p.getByRole("button", { name: /Stop & Export/ }).first().isVisible().catch(() => false);
+      await press(p, /Stop & Export/);
+      race.file = !!(await download);
+    } catch (err) {
+      race.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const raceSeeds = (r) => (r?.seeds ?? "").split(",").filter((v) => v !== "" && v !== "null");
+  check(
+    "midrun-share-record: Record Video 2 s into a two-arena race (1280 × 720) records the race on the stage from where it is: both arenas keep their seeds and their clocks run on (no restart of one arena on a new seed)",
+    !race.error && raceSeeds(race.before).length === 2 && race.after?.seeds === race.before.seeds && race.before.elapsed.every((ms) => ms >= 1500) && race.after.elapsed.length === 2 && race.after.elapsed.every((ms, i) => ms > race.before.elapsed[i]) && Number(race.after.start) >= 1500 && race.stop && race.file,
+    `(${JSON.stringify(race)})`,
+  );
+});
+
+// --- frame-guide --- / --- clip-end-mark --- (round four S4.2, owner decision D6 and idea 9) The stage's frame guide (the square
+// the clip keeps, the rest dimmed) shows by default where its toggle does: a visitor who never chose sees it at 9:16 (the
+// studio's data-frame-guide "auto"), a press turns it off and a reload keeps it off (a stored "off" wins), a 1920 × 1080 clip
+// shows none, and a stored "on" keeps it for every format. A phone (390 × 844) never shows it, and on phones held sideways
+// (740 × 360 to 915 × 412) and portrait tablets the guide comes exactly where its toggle does, inside the stage frame. The
+// stage clock marks the second the clip ends: Maze Escape with a 10 s clip at 8x gets data-clip-past on its TIME button once
+// the clock passes 10, the clip length in the accent colour, cleared by Restart, by a found run and by a longer clip while
+// the run stands paused; the mark is colour only, so the readout keeps its width, in en, pl and es, laptop and phone.
+await smokeBlock("frame-guide", async () => {
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+    await p.waitForTimeout(400);
+  };
+  const guideOf = (p) =>
+    p.evaluate(() => {
+      const frame = document.querySelector(".stage-frame");
+      const toggle = document.querySelector('[data-testid="stage-frame-guide"]');
+      const after = frame ? getComputedStyle(frame, "::after") : null;
+      const f = frame?.getBoundingClientRect();
+      let stored = null;
+      try {
+        stored = localStorage.getItem("jumpingballslive_frame_guide");
+      } catch {
+        stored = "no storage";
+      }
+      return {
+        attr: document.querySelector(".studio")?.getAttribute("data-frame-guide") ?? null,
+        pressed: toggle?.getAttribute("aria-pressed") ?? null,
+        toggle: !!toggle && toggle.getClientRects().length > 0,
+        shown: !!after && after.content !== "none",
+        square: after && after.content !== "none" ? [Math.round(parseFloat(after.width)), Math.round(parseFloat(after.height))] : null,
+        frame: f ? [Math.round(f.width), Math.round(f.height)] : null,
+        stage: Math.round(document.querySelector(".studio-stage")?.getBoundingClientRect().width ?? 0),
+        stored,
+      };
+    });
+  // the square inside the frame, as tall as it (less its border)
+  const inFrame = (g) => !!g.square && !!g.frame && g.square[0] <= g.frame[0] && Math.abs(g.square[0] - g.square[1]) <= 1 && g.square[1] <= g.frame[1] && g.square[1] >= g.frame[1] - 3;
+
+  // (a) 1280 × 720, never chosen: on at 9:16; a press turns it off, a reload keeps it off, a press back on stores "on"
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      desk.first = await guideOf(p);
+      await p.screenshot({ path: path.join(outDir, "frame-guide-1280x720-default.png") });
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      desk.pressed = await guideOf(p);
+      await p.reload({ waitUntil: "networkidle" });
+      await studio(p, "mode=classic");
+      desk.reloaded = await guideOf(p);
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      desk.backOn = await guideOf(p);
+      await studio(p, "mode=classic&res=1920x1080");
+      desk.onWide = await guideOf(p);
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: at 1280 × 720 a visitor who never chose sees the frame guide at 9:16 (data-frame-guide auto, the toggle pressed, the square inside the stage frame)",
+    !desk.error && desk.first?.attr === "auto" && desk.first.pressed === "true" && desk.first.toggle && desk.first.shown && inFrame(desk.first) && desk.first.stored === null,
+    `(${JSON.stringify({ error: desk.error, first: desk.first })})`,
+  );
+  check(
+    "frame-guide: a press turns it off and stores off, a reload keeps it off (a stored off wins), and a press back on stores on, which shows it on a 1920 × 1080 clip too",
+    !desk.error && desk.pressed?.pressed === "false" && !desk.pressed.shown && desk.pressed.stored === "off" && desk.reloaded?.pressed === "false" && !desk.reloaded.shown && desk.reloaded.attr === null && desk.backOn?.pressed === "true" && desk.backOn.shown && desk.backOn.stored === "on" && desk.backOn.attr === "on" && desk.onWide?.attr === "on" && desk.onWide.shown,
+    `(${JSON.stringify({ error: desk.error, pressed: desk.pressed, reloaded: desk.reloaded, backOn: desk.backOn, onWide: desk.onWide })})`,
+  );
+
+  // (b) a 1920 × 1080 clip, never chosen: no guide; a phone: none, its stored "on" neither
+  const other = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=1920x1080");
+      other.wide = await guideOf(p);
+    } catch (err) {
+      other.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      other.phone = await guideOf(p);
+      await p.evaluate(() => localStorage.setItem("jumpingballslive_frame_guide", "on"));
+      await studio(p, "mode=classic");
+      other.phoneOn = await guideOf(p);
+    } catch (err) {
+      other.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: a 1920 × 1080 clip shows no guide to a visitor who never chose (the toggle not pressed), and a 390 × 844 phone none, with or without a stored on (it has no toggle)",
+    !other.error && other.wide?.attr === null && other.wide.pressed === "false" && !other.wide.shown && other.phone && !other.phone.toggle && !other.phone.shown && other.phoneOn && other.phoneOn.attr === "on" && !other.phoneOn.toggle && !other.phoneOn.shown,
+    `(${JSON.stringify(other)})`,
+  );
+
+  // (c) phones held sideways and portrait tablets: the guide where its toggle is, inside the frame
+  const sizes = [
+    { width: 740, height: 360 },
+    { width: 667, height: 375 },
+    { width: 812, height: 375 },
+    { width: 800, height: 400 },
+    { width: 844, height: 390 },
+    { width: 915, height: 412 },
+    { width: 820, height: 1180 },
+  ];
+  const held = [];
+  for (const size of sizes) {
+    const c = await open(size, true);
+    const seen = { size: `${size.width}x${size.height}` };
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      Object.assign(seen, await guideOf(p));
+      if (size.width === 844 || size.width === 812) await p.screenshot({ path: path.join(outDir, `frame-guide-${seen.size}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    held.push(seen);
+  }
+  check(
+    "frame-guide: on phones held sideways (740 × 360 to 915 × 412) and an 820 × 1180 tablet the default guide shows exactly where its toggle does (a stage of 38rem and wider), inside the stage frame",
+    held.every((g) => !g.error && g.toggle === g.shown && (g.toggle === g.stage >= 608) && (!g.shown || (g.attr === "auto" && g.pressed === "true" && inFrame(g)))) && held.some((g) => g.shown),
+    `(${JSON.stringify(held)})`,
+  );
+
+  // (d) the clip's end on the clock: Maze Escape, a 10 s clip, at 8x
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const time = document.querySelector('[data-testid="stage-time"]');
+      const len = time?.querySelector(".stage-clip-len");
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      return { sec: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, past: !!time?.hasAttribute("data-clip-past"), colour: len ? getComputedStyle(len).color : null, text: (len?.textContent ?? "").trim() };
+    });
+  const pastBy = (p, want, timeout = 20000) => p.waitForFunction((w) => document.querySelector('[data-testid="stage-time"]')?.hasAttribute("data-clip-past") === w, want, { timeout }).then(() => true).catch(() => false);
+  const ACCENT = "rgb(176, 240, 42)";
+  const INK3 = "rgb(142, 142, 151)";
+  const mark = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=maze&dur=10&seed=5"); // (a 58.8 s run in the page's 800 × 450 world: well past its 10 s clip)
+      mark.ready = await clockOf(p);
+      await p.getByRole("button", { name: /Start Simulator/ }).first().click();
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      mark.under = await p.waitForFunction(() => { const t = (document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim(); return parseFloat(t) >= 5 && parseFloat(t) < 9.5; }, null, { timeout: 20000 }).then(() => clockOf(p)).catch(() => null);
+      mark.came = await pastBy(p, true);
+      mark.past = await clockOf(p);
+      await p.screenshot({ path: path.join(outDir, "frame-guide-clip-past-1280x720.png") });
+      // Restart: the run at its start, the mark gone
+      await p.locator(".studio-transport button", { hasText: /^1x$/ }).first().click();
+      await p.locator(".studio-transport").getByRole("button", { name: /^Restart( Simulation)?$/ }).first().click();
+      await p.waitForTimeout(400);
+      mark.restarted = await clockOf(p);
+      // past again, paused, then a longer clip: the mark goes with no clock running
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      mark.cameAgain = await pastBy(p, true);
+      await p.getByRole("button", { name: "Pause", exact: true }).first().click();
+      await p.waitForTimeout(300);
+      const before = await clockOf(p);
+      await p.locator('#studio-block-mode input[type="range"][aria-label="Clip Length"]').evaluate(setRangeValue, "120");
+      await p.waitForTimeout(400);
+      mark.longer = { before, after: await clockOf(p) };
+      // and back to 10 s: the mark again; then a found run: 0.0s and no mark
+      await p.locator('#studio-block-mode input[type="range"][aria-label="Clip Length"]').evaluate(setRangeValue, "10");
+      await p.waitForTimeout(400);
+      mark.shorter = await clockOf(p);
+      await p.getByRole("button", { name: /Find [\d.]+s Simulation/ }).first().click();
+      mark.found = await p.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      mark.afterFind = await clockOf(p);
+    } catch (err) {
+      mark.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: Maze Escape with a 10 s clip at 8x (1280 × 720): no mark before the clip ends, then data-clip-past on the TIME button once the clock reads 10.0 or more, its '/ 10s' in the accent colour",
+    !mark.error && mark.ready?.past === false && mark.ready.colour === INK3 && !!mark.under && !mark.under.past && mark.came && mark.past.sec >= 10 && mark.past.colour === ACCENT && mark.past.text === "/ 10s",
+    `(${JSON.stringify({ error: mark.error, ready: mark.ready, under: mark.under, came: mark.came, past: mark.past })})`,
+  );
+  check(
+    "frame-guide: the mark goes with Restart (the clock under 10 s), with a longer clip while the run stands paused (and comes back with the 10 s clip), and with a found run (0.0s)",
+    !mark.error && !!mark.restarted && !mark.restarted.past && mark.restarted.sec < 10 && mark.restarted.colour === INK3 && mark.cameAgain && mark.longer?.before.past && !mark.longer.after.past && mark.longer.after.sec === mark.longer.before.sec && mark.longer.after.text === "/ 120s" && mark.shorter?.past && mark.found && mark.afterFind?.sec === 0 && !mark.afterFind.past,
+    `(${JSON.stringify({ error: mark.error, restarted: mark.restarted, cameAgain: mark.cameAgain, longer: mark.longer, shorter: mark.shorter, found: mark.found, afterFind: mark.afterFind })})`,
+  );
+
+  // (e) the mark is colour only: the TIME readout and the strip keep their widths and their look in en, pl and es
+  const widths = [];
+  for (const [viewport, phone] of [[{ width: 1280, height: 720 }, false], [{ width: 390, height: 844 }, true], [{ width: 844, height: 390 }, true]]) {
+    const c = await open(viewport, phone);
+    try {
+      const p = await c.newPage();
+      for (const locale of ["en", "pl", "es"]) {
+        await studio(p, "mode=maze&dur=10", locale);
+        const seen = await p.evaluate(() => {
+          const strip = document.querySelector('[data-testid="stage-strip"]');
+          const time = document.querySelector('[data-testid="stage-time"]');
+          const read = () => ({ time: time.getBoundingClientRect().width, height: strip.getBoundingClientRect().height, fit: strip.dataset.fit ?? null, scrolls: strip.scrollWidth > strip.clientWidth + 1, weight: getComputedStyle(time.querySelector(".stage-clip-len")).fontWeight });
+          const off = read();
+          time.setAttribute("data-clip-past", "");
+          const on = read();
+          time.removeAttribute("data-clip-past");
+          return { off, on };
+        });
+        widths.push({ size: `${viewport.width}x${viewport.height}`, locale, ...seen });
+        if (viewport.width === 1280 || viewport.width === 390) {
+          await p.evaluate(() => document.querySelector('[data-testid="stage-time"]').setAttribute("data-clip-past", ""));
+          await p.locator('[data-testid="stage-strip"]').screenshot({ path: path.join(outDir, `frame-guide-strip-${viewport.width}-${locale}.png`) });
+        }
+      }
+    } catch (err) {
+      widths.push({ error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: the clip mark is colour only: the TIME readout keeps its width, the strip its height and look (data-fit), nothing scrolls, in en, pl and es at 1280 × 720, 390 × 844 and 844 × 390",
+    widths.length === 9 && widths.every((w) => !w.error && w.on.time === w.off.time && w.on.height === w.off.height && w.on.fit === w.off.fit && !w.on.scrolls && !w.off.scrolls && w.on.weight === w.off.weight),
+    `(${JSON.stringify(widths)})`,
+  );
+});
+
+await smokeBlock("studio-keyboard", async () => {
+  // --- arrival-focus --- --- export-escape --- (round four S4.3) The keyboard path through the studio: the hero's Open the
+  // studio pressed with Enter opens a run that plays with the focus on Pause (it fell to the page); Space pauses there; Enter
+  // on Fast export starts an export with the focus on Cancel; Escape on Cancel cancels it, goes no further up the page and
+  // leaves the focus on the Fast export button that comes back. A mouse click on the hero leaves the focus alone. (The hero's
+  // link names no seed, so nothing here waits for a run's end; its place in the Tab order moved with S1.3 and S3.2, so it is
+  // focused directly.) Each visit has its own browser (a clean memory of the last studio).
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => {
+    const m = JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"));
+    return [l, { pause: m.Simulator.pause, resume: m.Simulator.resume, cancel: m.FastExport.cancel, fast: m.FastExport.button, cancelled: m.FastExport.cancelled }];
+  }));
+  const open = (viewport, touch = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  const focusOf = (p) =>
+    p.evaluate(() => {
+      const a = document.activeElement;
+      const bar = document.querySelector(".studio-transport");
+      const r = a && a !== document.body ? a.getBoundingClientRect() : null;
+      return {
+        tag: a?.tagName ?? null,
+        text: a && a !== document.body ? (a.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60) : "",
+        inBar: !!a && !!bar?.contains(a),
+        firstOfBar: !!a && a === bar?.querySelector("button"),
+        inView: !!r && r.bottom > 0 && r.top < window.innerHeight,
+        scrollY: Math.round(window.scrollY),
+      };
+    });
+  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent ?? "")?.[1] ?? NaN));
+  const exportState = (p) => p.evaluate(() => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") ?? null);
+  const waitExport = (p, state, timeout = 30000) => p.waitForFunction((want) => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") === want, state, { timeout }).then(() => true).catch(() => false);
+  /** Escape presses that reached the window's own listeners (the page's other Escape handlers listen there or below it). */
+  const watchEscape = (p) => p.evaluate(() => {
+    window.__jblEscapes = 0;
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") window.__jblEscapes++;
+    });
+  });
+
+  // (a) Enter on the hero's Open the studio, in en, pl and es at 1280 × 720: the run plays with the focus on Pause
+  const arrivals = [];
+  let walk = null;
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      const cta = p.locator('a[data-track-id="hero_studio"]');
+      await cta.focus();
+      await p.keyboard.press("Enter");
+      await p.waitForURL((url) => url.pathname.includes("/simulator"), { timeout: 30000 });
+      const paused = words[locale].pause;
+      const onPause = await p.waitForFunction((word) => { const a = document.activeElement; return !!a && a === document.querySelector(".studio-transport button") && (a.textContent ?? "").trim() === word; }, paused, { timeout: 30000 }).then(() => true).catch(() => false);
+      const at = await focusOf(p);
+      const t0 = await clockOf(p);
+      await p.waitForTimeout(700);
+      const t1 = await clockOf(p);
+      arrivals.push({ locale, onPause, ...at, plays: t1 > t0 });
+      if (locale === "en") {
+        await p.screenshot({ path: path.join(outDir, "studio-keyboard-arrival.png") });
+        // Space on Pause pauses the run, the focus stays on its button (now Resume)
+        await p.keyboard.press("Space");
+        await p.waitForTimeout(400);
+        const space = await focusOf(p);
+        const s0 = await clockOf(p);
+        await p.waitForTimeout(700);
+        const s1 = await clockOf(p);
+        walk = { space: { ...space, still: s1 === s0, clock: s1 } };
+        // Enter on Fast export starts it, the focus on Cancel; Escape on Cancel cancels it and goes no further
+        const supported = await p.evaluate(() => typeof window.VideoEncoder === "function");
+        walk.supported = supported;
+        if (supported) {
+          await p.locator(".studio-transport [data-fast-export] button").first().focus();
+          await watchEscape(p);
+          await p.keyboard.press("Enter");
+          walk.running = await waitExport(p, "running");
+          await p.waitForTimeout(150);
+          walk.onCancel = await focusOf(p);
+          await p.keyboard.press("Escape");
+          walk.cancelled = await waitExport(p, "cancelled");
+          await p.waitForTimeout(300);
+          walk.after = await focusOf(p);
+          walk.escapes = await p.evaluate(() => window.__jblEscapes);
+          walk.line = await p.getByText(words.en.cancelled).first().isVisible().catch(() => false);
+          walk.paused = ((await p.locator(".studio-transport button").first().textContent().catch(() => "")) ?? "").trim(); // (the run stays paused)
+          await p.screenshot({ path: path.join(outDir, "studio-keyboard-cancelled.png") });
+        }
+      }
+    } catch (err) {
+      arrivals.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "studio-keyboard: Enter on the hero's Open the studio opens a run that plays with the focus on Pause (the bar's first button, in view, no scroll), in en, pl and es at 1280 × 720",
+    arrivals.length === 3 && arrivals.every((a) => !a.error && a.onPause && a.firstOfBar && a.inView && a.scrollY === 0 && a.plays),
+    `(${JSON.stringify(arrivals)})`,
+  );
+  check(
+    "studio-keyboard: Space on the focused Pause pauses the run (the clock stands still) and the focus stays on its button, now Resume",
+    !!walk && walk.space.text === words.en.resume && walk.space.firstOfBar && walk.space.still,
+    `(${JSON.stringify(walk?.space ?? null)})`,
+  );
+  if (walk?.supported) {
+    check(
+      "studio-keyboard: Enter on Fast export starts the export with the focus on its Cancel; Escape on Cancel cancels it (the cancelled line), reaches no other listener and leaves the focus on the Fast export button",
+      walk.running && walk.onCancel.text === words.en.cancel && walk.onCancel.inBar && walk.cancelled && walk.escapes === 0 && walk.after.inBar && walk.after.text.startsWith(words.en.fast) && walk.line && walk.paused === words.en.resume,
+      `(${JSON.stringify(walk)})`,
+    );
+  } else check("studio-keyboard: Escape on a running fast export's Cancel cancels it – skipped (no WebCodecs in this browser)", true);
+
+  // (b) a mouse click on the hero's Open the studio plays the run and leaves the focus where it was (on the page)
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let seen = null;
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.locator('a[data-track-id="hero_studio"]').click();
+      await p.waitForURL((url) => url.pathname.includes("/simulator"), { timeout: 30000 });
+      const plays = await p.waitForFunction((word) => [...document.querySelectorAll(".studio-transport button")].some((b) => (b.textContent ?? "").trim() === word), words.en.pause, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(600);
+      seen = { plays, ...(await focusOf(p)) };
+    } catch (err) {
+      seen = { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+    check("studio-keyboard: a mouse click on the hero's Open the studio plays the run and moves no focus to Pause", !!seen && !seen.error && seen.plays && !seen.inBar, `(${JSON.stringify(seen)})`);
+  }
+
+  // (c) on a phone with its settings sheet open (390 × 844, and 740 × 360 held sideways) and on a large phone held sideways
+  // (844 × 390, no sheet: its rail's Mode opens the mode picker): Escape on the running export's Cancel cancels it and nothing
+  // else: the sheet stays as it was and the focus stays in the bar
+  const phones = [];
+  for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }, { width: 844, height: 390 }]) {
+    const c = await open(viewport, true);
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+      await p.waitForTimeout(400);
+      const rail = p.locator('.studio-rail-item[data-section="mode"]');
+      if (viewport.width < 768 && (await rail.isVisible().catch(() => false))) await rail.tap();
+      await p.waitForTimeout(700);
+      const sheet = () => p.evaluate(() => !!document.querySelector(".studio-sheet-open"));
+      const row = { size: `${viewport.width}x${viewport.height}`, sheetBefore: await sheet(), dialog: await p.evaluate(() => !!document.querySelector("dialog[open]")) };
+      if (await p.evaluate(() => typeof window.VideoEncoder === "function")) {
+        await p.locator(".studio-transport [data-fast-export] button").first().focus();
+        await watchEscape(p);
+        await p.keyboard.press("Enter");
+        row.running = await waitExport(p, "running");
+        await p.waitForTimeout(150);
+        row.onCancel = (await focusOf(p)).text;
+        await p.keyboard.press("Escape");
+        row.cancelled = await waitExport(p, "cancelled");
+        await p.waitForTimeout(300);
+        row.sheetAfter = await sheet();
+        row.escapes = await p.evaluate(() => window.__jblEscapes);
+        const after = await focusOf(p);
+        row.after = after.text;
+        row.afterInBar = after.inBar;
+        row.sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        row.state = await exportState(p);
+      } else row.skipped = "no WebCodecs";
+      phones.push(row);
+    } catch (err) {
+      phones.push({ size: `${viewport.width}x${viewport.height}`, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "studio-keyboard: on a phone with its settings sheet open (390 × 844, 740 × 360) and a large phone held sideways (844 × 390), Escape on the running export's Cancel cancels it, keeps the sheet as it was, the focus in the bar and the page its width",
+    phones.length === 3 && phones[0].sheetBefore === true && phones[1].sheetBefore === true && phones.every((r) => !r.error && !r.dialog && (r.skipped || (r.running && r.onCancel === words.en.cancel && r.cancelled && r.sheetAfter === r.sheetBefore && r.escapes === 0 && r.afterInBar && r.after.startsWith(words.en.fast) && r.sideways <= 0))),
+    `(${JSON.stringify(phones)})`,
   );
 });
 

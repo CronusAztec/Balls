@@ -227,6 +227,49 @@ export function sliderValue(key: string, pos: number, range: NumericRange, ceili
   return Math.min(top, Math.max(range.max, niceNumber(v, integer))); // --- unlimited-sizes --- (never past the track's top: 4,096 is not rounded to 4,100)
 }
 
+// --- wide-tap --- (round four S4.3, the owner's D9) A finger's tap far along a wide track jumped from the comfort range to the
+// log part's hundreds of millions (Ball Speed 400 → 930,000,000 on a phone, at 80 % of the track): a tap there stops at the
+// comfort range's end instead. Only a tap of a finger or a pen: a mouse click, a drag (a finger that moved), a key press and a
+// typed number go past as before, and a value already past the comfort range moves anywhere. Nothing is clamped: the end is
+// the track's own value at the comfort range's last position (`sliderValue()`), and the visitor's next drag or typed number
+// goes on past it.
+/** How far (CSS px) a finger or pen may move between its press and its lift and still be a tap; further, it is a drag. */
+export const WIDE_TAP_SLOP_PX = 6;
+
+/** A finger's or pen's press on a wide track, as the track follows it: where it went down, the value then, and whether it moved. */
+export interface WideTap {
+  x: number;
+  y: number;
+  before: number;
+  dragged: boolean;
+}
+
+/** The press of a pointer of `pointerType` at (`x`, `y`) on a track that holds `before`: followed for a finger or a pen, null for a mouse. */
+export function startWideTap(pointerType: string, x: number, y: number, before: number): WideTap | null {
+  return pointerType === "touch" || pointerType === "pen" ? { x, y, before, dragged: false } : null;
+}
+
+/** The press after its pointer moved to (`x`, `y`): a drag once it went further than `WIDE_TAP_SLOP_PX` from where it went down. */
+export function moveWideTap(tap: WideTap | null, x: number, y: number): WideTap | null {
+  if (!tap || tap.dragged) return tap;
+  return Math.hypot(x - tap.x, y - tap.y) > WIDE_TAP_SLOP_PX ? { ...tap, dragged: true } : tap;
+}
+
+/**
+ * The value a tap sets on the wide track of `key`: `tapped` (where the track put it), or the comfort range's end when the tap
+ * took a value inside the comfort range (`before`) past it.
+ */
+export function wideTapValue(key: string, before: number, tapped: number, range: NumericRange, top?: number): number {
+  if (sliderPosition(key, before, range, top) <= LINEAR_SPAN && sliderPosition(key, tapped, range, top) > LINEAR_SPAN) return sliderValue(key, LINEAR_SPAN, range, top);
+  return tapped;
+}
+
+/** What the wide track sets for `tapped` while `tap` is followed: a tap's value (`wideTapValue()`); a drag's, a mouse's or a key's as it is. */
+export function wideTrackTapValue(tap: WideTap | null, key: string, tapped: number, range: NumericRange, top?: number): number {
+  return tap && !tap.dragged ? wideTapValue(key, tap.before, tapped, range, top) : tapped;
+}
+// --- end wide-tap ---
+
 /* ------------------------------------------------------------------ parsing (URL, share codes, presets, project files) */
 
 type Numbers = Record<string, unknown>;
