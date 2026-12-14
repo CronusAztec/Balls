@@ -188,8 +188,9 @@ describe("the page's run-status region and the focus of a run that plays", () =>
     // nothing but its comment between the two regions: it is no branch of a condition
     expect(sim.slice(sim.indexOf("/>", clipAt) + 2, at).replace(/\{\/\*[^]*?\*\/\}/g, "").trim()).toBe("");
     expect(sim.slice(at + region.length, sim.indexOf("</p>", at)).trim()).toBe("{runStatusWords}");
-    // its words: the card's own line, under the card's own condition, otherwise nothing
-    expect(sim).toContain('const runStatusWords = isStarted && finished && !isRecording && runEnd ? t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) }) : "";');
+    // its words: the card's own line, under the card's own condition, otherwise nothing (--- run-verdict --- round four M3.3: the
+    // line ends with the title of the verdict the canvas drew when there is one, tests/labGame.test.ts)
+    expect(sim).toContain('const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? t("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";');
     expect(sim).toMatch(/\{isStarted && finished && !isRecording && runEnd && \(\s*<RunEndCard/);
     // the made clip's region is still the one MakeClipStatus owns
     expect(read("src/components/simulator/studio/MakeClipButton.tsx")).toContain('<p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="make-clip-status">');

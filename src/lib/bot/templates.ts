@@ -1119,6 +1119,20 @@ const LAB_GAME_SCENES: Readonly<Record<LabGameId, string>> = {
   sleepers: "a crowd of still grey balls in a box, with one red and one blue ball flying among them",
   barJump: "four balls in four colours on the floor of a box, under rows of neon bricks",
 };
+// --- make-clip-lab --- (round four M3.3) Make me a clip on a Mode Lab game makes a clip of that game (lib/bot/makeClip.ts)
+/** Whether `id` is a built-in Mode Lab game (a catalog id of `LAB_GAMES`). */
+export function isLabGame(id: string): id is LabGameId {
+  return (LAB_GAME_IDS as readonly string[]).includes(id);
+}
+/** The template of a Mode Lab game: the binding's first variant for the first game (lab-game-blueprint), its suffix for the others. */
+export function labTemplateId(game: LabGameId): string {
+  return templateIdOf("labGame", "blueprint", game === LAB_GAME_IDS[0] ? undefined : kebab(game));
+}
+/** Whether a Mode Lab game's template plans (not hidden: `LAB_GAME_HIDDEN` says why the others are not). */
+export function isLabGameReady(game: LabGameId): boolean {
+  return templateById(labTemplateId(game))?.ready === true;
+}
+// --- end make-clip-lab ---
 // --- end of group D's settings
 
 // --- templates --- why a binding is in the experimental table

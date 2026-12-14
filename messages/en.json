@@ -213,7 +213,8 @@
     "canvasRaceNumber": "Race [n]",
     "canvasRacePoints": "pts",
     "canvasPolyrhythmInLine": "in line [count]%",
-    "canvasSbHeld": "MOST THREADS HELD"
+    "canvasSbHeld": "MOST THREADS HELD",
+    "runOverVerdict": "Run over · {seconds}s. {verdict}"
   },
   "HowItWorks": {
     "step1": {

@@ -80,12 +80,14 @@ describe("the stage's name: both visible canvases are an image with a label, an 
     expect(src).not.toMatch(/<canvas\b/); // no canvas element of its own
   });
 
+  // --- lab-stage-name --- (round four M3.3) a Mode Lab game is named by its own name and one-liner (lib/labGame.ts stageWordsKey:
+  // the mode's words otherwise, as before; tests/labGame.test.ts holds the keys it picks)
   it("the page names the stage with the mode's name and one-liner: the Canvas call's last prop", () => {
     const src = read(PAGE);
     const call = strip(src.slice(src.indexOf("            <Canvas\n"), src.indexOf("          {isRecording && (")));
     const props = call.split("\n").map((l) => l.trim()).filter(Boolean);
     expect(props[0]).toBe("<Canvas");
-    expect(props[props.length - 3]).toBe("stageLabel={`${t(`Modes.${s.mode}.name`)}. ${t(`Modes.${s.mode}.description`)}`}");
+    expect(props[props.length - 3]).toBe("stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`}");
     expect(props.slice(-2)).toEqual(["/>", ")}"]);
     expect(call.match(/stageLabel=/g)).toHaveLength(1);
   });

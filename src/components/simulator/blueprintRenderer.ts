@@ -484,6 +484,8 @@ export class BlueprintLayer {
   /** --- review fix (blueprint) --- The title block and the clock as drawn this frame (world px; w 0: not drawn), for the watermark. */
   readonly hudRect: OverlayRect = { x: 0, y: 0, w: 0, h: 0 };
   readonly clockRect: OverlayRect = { x: 0, y: 0, w: 0, h: 0 };
+  /** --- run-verdict --- (round four M3.3) The end banner's title as drawn this frame ("" for none): the page's run-status region says it. */
+  bannerTitle = "";
   /** --- review fix (blueprint) --- The rim's line width as last drawn (the overlay keeps clear of it and of the exits' posts). */
   private rimLw = 2;
   private readonly leftLines: OverlayLine[] = [];
@@ -996,6 +998,7 @@ export class BlueprintLayer {
    * corners whatever the frame's shape, so every clip carries the title, the counters, the clock and ARENA FULL.
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: BlueprintView, labels: BlueprintLabels, inset = 0, recorded = false) {
+    this.bannerTitle = ""; // --- run-verdict ---
     const bp = view.bp;
     const w = view.world;
     if (!bp || !w) return;
@@ -1165,6 +1168,7 @@ export class BlueprintLayer {
     const color = endColor(view);
     const { scale, alpha } = bannerPop(view.clockSec - view.result.timeSec);
     if (alpha <= 0) return 0;
+    this.bannerTitle = title; // --- run-verdict --- (round four M3.3)
     const cx = sq.x0 + sq.side / 2;
     const cy = sq.y0 + sq.side / 2;
     ctx.save();

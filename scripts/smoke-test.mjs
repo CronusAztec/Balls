@@ -1854,7 +1854,8 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
 }
 // --- run-end-next --- --- run-status --- --- run-focus --- (round three S2.1) a finished run leads on, and its end is said
 // once. The page's run-status region (always on the page; the card is no region of its own any more) holds the card's line
-// after the finish and nothing once a run plays again. Enter on Restart Simulation, on the card's New run, on Start and on
+// after the finish (--- run-verdict --- round four M3.3: then the verdict the canvas drew, Classic's ESCAPED!) and nothing once
+// a run plays again. Enter on Restart Simulation, on the card's New run, on Start and on
 // the card's Next mode leaves the keyboard on Pause (it used to drop to the page), where Space pauses once. And Next mode,
 // named as the strip's right arrow, puts the wall's next mode on the stage, playing. The page above holds a finished run
 // with a pinned seed, its speed at 8x.
@@ -1927,8 +1928,8 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
   const mode = new URL(page.url()).searchParams.get("mode");
   await page.evaluate((value) => (value === null ? localStorage.removeItem("jbl-recent-modes") : localStorage.setItem("jbl-recent-modes", value)), recentBefore);
   check(
-    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
-    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.text ?? "") && said.text === said.line && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
+    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line and the verdict the canvas drew (ESCAPED!) after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
+    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.line ?? "") && said.text === `${said.line}. ESCAPED!` && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
     `(${JSON.stringify({ said, before, afterRestart, endedAgain, saidAgain, afterNewRun, afterStart, afterNext })})`,
   );
   check(
@@ -26307,6 +26308,121 @@ const bpCode = `b1.${Buffer.from(JSON.stringify(bpSpec)).toString("base64url")}`
   );
 }
 // --- end blueprint ---
+});
+
+await smokeBlock("lab-stage-name", async () => {
+// --- lab-stage-name --- --- run-verdict --- --- make-clip-lab --- (round four M3.3) The studio names the Mode Lab game it plays,
+// says the verdict it drew and keeps the game when it makes a clip. On blp=lastIn, in English, Polish and Spanish, on a laptop
+// (1280 × 720) and on a phone (390 × 844, where the card is a dock): the stage strip says the game's own name (Last One In, no
+// longer Mode Lab), whole, and the canvas's label is that name and its one-liner; after a run at 8× to its end the page's
+// run-status region says the card's line and then the banner the canvas drew (its data-blueprint-banner), where it said the
+// line alone. The region holds a plate's verdict on Battle (WINS!, in English and Polish) and the big banner on Classic
+// (¡ESCAPÓ!, in Spanish; studio-basics has the English). And Make me a clip keeps the game: on Last One In (a hidden game, so
+// its note and press are the start look's) and on Thin Ice (a ready game, its own template) the made clip plays that game in
+// the address, the picker and the strip, where it used to make Glass Hatchery's clip.
+{
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  /** The card's line in a locale: "Run over · 14.0s" (Simulator.runOver, its seconds with one decimal). */
+  const lineOf = (l) => new RegExp(`^${escape(words[l].Simulator.runOver).replace(escape("{seconds}"), "\\d+\\.\\d")}$`);
+  const contexts = [];
+  const pageErrors = [];
+  const open = async (width, height, phone) => {
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, serviceWorkers: "block" });
+    contexts.push(c);
+    const p = await c.newPage();
+    p.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message} (page ${p.url()})`));
+    return p;
+  };
+  const read = (p) =>
+    p.evaluate(() => {
+      const name = document.querySelector('[data-testid="stage-mode-name"]');
+      const canvas = [...document.querySelectorAll("main canvas")].find((el) => el.getBoundingClientRect().width > 100);
+      const card = document.querySelector('[data-testid="run-end"]');
+      return {
+        strip: name?.textContent ?? null,
+        whole: !!name && name.scrollWidth <= name.clientWidth + 1 && getComputedStyle(name).display !== "none",
+        role: canvas?.getAttribute("role") ?? null,
+        label: canvas?.getAttribute("aria-label") ?? null,
+        status: document.querySelector('[data-testid="run-status"]')?.textContent ?? null,
+        line: card?.querySelector("p")?.textContent ?? null,
+        dock: card ? card.classList.contains("run-dock") : null,
+        banner: canvas?.dataset.blueprintBanner ?? null,
+        catalog: canvas?.dataset.blueprintCatalog ?? null,
+      };
+    });
+  /** A link opened, started and played at 8× until the run-status region says something: the page before and after. */
+  const runToEnd = async (p, link, phone = false) => {
+    const press = (l) => (phone ? l.tap() : l.click());
+    await p.goto(`${BASE}${link}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(800);
+    const before = await read(p);
+    await press(p.locator(".studio-transport button").first());
+    await p.waitForTimeout(300);
+    await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
+    const said = await p.waitForFunction(() => (document.querySelector('[data-testid="run-status"]')?.textContent ?? "") !== "", null, { timeout: 90000 }).then(() => true).catch(() => false);
+    await p.waitForTimeout(400);
+    return { before, said, after: await read(p) };
+  };
+  try {
+    // (a) Last One In named and its verdict said, in three languages, on a laptop and on a phone
+    for (const l of ["en", "pl", "es"]) {
+      const game = words[l].Blueprints.lastIn;
+      for (const [width, height, phone] of [[1280, 720, false], [390, 844, true]]) {
+        const p = await open(width, height, phone);
+        const run = await runToEnd(p, `/${l}/simulator/?mode=blueprint&blp=lastIn&seed=1`, phone);
+        if (l === "pl" && phone) await p.screenshot({ path: path.join(outDir, "lab-stage-name-pl-phone.png") });
+        const { before, after } = run;
+        check(
+          `lab stage name (${l}, ${width} × ${height}): the strip says ${game.name}, whole, and the canvas is an image named "${game.name}. …" with the game's one-liner`,
+          before.strip === game.name && before.whole && before.role === "img" && before.label === `${game.name}. ${game.description}` && after.strip === game.name && after.label === before.label,
+          `(${JSON.stringify({ before, after: { strip: after.strip, label: after.label } })})`,
+        );
+        check(
+          `run verdict (${l}, ${width} × ${height}): Last One In's region is empty before the run and says the card's line, then the banner the canvas drew, after it${phone ? " (the card a dock)" : ""}`,
+          before.status === "" && run.said && lineOf(l).test(after.line ?? "") && !!after.banner && after.status === `${after.line}. ${after.banner}` && after.dock === phone,
+          `(${JSON.stringify(after)})`,
+        );
+      }
+    }
+    // (b) a plate's verdict (Battle) and the big banner (Classic) in the same region
+    for (const l of ["en", "pl"]) {
+      const p = await open(1280, 720, false);
+      const { after, said } = await runToEnd(p, `/${l}/simulator/?mode=battle&seed=7`);
+      const wins = new RegExp(`^${escape(words[l].ArenaGames.wins).replace(escape("[name]"), "\\S.*")}$`);
+      const verdict = after.line && after.status?.startsWith(`${after.line}. `) ? after.status.slice(after.line.length + 2) : null;
+      check(`run verdict (${l}): Battle's region says the card's line, then the plate's verdict (${words[l].ArenaGames.wins})`, said && lineOf(l).test(after.line ?? "") && verdict !== null && wins.test(verdict), `(${JSON.stringify({ status: after.status, line: after.line, verdict })})`);
+    }
+    {
+      const p = await open(1280, 720, false);
+      const { after, said } = await runToEnd(p, "/es/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7");
+      check(`run verdict (es): Classic's region says the card's line, then the big banner (${words.es.Simulator.canvasEscaped})`, said && lineOf("es").test(after.line ?? "") && after.status === `${after.line}. ${words.es.Simulator.canvasEscaped}`, `(${JSON.stringify({ status: after.status, line: after.line })})`);
+    }
+    // (c) Make me a clip keeps the game: Last One In (hidden: the start look) and Thin Ice (ready: its own template)
+    for (const [game, kind, seed] of [["lastIn", "start", 33], ["thinIce", "template", 3]]) {
+      const p = await open(1280, 720, false);
+      await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=${game}&seed=${seed}`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 20000 }).catch(() => {});
+      const note = await p.getByTestId("make-clip-note").getAttribute("data-make-kind").catch(() => null);
+      await p.getByTestId("make-clip").click({ timeout: 10000 }).catch(() => {});
+      const made = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(400);
+      const query = new URL(p.url()).searchParams;
+      const after = await read(p);
+      const clip = { note, made, mode: query.get("mode"), blp: query.get("blp"), bls: query.get("bls"), seed: query.get("seed"), catalog: after.catalog, strip: after.strip };
+      check(
+        `make a clip keeps the lab game: on ${words.en.Blueprints[game].name} (a ${kind === "start" ? "hidden game: the start look" : "ready game: its own template"}) the made clip plays ${game} in the address, the picker and the strip`,
+        clip.note === kind && clip.made && clip.mode === "blueprint" && clip.blp === game && clip.bls === null && !!clip.seed && clip.catalog === game && clip.strip === words.en.Blueprints[game].name,
+        `(${JSON.stringify(clip)})`,
+      );
+    }
+    check("lab stage name: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
+  } finally {
+    for (const c of contexts) await c.close().catch(() => {});
+  }
+}
+// --- end lab-stage-name ---
 });
 
 // --- smoke-sharding --- The end of the blocks (a new block goes above this line). The checks below and the report are every

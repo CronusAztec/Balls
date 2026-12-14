@@ -213,7 +213,8 @@
     "canvasRaceNumber": "Wyścig [n]",
     "canvasRacePoints": "pkt",
     "canvasPolyrhythmInLine": "w linii [count]%",
-    "canvasSbHeld": "NAJWIĘCEJ NICI"
+    "canvasSbHeld": "NAJWIĘCEJ NICI",
+    "runOverVerdict": "Koniec przebiegu · {seconds}s. {verdict}"
   },
   "HowItWorks": {
     "step1": {

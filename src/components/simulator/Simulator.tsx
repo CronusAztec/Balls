@@ -158,6 +158,7 @@ import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOv
 import { clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
+import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
 import MakeClipButton, { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
 import type { SplitScreenCanvasOptions, SplitScreenLabels } from "./splitScreenCanvas";
 import { vortexSettingsOf } from "@/lib/physics/modes/vortex"; // --- gerald-vortex ---
@@ -3877,8 +3878,9 @@ export default function Simulator() {
     },
     [makeBlocked, viralBot, settings.mode, start],
   );
-  const makeKind = useMemo(() => makeClipKind(settings.mode, viralBot.options.platform), [settings.mode, viralBot.options.platform]); // --- make-clip-start ---
-  const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform), [settings.mode, viralBot.options.platform]); // --- make-clip-start --- (A-g4 review) a fixed loop
+  const makeGame = labGameOf(settings); // --- make-clip-lab --- (round four M3.3) the Mode Lab game a press keeps: the note says what it makes of it
+  const makeKind = useMemo(() => makeClipKind(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start ---
+  const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start --- (A-g4 review) a fixed loop
   // (--- make-clip-start --- a start clip's own Find makes the page search: the press stays busy, not disabled, so the button keeps its focus)
   const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs };
   // --- make-clip-start --- (A-g4 review) a press of the ready screen's button from the keyboard keeps the focus: the ready screen
@@ -4267,7 +4269,11 @@ export default function Simulator() {
   // --- run-status --- (round three S2.1) what a screen reader hears when the run is over: the run-end card's line, said by a
   // region that is on the page from the start (the card mounts with its words, and a region has to be there before them).
   // Empty before a run, while one plays, after a restart and while the page records, so the line is said once per finished run.
-  const runStatusWords = isStarted && finished && !isRecording && runEnd ? t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) }) : "";
+  // --- run-verdict --- (round four M3.3) ...and the verdict the canvas drew, its title alone ("BLUE STAYS IN"), read once per
+  // finished run (Canvas.tsx getVerdict: Mode Lab's banner, a mode's end banner or its verdict plate): the line under it says
+  // when the verdict came, which is not the run's length the region says first
+  const runVerdict = useMemo(() => (runEnd ? (canvasRef.current?.getVerdict?.() ?? "") : ""), [runEnd]);
+  const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? t("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
@@ -4906,7 +4912,7 @@ export default function Simulator() {
   const stage = (
     <div className="studio-stage-column">
       <StageStrip
-        modeName={t(`Modes.${s.mode}.name`)}
+        modeName={t(`${stageWordsKey(s, t.has)}.name`)} // --- lab-stage-name --- (round four M3.3: a Mode Lab game by its own name)
         onOpenModePicker={openModePicker}
         getSeed={getStripSeed}
         timeLabelRef={timeLabelRef}
@@ -4991,7 +4997,7 @@ export default function Simulator() {
               growLook={growLook} // --- loop-foundation ---
               loopHud={loopHudSpec} // --- loop-foundation ---
               ringEscape={ringEscapeLook} // --- ring-escape ---
-              stageLabel={`${t(`Modes.${s.mode}.name`)}. ${t(`Modes.${s.mode}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner)
+              stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner; --- lab-stage-name --- round four M3.3: a Mode Lab game's own)
             />
           )}
           {isRecording && (

@@ -7,7 +7,7 @@ import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // -
 import { PF_FINDER_TRIES } from "@/lib/simulation/perfectFitFinder"; // --- make-clip-start --- (A-g4 review: Perfect Fit's next tilings)
 import { hashString } from "./planner";
 import type { BotPlatform } from "./playbook";
-import { readyTemplates, templateById, templatePlayOf, type TemplateInfo } from "./templates";
+import { isLabGame, labTemplateId, readyTemplates, templateById, templatePlayOf, type LabGameId, type TemplateInfo } from "./templates"; // (--- make-clip-lab --- the Mode Lab game's own template)
 
 /*
  * --- make-clip --- "Make me a clip": the studio's one press into a finished clip of the page's mode (the Mode block's starter
@@ -24,6 +24,7 @@ import { readyTemplates, templateById, templatePlayOf, type TemplateInfo } from 
  *    Before, such a mode got another mode's clip (lines, paint, race …) or a clip cut before its finale (target, portal …).
  *    (A-g4 review) The press takes off what the start look has not (the melody, Paint's picture, whose run never ends), and a
  *    press that finds nothing or is stopped puts the page back as it was (useViralBot.ts makeStartClip), as a template's does.
+ * (--- make-clip-lab --- round four M3.3) On Mode Lab a press keeps the game on the page: its own template, or a start clip of it.
  * "Another" is the next turn: the mode's next template and a new plan seed, or a new Find on the start look (a new seed;
  * Perfect Fit's next solution seeds). A fixed loop has no other clip, so its button never says "Another clip" (`makeClipAsIs`).
  * templates.ts stays as it is: the crew's corpus and the bot's digests pin its plans.
@@ -45,22 +46,38 @@ function playable(templates: readonly TemplateInfo[], platform: BotPlatform): st
   return [...fits.filter(resolved), ...fits.filter((t) => !resolved(t))].map((t) => t.id);
 }
 
+// --- make-clip-lab --- (round four M3.3)
+/**
+ * The Mode Lab game a press keeps: `game` (the page's, lib/labGame.ts labGameOf) on Mode Lab when it is a built-in game, else
+ * null (another mode, a Blueprint of a link, no game given: the mode's templates, as before).
+ */
+function labGameIn(mode: ModeId, game: string | null | undefined): LabGameId | null {
+  return mode === "blueprint" && game && isLabGame(game) ? game : null;
+}
+// --- end make-clip-lab ---
+
 /**
  * The mode's own ready templates that play on `platform`, those that end resolved first (`own`: it has one). (--- make-clip-start
- * --- round two A7) No other mode's: a mode without one gets a start clip (`makeClipKind`).
+ * --- round two A7) No other mode's: a mode without one gets a start clip (`makeClipKind`). (--- make-clip-lab --- round four
+ * M3.3) On a Mode Lab game (`game`) the game's own template alone, never another game's: a hidden game's is none, so the press
+ * plays the game on its start look (`makeClipPick`). Before, every press on a lab look made Glass Hatchery's clip.
  */
-export function makeClipTemplates(mode: ModeId, platform: BotPlatform): { own: boolean; ids: string[] } {
+export function makeClipTemplates(mode: ModeId, platform: BotPlatform, game?: string | null): { own: boolean; ids: string[] } {
+  const lab = labGameIn(mode, game); // --- make-clip-lab ---
   const ids = playable(
-    readyTemplates("all").filter((t) => t.mode === mode),
+    readyTemplates("all").filter((t) => t.mode === mode && (lab === null || t.id === labTemplateId(lab))),
     platform,
   );
   return { own: ids.length > 0, ids };
 }
 
 // --- make-clip-start --- (round two A7)
-/** The kind of clip a press makes for `mode` on `platform`: a template's while one of the mode's own ends resolved, else a start clip. */
-export function makeClipKind(mode: ModeId, platform: BotPlatform): MakeClipKind {
-  return makeClipTemplates(mode, platform).ids.some((id) => templatePlayOf(id)?.endings.includes(MAKE_CLIP_ENDING) === true) ? "template" : "start";
+/**
+ * The kind of clip a press makes for `mode` on `platform`: a template's while one of the mode's own ends resolved, else a start
+ * clip. (--- make-clip-lab --- `game`: the Mode Lab game on the page, as `makeClipTemplates` reads it.)
+ */
+export function makeClipKind(mode: ModeId, platform: BotPlatform, game?: string | null): MakeClipKind {
+  return makeClipTemplates(mode, platform, game).ids.some((id) => templatePlayOf(id)?.endings.includes(MAKE_CLIP_ENDING) === true) ? "template" : "start";
 }
 
 /** The tolerance of a start clip's Find (s): the Find panel's own default, the one every target below was measured with. */
@@ -77,8 +94,8 @@ export const MAKE_CLIP_AS_IS: ReadonlySet<ModeId> = new Set<ModeId>(["waveTank",
  * (A-g4 review) Whether a press on `mode` plays its start look as it is (`MAKE_CLIP_AS_IS`): every press makes the same clip, so
  * the button says nothing of another one, and the note says what the press does instead of a run it finds.
  */
-export function makeClipAsIs(mode: ModeId, platform: BotPlatform): boolean {
-  return MAKE_CLIP_AS_IS.has(mode) && makeClipKind(mode, platform) === "start";
+export function makeClipAsIs(mode: ModeId, platform: BotPlatform, game?: string | null): boolean {
+  return MAKE_CLIP_AS_IS.has(mode) && makeClipKind(mode, platform, game) === "start";
 }
 
 /** A start clip's Find: its target and tolerance (s), and the search when it is not the run's length. */
@@ -142,16 +159,19 @@ export type MakeClipPick =
 
 /**
  * Press number `turn` (0 first, then each "Another") for `mode`; `salt` is the page's own (a fresh one per visit), so visits get
- * different clips and a press is the same within one. Null: nothing to make (a template that no longer reads).
+ * different clips and a press is the same within one. Null: nothing to make (a template that no longer reads). (--- make-clip-lab
+ * --- round four M3.3) `game`: the Mode Lab game on the page (lib/labGame.ts labGameOf). A ready game gives its own template on
+ * every turn, a hidden one the Mode Lab's start look with that game on it and the game's own Find length (lib/clipPacing.ts).
  */
-export function makeClipPick(mode: ModeId, platform: BotPlatform, turn: number, salt: string): MakeClipPick | null {
+export function makeClipPick(mode: ModeId, platform: BotPlatform, turn: number, salt: string, game?: string | null): MakeClipPick | null {
   const at = Math.max(0, Math.floor(turn));
   // --- make-clip-start --- (round two A7) a mode without a template that ends resolved plays its start look
-  if (makeClipKind(mode, platform) === "start") {
-    const settings = startSettings(mode);
+  if (makeClipKind(mode, platform, game) === "start") {
+    const lab = labGameIn(mode, game); // --- make-clip-lab --- (the game kept on the start look)
+    const settings = lab === null ? startSettings(mode) : { ...startSettings(mode), blPreset: lab };
     return { kind: "start", mode, settings, find: makeClipFind(settings, at), seed: 1 + (hashString(`make|${mode}|${salt}|${at}`) % 100_000) };
   }
-  const { ids } = makeClipTemplates(mode, platform);
+  const { ids } = makeClipTemplates(mode, platform, game);
   if (ids.length === 0) return null;
   // (the mode's own templates in their order, the best first)
   const template = ids[at % ids.length];

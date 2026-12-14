@@ -11,6 +11,7 @@ import { batchTextFiles, type ModeNames, type RenderedClip } from "@/lib/bot/out
 import { isBotFamily, isBotPlatform, isEndingChoice, isLengthBucket, type BotPlatform } from "@/lib/bot/playbook";
 import { localIsoDate, parseIsoDate, planDaySteps, planTemplateSteps, rerollClipSteps, type ClipPlan, type PlanOptions } from "@/lib/bot/planner";
 import { MAKE_CLIP_ENDING, makeClipPick, type MakeClipFind, type MakeClipKind, type MakeClipPick } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kinds and a start clip's Find)
+import { labGameOf } from "@/lib/labGame"; // --- make-clip-lab --- (round four M3.3: the Mode Lab game a press keeps)
 import type { ModeId } from "@/lib/physics/types"; // --- make-clip ---
 import { BOT_COUNT_RANGE, defaultBotOptions, loadBotState, panelLengthAndEnding, panelPlanChoice, saveBotState, type BotOptions, type BotState, type BotStoredPlan } from "@/lib/bot/store";
 import { clarityJudges } from "@/lib/bot/templates"; // --- bot-templates ---
@@ -409,7 +410,9 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       if (l.disabled || abortRef.current) return null;
       if (!makeSalt.current) makeSalt.current = Date.now().toString(36);
       const platform = stateRef.current.options.platform;
-      const pick = makeClipPick(mode, platform, makeTurn.current, makeSalt.current);
+      // --- make-clip-lab --- (round four M3.3) the Mode Lab game on the page stays: its own clip, never Glass Hatchery's
+      const game = l.currentSettings?.mode === mode ? labGameOf(l.currentSettings) : null;
+      const pick = makeClipPick(mode, platform, makeTurn.current, makeSalt.current, game);
       if (!pick) return null;
       makeTurn.current += 1;
       const controller = new AbortController();

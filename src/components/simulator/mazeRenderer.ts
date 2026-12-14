@@ -339,7 +339,8 @@ export class MazeLayer {
   /** --- end-banner --- The banner is the strip under the maze this frame (the others still run), and the boxes for the watermark. */
   bannerStrip = false;
   readonly bannerBox = { x: 0, y: 0, w: 0, h: 0 };
-  private readonly endBanner = new EndBannerLayer();
+  /** --- end-banner --- The verdict's plate (--- run-verdict --- round four M3.3: read by the canvas for the run-status region, its title). */
+  readonly endBanner = new EndBannerLayer();
   private readonly ring: MazeRing = { radius: 0, line: 0, outer: 0 }; // --- maze-racer-ring ---
   private readonly ringClip: number[] = []; // --- maze-racer-ring --- (review) the floor a ring is clipped to, reused
   fogDrawn = false;

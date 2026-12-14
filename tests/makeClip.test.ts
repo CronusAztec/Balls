@@ -3,7 +3,7 @@ import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { clipPacingFindSec, DEFAULT_FIND_SEC } from "@/lib/clipPacing";
 import { startSettings } from "@/lib/studioLooks";
 import { MAKE_CLIP_AS_IS, MAKE_CLIP_ENDING, MAKE_CLIP_TOLERANCE_SEC, makeClipAsIs, makeClipFind, makeClipKind, makeClipPick, makeClipTemplates, type MakeClipFind } from "@/lib/bot/makeClip";
-import { readyTemplates, templatePlayOf } from "@/lib/bot/templates";
+import { LAB_GAMES, isLabGame, isLabGameReady, labTemplateId, readyTemplates, templateById, templatePlayOf } from "@/lib/bot/templates";
 import { BOT_PLATFORMS } from "@/lib/bot/playbook";
 import { physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { findSimulation } from "@/lib/simulation/finder";
@@ -11,6 +11,7 @@ import { PF_FINDER_TRIES } from "@/lib/simulation/perfectFitFinder"; // --- make
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings";
 import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest";
 import type { SimulatorSettings } from "@/lib/settings";
+import { BLUEPRINT_PRESET_IDS } from "@/lib/physics/modes/blueprint"; // --- make-clip-lab ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -187,3 +188,73 @@ describe("Make me a clip keeps the page's mode (make-clip-start)", () => {
     }
   });
 });
+
+// --- make-clip-lab --- (round four M3.3) Make me a clip on a Mode Lab look makes a clip of that game. Before, every press on a lab
+// look (blp=thinIce, blp=lastIn: half the gallery's lab looks) switched the page to Glass Hatchery's clip.
+describe("Make me a clip keeps the Mode Lab game (make-clip-lab)", () => {
+  /** The game a pick plays: a template's own (its variant's blPreset), or the start look's. */
+  const gameOf = (pick: ReturnType<typeof makeClipPick>) => {
+    if (!pick) return null;
+    if (pick.kind === "start") return pick.settings.blPreset;
+    const info = templateById(pick.template)!;
+    return info.binding.variants.find((v) => v.id === pick.template)?.own?.patch?.blPreset ?? null;
+  };
+  const HIDDEN = ["conquer", "tierClimb", "hotPotato", "lastIn", "sleepers", "barJump"];
+
+  it("names a template for every catalog game, and hides the six the planner cannot time", () => {
+    expect(LAB_GAMES.map((g) => g.id).sort()).toEqual([...BLUEPRINT_PRESET_IDS].sort());
+    for (const { id } of LAB_GAMES) {
+      expect(isLabGame(id), id).toBe(true);
+      const info = templateById(labTemplateId(id));
+      expect(info?.mode, id).toBe("blueprint");
+      expect(info!.binding.variants.find((v) => v.id === info!.id)?.own?.patch?.blPreset, id).toBe(id);
+      expect(isLabGameReady(id), id).toBe(!HIDDEN.includes(id));
+    }
+    expect(labTemplateId("hatchery")).toBe("lab-game-blueprint");
+    expect(labTemplateId("thinIce")).toBe("lab-game-blueprint-thin-ice");
+    expect(isLabGame("noSuchGame")).toBe(false);
+  });
+
+  it("keeps the game on every press and platform: a ready game's own template, a hidden game's start look at its own Find length", () => {
+    for (const platform of BOT_PLATFORMS) {
+      for (const { id: game } of LAB_GAMES) {
+        const playsOwn = readyTemplates("all").some((t) => t.id === labTemplateId(game) && templatePlayOf(t.id)?.platforms.includes(platform) && templatePlayOf(t.id)!.endings.includes(MAKE_CLIP_ENDING));
+        const kind = makeClipKind("blueprint", platform, game);
+        expect(kind, `${platform} ${game}`).toBe(playsOwn ? "template" : "start");
+        expect(makeClipAsIs("blueprint", platform, game), `${platform} ${game}`).toBe(false);
+        expect(makeClipTemplates("blueprint", platform, game).ids, `${platform} ${game}`).toEqual(playsOwn ? [labTemplateId(game)] : []);
+        for (let turn = 0; turn < 3; turn++) {
+          const pick = makeClipPick("blueprint", platform, turn, "salt", game)!;
+          expect([pick.kind, pick.mode, gameOf(pick)], `${platform} ${game} ${turn}`).toEqual([kind, "blueprint", game]);
+          if (pick.kind === "template") expect(pick.template, `${platform} ${game} ${turn}`).toBe(labTemplateId(game));
+          else {
+            expect(pick.settings, `${platform} ${game} ${turn}`).toEqual({ ...startSettings("blueprint"), blPreset: game });
+            expect(pick.find, `${platform} ${game} ${turn}`).toEqual(makeClipFind(pick.settings, turn));
+            // (the game's own row, round four M3.1: never the page's 30 nor another game's)
+            expect(pick.find!.targetSec, `${platform} ${game}`).toBe(clipPacingFindSec(pick.settings));
+            expect(pick.find!.targetSec, `${platform} ${game}`).not.toBe(DEFAULT_FIND_SEC);
+          }
+        }
+      }
+    }
+    // the plan's four rows, on TikTok: Glass Hatchery keeps hatchery, a ready game itself, a hidden one (Last One In) and a new one
+    // (Bar Jump, Wake the Sleepers) their start look with their own blPreset
+    const tiktok = (game: string) => makeClipPick("blueprint", "tiktok", 0, "salt", game)!;
+    expect([tiktok("hatchery").kind, gameOf(tiktok("hatchery"))]).toEqual(["template", "hatchery"]);
+    expect([tiktok("thinIce").kind, gameOf(tiktok("thinIce"))]).toEqual(["template", "thinIce"]);
+    for (const game of ["lastIn", "barJump", "sleepers"]) expect([tiktok(game).kind, gameOf(tiktok(game))], game).toEqual(["start", game]);
+  });
+
+  it("leaves every other press as it was: no game, a Blueprint of a link (no game) and an unknown game plan as Mode Lab did", () => {
+    for (const platform of BOT_PLATFORMS) {
+      for (const game of [undefined, null, "noSuchGame"]) {
+        expect(makeClipTemplates("blueprint", platform, game), `${platform} ${game}`).toEqual(makeClipTemplates("blueprint", platform));
+        expect(makeClipKind("blueprint", platform, game), `${platform} ${game}`).toBe(makeClipKind("blueprint", platform));
+        for (let turn = 0; turn < 3; turn++) expect(makeClipPick("blueprint", platform, turn, "salt", game), `${platform} ${game} ${turn}`).toEqual(makeClipPick("blueprint", platform, turn, "salt"));
+      }
+      // a game named on another mode is no game of its own
+      for (const mode of ["classic", "battle", "landClaim"] as const) expect(makeClipPick(mode, platform, 0, "salt", "lastIn"), `${platform} ${mode}`).toEqual(makeClipPick(mode, platform, 0, "salt"));
+    }
+  });
+});
+// --- end make-clip-lab ---

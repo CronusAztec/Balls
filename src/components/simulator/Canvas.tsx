@@ -360,6 +360,14 @@ export interface CanvasHandle {
    * resolution (lib/recording/recorder.ts `registerSourceTap`).
    */
   setRecordingTap?: (tap: ((hud: LiveHud | null) => void) | null) => void;
+  /**
+   * --- run-verdict --- (round four M3.3) The title of the verdict the canvas drew ("BLUE STAYS IN", "RED WINS!"), "" for none:
+   * Mode Lab's end banner, a mode's end banner (the last of the stack) or the verdict plate a mode draws itself (the arenas' winner
+   * card, LEVEL COMPLETE!, GAME OVER, the paddle's win card, Land Claim's verdict, the maze's winner). The title alone: the line
+   * under it says when the verdict came, not the run's length. Kept while the run is over, gone once a run plays without one. The
+   * page's run-status region says it after the run's length (Simulator.tsx runStatusWords). Absent: a split-screen race.
+   */
+  getVerdict?: () => string;
 }
 
 export interface CanvasProps {
@@ -719,6 +727,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   const captionLayerRef = useRef<CaptionLayer | null>(null);
   /** --- end-banner --- A verdict that came with the run's last step is still being read (the frame drawn last): the end screen waits. */
   const endBannerHoldRef = useRef(false);
+  /** --- run-verdict --- (round four M3.3) The title of the verdict drawn last (getVerdict), "" for none. */
+  const verdictRef = useRef("");
   // --- jdm-illusions --- the Wobbly Walls amount, read by the draw loop
   const wobbleAmountRef = useRef(wallWobble);
   wobbleAmountRef.current = wallWobble;
@@ -888,6 +898,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // --- end themes
     holdsEndScreen: () => (cinematicRef.current?.holdsEndScreen() ?? false) || (captionLayerRef.current?.holdsEndScreen() ?? false) || endBannerHoldRef.current, // --- camera --- (--- captions --- and the question's answer; --- end-banner --- and a verdict not read yet)
     getSlowLagMs: () => cinematicRef.current?.getSlowLagMs() ?? 0, // --- review fix (modes-gerald-odd) ---
+    getVerdict: () => verdictRef.current, // --- run-verdict --- (round four M3.3)
   }));
 
   useEffect(() => {
@@ -4058,6 +4069,17 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const bmData = engine.getBounceMathView();
       if (bmData.active) writeBounceMathDataset(bmData, bmLayer, setCanvasData, engine.getElapsedMs());
       else if (canvas.dataset.bmRules !== undefined) for (const key of BOUNCE_MATH_DATA_KEYS) delete canvas.dataset[key];
+
+      // --- run-verdict --- (round four M3.3) the verdict's title this frame drew, read only: Mode Lab's end banner, else the verdict
+      // plate a mode draws itself, else the last end banner of the stack (one seldom shows with another: OUTGREW THE ARENA). A run
+      // that is over keeps the one it drew last; a run that plays without one has none.
+      {
+        const plate = arenaView && arenaLayer.endBanner.shown ? arenaLayer.endBanner : rrView && rrLayer.endBanner.shown ? rrLayer.endBanner : pdView && pdLayer.endBanner.shown ? pdLayer.endBanner : lcView && lcLayer.endBanner.shown ? lcLayer.endBanner : mazeView && mazeLayer.endBanner.shown ? mazeLayer.endBanner : null;
+        let stacked = "";
+        for (const layer of endBanners) if (layer.shown && layer.text.title) stacked = layer.text.title;
+        const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || stacked;
+        verdictRef.current = drawn || (engine.isSimulationFinished() ? verdictRef.current : "");
+      }
 
       // --- watermark-everywhere --- The frame's last pass: the watermark of a visitor without a Pro licence, drawn into this
       // canvas' own pixels after everything else (lib/watermark/live.ts: free-watermark's sealed gate decides, nothing on the
