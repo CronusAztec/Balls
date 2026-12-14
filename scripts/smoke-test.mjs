@@ -27154,6 +27154,9 @@ await smokeBlock("lab-stage-name", async () => {
 // In (a hidden game, so
 // its note and press are the start look's) and on Thin Ice (a ready game, its own template) the made clip plays that game in
 // the address, the picker and the strip, where it used to make Glass Hatchery's clip.
+// (M3-R4) And the made clip's announcement and the Mode block's title name the game as the strip does ("Clip ready: Last One
+// In, 18 seconds", where both said Mode Lab right after the strip had said Last One In): ?make=1 on Last One In in English,
+// Polish and Spanish on the laptop and the phone, and Thin Ice's press; a Blueprint of a link still says Mode Lab in all three.
 {
   const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -27185,6 +27188,19 @@ await smokeBlock("lab-stage-name", async () => {
         catalog: canvas?.dataset.blueprintCatalog ?? null,
       };
     });
+  // (M3-R4) the strip's name, the made clip's announcement and the Mode block's title (in the sheet on a phone)
+  const namedOf = (p) =>
+    p.evaluate(() => ({
+      strip: document.querySelector('[data-testid="stage-mode-name"]')?.textContent ?? null,
+      status: document.querySelector('[data-testid="make-clip-status"]')?.textContent ?? null,
+      title: document.querySelector('[data-testid="studio-mode-name"]')?.textContent ?? null,
+    }));
+  /** Whether `status` is the made clip's announcement of `name` in `l`, "Clip ready: Last One In, 18 seconds", with `seconds`. */
+  const saysClip = (l, name, status, seconds) => {
+    const head = words[l].SiteRedesign.studio.makeClipReady.split("{seconds")[0].replace("{mode}", name);
+    const m = new RegExp(`^${escape(head)}(\\d+) \\S+$`).exec(status ?? "");
+    return !!m && Number(m[1]) === seconds;
+  };
   /** A link opened, started and played at 8× until the run-status region says something: the page before and after. */
   const runToEnd = async (p, link, phone = false) => {
     const press = (l) => (phone ? l.tap() : l.click());
@@ -27268,6 +27284,49 @@ await smokeBlock("lab-stage-name", async () => {
         clip.note === kind && clip.made && clip.mode === "blueprint" && clip.blp === game && clip.bls === null && !!clip.seed && clip.catalog === game && clip.strip === words.en.Blueprints[game].name,
         `(${JSON.stringify(clip)})`,
       );
+      // (M3-R4) the press's announcement and the Mode block's title name the game, as the strip does
+      const named = { ...(await namedOf(p)), dur: Number(query.get("dur") ?? "30") };
+      check(
+        `make a clip names the lab game (M3-R4): on ${words.en.Blueprints[game].name} the made clip's announcement is "Clip ready: ${words.en.Blueprints[game].name}, N seconds" (N the clip length) and the Mode block's title is ${words.en.Blueprints[game].name}`,
+        clip.made && saysClip("en", words.en.Blueprints[game].name, named.status, named.dur) && named.title === words.en.Blueprints[game].name,
+        `(${JSON.stringify(named)})`,
+      );
+    }
+    // (d) (M3-R4) ?make=1 on Last One In: the announcement and the Mode block's title say the game in three languages, on a laptop
+    // and on a phone (the block in the sheet, as a screen reader finds it), never Mode Lab; the strip says it too
+    for (const l of ["en", "pl", "es"]) {
+      const game = words[l].Blueprints.lastIn;
+      for (const [width, height, phone] of [[1280, 720, false], [390, 844, true]]) {
+        const p = await open(width, height, phone);
+        await p.goto(`${BASE}/${l}/simulator/?mode=blueprint&blp=lastIn&make=1`, { waitUntil: "networkidle" });
+        const said = await p.waitForFunction(() => (document.querySelector('[data-testid="make-clip-status"]')?.textContent ?? "") !== "", null, { timeout: 90000 }).then(() => true).catch(() => false);
+        const query = new URL(p.url()).searchParams;
+        const named = { said, ...(await namedOf(p)), dur: Number(query.get("dur") ?? "30"), blp: query.get("blp") };
+        if (l === "es" && phone) await p.screenshot({ path: path.join(outDir, "lab-stage-name-made-es-phone.png") });
+        check(
+          `make a clip names the lab game (M3-R4, ${l}, ${width} × ${height}): ?make=1 on Last One In announces "${words[l].SiteRedesign.studio.makeClipReady.split("{seconds")[0].replace("{mode}", game.name)}N …" and the Mode block's title is ${game.name}, as the strip, never ${words[l].Modes.blueprint.name}`,
+          said && named.blp === "lastIn" && saysClip(l, game.name, named.status, named.dur) && named.title === game.name && named.strip === game.name && !named.status.includes(words[l].Modes.blueprint.name) && named.title !== words[l].Controls.modeBlueprint,
+          `(${JSON.stringify(named)})`,
+        );
+      }
+    }
+    // (e) (M3-R4) a Blueprint of a link (its name is its author's) still says Mode Lab in the strip and the Mode block, and the
+    // announcement says nothing while no clip is made
+    {
+      const spec = { v: 1, meta: { name: "Lab Name Box" }, arena: { shape: "box", size: 0.8 }, bodies: [{ id: "ball", radius: 10 }], spawners: [{ body: "ball", count: 3, speed: 400 }], finish: { timeoutSec: 6 } };
+      const code = `b1.${Buffer.from(JSON.stringify(spec)).toString("base64url")}`;
+      for (const [l, width, height, phone] of [["en", 1280, 720, false], ["pl", 390, 844, true], ["es", 1280, 720, false]]) {
+        const p = await open(width, height, phone);
+        await p.goto(`${BASE}/${l}/simulator/?mode=blueprint&blp=lastIn&bls=${code}`, { waitUntil: "networkidle" });
+        await p.waitForSelector('[data-testid="studio-mode-name"]', { state: "attached", timeout: 30000 }).catch(() => {});
+        await p.waitForTimeout(600);
+        const named = await namedOf(p);
+        check(
+          `lab stage name (M3-R4, ${l}, ${width} × ${height}): a Blueprint of a link keeps ${words[l].Modes.blueprint.name} in the strip and the Mode block's title, and the made clip's region is empty`,
+          named.strip === words[l].Modes.blueprint.name && named.title === words[l].Controls.modeBlueprint && named.status === "",
+          `(${JSON.stringify(named)})`,
+        );
+      }
     }
     check("lab stage name: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {

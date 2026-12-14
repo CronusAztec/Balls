@@ -4946,8 +4946,9 @@ export default function Simulator() {
         resolution={s.recordingResolution}
         fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />}
       />
-      {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page */}
-      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} />
+      {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page
+          (--- lab-stage-name --- round four M3-R4: named as the strip names the page, a Mode Lab game by its own name) */}
+      <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} name={t(`${stageWordsKey(s, t.has)}.name`)} />
       {/* --- run-status --- (round three S2.1) a finished run, announced: its own polite region, always on the page */}
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="run-status">
         {runStatusWords}

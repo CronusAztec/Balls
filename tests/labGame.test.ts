@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { labGameKey, labGameOf, stageWordsKey } from "@/lib/labGame";
+import { labGameKey, labGameOf, labGameWordsKey, stageWordsKey } from "@/lib/labGame";
+import { IntlMessageFormat } from "intl-messageformat"; // --- lab-stage-name --- (M3-R4: the made clip's announcement)
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { ModeId } from "@/lib/physics/types";
@@ -92,6 +93,87 @@ describe("the studio names the Mode Lab game it plays (lab-stage-name)", () => {
     expect(sim).toContain("modeName={t(`${stageWordsKey(s, t.has)}.name`)}");
     expect(sim).toContain("stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`}");
     expect(read("src/lib/labGame.ts")).not.toMatch(/from "@\/lib\/blueprint/);
+  });
+});
+
+// --- lab-stage-name --- (round four M3-R4) The made clip's announcement and the studio's Mode block name the game as the strip does:
+// "Clip ready: Last One In, 18 seconds" and "Last One In" over the mode's own controls, where both said "Mode Lab" right after the
+// strip had said "Last One In". One test of whether a game is named (labGameWordsKey), so the three never disagree.
+describe("the made clip and the Mode block name the Mode Lab game as the strip does (lab-stage-name, M3-R4)", () => {
+  /** The announcement of a made clip, "Clip ready: {mode}, {seconds} seconds", as the page formats it. */
+  const announce = (locale: keyof typeof MESSAGES, mode: string, seconds: number) =>
+    String(new IntlMessageFormat((MESSAGES[locale].SiteRedesign.studio as Record<string, string>).makeClipReady, locale).format({ mode, seconds }));
+  /** The Mode block's title as Controls.tsx gives it: the game's name when there is one, else the panel's name of the mode. */
+  const blockTitle = (messages: unknown, s: SimulatorSettings, panelName: string) => {
+    const game = labGameWordsKey(s, hasIn(messages));
+    return game !== null ? message(messages, `${game}.name`) : panelName;
+  };
+
+  it("names a game exactly where the strip does: every catalog game, never a Blueprint of a link, an unknown game or another mode", () => {
+    for (const [locale, messages] of Object.entries(MESSAGES)) {
+      const has = hasIn(messages);
+      for (const id of BLUEPRINT_PRESET_IDS) {
+        expect(labGameWordsKey(lab({ blPreset: id }), has), `${locale} ${id}`).toBe(`Blueprints.${id}`);
+        expect(stageWordsKey(lab({ blPreset: id }), has), `${locale} ${id}`).toBe(labGameWordsKey(lab({ blPreset: id }), has));
+      }
+      for (const s of [lab({ blPreset: "lastIn", blSpec: "b1.x" }), lab({ blPreset: "noSuchGame" }), defaultSettings("battle"), defaultSettings("classic"), { ...defaultSettings("classic"), blPreset: "lastIn" }]) {
+        expect(labGameWordsKey(s, has), `${locale} ${s.mode} ${s.blPreset}`).toBeNull();
+        expect(stageWordsKey(s, has), `${locale} ${s.mode}`).toBe(`Modes.${s.mode}`);
+      }
+    }
+  });
+
+  it("says the game in the made clip's announcement and the Mode block's title, in en, pl and es, and Mode Lab on a Blueprint of a link", () => {
+    const said = {
+      en: { lastIn: "Clip ready: Last One In, 18 seconds", thinIce: "Clip ready: Thin Ice, 22 seconds" },
+      pl: { lastIn: "Klip gotowy: Ostatni w środku, 17 sekund", thinIce: "Klip gotowy: Cienki lód, 22 sekundy" },
+      es: { lastIn: "Clip listo: El último dentro, 18 segundos", thinIce: "Clip listo: Hielo fino, 22 segundos" },
+    } as const;
+    const seconds = { en: { lastIn: 18, thinIce: 22 }, pl: { lastIn: 17, thinIce: 22 }, es: { lastIn: 18, thinIce: 22 } } as const;
+    for (const locale of ["en", "pl", "es"] as const) {
+      const messages = MESSAGES[locale];
+      const has = hasIn(messages);
+      const modeLab = message(messages, "Modes.blueprint.name");
+      const panelModeLab = message(messages, "Controls.modeBlueprint");
+      for (const game of ["lastIn", "thinIce"] as const) {
+        const s = lab({ blPreset: game });
+        const strip = message(messages, `${stageWordsKey(s, has)}.name`);
+        expect(strip, `${locale} ${game}`).toBe(message(messages, `Blueprints.${game}.name`));
+        // the announcement names the clip by the strip's name (Simulator.tsx hands MakeClipStatus the strip's words)
+        expect(announce(locale, strip, seconds[locale][game]), `${locale} ${game}`).toBe(said[locale][game]);
+        expect(said[locale][game], `${locale} ${game}`).not.toContain(modeLab);
+        // the Mode block's title is the strip's name too
+        expect(blockTitle(messages, s, panelModeLab), `${locale} ${game}`).toBe(strip);
+      }
+      // a Blueprint of a link keeps Mode Lab in the strip, the announcement and the Mode block
+      const linked = lab({ blPreset: "lastIn", blSpec: "b1.x" });
+      expect(message(messages, `${stageWordsKey(linked, has)}.name`), locale).toBe(modeLab);
+      expect(blockTitle(messages, linked, panelModeLab), locale).toBe(panelModeLab);
+      expect(announce(locale, modeLab, 30), locale).toContain(modeLab);
+    }
+    // every other mode keeps its words: the announcement the mode's name (as "Clip ready: Lines, 30 seconds" always said), the
+    // Mode block the panel's own name of the mode (Battle Royale, not the strip's Square Battle Royale)
+    expect(announce("en", message(en, `${stageWordsKey(defaultSettings("lines"), hasIn(en))}.name`), 30)).toBe("Clip ready: Lines, 30 seconds");
+    expect(blockTitle(en, defaultSettings("battle"), en.Controls.modeBattle)).toBe("Battle Royale");
+  });
+
+  it("is what the page says: the status takes the strip's words, the Mode block asks the same test, and both keep the rest", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const strip = "modeName={t(`${stageWordsKey(s, t.has)}.name`)}";
+    expect(sim).toContain(strip);
+    expect(sim).toContain("<MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} name={t(`${stageWordsKey(s, t.has)}.name`)} />");
+    const status = read("src/components/simulator/studio/MakeClipButton.tsx");
+    const region = status.slice(status.indexOf("export function MakeClipStatus("));
+    expect(region).toContain('setWords(t("makeClipReady", { mode: named.current, seconds: length.current }))');
+    expect(region).not.toContain("useTranslations(\"Modes\")");
+    // a game changed under the made clip takes its words away, as a mode changed does (C-g4 review)
+    expect(region).toContain("if (named.current !== name) setWords(\"\");");
+    expect(region).toContain('if (made && mode !== made.mode) setWords("");');
+    const controls = read("src/components/simulator/Controls.tsx");
+    expect(controls).toContain("const labWords = labGameWordsKey(s, words.has);");
+    expect(controls).toContain("const modeTitle = labWords !== null ? words(`${labWords}.name`) : modeNames[s.mode];");
+    expect(controls).toMatch(/data-testid="studio-mode-name">\s*\{modeTitle /);
+    expect(controls).toContain("const words = useTranslations();");
   });
 });
 

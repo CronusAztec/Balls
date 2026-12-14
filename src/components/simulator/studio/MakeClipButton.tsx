@@ -71,13 +71,17 @@ export default function MakeClipButton({ make, variant = "primary", size = "md",
  * is read again (the words go for a moment first). Nothing is announced on arrival, a mode change or a new clip length.
  * (C-g4 review) The words go, unannounced, once the page moves to another mode: the clip is no longer on the page, and a
  * screen reader that reads the region later would name a clip of another mode.
+ * --- lab-stage-name --- (round four M3-R4) The clip is named as the stage strip names the page (`name`, lib/labGame.ts
+ * stageWordsKey): a Mode Lab game by its own name, "Clip ready: Last One In, 18 seconds", where it said "Mode Lab" right after
+ * the strip had said "Last One In"; a Blueprint of a link and every other mode by the mode's name, as before. The words go,
+ * unannounced, once the page plays another game as well.
  */
-export function MakeClipStatus({ made, seconds, mode }: { made: { mode: ModeId } | null; seconds: number; mode: ModeId }) {
+export function MakeClipStatus({ made, seconds, mode, name }: { made: { mode: ModeId } | null; seconds: number; mode: ModeId; name: string }) {
   const t = useTranslations("SiteRedesign.studio");
-  const modes = useTranslations("Modes");
   const [words, setWords] = useState("");
   const length = useRef(seconds);
   const shown = useRef(mode); // --- make-clip-status --- (C-g4 review) the page's mode, for the announcement's timer
+  const named = useRef(name); // --- lab-stage-name --- (round four M3-R4) the strip's name of the page, for the timer too
   useEffect(() => {
     length.current = seconds;
   }, [seconds]);
@@ -85,12 +89,17 @@ export function MakeClipStatus({ made, seconds, mode }: { made: { mode: ModeId }
     shown.current = mode;
     if (made && mode !== made.mode) setWords("");
   }, [mode, made]);
+  // --- lab-stage-name --- (round four M3-R4) another Mode Lab game on the page (or the game's rules changed): its clip is gone too
+  useEffect(() => {
+    if (named.current !== name) setWords("");
+    named.current = name;
+  }, [name]);
   useEffect(() => {
     if (!made) return;
     setWords("");
-    const id = window.setTimeout(() => shown.current === made.mode && setWords(t("makeClipReady", { mode: modes(`${made.mode}.name`), seconds: length.current })), 150);
+    const id = window.setTimeout(() => shown.current === made.mode && setWords(t("makeClipReady", { mode: named.current, seconds: length.current })), 150);
     return () => window.clearTimeout(id);
-  }, [made, t, modes]);
+  }, [made, t]);
   return (
     <p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="make-clip-status">
       {words}

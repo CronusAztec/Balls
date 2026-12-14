@@ -142,6 +142,7 @@ import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-con
 import { assetPath } from "@/lib/site"; // --- mode-pages ---
 import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
 import { UNDO_SETTLE_MS, isBareStudioQuery, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
+import { labGameWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3-R4: the Mode block names the Mode Lab game the strip names)
 
 /** --- site-redesign --- a group of the studio's rail: the Mode group, a panel section, or the saved presets. */
 export type StudioSection = "mode" | ControlSection | "presets";
@@ -459,6 +460,7 @@ export default function Controls(props: ControlsProps) {
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
   const howItWorks = useTranslations("HowItWorks"); // --- panel-basics --- (the starter block's steps)
+  const words = useTranslations(); // --- lab-stage-name --- (round four M3-R4) a Mode Lab game's own name (Blueprints.<game>.name)
   const customContent = useTranslations("CustomContent"); // --- panel-basics --- (Undo)
   const locale = useLocale(); // --- mode-search --- (the language of a mode's search words)
   const [presetName, setPresetName] = useState("");
@@ -2229,6 +2231,11 @@ export default function Controls(props: ControlsProps) {
     );
   };
 
+  // --- lab-stage-name --- (round four M3-R4) The Mode block's title names the Mode Lab game the page plays, as the stage strip
+  // does and from the same test (lib/labGame.ts labGameWordsKey): "Last One In", where it said "Mode Lab" under a strip that
+  // said "Last One In". A Blueprint of a link and every other mode keep the panel's own name of the mode.
+  const labWords = labGameWordsKey(s, words.has);
+  const modeTitle = labWords !== null ? words(`${labWords}.name`) : modeNames[s.mode];
   const modePanel = (own = modeSpecific()) => (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
@@ -2236,7 +2243,9 @@ export default function Controls(props: ControlsProps) {
             a plain link, the page loads afresh (the router's Link would bring next/navigation into every module that imports
             this panel, the panel's unit tests among them), and Back opens the studio from its address as it was */}
         <span className="flex min-w-0 flex-col">
-          <span className="min-w-0 truncate text-md font-medium text-ink">{modeNames[s.mode]}</span>
+          <span className="min-w-0 truncate text-md font-medium text-ink" data-testid="studio-mode-name">
+            {modeTitle /* --- lab-stage-name --- (round four M3-R4) */}
+          </span>
           <a href={assetPath(`/${locale}${modePagePath(s.mode)}/`)} className="self-start text-xs font-medium text-ink-3 underline-offset-2 hover:text-ink-2 hover:underline [@media(pointer:coarse)]:py-1" data-testid="studio-mode-about">
             {site("studio.aboutMode")}
           </a>
