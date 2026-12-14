@@ -695,7 +695,7 @@ Ends: when 1 team or fewer are left "{winner} WINS"; after 90 s at the latest "{
 
 Orbs rain down and two of a tier merge into the next. The first to the target tier ends it.
 
-Link: `?mode=blueprint&blp=tierClimb` · digest `3f6147ec` · check: playable, median end 25.29 s, outcomes "TIER 8 REACHED".
+Link: `?mode=blueprint&blp=tierClimb` · digest `20a774b2` · check: playable, median end 25.29 s, outcomes "TIER 8 REACHED".
 
 ```text
 "Tier Climb": "Orbs rain down and two of a tier merge into the next. The first to the target tier ends it."
@@ -703,7 +703,9 @@ Arena: a circle, gravity 0, 520 px/s², bounce 0.55.
 Bodies: orb (9 px).
 Start: 1 orb at the top at 80 px/s, again every 0.08 s (up to 400).
 Rule: when a ball touches a ball of its tier: merge the two into one of the next tier, then recolour it (tier).
-Ends: when a ball reaches tier 8 "TIER {tier} REACHED"; after 120 s at the latest "TOP TIER {tier}".
+Rule: when a ball touches a ball of its tier: quiet = 0.
+Rule: every 1 s: quiet + 1.
+Ends: when a ball reaches tier 8 "TIER {tier} REACHED", or when quiet reaches 5 "TOP TIER {tier}"; after 120 s at the latest "TOP TIER {tier}".
 ```
 
 ```json
@@ -728,6 +730,12 @@ Ends: when a ball reaches tier 8 "TIER {tier} REACHED"; after 120 s at the lates
     "atLeast": 8,
     "say": "TIER {tier} REACHED",
     "when": "tier"
+   },
+   {
+    "atLeast": 5,
+    "say": "TOP TIER {tier}",
+    "what": "quiet",
+    "when": "count"
    }
   ],
   "timeoutSay": "TOP TIER {tier}",
@@ -798,6 +806,27 @@ Ends: when a ball reaches tier 8 "TIER {tier} REACHED"; after 120 s at the lates
    ],
    "when": "ballHit",
    "with": "sameTier"
+  },
+  {
+   "do": [
+    {
+     "act": "var",
+     "id": "quiet",
+     "op": "set",
+     "value": 0
+    }
+   ],
+   "when": "ballHit",
+   "with": "sameTier"
+  },
+  {
+   "do": [
+    {
+     "act": "var",
+     "id": "quiet"
+    }
+   ],
+   "when": "timer"
   }
  ],
  "sound": {
@@ -818,7 +847,12 @@ Ends: when a ball reaches tier 8 "TIER {tier} REACHED"; after 120 s at the lates
    "speed": 80
   }
  ],
- "v": 1
+ "v": 1,
+ "vars": [
+  {
+   "id": "quiet"
+  }
+ ]
 }
 ```
 

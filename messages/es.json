@@ -4804,7 +4804,8 @@
         "target": "Nivel objetivo",
         "rain": "Segundos por orbe",
         "gravity": "Gravedad"
-      }
+      },
+      "say1": "NIVEL MÁXIMO [tier]"
     },
     "plinkoRace": {
       "name": "Carrera entre clavos",

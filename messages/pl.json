@@ -4804,7 +4804,8 @@
         "target": "Poziom docelowy",
         "rain": "Sekundy na kulę",
         "gravity": "Grawitacja"
-      }
+      },
+      "say1": "NAJWYŻSZY POZIOM [tier]"
     },
     "plinkoRace": {
       "name": "Wyścig przez kołki",

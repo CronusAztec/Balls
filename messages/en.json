@@ -4804,7 +4804,8 @@
         "target": "Target tier",
         "rain": "Seconds per orb",
         "gravity": "Gravity"
-      }
+      },
+      "say1": "TOP TIER [tier]"
     },
     "plinkoRace": {
       "name": "Peg Race",
