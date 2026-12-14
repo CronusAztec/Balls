@@ -1621,8 +1621,14 @@ await smokeBlock("core-every-mode", async () => {
 {
   const typesSource = fs.readFileSync(new URL("../src/lib/physics/types.ts", import.meta.url), "utf8");
   const modeIds = [...(/export const MODE_IDS = \[([\s\S]*?)\] as const;/.exec(typesSource)?.[1] ?? "").matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
-  const names = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Modes;
-  check("core-every-mode: the mode list is read from MODE_IDS", modeIds.length >= 40 && modeIds.every((id) => names[id]?.name), `(${modeIds.length} modes)`);
+  const enWords = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
+  const names = { ...enWords.Modes };
+  // --- lab-stage-name --- (round four M3 review) The strip names the Mode Lab game the page plays (lib/labGame.ts), not "Mode
+  // Lab": the bare link plays the mode's default game (DEFAULT_BLUEPRINT_SETTINGS.preset, Glass Hatchery), so its expected name
+  // is that game's own (Blueprints.<preset>.name), read from the source like the mode list
+  const labDefault = /DEFAULT_BLUEPRINT_SETTINGS: BlueprintSettings = \{ preset: "([A-Za-z]+)"/.exec(fs.readFileSync(new URL("../src/lib/physics/modes/blueprint.ts", import.meta.url), "utf8"))?.[1] ?? "";
+  names.blueprint = { ...names.blueprint, name: enWords.Blueprints[labDefault]?.name };
+  check("core-every-mode: the mode list is read from MODE_IDS", modeIds.length >= 40 && modeIds.every((id) => names[id]?.name), `(${modeIds.length} modes, Mode Lab's bare link plays "${labDefault}")`);
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const results = new Map();
   const queue = [...modeIds];
