@@ -222,5 +222,8 @@ export function createSmokeBlocks({
     return 0;
   };
 
-  return { block, endBlocks, report, printList, listing: opts.list, narrowed, options: opts, titles, plan };
+  /** --- tier2-flake --- The title of the block running now, or null between blocks (the suite notes it with each page error). */
+  const running = () => current;
+
+  return { block, endBlocks, report, printList, current: running, listing: opts.list, narrowed, options: opts, titles, plan };
 }

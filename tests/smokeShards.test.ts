@@ -405,6 +405,24 @@ describe("the block runner (scripts/smoke/blocks.mjs)", () => {
     smoke.endBlocks();
     await expect(smoke.block("c", async () => {})).rejects.toThrow(/after smoke.endBlocks/);
   });
+
+  // --- tier2-flake --- the suite notes the running block with every page error and failed request (smoke.current())
+  it("names the block that is running, and null before, between and after the blocks, a block that threw included", async () => {
+    const smoke = createSmokeBlocks({ checks: () => 0, outDir: () => tmp, argv: [], env: {}, suiteFile, baselineFile: path.join(tmp, "none.json"), log: () => {} });
+    const seen: (string | null)[] = [smoke.current()];
+    await smoke.block("a", async () => {
+      seen.push(smoke.current());
+    });
+    seen.push(smoke.current());
+    await expect(
+      smoke.block("b", async () => {
+        seen.push(smoke.current());
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    seen.push(smoke.current());
+    expect(seen).toEqual([null, "a", null, "b", null]);
+  });
 });
 
 /**

@@ -69,9 +69,40 @@ const errors = [];
 // --- review fix (site-static) --- the served origin and base path: same-origin failures are the site's, foreign ones are noise
 const ORIGIN = new URL(BASE).origin;
 const BASE_PATH = new URL(BASE).pathname.replace(/\/+$/, "");
+// --- tier2-flake --- Where and when, for a one-off that a re-run does not repeat (round four: "Loading chunk 8450 failed" on
+// ?mode=territory, once in a tier-2 shard, with no block named). Every entry the listeners add to `errors` is noted with the
+// block that was running and the seconds into the run, and every same-origin request of the shared page that failed with no
+// response (cancelled, refused, offline: the response listener below never sees one) is kept with its net error. Neither is a
+// check or a filter: "no console/page errors" prints them under its own lines when it fails, and decides exactly as before.
+/** Where the run is now: the running block (or "between blocks") and the seconds since the run started. */
+const runAt = () => {
+  const seconds = performance.now() / 1000;
+  return { seconds, text: `${smoke.current() ?? "between blocks"}, ${seconds.toFixed(1)} s` };
+};
+/** @type {Map<string, { seconds: number, text: string }[]>} each entry of `errors`, with where and when it was added (once per time) */
+const errorAt = new Map();
+/** Adds an entry to `errors` and notes where and when. */
+const noteError = (entry) => {
+  errors.push(entry);
+  errorAt.set(entry, [...(errorAt.get(entry) ?? []), runAt()]);
+};
+/** @type {{ seconds: number, line: string }[]} the shared page's same-origin requests that failed with no response */
+const failedRequests = [];
+page.on("requestfailed", (r) => {
+  let u;
+  try {
+    u = new URL(r.url());
+  } catch {
+    return;
+  }
+  if (u.origin !== ORIGIN) return;
+  const at = runAt();
+  failedRequests.push({ seconds: at.seconds, line: `${r.failure()?.errorText ?? "(no error text)"} ${r.resourceType()} ${u.pathname}${u.search} (${at.text}; page ${page.url()})` });
+});
+// --- end tier2-flake ---
 // --- react-hydration-replay --- each entry also names the page it happened on (page.url()), so a failure of "no console/page
 // errors" says where to look; the filters below match the error text, which no URL the suite opens contains.
-page.on("pageerror", (e) => errors.push(`pageerror: ${e.message} (page ${page.url()})`));
+page.on("pageerror", (e) => noteError(`pageerror: ${e.message} (page ${page.url()})`));
 page.on("console", (m) => {
   if (m.type() !== "error") return;
   const text = m.text();
@@ -79,7 +110,7 @@ page.on("console", (m) => {
   // error; a same-origin one stays (its HTTP status is also reported precisely by the response listener below).
   const url = m.location()?.url || "";
   if (/^Failed to load resource/.test(text) && url && !url.startsWith(`${ORIGIN}/`)) return;
-  errors.push(`console: ${text}${/^Failed to load resource/.test(text) && url ? ` (${url})` : ""} (page ${page.url()})`);
+  noteError(`console: ${text}${/^Failed to load resource/.test(text) && url ? ` (${url})` : ""} (page ${page.url()})`);
 });
 /**
  * --- review fix (site-static) --- Every same-origin response of 400 or more fails the run ("no failed same-origin requests"): a
@@ -11527,9 +11558,9 @@ await smokeBlock("review-fix-audio", async () => {
 // there to stop them – and coming back and starting again runs one new context, not a second one next to the first.
 {
   const p = await ctx.newPage();
-  p.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  p.on("pageerror", (e) => noteError(`pageerror: ${e.message}`));
   p.on("console", (m) => {
-    if (m.type() === "error") errors.push(`console: ${m.text()}`);
+    if (m.type() === "error") noteError(`console: ${m.text()}`);
   });
   await p.addInitScript(() => {
     const Native = window.AudioContext;
@@ -12657,9 +12688,9 @@ await smokeBlock("review-fix-performance", async () => {
 // sprite canvases (one per integer radius held ~290 MB). (4) Classic Paint's trail layer is drawn again after a resize.
 {
   const watch = (pg) => {
-    pg.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    pg.on("pageerror", (e) => noteError(`pageerror: ${e.message}`));
     pg.on("console", (m) => {
-      if (m.type() === "error") errors.push(`console: ${m.text()}`);
+      if (m.type() === "error") noteError(`console: ${m.text()}`);
     });
   };
   const fpsBadge = async (pg) => Number(((await pg.getByTestId("fps-readout").innerText().catch(() => "")) || "").replace(/[^\d].*$/, "")) || 0;
@@ -27342,7 +27373,21 @@ smoke.endBlocks();
 // --- review fix (site-static) --- every same-origin request that failed (the response listener), then the console
 check("no failed same-origin requests", badResponses.length === 0, badResponses.length ? `\n   ${badResponses.slice(0, 10).join("\n   ")}` : "");
 const hardErrors = errors.filter((e) => !IGNORED_CONSOLE.test(e));
-check("no console/page errors", hardErrors.length === 0, hardErrors.length ? `\n   ${hardErrors.slice(0, 10).join("\n   ")}` : "");
+// --- tier2-flake --- under the errors it lists: the block and the time of each, then the shared page's same-origin requests that
+// failed with no response from 10 s before to 2 s after any of them (the net error tells a cancelled load from an offline one)
+const whereAndWhen = (shown) => {
+  const at = shown.map((e) => errorAt.get(e) ?? []);
+  const lines = at.map((a, i) => `#${i + 1} in ${a.length ? a.map((x) => x.text).join("; ") : "(not noted)"}`);
+  const times = at.flat().map((x) => x.seconds);
+  if (times.length) {
+    const near = failedRequests.filter((f) => times.some((t) => f.seconds >= t - 10 && f.seconds <= t + 2));
+    lines.push(`same-origin requests of the shared page that failed with no response near them (${near.length} of ${failedRequests.length} in the run)${near.length ? ":" : ""}`);
+    lines.push(...near.slice(0, 20).map((f) => `  ${f.line}`));
+    if (near.length > 20) lines.push(`  … and ${near.length - 20} more`);
+  }
+  return lines.map((l) => `\n   ${l}`).join("");
+};
+check("no console/page errors", hardErrors.length === 0, hardErrors.length ? `\n   ${hardErrors.slice(0, 10).join("\n   ")}${whereAndWhen(hardErrors.slice(0, 10))}` : "");
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
