@@ -768,7 +768,7 @@ export const GALLERY: readonly GalleryPreset[] = [
     name: { en: "Thin Ice", pl: "Cienki lód", es: "Hielo fino" },
     description: {
       en: "Every bounce cracks the ice and balls fall through the holes. The last colour still dry wins.",
-      pl: "Każde odbicie kruszy lód, a piłki wpadają w przeręble. Wygrywa ostatni kolor, który zostanie suchy.",
+      pl: "Każde odbicie kruszy lód, a kulki wpadają w przeręble. Wygrywa ostatni kolor, który zostanie suchy.",
       es: "Cada rebote agrieta el hielo y las bolas caen por los agujeros. Gana el último color que siga seco.",
     },
   },
@@ -782,7 +782,7 @@ export const GALLERY: readonly GalleryPreset[] = [
     name: { en: "Hot Potato", pl: "Gorący ziemniak", es: "Patata caliente" },
     description: {
       en: "A touch passes the swelling bomb to the next ball. Whoever holds it when the fuse runs out is gone.",
-      pl: "Jeden dotyk przekazuje puchnącą bombę następnej piłce. Kto trzyma ją, gdy lont się dopali, odpada.",
+      pl: "Jeden dotyk przekazuje puchnącą bombę następnej kulce. Kto trzyma ją, gdy lont się dopali, odpada.",
       es: "Un toque pasa la bomba que se hincha a la siguiente bola. Quien la tenga cuando se acabe la mecha, queda fuera.",
     },
   },
@@ -876,7 +876,7 @@ export const GALLERY: readonly GalleryPreset[] = [
     description: {
       en: "A crowd of grey balls sleeps in a box. A touch from red or blue can wake one on that side. The bigger colour wins.",
       pl: "W pudełku śpi tłum szarych kulek. Dotyk czerwonej lub niebieskiej może obudzić jedną po jej stronie. Wygrywa liczniejszy kolor.",
-      es: "Una multitud de bolas grises duerme en una caja. Un toque de la roja o la azul puede despertar una en su equipo. Gana el color con más bolas.",
+      es: "Una multitud de bolas grises duerme en una caja. Un toque de la roja o la azul puede despertar a una para su equipo. Gana el color con más bolas.",
     },
   },
   // Bar Jump, seed 1, re-picked for the bricks below the title (the audit's seed 27 now ends BRICKS LEFT: 1 at 27.5 s in 800 × 450):

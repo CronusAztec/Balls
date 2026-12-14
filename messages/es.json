@@ -1719,12 +1719,12 @@
     "mzGravityTip": "Una atracción hacia abajo. El rango habitual del deslizador es de 0 a 1, y un número escrito puede superarlo. Las bolas caen por los pasillos verticales y tienen que volver a subir. La dirección le da a la bola velocidad suficiente para subir una celda.",
     "mzGravityOff": "No",
     "mzTrail": "Rastro",
-    "mzTrailTip": "Cada celda que visita una bola queda pintada, así que el laberinto se va llenando de «sangre». Esto ajusta la opacidad de la pintura; 0 la desactiva.",
+    "mzTrailTip": "Cada celda que visita una bola queda pintada, así que el laberinto se va llenando de color. Esto ajusta la opacidad de la pintura. 0 la desactiva.",
     "mzTrailOff": "No",
     "mzTrailOwn": "Pintar con el color de cada bola",
     "mzTrailOwnTip": "Cada bola pinta sus pasillos con su propio color en lugar del color del rastro.",
     "mzTrailColor": "Color del rastro",
-    "mzTrailColorTip": "El color de los pasillos pintados (rojo sangre por defecto).",
+    "mzTrailColorTip": "El color de los pasillos pintados cuando la opción Pintar con el color de cada bola está desactivada. Rojo sangre por defecto.",
     "mzFog": "Niebla",
     "mzFogTip": "Oculta las celdas que ninguna bola ha visitado aún, salvo un círculo despejado alrededor de cada bola, para dar suspense. 0 la desactiva.",
     "mzFogOff": "No",
@@ -2635,7 +2635,7 @@
     },
     "doublePendulum": {
       "name": "Arpa de doble péndulo",
-      "description": "Un doble péndulo caótico oscila sobre un arpa. Cada cuerda que cruza toca una nota."
+      "description": "Sobre un arpa oscilan brazos de péndulo caóticos. Cada cuerda que cruzan toca una nota."
     },
     "illusion": {
       "name": "Ilusión del círculo",
@@ -2703,7 +2703,7 @@
     },
     "beatDrop": {
       "name": "Caída al ritmo",
-      "description": "Las plataformas llegan justo antes de cada tiempo, así que cada aterrizaje cae en el ritmo. Ideal para edits musicales."
+      "description": "Las plataformas llegan justo antes de cada tiempo, así que cada aterrizaje cae en el ritmo. Ideal para montajes musicales."
     },
     "territory": {
       "name": "Territorio",
@@ -3513,7 +3513,7 @@
     "unsupportedNote": "La exportación rápida necesita WebCodecs (Chrome, Edge, Safari o Firefox recientes); aquí se graba en tiempo real.",
     "handPlayNote": "Una partida jugada a mano no se puede exportar rápido: la exportación la jugaría sin ti. Grábala en tiempo real con Grabar vídeo o vuelve a activar el salto automático / la plataforma automática.",
     "error": "La exportación rápida falló ({message}). Grabar vídeo sigue funcionando.",
-    "errorLoad": "La exportación rápida no se ha cargado. Comprueba tu conexión y vuelve a intentarlo. Grabar vídeo sigue funcionando."
+    "errorLoad": "La exportación rápida no se ha cargado. Comprueba tu conexión e inténtalo de nuevo. Grabar vídeo sigue funcionando."
   },
   "ArenaGames": {
     "ko": "¡KO!",

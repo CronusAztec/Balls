@@ -1719,12 +1719,12 @@
     "mzGravityTip": "Przyciąganie w dół. Zwykły zakres suwaka to 0–1, a wpisana liczba może go przekroczyć. Kulki spadają pionowymi korytarzami i muszą się z powrotem wspinać. Sterowanie daje kulce prędkość wystarczającą na wspinaczkę o jedną komórkę.",
     "mzGravityOff": "Wył.",
     "mzTrail": "Ślad",
-    "mzTrailTip": "Każda komórka, którą odwiedzi kulka, zostaje zamalowana, więc labirynt powoli wypełnia się „krwią”. Ten suwak ustawia krycie farby; 0 ją wyłącza.",
+    "mzTrailTip": "Każda komórka, którą odwiedzi kulka, zostaje zamalowana, więc labirynt powoli wypełnia się kolorem. Ten suwak ustawia krycie farby. 0 ją wyłącza.",
     "mzTrailOff": "Wył.",
     "mzTrailOwn": "Maluj kolorami kulek",
     "mzTrailOwnTip": "Każda kulka maluje swoje korytarze własnym kolorem zamiast koloru śladu.",
     "mzTrailColor": "Kolor śladu",
-    "mzTrailColorTip": "Kolor zamalowanych korytarzy (domyślnie krwistoczerwony).",
+    "mzTrailColorTip": "Kolor zamalowanych korytarzy, gdy opcja Maluj kolorami kulek jest wyłączona. Domyślnie krwistoczerwony.",
     "mzFog": "Mgła",
     "mzFogTip": "Ukrywa komórki, których żadna kulka jeszcze nie odwiedziła, poza czystym kręgiem wokół każdej kulki – dla napięcia. 0 ją wyłącza.",
     "mzFogOff": "Wył.",
@@ -2635,7 +2635,7 @@
     },
     "doublePendulum": {
       "name": "Harfa z podwójnym wahadłem",
-      "description": "Chaotyczne podwójne wahadło kołysze się nad harfą. Każda struna, którą przetnie, gra nutę."
+      "description": "Nad harfą chaotycznie kołyszą się ramiona wahadeł. Każda struna, którą przetną, gra nutę."
     },
     "illusion": {
       "name": "Iluzja okręgu",
@@ -2789,7 +2789,7 @@
     },
     "q6": {
       "question": "Czy działa na telefonie?",
-      "answer": "Tak. Na telefonie scena zostaje na widoku, gdy zmieniasz ustawienie, a przebieg toczy się dalej. Na laptopie ustawienia stoją obok sceny."
+      "answer": "Tak. Na telefonie scena zostaje na widoku, gdy zmieniasz ustawienie, a przebieg toczy się dalej. Na laptopie ustawienia są obok sceny."
     },
     "q7": {
       "question": "Czy są skróty klawiszowe?",
@@ -3513,7 +3513,7 @@
     "unsupportedNote": "Szybki eksport wymaga WebCodecs (aktualny Chrome, Edge, Safari lub Firefox); tutaj nagrywa w czasie rzeczywistym.",
     "handPlayNote": "Przebiegu sterowanego ręcznie nie da się wyeksportować szybko – eksport rozegrałby go bez ciebie. Nagraj go w czasie rzeczywistym przez Nagraj wideo albo włącz z powrotem automatyczny skok / automatyczną platformę.",
     "error": "Szybki eksport nie powiódł się ({message}). Nagraj wideo nadal działa.",
-    "errorLoad": "Szybki eksport się nie wczytał. Sprawdź połączenie i spróbuj jeszcze raz. Nagraj wideo nadal działa."
+    "errorLoad": "Szybki eksport się nie wczytał. Sprawdź połączenie i spróbuj ponownie. Przycisk Nagraj wideo nadal działa."
   },
   "ArenaGames": {
     "ko": "KO!",
@@ -4905,7 +4905,7 @@
     "cardBadge": "Wyzwanie dnia",
     "cardTitle": "Dziś: {mode}",
     "cardLoading": "Dzisiejsze wyzwanie",
-    "cardText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich. Naciśnij play, obejrzyj dzisiejszy przebieg i wyślij wyzwanie znajomemu.",
+    "cardText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich. Naciśnij start, obejrzyj dzisiejszy przebieg i wyślij wyzwanie znajomemu.",
     "cardSeed": "Ziarno {seed}",
     "cardPlayed": "Zagrane dziś · {seconds}s",
     "cardImageAlt": "{mode}, tryb dzisiejszego wyzwania",

@@ -1719,12 +1719,12 @@
     "mzGravityTip": "A downward pull. The slider's usual range is 0 to 1, and a typed number goes past it. The balls fall down the vertical corridors and have to climb back up. The steering gives a ball the speed to climb one cell.",
     "mzGravityOff": "Off",
     "mzTrail": "Trail",
-    "mzTrailTip": "Every cell a ball visits is painted, so the maze slowly fills with “blood”. This sets the paint's opacity; 0 turns it off.",
+    "mzTrailTip": "Every cell a ball visits is painted, so the maze slowly fills with colour. This sets the paint's opacity. 0 turns it off.",
     "mzTrailOff": "Off",
     "mzTrailOwn": "Paint in Ball Colours",
     "mzTrailOwnTip": "Each ball paints its corridors in its own colour instead of the trail colour.",
     "mzTrailColor": "Trail Colour",
-    "mzTrailColorTip": "The colour of the painted corridors (blood red by default).",
+    "mzTrailColorTip": "The colour of the painted corridors when Paint in Ball Colours is off. Blood red by default.",
     "mzFog": "Fog",
     "mzFogTip": "Hides the cells no ball has visited yet, except for a clear circle around every ball – for suspense. 0 turns it off.",
     "mzFogOff": "Off",
@@ -2635,7 +2635,7 @@
     },
     "doublePendulum": {
       "name": "Double Pendulum Harp",
-      "description": "A chaotic double pendulum swings over a harp. Every string it crosses plays a note."
+      "description": "Chaotic pendulum arms swing over a harp. Every string they cross plays a note."
     },
     "illusion": {
       "name": "Circle Illusion",
