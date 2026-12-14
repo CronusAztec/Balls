@@ -250,9 +250,11 @@ describe.runIf(staleExport && process.env.JBL_GUARD === "1")("built export fresh
 });
 
 describe.skipIf(!hasExport)(
-  staleExport
-    ? `built export (skipped: stale export – ${staleReason})`
-    : `built export (skipped: no export built by this tree in ${process.env.PERF_GUARD_OUT ? "PERF_GUARD_OUT" : "./out"} – run \`npm run build\` or set PERF_GUARD_OUT=<export folder>)`,
+  hasExport
+    ? "built export"
+    : staleExport
+      ? `built export (skipped: stale export – ${staleReason})`
+      : `built export (skipped: no export built by this tree in ${process.env.PERF_GUARD_OUT ? "PERF_GUARD_OUT" : "./out"} – run \`npm run build\` or set PERF_GUARD_OUT=<export folder>)`,
   () => {
   const initialScripts = (page: string) => {
     const html = fs.readFileSync(path.join(OUT, page, "index.html"), "utf8");
