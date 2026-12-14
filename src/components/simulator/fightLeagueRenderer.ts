@@ -185,6 +185,11 @@ export class FightLeagueLayer {
   boxesDrawn = 0;
   vsShown = false;
   bannerShown = false;
+  /**
+   * --- run-verdict --- (round four M3 review) The title of the end card this frame drew ("THOR WINS!", "DRAW!", a bracket's
+   * "CHAMPION THOR"), "" without one: the page's run-status region says it after the run's length (Canvas.tsx getVerdict).
+   */
+  verdictTitle = "";
   fightersDrawn = 0;
   projectilesDrawn = 0;
   weaponsDrawn = 0;
@@ -664,6 +669,8 @@ export class FightLeagueLayer {
     this.boxNamesCut = 0;
     this.cards.vsShown = false;
     this.cards.bannerShown = false;
+    this.cards.verdictTitle = ""; // --- run-verdict ---
+    this.verdictTitle = "";
     const field = view.field;
     if (!field) return 0;
     this.begin(view, o);
@@ -717,6 +724,7 @@ export class FightLeagueLayer {
       if (show.kind === "bracket" && show.champion >= 0 && (kind === FB_WIN || kind === FB_DRAW || kind === FB_DOUBLE_KO)) {
         this.shows.drawChampion(ctx, fr, view, L, lay, ox, oy, Math.max(0, fr.now - flWinnerShownMs(view)), 1);
         this.cards.bannerShown = true;
+        this.cards.verdictTitle = this.shows.championTitle; // --- run-verdict ---
         this.cards.shown.add("champion");
       } else this.cards.drawVerdict(ctx, fr, view, L, lay, ox, oy, this.bodies, this.weapons, kind, this.shows);
     } else if (view.matchOver && !view.finished && show.phase === "card") this.shows.drawInterlude(ctx, fr, view, L, lay, ox, oy);
@@ -741,6 +749,7 @@ export class FightLeagueLayer {
     ctx.restore();
     this.vsShown = this.cards.vsShown;
     this.bannerShown = this.cards.bannerShown;
+    this.verdictTitle = this.cards.bannerShown ? this.cards.verdictTitle : ""; // --- run-verdict ---
     return hudBottom;
   }
 

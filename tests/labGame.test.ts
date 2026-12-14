@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { labGameKey, labGameOf, stageWordsKey } from "@/lib/labGame";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { PhysicsEngine } from "@/lib/physics/engine";
@@ -11,7 +11,11 @@ import { createEngineForSettings } from "@/lib/simulation/finder";
 import { BlueprintLayer, DEFAULT_BLUEPRINT_LABELS, endTitle } from "@/components/simulator/blueprintRenderer";
 import { EndBannerLayer } from "@/components/simulator/endBanner";
 import { ArenaLayer, DEFAULT_ARENA_LABELS, type ArenaRenderOptions } from "@/components/simulator/arenaRenderer";
-import { fakeCanvas } from "./fakeCanvas";
+import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
+import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
+import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer, type StringCircleRenderOptions } from "@/components/simulator/stringCircleRenderer";
+import { DEFAULT_TERRITORY_LABELS, TerritoryLayer } from "@/components/simulator/territoryRenderer";
+import { fakeCanvas, fakeDocument } from "./fakeCanvas";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -106,6 +110,8 @@ const canvases = (w: number, h: number) => fakeCanvas(w, h) as unknown as HTMLCa
 const ARENA_OPTIONS: ArenaRenderOptions = { wallColor: () => "#38bdf8", wallThickness: 4, showWallGlow: true, showGlow: false, showTrails: true, roster: null, showNames: false, numbers: true, labels: DEFAULT_ARENA_LABELS };
 
 describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("Mode Lab: the end banner's title as drawn, none before the finish or on a frame without it", () => {
     const e = playToEnd("blueprint", { blPreset: "lastIn" }, 1);
     const view = e.getBlueprintView()!;
@@ -147,6 +153,77 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     expect(layer.shown).toBe(false);
   });
 
+  it("Fight League's end card over the arena (no plate): its title as drawn, none on a frame without the card (M3 review)", () => {
+    vi.stubGlobal("document", fakeDocument()); // (the letters are drawn on text sprites)
+    const e = playToEnd("fightLeague", {}, 1, 3);
+    const view = e.getFightLeagueView();
+    expect(view.finished).toBe(true);
+    const L = DEFAULT_FIGHT_LEAGUE_LABELS;
+    const winners = view.fighters.filter((f) => view.winnerTeam >= 0 && f.team === view.winnerTeam);
+    const expected = view.doubleKo ? L.doubleKo : winners.length === 0 ? L.draw : winners.length === 1 ? L.wins(winners[0].row.name) : L.winTeam(winners.map((f) => f.row.name).join(" + "));
+    const options: FightLeagueRenderOptions = { dpr: 1, numbers: true, teamColors: null, teamBanner: false, labels: L };
+    const layer = new FightLeagueLayer();
+    layer.drawOverlay(ctxOf(), view, options, { width: 800, height: 450, inset: 0 });
+    expect(layer.bannerShown).toBe(true);
+    expect(layer.verdictTitle).toBe(expected.toLocaleUpperCase());
+    expect(layer.verdictTitle.length).toBeGreaterThan(3);
+    // the teams layer's own banner (2v2 with a roster) leaves the card out, and its title with it
+    layer.drawOverlay(ctxOf(), view, { ...options, teamBanner: true }, { width: 800, height: 450, inset: 0 });
+    expect([layer.bannerShown, layer.verdictTitle]).toEqual([false, ""]);
+    // a fight still on: no card, no title
+    const f = finderRequestOfSettings(defaultSettings("fightLeague"), { width: 800, height: 450 }, 60);
+    const fresh = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 1) as PhysicsEngine;
+    fresh.update(1000 / 60, 0);
+    layer.drawOverlay(ctxOf(), fresh.getFightLeagueView(), options, { width: 800, height: 450, inset: 0 });
+    expect([layer.bannerShown, layer.verdictTitle]).toEqual([false, ""]);
+  }, 60_000);
+
+  it("String Battle's, String Circle's and Territory's winner banners (no plate): the title as drawn, without its trophy (M3 review)", () => {
+    const g = ctxOf(800, 450);
+    const frame = (teamBanner: boolean) => ({ inset: 0, dtMs: 0, teamBanner });
+    // String Battle (the link base): at the verdict, then with the teams banner taking over (none drawn, none said)
+    {
+      const view = playToEnd("stringBattle", {}, 1, 1).getStringBattleView();
+      expect(view.circle).toBeNull();
+      const L = DEFAULT_STRING_BATTLE_LABELS;
+      const o: StringBattleRenderOptions = { dpr: 1, roster: [], showNames: false, wallThickness: 2, labels: L, nowMs: view.finishedMs + 600, simDtMs: 0, contacts: null, width: 800, height: 450 };
+      const layer = new StringBattleLayer();
+      layer.drawOverlay(g, view, o, frame(false));
+      expect(layer.bannerDrawn).toBe(true);
+      expect(layer.verdictTitle).toBe(view.winner >= 0 ? L.wins(layer.nameOf(view.winner)) : L.draw);
+      expect(layer.verdictTitle).not.toContain("🏆");
+      layer.drawOverlay(g, view, o, frame(true));
+      expect([layer.bannerDrawn, layer.verdictTitle]).toEqual([false, ""]);
+    }
+    // String Circle (String Battle's circle style)
+    {
+      const view = playToEnd("stringBattle", { sbStyle: "circle" }, 5, 1).getStringBattleView();
+      expect(view.circle).not.toBeNull();
+      const L = DEFAULT_STRING_CIRCLE_LABELS;
+      const o: StringCircleRenderOptions = { dpr: 1, roster: [], showNames: false, wallThickness: 2, labels: L, nowMs: view.finishedMs + 600, width: 800, height: 450 };
+      const layer = new StringCircleLayer();
+      layer.drawOverlay(g, view, o, frame(false));
+      expect(layer.bannerDrawn).toBe(true);
+      expect(layer.verdictTitle).toBe(view.winner >= 0 ? L.wins(layer.nameOf(view.winner)) : L.draw);
+      expect(layer.verdictTitle).not.toContain("🏆");
+      layer.drawOverlay(g, view, o, frame(true));
+      expect([layer.bannerDrawn, layer.verdictTitle]).toEqual([false, ""]);
+    }
+    // Territory (the link base)
+    {
+      const view = playToEnd("territory", {}, 1, 3).getTerritoryView();
+      const L = DEFAULT_TERRITORY_LABELS;
+      const o = { dpr: 1, nowMs: view.finishedMs + 2000, wallThickness: 2, labels: L, roster: [], showWallGlow: false } as unknown as Parameters<TerritoryLayer["drawOverlay"]>[2];
+      const layer = new TerritoryLayer();
+      layer.drawOverlay(g, view, o, frame(false));
+      expect(layer.bannerDrawn).toBe(true);
+      expect(layer.verdictTitle).toMatch(view.winner >= 0 ? /\S WINS$/ : /^DRAW/);
+      expect(layer.verdictTitle).not.toContain("🏆");
+      layer.drawOverlay(g, view, o, frame(true));
+      expect([layer.bannerDrawn, layer.verdictTitle]).toEqual([false, ""]);
+    }
+  }, 60_000);
+
   it("reads every verdict source of the canvas, keeps a run's verdict while it is over and drops it once a run plays without one", () => {
     const canvas = read("src/components/simulator/Canvas.tsx");
     const start = canvas.indexOf("// --- run-verdict --- (round four M3.3) the verdict's title this frame drew");
@@ -161,7 +238,11 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     for (const layers of Object.values(owners)) for (const name of layers) expect(block, name).toContain(`${name}.endBanner.shown ? ${name}.endBanner`);
     // Mode Lab's banner, then a plate, then the last banner of the stack; kept while the run is over
     expect(block).toContain("for (const layer of endBanners) if (layer.shown && layer.text.title) stacked = layer.text.title;");
-    expect(block).toContain('const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || stacked;');
+    // (M3 review) and the winner cards drawn without a plate layer (Fight League's end card, String Battle's, String Circle's and
+    // Territory's banner), after the plates and before the stack
+    expect(block).toContain('const card = (flView && flLayer.bannerShown ? flLayer.verdictTitle : "") || (sbView && sbView.circle && scLayer.bannerDrawn ? scLayer.verdictTitle : "") || (sbView && !sbView.circle && sbLayer.bannerDrawn ? sbLayer.verdictTitle : "") || (tyView && tyLayer.bannerDrawn ? tyLayer.verdictTitle : "");');
+    for (const file of ["fightLeagueRenderer.ts", "stringBattleRenderer.ts", "stringCircleRenderer.ts", "territoryRenderer.ts"]) expect(read(`src/components/simulator/${file}`), file).toMatch(/\n  verdictTitle = "";\n/);
+    expect(block).toContain('const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || card || stacked;');
     expect(block).toContain('verdictRef.current = drawn || (engine.isSimulationFinished() ? verdictRef.current : "");');
     expect(canvas).toContain("getVerdict: () => verdictRef.current,");
     expect(canvas).toMatch(/\n  getVerdict\?: \(\) => string;\n/);

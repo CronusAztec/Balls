@@ -206,6 +206,8 @@ export class FlShowsPainter {
   /** Shown this run (the data attributes): the bracket card, the champion card, the boss bar, the win chance (its text), the handicap tags. */
   bracketShown = false;
   championShown = false;
+  /** --- run-verdict --- (round four M3 review) The champion card's words as its last draw showed them: "CHAMPION THOR". */
+  championTitle = "";
   bossBarShown = false;
   oddsText = "";
   hcTags = "";
@@ -798,6 +800,7 @@ export class FlShowsPainter {
     ctx.stroke();
     ctx.restore();
     fr.text.draw(ctx, name, cx, A.y + 0.68 * A.h, fs, this.display("#ffffff"), "center", 0.85 * A.w, alpha);
+    this.championTitle = `${fr.text.upperOf(SL.champion)} ${name}`; // --- run-verdict --- (the card's two lines, top to bottom)
     // the path: the entrants it beat, in the order it met them
     const beaten: string[] = [];
     for (const round of sh.rounds) {

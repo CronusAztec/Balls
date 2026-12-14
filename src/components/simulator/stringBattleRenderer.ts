@@ -219,6 +219,8 @@ export class StringBattleLayer {
   badgeDrawn = false;
   hudDrawn = false;
   bannerDrawn = false;
+  /** --- run-verdict --- (round four M3 review) The winner banner's title as this frame drew it, without its trophy ("VIOLET WINS"), "" without one: the page's run-status region says it (Canvas.tsx getVerdict). */
+  verdictTitle = "";
   /** --- review fix (modes-gerald-odd) --- the warning badge sits in the top-right corner this frame (the teams scoreboard has the left one). */
   badgeRight = false;
   // The last badge / HUD rectangle drawn (screen px): what the top captions keep clear of.
@@ -721,6 +723,7 @@ export class StringBattleLayer {
     if (this.badgeDrawn && inCaptionColumn(this.badgeX, this.badgeW, sx + side / 2, side)) topBottom = this.badgeBottom;
     if (this.hudDrawn && inCaptionColumn(this.hudX, this.hudW, sx + side / 2, side)) topBottom = Math.max(topBottom, this.hudBottom);
     this.bannerDrawn = false;
+    this.verdictTitle = ""; // --- run-verdict --- (drawBanner() sets it)
     if (view.finished && !frame.teamBanner && o.nowMs - view.finishedMs >= BANNER_DELAY_MS) {
       if (!this.bannerStarted) {
         this.bannerStarted = true;
@@ -915,7 +918,9 @@ export class StringBattleLayer {
     const k = Math.min(1, Math.max(0, o.nowMs - view.finishedMs - BANNER_DELAY_MS) / 280);
     const pop = k >= 1 ? 1 : 0.6 + 0.4 * k + 0.15 * Math.sin(k * Math.PI);
     const winner = view.winner;
-    const title = winner >= 0 ? `🏆 ${L.wins(this.nameOf(winner))}` : L.draw;
+    const said = winner >= 0 ? L.wins(this.nameOf(winner)) : L.draw; // --- run-verdict --- (the title without its trophy)
+    const title = winner >= 0 ? `🏆 ${said}` : said;
+    this.verdictTitle = said;
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
     // (--- string-battle-first-look --- round four M1.1: a clip-limit verdict of the steady threads names them, `sbHeldVerdict()`)
     const sub = winner < 0 ? "" : sbHeldVerdict(view) ? (L.held ?? DEFAULT_STRING_BATTLE_LABELS.held ?? "") : L.kills(view.fighters[winner]?.kills ?? 0);

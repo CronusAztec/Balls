@@ -225,6 +225,8 @@ export class TerritoryLayer {
   badgeRight = false;
   hudDrawn = false;
   bannerDrawn = false;
+  /** --- run-verdict --- (round four M3 review) The winner banner's title as this frame drew it, without its trophy ("VORTEX WINS"), "" without one: the page's run-status region says it (Canvas.tsx getVerdict). */
+  verdictTitle = "";
   private repaintGeneration = -1;
   // The last badge drawn (screen px): what the top captions keep clear of.
   private badgeX = 0;
@@ -732,6 +734,7 @@ export class TerritoryLayer {
     let topBottom = this.hudDrawn ? top + f.hudHeight : 0;
     if (this.badgeDrawn && inCaptionColumn(this.badgeX, this.badgeW, f.sqLeft + S / 2, S)) topBottom = Math.max(topBottom, this.badgeBottom);
     this.bannerDrawn = false;
+    this.verdictTitle = ""; // --- run-verdict --- (drawBanner() sets it)
     if (view.finished && !frame.teamBanner && o.nowMs - view.finishedMs >= BANNER_DELAY_MS) {
       if (this.bannerGeneration !== view.generation) {
         this.bannerGeneration = view.generation;
@@ -915,7 +918,9 @@ export class TerritoryLayer {
     const pop = k >= 1 ? 1 : 0.6 + 0.4 * k + 0.15 * Math.sin(k * Math.PI);
     const winner = view.winner;
     // --- territory-swing --- the side by the HUD's own name (VORTEX WINS, not PINK WINS), on a dark plate over the board
-    const title = winner >= 0 ? `🏆 ${L.wins(hudName(view, winner, this.nameOf(winner), L))}` : L.draw;
+    const said = winner >= 0 ? L.wins(hudName(view, winner, this.nameOf(winner), L)) : L.draw; // --- run-verdict --- (the title without its trophy)
+    const title = winner >= 0 ? `🏆 ${said}` : said;
+    this.verdictTitle = said;
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
     const sub = winner >= 0 ? L.share(this.pct[winner] ?? 0) : "";
     let fs = Math.max(20, 0.075 * side);

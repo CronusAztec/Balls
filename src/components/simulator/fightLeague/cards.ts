@@ -48,6 +48,11 @@ interface Rect {
 export class FlCardsPainter {
   vsShown = false;
   bannerShown = false;
+  /**
+   * --- run-verdict --- (round four M3 review) The verdict's title as this frame drew it in full on its card ("THOR WINS!",
+   * "RED + BLUE WIN!", "DRAW!", "DOUBLE KO!"); "" on a frame without it. The page's run-status region says it (Canvas.tsx getVerdict).
+   */
+  verdictTitle = "";
   /** Every banner kind shown this run (data-fl-banners). */
   readonly shown = new Set<string>();
   private generation = -1;
@@ -140,7 +145,11 @@ export class FlCardsPainter {
             if (winnerTeam !== null && !lost) names = names ? `${names} + ${f.row.name}` : f.row.name;
             i++;
           }
-          if (winnerTeam !== null && !lost) fr.text.draw(ctx, fr.text.upperOf(L.winTeam(names)), cx, A.y + (0.6 + 0.085 * count) * A.h, 0.045 * S, this.display(GOLD), "center", 0.42 * A.w, alpha);
+          if (winnerTeam !== null && !lost) {
+            const title = fr.text.upperOf(L.winTeam(names));
+            fr.text.draw(ctx, title, cx, A.y + (0.6 + 0.085 * count) * A.h, 0.045 * S, this.display(GOLD), "center", 0.42 * A.w, alpha);
+            this.verdictTitle = title; // --- run-verdict ---
+          }
         }
       }
       return;
@@ -194,6 +203,7 @@ export class FlCardsPainter {
     const a = alpha * (lost ? 0.6 : 1);
     const title = won ? fr.text.upperOf(L.wins(f.row.name)) : fr.text.upperOf(f.row.name);
     const tw = fr.text.draw(ctx, title, cx, y, 0.075 * S, this.display(won ? GOLD : "#ffffff"), "center", maxW, a);
+    if (won) this.verdictTitle = title; // --- run-verdict ---
     if (lost) this.strike(ctx, cx - tw / 2, cx + tw / 2, y, S, alpha);
     const small: FlTextStyle = { role: "ui", color: "#ffffff", stroke: INK, strokeK: 0.14, weight: 700 };
     fr.text.draw(ctx, L.division(f.row.division), cx, y + 0.062 * S, 0.026 * S, small, "center", maxW, a);
@@ -405,7 +415,9 @@ export class FlCardsPainter {
         // the free-for-all's winner, big in the middle
         const R = 2.4 * lead.r * (view.field?.dk || 1);
         bodies.drawPortrait(ctx, fr, lead, A.x + A.w / 2, A.y + 0.42 * A.h, R, a);
-        fr.text.draw(ctx, fr.text.upperOf(L.wins(lead.row.name)), A.x + A.w / 2, A.y + 0.42 * A.h + R + 0.05 * S, 0.06 * S, this.display(GOLD), "center", 0.8 * A.w, a);
+        const title = fr.text.upperOf(L.wins(lead.row.name));
+        fr.text.draw(ctx, title, A.x + A.w / 2, A.y + 0.42 * A.h + R + 0.05 * S, 0.06 * S, this.display(GOLD), "center", 0.8 * A.w, a);
+        this.verdictTitle = title; // --- run-verdict ---
       }
     }
     // the centre: the verdict (draw / double KO), or the tags and the line
@@ -415,6 +427,7 @@ export class FlCardsPainter {
       const title = kind === FB_DOUBLE_KO ? L.doubleKo : L.draw;
       const pop = age < 150 ? 0.6 + 0.4 * ease(age / 150) : 1;
       fr.text.draw(ctx, fr.text.upperOf(title), cx, cy, lay.bannerFs * 1.1, this.display("#e4e4e7"), "center", 0.86 * A.w, a, pop);
+      this.verdictTitle = fr.text.upperOf(title); // --- run-verdict ---
       if (view.byTime) fr.text.draw(ctx, fr.text.upperOf(L.time), cx, cy + 0.09 * S, 0.035 * S, this.display("#fca5a5"), "center", 0.8 * A.w, a);
     } else {
       const ty = view.fighters.length === 2 || flTeamMatch(view.match) ? cy - 0.04 * S : A.y + 0.82 * A.h;

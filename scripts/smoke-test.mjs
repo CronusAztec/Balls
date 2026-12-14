@@ -26316,8 +26316,10 @@ await smokeBlock("lab-stage-name", async () => {
 // (1280 × 720) and on a phone (390 × 844, where the card is a dock): the stage strip says the game's own name (Last One In, no
 // longer Mode Lab), whole, and the canvas's label is that name and its one-liner; after a run at 8× to its end the page's
 // run-status region says the card's line and then the banner the canvas drew (its data-blueprint-banner), where it said the
-// line alone. The region holds a plate's verdict on Battle (WINS!, in English and Polish) and the big banner on Classic
-// (¡ESCAPÓ!, in Spanish; studio-basics has the English). And Make me a clip keeps the game: on Last One In (a hidden game, so
+// line alone. The region holds a plate's verdict on Battle (WINS!, in English and Polish), the big banner on Classic
+// (¡ESCAPÓ!, in Spanish; studio-basics has the English) and the winner cards drawn without a plate (M3 review: Fight League's
+// in English and Spanish, String Battle's in English, Territory's in Polish). And Make me a clip keeps the game: on Last One
+// In (a hidden game, so
 // its note and press are the start look's) and on Thin Ice (a ready game, its own template) the made clip plays that game in
 // the address, the picker and the strip, where it used to make Glass Hatchery's clip.
 {
@@ -26398,6 +26400,24 @@ await smokeBlock("lab-stage-name", async () => {
       const p = await open(1280, 720, false);
       const { after, said } = await runToEnd(p, "/es/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7");
       check(`run verdict (es): Classic's region says the card's line, then the big banner (${words.es.Simulator.canvasEscaped})`, said && lineOf("es").test(after.line ?? "") && after.status === `${after.line}. ${words.es.Simulator.canvasEscaped}`, `(${JSON.stringify({ status: after.status, line: after.line })})`);
+    }
+    // (b2) (M3 review) the winner cards drawn without a plate layer, their titles as drawn without the trophy: Fight League's end
+    // card over the arena ("THOR WINS!", "¡GANA LOKI!"), String Battle's banner ("VIOLET WINS") and Territory's ("VORTEX WYGRYWA")
+    {
+      const up = (s) => s.toLocaleUpperCase();
+      const either = (...parts) => new RegExp(`^(${parts.join("|")})$`);
+      const named = (template, slot) => escape(template).replace(escape(slot), "\\S.*");
+      for (const [l, mode, what, card] of [
+        ["en", "fightLeague", "Fight League's end card", (W) => either(named(up(W.FightLeague.canvasWins), "[NAME]"), named(up(W.FightLeague.canvasWinTeam), "[NAMES]"), escape(up(W.FightLeague.canvasDraw)), escape(up(W.FightLeague.canvasDoubleKo)))],
+        ["es", "fightLeague", "Fight League's end card", (W) => either(named(up(W.FightLeague.canvasWins), "[NAME]"), named(up(W.FightLeague.canvasWinTeam), "[NAMES]"), escape(up(W.FightLeague.canvasDraw)), escape(up(W.FightLeague.canvasDoubleKo)))],
+        ["en", "stringBattle", "String Battle's winner banner", (W) => either(named(W.Simulator.canvasSbWins, "[name]"), escape(W.Simulator.canvasSbDraw))],
+        ["pl", "territory", "Territory's winner banner", (W) => either(named(W.Territory.canvasWins, "[name]"), escape(W.Territory.canvasDraw))],
+      ]) {
+        const p = await open(1280, 720, false);
+        const { after, said } = await runToEnd(p, `/${l}/simulator/?mode=${mode}&seed=1`);
+        const verdict = after.line && after.status?.startsWith(`${after.line}. `) ? after.status.slice(after.line.length + 2) : null;
+        check(`run verdict (${l}, ${mode}): the region says the card's line, then the title of ${what} as drawn, without its trophy`, said && lineOf(l).test(after.line ?? "") && verdict !== null && card(words[l]).test(verdict) && !verdict.includes("🏆"), `(${JSON.stringify({ status: after.status, line: after.line, verdict })})`);
+      }
     }
     // (c) Make me a clip keeps the game: Last One In (hidden: the start look) and Thin Ice (ready: its own template)
     for (const [game, kind, seed] of [["lastIn", "start", 33], ["thinIce", "template", 3]]) {

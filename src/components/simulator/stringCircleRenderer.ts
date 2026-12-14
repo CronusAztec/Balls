@@ -244,6 +244,8 @@ export class StringCircleLayer {
   titleDrawn = false;
   hudDrawn = false;
   bannerDrawn = false;
+  /** --- run-verdict --- (round four M3 review) The winner banner's title as this frame drew it, without its trophy ("COLOMBIA WINS"), "" without one: the page's run-status region says it (Canvas.tsx getVerdict). */
+  verdictTitle = "";
   title = "";
   /** --- verdict-freeze --- The winner banner's second line as last drawn ("[pct]% OF THE RIM"; "" for none: a draw, or a share that rounds to 0). */
   verdictLine = "";
@@ -797,6 +799,7 @@ export class StringCircleLayer {
     this.hudDrawn = view.settings.hud;
     this.stripTop = this.hudDrawn ? this.drawStrip(ctx, view, sx, sy, side, o.labels, o.nowMs) : Infinity;
     this.bannerDrawn = false;
+    this.verdictTitle = ""; // --- run-verdict --- (drawBanner() sets it)
     this.verdictLine = ""; // --- verdict-freeze --- (drawBanner() sets it)
     if (view.finished && !frame.teamBanner && o.nowMs - view.finishedMs >= BANNER_DELAY_MS) {
       if (!this.bannerStarted) {
@@ -959,7 +962,9 @@ export class StringCircleLayer {
     const winner = view.winner;
     const look = winner >= 0 ? this.looks[winner] : undefined;
     const flag = look && look.emoji && (!look.code || flagGlyphsSupported()) ? `${look.emoji} ` : "";
-    const title = winner >= 0 ? `🏆 ${flag}${L.wins(this.nameOf(winner))}` : L.draw;
+    const said = winner >= 0 ? L.wins(this.nameOf(winner)) : L.draw; // --- run-verdict --- (the title without its trophy and flag)
+    const title = winner >= 0 ? `🏆 ${flag}${said}` : said;
+    this.verdictTitle = said;
     const color = look ? look.fan : "#ffffff";
     const pct = winner >= 0 && view.circle ? Math.round(100 * (verdictShares(view)[winner] ?? 0)) : -1; // --- verdict-freeze --- (one number through the hold)
     // --- looks-in-clip --- (round three M1.1) no line for a share that rounds to 0: the clip limit crowns the survivor with the

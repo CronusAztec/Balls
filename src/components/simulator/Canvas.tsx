@@ -4073,11 +4073,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- run-verdict --- (round four M3.3) the verdict's title this frame drew, read only: Mode Lab's end banner, else the verdict
       // plate a mode draws itself, else the last end banner of the stack (one seldom shows with another: OUTGREW THE ARENA). A run
       // that is over keeps the one it drew last; a run that plays without one has none.
+      // (M3 review: and the winner cards a mode draws without a plate layer, each layer's verdictTitle, "" on a frame without one:
+      // Fight League's end card over the arena, "THOR WINS!", String Battle's and String Circle's banner, "VIOLET WINS", and
+      // Territory's, "VORTEX WINS", without their trophy)
       {
         const plate = arenaView && arenaLayer.endBanner.shown ? arenaLayer.endBanner : rrView && rrLayer.endBanner.shown ? rrLayer.endBanner : pdView && pdLayer.endBanner.shown ? pdLayer.endBanner : lcView && lcLayer.endBanner.shown ? lcLayer.endBanner : mazeView && mazeLayer.endBanner.shown ? mazeLayer.endBanner : null;
+        const card = (flView && flLayer.bannerShown ? flLayer.verdictTitle : "") || (sbView && sbView.circle && scLayer.bannerDrawn ? scLayer.verdictTitle : "") || (sbView && !sbView.circle && sbLayer.bannerDrawn ? sbLayer.verdictTitle : "") || (tyView && tyLayer.bannerDrawn ? tyLayer.verdictTitle : "");
         let stacked = "";
         for (const layer of endBanners) if (layer.shown && layer.text.title) stacked = layer.text.title;
-        const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || stacked;
+        const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || card || stacked;
         verdictRef.current = drawn || (engine.isSimulationFinished() ? verdictRef.current : "");
       }
 
