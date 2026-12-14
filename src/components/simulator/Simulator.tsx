@@ -20,7 +20,7 @@ import type { PaintBeatInfo, PaintPictureInfo } from "./sections/PicturePaintSec
 import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
-import StageStrip from "./studio/StageStrip";
+import StageStrip, { writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
@@ -305,13 +305,6 @@ const FAST_PROGRESS_MS = 120;
 
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
 const subscribeNever = () => () => {};
-
-/** --- find-answers --- (round three S1.3) The stage strip's run clock: "12.3s", "1:02.3" from a minute on, "0.0s" at a run's start. */
-function runClockText(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const sec = secs % 60;
-  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
-}
 
 /**
  * --- review fix (performance) --- The FPS badge's number, twice a second. It re-renders only itself: as page state it
@@ -2799,18 +2792,20 @@ export default function Simulator() {
   }, [isStarted, isPaused, audioEnabled]);
 
   // Elapsed time readout (written directly to the DOM to avoid re-renders).
+  // --- clip-end-mark --- (round four S4.2) every write goes through writeRunClock (StageStrip.tsx), which also marks the
+  // second the clip ends: the clip length is read anew when it changes
   useEffect(() => {
     // --- studio-undo --- a run set back to its start (a mode, a preset, Reset All, an undo) reads 0.0s again
-    if (!isStarted && timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+    if (!isStarted && timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, s.recordingDuration);
     if (!isStarted || isPaused || finished) return;
     const id = setInterval(() => {
       const el = timeLabelRef.current;
       const engine = engineRef.current;
       if (!el || !engine) return;
-      el.textContent = runClockText(engine.getElapsedMs() / 1000); // --- find-answers --- (the one formatter, as the found run's 0.0s)
+      writeRunClock(el, engine.getElapsedMs() / 1000, s.recordingDuration); // --- find-answers --- (the one formatter, as the found run's 0.0s)
     }, 100);
     return () => clearInterval(id);
-  }, [isStarted, isPaused, finished]);
+  }, [isStarted, isPaused, finished, s.recordingDuration]);
 
   // Keyboard shortcuts: Space = pause/resume, R = restart.
   // --- studio-play --- Space also starts a run that has not started (when Start Simulator would), and leaves a focused
@@ -4062,7 +4057,7 @@ export default function Simulator() {
       engine.setSeed(result.seed);
       // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
       // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
-      if (timeLabelRef.current) timeLabelRef.current.textContent = runClockText(0);
+      if (timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, settings.recordingDuration); // --- clip-end-mark --- (and the mark goes)
       if (!recorderHoldsRef.current) {
         finderHoldsRef.current = true; // (S1 review: the finder's own hold; a starting whole-loop recording keeps its own)
         canvasRef.current?.holdRun?.(true);

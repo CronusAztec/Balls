@@ -1298,20 +1298,33 @@ dialog.ui-dialog[open] {
 
   /* --- frame-guide --- what the clip records (StageStrip.tsx's toggle): the centred square of the stage the recorder and the
      fast export keep, outlined, the rest dimmed. A page overlay over the canvas, so it is never recorded; taps pass through.
-     (review fix) It sits on layer 1, under the page's own controls on the stage (the REC pill, the ready line: z-10). */
-  .studio[data-frame-guide] .stage-frame::after {
-    content: "";
-    position: absolute;
-    z-index: 1;
-    inset-block: 0;
-    left: 50%;
-    aspect-ratio: 1 / 1;
-    max-width: 100%;
-    translate: -50% 0;
-    outline: 1px dashed color-mix(in srgb, var(--color-accent) 80%, transparent);
-    outline-offset: -1px;
-    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.5);
-    pointer-events: none;
+     (review fix) It sits on layer 1, under the page's own controls on the stage (the REC pill, the ready line: z-10).
+     (round four S4.2, D6) Only where its toggle shows (the strip's @[38rem]: the same .studio-stage container), so the guide
+     a visitor gets by default at 9:16 (data-frame-guide="auto") can always be turned off, and a phone never shows one. */
+  @container (width >= 38rem) {
+    .studio[data-frame-guide] .stage-frame::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset-block: 0;
+      left: 50%;
+      aspect-ratio: 1 / 1;
+      max-width: 100%;
+      translate: -50% 0;
+      outline: 1px dashed color-mix(in srgb, var(--color-accent) 80%, transparent);
+      outline-offset: -1px;
+      box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.5);
+      pointer-events: none;
+    }
+  }
+  /* --- clip-end-mark --- (round four S4.2, idea 9) the clock's clip length ("/ 30s"), in ink-3 and in the accent colour from
+     the second the clip ends (StageStrip.tsx writeRunClock: data-clip-past). Colour only, no weight: the readout keeps its
+     width mid-run. (Here, not a utility on the span: this layer's rule would lose to it.) */
+  .stage-clip-len {
+    color: var(--color-ink-3);
+  }
+  .stage-strip [data-clip-past] .stage-clip-len {
+    color: var(--color-accent);
   }
 
   /* --- strip-fit --- (round two C-g4 review) the stage strip's readouts by the stage column's width and the look the strip

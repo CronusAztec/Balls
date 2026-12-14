@@ -20,6 +20,15 @@ try {
   // PREVIEW_LICENSE (a real licence key) for a production one
   const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
   await context.addInitScript(installLicenseScript, { key: LICENSE_STORAGE_KEY, token: process.env.PREVIEW_LICENSE || signTestLicense({ sub: "previews@example.com", days: 2 }) });
+  // --- frame-guide --- (round four S4.2, D6) the studio shows its 9:16 frame guide to a visitor who never chose: this one has
+  // turned it off, so the card shows the whole stage undimmed, as it always did
+  await context.addInitScript(() => {
+    try {
+      localStorage.setItem("jumpingballslive_frame_guide", "off");
+    } catch {
+      /* no storage: the card would show the guide */
+    }
+  });
   const page = await context.newPage();
   await page.goto(`${BASE}/en/simulator/?glow=1`, { waitUntil: "networkidle" });
   await page.waitForSelector("canvas");

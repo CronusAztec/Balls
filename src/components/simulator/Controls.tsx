@@ -2160,7 +2160,36 @@ export default function Controls(props: ControlsProps) {
   // folded once Show Advanced Options is on. A visit to the bare studio address offers the last one's settings here.
   // (--- phone-studio --- round three S1.2: Make me a clip stands above it and the Looks row, in makeRow(). --- dead-controls ---
   // round three S3.1: less the theme cards and the ball rows that change nothing in the mode, lib/panelRows.ts.)
+  // (--- mode-order --- round four S4.2, owner decision D3: the block is the fold alone, Make It Yours, and stands last in the
+  // Mode block, after the mode's own controls; the three steps and Continue are starterSteps() below.)
   const starterBlock = () => {
+    return (
+      <section className="rounded-lg border border-line" aria-labelledby="studio-starter-title" data-testid="studio-starter">
+        <h3 id="studio-starter-title" className="m-0">
+          <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer">
+            <span>{howItWorks("step2.title")}</span>
+            <IconChevronDown size={16} className={cx("text-ink-3 transition-transform duration-150", starterOpen && "rotate-180")} />
+          </button>
+        </h3>
+        {starterOpen && (
+          <div id="studio-starter-body" className="space-y-4 border-t border-line px-3 pb-4 pt-3">
+            {starterThemeCards(s.mode, s) && <ThemeCards t={t} search="" matches={matches} settings={s} update={update} /> /* --- dead-controls --- (not where a card changes nothing: the Visual group keeps them) */}
+            {ballColorControl()}
+            {ballSizeControl()}
+            {ballSpeedControl()}
+            {durationControl()}
+            {bannerTextControl("topText", "starter-")}
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  // --- mode-order --- (round four S4.2, owner decision D3) The three steps (pick a mode, make it yours, export and share) and,
+  // on the bare studio address, Continue where you left off, in a row of their own under the Looks row: the mode's own
+  // controls follow them straight away, in the first screen of a laptop's panel, and Make It Yours folds away last. Step 2
+  // opens the fold and brings it into view, wherever the mode's own block leaves it.
+  const starterSteps = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
     const step = (n: number, label: string, onClick: () => void) => (
       <li className="min-w-0">
@@ -2171,7 +2200,7 @@ export default function Controls(props: ControlsProps) {
       </li>
     );
     return (
-      <div className="space-y-3" data-testid="studio-starter">
+      <div className="space-y-3" data-testid="studio-steps-row">
         <ol className="grid grid-cols-3 gap-1.5" data-testid="studio-steps">
           {step(1, howItWorks("step1.title"), () => props.onOpenModePicker?.())}
           {step(2, howItWorks("step2.title"), () => {
@@ -2196,24 +2225,6 @@ export default function Controls(props: ControlsProps) {
             <IconChevronDown size={16} className="-rotate-90 text-ink-3" />
           </a>
         )}
-        <section className="rounded-lg border border-line" aria-labelledby="studio-starter-title">
-          <h3 id="studio-starter-title" className="m-0">
-            <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer">
-              <span>{howItWorks("step2.title")}</span>
-              <IconChevronDown size={16} className={cx("text-ink-3 transition-transform duration-150", starterOpen && "rotate-180")} />
-            </button>
-          </h3>
-          {starterOpen && (
-            <div id="studio-starter-body" className="space-y-4 border-t border-line px-3 pb-4 pt-3">
-              {starterThemeCards(s.mode, s) && <ThemeCards t={t} search="" matches={matches} settings={s} update={update} /> /* --- dead-controls --- (not where a card changes nothing: the Visual group keeps them) */}
-              {ballColorControl()}
-              {ballSizeControl()}
-              {ballSpeedControl()}
-              {durationControl()}
-              {bannerTextControl("topText", "starter-")}
-            </div>
-          )}
-        </section>
       </div>
     );
   };
@@ -2238,8 +2249,9 @@ export default function Controls(props: ControlsProps) {
       {!section && makeRow() /* --- phone-studio --- (round three S1.2) Make me a clip first, in view without a scroll */}
       {/* --- studio-looks --- the mode's looks, a press away (Undo takes one back) */}
       <LooksRow mode={s.mode} settings={s} update={update} label={site("studio.looks")} disabled={!!props.batchRunning} />
-      {!section && starterBlock() /* --- panel-basics --- */}
+      {!section && starterSteps() /* --- mode-order --- (round four S4.2, D3) the three steps, then the mode's own controls */}
       {own && <div id="studio-mode-own">{own}</div> /* --- panel-basics --- (the palette looks for a mode's control here, not in the starter block) */}
+      {!section && starterBlock() /* --- panel-basics --- --- mode-order --- (D3: Make It Yours last) */}
     </div>
   );
 

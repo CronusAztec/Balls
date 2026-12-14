@@ -170,6 +170,32 @@ describe("the starter's theme cards", () => {
     expect(sectionKeyShown("theme", { ...PANEL, mode: "drawingMachine" }, false)).toBe(true);
     expect(sectionKeyShown("theme", { ...PANEL, mode: "fightLeague" }, false)).toBe(true);
   });
+
+  // --- mode-order --- (round four S4.2, owner decision D3) the Mode block's order; smoke panel-basics and studio-fit see it drawn
+  it("fold away last in the Mode block (D3): the card, Make me a clip, the Looks row, the three steps with Continue, the mode's own controls, then Make It Yours", () => {
+    const code = source("src/components/simulator/Controls.tsx");
+    const panel = code.slice(code.indexOf("const modePanel = "), code.indexOf("const panelBody = "));
+    const order = ['t("modeDisplay")', "makeRow()", "<LooksRow ", "starterSteps()", 'id="studio-mode-own"', "starterBlock()"].map((piece) => [piece, panel.indexOf(piece), panel.split(piece).length - 1] as const);
+    for (const [piece, at, count] of order) {
+      expect(at, piece).toBeGreaterThan(0);
+      expect(count, piece).toBe(1);
+    }
+    expect(order.map(([, at]) => at)).toEqual(order.map(([, at]) => at).sort((a, b) => a - b));
+    // the steps row holds the three steps and Continue, the fold the theme cards and the six settings
+    const steps = code.slice(code.indexOf("const starterSteps = () => {"), code.indexOf("const modePanel = "));
+    const fold = code.slice(code.indexOf("const starterBlock = () => {"), code.indexOf("const starterSteps = () => {"));
+    expect(code.indexOf("const starterBlock = () => {")).toBeLessThan(code.indexOf("const starterSteps = () => {"));
+    for (const id of ['data-testid="studio-steps-row"', 'data-testid="studio-steps"', 'data-testid="studio-continue"']) {
+      expect(steps, id).toContain(id);
+      expect(fold, id).not.toContain(id);
+    }
+    expect(steps).not.toContain("<ThemeCards ");
+    expect(steps).not.toContain('id="studio-starter-title"');
+    expect(fold).toContain('data-testid="studio-starter"');
+    expect(fold).toContain('id="studio-starter-title"');
+    expect(fold.match(/<ThemeCards /g)).toHaveLength(1);
+    expect(fold).toContain('bannerTextControl("topText", "starter-")');
+  });
 });
 
 describe("the mode pages' basics (lib/modePages.ts starterSettings)", () => {

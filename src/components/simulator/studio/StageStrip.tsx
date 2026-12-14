@@ -20,6 +20,11 @@ import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components
  * and the fast export keep (lib/recording/recorder.ts drawRecordingFrame), the rest of the stage dimmed. It marks the studio
  * (data-frame-guide) and globals.css draws the guide over the stage frame: a page overlay, never on the canvas, so never
  * recorded. The choice is a per-visitor convenience kept in this browser (read after mounting, never needed).
+ * (round four S4.2, owner decision D6) A visitor who never chose sees it wherever the clip is 9:16 (data-frame-guide="auto");
+ * a stored "on" shows it for every format, a stored "off" wins, and no new value is stored. It shows only where its toggle
+ * does (globals.css: a stage column of 38rem and wider), so a phone never gets a guide it cannot turn off.
+ * --- clip-end-mark --- (round four S4.2, idea 9) The clock's clip length turns the accent colour from the second the clip ends
+ * (writeRunClock below, the clock's one writer: data-clip-past on the TIME button). Colour only: the readout keeps its width.
  * --- strip-names --- (round two C6, Q2, site-missed-10, Q7) The mode's name takes the strip's free width before anything
  * else gives way: it has no cap of its own, and the seed, the frame rate and the format's long form show only where the
  * stage column has room for them beside the longest name of the three languages (the container queries below, measured
@@ -42,6 +47,40 @@ import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components
  */
 
 const FRAME_GUIDE_KEY = "jumpingballslive_frame_guide";
+
+/** --- frame-guide --- (round four S4.2, D6) The visitor's stored choice, or null for one who never chose. */
+type FrameGuideChoice = "on" | "off" | null;
+
+/**
+ * --- frame-guide --- (round four S4.2, D6) The guide a choice shows for a format: "on" for a stored on (every format), "auto"
+ * for a visitor who never chose and a 9:16 clip, none otherwise (a stored off wins). The value of the studio's data-frame-guide.
+ */
+export function frameGuideOf(choice: FrameGuideChoice, resolution: string): "on" | "auto" | null {
+  if (choice === "on") return "on";
+  return choice === null && aspectRatioLabel(resolution) === "9:16" ? "auto" : null;
+}
+
+/** --- find-answers --- (round three S1.3) The stage strip's run clock: "12.3s", "1:02.3" from a minute on, "0.0s" at a run's start. */
+function runClockText(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const sec = secs % 60;
+  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+}
+
+/** --- clip-end-mark --- the seconds each clock shows, so a new clip length marks it again (StageStrip below) */
+const clockSeconds = new WeakMap<HTMLElement, number>();
+
+/**
+ * --- clip-end-mark --- (round four S4.2, idea 9) The stage clock's one writer (Simulator.tsx: the 100 ms timer, the 0.0s of a
+ * run set back to its start and of a found run): writes `sec` into the clock `el` (the page's own timer, never a render) and
+ * marks its TIME button data-clip-past from the second the clip of `clipSec` ends, as the clock reads it (tenths), so the
+ * readout's colour and its words agree. A page overlay under the strip, never on the canvas: never recorded.
+ */
+export function writeRunClock(el: HTMLElement, sec: number, clipSec: number): void {
+  el.textContent = runClockText(sec);
+  clockSeconds.set(el, sec);
+  el.closest('[data-testid="stage-time"]')?.toggleAttribute("data-clip-past", Number(sec.toFixed(1)) >= clipSec);
+}
 
 /** --- strip-fit --- The strip's looks, roomiest first: every readout at its earlier width, then the seed alone (none: neither fits). */
 const STRIP_FITS = ["wide", "seed"] as const;
@@ -131,18 +170,23 @@ export default function StageStrip({
   }, [getSeed]);
   // --- frame-guide ---
   const stripRef = useRef<HTMLDivElement>(null);
-  const [guide, setGuide] = useState(false);
-  useEffect(() => {
+  // (round four S4.2, D6) undefined until the stored choice is read, before the first paint: no guide comes and goes
+  const [choice, setChoice] = useState<FrameGuideChoice | undefined>(undefined);
+  useLayoutEffect(() => {
+    let stored: string | null = null;
     try {
-      if (localStorage.getItem(FRAME_GUIDE_KEY) === "on") setGuide(true);
+      stored = localStorage.getItem(FRAME_GUIDE_KEY);
     } catch {
-      /* no storage: the guide starts off */
+      /* no storage: nothing chosen */
     }
+    setChoice(stored === "on" || stored === "off" ? stored : null);
   }, []);
-  useEffect(() => {
+  const guide = choice === undefined ? null : frameGuideOf(choice, resolution);
+  useLayoutEffect(() => {
     const studio = stripRef.current?.closest(".studio");
     if (!studio) return;
-    studio.toggleAttribute("data-frame-guide", guide);
+    if (guide) studio.setAttribute("data-frame-guide", guide);
+    else studio.removeAttribute("data-frame-guide");
     return () => studio.removeAttribute("data-frame-guide");
   }, [guide]);
   // --- strip-fit --- the look is measured again when the name changes (React's text, or any other writer of it), when the
@@ -174,11 +218,17 @@ export default function StageStrip({
   useLayoutEffect(() => {
     if (stripRef.current) fitStrip(stripRef.current, timeLabelRef.current);
   }, [modeName, clipSec, resolution, pinned, hasArrows, timeLabelRef]);
+  // --- clip-end-mark --- a new clip length marks the time shown again (a paused or finished run's clock is not rewritten)
+  useLayoutEffect(() => {
+    const el = timeLabelRef.current;
+    const sec = el ? clockSeconds.get(el) : undefined;
+    if (el && sec !== undefined) writeRunClock(el, sec, clipSec);
+  }, [clipSec, timeLabelRef]);
   const toggleGuide = () => {
-    const next = !guide;
-    setGuide(next);
+    const next = guide ? "off" : "on"; // (D6: the first press over the auto guide stores off)
+    setChoice(next);
     try {
-      localStorage.setItem(FRAME_GUIDE_KEY, next ? "on" : "off");
+      localStorage.setItem(FRAME_GUIDE_KEY, next);
     } catch {
       /* not kept: it still applies on this page */
     }
@@ -236,7 +286,8 @@ export default function StageStrip({
             <span ref={timeLabelRef} className="tabular-nums">
               0.0s
             </span>
-            <span className="text-ink-3"> / {clipSec}s</span>
+            {/* --- clip-end-mark --- (its colour by globals.css: ink-3, the accent once the clip has ended) */}
+            <span className="stage-clip-len"> / {clipSec}s</span>
           </span>
         </span>
       </button>
@@ -258,7 +309,7 @@ export default function StageStrip({
         </span>
       </button>
       {/* --- frame-guide --- the guide's toggle, right after the format it shows */}
-      <button type="button" onClick={toggleGuide} aria-pressed={guide} aria-label={t("studio.frameGuide")} title={t("studio.frameGuide")} className={`-ml-2 hidden h-8 w-7 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 hover:text-ink cursor-pointer sm:-ml-4 @[38rem]:inline-flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${guide ? "bg-surface-2 text-accent" : "text-ink-3"}`} data-testid="stage-frame-guide">
+      <button type="button" onClick={toggleGuide} aria-pressed={!!guide} aria-label={t("studio.frameGuide")} title={t("studio.frameGuide")} className={`-ml-2 hidden h-8 w-7 shrink-0 items-center justify-center rounded-md hover:bg-surface-2 hover:text-ink cursor-pointer sm:-ml-4 @[38rem]:inline-flex [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${guide ? "bg-surface-2 text-accent" : "text-ink-3"}`} data-testid="stage-frame-guide">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true" focusable="false">
           <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
           <rect x="7" y="7" width="6" height="6" rx="1" />

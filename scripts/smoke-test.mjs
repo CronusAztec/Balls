@@ -13560,7 +13560,7 @@ await smokeBlock("studio-fit", async () => {
         blocks: [...body.querySelectorAll('[id^="studio-block-"]')].map((el) => el.id.replace("studio-block-", "")),
         pressed: [...document.querySelectorAll('.studio-rail [aria-pressed="true"]')].map((el) => el.getAttribute("data-section")).join(),
         scrollTop: Math.round(body.scrollTop),
-        steps: !!document.querySelector('[data-testid="studio-starter"] [data-testid="studio-steps"]'),
+        steps: !!document.querySelector('[data-testid="studio-steps-row"] [data-testid="studio-steps"]'), // --- mode-order --- (round four S4.2, D3: the steps' own row)
         makeInReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
       };
     });
@@ -14146,6 +14146,8 @@ await smokeBlock("panel-basics", async () => {
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
 // find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
+// (--- mode-order --- round four S4.2, owner decision D3: the three steps in a row of their own, then the mode's own
+// controls, then the starter block, the Make It Yours fold, last.)
 // (--- dead-controls --- round three S3.1: in Accumulation, where all four ball rows change the run; Pendulum Wave, the mode
 // these checks used before, keeps only its Ball Size now, and check 9 reads its rows. --- review fix (dead-controls) --- not
 // in Classic: the studio opens Classic with nothing remembered, so check 6 could not tell the last visit's mode from it.)
@@ -14161,22 +14163,27 @@ await smokeBlock("panel-basics", async () => {
     await p.goto(`${BASE}/en/simulator/?mode=accumulation&r=14`, { waitUntil: "networkidle" });
     await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
     await p.waitForTimeout(300);
-    // 1. the steps and the starter block
+    // 1. the steps and the starter block (--- mode-order --- round four S4.2, D3: the steps' row, the mode's own controls, the fold)
     const starter = await p.evaluate(() => {
       const box = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
-      if (!box) return null;
+      const row = document.querySelector('#studio-block-mode [data-testid="studio-steps-row"]');
+      const own = document.querySelector("#studio-block-mode #studio-mode-own");
+      if (!box || !row) return null;
+      const span = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
       return {
-        steps: [...box.querySelectorAll('[data-testid="studio-steps"] button')].map((b) => (b.textContent ?? "").replace(/^\d/, "").trim()),
+        steps: [...row.querySelectorAll('[data-testid="studio-steps"] button')].map((b) => (b.textContent ?? "").replace(/^\d/, "").trim()),
         theme: !!box.querySelector('[role="group"][aria-label="Theme"]'),
         sliders: [...box.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")),
         colour: !!box.querySelector('input[type="color"]'),
         topText: !!box.querySelector("#starter-topText-input"),
         expanded: box.querySelector('[aria-controls="studio-starter-body"]')?.getAttribute("aria-expanded"),
+        apart: !row.contains(box) && !box.contains(row) && !box.querySelector('[data-testid="studio-steps"]'),
+        order: { row: span(row), own: own ? span(own) : null, box: span(box) },
       };
     });
     check(
-      "panel basics: the Mode group opens with the three steps and the starter block (theme cards, ball colour, size and speed, clip length, top text)",
-      !!starter && starter.steps.join() === "Pick a Mode,Make It Yours,Export and Share" && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true",
+      "panel basics: the Mode group opens with the three steps in their own row, then Accumulation's own controls, then the starter block last (theme cards, ball colour, size and speed, clip length, top text)",
+      !!starter && starter.steps.join() === "Pick a Mode,Make It Yours,Export and Share" && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
       `(${JSON.stringify(starter)})`,
     );
     // 2. Ball & Physics: the basics first, Gravity with the switch off, the row of what the switch adds
@@ -14265,7 +14272,9 @@ await smokeBlock("panel-basics", async () => {
   }
   // 8. --- phone-studio --- (round three S1.2) in a phone's sheet (390×844, touch) Make me a clip is the first thing under
   // the mode card, above the Looks row, whole and in reach without a scroll, in en, pl and es (it began at the fold, under
-  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row. With a
+  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row
+  // (--- mode-order --- round four S4.2, D3: the steps in their row under the Looks row, the fold below them, neither
+  // holding Make me a clip). With a
   // group open the Mode tab puts the group away and shows the Mode block from its top again, the same way from a closed
   // sheet that remembers a group (the starter was gone for good after any group tab), and the press after it opens the
   // mode picker.
@@ -14286,6 +14295,7 @@ await smokeBlock("panel-basics", async () => {
             const make = document.querySelector('#studio-block-mode [data-testid="make-clip"]');
             const m = make?.getBoundingClientRect();
             const starter = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
+            const stepsRow = document.querySelector('#studio-block-mode [data-testid="studio-steps-row"]'); // --- mode-order ---
             return {
               open: document.getElementById("studio-panel")?.hidden === false,
               group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
@@ -14296,7 +14306,8 @@ await smokeBlock("panel-basics", async () => {
               looks: at('#studio-block-mode [data-testid="studio-looks"]'),
               steps: at('#studio-block-mode [data-testid="studio-steps"]'),
               inReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
-              inStarter: !!starter && !!starter.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]'),
+              // --- mode-order --- (round four S4.2, D3) the steps row holds the steps, the fold its title, neither Make me a clip, and the row is above the fold
+              inStarter: !!starter && !!stepsRow && !!stepsRow.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]') && !stepsRow.querySelector('[data-testid="make-clip"]') && stepsRow.getBoundingClientRect().bottom <= starter.getBoundingClientRect().top,
               picker: !!document.querySelector("dialog[open]"),
             };
           });
@@ -14339,9 +14350,10 @@ await smokeBlock("panel-basics", async () => {
     }
     const langs = ["en", "pl", "es"];
     // Make me a clip with its line: whole in the sheet with no scroll, in reach, above the Looks row; the steps under the row
+    // (--- mode-order --- and above the fold)
     const starterShown = (s) => !!s && s.open && s.group === "mode" && s.scrollTop === 0 && !s.picker && !!s.make && !!s.note && !!s.looks && !!s.steps && s.make[0] >= 0 && s.note[1] <= s.height && s.inReach && s.note[1] <= s.looks[0] && s.looks[1] <= s.steps[0] && s.inStarter;
     check(
-      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps and the Make It Yours fold stay in the starter block under the Looks row",
+      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps (their own row) and the Make It Yours fold below them stay under the Looks row",
       !sheets.error && langs.every((l) => starterShown(sheets[l]?.first)),
       `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, sheets[l]?.first])))}${sheets.error ? `, ${sheets.error}` : ""})`,
     );
@@ -25611,6 +25623,251 @@ await smokeBlock("midrun-share-record", async () => {
     "midrun-share-record: the new clip's result offers Copy link to this run, and its link carries the recorded run's seed",
     !phone.error && phone.resultAgain && phoneLinkSeed !== null && phoneLinkSeed === phone.seed,
     `(${JSON.stringify({ error: phone.error, resultAgain: phone.resultAgain, link: phone.link, seed: phone.seed })})`,
+  );
+});
+
+// --- frame-guide --- / --- clip-end-mark --- (round four S4.2, owner decision D6 and idea 9) The stage's frame guide (the square
+// the clip keeps, the rest dimmed) shows by default where its toggle does: a visitor who never chose sees it at 9:16 (the
+// studio's data-frame-guide "auto"), a press turns it off and a reload keeps it off (a stored "off" wins), a 1920 × 1080 clip
+// shows none, and a stored "on" keeps it for every format. A phone (390 × 844) never shows it, and on phones held sideways
+// (740 × 360 to 915 × 412) and portrait tablets the guide comes exactly where its toggle does, inside the stage frame. The
+// stage clock marks the second the clip ends: Maze Escape with a 10 s clip at 8x gets data-clip-past on its TIME button once
+// the clock passes 10, the clip length in the accent colour, cleared by Restart, by a found run and by a longer clip while
+// the run stands paused; the mark is colour only, so the readout keeps its width, in en, pl and es, laptop and phone.
+await smokeBlock("frame-guide", async () => {
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+    await p.waitForTimeout(400);
+  };
+  const guideOf = (p) =>
+    p.evaluate(() => {
+      const frame = document.querySelector(".stage-frame");
+      const toggle = document.querySelector('[data-testid="stage-frame-guide"]');
+      const after = frame ? getComputedStyle(frame, "::after") : null;
+      const f = frame?.getBoundingClientRect();
+      let stored = null;
+      try {
+        stored = localStorage.getItem("jumpingballslive_frame_guide");
+      } catch {
+        stored = "no storage";
+      }
+      return {
+        attr: document.querySelector(".studio")?.getAttribute("data-frame-guide") ?? null,
+        pressed: toggle?.getAttribute("aria-pressed") ?? null,
+        toggle: !!toggle && toggle.getClientRects().length > 0,
+        shown: !!after && after.content !== "none",
+        square: after && after.content !== "none" ? [Math.round(parseFloat(after.width)), Math.round(parseFloat(after.height))] : null,
+        frame: f ? [Math.round(f.width), Math.round(f.height)] : null,
+        stage: Math.round(document.querySelector(".studio-stage")?.getBoundingClientRect().width ?? 0),
+        stored,
+      };
+    });
+  // the square inside the frame, as tall as it (less its border)
+  const inFrame = (g) => !!g.square && !!g.frame && g.square[0] <= g.frame[0] && Math.abs(g.square[0] - g.square[1]) <= 1 && g.square[1] <= g.frame[1] && g.square[1] >= g.frame[1] - 3;
+
+  // (a) 1280 × 720, never chosen: on at 9:16; a press turns it off, a reload keeps it off, a press back on stores "on"
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      desk.first = await guideOf(p);
+      await p.screenshot({ path: path.join(outDir, "frame-guide-1280x720-default.png") });
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      desk.pressed = await guideOf(p);
+      await p.reload({ waitUntil: "networkidle" });
+      await studio(p, "mode=classic");
+      desk.reloaded = await guideOf(p);
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      desk.backOn = await guideOf(p);
+      await studio(p, "mode=classic&res=1920x1080");
+      desk.onWide = await guideOf(p);
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: at 1280 × 720 a visitor who never chose sees the frame guide at 9:16 (data-frame-guide auto, the toggle pressed, the square inside the stage frame)",
+    !desk.error && desk.first?.attr === "auto" && desk.first.pressed === "true" && desk.first.toggle && desk.first.shown && inFrame(desk.first) && desk.first.stored === null,
+    `(${JSON.stringify({ error: desk.error, first: desk.first })})`,
+  );
+  check(
+    "frame-guide: a press turns it off and stores off, a reload keeps it off (a stored off wins), and a press back on stores on, which shows it on a 1920 × 1080 clip too",
+    !desk.error && desk.pressed?.pressed === "false" && !desk.pressed.shown && desk.pressed.stored === "off" && desk.reloaded?.pressed === "false" && !desk.reloaded.shown && desk.reloaded.attr === null && desk.backOn?.pressed === "true" && desk.backOn.shown && desk.backOn.stored === "on" && desk.backOn.attr === "on" && desk.onWide?.attr === "on" && desk.onWide.shown,
+    `(${JSON.stringify({ error: desk.error, pressed: desk.pressed, reloaded: desk.reloaded, backOn: desk.backOn, onWide: desk.onWide })})`,
+  );
+
+  // (b) a 1920 × 1080 clip, never chosen: no guide; a phone: none, its stored "on" neither
+  const other = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&res=1920x1080");
+      other.wide = await guideOf(p);
+    } catch (err) {
+      other.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      other.phone = await guideOf(p);
+      await p.evaluate(() => localStorage.setItem("jumpingballslive_frame_guide", "on"));
+      await studio(p, "mode=classic");
+      other.phoneOn = await guideOf(p);
+    } catch (err) {
+      other.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: a 1920 × 1080 clip shows no guide to a visitor who never chose (the toggle not pressed), and a 390 × 844 phone none, with or without a stored on (it has no toggle)",
+    !other.error && other.wide?.attr === null && other.wide.pressed === "false" && !other.wide.shown && other.phone && !other.phone.toggle && !other.phone.shown && other.phoneOn && other.phoneOn.attr === "on" && !other.phoneOn.toggle && !other.phoneOn.shown,
+    `(${JSON.stringify(other)})`,
+  );
+
+  // (c) phones held sideways and portrait tablets: the guide where its toggle is, inside the frame
+  const sizes = [
+    { width: 740, height: 360 },
+    { width: 667, height: 375 },
+    { width: 812, height: 375 },
+    { width: 800, height: 400 },
+    { width: 844, height: 390 },
+    { width: 915, height: 412 },
+    { width: 820, height: 1180 },
+  ];
+  const held = [];
+  for (const size of sizes) {
+    const c = await open(size, true);
+    const seen = { size: `${size.width}x${size.height}` };
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      Object.assign(seen, await guideOf(p));
+      if (size.width === 844 || size.width === 812) await p.screenshot({ path: path.join(outDir, `frame-guide-${seen.size}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    held.push(seen);
+  }
+  check(
+    "frame-guide: on phones held sideways (740 × 360 to 915 × 412) and an 820 × 1180 tablet the default guide shows exactly where its toggle does (a stage of 38rem and wider), inside the stage frame",
+    held.every((g) => !g.error && g.toggle === g.shown && (g.toggle === g.stage >= 608) && (!g.shown || (g.attr === "auto" && g.pressed === "true" && inFrame(g)))) && held.some((g) => g.shown),
+    `(${JSON.stringify(held)})`,
+  );
+
+  // (d) the clip's end on the clock: Maze Escape, a 10 s clip, at 8x
+  const clockOf = (p) =>
+    p.evaluate(() => {
+      const time = document.querySelector('[data-testid="stage-time"]');
+      const len = time?.querySelector(".stage-clip-len");
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      return { sec: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, past: !!time?.hasAttribute("data-clip-past"), colour: len ? getComputedStyle(len).color : null, text: (len?.textContent ?? "").trim() };
+    });
+  const pastBy = (p, want, timeout = 20000) => p.waitForFunction((w) => document.querySelector('[data-testid="stage-time"]')?.hasAttribute("data-clip-past") === w, want, { timeout }).then(() => true).catch(() => false);
+  const ACCENT = "rgb(176, 240, 42)";
+  const INK3 = "rgb(142, 142, 151)";
+  const mark = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=maze&dur=10&seed=5"); // (a 58.8 s run in the page's 800 × 450 world: well past its 10 s clip)
+      mark.ready = await clockOf(p);
+      await p.getByRole("button", { name: /Start Simulator/ }).first().click();
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      mark.under = await p.waitForFunction(() => { const t = (document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim(); return parseFloat(t) >= 5 && parseFloat(t) < 9.5; }, null, { timeout: 20000 }).then(() => clockOf(p)).catch(() => null);
+      mark.came = await pastBy(p, true);
+      mark.past = await clockOf(p);
+      await p.screenshot({ path: path.join(outDir, "frame-guide-clip-past-1280x720.png") });
+      // Restart: the run at its start, the mark gone
+      await p.locator(".studio-transport button", { hasText: /^1x$/ }).first().click();
+      await p.locator(".studio-transport").getByRole("button", { name: /^Restart( Simulation)?$/ }).first().click();
+      await p.waitForTimeout(400);
+      mark.restarted = await clockOf(p);
+      // past again, paused, then a longer clip: the mark goes with no clock running
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      mark.cameAgain = await pastBy(p, true);
+      await p.getByRole("button", { name: "Pause", exact: true }).first().click();
+      await p.waitForTimeout(300);
+      const before = await clockOf(p);
+      await p.locator('#studio-block-mode input[type="range"][aria-label="Clip Length"]').evaluate(setRangeValue, "120");
+      await p.waitForTimeout(400);
+      mark.longer = { before, after: await clockOf(p) };
+      // and back to 10 s: the mark again; then a found run: 0.0s and no mark
+      await p.locator('#studio-block-mode input[type="range"][aria-label="Clip Length"]').evaluate(setRangeValue, "10");
+      await p.waitForTimeout(400);
+      mark.shorter = await clockOf(p);
+      await p.getByRole("button", { name: /Find [\d.]+s Simulation/ }).first().click();
+      mark.found = await p.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      mark.afterFind = await clockOf(p);
+    } catch (err) {
+      mark.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: Maze Escape with a 10 s clip at 8x (1280 × 720): no mark before the clip ends, then data-clip-past on the TIME button once the clock reads 10.0 or more, its '/ 10s' in the accent colour",
+    !mark.error && mark.ready?.past === false && mark.ready.colour === INK3 && !!mark.under && !mark.under.past && mark.came && mark.past.sec >= 10 && mark.past.colour === ACCENT && mark.past.text === "/ 10s",
+    `(${JSON.stringify({ error: mark.error, ready: mark.ready, under: mark.under, came: mark.came, past: mark.past })})`,
+  );
+  check(
+    "frame-guide: the mark goes with Restart (the clock under 10 s), with a longer clip while the run stands paused (and comes back with the 10 s clip), and with a found run (0.0s)",
+    !mark.error && !!mark.restarted && !mark.restarted.past && mark.restarted.sec < 10 && mark.restarted.colour === INK3 && mark.cameAgain && mark.longer?.before.past && !mark.longer.after.past && mark.longer.after.sec === mark.longer.before.sec && mark.longer.after.text === "/ 120s" && mark.shorter?.past && mark.found && mark.afterFind?.sec === 0 && !mark.afterFind.past,
+    `(${JSON.stringify({ error: mark.error, restarted: mark.restarted, cameAgain: mark.cameAgain, longer: mark.longer, shorter: mark.shorter, found: mark.found, afterFind: mark.afterFind })})`,
+  );
+
+  // (e) the mark is colour only: the TIME readout and the strip keep their widths and their look in en, pl and es
+  const widths = [];
+  for (const [viewport, phone] of [[{ width: 1280, height: 720 }, false], [{ width: 390, height: 844 }, true], [{ width: 844, height: 390 }, true]]) {
+    const c = await open(viewport, phone);
+    try {
+      const p = await c.newPage();
+      for (const locale of ["en", "pl", "es"]) {
+        await studio(p, "mode=maze&dur=10", locale);
+        const seen = await p.evaluate(() => {
+          const strip = document.querySelector('[data-testid="stage-strip"]');
+          const time = document.querySelector('[data-testid="stage-time"]');
+          const read = () => ({ time: time.getBoundingClientRect().width, height: strip.getBoundingClientRect().height, fit: strip.dataset.fit ?? null, scrolls: strip.scrollWidth > strip.clientWidth + 1, weight: getComputedStyle(time.querySelector(".stage-clip-len")).fontWeight });
+          const off = read();
+          time.setAttribute("data-clip-past", "");
+          const on = read();
+          time.removeAttribute("data-clip-past");
+          return { off, on };
+        });
+        widths.push({ size: `${viewport.width}x${viewport.height}`, locale, ...seen });
+        if (viewport.width === 1280 || viewport.width === 390) {
+          await p.evaluate(() => document.querySelector('[data-testid="stage-time"]').setAttribute("data-clip-past", ""));
+          await p.locator('[data-testid="stage-strip"]').screenshot({ path: path.join(outDir, `frame-guide-strip-${viewport.width}-${locale}.png`) });
+        }
+      }
+    } catch (err) {
+      widths.push({ error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: the clip mark is colour only: the TIME readout keeps its width, the strip its height and look (data-fit), nothing scrolls, in en, pl and es at 1280 × 720, 390 × 844 and 844 × 390",
+    widths.length === 9 && widths.every((w) => !w.error && w.on.time === w.off.time && w.on.height === w.off.height && w.on.fit === w.off.fit && !w.on.scrolls && !w.off.scrolls && w.on.weight === w.off.weight),
+    `(${JSON.stringify(widths)})`,
   );
 });
 
