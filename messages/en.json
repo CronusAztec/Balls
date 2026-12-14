@@ -4805,7 +4805,10 @@
         "rain": "Seconds per orb",
         "gravity": "Gravity"
       },
-      "say1": "TOP TIER [tier]"
+      "say1": "TOP TIER [tier]",
+      "vars": {
+        "quiet": "seconds without a merge"
+      }
     },
     "plinkoRace": {
       "name": "Peg Race",
@@ -4848,6 +4851,9 @@
         "hp": "Ice strength",
         "cols": "Panes of ice",
         "melt": "Melt every"
+      },
+      "vars": {
+        "melt": "melt"
       }
     },
     "hotPotato": {
@@ -4860,6 +4866,9 @@
       "timeoutSay": "THE FUSE IS STILL LIT",
       "params": {
         "fuse": "First fuse"
+      },
+      "vars": {
+        "fuse": "fuse"
       }
     },
     "lastIn": {
@@ -4899,6 +4908,9 @@
       "params": {
         "rows": "Rows of bricks",
         "bpm": "Tempo"
+      },
+      "vars": {
+        "song": "bars left"
       }
     }
   },

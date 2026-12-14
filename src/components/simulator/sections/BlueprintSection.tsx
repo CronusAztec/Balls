@@ -179,9 +179,12 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
   const summary = useMemo(() => {
     const bp = resolved.blueprint;
     const id = resolved.catalogId;
+    // --- lab-var-words --- (round four, final review CM-1) a counter the HUD does not show is called by the game's own word
+    // for it (Blueprints.<id>.vars.<var>: Tier Climb's "seconds without a merge"), never by its id ("quiet") in Polish or Spanish
     const varName = (v: string) => {
       const i = bp.hud.findIndex((h) => h.show === v);
-      return (id && i >= 0 && b.has(`${id}.hud${i}`) ? b(`${id}.hud${i}`) : null) ?? (i >= 0 && bp.hud[i].label ? bp.hud[i].label : v);
+      const key = id ? [...(i >= 0 ? [`${id}.hud${i}`] : []), `${id}.vars.${v}`].find((k) => b.has(k)) : undefined;
+      return key ? b(key) : i >= 0 && bp.hud[i].label ? bp.hud[i].label : v;
     };
     const nf = summaryNumberFormat(locale); // --- review fix (blueprint) --- (a stranger's 1e300 said short: 1E300, not 400 digits)
     const say = (ph: SummaryPhrase) => sayPhrase(ph, (key, v) => how(key, v), nf);

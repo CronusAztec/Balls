@@ -4805,7 +4805,10 @@
         "rain": "Segundos por orbe",
         "gravity": "Gravedad"
       },
-      "say1": "NIVEL MÁXIMO [tier]"
+      "say1": "NIVEL MÁXIMO [tier]",
+      "vars": {
+        "quiet": "segundos sin fusión"
+      }
     },
     "plinkoRace": {
       "name": "Carrera entre clavos",
@@ -4848,6 +4851,9 @@
         "hp": "Grosor del hielo",
         "cols": "Placas de hielo",
         "melt": "Deshielo cada"
+      },
+      "vars": {
+        "melt": "deshielo"
       }
     },
     "hotPotato": {
@@ -4860,6 +4866,9 @@
       "timeoutSay": "LA MECHA SIGUE ENCENDIDA",
       "params": {
         "fuse": "Primera mecha"
+      },
+      "vars": {
+        "fuse": "mecha"
       }
     },
     "lastIn": {
@@ -4899,6 +4908,9 @@
       "params": {
         "rows": "Filas de ladrillos",
         "bpm": "Tempo"
+      },
+      "vars": {
+        "song": "compases restantes"
       }
     }
   },

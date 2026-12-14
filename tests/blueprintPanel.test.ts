@@ -103,6 +103,42 @@ describe("blueprint panel: How it plays says a stranger's huge numbers short and
   });
 });
 
+// --- lab-var-words --- (round four, final review CM-1) Tier Climb's How it plays read 'licznik „quiet”' and 'el contador
+// «quiet»': a counter the HUD does not show (quiet, melt, fuse, song) was called by its id in Polish and Spanish
+describe("blueprint panel: How it plays calls every counter of a catalog game by a word of the page's language", () => {
+  it("names a counter by its HUD label or the game's word for it, never by its id, in every game and language", () => {
+    const offenders: string[] = [];
+    let named = 0;
+    for (const id of BLUEPRINT_CATALOG_IDS) {
+      const bp = catalogBlueprint(id);
+      for (const locale of ["en", "pl", "es"] as const) {
+        const m = LOCALES[locale].Blueprints[id] as unknown as Record<string, unknown> & { vars?: Record<string, string> };
+        const words = new Set([...bp.hud.map((_, i) => String(m[`hud${i}`])), ...Object.values(m.vars ?? {})]);
+        const html = render({ blPreset: id }, locale);
+        const how = html.slice(html.indexOf('data-testid="blueprint-how"'));
+        for (const [, name] of how.slice(0, how.indexOf("</ul>")).matchAll(/[“„«]([^”»]+)[”»]/g)) {
+          named++;
+          if (!words.has(name)) offenders.push(`${locale} ${id}: “${name}”`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(named).toBeGreaterThanOrEqual(30);
+    // every word a game keeps for a counter names one of its variables that the HUD does not show
+    for (const id of BLUEPRINT_CATALOG_IDS)
+      for (const locale of ["en", "pl", "es"] as const) {
+        const bp = catalogBlueprint(id);
+        const vars = Object.keys((LOCALES[locale].Blueprints[id] as { vars?: Record<string, string> }).vars ?? {});
+        expect([locale, id, vars.filter((v) => !bp.vars.some((x) => x.id === v) || bp.hud.some((h) => h.show === v))]).toEqual([locale, id, []]);
+      }
+    // the lines as a visitor reads them (the markup left out)
+    const visible = (locale: Locale) => render({ blPreset: "tierClimb" }, locale).replace(/<[^>]+>/g, "");
+    expect(visible("pl")).toContain("Co 1 s: licznik „sekundy bez połączenia” rośnie o 1");
+    expect(visible("es")).toContain("el contador «segundos sin fusión» llega a 5");
+    expect(visible("en")).toContain("Every 1 s: “seconds without a merge” goes up by 1");
+  });
+});
+
 describe("blueprint panel: the check, Copy link and the verdict speak to a screen reader", () => {
   it("has a live region for the check's progress, for Copy link's outcome and for the verdict, in every language", () => {
     for (const locale of ["en", "pl", "es"] as const) {

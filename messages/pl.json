@@ -4805,7 +4805,10 @@
         "rain": "Sekundy na kulę",
         "gravity": "Grawitacja"
       },
-      "say1": "NAJWYŻSZY POZIOM [tier]"
+      "say1": "NAJWYŻSZY POZIOM [tier]",
+      "vars": {
+        "quiet": "sekundy bez połączenia"
+      }
     },
     "plinkoRace": {
       "name": "Wyścig przez kołki",
@@ -4848,6 +4851,9 @@
         "hp": "Grubość lodu",
         "cols": "Tafle lodu",
         "melt": "Topnienie co"
+      },
+      "vars": {
+        "melt": "topnienie"
       }
     },
     "hotPotato": {
@@ -4860,6 +4866,9 @@
       "timeoutSay": "LONT WCIĄŻ SIĘ PALI",
       "params": {
         "fuse": "Pierwszy lont"
+      },
+      "vars": {
+        "fuse": "lont"
       }
     },
     "lastIn": {
@@ -4899,6 +4908,9 @@
       "params": {
         "rows": "Rzędy cegieł",
         "bpm": "Tempo"
+      },
+      "vars": {
+        "song": "takty do końca"
       }
     }
   },
