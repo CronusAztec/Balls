@@ -89,6 +89,19 @@ function fastExportMessage(t: ReturnType<typeof useTranslations>, { state, suppo
   return null;
 }
 
+// --- export-escape --- (round four S4.3) Escape on the running export's Cancel cancels it, as the key does in a dialog. The
+// key is Cancel's alone: it goes no further up the page (an open phone sheet, a palette or a menu around the bar keeps its
+// state), and the focus goes on to the Fast export button that comes back (fast-export-focus, below).
+/** Cancel's key handler: Escape (without a modifier) presses Cancel and is used up there. */
+export function cancelOnEscape(onCancel: () => void) {
+  return (e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; preventDefault: () => void; stopPropagation: () => void }) => {
+    if (e.key !== "Escape" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onCancel();
+  };
+}
+
 /**
  * The "Fast export" button of the studio's transport bar – while it runs, a compact progress readout with Cancel in its
  * place. --- site-redesign --- the line saying how it went is FastExportStatus, under the transport bar.
@@ -179,7 +192,7 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
           </div>
           <span className="num w-9 shrink-0 text-right text-xs text-ink">{pct}%</span>
           {/* (on a touch screen as tall as the readout, its 1 px lines included) */}
-          <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onCancel} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
+          <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onCancel} onKeyDown={cancelOnEscape(onCancel) /* --- export-escape --- */} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
             {t("cancel")}
           </button>
         </div>

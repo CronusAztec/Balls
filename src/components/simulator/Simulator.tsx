@@ -27,7 +27,7 @@ import { useTransportWords } from "./studio/transportWords"; // --- transport-wo
 import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
 import { recordStartPlan } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
-import { ARRIVAL_SOUND_WAIT_MS, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run
+import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
 import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
@@ -3951,6 +3951,10 @@ export default function Simulator() {
     arrivalAskedRef.current = true;
     const audio = audioRef.current;
     if (!takePlayOnArrival(arrivalQuery) || !audio || dailyAtLoad || makeAtLoad || isRecording || isSearching || isStarted || batchActiveRef.current) return;
+    // --- arrival-focus --- (round four S4.3) a link pressed from the keyboard (Enter) left the focus on the page: the run-focus
+    // effect below hands it to Pause once the run plays, as it does for a press of the bar's own Start (a click elsewhere
+    // before then forgets it). A mouse, a finger or a pen leaves the focus where it is.
+    if (arrivalByKeyboard()) transportFocused.current = true;
     let alive = true;
     const heard = () => {
       soundWaitsRef.current = false;

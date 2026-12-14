@@ -11386,6 +11386,78 @@ await smokeBlock("uncap-all", async () => {
       await phone.close();
     }
   }
+
+  // --- wide-tap --- (round four S4.3, the owner's D9) (J) a finger's tap at 80 % of the Ball Speed track (400) stops at the
+  // comfort range's end, 800, where it jumped to hundreds of millions; a finger that drags on to 90 % goes past it, and so
+  // does a mouse's click at 80 % (as before), on a phone and on a phone held sideways
+  {
+    const taps = [];
+    const trackOf = async (pp) => {
+      const visible = pp.locator('input[type="range"][data-unlimited-slider="ballSpeed"]:visible').first();
+      if (!(await visible.count()) && pp.viewportSize().width < 768) {
+        // (a phone's sheet; from 768 px the rail's Mode opens the mode picker instead)
+        const rail = pp.locator('.studio-rail-item[data-section="mode"]');
+        if (await rail.isVisible().catch(() => false)) await rail.tap().catch(() => rail.click());
+        await pp.waitForTimeout(700);
+      }
+      if (!(await visible.count())) {
+        await pp.getByRole("button", { name: /Ball & Physics/ }).first().click().catch(() => {});
+        await pp.waitForTimeout(500);
+      }
+      await visible.scrollIntoViewIfNeeded();
+      return visible;
+    };
+    for (const [viewport, how] of [[{ width: 390, height: 844 }, "touch"], [{ width: 844, height: 390 }, "touch"], [{ width: 1280, height: 720 }, "mouse"]]) {
+      const touch = how === "touch";
+      const ctxTap = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+      const row = { size: `${viewport.width}x${viewport.height}`, how };
+      try {
+        const pp = await ctxTap.newPage();
+        await pp.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await pp.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+        await pp.waitForTimeout(400);
+        const track = await trackOf(pp);
+        const field = pp.locator('input[data-number-field="ballSpeed"]:visible').first();
+        row.before = await field.inputValue();
+        const box = await track.boundingBox();
+        const y = box.y + box.height / 2;
+        if (touch) await pp.touchscreen.tap(box.x + 0.8 * box.width, y);
+        else await pp.mouse.click(box.x + 0.8 * box.width, y);
+        await pp.waitForTimeout(500);
+        row.tapped = await field.inputValue();
+        if (touch && viewport.width === 390) {
+          // a drag from the thumb (now at the comfort range's end, the track's middle) on to 90 %, in small moves
+          const cdp = await ctxTap.newCDPSession(pp);
+          const b2 = await track.boundingBox();
+          const x0 = b2.x + 0.5 * b2.width;
+          const x1 = b2.x + 0.9 * b2.width;
+          const y2 = b2.y + b2.height / 2;
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y2 }] });
+          for (let i = 1; i <= 10; i++) {
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / 10, y: y2 }] });
+            await pp.waitForTimeout(16);
+          }
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await pp.waitForTimeout(500);
+          row.dragged = await field.inputValue();
+        }
+        row.sideways = await pp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (touch && viewport.width === 390) await pp.screenshot({ path: path.join(outDir, "uncap-wide-tap-390.png") });
+      } catch (err) {
+        row.error = String(err).split("\n")[0].slice(0, 200);
+      } finally {
+        await ctxTap.close().catch(() => {});
+      }
+      taps.push(row);
+    }
+    const [phone390, phone844, desk] = taps;
+    check(
+      "uncap: a finger's tap at 80 % of the Ball Speed track stops at the comfort range's end (400 → 800) on a phone and one held sideways, and a drag on to 90 % goes past it",
+      taps.length === 3 && !phone390.error && !phone844.error && phone390.before === "400" && phone390.tapped === "800" && phone844.before === "400" && phone844.tapped === "800" && Number(phone390.dragged) > 800 && phone390.sideways <= 0 && phone844.sideways <= 0,
+      `(${JSON.stringify(taps)})`,
+    );
+    check("uncap: a mouse's click at 80 % of the Ball Speed track still goes past the comfort range (as before the tap rule)", !!desk && !desk.error && desk.before === "400" && Number(desk.tapped) > 1e6, `(${JSON.stringify(desk ?? null)})`);
+  }
 }
 // --- end uncap-all ---
 });
@@ -25868,6 +25940,184 @@ await smokeBlock("frame-guide", async () => {
     "frame-guide: the clip mark is colour only: the TIME readout keeps its width, the strip its height and look (data-fit), nothing scrolls, in en, pl and es at 1280 × 720, 390 × 844 and 844 × 390",
     widths.length === 9 && widths.every((w) => !w.error && w.on.time === w.off.time && w.on.height === w.off.height && w.on.fit === w.off.fit && !w.on.scrolls && !w.off.scrolls && w.on.weight === w.off.weight),
     `(${JSON.stringify(widths)})`,
+  );
+});
+
+await smokeBlock("studio-keyboard", async () => {
+  // --- arrival-focus --- --- export-escape --- (round four S4.3) The keyboard path through the studio: the hero's Open the
+  // studio pressed with Enter opens a run that plays with the focus on Pause (it fell to the page); Space pauses there; Enter
+  // on Fast export starts an export with the focus on Cancel; Escape on Cancel cancels it, goes no further up the page and
+  // leaves the focus on the Fast export button that comes back. A mouse click on the hero leaves the focus alone. (The hero's
+  // link names no seed, so nothing here waits for a run's end; its place in the Tab order moved with S1.3 and S3.2, so it is
+  // focused directly.) Each visit has its own browser (a clean memory of the last studio).
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => {
+    const m = JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"));
+    return [l, { pause: m.Simulator.pause, resume: m.Simulator.resume, cancel: m.FastExport.cancel, fast: m.FastExport.button, cancelled: m.FastExport.cancelled }];
+  }));
+  const open = (viewport, touch = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  const focusOf = (p) =>
+    p.evaluate(() => {
+      const a = document.activeElement;
+      const bar = document.querySelector(".studio-transport");
+      const r = a && a !== document.body ? a.getBoundingClientRect() : null;
+      return {
+        tag: a?.tagName ?? null,
+        text: a && a !== document.body ? (a.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60) : "",
+        inBar: !!a && !!bar?.contains(a),
+        firstOfBar: !!a && a === bar?.querySelector("button"),
+        inView: !!r && r.bottom > 0 && r.top < window.innerHeight,
+        scrollY: Math.round(window.scrollY),
+      };
+    });
+  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent ?? "")?.[1] ?? NaN));
+  const exportState = (p) => p.evaluate(() => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") ?? null);
+  const waitExport = (p, state, timeout = 30000) => p.waitForFunction((want) => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") === want, state, { timeout }).then(() => true).catch(() => false);
+  /** Escape presses that reached the window's own listeners (the page's other Escape handlers listen there or below it). */
+  const watchEscape = (p) => p.evaluate(() => {
+    window.__jblEscapes = 0;
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") window.__jblEscapes++;
+    });
+  });
+
+  // (a) Enter on the hero's Open the studio, in en, pl and es at 1280 × 720: the run plays with the focus on Pause
+  const arrivals = [];
+  let walk = null;
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      const cta = p.locator('a[data-track-id="hero_studio"]');
+      await cta.focus();
+      await p.keyboard.press("Enter");
+      await p.waitForURL((url) => url.pathname.includes("/simulator"), { timeout: 30000 });
+      const paused = words[locale].pause;
+      const onPause = await p.waitForFunction((word) => { const a = document.activeElement; return !!a && a === document.querySelector(".studio-transport button") && (a.textContent ?? "").trim() === word; }, paused, { timeout: 30000 }).then(() => true).catch(() => false);
+      const at = await focusOf(p);
+      const t0 = await clockOf(p);
+      await p.waitForTimeout(700);
+      const t1 = await clockOf(p);
+      arrivals.push({ locale, onPause, ...at, plays: t1 > t0 });
+      if (locale === "en") {
+        await p.screenshot({ path: path.join(outDir, "studio-keyboard-arrival.png") });
+        // Space on Pause pauses the run, the focus stays on its button (now Resume)
+        await p.keyboard.press("Space");
+        await p.waitForTimeout(400);
+        const space = await focusOf(p);
+        const s0 = await clockOf(p);
+        await p.waitForTimeout(700);
+        const s1 = await clockOf(p);
+        walk = { space: { ...space, still: s1 === s0, clock: s1 } };
+        // Enter on Fast export starts it, the focus on Cancel; Escape on Cancel cancels it and goes no further
+        const supported = await p.evaluate(() => typeof window.VideoEncoder === "function");
+        walk.supported = supported;
+        if (supported) {
+          await p.locator(".studio-transport [data-fast-export] button").first().focus();
+          await watchEscape(p);
+          await p.keyboard.press("Enter");
+          walk.running = await waitExport(p, "running");
+          await p.waitForTimeout(150);
+          walk.onCancel = await focusOf(p);
+          await p.keyboard.press("Escape");
+          walk.cancelled = await waitExport(p, "cancelled");
+          await p.waitForTimeout(300);
+          walk.after = await focusOf(p);
+          walk.escapes = await p.evaluate(() => window.__jblEscapes);
+          walk.line = await p.getByText(words.en.cancelled).first().isVisible().catch(() => false);
+          walk.paused = ((await p.locator(".studio-transport button").first().textContent().catch(() => "")) ?? "").trim(); // (the run stays paused)
+          await p.screenshot({ path: path.join(outDir, "studio-keyboard-cancelled.png") });
+        }
+      }
+    } catch (err) {
+      arrivals.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "studio-keyboard: Enter on the hero's Open the studio opens a run that plays with the focus on Pause (the bar's first button, in view, no scroll), in en, pl and es at 1280 × 720",
+    arrivals.length === 3 && arrivals.every((a) => !a.error && a.onPause && a.firstOfBar && a.inView && a.scrollY === 0 && a.plays),
+    `(${JSON.stringify(arrivals)})`,
+  );
+  check(
+    "studio-keyboard: Space on the focused Pause pauses the run (the clock stands still) and the focus stays on its button, now Resume",
+    !!walk && walk.space.text === words.en.resume && walk.space.firstOfBar && walk.space.still,
+    `(${JSON.stringify(walk?.space ?? null)})`,
+  );
+  if (walk?.supported) {
+    check(
+      "studio-keyboard: Enter on Fast export starts the export with the focus on its Cancel; Escape on Cancel cancels it (the cancelled line), reaches no other listener and leaves the focus on the Fast export button",
+      walk.running && walk.onCancel.text === words.en.cancel && walk.onCancel.inBar && walk.cancelled && walk.escapes === 0 && walk.after.inBar && walk.after.text.startsWith(words.en.fast) && walk.line && walk.paused === words.en.resume,
+      `(${JSON.stringify(walk)})`,
+    );
+  } else check("studio-keyboard: Escape on a running fast export's Cancel cancels it – skipped (no WebCodecs in this browser)", true);
+
+  // (b) a mouse click on the hero's Open the studio plays the run and leaves the focus where it was (on the page)
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let seen = null;
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.locator('a[data-track-id="hero_studio"]').click();
+      await p.waitForURL((url) => url.pathname.includes("/simulator"), { timeout: 30000 });
+      const plays = await p.waitForFunction((word) => [...document.querySelectorAll(".studio-transport button")].some((b) => (b.textContent ?? "").trim() === word), words.en.pause, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(600);
+      seen = { plays, ...(await focusOf(p)) };
+    } catch (err) {
+      seen = { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+    check("studio-keyboard: a mouse click on the hero's Open the studio plays the run and moves no focus to Pause", !!seen && !seen.error && seen.plays && !seen.inBar, `(${JSON.stringify(seen)})`);
+  }
+
+  // (c) on a phone with its settings sheet open (390 × 844, and 740 × 360 held sideways) and on a large phone held sideways
+  // (844 × 390, no sheet: its rail's Mode opens the mode picker): Escape on the running export's Cancel cancels it and nothing
+  // else: the sheet stays as it was and the focus stays in the bar
+  const phones = [];
+  for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }, { width: 844, height: 390 }]) {
+    const c = await open(viewport, true);
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+      await p.waitForTimeout(400);
+      const rail = p.locator('.studio-rail-item[data-section="mode"]');
+      if (viewport.width < 768 && (await rail.isVisible().catch(() => false))) await rail.tap();
+      await p.waitForTimeout(700);
+      const sheet = () => p.evaluate(() => !!document.querySelector(".studio-sheet-open"));
+      const row = { size: `${viewport.width}x${viewport.height}`, sheetBefore: await sheet(), dialog: await p.evaluate(() => !!document.querySelector("dialog[open]")) };
+      if (await p.evaluate(() => typeof window.VideoEncoder === "function")) {
+        await p.locator(".studio-transport [data-fast-export] button").first().focus();
+        await watchEscape(p);
+        await p.keyboard.press("Enter");
+        row.running = await waitExport(p, "running");
+        await p.waitForTimeout(150);
+        row.onCancel = (await focusOf(p)).text;
+        await p.keyboard.press("Escape");
+        row.cancelled = await waitExport(p, "cancelled");
+        await p.waitForTimeout(300);
+        row.sheetAfter = await sheet();
+        row.escapes = await p.evaluate(() => window.__jblEscapes);
+        const after = await focusOf(p);
+        row.after = after.text;
+        row.afterInBar = after.inBar;
+        row.sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        row.state = await exportState(p);
+      } else row.skipped = "no WebCodecs";
+      phones.push(row);
+    } catch (err) {
+      phones.push({ size: `${viewport.width}x${viewport.height}`, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "studio-keyboard: on a phone with its settings sheet open (390 × 844, 740 × 360) and a large phone held sideways (844 × 390), Escape on the running export's Cancel cancels it, keeps the sheet as it was, the focus in the bar and the page its width",
+    phones.length === 3 && phones[0].sheetBefore === true && phones[1].sheetBefore === true && phones.every((r) => !r.error && !r.dialog && (r.skipped || (r.running && r.onCancel === words.en.cancel && r.cancelled && r.sheetAfter === r.sheetBefore && r.escapes === 0 && r.afterInBar && r.after.startsWith(words.en.fast) && r.sideways <= 0))),
+    `(${JSON.stringify(phones)})`,
   );
 });
 

@@ -16,7 +16,7 @@ import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finde
 import { createEngineForSettings } from "@/lib/simulation/finder"; // --- uncap-all --- (review fix) (a Paddle Keep-Up run)
 import { PERFECT_SKILL, controllerTopSpeed, planCatch, playedSkill } from "@/lib/physics/modes/paddle"; // --- uncap-all --- (review fix) (the Skill's top)
 import { MEMORY_CEILINGS, MEANINGFUL_FLOORS, checkNumber, floorOf, formatCompact, meetsFloor, stepNumber, uncapped } from "@/lib/uncap";
-import { LINEAR_SPAN, SLIDER_SPAN, UNLIMITED_SLIDER_CEILING, WIDE_SLIDERS_SAVED_SINCE_KEY, hasWideTrack, isBoundedKey, parseUnlimitedValue, sliderCeiling, sliderPosition, sliderValue, wideSlidersOf } from "@/lib/unlimited";
+import { LINEAR_SPAN, SLIDER_SPAN, UNLIMITED_SLIDER_CEILING, WIDE_SLIDERS_SAVED_SINCE_KEY, WIDE_TAP_SLOP_PX, hasWideTrack, isBoundedKey, moveWideTap, parseUnlimitedValue, sliderCeiling, sliderPosition, sliderValue, startWideTap, wideSlidersOf, wideTapValue, wideTrackTapValue } from "@/lib/unlimited"; // (--- wide-tap --- WIDE_TAP_SLOP_PX, startWideTap, moveWideTap, wideTapValue, wideTrackTapValue)
 import { CAMERA_RANGES, DIP_FACTOR_FLOOR, SLOW_LAG_CEILING_MS, SlowMotion, maxSlowLagMs, resolveCameraSettings, slowMoStretchOf, slowMoTimeScale } from "@/lib/simulation/camera";
 import { MODE_IDS } from "@/lib/physics/types"; // --- review fix --- (every section rendered for every mode)
 import { MAX_ANTICIPATION_BEATS, planBeatDrop, plannedAnticipation } from "@/lib/simulation/beatDropPlan"; // --- unlimited-sizes --- (the one tooltip range a planner still holds; --- uncap-all --- (review fix) its top)
@@ -253,6 +253,104 @@ describe("Wide sliders: the keyboard on the wide track (--- unlimited-sizes ---)
     press("Tab");
     expect(changes).toEqual([8, 6]);
     expect(prevented).toBe(2);
+  });
+});
+
+// --- wide-tap --- (round four S4.3, the owner's D9) a finger's or a pen's tap far along a wide track stops at the comfort range's
+// end (Ball Speed 400 jumped to 930,000,000 on a phone); a mouse click, a drag, a key and a typed number go past as before
+describe("Wide sliders: a finger's tap stops at the comfort range's end (--- wide-tap ---)", () => {
+  const r: { min: number; max: number; step: number } = RANGES.ballSpeed;
+  /** The value the wide track's input reads at `share` of its length (what a tap there sets before the tap rule). */
+  const at = (key: string, share: number, range = r) => wideTrackValue(key, range.min + share * 2 * (range.max - range.min), range);
+
+  it("stops a tap at 80% of the Ball Speed track at the comfort range's end, and every wide track's alike", () => {
+    expect(at("ballSpeed", 0.8)).toBeGreaterThan(1e6); // (what the tap set before)
+    expect(wideTapValue("ballSpeed", 400, at("ballSpeed", 0.8), r)).toBe(r.max);
+    expect(wideTapValue("ballSpeed", 400, at("ballSpeed", 0.999), r)).toBe(r.max);
+    expect(sliderValue("ballSpeed", LINEAR_SPAN, r)).toBe(r.max);
+    const ranges = RANGES as unknown as Record<string, { min: number; max: number; step: number } | undefined>;
+    const defaults = defaultSettings("classic") as unknown as Record<string, unknown>;
+    let seen = 0;
+    for (const key of unlimitedSettingKeys()) {
+      const range = ranges[key];
+      if (!range || isBoundedKey(key) || !hasWideTrack(key, range)) continue;
+      const own = typeof defaults[key] === "number" && Number.isFinite(defaults[key]) && (defaults[key] as number) <= range.max ? (defaults[key] as number) : range.min;
+      expect([key, wideTapValue(key, own, at(key, 0.8, range), range)]).toEqual([key, range.max]);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(40);
+  });
+
+  it("leaves a tap inside the comfort range, and any tap from a value already past it, as it is", () => {
+    expect(wideTapValue("ballSpeed", 400, 600, r)).toBe(600);
+    expect(wideTapValue("ballSpeed", 400, at("ballSpeed", 0.3), r)).toBe(at("ballSpeed", 0.3));
+    expect(wideTapValue("ballSpeed", 400, r.max, r)).toBe(r.max);
+    const past = 80_000;
+    expect(wideTapValue("ballSpeed", past, at("ballSpeed", 0.8), r)).toBe(at("ballSpeed", 0.8));
+    expect(wideTapValue("ballSpeed", past, at("ballSpeed", 0.95), r)).toBe(at("ballSpeed", 0.95));
+    expect(wideTapValue("ballSpeed", past, 300, r)).toBe(300);
+    // (a track with its own top: the bots of a batch, 1-20 then up to 50)
+    const bots = { min: 1, max: 20, step: 1 };
+    expect(wideTapValue("botCount", 5, 40, bots, 50)).toBe(20);
+    expect(wideTapValue("botCount", 30, 40, bots, 50)).toBe(40);
+  });
+
+  it("follows a finger or a pen, not a mouse, and calls a press that moved past the slop a drag, which goes past", () => {
+    expect(startWideTap("mouse", 10, 10, 400)).toBeNull();
+    expect(startWideTap("", 10, 10, 400)).toBeNull();
+    const pen = startWideTap("pen", 10, 10, 400);
+    expect(pen).toEqual({ x: 10, y: 10, before: 400, dragged: false });
+    const tap = startWideTap("touch", 100, 50, 400)!;
+    const still = moveWideTap(tap, 100 + WIDE_TAP_SLOP_PX, 50);
+    expect(still).toBe(tap); // (within the slop: still a tap)
+    expect(moveWideTap(tap, 103, 54)!.dragged).toBe(false);
+    const drag = moveWideTap(tap, 100 + WIDE_TAP_SLOP_PX + 1, 50)!;
+    expect(drag.dragged).toBe(true);
+    expect(moveWideTap(drag, 100, 50)).toBe(drag); // (a drag stays a drag)
+    expect(moveWideTap(null, 0, 0)).toBeNull();
+    const far = at("ballSpeed", 0.9);
+    expect(wideTrackTapValue(tap, "ballSpeed", far, r)).toBe(r.max);
+    expect(wideTrackTapValue(pen, "ballSpeed", far, r)).toBe(r.max);
+    expect(wideTrackTapValue(drag, "ballSpeed", far, r)).toBe(far);
+    expect(wideTrackTapValue(null, "ballSpeed", far, r)).toBe(far); // (a mouse, a key)
+  });
+
+  it("keeps a typed 1e6: the number field's value and a link carry it exactly, and no tap rule reads it", () => {
+    expect(wideTrackTapValue(null, "ballSpeed", 1e6, r)).toBe(1e6);
+    expect(wideTapValue("ballSpeed", 1e6, at("ballSpeed", 0.2), r)).toBe(at("ballSpeed", 0.2)); // (from 1e6 a tap moves anywhere)
+    const typed = { ...defaultSettings("classic"), ballSpeed: 1e6 } as SimulatorSettings;
+    expect(settingsFromSearchParams(settingsToSearchParams(typed)).ballSpeed).toBe(1e6);
+    // (the tap rule is the wide track's alone: the number field and the panel's other controls never call it)
+    const src = (file: string) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    expect(src("src/components/simulator/NumberField.tsx")).not.toMatch(/wideTap|WideTap/);
+    expect(src("src/components/simulator/unlimitedSlider.tsx").match(/wideTrackTapValue\(/g) ?? []).toHaveLength(1);
+  });
+
+  it("is the track's: a finger's tap at 80% sets the comfort end on its input and on the change after the lift, a mouse's click and a drag go past", () => {
+    const changes: number[] = [];
+    const track = WideTrack({ settingKey: "ballSpeed", value: 400, range: r, onChange: (v) => changes.push(v) }) as React.ReactElement<Record<string, (e: unknown) => void>>;
+    const input = {}; // (the input element: the press is kept beside it)
+    const encoded = String(r.min + 0.8 * 2 * (r.max - r.min));
+    const change = (type: string) => track.props.onChange({ target: { value: encoded }, currentTarget: input, nativeEvent: { type } });
+    const press = (pointerType: string, x = 300) => track.props.onPointerDown({ pointerType, clientX: x, clientY: 600, currentTarget: input });
+    press("touch");
+    change("input");
+    change("change"); // (the change event after the lift reads the press too, then forgets it)
+    change("input");
+    expect(changes).toEqual([r.max, r.max, at("ballSpeed", 0.8)]);
+    changes.length = 0;
+    press("mouse");
+    change("input");
+    press("touch");
+    track.props.onPointerMove({ clientX: 300 + WIDE_TAP_SLOP_PX + 4, clientY: 600, currentTarget: input });
+    change("input");
+    press("pen");
+    track.props.onKeyDown({ key: "Shift", altKey: false, ctrlKey: false, metaKey: false, currentTarget: input, preventDefault: () => undefined });
+    change("input"); // (a key press forgets the pen's press)
+    press("touch");
+    track.props.onPointerCancel({ currentTarget: input });
+    change("input"); // (the browser took the touch)
+    expect(changes).toEqual([at("ballSpeed", 0.8), at("ballSpeed", 0.8), at("ballSpeed", 0.8), at("ballSpeed", 0.8)]);
   });
 });
 

@@ -13,7 +13,7 @@
  */
 import { createContext, useContext, type ReactNode } from "react";
 import { RANGES, unlimitedSettingKeys } from "@/lib/settings";
-import { LINEAR_SPAN, SLIDER_SPAN, hasWideTrack, isBoundedKey, isIntegerRange, sliderPosition, sliderValue, type NumericRange } from "@/lib/unlimited";
+import { LINEAR_SPAN, SLIDER_SPAN, hasWideTrack, isBoundedKey, isIntegerRange, moveWideTap, sliderPosition, sliderValue, startWideTap, wideTrackTapValue, type NumericRange, type WideTap } from "@/lib/unlimited"; // (--- wide-tap --- startWideTap, moveWideTap, wideTrackTapValue)
 import { floorOf, formatCompact, type NumberRules } from "@/lib/uncap";
 import { ACCENT, ACCENT_LIGHT } from "@/lib/site";
 
@@ -163,6 +163,16 @@ export interface WideTrackProps {
   valueText?: string;
 }
 
+// --- wide-tap --- (round four S4.3, D9) the finger or pen pressing each wide track, followed from its press to the track's
+// change (lib/unlimited.ts): kept beside the input element, not in React state, so the track stays a plain function
+const wideTaps = new WeakMap<HTMLInputElement, WideTap>();
+/**
+ * How long a lifted finger's press is still followed when no change event of the track forgot it (a tap on the thumb itself
+ * changes nothing): long enough for the change that follows the lift, short enough that a screen reader's own step on the
+ * track later is never taken for the tap.
+ */
+export const WIDE_TAP_FORGET_MS = 250;
+
 /** The Wide sliders track: the comfort range linear, a logarithmic extension up to its top (the number field takes anything else). */
 export function WideTrack({ settingKey, label, value, range, onChange, disabled, top, className, id, testId, describedBy, valueText }: WideTrackProps) {
   const pos = sliderPosition(settingKey, value, range, top);
@@ -175,9 +185,36 @@ export function WideTrack({ settingKey, label, value, range, onChange, disabled,
       step="any"
       value={wideInputValue(settingKey, value, range, top)}
       disabled={disabled}
-      onChange={(e) => onChange(wideTrackValue(settingKey, Number(e.target.value), range, top))}
+      onPointerDown={(e) => {
+        // --- wide-tap --- (D9) a finger's or a pen's press is followed (a mouse's is not: its click jumps as it always did)
+        const tap = startWideTap(e.pointerType, e.clientX, e.clientY, value);
+        if (tap) wideTaps.set(e.currentTarget, tap);
+        else wideTaps.delete(e.currentTarget);
+      }}
+      onPointerMove={(e) => {
+        // --- wide-tap --- a finger that moved past the slop drags: the track follows it past the comfort range
+        const tap = wideTaps.get(e.currentTarget);
+        const moved = tap ? moveWideTap(tap, e.clientX, e.clientY) : null;
+        if (tap && moved && moved !== tap) wideTaps.set(e.currentTarget, moved);
+      }}
+      onPointerUp={(e) => {
+        // --- wide-tap --- (the change after the lift still reads the press; a press nothing changed is forgotten after it)
+        const el = e.currentTarget;
+        const tap = wideTaps.get(el);
+        if (tap) window.setTimeout(() => wideTaps.get(el) === tap && wideTaps.delete(el), WIDE_TAP_FORGET_MS);
+      }}
+      onPointerCancel={(e) => wideTaps.delete(e.currentTarget) /* --- wide-tap --- (the browser took the touch: a scroll, no tap) */}
+      onChange={(e) => {
+        const tapped = wideTrackValue(settingKey, Number(e.target.value), range, top);
+        // --- wide-tap --- (D9) a tap far along the track stops at the comfort range's end. The press is forgotten on the
+        // track's change event, not on the finger's lift: that event comes after the lift and can carry the tapped value again
+        const tap = wideTaps.get(e.currentTarget) ?? null;
+        if (e.nativeEvent.type === "change") wideTaps.delete(e.currentTarget);
+        onChange(wideTrackTapValue(tap, settingKey, tapped, range, top));
+      }}
       onKeyDown={(e) => {
         // --- unlimited-sizes --- (the arrows, Page Up / Down, Home and End: a step, a log notch, the ends – wideTrackKeyValue())
+        wideTaps.delete(e.currentTarget); // --- wide-tap --- (a key press is no tap)
         if (e.altKey || e.ctrlKey || e.metaKey) return;
         const next = wideTrackKeyValue(settingKey, value, range, e.key, top);
         if (next === null) return;

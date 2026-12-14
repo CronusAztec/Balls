@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ARRIVAL_MS, ARRIVAL_SOUND_WAIT_MS, heldVoice, opensHere, playOnArrivalClick, resetPlayOnArrival, studioLinkQuery, takePlayOnArrival, type ArrivalClick } from "@/lib/playOnArrival";
+import { ARRIVAL_MS, ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, opensHere, playOnArrivalClick, resetPlayOnArrival, studioLinkQuery, takePlayOnArrival, type ArrivalClick } from "@/lib/playOnArrival";
 
 /**
  * --- play-on-arrival --- (round two C2, J-1) A click on one of the site's own ways into the studio plays its run as the studio
@@ -77,6 +77,61 @@ describe("the click's word for the studio", () => {
     // and the module's code names none of them (its comments may)
     const code = read("src/lib/playOnArrival.ts").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     expect(code).not.toMatch(/\b(window|localStorage|sessionStorage|history|location|document|cookie|indexedDB)\b/);
+  });
+});
+
+// --- arrival-focus --- (round four S4.3) a link pressed from the keyboard (a click of detail 0) opens a run whose Pause takes the
+// focus: the word says so, and the studio asks once, after the run is taken
+describe("a keyboard arrival (--- arrival-focus ---)", () => {
+  it("is a word left by a key's press (detail 0), said once and only for the run the studio took", () => {
+    playOnArrivalClick(click({ detail: 0 }), "/simulator", 1000);
+    expect(takePlayOnArrival("", 1100)).toBe(true);
+    expect(arrivalByKeyboard()).toBe(true);
+    expect(arrivalByKeyboard()).toBe(false); // (used up by the question)
+    // a mouse, a finger or a pen (detail 1 or more), and a click that says nothing, are no keyboard arrival
+    for (const extra of [{ detail: 1 }, { detail: 2 }, {}]) {
+      playOnArrivalClick(click(extra), "/simulator?mode=race", 2000);
+      expect(takePlayOnArrival("mode=race", 2100), JSON.stringify(extra)).toBe(true);
+      expect(arrivalByKeyboard(), JSON.stringify(extra)).toBe(false);
+    }
+  });
+
+  it("is never said for a run the studio did not take: another address, a word too old, a new tab, no word, a reset", () => {
+    playOnArrivalClick(click({ detail: 0 }), "/simulator?mode=race", 0);
+    expect(takePlayOnArrival("mode=maze", 10)).toBe(false);
+    expect(arrivalByKeyboard()).toBe(false);
+    playOnArrivalClick(click({ detail: 0 }), "/simulator?mode=race", 0);
+    expect(takePlayOnArrival("mode=race", ARRIVAL_MS)).toBe(false);
+    expect(arrivalByKeyboard()).toBe(false);
+    playOnArrivalClick(click({ detail: 0, ctrlKey: true }), "/simulator?mode=race", 0);
+    expect(takePlayOnArrival("mode=race", 10)).toBe(false);
+    expect(arrivalByKeyboard()).toBe(false);
+    expect(takePlayOnArrival("", 10)).toBe(false);
+    expect(arrivalByKeyboard()).toBe(false);
+    // a later question without a key's word forgets an earlier one that was never asked about
+    playOnArrivalClick(click({ detail: 0 }), "/simulator", 0);
+    expect(takePlayOnArrival("", 10)).toBe(true);
+    playOnArrivalClick(click({ detail: 1 }), "/simulator", 20);
+    expect(takePlayOnArrival("", 30)).toBe(true);
+    expect(arrivalByKeyboard()).toBe(false);
+    playOnArrivalClick(click({ detail: 0 }), "/simulator", 0);
+    expect(takePlayOnArrival("", 10)).toBe(true);
+    resetPlayOnArrival();
+    expect(arrivalByKeyboard()).toBe(false);
+  });
+
+  it("hands the bar the focus in the studio's arrival block, after the pinned question, through the run-focus effect that gives Pause the focus", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    const block = sim.slice(sim.indexOf("// --- play-on-arrival --- (round two C2, J-1)"), sim.indexOf("// --- end play-on-arrival ---"));
+    const asked = block.indexOf("if (!takePlayOnArrival(arrivalQuery) || !audio || dailyAtLoad || makeAtLoad || isRecording || isSearching || isStarted || batchActiveRef.current) return;");
+    const keyed = block.indexOf("if (arrivalByKeyboard()) transportFocused.current = true;");
+    expect(asked).toBeGreaterThan(0);
+    expect(keyed).toBeGreaterThan(asked);
+    expect(keyed).toBeLessThan(block.indexOf("beginRun(); // (C-g3 review: as start() does)"));
+    expect(sim.match(/arrivalByKeyboard\(\)/g) ?? []).toHaveLength(1);
+    // (the effect that takes it: a run that plays while the bar holds the focus and the focus fell to the page goes to Pause)
+    expect(sim).toContain("if (!runPlays || !transportFocused.current) return;");
+    expect(sim).toContain("if (lost) pauseButtonRef.current?.focus({ preventScroll: true });");
   });
 });
 
