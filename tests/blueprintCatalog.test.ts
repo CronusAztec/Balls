@@ -281,6 +281,19 @@ describe("blueprint catalog: endings a clip can use", () => {
       }
     expect(late).toEqual(["59:20", "61:20"]);
   });
+
+  // --- lab-low-spawn --- (round four M2.4) Bar Jump's four balls start apart: at 'bottom' two overlapped on 92 of seeds 1-100
+  it("Bar Jump never starts two balls on one spot on the ready frame, at every rows value", () => {
+    const rows = catalogBlueprint("barJump").params.find((p) => p.id === "rows")!;
+    for (let value = rows.min; value <= rows.max; value += rows.step)
+      for (let seed = 1; seed <= 100; seed++) {
+        const h = new HeadlessBlueprint(catalogBlueprint("barJump"), { seed, params: String(value) });
+        const balls = h.world.balls.filter((b) => b.alive);
+        expect([value, seed, balls.length, h.world.tileCount]).toEqual([value, seed, 4, value * 8]);
+        for (let i = 0; i < balls.length; i++)
+          for (let j = i + 1; j < balls.length; j++) expect([value, seed, Math.hypot(balls[i].x - balls[j].x, balls[i].y - balls[j].y) >= balls[i].r + balls[j].r]).toEqual([value, seed, true]);
+      }
+  });
 });
 
 describe("blueprint catalog: three locales", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HeadlessBlueprint, TRIGGERS, ACTIONS, catalogBlueprint, sanitizeBlueprint, validateBlueprint, type Blueprint } from "@/lib/blueprint";
-import { SCATTER_GAP } from "@/lib/blueprint/runtime/actions";
+import { LOW_BAND, SCATTER_GAP } from "@/lib/blueprint/runtime/actions";
 
 /*
  * --- blueprint --- The interpreter (src/lib/blueprint/runtime/): one scenario per trigger and per action, each with a
@@ -383,6 +383,59 @@ describe("blueprint runtime: a crowd that starts apart", () => {
       const h = new HeadlessBlueprint(catalogBlueprint("lastIn"), { seed });
       expect([seed, h.world.aliveCount(), closestGap(h) >= SCATTER_GAP]).toEqual([seed, 12, true]);
       for (const b of h.world.balls) expect((b.x - h.world.cx) * b.vx + (b.y - h.world.cy) * b.vy).toBeLessThan(0);
+    }
+  });
+});
+
+// --- lab-low-spawn --- (round four M2.4) `low`: spots apart in a band just below the centre, across the arena's width
+describe("blueprint runtime: a row that starts apart below the centre", () => {
+  const four = [{ id: "a", radius: 12 }, { id: "b", radius: 12, team: 1 }, { id: "c", radius: 12, team: 2 }, { id: "d", radius: 12, team: 3 }];
+
+  it("places eight balls at low in the band, inside the wall and with no two touching, in a box and in a circle, on 100 seeds", () => {
+    for (const shape of ["box", "circle"]) {
+      const bp = spec({ arena: { shape, gravity: { x: 0, y: 900 } }, bodies: four, spawners: ["a", "b", "c", "d"].map((body) => ({ body, at: "low", count: 2, speed: 0 })) });
+      let left = 0;
+      let right = 0;
+      for (let seed = 1; seed <= 100; seed++) {
+        const h = new HeadlessBlueprint(bp, { seed });
+        const w = h.world;
+        const balls = w.balls.filter((b) => b.alive);
+        expect([shape, seed, balls.length]).toEqual([shape, seed, 8]);
+        for (let i = 0; i < balls.length; i++)
+          for (let j = i + 1; j < balls.length; j++) expect([shape, seed, Math.hypot(balls[i].x - balls[j].x, balls[i].y - balls[j].y) - balls[i].r - balls[j].r >= SCATTER_GAP]).toEqual([shape, seed, true]);
+        for (const b of balls) {
+          const down = (b.y - w.cy) / w.R;
+          expect([shape, seed, down >= LOW_BAND[0] - 1e-9 && down <= LOW_BAND[1] + 1e-9]).toEqual([shape, seed, true]);
+          // (SCATTER_GAP clear of the wall: a box's sides, a circle's rim)
+          const off = shape === "box" ? Math.abs(b.x - w.cx) : Math.hypot(b.x - w.cx, b.y - w.cy);
+          expect([shape, seed, off + b.r + SCATTER_GAP <= w.R + 1e-9]).toEqual([shape, seed, true]);
+          if (b.x < w.cx - 0.5 * w.R) left++;
+          if (b.x > w.cx + 0.5 * w.R) right++;
+        }
+      }
+      // (across the width: both outer quarters are used, not only the middle)
+      expect([shape, left > 100, right > 100]).toEqual([shape, true, true]);
+    }
+  });
+
+  it("knows the word low and still refuses a word it does not know", () => {
+    const words = (at: string) => validateBlueprint({ v: 1, meta: { name: "Scenario" }, finish: { timeoutSec: 30 }, bodies: [ball], spawners: [{ body: "ball", at }], rules: [{ when: "timer", sec: 1, do: [{ act: "spawn", body: "ball", at }] }] });
+    expect(words("low")).toEqual([]);
+    expect(words("bottom")).toEqual([]);
+    const unknown = words("lower");
+    expect(unknown.some((e) => e.startsWith("spawners[0].at:"))).toBe(true);
+    expect(unknown.some((e) => e.startsWith("rules[0].do[0].at:"))).toBe(true);
+  });
+
+  it("starts Bar Jump apart, below its bricks, and drops the four balls to the floor", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const h = new HeadlessBlueprint(catalogBlueprint("barJump"), { seed });
+      const w = h.world;
+      const brickBottom = w.cy - 0.08 * w.R;
+      for (const b of w.balls) expect([seed, b.y - b.r > brickBottom, Math.hypot(b.vx, b.vy)]).toEqual([seed, true, 0]);
+      // (by the first bar, 2 s in, every ball has fallen into the box's lower half)
+      for (let i = 0; i < 119; i++) h.step();
+      for (const b of w.balls) expect([seed, b.y > w.cy + 0.5 * w.R]).toEqual([seed, true]);
     }
   });
 });

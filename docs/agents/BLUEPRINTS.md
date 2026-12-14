@@ -85,7 +85,7 @@ on each other or passing through each other raise no more, until they part or a 
 
 | Action | What it does | Fields and defaults |
 | --- | --- | --- |
-| `spawn` | new balls: body, count (f), at self\|tile\|center\|top\|bottom\|left\|right\|random\|rim\|scatter (random, clear of the other balls), speed (f, px/s), dir | body (required), count 1, at "self", speed 250, dir "random" |
+| `spawn` | new balls: body, count (f), at self\|tile\|center\|top\|bottom\|left\|right\|random\|rim\|scatter (random, clear of the other balls)\|low (scatter in a band just below the centre), speed (f, px/s), dir | body (required), count 1, at "self", speed 250, dir "random" |
 | `split` | the ball becomes `into` (f, 2-8) balls fanned out, each radius × `scale` | target "self", into 2, scale 1 |
 | `merge` | other merges into self: tier + 1, radius = max × `scale` (default: areas add up) | scale 0 |
 | `remove` | the ball disappears (no escape) | target "self" |
@@ -2202,14 +2202,14 @@ Ends: when balls of sleeper reaches 0 or less "{winner} WOKE MORE"; after 60 s a
 
 On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?
 
-Link: `?mode=blueprint&blp=barJump` · digest `e9e6955a` · check: playable, median end 20.66 s, outcomes "CEILING DOWN".
+Link: `?mode=blueprint&blp=barJump` · digest `1d26e7b2` · check: playable, median end 18.23 s, outcomes "CEILING DOWN".
 
 ```text
 "Bar Jump": "On every bar the balls leap and smash the bricks above. Will the ceiling fall before the song ends?"
 Arena: a box, gravity 0, 900 px/s², bounce 0.8.
 Bodies: red (12 px), blue (12 px, team 1), green (12 px, team 2), gold (12 px, team 3).
 Tiles: 6 × 8 neon tiles in a grid, 1 HP.
-Start: 1 red at the bottom; 1 blue at the bottom; 1 green at the bottom; 1 gold at the bottom.
+Start: 1 red apart just below the centre; 1 blue apart just below the centre; 1 green apart just below the centre; 1 gold apart just below the centre.
 Rule: on every bar (at most 12 times): jumps + -1, then speed every ball × 0, then push every ball up at (900 + 200 * r) px/s, then push every ball left at ((r - 0.5) * 360) px/s.
 Rule: on every bar: song + -1, then a merge note.
 Rule: on every beat: a hit note.
@@ -2382,22 +2382,22 @@ Ends: when every tile is broken "CEILING DOWN", or when song reaches 0 or less "
  },
  "spawners": [
   {
-   "at": "bottom",
+   "at": "low",
    "body": "red",
    "speed": 0
   },
   {
-   "at": "bottom",
+   "at": "low",
    "body": "blue",
    "speed": 0
   },
   {
-   "at": "bottom",
+   "at": "low",
    "body": "green",
    "speed": 0
   },
   {
-   "at": "bottom",
+   "at": "low",
    "body": "gold",
    "speed": 0
   }

@@ -1,5 +1,5 @@
 /*
- * --- blueprint-catalog-m23 --- Catalog: Bar Jump (rhythm). Four balls in four colours rest on the floor of a box under a
+ * --- blueprint-catalog-m23 --- Catalog: Bar Jump (rhythm). Four balls in four colours drop apart to the floor of a box under a
  * band of neon bricks, six rows of eight. On each of the song's twelve bars every ball stops and leaps together, straight up
  * with a sideways drift of its own; a brick it hits breaks and plays its column's note. Break every brick before the song
  * ends (the thirteenth bar), CEILING DOWN; or the bricks hold, BRICKS LEFT: n. The song is counted in bars, so the tempo
@@ -10,9 +10,15 @@
  * last brick).
  * The box has no exits and turns no wall, and the leap is pushed along the axes, so the run takes no trigonometry: Node and
  * Chromium play the same run of a seed.
- * Measured (round four M2.3, the finder's engine): seeds 1-100 end CEILING DOWN on 95, 94 and 95 in the
- * 800 × 450, 450 × 450 and 450 × 800 worlds (median 20.23, 20.52 and 20.55 s) and BRICKS LEFT on the rest, at the song's end
- * (27.5 s); and Chromium plays the same run as Node on all 300.
+ * --- lab-low-spawn --- (round four M2.4) The balls start at `low`: spots across the box's width 0.15 to 0.38 R below its
+ * centre, each 4 px clear of the others, under the bricks and above the studio's Ready card; they reach the floor about 0.5 s
+ * in (median) and are still bouncing a little when the first bar (2 s) lifts them. At `bottom` (the middle 0.7 R of the width,
+ * 0.7 R down, no gap) two balls overlapped on the ready frame on 92 of seeds 1-100 (181 pairs) and all four sat under the
+ * Ready card on a 390 px phone and at 1280 × 720; now no pair overlaps on any of seeds 1-100 at any rows value (the closest
+ * 4.06 px apart) and none sits under the card there.
+ * Measured (round four M2.4, the finder's engine): seeds 1-100 end CEILING DOWN on 98, 97 and 97 in the 800 × 450, 450 × 450
+ * and 450 × 800 worlds (median 20.03, 20.28 and 19.92 s; at `bottom` 95, 94 and 95, median 20.23, 20.52 and 20.55 s) and
+ * BRICKS LEFT on the rest, at the song's end (27.5 s); and Chromium plays the same run as Node on all 300.
  */
 export const barJump = {
   v: 1,
@@ -31,10 +37,10 @@ export const barJump = {
     { id: "song", start: 13 },
   ],
   spawners: [
-    { body: "red", at: "bottom", count: 1, speed: 0 },
-    { body: "blue", at: "bottom", count: 1, speed: 0 },
-    { body: "green", at: "bottom", count: 1, speed: 0 },
-    { body: "gold", at: "bottom", count: 1, speed: 0 },
+    { body: "red", at: "low", count: 1, speed: 0 },
+    { body: "blue", at: "low", count: 1, speed: 0 },
+    { body: "green", at: "low", count: 1, speed: 0 },
+    { body: "gold", at: "low", count: 1, speed: 0 },
   ],
   rules: [
     // the leap: every ball stops, then jumps up with a sideways drift of its own

@@ -878,9 +878,10 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // Bar Jump, seed 1, re-picked for the bricks below the title (the audit's seed 27 now ends BRICKS LEFT: 1 at 27.5 s in 800 × 450):
-  // CEILING DOWN, over at 19.7 s in the 800 × 450 world (17.83 s in 450 × 450, 19.93 s in 450 × 800), the same in Chromium (the
-  // page's banner at 18.2 s on a laptop and 16.3 s on a phone). The picture: the four balls in flight after the second leap at
-  // 5.5 s, under a band of bricks with its first holes
+  // --- lab-low-spawn --- re-checked in round four M2.4 with its balls starting apart at `low`: still CEILING DOWN, over at 20.97 s
+  // in the 800 × 450 world (21.6 s in 450 × 450, 19.73 s in 450 × 800), the same in Chromium (the page's banner at 19.5 s on a
+  // laptop and 20.1 s on a phone). The picture: the four balls in flight after the second leap at 5.5 s (38 to 111 px above the
+  // floor), under a band of bricks with its first holes
   {
     id: "bar-jump",
     mode: "blueprint",

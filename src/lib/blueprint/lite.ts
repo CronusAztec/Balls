@@ -43,7 +43,7 @@ export interface LiteBlueprint {
   exit: (typeof LITE_EXITS)[number];
   rings?: "few" | "some" | "many";
   bodies: { id: (typeof LITE_BODY_IDS)[number]; size: Level<typeof LITE_SIZES>; color: (typeof LITE_COLORS)[number] }[];
-  start: { body: (typeof LITE_BODY_IDS)[number]; amount: Level<typeof LITE_AMOUNTS>; at: "center" | "top" | "random" | "rim" | "scatter"; speed: Level<typeof LITE_SPEEDS> }[];
+  start: { body: (typeof LITE_BODY_IDS)[number]; amount: Level<typeof LITE_AMOUNTS>; at: "center" | "top" | "random" | "rim" | "scatter" | "low"; speed: Level<typeof LITE_SPEEDS> }[];
   tiles?: { layout: "grid" | "ring"; amount: "few" | "some" | "many"; hp: Level<typeof LITE_HP>; style: "glass" | "brick" | "neon" };
   pegs?: { layout: "grid" | "ring"; amount: "few" | "some" | "many" };
   rules: { when: (typeof LITE_TRIGGERS)[number]; of?: (typeof LITE_BODY_IDS)[number] | "any"; with?: (typeof LITE_WITH)[number]; do: (typeof LITE_ACTIONS)[number]; amount?: Level<typeof LITE_AMOUNTS> }[];
@@ -84,7 +84,7 @@ export function liteSchema(): JsonSchema {
         type: "array",
         minItems: 1,
         maxItems: 3,
-        items: { type: "object", additionalProperties: false, required: ["body", "amount", "at", "speed"], properties: { body, amount: e(keys(LITE_AMOUNTS)), at: e(["center", "top", "random", "rim", "scatter"]), speed: e(keys(LITE_SPEEDS)) } },
+        items: { type: "object", additionalProperties: false, required: ["body", "amount", "at", "speed"], properties: { body, amount: e(keys(LITE_AMOUNTS)), at: e(["center", "top", "random", "rim", "scatter", "low"]), speed: e(keys(LITE_SPEEDS)) } },
       },
       tiles: { type: "object", additionalProperties: false, required: ["layout", "amount", "hp", "style"], properties: { layout: e(["grid", "ring"]), amount: e(["few", "some", "many"]), hp: e(keys(LITE_HP)), style: e(["glass", "brick", "neon"]) } },
       pegs: { type: "object", additionalProperties: false, required: ["layout", "amount"], properties: { layout: e(["grid", "ring"]), amount: e(["few", "some", "many"]) } },
@@ -150,7 +150,7 @@ export function liteToRaw(input: unknown): Record<string, unknown> {
 
   const spawners = arr(own(lite, "start"), 3).map(rec).map((s) => {
     const amount = word(LITE_AMOUNTS, own(s, "amount"), "one");
-    const out: Record<string, unknown> = { body: bodyOf(own(s, "body")), at: pick(["center", "top", "random", "rim", "scatter"], own(s, "at"), "center"), count: Math.min(amount, L.perSpawn), speed: word(LITE_SPEEDS, own(s, "speed"), "normal") };
+    const out: Record<string, unknown> = { body: bodyOf(own(s, "body")), at: pick(["center", "top", "random", "rim", "scatter", "low"], own(s, "at"), "center"), count: Math.min(amount, L.perSpawn), speed: word(LITE_SPEEDS, own(s, "speed"), "normal") };
     if (amount > L.perSpawn) Object.assign(out, { everySec: 0.25, maxTotal: amount });
     return out;
   });

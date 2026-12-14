@@ -83,27 +83,35 @@ export const SCATTER_GAP = 4;
 /** The draws a `scatter` ball takes at most to find a clear spot; past them it keeps the last one. */
 export const SCATTER_TRIES = 16;
 
-/**
- * A `scatter` spot: a draw like `random`'s (uniform in 0.75 of the arena: a disc, or a box's square), taken again while it lands
- * within r1 + r2 + SCATTER_GAP of a ball alive or queued (this spawn's earlier balls are queued already), at most SCATTER_TRIES
- * times. Every draw is the run's own (run.random()), so a seed replays exactly.
- */
-function scatterPlace(run: BlueprintRun, radius: number): [number, number] {
+/** A place's random spot for a ball of a radius, from the run's own draws (run.random()). */
+type SpotDraw = (run: BlueprintRun, radius: number) => [number, number];
+
+/** `scatter`'s draw: `random`'s (uniform in 0.75 of the arena: a disc, or a box's square). */
+const scatterSpot: SpotDraw = (run) => {
   const w = run.world;
   const R = w.R;
+  if (w.shape === "box") {
+    const x = w.cx + (run.random() * 2 - 1) * 0.75 * R;
+    const y = w.cy + (run.random() * 2 - 1) * 0.75 * R;
+    return [x, y];
+  }
+  const rr = 0.75 * R * Math.sqrt(run.random());
+  const a = run.random() * TAU;
+  return [w.cx + rr * Math.cos(a), w.cy + rr * Math.sin(a)];
+};
+
+/**
+ * A spot clear of the other balls: a place's draw (`scatter`'s by default, `low`'s band) taken again while it lands within
+ * r1 + r2 + SCATTER_GAP of a ball alive or queued (this spawn's earlier balls are queued already), at most SCATTER_TRIES
+ * times. Every draw is the run's own (run.random()), so a seed replays exactly.
+ */
+function scatterPlace(run: BlueprintRun, radius: number, draw: SpotDraw = scatterSpot): [number, number] {
+  const w = run.world;
   const queued = run.queuedBalls();
   let x = w.cx;
   let y = w.cy;
   for (let attempt = 0; attempt < SCATTER_TRIES; attempt++) {
-    if (w.shape === "box") {
-      x = w.cx + (run.random() * 2 - 1) * 0.75 * R;
-      y = w.cy + (run.random() * 2 - 1) * 0.75 * R;
-    } else {
-      const rr = 0.75 * R * Math.sqrt(run.random());
-      const a = run.random() * TAU;
-      x = w.cx + rr * Math.cos(a);
-      y = w.cy + rr * Math.sin(a);
-    }
+    [x, y] = draw(run, radius);
     let clear = true;
     for (const b of w.balls) {
       if (!b.alive) continue;
@@ -129,6 +137,38 @@ function scatterPlace(run: BlueprintRun, radius: number): [number, number] {
   }
   return [x, y];
 }
+
+// --- lab-low-spawn --- (round four M2.4) a row of balls that starts apart below the centre, clear of the studio's Ready card
+/**
+ * The band a `low` ball's centre is drawn in, in arena radii below the arena's centre. Measured in Chromium on Bar Jump's
+ * ready frame: the studio's Ready card covers the stage's bottom middle from 0.36 R below the centre (a 320 px phone), 0.45 R
+ * (360 px), 0.50 R (390 px) and 0.58 R (1280 × 720) down past the floor, so a band near the floor left 63 to 75 % of the balls
+ * under the card on a 390 px phone; a 12 px ball drawn in this band stays above it from 360 px up and below a full-width
+ * band of bricks that ends 0.08 R above the centre.
+ */
+export const LOW_BAND = [0.15, 0.38] as const;
+
+/**
+ * `low`'s draw: a spot in LOW_BAND (never past SCATTER_GAP off the wall, so a ball too big for the band sits as low as it
+ * fits). A box draws x across its width, SCATTER_GAP clear of each side wall, then y in the band; a circle draws y in the band,
+ * then x across the chord there, SCATTER_GAP inside the rim. Through scatterPlace, so a new ball keeps clear of the others as
+ * `scatter`'s do; under gravity the balls then drop to the floor apart.
+ */
+const lowSpot: SpotDraw = (run, radius) => {
+  const w = run.world;
+  // (the farthest a centre may sit from the arena's centre and keep SCATTER_GAP off the wall)
+  const reach = Math.max(0, w.R - radius - SCATTER_GAP);
+  const bottom = Math.min(LOW_BAND[1] * w.R, reach);
+  const top = Math.min(LOW_BAND[0] * w.R, bottom);
+  if (w.shape === "box") {
+    const x = w.cx + (run.random() * 2 - 1) * reach;
+    const y = w.cy + top + (bottom - top) * run.random();
+    return [x, y];
+  }
+  const dy = top + (bottom - top) * run.random();
+  const half = Math.sqrt(Math.max(0, reach * reach - dy * dy));
+  return [w.cx + (run.random() * 2 - 1) * half, w.cy + dy];
+};
 
 /** Queues `count` balls of a body at a place, moving at `speed` towards `dir`. */
 export function placeBalls(run: BlueprintRun, body: number, count: number, at: SpawnAt | "self" | "tile", self: WorldBall | null, tile: number, speed: number, dir: Direction) {
@@ -189,6 +229,9 @@ export function placeBalls(run: BlueprintRun, body: number, count: number, at: S
       }
       case "scatter":
         [x, y] = scatterPlace(run, radius);
+        break;
+      case "low":
+        [x, y] = scatterPlace(run, radius, lowSpot);
         break;
       default:
         break;

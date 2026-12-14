@@ -241,7 +241,7 @@ describe("blueprint summary: How it plays", () => {
   it("says Bar Jump's bricks, its leap on every bar and its two endings", () => {
     expect(say("en", summarizeBlueprint(catalogBlueprint("barJump")))).toEqual([
       "Arena: a box, gravity pulls the balls down, 48 neon tiles in 6 rows, one hit breaks a tile",
-      "Start: 4 balls at the bottom, 4 teams",
+      "Start: 4 balls in open spots below the centre, 4 teams", // --- lab-low-spawn --- (round four M2.4: it starts at low)
       "On every bar, up to 12 times: “jumps” goes down by 1, every ball slows down, every ball gets a push",
       "On every bar: “song” goes down by 1",
       "On every beat: a note plays",
@@ -250,6 +250,8 @@ describe("blueprint summary: How it plays", () => {
     ]);
     expect(say("pl", summarizeBlueprint(catalogBlueprint("barJump")))[0]).toBe("Arena: pudełko, grawitacja ciągnie kulki w dół, 48 neonowych płytek w 6 rzędach, płytka pęka po jednym uderzeniu");
     expect(say("es", summarizeBlueprint(catalogBlueprint("barJump")))[2]).toBe("En cada compás, hasta 12 veces: el contador «jumps» baja 1, cada bola frena, cada bola recibe un empujón");
+    expect(say("pl", summarizeBlueprint(catalogBlueprint("barJump")))[1]).toBe("Start: 4 kulki w wolnych miejscach pod środkiem, 4 drużyny");
+    expect(say("es", summarizeBlueprint(catalogBlueprint("barJump")))[1]).toBe("Inicio: 4 bolas en sitios libres bajo el centro, 4 equipos");
   });
 
   // --- review fix (blueprint) --- a stranger's 1e300 printed every digit: about 400 characters with no break across the panel
