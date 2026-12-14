@@ -118,6 +118,13 @@ on 4 CPUs.
 
 Chromium comes from Playwright's browsers (`PLAYWRIGHT_BROWSERS_PATH`) or `CHROME_PATH`. The CLI never downloads one.
 
+Playwright looks only for the one build its version pins. When the folder `PLAYWRIGHT_BROWSERS_PATH` names holds another
+build, every launch fails with "Executable doesn't exist at …". Then give the command `CHROME_PATH=/usr/bin/google-chrome`,
+or the path of an installed Chromium. Every launcher reads it: the toolbox (`scripts/agent/browser.mjs`), the smoke suite
+(`scripts/smoke-test.mjs`), the picture scripts (`scripts/generate-mode-previews.mjs`, `scripts/generate-og-cards.mjs`) and
+the browser tests (`tests/masterBus.test.ts`, `tests/fightLeagueSound.test.ts`). Never install another Playwright browser
+into that folder to get past it.
+
 ## analyse
 
 `analyse` measures a video and returns numbers: your own clips, and the trending and viral videos of other creators on
