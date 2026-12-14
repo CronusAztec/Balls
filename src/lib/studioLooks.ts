@@ -37,13 +37,25 @@ export function startRunFields(mode: ModeId): (keyof SimulatorSettings)[] {
 }
 // --- end pace-as-look ---
 
-/** A look read into settings: Plain is the page's start look (clip-start), any other its link read on the mode's link base. */
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A look read into settings: Plain is the page's start look (clip-start), any other its link read on the mode's link base.
+ * (--- challenge-on-start --- round four M3.2, D2) The Challenge look plays on the start look: the start look with the fields
+ * the daily deal sets apart from the link base, so its run ends inside the clip as the start look's does. The daily deal itself
+ * (a `daily=` link, Play today's seed: lib/daily.ts dailySettings) stays on the link base, so every past day replays as played.
+ */
 export function lookSettings(mode: ModeId, look: Pick<StudioLook, "kind" | "query">): SimulatorSettings {
   if (look.kind === "plain") return startSettings(mode); // --- pace-as-look ---
-  return settingsFromSearchParams(new URLSearchParams(`mode=${mode}${look.query ? `&${look.query}` : ""}`));
+  const read = settingsFromSearchParams(new URLSearchParams(`mode=${mode}${look.query ? `&${look.query}` : ""}`));
+  if (look.kind !== "daily") return read;
+  // --- challenge-on-start ---
+  const base = defaultSettings(mode);
+  const out = startSettings(mode);
+  for (const key of Object.keys(base) as (keyof SimulatorSettings)[]) if (!same(read[key], base[key])) Object.assign(out, { [key]: read[key] });
+  return out;
+  // --- end challenge-on-start ---
 }
-
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export interface ResolvedLook extends StudioLook {
   settings: SimulatorSettings;

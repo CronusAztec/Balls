@@ -25,8 +25,8 @@ import type { SimulatorSettings } from "@/lib/settings";
  *  - (d) the start query of every mode reads back to its start look;
  *  - (h) no simulator link in the site's code is built by hand from `mode=${…}`: a bare mode link plays the link base, not the
  *    run the page starts in. The links that may name a mode are the start query, the card's and the picture's (cardQuery,
- *    heroQuery: their own settings and seed), a gallery preset's (galleryHref: its literal query) and a mode page's Challenge
- *    look (the daily deal's settings);
+ *    heroQuery: their own settings and seed) and a gallery preset's (galleryHref: its literal query); (--- challenge-on-start ---
+ *    round four M3.2, D2) a mode page's Challenge look plays on the start look since, its link written from its settings;
  *  - (j) (A-g1 review) Reset Category puts a section back without making a third run: a page on the link base stays on the
  *    link's run or lands on the start look's, a page on the start look stays on it.
  * (round two A3b) The link base is frozen: a link made before the paces reads the settings it read then, 1.17.0's, and (A-g2
@@ -305,7 +305,6 @@ describe("(i) a card opens on the same run from the wall and from the studio's p
 const LINK_BUILDERS: readonly { file: string; fn: string; why: string }[] = [
   { file: "src/lib/thumbnails/heroMoments.ts", fn: "cardQuery", why: "a card's link: its own settings and its picture's seed" },
   { file: "src/lib/thumbnails/heroMoments.ts", fn: "heroQuery", why: "a picture's link: its own settings and seed" },
-  { file: "src/lib/modePages.ts", fn: "dailyLookHref", why: "a mode page's Challenge look: the daily deal's settings (Plain is the start query)" },
   { file: "src/lib/studioLooks.ts", fn: "lookSettings", why: "reads a look's settings on the link base into settings: no link" },
 ];
 

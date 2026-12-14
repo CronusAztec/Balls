@@ -3,7 +3,8 @@ import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
 import { GALLERY, galleryHref, type GalleryPreset, type LocalizedText } from "@/content/gallery";
 import { looksOf, type LookKind } from "@/content/looks";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { startQuery, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (server only: the mode pages and the sitemap)
+import { lookRow, lookSettings, startQuery, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (server only: the mode pages and the sitemap)
+import { settingsToSearchParams } from "@/lib/settings"; // --- challenge-on-start ---
 import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1)
 import { MODE_PAGES_PATH, modePagePath, modeSlug } from "@/lib/modePagePath";
 import { CHAIN_LINK_CEILING } from "@/lib/uncap";
@@ -67,18 +68,19 @@ export interface ModePageLook {
  * The looks of a mode as the studio's Looks row lists them (src/content/looks.ts), each with the link that opens it: Plain is the
  * mode's start look (--- pace-as-look --- `startQuery`, what the page itself starts the mode in), the card's look is the card's own
  * link (its seed too), a gallery preset its Try it link (its seed too), the daily challenge's look the mode with those settings.
+ * (--- challenge-on-start --- round four M3.2, D2) The Challenge look plays on the start look (lib/studioLooks.ts lookSettings), so
+ * its link is that look's settings as a link; where it comes out like another look of the row, the row shows it once and so does
+ * the page (only the Challenge look: a gallery preset keeps its own link, its seed and picture, even when the row shows another).
  */
 export function modePageLooks(mode: ModeId): ModePageLook[] {
-  return looksOf(mode).map((look) => {
-    const preset = look.kind === "gallery" ? GALLERY.find((p) => p.id === look.id) : undefined;
-    const href = preset ? galleryHref(preset) : look.kind === "card" ? cardHref(mode) : look.kind === "plain" ? `/simulator?${startQuery(mode)}` : dailyLookHref(mode, look.query);
-    return { id: look.id, kind: look.kind, name: look.name, href, ...(preset ? { preset } : {}) };
-  });
-}
-
-/** --- pace-as-look --- (A-g1 review) The Challenge look's link: the mode with the daily deal's settings (tests/linkBase.test.ts (h) allows this one). */
-function dailyLookHref(mode: ModeId, query: string): string {
-  return `/simulator?${[`mode=${mode}`, query].filter(Boolean).join("&")}`;
+  const row = lookRow(mode); // --- challenge-on-start ---
+  return looksOf(mode)
+    .filter((look) => look.kind !== "daily" || row.looks.some((kept) => kept.kind === "daily")) // --- challenge-on-start ---
+    .map((look) => {
+      const preset = look.kind === "gallery" ? GALLERY.find((p) => p.id === look.id) : undefined;
+      const href = preset ? galleryHref(preset) : look.kind === "card" ? cardHref(mode) : look.kind === "plain" ? `/simulator?${startQuery(mode)}` : `/simulator?${settingsToSearchParams(lookSettings(mode, look)).toString()}`; // (--- challenge-on-start --- the Challenge look)
+      return { id: look.id, kind: look.kind, name: look.name, href, ...(preset ? { preset } : {}) };
+    });
 }
 
 /**

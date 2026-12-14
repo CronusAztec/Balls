@@ -288,7 +288,9 @@ interface LookFindTarget {
    * preset's 1.17.0 link, whose look plays another run since; (--- find-target-follows --- round two A8a) or the link base of a mode
    * without a start look, which its page starts on too (Ball Drop's, Land Claim's wall); (round three M1.2) or a layout of it that
    * no look of the row plays, picked in the panel or named by a link (Land Claim's pyramid); (--- find-every-look --- round four
-   * M3.1) or "lab" for a Mode Lab game that only the lab's own picker opens (no look of the row plays it).
+   * M3.1) or "lab" for a Mode Lab game that only the lab's own picker opens (no look of the row plays it). (--- challenge-on-start
+   * --- round four M3.2, D2) The Challenge look plays on the start look since (lib/studioLooks.ts lookSettings): a "daily" entry on
+   * the link base's run is the daily deal's, which a `daily=` link and Play today's seed play; the Challenge look's own follow.
    */
   look: string;
   run: Partial<SimulatorSettings>;
@@ -325,11 +327,16 @@ interface LookFindTarget {
  * Node and in Chromium, then those of the page's 30. The card look 14 (98 and 97; 0 – median 14.17 s; 13 s holds 112 and 114),
  * Marimba Pachinko 15.5 (77 and 84; 0 – median 15.63 s; 14.5 s holds 88 and 84), the pyramid 17.5 (286 and 287; 0 – median 17.27
  * and 17.28 s, the target with the most runs too). Not fixed, since no entry can: Land Claim's card look and Four Flags are over
- * in 6.7–9.6 s on every seed, under the Find slider's 10 s.
+ * in 6.7–9.6 s on every seed, under the Find slider's 10 s. (--- claim-in-clip --- round four M3.2: one ball a country since, over
+ * at 14.0–18.8 s, with an entry of 16.)
  */
 const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>> = Object.freeze({
   classic: [
     { look: "daily", run: { wallCount: 5, gapSize: 0.4, ballSpeed: 500 }, sec: 36 }, // (13; 30 s: 3) median 43.9 s
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge look on the start look: its five rings at the start look's gap
+    // of 1.0 and speed 500. Before this entry the start look's 18 (11 of 200: the start look has every field of its run, and the
+    // rings are not one of them)
+    { look: "daily", run: { wallCount: 5, gapSize: 1, ballSpeed: 500 }, sec: 12 }, // (23 of 200; 30 s: 1) out at 3.2–31.0 s, median 12.35 s
     { look: "neon-escape", run: { wallCount: 8, gapSize: 1, ballSpeed: 650 }, sec: 13 }, // --- looks-in-clip --- (round three M1.1) (82 of 400; 30 s: 0) out at 4.9–29.4 s, median 14.2 s
     { look: "link", run: { wallCount: 8, gapSize: 1, ballSpeed: 500 }, sec: 21 }, // --- gallery-in-clip --- (29; 18 s: 7) the start look's pace on eight rings (--- looks-in-clip --- Neon Escape's run before round three M1.1, which its earlier links still play)
   ],
@@ -338,6 +345,9 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     // --- find-every-look --- (round four M3.1) the card and Sunset Countdown: the start look's seven targets at speed 700 with the
     // card's ball of 11 (its thicker ring and trail are drawn only), which the pace's 20 s met twice in 80 runs
     { look: "card", run: { targetCount: 7, ballSpeed: 700, ballRadius: 11 }, sec: 13.5 }, // (12 of 80; 20 s: 2) over at 8.9–27.6 s, median 15.9 s
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge look on the start look: its six targets at speed 700 (before, the
+    // page's 30: none of 200). Seeds 1–100: 12, the most runs (seeds 1–40 alone put 17 first, 12 of 80 against 10)
+    { look: "daily", run: { targetCount: 6, ballSpeed: 700 }, sec: 12 }, // (24 of 200; 17 s: 14; 30 s: 0) over at 4.5–28.8 s, median 11.8 s
   ],
   pendulum: [{ look: "link", run: { pwCycleSeconds: 60, pwBaseOscillations: 51 }, sec: 60 }], // IN LINE! at 60.0 s on every seed (--- gallery-in-clip --- a bare link and 1.17.0's galaxy-pendulum; the preset plays the page's 24 s since round two A6)
   polyrhythm: [{ look: "polygon-polyrhythm", run: { prCycleSeconds: 12, prTempos: "custom", prCustom: "3,4,5,6,7,8,9,10" }, sec: 12 }], // in phase at 12.0 s
@@ -426,6 +436,10 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     // one moves it on seeds 1–4, and a time limit under the run's length would cut it; a rebuilt pyramid plays to the limit), not
     // the wall's columns, rows, arena and rule, which it never reads. Seeds 1–200 in both worlds
     { look: "link", run: { lcLayout: "pyramid", lcTeams: 4, lcBalls: 3, lcEvery: 8, lcDuration: 60, lcPyramidSize: 11, lcSteps: 6, lcBlocks: 1144, lcRebuild: false }, sec: 17.5 }, // (286 of 400; 30 s: 0) every pyramid eaten at 16.0–18.9 s, median 17.3 s
+    // --- claim-in-clip --- (round four M3.2) the card's and Four Flags' claim on four teams with one ball a country (the claim of
+    // three a country was over at 7.0–9.6 s, under the Find slider's 10 s): the wall's fields, as the link base's entry names them.
+    // Seeds 1–100 in both worlds, in Node and in Chromium (which play some seeds differently; the medians agree)
+    { look: "card", run: { lcLayout: "wall", lcCols: 24, lcRows: 12, lcArena: "square", lcTeams: 4, lcBalls: 1, lcRule: "claim", lcEvery: 8, lcDuration: 60 }, sec: 16 }, // (102 of 200, Chromium 95; 30 s: 0) over at 14.0–18.8 s, median 15.9 s
   ],
   // --- find-target-follows --- (round three) the 800 Layers look: a Power Layers run lasts what its settings fix, the same on
   // every seed (powerLayersFixedDurationSec: the plan's hits times the bounce period, plus the celebration), so its target is that
@@ -469,7 +483,12 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   ],
   // Circle Royale: twelve circles on the link base's ball speed 400 in the round arena (before, the page's 30: 4 of 80). No length
   // stands out (20 s holds 10), so it is one of the walk's listed exceptions: none of seeds 1–12 meets it
-  battle: [{ look: "circle-royale", run: { btCount: 12, btArena: "circle", btHp: 10, btDamage: 1, btShrink: true, btPowerUps: true, arenaNudge: 0.5, ballSpeed: 400, ballRadius: 8 }, sec: 19.5 }], // (12 of 80; 30 s: 4) over at 12.6–34.6 s, median 21.6 s
+  battle: [
+    { look: "circle-royale", run: { btCount: 12, btArena: "circle", btHp: 10, btDamage: 1, btShrink: true, btPowerUps: true, arenaNudge: 0.5, ballSpeed: 400, ballRadius: 8 }, sec: 19.5 }, // (12 of 80; 30 s: 4) over at 12.6–34.6 s, median 21.6 s
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge look on the start look: ten squares at its speed 700 (before,
+    // the page's 30: none of 200). Seeds 1–100 in both worlds, which Node and Chromium play the same
+    { look: "daily", run: { btCount: 10, btArena: "box", btHp: 10, btDamage: 1, btShrink: true, btPowerUps: true, arenaNudge: 0.5, ballSpeed: 700, ballRadius: 8 }, sec: 16.5 }, // (22 of 200; 30 s: 0) over at 8.3–26.8 s, median 16.7 s
+  ],
   // Neon Flag Raid, which plays the link base (so do the Challenge look and a bare link): two a team, three captures to win.
   // Find raises the clip past its target, and the time limit with it (lib/physics/modes/arenaGames.ts ctfFinderSettings), so
   // the games that end on time end 1.5–2.5 s past any target – the 20 of 80 at 32.0 s that 31.5 s holds at the page's 30 end at

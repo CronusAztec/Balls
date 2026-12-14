@@ -1829,7 +1829,9 @@ it. `src/app/[locale]/modes/[mode]/page.tsx` draws it at build time (`generateSt
 `src/lib/modePages.ts`, and every word on it is copy that exists elsewhere: the mode's card picture, name and one-liner
 (`Modes.<id>`), **Open in the studio** as the main action (the card's own look and seed, `cardHref`), how it plays (the intro of
 its block in the studio, `MODE_INTROS`, or for the ten blocks without one the page's own `ModePage.intro.<mode>`), its looks (the gallery's presets as cards, then Plain, the card's look and the daily
-challenge's, as the studio's Looks row lists them), the first settings of its own block with their names and tips
+challenge's, as the studio's Looks row lists them; --- challenge-on-start --- round four M3.2: the Challenge look is the start
+look with the fields the daily deal sets, `lookSettings`, so its run ends inside the clip, and a `daily=` link keeps the deal on
+the link base), the first settings of its own block with their names and tips
 (`MODE_FIRST_SETTINGS`; their values, such as the arms tip's ceiling, from `MESSAGE_VALUES`) and the basics the studio's
 starter block shows in that mode as plain words (--- dead-controls --- round three S3.1: less the ball rows and the theme cards
 that change nothing in it on its start look, `src/lib/panelRows.ts`, so Wave Tank's page lists the theme, the clip length and
@@ -2701,7 +2703,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `conveyor` | balls riding the belt and dropping into the rainbow rings | 1 | 6.8 s | `cvi=2&face=cute` | – |
 | `orbGrid` | the orbs' wave at its peak | 3 | 12.5 s | `ogC=44&ogR=43&ogD=corner&ogS=0.8&ogB=0.882&ogRhythm=corner&ogCycle=26&ogHud=0` | x 0.506 · y 0.567 · zoom 1.25 |
 | `fightLeague` | Thor's Thunder Strike crashing down on Loki on the noir stage: white hit particles over the black arena, the HP numbers in the discs | 1 | 9.45 s | – | x 0.5 · y 0.361 · zoom 1.151 |
-| `landClaim` | half the wall taken: the columns a mosaic of the four countries' colours | 3 | 5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0` | x 0.5 · y 0.587 · zoom 1.25 |
+| `landClaim` | half the wall taken: the columns a mosaic of the four countries' colours | 3 | 11.5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0&lcb=1` | x 0.5 · y 0.587 · zoom 1.25 |
 | `starChords` | the five stars just closed together: every chord drawn, the inner circles lit, the closing flash | 1 | 12.3 s | `dur=16&lh=0` | zoom 1.2 |
 | `hoops` | all eight beads up at the top spin, lined up level across the face-on rainbow hoops (g/ω² under the centre) | 1 | 18 s | `bg1=0b1020&bg2=0b1020&lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | – |
 | `ellipseFoci` | the volley mid-flight on the felt: a rainbow arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&dur=12&lh=0` | – |

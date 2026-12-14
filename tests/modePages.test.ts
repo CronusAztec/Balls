@@ -13,8 +13,9 @@ import { RING_ESCAPE_KEYS } from "@/components/simulator/sections/RingEscapeSect
 import { MESSAGE_VALUES, META_DESCRIPTION_MAX, MODE_CARD_WORDS, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_INTROS, MODE_PAGES_PATH, modeMetaDescription, modeOfSlug, modeOgImagePath, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import { createTranslator } from "next-intl";
 import { DAILY_EPOCH, DAILY_POOL, addDays, dailyChallenge, dailySettings, type DailyChallenge } from "@/lib/daily"; // --- pace-as-look --- (round two A3b) the Challenge look
-import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
-import { lookPatch, lookRow, startSettings } from "@/lib/studioLooks";
+import { defaultSettings, settingsFromSearchParams, type SimulatorSettings } from "@/lib/settings";
+import { lookPatch, lookRow, lookSettings, startSettings } from "@/lib/studioLooks";
+import { looksOf } from "@/content/looks"; // --- challenge-on-start ---
 import type { ModeId } from "@/lib/physics/types";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -120,31 +121,46 @@ describe("mode pages: what each shows", () => {
     expect(GALLERY.every((preset) => modePageLooks(preset.mode).some((look) => look.id === preset.id))).toBe(true);
   });
 
-  // --- pace-as-look --- (round two A3b) The Challenge look is the daily deal's look: the mode page's link and the studio's chip
-  // open the run a day of that mode plays (its seed aside), on the link base like every daily deal. Race, runner and paddle keep
-  // 1.17.0's deals, so every past day replays as it was played; their start look's pace is not the deal's (lead decision 2).
-  it("opens the Challenge look on the daily deal's run, and race, runner and paddle on 1.17.0's deals", () => {
+  // --- pace-as-look --- (round two A3b) The daily deal plays on the link base, like every daily deal: race, runner and paddle
+  // keep 1.17.0's deals, so every past day replays as it was played; their start look's pace is not the deal's (lead decision 2).
+  // --- challenge-on-start --- (round four M3.2, D2) The Challenge look plays on the start look since: the start look with the
+  // fields the daily deal sets apart from the link base, so its run ends inside the clip as the start look's does. The mode page's
+  // link and the studio's chip open that run (its seed aside); where it comes out like another look of the row, the row shows that
+  // look once and the page leaves the Challenge link out. (Before, round two A3b's rule: the Challenge look was the deal's run.)
+  it("opens the Challenge look on the start look with the daily deal's fields where the row keeps it, and race, runner and paddle's deals on 1.17.0's", () => {
     const deals = new Map<ModeId, DailyChallenge>();
     for (let day = 0; deals.size < DAILY_POOL.length && day < 1000; day++) {
       const challenge = dailyChallenge(addDays(DAILY_EPOCH, day));
       if (!deals.has(challenge.mode)) deals.set(challenge.mode, challenge);
     }
     expect(deals.size).toBe(DAILY_POOL.length);
+    const gone: ModeId[] = [];
     for (const mode of modePageModes()) {
       const look = modePageLooks(mode).find((candidate) => candidate.kind === "daily");
       const deal = deals.get(mode);
-      expect([mode, !!look]).toEqual([mode, !!deal]);
-      if (!look || !deal) continue;
+      const row = lookRow(mode);
+      const chip = row.looks.find((candidate) => candidate.kind === "daily");
+      expect([mode, !!look]).toEqual([mode, !!deal && !!chip]);
+      if (!deal) continue;
+      if (!chip) gone.push(mode);
+      // the Challenge look's run: the start look, and the deal's value of every field the deal sets apart from the link base
+      const run = dailySettings(deal);
+      const base = defaultSettings(mode);
+      const start = startSettings(mode);
+      const challenge = lookSettings(mode, looksOf(mode).find((candidate) => candidate.kind === "daily")!);
+      const fields = Object.keys(base) as (keyof SimulatorSettings)[];
+      const own = fields.filter((key) => JSON.stringify(run[key]) !== JSON.stringify(base[key]));
+      for (const key of fields) expect([mode, key, challenge[key]]).toEqual([mode, key, own.includes(key) ? run[key] : start[key]]);
+      if (!look || !chip) continue;
       const url = new URL(look.href, "https://example.com/en/");
       expect([mode, url.searchParams.has("seed")]).toEqual([mode, false]);
-      const run = dailySettings(deal);
-      expect(settingsFromSearchParams(url.searchParams), mode).toEqual(run);
-      // the studio's Looks row: the chip of that look (or of an earlier look it comes out like) put on a page in the start look
-      const row = lookRow(mode);
-      const chip = row.looks.find((candidate) => row.keys.every((key) => JSON.stringify(candidate.settings[key]) === JSON.stringify(run[key])));
-      expect([mode, !!chip]).toEqual([mode, true]);
-      if (chip) expect({ ...startSettings(mode), ...lookPatch(row, chip, startSettings(mode)) }, mode).toEqual(run);
+      expect(settingsFromSearchParams(url.searchParams), mode).toEqual(challenge);
+      // the studio's Looks row: the Challenge chip put on a page in the start look plays that run
+      expect({ ...start, ...lookPatch(row, chip, start) }, mode).toEqual(challenge);
     }
+    // the trade-off of D2: the Challenge looks that come out like another look of the row (the card's, or Plain for String Battle,
+    // whose deal sets nothing) are shown once, as that look, and leave their page; Ball Drop's was its card's run before too
+    expect(gone.sort()).toEqual(["ctf", "drop", "glass", "multipliers", "paddle", "race", "stringBattle", "vortex"]);
     // 1.17.0's deals, as 1.17.0 wrote the day's query: their run fields on the link base, 1.17.0's (8 screens; 24 obstacles at
     // 0.6; no goal), not the start look's pace (6 screens; 18 at 0.85; 20 catches)
     const DEALS_1_17_0 = {

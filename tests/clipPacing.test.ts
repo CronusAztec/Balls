@@ -348,6 +348,17 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     if (!found) throw new Error(`${mode} has no look ${look}`);
     return { ...start, ...lookPatch(row, found, start) };
   }
+  /**
+   * --- challenge-on-start --- (round four M3.2, D2) The daily deal's run of `mode`, as a `daily=` link and Play today's seed play
+   * it: the deal's look read on the link base. The Challenge look of the Looks row ("daily") plays on the start look since.
+   */
+  function onDeal(mode: ModeId): SimulatorSettings {
+    const deal = DAILY_POOL.find((entry) => entry.mode === mode);
+    if (!deal) throw new Error(`${mode} has no daily deal`);
+    return settingsFromSearchParams(new URLSearchParams([`mode=${mode}`, deal.look].filter(Boolean).join("&")));
+  }
+  /** A row of TARGETS read into settings: "start" the start look, "deal" the daily deal's run, any other a look of the row. */
+  const settingsOfKey = (mode: ModeId, look: string) => (look === "start" ? startSettings(mode) : look === "deal" ? onDeal(mode) : onLook(mode, look));
 
   it("follows the page's own target, keeps a typed one while the mode stays, and starts a new mode on its own", () => {
     // the page's own: a look, a share code, a preset or Reset put another run on the page
@@ -398,6 +409,14 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     classic.type(36);
     expect(classic.put(onLook("classic", "daily"))).toBe(36);
     expect(classic.put(startSettings("classic"))).toBe(36);
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge look plays on the start look since, with a target of its own
+    // (12; the daily deal's run keeps its 36): a typed 12, equal to it, stays through the look and Plain too
+    const challenge = page(startSettings("classic"));
+    expect(challenge.put(onLook("classic", "daily"))).toBe(12);
+    expect(challenge.put(startSettings("classic"))).toBe(18);
+    challenge.type(12);
+    expect(challenge.put(onLook("classic", "daily"))).toBe(12);
+    expect(challenge.put(startSettings("classic"))).toBe(12);
   });
 
   it("looks up an exact look first, then the start look, then the pace, then the page's 30", () => {
@@ -439,7 +458,8 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
   const TARGETS: Record<string, number> = {
     "classic/start": 18, // before 30 (1 run of 200 within ± 0.5 s; now 27)
     "classic/card": 18, // (0; 26)
-    "classic/daily": 36, // (3; 13)
+    "classic/deal": 36, // (3; 13) --- challenge-on-start --- (round four M3.2, D2: the daily deal's run on the link base, a `daily=` link's; the Challenge look's until then)
+    "classic/daily": 12, // --- challenge-on-start --- (round four M3.2, D2) the Challenge look on the start look: five rings at gap 1.0 and speed 500 (the start look's 18: 11 of 200; 23 of 200, seeds 1–100)
     "classic/neon-escape": 13, // --- gallery-in-clip --- (round two A6: before 30, its runs never ended) --- looks-in-clip --- (round three M1.1: ball speed 650; 82 of 400, seeds 1–200; 30 s: 0; at speed 500 its 21 held 50 of 400)
     "accumulation/start": 15.5, // (5; 20 of 400, seeds 1–200) --- aimed-launch --- (round two A10a: the aimed launch at speed 500; 14.5 before, 12 of 200; A-g7 review: 18 of 400 with the forecast launch and the 60-degree fan)
     "accumulation/card": 18.5, // --- aimed-launch --- (A-g7 review) the start look's six spikes (15.5 s: 2; 19 of 400; 10 s holds 22, whose runs freeze a median 6 balls against 14)
@@ -455,7 +475,8 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "conveyor/pastel-conveyor": 21, // (0; 93)
     "conveyor/bowl-overflow": 25.5, // (0; 109)
     "ctf/start": 20, // (8; 12)
-    "target/daily": 20, // - (20)
+    "target/deal": 20, // - (20) (--- challenge-on-start --- the daily deal's run; the Challenge look's until round four M3.2)
+    "target/daily": 12, // --- challenge-on-start --- (round four M3.2, D2) six targets at the start look's speed 700 (30 s: 0; 24 of 200, seeds 1–100; 17 s: 14)
     "pendulum/galaxy-pendulum": 24, // --- gallery-in-clip --- (round two A6) the page's 24 s cycle: IN LINE! at 24.0 s (its 1.17.0 run: 60)
     "polyrhythm/polygon-polyrhythm": 12, // in phase at 12.0 s (before 24)
     "spiralGlass/card": 19.5, // (0; 182)
@@ -463,22 +484,24 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "shatter/card": 13, // (2; 22)
     "runner/card": 20.5, // (22; 104)
     "runner/retro-runner": 25.5, // (0; 86)
-    "runner/daily": 32, // (20; 44) A-g2 review: 1.17.0's deal on the link base
+    "runner/deal": 32, // (20; 44) A-g2 review: 1.17.0's deal on the link base (--- challenge-on-start --- the Challenge look's until round four M3.2)
+    "runner/daily": 22, // --- challenge-on-start --- (round four M3.2, D2) the start look's pace under the deal's face: the pace's 22 (20 of 80)
     "vortex/neon-vortex": 22.5, // --- gallery-in-clip --- (round two A6) the ring release, 22.5 s on every seed (its 1.17.0 run: 41.5)
-    "vortex/daily": 30, // (0; 82)
+    "vortex/deal": 30, // (0; 82) (--- challenge-on-start --- the daily deal's run; round four M3.2: the Challenge look is the card's run since, one chip)
     "bullseye/card": 17.5, // (round two A5: the card plays the start look's run, the pace's target; its earlier run had 10 of its own) (--- paced-start-looks --- round two A9: the start look's shot every 1.4 s, its own target; the pace's 25 before)
     "bullseye/candy-darts": 10.5, // (0; 94)
     "race/grand-prix": 24, // --- gallery-in-clip --- (round two A6) ten racers on the pace's 6 screens (39; 44) (its 1.17.0 run: 30)
-    "race/daily": 27.5, // (20; 40) A-g2 review: 1.17.0's deal on the link base
+    "race/deal": 27.5, // (20; 40) A-g2 review: 1.17.0's deal on the link base (--- challenge-on-start --- round four M3.2: the Challenge look is the card's run since, one chip)
     "journey/card": 22.5, // (32; 42)
     "journey/pastel-commute": 22.5, // (32; 42)
     "maze/card": 10.5, // (12; 20)
     "maze/red-maze-race": 27.5, // --- looks-in-clip --- (round three M1.1: the clip limit of 25 s; 238 of 400, seeds 1–200, the 234 runs the limit ends at 27.5 s among them; 30 s: 0 – before, the 60 s limit and the page's 30: 16 of 400)
     "paddle/sunset-keep-up": 21.5, // --- looks-in-clip --- (round three M1.1: a goal of 15 catches; 108 of 400, seeds 1–200; 30 s: 0 – before, no goal: 19.5, 18 of 400)
-    "paddle/daily": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run until round three M1.1
+    "paddle/deal": 19.5, // (2; 12) A-g2 review: 1.17.0's deal, Sunset Keep-Up's run until round three M1.1 (--- challenge-on-start --- round four M3.2: the Challenge look is the card's run since, one chip)
     "paint/rainbow-paint": 16, // --- gallery-in-clip --- (round two A6, A-g5 review) Guide to the Gaps at speed 600 (0; 44) (at speed 400: 24; its 1.17.0 run: 67.5)
     "portal/aurora-portals": 16, // --- gallery-in-clip --- (round two A6) the start look's run and target (its 1.17.0 run: 30) --- portal-options --- (round three M3.1: five pairs of four jumps at ball speed 600, 120 of 1,200 within ± 0.5 s on seeds 1–600 in both worlds; 30 s: 4 – before, five pairs of three at 400: 16.5)
-    "portal/daily": 30, // (6; 4: Portal's link base, which keeps the page's 30)
+    "portal/deal": 30, // (6; 4: Portal's link base, which keeps the page's 30) (--- challenge-on-start --- the Challenge look's until round four M3.2)
+    "portal/daily": 16, // --- challenge-on-start --- (round four M3.2, D2) the start look's run under the deal's glow and shockwave: the start look's 16
     "lines/string-art": 21, // --- gallery-in-clip --- (round two A6) 64 strings (0; 112) (its 1.17.0 run, endless: 30)
     "grow/matrix-grow": 14, // --- gallery-in-clip --- (round two A6) the multiply law to the fill (0; 92)
     "collide/squishy-orbs": 21.5, // --- gallery-in-clip --- (round two A6) the pour at 14 s (0; 80 of 80)
@@ -541,26 +564,34 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     "blueprint/wake-the-sleepers": 15.5, // (0; 18)
     "blueprint/bar-jump": 22, // (0; 17)
     "multipliers/multiplier-mayhem": 20.5, // (0; 13)
-    "multipliers/daily": 13.5, // (0; 14) three balls on the link base's eight rows
+    "multipliers/deal": 13.5, // (0; 14) three balls on the link base's eight rows (--- challenge-on-start --- the daily deal's run; round four M3.2: the Challenge look is the card's run since, one chip)
     "battle/circle-royale": 19.5, // (4; 12) no length stands out: 20 s holds 10
     "ctf/neon-flag-raid": 25, // (2; 4) the link base's median 24.8 s: the time limit moves with the target, so 31.5 s holds none
-    "ctf/daily": 25, // (2; 4) the link base's run under the glow
+    "ctf/deal": 25, // (2; 4) the link base's run under the glow (--- challenge-on-start --- the daily deal's; round four M3.2: the Challenge look is the card's run since, one chip)
     "accumulation/frozen-spikes": 17.5, // (3; 6)
     "target/card": 13.5, // (the pace's 20: 2; 12)
     "target/sunset-countdown": 13.5, // (2; 12) the card's run
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge looks on the start look that are chips of their own (seeds 1–100
+    // in both worlds, of 200, Node and Chromium alike for these: before, the deal's run and its target) and --- claim-in-clip --- Land
+    // Claim's card and Four Flags with one ball a country (before, over at 7.0–9.6 s on every seed, under the Find slider's 10 s)
+    "battle/daily": 16.5, // (0; 22) ten squares at the start look's speed 700, over at 8.3–26.8 s
+    "shatter/daily": 15, // the start look's pace under the deal's glow and shatter: the pace's 15 (12 of 80)
+    "box/daily": 19.5, // the start look's box under the deal's shape: the start look's 19.5 (16 of 80)
+    "landClaim/card": 16, // (0; 102, Chromium 95) over at 14.0–18.8 s, median 15.9 s
+    "landClaim/flag-wall": 16, // the card's run under Four Flags' dressing and clip of 20 s
   };
 
   it("gives each look its own target", () => {
     for (const [key, sec] of Object.entries(TARGETS)) {
       const [mode, look] = key.split("/") as [ModeId, string];
-      expect([key, clipPacingFindSec(look === "start" ? startSettings(mode) : onLook(mode, look))]).toEqual([key, sec]);
+      expect([key, clipPacingFindSec(settingsOfKey(mode, look))]).toEqual([key, sec]);
     }
   });
 
   // seeds 1–12 of the laptop world (1–6 for the four costliest runs, 1–20 for the two looks with the fewest runs on a target),
   // the page's own request: the target lands at least one run within ± 0.5 s, and at least as many as the page's 30 (Classic's
-  // Challenge look 1 and 1 here, 13 and 3 of 200); a fixed-length run is its target
-  const SEEDS_OF: Record<string, number> = { "collide/start": 6, "conveyor/bowl-overflow": 6, "multiply/start": 6, "classic/daily": 20, "ctf/start": 20, "collide/squishy-orbs": 6 /* --- gallery-in-clip --- */, "battle/circle-royale": 20, "blueprint/colour-conquest": 20 /* --- find-every-look --- (round four M3.1: two looks on which no length stands out, the walk's listed exceptions below) */ };
+  // daily deal 1 and 1 here, 13 and 3 of 200: its Challenge look's until round four M3.2); a fixed-length run is its target
+  const SEEDS_OF: Record<string, number> = { "collide/start": 6, "conveyor/bowl-overflow": 6, "multiply/start": 6, "classic/deal": 20 /* (--- challenge-on-start --- round four M3.2: the Challenge look's run until then) */, "ctf/start": 20, "collide/squishy-orbs": 6 /* --- gallery-in-clip --- */, "battle/circle-royale": 20, "blueprint/colour-conquest": 20 /* --- find-every-look --- (round four M3.1: two looks on which no length stands out, the walk's listed exceptions below) */ };
   it("lands the runs of each look it gives a target", { timeout: 240_000 }, async () => {
     const world = { width: 800, height: 450 };
     const near = (ends: number[], t: number) => ends.filter((end) => Math.abs(end - t) <= 0.5 + 1e-9).length;
@@ -568,7 +599,7 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
       if (sec === 30) continue;
       await breathe(); // --- find-every-look --- (round four M3.1: the rows of every look take this past a minute; --- colour-sort-payoff --- below)
       const [mode, look] = key.split("/") as [ModeId, string];
-      const settings = look === "start" ? startSettings(mode) : onLook(mode, look);
+      const settings = settingsOfKey(mode, look);
       const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: sec, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: sec, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
       const fixed = fixedRunDurationSec(mode, request.modeSettings);
       if (fixed !== null) {
@@ -945,17 +976,22 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
     expect([clipPacingFindSec(start), clipPacingFindSec(base), clipPacingFindSec({ ...start, ballSpeed: 400 }), clipPacingFindSec({ ...start, btCount: 8 })]).toEqual([17.5, 30, 30, 30]);
   });
 
-  it("keeps the Challenge look and Circle Royale on the link base's pace, each its own chip of the Looks row", () => {
+  it("keeps Circle Royale and the daily deal on the link base's pace, the Challenge look on the start look's, each its own chip of the Looks row", () => {
     const row = lookRow("battle");
     expect(row.looks.map((look) => look.id)).toEqual(["plain", "card", "circle-royale", "daily"]);
     const start = startSettings("battle");
     const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
     // the card is the start look under the hero look's glow: the same squares, HP and speed
     expect([on("card").btCount, on("card").btHp, on("card").ballSpeed, on("card").showGlow, start.showGlow]).toEqual([12, 10, 700, true, false]);
-    // a look is read on the link base: Circle Royale's twelve and the Challenge look's ten squares play at speed 400, as before;
-    // --- find-every-look --- (round four M3.1) Circle Royale offers its own 19.5 s (before, the page's 30), the Challenge look 30
+    // a look is read on the link base: Circle Royale's twelve squares play at speed 400, as before;
+    // --- find-every-look --- (round four M3.1) Circle Royale offers its own 19.5 s (before, the page's 30)
     expect([on("circle-royale").btCount, on("circle-royale").ballSpeed, on("circle-royale").btArena, clipPacingFindSec(on("circle-royale"))]).toEqual([12, 400, "circle", 19.5]);
-    expect([on("daily").btCount, on("daily").ballSpeed, clipPacingFindSec(on("daily"))]).toEqual([10, 400, 30]);
+    // --- challenge-on-start --- (round four M3.2, D2) the Challenge look's ten squares play at the start look's speed 700 and
+    // offer 16.5 s (seeds 1–100 in both worlds: 22 of 200 within 0.5 s, over at 8.3–26.8 s); the daily deal itself (a `daily=`
+    // link, Play today's seed) keeps its ten squares at speed 400 and the page's 30, as the Challenge look did until then
+    expect([on("daily").btCount, on("daily").ballSpeed, clipPacingFindSec(on("daily"))]).toEqual([10, 700, 16.5]);
+    const deal = settingsFromSearchParams(new URLSearchParams(`mode=battle&${DAILY_POOL.find((entry) => entry.mode === "battle")!.look}`));
+    expect([deal.btCount, deal.ballSpeed, clipPacingFindSec(deal)]).toEqual([10, 400, 30]);
   });
 
   // measured when this was written, through the finder's engine: seeds 1–24 in both worlds (which play the mode the same) – the
@@ -1349,12 +1385,12 @@ describe("--- find-every-look --- (round four M3.1) every look a visitor opens o
    * The listed exceptions, each named: runs on which no length stands out, whose target meets none of seeds 1–12 in a world,
    * so the walk asks one of seeds 1–40 there (the audit's seeds; in brackets the runs within ± 0.5 s of 80 in both worlds, the
    * most any 0.5 s step holds after them). Power Layers' bare link (120 layers, 8.8 s on every seed) is the other listed
-   * exception: no look plays it, so the walk never meets it. Land Claim's card look and its Flag Wall are over before the Find
-   * slider's 10 s on every seed (round four M3.2 lengthens them): no target can be theirs.
+   * exception: no look plays it, so the walk never meets it. --- challenge-on-start --- (round four M3.2, D2) Classic's and
+   * Portal's Challenge looks play on the start look since and land their 12 s and 16 s on seeds 1–12 in both worlds: off the list.
+   * Capture the Flag's plays its start look's run under the deal's glow, the card's run (the Looks row shows it once, as the card,
+   * and the mode page leaves it out): listed with them, its 20 s first met on seed 17 in both worlds.
    */
   const SPREAD: Record<string, string> = {
-    "classic/daily": "36 s (7; 42.5 s: 7) over at 14.0–66 s",
-    "portal/daily": "the link base's 30 s (2 at its own clip; 26.5 s: 8) over at 10.6–60 s",
     "colorMatch/start": "the pace's 22 s (6; 21 s: 8) over at 10.0–41.5 s",
     "maze/start": "the pace's 15 s (12) over at 6.7–27.5 s",
     "mergeRing/start": "the pace's 23 s (12; 19.5 s: 18) over at 15.5–33.4 s",
@@ -1362,15 +1398,18 @@ describe("--- find-every-look --- (round four M3.1) every look a visitor opens o
     "mergeRing/neon-merge": "the start look's run under Neon Merge's dressing",
     "ctf/start": "20 s (6 below the time limit; its 27.0 s: 22) over at 6.8–27 s",
     "ctf/card": "the start look's run under the card's glow",
+    "ctf/daily": "the start look's run under the deal's glow, the card's (--- challenge-on-start --- round four M3.2, D2; before, the deal's 25 s on the link base)",
     "battle/circle-royale": "19.5 s (12; 20 s: 10) over at 12.6–34.6 s",
     "blueprint/colour-conquest": "10 s (Chromium 7, Node 5; 11 s and 13 s: 6) over at 4.7–28.7 s",
     "blueprint/conquer": "Colour Conquest's game by its name",
     "blueprint/tierClimb": "21 s (Chromium 11, Node 11) over at 15.3–60 s",
   };
-  const UNDER_TEN: Record<string, string> = {
-    "landClaim/card": "the claim on four teams of the card: over at 7.0–9.2 s",
-    "landClaim/flag-wall": "the card's claim with the Flag Wall's dressing: over at 7.0–9.2 s",
-  };
+  /**
+   * The looks whose every run is over before the Find slider's 10 s, so no target can be theirs. --- claim-in-clip --- (round
+   * four M3.2) Land Claim's card look and Four Flags were (over at 7.0–9.2 s); one ball a country plays their claim to 14.0–18.8 s
+   * since, and both offer 16 s: none is left, and a look that comes back under 10 s fails the walk until it is listed here.
+   */
+  const UNDER_TEN: Record<string, string> = {};
 
   it("walks each mode's start look, its Looks row and mode page, every gallery preset and every Mode Lab game, and keeps each look's target through a reload and its dressing", { timeout: 60_000 }, async () => {
     const names = new Set(routes.map(nameOf));

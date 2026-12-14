@@ -572,16 +572,18 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-every-mode --- seed 1: the run ends at 8.2 s of its 12 s clip in the 800 × 450 world (8 s in a phone's 450 × 450)
+  // (--- claim-in-clip --- round four M3.2: one ball a country, the card's run, and a clip of 20 s: seed 1 ends at 16.5 s in the
+  // 800 × 450 world and 15.8 s in a phone's 450 × 450, the wall 56 % claimed at 12 s; the old run was over before Find's 10 s)
   {
     id: "flag-wall",
     mode: "landClaim",
-    query: "mode=landClaim&glow=1&two=1&dur=12&teams=France*0055a4*%F0%9F%87%AB%F0%9F%87%B7%2CBrazil*009c3b*%F0%9F%87%A7%F0%9F%87%B7%2CSpain*aa151b*%F0%9F%87%AA%F0%9F%87%B8%2CColombia*fcd116*%F0%9F%87%A8%F0%9F%87%B4&tn=0&tsb=0&lcm=claim&lch=0&seed=1",
-    previewAt: 5,
+    query: "mode=landClaim&glow=1&two=1&dur=20&teams=France*0055a4*%F0%9F%87%AB%F0%9F%87%B7%2CBrazil*009c3b*%F0%9F%87%A7%F0%9F%87%B7%2CSpain*aa151b*%F0%9F%87%AA%F0%9F%87%B8%2CColombia*fcd116*%F0%9F%87%A8%F0%9F%87%B4&tn=0&tsb=0&lcb=1&lcm=claim&lch=0&seed=1",
+    previewAt: 12,
     name: { en: "Four Flags", pl: "Cztery flagi", es: "Cuatro banderas" },
     description: {
-      en: "France, Brazil, Spain and Colombia knock blocks off the wall for their colour. Most blocks wins in a few seconds.",
-      pl: "Francja, Brazylia, Hiszpania i Kolumbia strącają klocki ze ściany dla swojego koloru. Po kilku sekundach wygrywa ta z największą liczbą.",
-      es: "Francia, Brasil, España y Colombia tiran bloques del muro para su color. En unos segundos gana quien tenga más.",
+      en: "France, Brazil, Spain and Colombia fight for the wall. Most blocks wins.",
+      pl: "Francja, Brazylia, Hiszpania i Kolumbia walczą o ścianę. Kto ma najwięcej klocków, wygrywa.",
+      es: "Francia, Brasil, España y Colombia luchan por el muro. Gana el de más bloques.",
     },
   },
   // --- gallery-every-mode --- the mode keeps going to the end of its 30 s clip (no end of its own inside it)
