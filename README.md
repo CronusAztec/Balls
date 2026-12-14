@@ -1843,7 +1843,7 @@ that change nothing in it on its start look, `src/lib/panelRows.ts`, so Wave Tan
 the top text; a mode with no settings of its own titles the section as the basics), and four related modes from its
 shelf. Its head has its own title, snippet, canonical address and hreflang set (`pageMetadata`) and its own social card,
 `public/og/modes/<slug>.jpg` (1200 × 630, the card picture beside the brand: `npm run og:cards -- --modes`, or `--mode <id>`
-after a mode's card picture changes). Sixteen card pictures carry words the canvas draws, a counter or a banner
+after a mode's card picture changes). Nineteen card pictures carry words the canvas draws, a counter or a banner
 (`MODE_CARD_WORDS`): those modes have a Polish and a Spanish card too, `public/og/modes/<locale>/<slug>.jpg`, drawn from the
 same moment rendered in that language (`CARD_LOCALE=pl OUT_DIR=<dir> MODES=<the list> node scripts/generate-mode-previews.mjs`
 against the served export, then `node scripts/generate-og-cards.mjs --modes --locale pl --pictures <dir>`), so no Polish or

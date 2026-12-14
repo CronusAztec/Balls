@@ -219,8 +219,9 @@ export const MODE_PAGE_INTROS: readonly ModeId[] = ["accumulation", "colorMatch"
  * Spanish social cards are drawn from the same moment rendered in that language (public/og/modes/<locale>/<slug>.jpg), so a
  * link preview never shows English words to a Polish or Spanish reader. Every other card has no words and serves every language.
  * (--- conveyor-count --- Lane E, E6: the Conveyor Belt's card shows its big counter and the word under it.)
+ * (--- mode-card-words --- round four: Mode Lab's card shows Ring Breaker's title and its RINGS and BALLS counters.)
  */
-export const MODE_CARD_WORDS: readonly ModeId[] = ["accumulation", "battle", "brickRebuild", "bullseye", "colorMatch", "conveyor", "ctf", "illusion", "lines" /* --- string-art --- (its strings counter) */, "mergeRing", "multipliers", "paint", "perfectFit", "portal", "race", "songRing", "spiralGlass", "territory"];
+export const MODE_CARD_WORDS: readonly ModeId[] = ["accumulation", "battle", "blueprint" /* --- mode-card-words --- (Ring Breaker's title and counters) */, "brickRebuild", "bullseye", "colorMatch", "conveyor", "ctf", "illusion", "lines" /* --- string-art --- (its strings counter) */, "mergeRing", "multipliers", "paint", "perfectFit", "portal", "race", "songRing", "spiralGlass", "territory"];
 
 /** The social card of a mode page in a language: its own picture for a mode with words in a language other than English. */
 export function modeOgImagePathIn(mode: ModeId, locale: string): string {
