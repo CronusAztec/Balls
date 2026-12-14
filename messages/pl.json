@@ -2635,7 +2635,7 @@
     },
     "doublePendulum": {
       "name": "Harfa z podwójnym wahadłem",
-      "description": "Nad harfą chaotycznie kołyszą się ramiona wahadeł. Każda struna, którą przetną, gra nutę."
+      "description": "Nad harfą chaotycznie kołyszą się przegubowe ramiona. Każda struna, którą przetną, gra nutę."
     },
     "illusion": {
       "name": "Iluzja okręgu",
@@ -3512,7 +3512,7 @@
     "fallbackCodecs": "Ta przeglądarka nie ma kodera H.264, VP9 ani VP8 z dźwiękiem AAC lub Opus do szybkiego eksportu, więc klip jest nagrywany w czasie rzeczywistym przez Nagraj wideo.",
     "unsupportedNote": "Szybki eksport wymaga WebCodecs (aktualny Chrome, Edge, Safari lub Firefox); tutaj nagrywa w czasie rzeczywistym.",
     "handPlayNote": "Przebiegu sterowanego ręcznie nie da się wyeksportować szybko – eksport rozegrałby go bez ciebie. Nagraj go w czasie rzeczywistym przez Nagraj wideo albo włącz z powrotem automatyczny skok / automatyczną platformę.",
-    "error": "Szybki eksport nie powiódł się ({message}). Nagraj wideo nadal działa.",
+    "error": "Szybki eksport nie powiódł się ({message}). Przycisk Nagraj wideo nadal działa.",
     "errorLoad": "Szybki eksport się nie wczytał. Sprawdź połączenie i spróbuj ponownie. Przycisk Nagraj wideo nadal działa."
   },
   "ArenaGames": {
