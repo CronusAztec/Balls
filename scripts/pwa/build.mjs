@@ -45,10 +45,16 @@ export const MAX_CRITICAL_PRECACHE_BYTES = 1.5 * 1024 * 1024;
  * --- obfuscator-marks --- (round four S1.2, D1) Since the obfuscator gives short mangled names instead of hexadecimal ones,
  * a chunk grows much less: measured on the round-four build, the engine's x1.29 (1,737,786 → 2,243,239 B), the studio's
  * page chunk x1.26, the drawing chunk x1.28, every chunk of 40 KB or more x1.34 at most (one of 10-40 KB x1.52). The
- * factor stays 2.1 all the same, so tier 1 now projects far more than ships (the engine's chunk at 3.65 MB for 2.24 MB
- * shipped): whether to lower it to the mangled growth is the owner's call, as above.
+ * factor stayed 2.1 at first, so tier 1 projected far more than shipped (the engine's chunk at 3.65 MB for 2.24 MB).
+ * --- growth-projection --- (round four, the owner's decision quality-growth-projection) The factor follows the mangled
+ * growth, measured on the merged round-four production build (f8e6840f: npm run build's obfuscated export against an
+ * OBFUSCATE=0 export of the same tree): the engine's chunk x1.291 (1,744,271 → 2,251,637 B), the drawing chunk x1.282
+ * (803,249 → 1,029,371 B), the studio's page chunk x1.259 (1,704,305 → 2,145,666 B); every chunk of 40 KB or more x1.340
+ * at most, one of 10-40 KB x1.518, tiny ones up to x2.03 (the banner), all far below the cap. 1.4 is the largest of the
+ * three plus at least 0.10, rounded up to the next 0.05: tier 1 projects the engine's chunk at 2.44 MB for 2.25 MB
+ * shipped. Measure again when the obfuscator's options change; only the owner lowers it.
  */
-export const OBFUSCATION_GROWTH = 2.1;
+export const OBFUSCATION_GROWTH = 1.4;
 /** --- studio-chunk-split --- How every obfuscated chunk starts (scripts/obfuscate.mjs BANNER; tests/pwa.test.ts keeps the two in step), as text so its readers need no obfuscator. */
 export const OBFUSCATED_PREFIX = "/*! JumpingBallsLive - proprietary software.";
 /** --- studio-chunk-split --- The loader chunks scripts/obfuscate.mjs never obfuscates (its EXCLUDED_CHUNK_PREFIXES; tests/pwa.test.ts keeps the two in step), as text so their readers need no obfuscator. */

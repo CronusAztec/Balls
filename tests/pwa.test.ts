@@ -354,8 +354,11 @@ describe("oversizedScripts: the scripts the offline studio would lose to the pre
   });
 
   it("projects an unobfuscated script by OBFUSCATION_GROWTH", () => {
-    const sizes = { [page]: 2 * MIB, [engine]: 1.9 * MIB };
-    expect(oversizedScripts([page, engine], { sizes, obfuscated: false })).toEqual([{ file: page, bytes: 2 * MIB, projected: Math.ceil(2 * MIB * OBFUSCATION_GROWTH) }]);
+    // --- growth-projection --- 1 KB either side of the size that projects to the cap, whatever the factor (2 and 1.9 MiB
+    // straddled it only at x2.1)
+    const edge = Math.floor(MAX_PRECACHE_FILE_BYTES / OBFUSCATION_GROWTH);
+    const sizes = { [page]: edge + 1024, [engine]: edge - 1024 };
+    expect(oversizedScripts([page, engine], { sizes, obfuscated: false })).toEqual([{ file: page, bytes: edge + 1024, projected: Math.ceil((edge + 1024) * OBFUSCATION_GROWTH) }]);
     expect(projectedScriptBytes(1000, { obfuscated: false })).toBe(Math.ceil(1000 * OBFUSCATION_GROWTH));
     expect(projectedScriptBytes(1000, { obfuscated: true })).toBe(1000);
   });
@@ -399,7 +402,7 @@ describe("oversizedScripts: the scripts the offline studio would lose to the pre
   });
 
   it("projects at least the largest growth measured, and knows the obfuscator's banner", () => {
-    expect(OBFUSCATION_GROWTH).toBeGreaterThanOrEqual(2.07); // 1796-*.js on 632fccd: 792,016 B to 1,639,313 B, x2.0698
+    expect(OBFUSCATION_GROWTH).toBeGreaterThanOrEqual(1.4); // --- growth-projection --- mangled names on f8e6840f: the engine's chunk 1,744,271 B to 2,251,637 B, x1.291 (drawing x1.282, studio page x1.259), plus at least 0.10
     expect(fs.readFileSync(path.join(ROOT, "scripts", "obfuscate.mjs"), "utf8")).toContain(`"${OBFUSCATED_PREFIX}`);
   });
 
