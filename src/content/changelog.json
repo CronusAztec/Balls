@@ -1,6 +1,267 @@
 {
   "releases": [
     {
+      "id": "site-1-20-0",
+      "product": "site",
+      "version": "1.20.0",
+      "date": "2026-12-14",
+      "headline": {
+        "en": "Two new games in Mode Lab and a studio that keeps your run",
+        "pl": "Dwie nowe gry i studio, które zachowuje twój przebieg",
+        "es": "Dos juegos nuevos y un estudio fiel a tu partida"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "Mode Lab has a new game, Wake the Sleepers. A touch from red or blue can wake a grey ball for that colour, and once nobody sleeps the bigger colour wins.",
+            "pl": "Nowa gra w Laboratorium trybów to Pobudka. Dotyk czerwonej lub niebieskiej kulki może obudzić szarą kulkę po jej stronie, a gdy nikt już nie śpi, wygrywa liczniejszy kolor.",
+            "es": "El Lab de modos tiene un juego nuevo, Hora de despertar. Un toque de la roja o la azul puede despertar a una bola gris para su equipo, y cuando ya nadie duerme gana el color con más bolas."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Mode Lab's other new game is Bar Jump, where four balls leap on every bar of the song to smash the bricks above. Both new games have a look on the gallery's Lab shelf and in the studio's Looks row.",
+            "pl": "Druga nowa gra to Skok na takt. Cztery kulki skaczą na każdy takt piosenki i rozbijają cegły nad sobą. Obie gry mają swój styl na półce Lab w galerii i w rzędzie Style w studiu.",
+            "es": "El otro juego nuevo es Salto al compás, donde cuatro bolas saltan en cada compás de la canción y rompen los ladrillos de arriba. Los dos tienen su estilo en el estante Lab de la galería y en la fila Estilos."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "The home page now offers Continue where you left off, back to your last studio in one tap. Its moving preview can be paused, and a phone held upright no longer shows Download for Windows at the top.",
+            "pl": "Strona główna ma teraz link Wróć do ostatniej sesji, który jednym dotknięciem przenosi do twojego studia. Jej ruchomy podgląd można wstrzymać, a na telefonie w pionie u góry nie ma już przycisku Pobierz dla Windows.",
+            "es": "La página de inicio ofrece ahora Sigue donde lo dejaste, para volver a tu último estudio con un toque. Su vista previa se puede pausar, y un móvil en vertical ya no muestra arriba el botón Descargar para Windows."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Copy link to this run and Export this run now give back exactly what you watched, on a page's first run too. Where fast export works, Export this run keeps the whole run, even past the Clip Length.",
+            "pl": "Kopiuj link do tego przebiegu i Eksportuj ten przebieg oddają teraz dokładnie to, co oglądasz, także w pierwszym przebiegu na stronie. Gdy działa szybki eksport, zapisuje on cały przebieg, nawet ponad Długość klipu.",
+            "es": "Copiar enlace a esta partida y Exportar esta partida devuelven ahora justo lo que viste, también en la primera partida. Con la exportación rápida, la partida se guarda entera, aunque pase de la Duración del clip."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Copy share link pressed mid-run now links to the run you are watching. Record Video pressed mid-run starts that run over and records it from its first frame. A split-screen race works as before.",
+            "pl": "Kopiuj link do udostępnienia w trakcie przebiegu daje teraz link do tego, co oglądasz. Nagraj wideo w trakcie przebiegu zaczyna go od nowa i nagrywa od pierwszej klatki. Wyścig na podzielonym ekranie działa jak dotąd.",
+            "es": "Copiar enlace para compartir en plena partida enlaza ahora a la partida que ves. Grabar vídeo en plena partida la empieza de nuevo y la graba desde el primer fotograma. Una carrera en pantalla dividida va como antes."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone the end of a run no longer scrolls the page or moves the stage. One row above the tabs offers Export, Copy link to this run and Next mode.",
+            "pl": "Na telefonie koniec przebiegu nie przewija już strony ani nie przesuwa sceny. W jednym rzędzie nad zakładkami są Eksportuj, Kopiuj link do tego przebiegu i Następny tryb.",
+            "es": "En el móvil, el final de una partida ya no desplaza la página ni mueve el escenario. Una fila sobre las pestañas ofrece Exportar, Copiar enlace a esta partida y Modo siguiente."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Fast export and Record Video now end with one result, the same on every screen, and the page no longer scrolls for it. It offers Download again, Copy link to this run and Publish.",
+            "pl": "Szybki eksport i Nagraj wideo kończą się teraz jednym wynikiem, takim samym na każdym ekranie, a strona już się dla niego nie przewija. Wynik ma przyciski Pobierz ponownie, Kopiuj link do tego przebiegu i Publikuj.",
+            "es": "Exportación rápida y Grabar vídeo acaban ahora con un solo resultado, igual en cualquier pantalla, sin desplazar la página. Ofrece Descargar de nuevo, Copiar enlace a esta partida y Publicar."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Search now finds a Mode Lab game by its name, such as Last One In, and opens it. It works on the home page, in the studio's mode picker and with Ctrl+K.",
+            "pl": "Wyszukiwanie znajduje teraz grę z Laboratorium trybów po nazwie, na przykład Ostatni w środku, i ją otwiera. Działa to na stronie głównej, w wyborze trybu w studiu i po naciśnięciu Ctrl+K.",
+            "es": "La búsqueda encuentra ahora un juego del Lab de modos por su nombre, como El último dentro, y lo abre. Funciona en la página de inicio, en el selector de modos del estudio y con Ctrl+K."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Find now offers a length each look's runs reach. Before, looks such as Mode Lab's games, Fight League and Sand Plate offered 30 s, which their runs never reached.",
+            "pl": "Znajdź podaje teraz długość, którą osiągają przebiegi każdego stylu. Wcześniej na przykład gry Laboratorium trybów, Liga walk i Piaskowa płyta podawały 30 s, których ich przebiegi nie osiągały.",
+            "es": "Buscar propone ahora una duración que alcanzan las partidas de cada estilo. Antes, estilos como los juegos del Lab de modos, Liga de combate o Placa de arena proponían 30 s, que sus partidas nunca alcanzaban."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The Challenge look now plays the way its mode opens, so its run ends inside the clip, often in about 12 s in Classic and Target. The daily challenge itself, and every link to a past one, plays as before.",
+            "pl": "Styl wyzwania zaczyna się teraz tak jak sam tryb, więc jego przebieg kończy się w klipie, w trybach Klasyczny i Cel często po około 12 s. Samo wyzwanie dnia i linki do dawnych wyzwań działają jak dotąd.",
+            "es": "El Estilo del reto empieza ahora como su modo, así que su partida acaba dentro del clip, a menudo en unos 12 s en Clásico y Objetivo. El reto diario y los enlaces a retos pasados van como antes."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Where the Challenge look now plays just like another look, as in Glass Smash and Capture the Flag, it leaves the studio's Looks row and the mode's page.",
+            "pl": "Tam, gdzie Styl wyzwania gra teraz tak samo jak inny styl, na przykład w trybach Rozbijanie szkła i Zdobądź flagę, znika z rzędu Style w studiu i ze strony trybu.",
+            "es": "Donde el Estilo del reto se juega ahora igual que otro estilo, como en Rompecristales y Captura la bandera, deja la fila Estilos del estudio y la página del modo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Land Claim's card look and the gallery's Four Flags now play runs of about 16 s instead of under 10 s, and most still end in a close battle.",
+            "pl": "Styl z karty Podboju terenu i Cztery flagi z galerii mają teraz przebiegi trwające około 16 s zamiast niecałych 10 s, a większość nadal kończy się wyrównaną walką.",
+            "es": "Las partidas del estilo de la tarjeta de Conquista de terreno y de Cuatro banderas, de la galería, duran ahora unos 16 s en vez de menos de 10 s, y la mayoría aún acaba reñida."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio has less to download, so it opens sooner on a slow connection. If a piece of it fails to arrive, the page now reloads once by itself, straight away.",
+            "pl": "Studio ma mniej do pobrania, więc przy wolnym łączu otwiera się szybciej. Jeśli jakaś jego część nie dotrze, strona od razu sama się przeładuje, jeden raz.",
+            "es": "El estudio tiene menos que descargar, así que abre antes con una conexión lenta. Si una parte no llega, la página se recarga sola una vez, al momento."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A tapped card or link now dims at once while its page loads, and links inside sentences are underlined. Opening the studio from the keyboard puts you on Pause, and Escape cancels a running export.",
+            "pl": "Dotknięta karta lub link od razu przygasa, gdy wczytuje się strona, a linki w zdaniach są podkreślone. Gdy otworzysz studio klawiaturą, trafisz na przycisk Pauza, a Esc anuluje trwający eksport.",
+            "es": "Una tarjeta o un enlace se atenúa al tocarlo mientras carga su página, y los enlaces en el texto van subrayados. Si abres el estudio con el teclado, llegas a Pausa, y Esc cancela una exportación en curso."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "With reduced motion on, the home page's preview now starts paused, and an escape in Mode Lab shows a small fading ring instead of a bright flash.",
+            "pl": "Przy ograniczonym ruchu podgląd na stronie głównej jest teraz od początku wstrzymany, a gdy kulka ucieka w Laboratorium trybów, widać mały gasnący pierścień zamiast jasnego błysku.",
+            "es": "Con la reducción de movimiento, la vista previa de la página de inicio empieza ahora en pausa, y cuando una bola escapa en el Lab de modos se ve un pequeño anillo que se apaga, no un destello."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A large phone held sideways now fits the whole stage, Start Simulator and the playback bar in the first screen. The home page's buttons fit there too.",
+            "pl": "Duży telefon trzymany poziomo mieści teraz na pierwszym ekranie całą scenę, przycisk Uruchom symulator i pasek odtwarzania. Przyciski strony głównej też się tam mieszczą.",
+            "es": "Un móvil grande en horizontal muestra ahora en la primera pantalla todo el escenario, el botón Iniciar simulador y la barra de reproducción. Los botones de la página de inicio también caben."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records, and the run clock's clip length turns green once the clip is over.",
+            "pl": "Blok Tryb w studiu pokazuje teraz ustawienia trybu zaraz pod trzema krokami. Na szerokiej scenie ramka pokazuje, co nagra klip 9:16, a długość klipu przy zegarze robi się zielona, gdy klip się skończy.",
+            "es": "El bloque Modo del estudio pone ahora los ajustes del modo justo bajo los tres pasos. En un escenario ancho, un marco muestra lo que graba un clip 9:16, y la duración del clip en el reloj se pone verde al acabar."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a touch screen, a tap far along a slider such as Ball Speed now stops at the end of its usual range. A drag or a typed number still goes past it.",
+            "pl": "Na ekranie dotykowym stuknięcie daleko na suwaku takim jak Prędkość piłki zatrzymuje się teraz na końcu zwykłego zakresu. Przeciągnięciem albo wpisaną liczbą nadal można wyjść poza niego.",
+            "es": "En una pantalla táctil, un toque lejos en un deslizador como Velocidad de la pelota se queda ahora al final de su rango habitual. Arrastrando o escribiendo un número aún puedes pasar de ahí."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Make me a clip keeps that game, and a screen reader hears its name when the clip is ready.",
+            "pl": "Studio podaje teraz nazwę granej gry z Laboratorium trybów, na przykład Ostatni w środku, nad sceną i w bloku Tryb. Zrób mi klip zostaje przy tej grze, a czytnik ekranu poda jej nazwę, gdy klip będzie gotowy.",
+            "es": "El estudio nombra ahora el juego del Lab de modos que juegas, como El último dentro, sobre el escenario y en el bloque Modo. Hazme un clip se queda con ese juego, y el lector de pantalla dice su nombre con el clip listo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League, String Battle and Territory.",
+            "pl": "Na końcu przebiegu czytnik ekranu odczyta teraz także werdykt widoczny na scenie, w Laboratorium trybów i w wielu trybach, na przykład w Lidze walk, Bitwie na nici i Terytorium.",
+            "es": "Al acabar una partida, el lector de pantalla lee ahora también el veredicto que se ve en el escenario, en el Lab de modos y en muchos modos, como Liga de combate, Batalla de hilos y Territorio."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Last One In now starts with its balls apart and aimed inward, so no two touch at the start. Links to its runs shared before 1.20.0 start differently.",
+            "pl": "Ostatni w środku zaczyna teraz z kulkami ustawionymi osobno i skierowanymi do środka, więc żadne dwie się nie stykają. Linki do jego przebiegów sprzed 1.20.0 zaczynają się inaczej.",
+            "es": "El último dentro empieza ahora con las bolas separadas y apuntando hacia dentro, sin que se toquen. Los enlaces a sus partidas de antes de la 1.20.0 empiezan de otra forma."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "At the end of a Mode Lab run, the banner no longer hides a winning ball under it. Exits look like lit doorways, and Grow or Go shows from the start how big a ball still fits.",
+            "pl": "Końcowy baner w Laboratorium trybów nie zasłania już zwycięskiej kulki, która jest pod nim. Wyjścia wyglądają jak oświetlone drzwi, a Rośnij albo uciekaj od początku pokazuje, jak duża kulka jeszcze się przeciśnie.",
+            "es": "Al final de una partida del Lab de modos, el cartel ya no tapa la bola ganadora que queda debajo. Las salidas parecen puertas iluminadas, y Crece o escapa muestra desde el principio qué tamaño de bola aún cabe."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "String Battle now opens without the FLASHING LIGHTS badge, and when the threads crown the winner at the time limit, its banner reads MOST THREADS HELD. In the Circle style, 0% chips no longer show mid-battle.",
+            "pl": "Bitwa na nici otwiera się teraz bez plakietki MIGAJĄCE ŚWIATŁA, a gdy po upływie czasu zwycięzcę wyłonią nici, baner pokazuje NAJWIĘCEJ NICI. W stylu Koło drużyny z 0% znikają z paska w trakcie bitwy.",
+            "es": "Batalla de hilos se abre ya sin el aviso LUCES INTERMITENTES, y si al acabar el tiempo deciden los hilos, el cartel dice MÁS HILOS MANTENIDOS. En estilo Círculo, los equipos con 0% ya no salen en plena batalla."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Maze Escape now opens with each racer painting its corridors in a darker shade of its own colour, so you can tell whose path is whose, and the scoreboard reads bigger.",
+            "pl": "Ucieczka z labiryntu zaczyna się teraz od korytarzy malowanych ciemniejszym odcieniem koloru każdego zawodnika, więc widać, czyja to droga. Tablica wyników jest też większa.",
+            "es": "Escape del laberinto empieza ahora con cada corredor pintando sus pasillos en un tono más oscuro de su color, para ver de quién es cada camino. El marcador también es más grande."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Double Pendulum Harp now opens on three pendulums that split apart within seconds. Spinning Hoops now opens on a run that ends at 19 s, soon after all eight beads are up.",
+            "pl": "Harfa z podwójnym wahadłem zaczyna teraz od trzech wahadeł, które w kilka sekund się rozchodzą. Wirujące obręcze zaczynają od przebiegu kończącego się po 19 s, wkrótce po tym, jak wszystkie osiem koralików jest u góry.",
+            "es": "Arpa de doble péndulo empieza ahora con tres péndulos que se separan en pocos segundos. Aros giratorios empieza con una partida que acaba a los 19 s, poco después de que suban las ocho cuentas."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Focus Shot, Chord Stars and Colour Sort now open on a shorter clip of one or two whole loops, instead of the same loop up to five times.",
+            "pl": "Strzał w ognisko, Gwiazdy cięciw i Sortowanie kolorów zaczynają się teraz od krótszego klipu z jedną lub dwiema pełnymi pętlami, zamiast tej samej pętli nawet pięć razy.",
+            "es": "Tiro al foco, Estrellas de cuerdas y Clasificar colores empiezan ahora con un clip más corto de uno o dos bucles completos, en vez del mismo bucle hasta cinco veces."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line.",
+            "pl": "Kilka zdań brzmi lepiej po polsku i hiszpańsku, a kilka także po angielsku, na przykład opis karty Harfy z podwójnym wahadłem.",
+            "es": "Varias frases se leen mejor en polaco y en español, y algunas también en inglés, como la de la tarjeta de Arpa de doble péndulo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The cards and gallery pictures of the changed modes and Mode Lab games show what they now play. Shared in Polish or Spanish, a link to Mode Lab's page now shows its picture in that language.",
+            "pl": "Karty zmienionych trybów i gier z Laboratorium trybów oraz ich obrazki w galerii pokazują już nową rozgrywkę. Link do strony Laboratorium trybów udostępniony po polsku lub hiszpańsku pokazuje obrazek w tym języku.",
+            "es": "Las tarjetas e imágenes de la galería de los modos cambiados y de los juegos del Lab de modos muestran cómo juegan ahora. La página del Lab de modos, compartida en polaco o español, lleva una imagen en ese idioma."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A Mode Lab link with no balls now ends at once instead of showing an empty ring for a minute.",
+            "pl": "Link do Laboratorium trybów bez żadnej kulki kończy się teraz od razu, zamiast przez minutę pokazywać pusty pierścień.",
+            "es": "Un enlace del Lab de modos sin bolas termina ahora al momento, en vez de mostrar un anillo vacío durante un minuto."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "In Mode Lab's Tier Climb, a rare run whose orbs stop merging now ends at its top tier about 5 s after the last merge, instead of standing still until the two-minute limit.",
+            "pl": "We Wspinaczce poziomów z Laboratorium trybów rzadki przebieg, w którym kule przestają się łączyć, kończy się teraz na najwyższym poziomie około 5 s po ostatnim połączeniu, zamiast stać w miejscu do limitu dwóch minut.",
+            "es": "En Escalada de niveles, del Lab de modos, la partida poco común en que los orbes dejan de fusionarse acaba ahora en su nivel máximo unos 5 s tras la última fusión, en vez de esperar al límite de dos minutos."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "On the pricing page, a long payment button label now wraps inside its button on a narrow phone instead of running past its edges.",
+            "pl": "Na stronie cennika długi napis na przycisku płatności łamie się teraz w przycisku na wąskim telefonie, zamiast wychodzić poza jego krawędzie.",
+            "es": "En la página de precios, el texto largo de un botón de pago pasa ahora a otra línea dentro del botón en un móvil estrecho, en vez de salirse por los bordes."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-19-0",
       "product": "site",
       "version": "1.19.0",

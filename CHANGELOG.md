@@ -7,6 +7,50 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.20.0 · 2026-12-14
+
+Two new games in Mode Lab and a studio that keeps your run
+
+### New
+
+- Mode Lab has a new game, Wake the Sleepers. A touch from red or blue can wake a grey ball for that colour, and once nobody sleeps the bigger colour wins.
+- Mode Lab's other new game is Bar Jump, where four balls leap on every bar of the song to smash the bricks above. Both new games have a look on the gallery's Lab shelf and in the studio's Looks row.
+- The home page now offers Continue where you left off, back to your last studio in one tap. Its moving preview can be paused, and a phone held upright no longer shows Download for Windows at the top.
+
+### Improved
+
+- Copy link to this run and Export this run now give back exactly what you watched, on a page's first run too. Where fast export works, Export this run keeps the whole run, even past the Clip Length.
+- Copy share link pressed mid-run now links to the run you are watching. Record Video pressed mid-run starts that run over and records it from its first frame. A split-screen race works as before.
+- On a phone the end of a run no longer scrolls the page or moves the stage. One row above the tabs offers Export, Copy link to this run and Next mode.
+- Fast export and Record Video now end with one result, the same on every screen, and the page no longer scrolls for it. It offers Download again, Copy link to this run and Publish.
+- Search now finds a Mode Lab game by its name, such as Last One In, and opens it. It works on the home page, in the studio's mode picker and with Ctrl+K.
+- Find now offers a length each look's runs reach. Before, looks such as Mode Lab's games, Fight League and Sand Plate offered 30 s, which their runs never reached.
+- The Challenge look now plays the way its mode opens, so its run ends inside the clip, often in about 12 s in Classic and Target. The daily challenge itself, and every link to a past one, plays as before.
+- Where the Challenge look now plays just like another look, as in Glass Smash and Capture the Flag, it leaves the studio's Looks row and the mode's page.
+- Land Claim's card look and the gallery's Four Flags now play runs of about 16 s instead of under 10 s, and most still end in a close battle.
+- The studio has less to download, so it opens sooner on a slow connection. If a piece of it fails to arrive, the page now reloads once by itself, straight away.
+- A tapped card or link now dims at once while its page loads, and links inside sentences are underlined. Opening the studio from the keyboard puts you on Pause, and Escape cancels a running export.
+- With reduced motion on, the home page's preview now starts paused, and an escape in Mode Lab shows a small fading ring instead of a bright flash.
+- A large phone held sideways now fits the whole stage, Start Simulator and the playback bar in the first screen. The home page's buttons fit there too.
+- The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records, and the run clock's clip length turns green once the clip is over.
+- On a touch screen, a tap far along a slider such as Ball Speed now stops at the end of its usual range. A drag or a typed number still goes past it.
+- The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Make me a clip keeps that game, and a screen reader hears its name when the clip is ready.
+- When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League, String Battle and Territory.
+- Last One In now starts with its balls apart and aimed inward, so no two touch at the start. Links to its runs shared before 1.20.0 start differently.
+- At the end of a Mode Lab run, the banner no longer hides a winning ball under it. Exits look like lit doorways, and Grow or Go shows from the start how big a ball still fits.
+- String Battle now opens without the FLASHING LIGHTS badge, and when the threads crown the winner at the time limit, its banner reads MOST THREADS HELD. In the Circle style, 0% chips no longer show mid-battle.
+- Maze Escape now opens with each racer painting its corridors in a darker shade of its own colour, so you can tell whose path is whose, and the scoreboard reads bigger.
+- Double Pendulum Harp now opens on three pendulums that split apart within seconds. Spinning Hoops now opens on a run that ends at 19 s, soon after all eight beads are up.
+- Focus Shot, Chord Stars and Colour Sort now open on a shorter clip of one or two whole loops, instead of the same loop up to five times.
+- Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line.
+- The cards and gallery pictures of the changed modes and Mode Lab games show what they now play. Shared in Polish or Spanish, a link to Mode Lab's page now shows its picture in that language.
+
+### Fixed
+
+- A Mode Lab link with no balls now ends at once instead of showing an empty ring for a minute.
+- In Mode Lab's Tier Climb, a rare run whose orbs stop merging now ends at its top tier about 5 s after the last merge, instead of standing still until the two-minute limit.
+- On the pricing page, a long payment button label now wraps inside its button on a narrow phone instead of running past its edges.
+
 ## Website 1.19.0 · 2026-12-13
 
 An easier phone studio and runs that end in time
