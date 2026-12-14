@@ -2029,10 +2029,13 @@ export default function Simulator() {
   // The music bed follows the run: it plays while the simulation runs, pauses with it (keeping its
   // position) and stops when the run ends or a mode / preset change resets it. A track uploaded
   // mid-run starts right away. restart() handles the R key / Restart button.
+  // --- record-tap --- (S4 review) while Record Video holds a restarted run at its first frame the bed waits too: a paused or
+  // finished run's restart flips isPaused or finished here, and the bed played on the held frame (35-40 ms, then cut as the
+  // hold let go). It starts once, from its start offset, as the hold lets the run go (toggleRecording's letGo)
   useEffect(() => {
     const bed = audioRef.current?.getMusicBed();
     if (!bed) return;
-    if (!isStarted || finished) bed.stop();
+    if (!isStarted || finished || recorderHoldsRef.current) bed.stop();
     else if (isPaused) bed.pause();
     else bed.play();
   }, [isStarted, isPaused, finished, musicTrack]);
@@ -2936,7 +2939,8 @@ export default function Simulator() {
     const foundWaits = foundReadyRef.current; // --- find-answers --- (round three S1.3) a found run held at its start (read now: recording ends the hold)
     // --- loop-foundation --- Export whole loops: a looping run is recorded from its start (the first frame is a seam), its own seed
     const wholeLoops = settings.exportWholeLoops && !!engineNow?.getLoopSeams();
-    const plan = recordStartPlan({ recording: isRecording, started: isStarted, elapsedMs: engineNow?.getElapsedMs() ?? 0, finished: runOver, foundWaits, handPlayed: jdmRhythmPlayedByHand(settings), wholeLoops, paused: isPaused });
+    // (S4 review) a split-screen race in the middle is recorded from where it is: a restart replays its first arena's seed only
+    const plan = recordStartPlan({ recording: isRecording, started: isStarted, elapsedMs: engineNow?.getElapsedMs() ?? 0, finished: runOver, foundWaits, handPlayed: jdmRhythmPlayedByHand(settings), wholeLoops, paused: isPaused, race: settings.arenaCount > 1 });
     if (plan.action === "stop") {
       await stopRecordingAndDownload();
       return;

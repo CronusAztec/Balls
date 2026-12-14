@@ -60,6 +60,19 @@ describe("a tap on Record Video", () => {
     expect(recordStartPlan(at({ wholeLoops: true, elapsedMs: 0 }))).toEqual({ action: "restart-same-seed-then-record", holdFirstFrame: true });
   });
 
+  it("records a split-screen race in the middle from where it is (a restart would replay its first arena only)", () => {
+    expect(recordStartPlan(at({ race: true }))).toEqual({ action: "record-now", holdFirstFrame: false });
+    expect(recordStartPlan(at({ race: true, paused: true }))).toEqual({ action: "record-now", holdFirstFrame: false });
+    expect(recordStartPlan(at({ race: true, elapsedMs: 0 }))).toEqual({ action: "record-now", holdFirstFrame: false });
+    // as before the review: a race not started starts with the clip, a finished one and a whole-loop clip start over
+    expect(recordStartPlan(at({ race: true, started: false, elapsedMs: 0 }))).toEqual({ action: "start-then-record", holdFirstFrame: false });
+    expect(recordStartPlan(at({ race: true, finished: true }))).toEqual({ action: "restart-same-seed-then-record", holdFirstFrame: true });
+    expect(recordStartPlan(at({ race: true, wholeLoops: true }))).toEqual({ action: "restart-same-seed-then-record", holdFirstFrame: true });
+    expect(recordStartPlan(at({ race: true, recording: true }))).toEqual({ action: "stop", holdFirstFrame: false });
+    // one arena is no race
+    expect(recordStartPlan(at({ race: false }))).toEqual({ action: "restart-same-seed-then-record", holdFirstFrame: true });
+  });
+
   it("never restarts without holding the first frame", () => {
     const flags = [false, true];
     for (const started of flags)
@@ -82,7 +95,7 @@ describe("the studio's Record Video", () => {
   const tap = sim.slice(sim.indexOf("const toggleRecording = useCallback("), sim.indexOf("// Stop the recording shortly after the run finishes."));
 
   it("follows the plan: a restart on the run's own seed, held until the recorder has the first frame", () => {
-    expect(tap).toContain("const plan = recordStartPlan({ recording: isRecording, started: isStarted, elapsedMs: engineNow?.getElapsedMs() ?? 0, finished: runOver, foundWaits, handPlayed: jdmRhythmPlayedByHand(settings), wholeLoops, paused: isPaused });");
+    expect(tap).toContain("const plan = recordStartPlan({ recording: isRecording, started: isStarted, elapsedMs: engineNow?.getElapsedMs() ?? 0, finished: runOver, foundWaits, handPlayed: jdmRhythmPlayedByHand(settings), wholeLoops, paused: isPaused, race: settings.arenaCount > 1 });");
     const steps = ["if (held) holdRun(true);", 'if (plan.action === "restart-same-seed-then-record") {', "restartRun(false, { sameSeed: true });", 'if (plan.action === "start-then-record") await start();', "if (held) await waitForDrawnFrame(", "await recorderRef.current.startRecording({", "recordedCanvas.dataset.recordStartMs = firstFrameMs;", "if (held) letGo();"];
     let i = 0;
     for (const step of steps) {
@@ -106,5 +119,12 @@ describe("the studio's Record Video", () => {
     expect(tap.match(/if \(held\) letGo\(\);/g)).toHaveLength(3);
     // the whole-loop note stays, beside the note of every recording's first frame
     expect(tap).toContain("if (recordedCanvas && wholeLoops) recordedCanvas.dataset.loopRecordStartMs = firstFrameMs;");
+  });
+
+  it("keeps the music bed quiet while the recorder holds the restarted run (S4 review: a paused or finished run's restart)", () => {
+    const bed = sim.slice(sim.indexOf("const bed = audioRef.current?.getMusicBed();"), sim.indexOf("}, [isStarted, isPaused, finished, musicTrack]);"));
+    expect(bed).toContain("if (!isStarted || finished || recorderHoldsRef.current) bed.stop();");
+    expect(bed).toContain("else bed.play();");
+    expect(tap).toContain("recorderHoldsRef.current = on;");
   });
 });

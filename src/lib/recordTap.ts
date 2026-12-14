@@ -8,6 +8,9 @@
  * Kept as they were: a hand-played run (Beat Runner, Paddle: the visitor's own play is the clip) and a found run waiting at
  * its start (Find's Ready to start: it is at its first frame already) record from where they are. A paused run in the middle
  * restarts unpaused. No new words: Record Video's tooltip ("Records the stage as it plays") stays true.
+ * (S4 review) A split-screen race in the middle is recorded from where it is, as before: a restart replays the first arena's
+ * seed only, and the other arenas would start a new race (their seeds stay unknown unless Find or a link set them), so the
+ * clip would not be the race on the stage (Share's link leaves a race's seeds to its settings too: runLink.ts shareSeedOf).
  */
 
 /** What the page knows as Record Video is pressed. */
@@ -28,6 +31,8 @@ export interface RecordTapState {
   wholeLoops: boolean;
   /** The run is paused. */
   paused: boolean;
+  /** A split-screen race is on (two or four arenas): only the first arena's seed is the page's to replay. */
+  race?: boolean;
 }
 
 export type RecordTapAction = "stop" | "start-then-record" | "record-now" | "restart-same-seed-then-record";
@@ -47,6 +52,8 @@ export function recordStartPlan(s: RecordTapState): RecordTapPlan {
   if (s.finished || s.wholeLoops) return { action: "restart-same-seed-then-record", holdFirstFrame: true };
   // the visitor's own play, and a found run already at its first frame, record from where they are
   if (s.handPlayed || s.foundWaits) return { action: "record-now", holdFirstFrame: false };
+  // (S4 review) a race in the middle too: a restart would replay its first arena only, the others on new seeds
+  if (s.race) return { action: "record-now", holdFirstFrame: false };
   // a run in the middle (or paused in it) starts over on its seed; one still at its first step plays on from there
   if (s.elapsedMs > 0 || s.paused) return { action: "restart-same-seed-then-record", holdFirstFrame: true };
   return { action: "record-now", holdFirstFrame: false };

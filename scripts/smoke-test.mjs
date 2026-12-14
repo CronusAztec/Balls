@@ -14344,12 +14344,10 @@ await smokeBlock("panel-basics", async () => {
   }
   // 8. --- phone-studio --- (round three S1.2) in a phone's sheet (390×844, touch) Make me a clip is the first thing under
   // the mode card, above the Looks row, whole and in reach without a scroll, in en, pl and es (it began at the fold, under
-  // the Looks row); the three steps and the Make It Yours fold stay in the starter block under the Looks row
-  // (--- mode-order --- round four S4.2, D3: the steps in their row under the Looks row, the fold below them, neither
-  // holding Make me a clip). With a
-  // group open the Mode tab puts the group away and shows the Mode block from its top again, the same way from a closed
-  // sheet that remembers a group (the starter was gone for good after any group tab), and the press after it opens the
-  // mode picker.
+  // the Looks row); (--- mode-order --- round four S4.2, D3) the three steps sit in their own row under the Looks row and
+  // the Make It Yours fold below the mode's own block, neither holding Make me a clip. With a group open the Mode tab puts
+  // the group away and shows the Mode block from its top again, the same way from a closed sheet that remembers a group
+  // (the starter was gone for good after any group tab), and the press after it opens the mode picker.
   {
     const sheets = {};
     try {
@@ -25457,7 +25455,10 @@ await smokeBlock("sideways-phone", async () => {
 // Video pressed while Find searches a playing run leaves no hold behind: once the search and the clip are over the run plays
 // (after Resume, for a run found meanwhile). (d) On a 390 × 844 phone with a clip's result over the stage, Record Video
 // mid-run takes the result away and records the same seed from its first frame, and the next result's Copy link to this run
-// carries that seed.
+// carries that seed. (S4 review) (b) also pauses the run mid-run and records again: the bed no longer sounds while the
+// restarted run is held (it played 35-40 ms on the held frame, then was cut), only as it is let go. (e) A split-screen race
+// (two arenas) in the middle is recorded from where it is: every arena keeps its seed and its clock (a restart replayed the
+// first arena only, the second on a new seed, so the clip was another race).
 await smokeBlock("midrun-share-record", async () => {
   const clockOf = (p) =>
     p.evaluate(() => {
@@ -25569,11 +25570,21 @@ await smokeBlock("midrun-share-record", async () => {
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (when, offset) {
           try {
-            starts.push({ at: Math.round(performance.now()), duration: this.buffer ? Math.round(this.buffer.duration * 10) / 10 : 0, offset: offset ?? 0, start: document.querySelector("main canvas")?.getAttribute("data-record-start-ms") ?? null });
+            const entry = { at: Math.round(performance.now()), duration: this.buffer ? Math.round(this.buffer.duration * 10) / 10 : 0, offset: offset ?? 0, start: document.querySelector("main canvas")?.getAttribute("data-record-start-ms") ?? null };
+            starts.push(entry);
+            // (S4 review) a source stopped by the same handler that started it never sounds (restartRun's restart, stopped by
+            // toggleRecording at once): noted once that handler is over
+            const node = this;
+            queueMicrotask(() => (entry.stoppedAtOnce = node.__smokeStopped === true));
           } catch {
             /* the log is for the check only */
           }
           return start.apply(this, arguments);
+        };
+        const stop = AudioBufferSourceNode.prototype.stop;
+        AudioBufferSourceNode.prototype.stop = function () {
+          this.__smokeStopped = true;
+          return stop.apply(this, arguments);
         };
       });
       const p = await c.newPage();
@@ -25591,6 +25602,18 @@ await smokeBlock("midrun-share-record", async () => {
       await press(p, /Stop & Export/);
       const d = await download;
       if (d) rec.bytes = fs.statSync(await d.path()).size;
+      // (S4 review) paused mid-run, Record Video again: the restart unpauses the run, and the bed waits for the hold
+      await p.waitForTimeout(1000); // (a tap within 700 ms of the Stop is ignored: record-tap, round three S3.3)
+      await clockReaches(p, 2);
+      await press(p, /^Pause/);
+      await p.waitForTimeout(400);
+      await p.evaluate(() => (window.__bedStarts.length = 0));
+      const again = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      rec.paused = await recordMidRun(p, null);
+      await p.waitForTimeout(1200);
+      rec.pausedBedStarts = await p.evaluate(() => window.__bedStarts.filter((s) => s.duration >= 3.9 && s.duration <= 4.1));
+      await press(p, /Stop & Export/);
+      rec.pausedFile = !!(await again);
     } catch (err) {
       rec.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -25607,6 +25630,14 @@ await smokeBlock("midrun-share-record", async () => {
     "midrun-share-record: the music bed starts over with the restarted run as it is let go (its last start, at offset 0, comes once data-record-start-ms is 0), not ahead of it",
     !rec.error && rec.bed === true && !!lastBed && lastBed.start === "0" && Math.abs(lastBed.offset) < 0.01,
     `(${JSON.stringify({ error: rec.error, bed: rec.bed, bedStarts: rec.bedStarts })})`,
+  );
+  // (a start before the clip's first frame that its own handler stopped at once is restartRun's, which never sounds)
+  const heldPlays = (starts) => (starts ?? []).filter((s) => s.start !== "0" && s.stoppedAtOnce !== true);
+  const pausedLast = rec.pausedBedStarts?.at(-1);
+  check(
+    "midrun-share-record: Record Video on a run paused mid-run starts the same seed over from its first frame, and the music bed sounds only as the run is let go (nothing plays while the restarted run is held, playing or paused before)",
+    !rec.error && restarted(rec.paused) && rec.pausedFile && rec.bed === true && heldPlays(rec.pausedBedStarts).length === 0 && heldPlays(rec.bedStarts).length === 0 && !!pausedLast && pausedLast.start === "0" && Math.abs(pausedLast.offset) < 0.01,
+    `(${JSON.stringify({ error: rec.error, paused: rec.paused, pausedFile: rec.pausedFile, pausedBedStarts: rec.pausedBedStarts, bedStarts: rec.bedStarts })})`,
   );
 
   // (c) Record Video while Find searches a playing run: no hold left once both are over
@@ -25695,6 +25726,43 @@ await smokeBlock("midrun-share-record", async () => {
     "midrun-share-record: the new clip's result offers Copy link to this run, and its link carries the recorded run's seed",
     !phone.error && phone.resultAgain && phoneLinkSeed !== null && phoneLinkSeed === phone.seed,
     `(${JSON.stringify({ error: phone.error, resultAgain: phone.resultAgain, link: phone.link, seed: phone.seed })})`,
+  );
+
+  // (e) (S4 review) a split-screen race in the middle: recorded from where it is, every arena on its own seed and clock
+  const race = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic&ac=2&res=500x500");
+      await p.waitForFunction(() => document.querySelector("main canvas")?.dataset.splitDrawn === "2", null, { timeout: 15000 }).catch(() => {});
+      await press(p, /Start Simulator/);
+      await clockReaches(p, 2);
+      const arenas = () => p.evaluate(() => {
+        const c = document.querySelector("main canvas");
+        return { seeds: c?.dataset.splitSeeds ?? null, elapsed: (c?.dataset.splitElapsed ?? "").split(",").map(Number), start: c?.getAttribute("data-record-start-ms") ?? null };
+      });
+      race.before = await arenas();
+      await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+      const download = p.waitForEvent("download", { timeout: 40000 }).catch(() => null);
+      await press(p, /Record Video/);
+      await p.waitForFunction(() => document.querySelector("main canvas")?.hasAttribute("data-record-start-ms"), null, { timeout: 2000 }).catch(() => {});
+      await p.waitForTimeout(700);
+      race.after = await arenas();
+      race.stop = await p.getByRole("button", { name: /Stop & Export/ }).first().isVisible().catch(() => false);
+      await press(p, /Stop & Export/);
+      race.file = !!(await download);
+    } catch (err) {
+      race.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const raceSeeds = (r) => (r?.seeds ?? "").split(",").filter((v) => v !== "" && v !== "null");
+  check(
+    "midrun-share-record: Record Video 2 s into a two-arena race (1280 × 720) records the race on the stage from where it is: both arenas keep their seeds and their clocks run on (no restart of one arena on a new seed)",
+    !race.error && raceSeeds(race.before).length === 2 && race.after?.seeds === race.before.seeds && race.before.elapsed.every((ms) => ms >= 1500) && race.after.elapsed.length === 2 && race.after.elapsed.every((ms, i) => ms > race.before.elapsed[i]) && Number(race.after.start) >= 1500 && race.stop && race.file,
+    `(${JSON.stringify(race)})`,
   );
 });
 
