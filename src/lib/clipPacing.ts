@@ -287,7 +287,8 @@ interface LookFindTarget {
    * (--- gallery-in-clip --- round two A6) or "link" for a run only a link plays now: a bare `?mode=` (the link base) or a gallery
    * preset's 1.17.0 link, whose look plays another run since; (--- find-target-follows --- round two A8a) or the link base of a mode
    * without a start look, which its page starts on too (Ball Drop's, Land Claim's wall); (round three M1.2) or a layout of it that
-   * no look of the row plays, picked in the panel or named by a link (Land Claim's pyramid).
+   * no look of the row plays, picked in the panel or named by a link (Land Claim's pyramid); (--- find-every-look --- round four
+   * M3.1) or "lab" for a Mode Lab game that only the lab's own picker opens (no look of the row plays it).
    */
   look: string;
   run: Partial<SimulatorSettings>;
@@ -332,7 +333,12 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
     { look: "neon-escape", run: { wallCount: 8, gapSize: 1, ballSpeed: 650 }, sec: 13 }, // --- looks-in-clip --- (round three M1.1) (82 of 400; 30 s: 0) out at 4.9–29.4 s, median 14.2 s
     { look: "link", run: { wallCount: 8, gapSize: 1, ballSpeed: 500 }, sec: 21 }, // --- gallery-in-clip --- (29; 18 s: 7) the start look's pace on eight rings (--- looks-in-clip --- Neon Escape's run before round three M1.1, which its earlier links still play)
   ],
-  target: [{ look: "daily", run: { targetCount: 6, ballSpeed: 400 }, sec: 20 }], // (20; 30 s: 4)
+  target: [
+    { look: "daily", run: { targetCount: 6, ballSpeed: 400 }, sec: 20 }, // (20; 30 s: 4)
+    // --- find-every-look --- (round four M3.1) the card and Sunset Countdown: the start look's seven targets at speed 700 with the
+    // card's ball of 11 (its thicker ring and trail are drawn only), which the pace's 20 s met twice in 80 runs
+    { look: "card", run: { targetCount: 7, ballSpeed: 700, ballRadius: 11 }, sec: 13.5 }, // (12 of 80; 20 s: 2) over at 8.9–27.6 s, median 15.9 s
+  ],
   pendulum: [{ look: "link", run: { pwCycleSeconds: 60, pwBaseOscillations: 51 }, sec: 60 }], // IN LINE! at 60.0 s on every seed (--- gallery-in-clip --- a bare link and 1.17.0's galaxy-pendulum; the preset plays the page's 24 s since round two A6)
   polyrhythm: [{ look: "polygon-polyrhythm", run: { prCycleSeconds: 12, prTempos: "custom", prCustom: "3,4,5,6,7,8,9,10" }, sec: 12 }], // in phase at 12.0 s
   spiralGlass: [{ look: "card", run: { sgGlassHp: 1, sgSpeed: 1.2 }, sec: 19.5 }], // the card and Sunset Spiral (182; 24 s: 0)
@@ -340,7 +346,12 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // --- aimed-launch --- (A-g7 review) the card: the start look with its six spikes (before, the start look's 15.5 s: 2 of 400
   // runs). Seeds 1–200 in both worlds: 18.5 (19 of 400), not the most-runs 10 s (22): the runs near 10 s freeze a median 6 balls,
   // those near 18.5 s 14, the card's ring of ice, and 18.5 holds the card's own seed 5 (18.95 s); 77 of 400 run past 30 s
-  accumulation: [{ look: "card", run: { accumulationTime: 3, gapSize: 0.35, ballSpeed: 500, accumulationAim: true, spikesEnabled: true, spikeCount: 6 }, sec: 18.5 }],
+  accumulation: [
+    { look: "card", run: { accumulationTime: 3, gapSize: 0.35, ballSpeed: 500, accumulationAim: true, spikesEnabled: true, spikeCount: 6 }, sec: 18.5 },
+    // --- find-every-look --- (round four M3.1) Frozen Spikes: the card's ring and six spikes at speed 450 without the aimed launch
+    // (before, the page's 30: 3 of 80). Seeds 1–40 in both worlds: 17.5, the most runs at or above the slider's 10 s
+    { look: "frozen-spikes", run: { accumulationTime: 3, gapSize: 0.35, ballSpeed: 450, accumulationAim: false, spikesEnabled: true, spikeCount: 6 }, sec: 17.5 }, // (6 of 80; 30 s: 3) over at 0.4–47.5 s, median 10.0 s
+  ],
   runner: [
     { look: "card", run: { runnerObstacles: 18, runnerDensity: 1 }, sec: 20.5 }, // (104; 30 s: 0)
     { look: "retro-runner", run: { runnerObstacles: 24, runnerDensity: 1 }, sec: 25.5 }, // (86; 0)
@@ -427,6 +438,65 @@ const LOOK_FIND_SEC: Readonly<Partial<Record<ModeId, readonly LookFindTarget[]>>
   // asked for every field of the start look, and a reload, the card's link, a carried theme or a background gave the page's 30:
   // "Didn't find simulation – always 19.0s")
   hoops: [{ look: "card", run: { hpRamp: 18, hpHold: 1, hpReturn: false }, sec: 19 }], // the ramp of 18 s and the hold of 1 s: 19.0 s on every seed, in both worlds
+  // --- find-every-look --- (round four M3.1) The looks the page's 30 found nothing on, or next to nothing: every look a visitor
+  // opens (a start look, a card, the Looks row, the Challenge look, a gallery look, a Mode Lab game: lib/lookRoutes.ts
+  // everyLookRoute) offers a length its runs reach (tests/clipPacing.test.ts walks them all). Seeds 1–40 in the page's two worlds
+  // (800 × 450 and 450 × 450) through the page's own request, the target at or above the Find slider's 10 s with the most runs
+  // within ± 0.5 s (a tie: the one nearest the median); in brackets the runs within ± 0.5 s of 80, then those of the page's 30.
+  // Every field of the run at the value the look plays, the fields the engine reads (a link base's own included, as for Ball
+  // Drop's), so another run keeps the page's 30 and a reload, a card, a theme or a glow keeps the look's.
+  // Fight League's link base, which its start look, card and Thunder Duel play (the duel's 25 s clip and its stage and arena
+  // style are the picture's): Thor against Loki, one bout, the KO finale's slow motion on – it is part of the run's length
+  fightLeague: [
+    {
+      look: "link",
+      run: { flFighterA: "thor", flFighterB: "loki", flMatch: "1v1", flBestOf: 1, flHp: 100, flTimeCap: 90, flBoutCap: 45, flArena: "square", flSeek: 1.1, flSuddenDeath: true, flSlowMo: true, slowMotion: true, flSpeedA: 1, flSpeedB: 1, flDamageA: 1, flDamageB: 1, flAttackA: 1, flAttackB: 1, flCastA: 1, flCastB: 1 },
+      sec: 17,
+    }, // (22 of 80, in Chromium 21; 30 s: 0) KO at 10.5–19.1 s, median 16.2 s
+  ],
+  // Song Ring's link base (its start look, card and Aurora Song): the tune, the lap, the speed, the balls and the help (the live
+  // notes are its sound alone)
+  songRing: [{ look: "link", run: { srSong: "twinkle", srLapSec: 4, srSpeed: 1.2, srBalls: 1, srHelp: 0.8 }, sec: 21 }], // (22 of 80, in Chromium 22; 30 s: 0) over at 16.4–22.9 s, median 20.4 s
+  // Sand Plate's link base (its start look, card and Sand Mandala): a run lasts its notes and the finale's hold whatever the seed
+  // (sandPlateCycleSec, the finder's fixedRunDurationSec), so its target is that length, by the fields that fix it, like the 800
+  // Layers look – before, Find answered at once "always lasts exactly 17.8s". The grains and the shake are not; the loop never ends
+  sandPlate: [{ look: "link", run: { spNotes: 8, spNoteSec: 2, spLoop: false }, sec: 17.8 }], // eight notes of 2 s and the hold of 1.8 s: 17.8 s on every seed
+  // Multiplier Mayhem (three balls into twelve rows) and the Challenge look's three balls on the link base's eight rows, the run
+  // of its daily deal too (before, the page's 30: none of 80 runs of either)
+  multipliers: [
+    { look: "multiplier-mayhem", run: { mpStartBalls: 3, mpRows: 12, mpGateMix: "4,2,1,1,1,1", mpTarget: 0, ballSpeed: 400 }, sec: 20.5 }, // (13 of 80; 30 s: 0) over at 14.1–42.8 s, median 20.4 s
+    { look: "daily", run: { mpStartBalls: 3, mpRows: 8, mpGateMix: "4,2,1,1,1,1", mpTarget: 0, ballSpeed: 400 }, sec: 13.5 }, // (14 of 80; 30 s: 0) over at 6.4–34.4 s, median 13.8 s
+  ],
+  // Circle Royale: twelve circles on the link base's ball speed 400 in the round arena (before, the page's 30: 4 of 80). No length
+  // stands out (20 s holds 10), so it is one of the walk's listed exceptions: none of seeds 1–12 meets it
+  battle: [{ look: "circle-royale", run: { btCount: 12, btArena: "circle", btHp: 10, btDamage: 1, btShrink: true, btPowerUps: true, arenaNudge: 0.5, ballSpeed: 400, ballRadius: 8 }, sec: 19.5 }], // (12 of 80; 30 s: 4) over at 12.6–34.6 s, median 21.6 s
+  // Neon Flag Raid, which plays the link base (so do the Challenge look and a bare link): two a team, three captures to win.
+  // Find raises the clip past its target, and the time limit with it (lib/physics/modes/arenaGames.ts ctfFinderSettings), so
+  // the games that end on time end 1.5–2.5 s past any target – the 20 of 80 at 32.0 s that 31.5 s holds at the page's 30 end at
+  // 33.0 s at 31.5 (0 of 80). Below the limit no length stands out (15.5 s holds 8 of 80, the games won on captures over at
+  // 10.3–62 s with no limit), so the game's typical one, as for the start look: its median 24.8 s
+  ctf: [{ look: "neon-flag-raid", run: { ctfPerTeam: 2, ctfScoreToWin: 3, arenaNudge: 0.5, ballSpeed: 400, ballRadius: 8 }, sec: 25 }], // (4 of 80; 30 s: 2)
+  // Mode Lab's games (lib/blueprint/catalog.ts), each by its preset with no spec or parameters of the visitor's own (another spec
+  // or a moved slider keeps the page's 30): Hatchery, the lab's start look, and Ring Breaker, its card, among them. Measured in
+  // Chromium, the page's own engine, which plays some games differently from Node (Colour Conquest's median 11.0 s against
+  // 12.4 s); in brackets the runs within ± 0.5 s of 80 in Chromium, then in Node. Last One In since its balls start apart (round
+  // four M2.1: 21.5 before, 13 of 80), Wake the Sleepers and Bar Jump (since its balls start apart, round four M2.4) new.
+  // Colour Conquest and Tier Climb spread too wide for a length to stand out (none of seeds 1–12 meets them in one world: the
+  // walk's listed exceptions)
+  blueprint: [
+    { look: "link", run: { blPreset: "hatchery", blSpec: "", blParams: "" }, sec: 19 }, // (32, Node 47; 30 s: 0) median 18.8 s
+    { look: "card", run: { blPreset: "ringBreaker", blSpec: "", blParams: "" }, sec: 11 }, // (11, 12; 0) median 10.3 s, over at 4.9–30.7 s
+    { look: "thin-ice", run: { blPreset: "thinIce", blSpec: "", blParams: "" }, sec: 19 }, // (25, 24; 0) median 19.1 s
+    { look: "hot-potato", run: { blPreset: "hotPotato", blSpec: "", blParams: "" }, sec: 18.5 }, // (36, 36; 0) median 18.9 s
+    { look: "colour-conquest", run: { blPreset: "conquer", blSpec: "", blParams: "" }, sec: 10 }, // (7, 5; 0) median 11.0 s, over at 4.7–26.4 s; 11 s and 13 s hold 6
+    { look: "peg-race", run: { blPreset: "plinkoRace", blSpec: "", blParams: "" }, sec: 10 }, // (33, 33; 0) median 9.9 s
+    { look: "lab", run: { blPreset: "growEscape", blSpec: "", blParams: "" }, sec: 18.5 }, // (28, 28; 0) median 16.5 s, over at 7.6–18.7 s
+    { look: "lab", run: { blPreset: "tierClimb", blSpec: "", blParams: "" }, sec: 21 }, // (11, 11; 30 s: 4) median 22.2 s, over at 15.3–60 s
+    { look: "last-one-in", run: { blPreset: "lastIn", blSpec: "", blParams: "" }, sec: 17 }, // (12, 14; 0) median 18.6 s; 18.5 s holds 11, 19 s 10
+    { look: "wake-the-sleepers", run: { blPreset: "sleepers", blSpec: "", blParams: "" }, sec: 15.5 }, // (18, 18; 0) median 15.8 s
+    { look: "bar-jump", run: { blPreset: "barJump", blSpec: "", blParams: "" }, sec: 22 }, // (17, 17; 0) median 20.6 s; 18 s holds 17 too, farther from it
+  ],
+  // --- end find-every-look ---
 });
 // --- end find-target-follows ---
 

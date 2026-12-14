@@ -3103,6 +3103,57 @@ check("find simulation completes", found, `(${resultText})`);
     `(${JSON.stringify(rows)})`,
   );
 }
+// --- find-every-look --- (round four M3.1) every look offers a length its runs reach (lib/clipPacing.ts LOOK_FIND_SEC): Sand
+// Plate's first run lasts 17.8 s on every seed (before, "Find 30s Simulation" answered at once "always lasts exactly 17.8s"), Last
+// One In, a Mode Lab game, ends near 17 s and Multiplier Mayhem, opened from its gallery card, near 20.5 s (before, the page's 30,
+// which none of their runs reached). Each one is found at its offered length, and the found run, played at 8x, ends there; a
+// phone held sideways offers the gallery look's length too
+{
+  const rows = {};
+  const routes = [
+    ["sandPlate", 17.8, async () => page.goto(`${BASE}/en/simulator/?mode=sandPlate`, { waitUntil: "networkidle" })],
+    ["lastIn", 17, async () => page.goto(`${BASE}/en/simulator/?mode=blueprint&blp=lastIn`, { waitUntil: "networkidle" })],
+    [
+      "multiplierMayhem",
+      20.5,
+      async () => {
+        await page.goto(`${BASE}/en/gallery/`, { waitUntil: "networkidle" });
+        await page.locator('[data-gallery-card="multiplier-mayhem"]').getByTestId("gallery-try").click();
+        await page.waitForURL(/\/en\/simulator\/\?/, { timeout: 30000 }).catch(() => {});
+        await page.waitForLoadState("networkidle").catch(() => {});
+      },
+    ],
+  ];
+  for (const [name, sec, open] of routes) {
+    await open();
+    const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ });
+    await page.waitForFunction((s) => [...document.querySelectorAll("button")].some((b) => (b.textContent ?? "").includes(`Find ${s}s Simulation`)), sec, { timeout: 15000 }).catch(() => {});
+    const label = (await button.innerText().catch(() => "")).trim();
+    await button.click().catch(() => {});
+    const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    const text = done ? await page.locator("body").innerText() : "";
+    const found = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+    let end = NaN;
+    if (Number.isFinite(found)) {
+      await page.getByRole("button", { name: /Start Simulator|Resume/ }).first().click().catch(() => {});
+      await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+      const over = await page.getByTestId("run-end").locator(".num").innerText({ timeout: 60000 }).catch(() => "");
+      end = Number((/([\d.]+)s/.exec(over) || [])[1]);
+    }
+    rows[name] = { label, sec, found, end, query: new URL(page.url()).search.slice(0, 80) };
+  }
+  // a phone held sideways (844 × 390) offers the gallery look's length as well
+  const sideways = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const phone = await sideways.newPage();
+  await phone.goto(`${BASE}/en/simulator/${new URL(page.url()).search}`, { waitUntil: "networkidle" }).catch(() => {});
+  rows.sideways = { field: await phone.locator("#find-duration").inputValue({ timeout: 15000 }).catch(() => null) };
+  await sideways.close();
+  check(
+    "find simulation on Sand Plate, a Mode Lab game (Last One In) and a gallery look (Multiplier Mayhem) offers each one's own length (17.8, 17 and 20.5 s), finds a run there and the run ends there, on a phone held sideways too",
+    ["sandPlate", "lastIn", "multiplierMayhem"].every((n) => rows[n].label.includes(`Find ${rows[n].sec}s Simulation`) && Math.abs(rows[n].found - rows[n].sec) <= 0.5 && Math.abs(rows[n].end - rows[n].found) <= 0.11) && rows.multiplierMayhem.query.includes("mprw=12") && rows.sideways.field === "20.5", // (both lengths are shown rounded to 0.1 s)
+    `(${JSON.stringify(rows)})`,
+  );
+}
 // --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
 // paused: the ready screen says Ready to start with the found length and the warning, Resume is the bar's primary button and
 // the clock reads 0.0s (before: no ready screen, a grey Resume, the old run's time on the clock or the 0.1s the found run had

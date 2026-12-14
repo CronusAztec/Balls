@@ -66,7 +66,11 @@ describe("--- finder-target --- Find Simulation's target on a paced mode's page 
     // --- paced-start-looks --- (round two A9) two start looks put run fields on the pace and have targets of their own: Paddle
     // Keep-Up's skill of 0.85 and Bullseye's shot every 1.4 s (lib/clipPacing.ts START_FIND_SEC); the pace keeps its own (below)
     const startLook: Partial<Record<ModeId, number>> = { paddle: 25, bullseye: 17.5 };
-    const own: Partial<Record<ModeId, number>> = { ...paced, ...startLook, ...linkBase };
+    // --- find-every-look --- (round four M3.1) and the link bases that every look of their mode plays, or Neon Flag Raid and the
+    // Challenge look do, each measured on its runs: Fight League's bout, Song Ring's tune, Sand Plate's 17.8 s on every seed,
+    // Mode Lab's Hatchery and Capture the Flag's two a team (lib/clipPacing.ts LOOK_FIND_SEC)
+    const everyLook: Partial<Record<ModeId, number>> = { fightLeague: 17, songRing: 21, sandPlate: 17.8, blueprint: 19, ctf: 25 };
+    const own: Partial<Record<ModeId, number>> = { ...paced, ...startLook, ...linkBase, ...everyLook };
     for (const mode of MODE_IDS) expect([mode, clipPacingFindSec(atPageOrBase(mode))]).toEqual([mode, own[mode] ?? DEFAULT_FIND_SEC]);
     // every mode with a pace's target is paced, every link base with a target is neither paced nor started in a look of its own
     // (its target is that run's), and Territory (a 30 s countdown) keeps the page's 30

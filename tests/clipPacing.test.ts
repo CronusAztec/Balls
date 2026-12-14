@@ -13,7 +13,7 @@ import { DEFAULT_SPIRAL_GLASS_SETTINGS } from "@/lib/physics/modes/spiralGlass";
 import { powerLayersFixedDurationSec, powerLayersSettingsOf } from "@/lib/physics/modes/powerLayers"; // --- find-target-follows --- (round three: a look's fixed length)
 import { perfectShotIndex } from "@/lib/physics/modes/bullseye"; // --- finales-in-clip --- (review fix)
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
-import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
+import { defaultSettings, presetToSettings, RANGES, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings"; // --- find-every-look --- (RANGES: the Find slider's 10 s)
 import { createEngineForSettings, fixedRunDurationSec, simulateSeed } from "@/lib/simulation/finder";
 import { lookPatch, lookRow, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (the page's pace: what the page itself starts a mode in) --- find-target-follows --- (the Looks row)
 import { onBeatConfigOfSettings } from "@/lib/simulation/videoBeatsSettings"; // --- find-target-follows ---
@@ -21,6 +21,11 @@ import { pageFinderRequest } from "@/lib/simulation/pageFinderRequest"; // --- f
 import { hoopsClipSec } from "@/lib/physics/hoopsFields"; // --- weak-start-looks --- (round two A8b)
 import { WholeLoopCut } from "@/lib/loop/loopContract"; // --- loop-whole-cycles --- (round four M1.4: the recordings' whole-loop cut)
 import { cardQuery } from "@/lib/thumbnails/heroMoments"; // --- hoops-payoff-end --- (round four M1 review: the card's link)
+import { everyLookRoute, type LookRoute } from "@/lib/lookRoutes"; // --- find-every-look --- (round four M3.1: every look a visitor opens)
+import { availableOutcomes, effectiveOutcome } from "@/lib/simulation/outcomes"; // --- find-every-look ---
+import { outcomeContextOfSettings } from "@/lib/simulation/outcomeContext"; // --- find-every-look ---
+import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- find-every-look ---
+import { GALLERY } from "@/content/gallery"; // --- find-every-look ---
 
 /*
  * --- clip-pacing --- The page's own defaults of the modes whose default run did not end inside the default 30 s clip
@@ -516,6 +521,33 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // its median run (seeds 1–200 in both worlds; before, the page's 30: no run of 400 within ± 0.5 s, "closest" after 1,000 seeds)
     "drop/card": 14, // (0; 98 of 400) median 14.17 s, over at 11.1–21.3 s
     "drop/marimba-pachinko": 15.5, // (0; 77 of 400) median 15.63 s, over at 11.6–24.8 s
+    // --- find-every-look --- (round four M3.1) the looks the page's 30 found nothing on, or next to nothing (seeds 1–40 in both
+    // worlds, of 80; the Mode Lab games in Chromium, lib/clipPacing.ts LOOK_FIND_SEC): Fight League's, Song Ring's and Sand Plate's
+    // link bases, which their start looks, cards and gallery looks play, each Mode Lab game, four gallery looks, Multipliers' and
+    // Capture the Flag's Challenge looks and the Countdown card
+    "fightLeague/start": 17, // (0; 22)
+    "fightLeague/card": 17, // (0; 22) the start look's run under the card's glow
+    "fightLeague/thunder-duel": 17, // (0; 22) its 25 s clip, stage and arena style are the picture's
+    "songRing/start": 21, // (0; 22)
+    "songRing/aurora-song": 21, // (0; 22)
+    "sandPlate/start": 17.8, // eight notes of 2 s and the hold: 17.8 s on every seed (30 s: "always lasts exactly 17.8s")
+    "blueprint/start": 19, // (0; 32) Hatchery
+    "blueprint/card": 11, // (0; 11) Ring Breaker
+    "blueprint/thin-ice": 19, // (0; 25)
+    "blueprint/hot-potato": 18.5, // (0; 36)
+    "blueprint/colour-conquest": 10, // (0; 7) no length stands out: 11 s and 13 s hold 6
+    "blueprint/peg-race": 10, // (0; 33)
+    "blueprint/last-one-in": 17, // (0; 12) since its balls start apart (round four M2.1: 21.5 before)
+    "blueprint/wake-the-sleepers": 15.5, // (0; 18)
+    "blueprint/bar-jump": 22, // (0; 17)
+    "multipliers/multiplier-mayhem": 20.5, // (0; 13)
+    "multipliers/daily": 13.5, // (0; 14) three balls on the link base's eight rows
+    "battle/circle-royale": 19.5, // (4; 12) no length stands out: 20 s holds 10
+    "ctf/neon-flag-raid": 25, // (2; 4) the link base's median 24.8 s: the time limit moves with the target, so 31.5 s holds none
+    "ctf/daily": 25, // (2; 4) the link base's run under the glow
+    "accumulation/frozen-spikes": 17.5, // (3; 6)
+    "target/card": 13.5, // (the pace's 20: 2; 12)
+    "target/sunset-countdown": 13.5, // (2; 12) the card's run
   };
 
   it("gives each look its own target", () => {
@@ -528,12 +560,13 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
   // seeds 1–12 of the laptop world (1–6 for the four costliest runs, 1–20 for the two looks with the fewest runs on a target),
   // the page's own request: the target lands at least one run within ± 0.5 s, and at least as many as the page's 30 (Classic's
   // Challenge look 1 and 1 here, 13 and 3 of 200); a fixed-length run is its target
-  const SEEDS_OF: Record<string, number> = { "collide/start": 6, "conveyor/bowl-overflow": 6, "multiply/start": 6, "classic/daily": 20, "ctf/start": 20, "collide/squishy-orbs": 6 /* --- gallery-in-clip --- */ };
-  it("lands the runs of each look it gives a target", { timeout: 240_000 }, () => {
+  const SEEDS_OF: Record<string, number> = { "collide/start": 6, "conveyor/bowl-overflow": 6, "multiply/start": 6, "classic/daily": 20, "ctf/start": 20, "collide/squishy-orbs": 6 /* --- gallery-in-clip --- */, "battle/circle-royale": 20, "blueprint/colour-conquest": 20 /* --- find-every-look --- (round four M3.1: two looks on which no length stands out, the walk's listed exceptions below) */ };
+  it("lands the runs of each look it gives a target", { timeout: 240_000 }, async () => {
     const world = { width: 800, height: 450 };
     const near = (ends: number[], t: number) => ends.filter((end) => Math.abs(end - t) <= 0.5 + 1e-9).length;
     for (const [key, sec] of Object.entries(TARGETS)) {
       if (sec === 30) continue;
+      await breathe(); // --- find-every-look --- (round four M3.1: the rows of every look take this past a minute; --- colour-sort-payoff --- below)
       const [mode, look] = key.split("/") as [ModeId, string];
       const settings = look === "start" ? startSettings(mode) : onLook(mode, look);
       const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: sec, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: sec, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
@@ -919,8 +952,9 @@ describe("--- battle-in-clip --- (round three M1.2) Square Battle Royale's start
     const on = (id: string) => ({ ...start, ...lookPatch(row, row.looks.find((look) => look.id === id)!, start) });
     // the card is the start look under the hero look's glow: the same squares, HP and speed
     expect([on("card").btCount, on("card").btHp, on("card").ballSpeed, on("card").showGlow, start.showGlow]).toEqual([12, 10, 700, true, false]);
-    // a look is read on the link base: Circle Royale's twelve and the Challenge look's ten squares play at speed 400, as before
-    expect([on("circle-royale").btCount, on("circle-royale").ballSpeed, on("circle-royale").btArena, clipPacingFindSec(on("circle-royale"))]).toEqual([12, 400, "circle", 30]);
+    // a look is read on the link base: Circle Royale's twelve and the Challenge look's ten squares play at speed 400, as before;
+    // --- find-every-look --- (round four M3.1) Circle Royale offers its own 19.5 s (before, the page's 30), the Challenge look 30
+    expect([on("circle-royale").btCount, on("circle-royale").ballSpeed, on("circle-royale").btArena, clipPacingFindSec(on("circle-royale"))]).toEqual([12, 400, "circle", 19.5]);
     expect([on("daily").btCount, on("daily").ballSpeed, clipPacingFindSec(on("daily"))]).toEqual([10, 400, 30]);
   });
 
@@ -1302,3 +1336,125 @@ describe("--- loop-whole-cycles --- (round four M1.4) Loop start looks record wh
   });
 });
 // --- end loop-whole-cycles ---
+
+// --- find-every-look --- (round four M3.1) Every look a visitor can open offers a Find length its runs reach: each mode's start
+// look, each look of its Looks row, the links of its mode page, every gallery preset and each Mode Lab game (lib/lookRoutes.ts
+// everyLookRoute; a bare link is no look). Before, Fight League, Song Ring, Sand Plate, Mode Lab and four gallery looks offered
+// "Find 30s Simulation", which none of their runs reached, and on Sand Plate Find answered at once "always lasts exactly 17.8s"
+describe("--- find-every-look --- (round four M3.1) every look a visitor opens offers a Find length its runs reach", () => {
+  const routes = everyLookRoute();
+  /** A route's look as the lists below name it: its mode and look, a mode page's plain link being the start look. */
+  const nameOf = (route: LookRoute) => `${route.mode}/${route.look === "plain" ? "start" : route.look}`;
+  /**
+   * The listed exceptions, each named: runs on which no length stands out, whose target meets none of seeds 1–12 in a world,
+   * so the walk asks one of seeds 1–40 there (the audit's seeds; in brackets the runs within ± 0.5 s of 80 in both worlds, the
+   * most any 0.5 s step holds after them). Power Layers' bare link (120 layers, 8.8 s on every seed) is the other listed
+   * exception: no look plays it, so the walk never meets it. Land Claim's card look and its Flag Wall are over before the Find
+   * slider's 10 s on every seed (round four M3.2 lengthens them): no target can be theirs.
+   */
+  const SPREAD: Record<string, string> = {
+    "classic/daily": "36 s (7; 42.5 s: 7) over at 14.0–66 s",
+    "portal/daily": "the link base's 30 s (2 at its own clip; 26.5 s: 8) over at 10.6–60 s",
+    "colorMatch/start": "the pace's 22 s (6; 21 s: 8) over at 10.0–41.5 s",
+    "maze/start": "the pace's 15 s (12) over at 6.7–27.5 s",
+    "mergeRing/start": "the pace's 23 s (12; 19.5 s: 18) over at 15.5–33.4 s",
+    "mergeRing/card": "the start look's run under the card's glow",
+    "mergeRing/neon-merge": "the start look's run under Neon Merge's dressing",
+    "ctf/start": "20 s (6 below the time limit; its 27.0 s: 22) over at 6.8–27 s",
+    "ctf/card": "the start look's run under the card's glow",
+    "battle/circle-royale": "19.5 s (12; 20 s: 10) over at 12.6–34.6 s",
+    "blueprint/colour-conquest": "10 s (Chromium 7, Node 5; 11 s and 13 s: 6) over at 4.7–28.7 s",
+    "blueprint/conquer": "Colour Conquest's game by its name",
+    "blueprint/tierClimb": "21 s (Chromium 11, Node 11) over at 15.3–60 s",
+  };
+  const UNDER_TEN: Record<string, string> = {
+    "landClaim/card": "the claim on four teams of the card: over at 7.0–9.2 s",
+    "landClaim/flag-wall": "the card's claim with the Flag Wall's dressing: over at 7.0–9.2 s",
+  };
+
+  it("walks each mode's start look, its Looks row and mode page, every gallery preset and every Mode Lab game, and keeps each look's target through a reload and its dressing", { timeout: 60_000 }, async () => {
+    const names = new Set(routes.map(nameOf));
+    for (const mode of MODE_IDS) expect([mode, routes.some((route) => route.kind === "start" && route.mode === mode)]).toEqual([mode, true]);
+    for (const preset of GALLERY) expect([preset.id, routes.some((route) => route.kind === "gallery" && route.look === preset.id)]).toEqual([preset.id, true]);
+    for (const id of BLUEPRINT_CATALOG_IDS) expect([id, names.has(`blueprint/${id}`)]).toEqual([id, true]);
+    // (the M1 review: Spinning Hoops' 19 held on the start look's own object alone) a reload of the look's link, a theme, a
+    // glow, trails or a background put on it leave its target as it is
+    const dressings = ["glow=0", "glow=1", "trails=1", "trails=0", "wglow=1", "ctrail=1", "rball=1", "rwalls=1", "tt=2.5", "theme=ocean&bgt=gradient&bg1=%23001d3d&bg2=%23005f73&ps=bubbles&trc=%234cc9f0%2C%2380ffdb"];
+    for (const route of routes) {
+      await breathe(); // (a turn of the event loop per look: --- colour-sort-payoff --- above)
+      const own = clipPacingFindSec(route.settings);
+      const link = settingsToSearchParams(route.settings);
+      const kept = [clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(link))), clipPacingFindSec(structuredClone(route.settings))];
+      for (const dressing of dressings) {
+        const params = new URLSearchParams(link);
+        for (const [key, value] of new URLSearchParams(dressing)) params.set(key, value);
+        kept.push(clipPacingFindSec(settingsFromSearchParams(params)));
+      }
+      expect([route.kind, nameOf(route), kept]).toEqual([route.kind, nameOf(route), kept.map(() => own)]);
+    }
+    // a run of the visitor's own keeps the page's 30: another fighter, tune, note count, lab spec or slider, team size
+    const read = (query: string) => clipPacingFindSec(settingsFromSearchParams(new URLSearchParams(query)));
+    expect([read("mode=fightLeague"), read("mode=fightLeague&flHp=150"), read("mode=fightLeague&flSm=0"), read("mode=fightLeague&smo=0")]).toEqual([17, 30, 30, 30]);
+    expect([read("mode=songRing"), read("mode=songRing&srb=2")]).toEqual([21, 30]);
+    expect([read("mode=sandPlate"), read("mode=sandPlate&spn=12"), read("mode=sandPlate&spl=1")]).toEqual([17.8, 30, 30]);
+    expect([read("mode=blueprint"), read("mode=blueprint&blp=lastIn"), read("mode=blueprint&blp=tierClimb")]).toEqual([19, 17, 21]);
+    expect([read("mode=ctf"), read("mode=ctf&ctfn=3"), read("mode=ctf&ctfw=2")]).toEqual([25, 30, 30]);
+    expect([read("mode=multipliers&mpsb=3"), read("mode=multipliers&mpsb=3&mprw=12"), read("mode=multipliers")]).toEqual([13.5, 20.5, 30]);
+  });
+
+  it("lands each look's target on one of seeds 1–12 in both page worlds, but the listed exceptions", { timeout: 240_000 }, async () => {
+    const near = (end: number, sec: number) => Math.abs(end - sec) <= 0.5 + 1e-9;
+    // the ends (s) of seeds 1, 2, … of each request, as far as the walk asked: the looks that play one run share them
+    const runs = new Map<string, number[]>();
+    const endsOf = (request: ReturnType<typeof pageFinderRequest>) => {
+      const id = JSON.stringify([request.mode, request.modeSettings, request.physicsConfig, request.maxSimTimeSec]);
+      let ends = runs.get(id);
+      if (!ends) runs.set(id, (ends = []));
+      return ends;
+    };
+    /** The first of seeds 1–`upTo` whose run ends within ± 0.5 s of `sec`, or 0. */
+    const firstNear = (request: ReturnType<typeof pageFinderRequest>, sec: number, upTo: number) => {
+      const ends = endsOf(request);
+      for (let seed = 1; seed <= upTo; seed++) {
+        if (ends.length < seed) ends.push(simulateSeed(seed, request, request.maxSimTimeSec * 1000) / 1000);
+        if (near(ends[seed - 1], sec)) return seed;
+      }
+      return 0;
+    };
+    const excepted = new Set<string>();
+    let walked = 0;
+    for (const route of routes) {
+      await breathe(); // (the walk runs for about 40 s: a turn of the event loop per look, --- colour-sort-payoff --- above)
+      const settings = route.settings;
+      const name = nameOf(route);
+      // (a look whose Find searches its own outcome – an orb grid's resolve, a colour sort, Perfect Fit's tiling – or reads as
+      // endless has no length to offer)
+      if (effectiveOutcome("duration", availableOutcomes(settings.mode, outcomeContextOfSettings(settings, { paintPicture: false }))) !== "duration") continue;
+      const sec = clipPacingFindSec(settings);
+      walked++;
+      for (const world of WORLDS) {
+        const label = `${route.kind} ${name} ${world.width}x${world.height} at ${sec} s`;
+        const request = pageFinderRequest(settings, { physicsConfig: physicsConfigOfSettings(settings, world), targetSec: sec, toleranceSec: 0.5, maxSeeds: 1000, depthBudgetMs: 0, panelTargetSec: sec, panelToleranceSec: 0.5, rhythmBeat: null, melody: [], onBeat: onBeatConfigOfSettings(settings), paintPicture: false });
+        const fixed = fixedRunDurationSec(settings.mode, request.modeSettings);
+        if (fixed !== null) {
+          // a fixed-length run is its target (Sand Plate's 17.8 s, a cycle, a countdown)
+          expect([label, near(fixed, sec)]).toEqual([label, true]);
+          continue;
+        }
+        if (firstNear(request, sec, 12) > 0) continue;
+        excepted.add(name);
+        if (name in UNDER_TEN) {
+          const ends = endsOf(request).slice(0, 12);
+          expect([label, ends.length, ends.every((end) => end < RANGES.findDuration.min)]).toEqual([label, 12, true]);
+          continue;
+        }
+        expect([label, "a listed exception", name in SPREAD]).toEqual([label, "a listed exception", true]);
+        expect([label, "one of seeds 13–40", firstNear(request, sec, 40) > 12]).toEqual([label, "one of seeds 13–40", true]);
+      }
+    }
+    expect(walked).toBeGreaterThan(300); // (355 of the 421 looks when this was written: the rest search an outcome of their own)
+    // every exception is one: a look listed that lands on seeds 1–12 in both worlds comes off the list
+    expect([...excepted].sort()).toEqual([...Object.keys(SPREAD), ...Object.keys(UNDER_TEN)].sort());
+  });
+});
+// --- end find-every-look ---
