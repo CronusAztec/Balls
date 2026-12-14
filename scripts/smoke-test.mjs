@@ -25766,20 +25766,37 @@ await smokeBlock("midrun-share-record", async () => {
 
   // (c) Record Video while Find searches a playing run: no hold left once both are over
   // (round four, midrun record during Find) The search's seeds start from the clock, so its 30 s run turns up at any moment:
-  // 8 of 40 searches found it within 1 s of the press (median 5 s), and 7 of 19 attempts of this check within the 1.1 s
-  // before the tap's restart is read. A run found by then is no tap during a search: the tap finds the found run waiting at
-  // its start and records it from there (find-answers' own check), and, with the Stop inside record-tap's 700 ms, to its end
-  // (30.3 s, no Resume, a clock standing still: the check failed). Such an attempt (the stage already on the found seed 0.7 s
-  // after the tap) is set up again, at most FOUND_TAP_ATTEMPTS times. The tap that counts restarts the run on the stage
-  // (restarted(): its own seed, under 1 s, the clip's first frame), the search ends during the clip, the Stop comes past the
-  // 700 ms, and a run found meanwhile waits at its start for Resume, then plays: it is the run on the stage (the restarted
-  // one when none was found).
+  // 8 of 40 searches found it within 1 s of the press (median 5 s). A search over before the tap makes no tap during a
+  // search: the tap finds the found run waiting at its start and records it from there (find-answers' own check), and, with
+  // the Stop inside record-tap's 700 ms, to its end (30.3 s, no Resume, a clock standing still: the check failed once). So the
+  // page notes, as the Record Video click reaches it, whether Cancel Search is on the transport, and an attempt whose search
+  // was over by then is set up again, at most FOUND_TAP_ATTEMPTS times. A tap made while the search ran is asserted wherever
+  // the find lands. After the tap's restart is read: the tap restarted the run on the stage (restarted()). In the held
+  // restart, before the page drew the find, or in the clip's first 0.7 s: the stage is on the found run by the read (the
+  // recorder's hold handed over, S4.1), its clip begun. Either way a run found during the clip waits at 0.0 under it, the
+  // Stop comes past record-tap's 700 ms (counted from the click the page saw), and Resume plays the found run; with none
+  // found the restarted run plays on.
   const FOUND_TAP_ATTEMPTS = 10;
+  /** The tap during the search whose find lands before the after-read: Record's clip begun, the stage on the found run. */
+  const foundByRead = (r, seed) => !!r && seed != null && r.before.clock >= 1.5 && r.before.seed !== null && r.after.seed === seed && r.after.seed !== r.before.seed && r.after.clock >= 0 && r.after.clock < 1 && r.after.start === "0" && r.after.within <= 1000 && r.after.stop;
   const found = { early: [] };
   for (let attempt = 1; attempt <= FOUND_TAP_ATTEMPTS; attempt++) {
     const run = {};
     const c = await open({ width: 1280, height: 720 });
     try {
+      await c.addInitScript(() => {
+        // (the check's precondition, read as the Record Video click reaches the page: the search still on, or over)
+        window.__smokeRecordTaps = [];
+        document.addEventListener(
+          "click",
+          (e) => {
+            const b = e.target instanceof Element ? e.target.closest("button") : null;
+            if (!b || !/Record Video/.test(b.textContent ?? "")) return;
+            window.__smokeRecordTaps.push({ at: performance.now(), searching: [...document.querySelectorAll(".studio-transport button")].some((x) => /Cancel Search/.test(x.textContent ?? "")) });
+          },
+          true,
+        );
+      });
       const p = await c.newPage();
       await studio(p, "mode=classic&res=500x500");
       await press(p, /Start Simulator/);
@@ -25787,18 +25804,22 @@ await smokeBlock("midrun-share-record", async () => {
       await press(p, /Find [\d.]+s Simulation/);
       run.searching = await p.getByRole("button", { name: /Cancel Search/ }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
       const download = p.waitForEvent("download", { timeout: 150000 }).catch(() => null);
-      const tappedAt = Date.now();
       run.tap = await recordMidRun(p, null);
+      const tapped = await p.evaluate(() => window.__smokeRecordTaps?.[0] ?? null);
+      run.tapSearching = tapped?.searching ?? null;
       run.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 120000 }).then(() => true).catch(() => false);
       await p.waitForTimeout(300); // (the canvas draws the found run, and its data-seed, a frame after the search's end)
       run.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
-      run.foundSeed = /^Found! /.test(run.line) ? (await canvasOf(p)).seed : null; // (the found run waits on the stage)
-      if (run.foundSeed !== null && run.tap.after.seed === run.foundSeed) {
-        found.early.push({ attempt, tap: run.tap, line: run.line });
+      const stage = { clock: await clockOf(p), ...(await canvasOf(p)) };
+      run.foundSeed = /^Found! /.test(run.line) ? stage.seed : null; // (the found run waits on the stage)
+      run.waiting = run.foundSeed !== null ? stage.clock : null;
+      if (run.tapSearching === false && /^(Found! |Didn't find)/.test(run.line)) {
+        found.early.push({ attempt, searching: run.searching, tap: run.tap, line: run.line, stage });
         if (attempt < FOUND_TAP_ATTEMPTS) continue; // (the context closes below)
-        throw new Error(`the search found its run before Record's restart could be seen in all ${FOUND_TAP_ATTEMPTS} attempts`);
+        throw new Error(`the search was over before Record Video's click reached the page in all ${FOUND_TAP_ATTEMPTS} attempts`);
       }
-      await p.waitForTimeout(Math.max(0, tappedAt + 1500 - Date.now())); // (a tap within 700 ms of the Record is ignored: record-tap, round three S3.3)
+      const sinceTap = tapped ? await p.evaluate((at) => performance.now() - at, tapped.at) : 0;
+      await p.waitForTimeout(Math.max(0, 1500 - sinceTap)); // (a tap within 700 ms of the Record is ignored: record-tap, round three S3.3)
       await press(p, /Stop & Export/).catch(() => {});
       run.download = !!(await download);
       await p.waitForTimeout(600);
@@ -25814,11 +25835,12 @@ await smokeBlock("midrun-share-record", async () => {
       await c.close().catch(() => {});
     }
     Object.assign(found, run);
-    break; // (only a run found before the tap's restart is set up again; anything else is the check's)
+    break; // (only a search over before the tap is set up again; anything else is the check's)
   }
+  found.landed = found.foundSeed == null ? "none found" : found.tap?.after.seed === found.foundSeed ? "by the after-read" : "after the after-read";
   check(
     "midrun-share-record: Record Video pressed while Find searches a playing run restarts it, and once the search and the clip are over the run plays on (no hold is left: the clock runs)",
-    !found.error && found.searching && restarted(found.tap) && found.searchOver && found.download && (found.foundSeed === null || found.resume) && found.playing === (found.foundSeed ?? found.tap.before.seed) && found.clocks[1] > found.clocks[0] + 0.5,
+    !found.error && found.searching && found.tapSearching === true && (restarted(found.tap) || foundByRead(found.tap, found.foundSeed)) && found.searchOver && (found.foundSeed === null || (found.waiting === 0 && found.resume)) && found.download && found.playing === (found.foundSeed ?? found.tap.before.seed) && found.clocks[1] > found.clocks[0] + 0.5,
     `(${JSON.stringify(found)})`,
   );
 
