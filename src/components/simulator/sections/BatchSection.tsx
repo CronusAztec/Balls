@@ -58,9 +58,11 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
   );
 }
 
-function JobRow({ job, index, current, progress, t, b, onDownload }: { job: BatchJobState; index: number; current: boolean; progress: number | null; t: Translate; b: Translate; onDownload: (id: number) => void }) {
+function JobRow({ job, index, current, progress, t, b, games, onDownload }: { job: BatchJobState; index: number; current: boolean; progress: number | null; t: Translate; b: Translate; games: Translate /* --- lab-stage-name --- */; onDownload: (id: number) => void }) {
   const mode = job.mode ?? (job.variant.kind === "mode" ? job.variant.mode : null);
-  const parts = [mode ? modeLabel(t, mode) : null, b("jobSeed", { seed: job.seed }), job.variant.kind === "sweep" ? `${b(`sweep.${job.variant.key}`)} ${job.variant.value}` : null, job.link ? `${b("jobLink")}` : null].filter(Boolean);
+  // --- lab-stage-name --- (round four follow-ups) a clip of a Mode Lab game by the game's own name ("Bar Jump", where the row said "Mode Lab")
+  const named = job.game && games.has(`${job.game}.name`) ? games(`${job.game}.name`) : mode ? modeLabel(t, mode) : null;
+  const parts = [named, b("jobSeed", { seed: job.seed }), job.variant.kind === "sweep" ? `${b(`sweep.${job.variant.key}`)} ${job.variant.value}` : null, job.link ? `${b("jobLink")}` : null].filter(Boolean);
   const pct = current && progress !== null ? Math.round(100 * progress) : null;
   let status: string;
   let tone = "text-ink-3";
@@ -101,6 +103,7 @@ function JobRow({ job, index, current, progress, t, b, onDownload }: { job: Batc
 
 export default function BatchSection({ t, search, matches, batch }: { t: Translate; search: string; matches: Matcher; batch: BatchPanelProps }) {
   const b = useTranslations("BatchRender");
+  const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a job's Mode Lab game, by its own name)
   const { definition: d, onDefinitionChange: set, list, run } = batch;
   const busy = run.status === "running" || run.status === "stopping";
   const done = run.jobs.filter((j) => j.status === "done").length;
@@ -271,7 +274,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
             </div>
             <ol className="space-y-1 max-h-72 overflow-y-auto pr-1 custom-scrollbar" aria-label={b("queueLabel")}>
               {run.jobs.map((job, i) => (
-                <JobRow key={job.id} job={job} index={i} current={i === currentIndex} progress={batch.jobProgress} t={t} b={b} onDownload={batch.onDownloadJob} />
+                <JobRow key={job.id} job={job} index={i} current={i === currentIndex} progress={batch.jobProgress} t={t} b={b} games={games} onDownload={batch.onDownloadJob} />
               ))}
             </ol>
             {!busy && (

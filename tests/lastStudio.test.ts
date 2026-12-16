@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import * as lastStudio from "@/lib/lastStudio";
 import * as studioMemory from "@/lib/studioMemory";
+import { BLUEPRINT_LINK_KEYS } from "@/lib/blueprint"; // --- lab-stage-name --- (round four follow-ups: the constants' pin)
+import { BLUEPRINT_PRESET_IDS, DEFAULT_BLUEPRINT_SETTINGS } from "@/lib/physics/modes/blueprint";
+import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
+import { labGameOf } from "@/lib/labGame";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -96,7 +100,8 @@ describe("last-studio: Continue on the landing page", () => {
     expect(src).toMatch(/useEffect\(\(\) => setQuery\(readLastStudio\(\)\), \[\]\);/);
     expect(src).toMatch(/if \(!query \|\| !mode \|\| !modes\.has\(`\$\{mode\}\.name`\)\) return <>\{children\}<\/>;/);
     const hero = read("src/components/site/Hero.tsx");
-    expect(hero).toMatch(/<ContinueLastVisit>\s*<div className="eyebrow text-ink-3">\{t\("hero\.eyebrow"\)\}<\/div>\s*<\/ContinueLastVisit>/);
+    // (round four follow-ups: the tag also hands over Mode Lab's games' names, `games`)
+    expect(hero).toMatch(/<ContinueLastVisit games=\{games\}>\s*<div className="eyebrow text-ink-3">\{t\("hero\.eyebrow"\)\}<\/div>\s*<\/ContinueLastVisit>/);
   });
 
   it("is a plain link: it warms the studio and dims at the tap, but does not play on arrival (D16 is the owner's)", () => {
@@ -126,3 +131,86 @@ describe("last-studio: Continue on the landing page", () => {
     }
   });
 });
+
+/*
+ * --- lab-stage-name --- (round four follow-ups) Continue names a remembered Mode Lab game by its own name, on the landing page
+ * and in the studio: both said "Mode Lab" while the studio's strip, once the visit was open, said "Bar Jump" (lib/lastStudio.ts
+ * studioQueryGame). A Blueprint of a link keeps "Mode Lab".
+ */
+describe("lab-stage-name: the Mode Lab game of a remembered visit", () => {
+  const games = new Set<string>(BLUEPRINT_PRESET_IDS);
+  const has = (id: string) => games.has(id);
+  const game = (query: string, known: (id: string) => boolean = has) => lastStudio.studioQueryGame(query, known);
+
+  it("is the link's game, and the default game for a link that names none or one the catalog does not hold", () => {
+    expect(game("?mode=blueprint&blp=barJump")).toBe("barJump");
+    expect(game("?mode=blueprint&blp=barJump&seed=7&dur=20")).toBe("barJump");
+    expect(game("mode=blueprint&blp=sleepers")).toBe("sleepers");
+    expect(game("?mode=blueprint")).toBe("hatchery");
+    expect(game("?mode=blueprint&seed=3")).toBe("hatchery");
+    expect(game("?mode=blueprint&blp=")).toBe("hatchery");
+    expect(game("?mode=blueprint&blp=notAGame")).toBe("hatchery");
+    expect(game("?mode=blueprint&blp=bar.Jump")).toBe("hatchery");
+    expect(game("?mode=blueprint&blp=BarJump")).toBe("hatchery");
+  });
+
+  it("never takes a name every object answers to, even when the page's lookup would find it", () => {
+    const anything = () => true; // (a messages lookup finds inherited names: S3 review)
+    for (const bad of ["toString", "constructor", "hasOwnProperty", "valueOf", "__proto__"]) {
+      expect(game(`?mode=blueprint&blp=${bad}`, anything), bad).toBe("hatchery");
+      expect(game(`?mode=blueprint&blp=${bad}`), bad).toBe("hatchery");
+    }
+    expect(game("?mode=blueprint&blp=barJump", anything)).toBe("barJump");
+  });
+
+  it("is none for a Blueprint of a link, for another mode and for a damaged query", () => {
+    expect(game("?mode=blueprint&bls=b1.abc")).toBeNull();
+    expect(game("?mode=blueprint&blp=barJump&bls=b1.abc")).toBeNull();
+    expect(game("?mode=race&blp=barJump")).toBeNull();
+    expect(game("?mode=classic")).toBeNull();
+    expect(game("?blp=barJump")).toBeNull();
+    expect(game("?mode=Blueprint&blp=barJump")).toBeNull();
+    expect(game("")).toBeNull();
+    expect(game('{"mode":"blueprint"')).toBeNull();
+    // a blank `bls` is no Blueprint of a link: the settings read it so, and the strip names the game
+    expect(game("?mode=blueprint&blp=barJump&bls=")).toBe("barJump");
+    expect(game("?mode=blueprint&blp=barJump&bls=%20")).toBe("barJump");
+  });
+
+  it("agrees with the game the studio's strip names once the visit is open (lib/labGame.ts labGameOf of the link's settings)", () => {
+    for (const query of ["mode=blueprint", "mode=blueprint&blp=barJump", "mode=blueprint&blp=lastIn&seed=4", "mode=blueprint&blp=notAGame", "mode=blueprint&blp=toString", "mode=blueprint&blp=barJump&bls=%20", "mode=blueprint&blp=barJump&bls=b1.abc", "mode=classic&blp=barJump", "mode=race"]) {
+      const settings = settingsFromSearchParams(new URLSearchParams(query));
+      expect(game(`?${query}`), query).toBe(labGameOf(settings));
+    }
+    for (const id of BLUEPRINT_PRESET_IDS) expect(game(`?mode=blueprint&blp=${id}`), id).toBe(id);
+  });
+
+  it("keeps its own words for Mode Lab equal to the Blueprint language's and the settings' (no import of either)", () => {
+    expect(lastStudio.LAB_QUERY.preset).toBe(BLUEPRINT_LINK_KEYS.preset);
+    expect(lastStudio.LAB_QUERY.spec).toBe(BLUEPRINT_LINK_KEYS.spec);
+    expect(lastStudio.LAB_QUERY.defaultGame).toBe(DEFAULT_BLUEPRINT_SETTINGS.preset);
+    expect(lastStudio.LAB_QUERY.defaultGame).toBe(defaultSettings("blueprint").blPreset);
+    expect(defaultSettings(lastStudio.LAB_QUERY.mode).mode).toBe("blueprint");
+    expect(games.has(lastStudio.LAB_QUERY.defaultGame)).toBe(true);
+  });
+
+  it("names every game in en, pl and es, and the landing page reads the names on the server, by id", () => {
+    for (const [locale, catalog] of Object.entries({ en, pl, es })) {
+      const names = catalog.Blueprints as Record<string, { name?: string }>;
+      for (const id of BLUEPRINT_PRESET_IDS) expect(names[id]?.name, `${locale} ${id}`).toBeTruthy();
+    }
+    const page = read("src/app/[locale]/page.tsx");
+    expect(page).toContain("const labNames = Object.fromEntries(labGames.map((game) => [game.id, game.name]));");
+    expect(page).toContain("<Hero games={labNames} />");
+    const hero = read("src/components/site/Hero.tsx");
+    expect(hero).toContain("export default function Hero({ games = {} }: { games?: Readonly<Record<string, string>> }) {");
+    const src = read("src/components/site/ContinueLastVisit.tsx");
+    expect(src).toContain("const named = (id: string) => Object.prototype.hasOwnProperty.call(games, id) && !!games[id];");
+    expect(src).toContain("const game = studioQueryGame(query, named);");
+    expect(src).toContain("const name = game !== null && named(game) ? games[game] : modes(`${mode}.name`);");
+    // still no catalog, settings or engine in the landing page's client module
+    const imports = [...src.matchAll(/^import[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
+    expect(imports).toEqual(["react", "next-intl", "@/i18n/navigation", "@/lib/site", "@/lib/lastStudio", "@/lib/linkPending"]);
+  });
+});
+// --- end lab-stage-name ---

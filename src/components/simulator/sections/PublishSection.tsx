@@ -45,6 +45,15 @@ function modeLabel(t: Translate, mode: string | null): string | null {
   return t.has(key) ? t(key) : mode;
 }
 
+/**
+ * --- lab-stage-name --- (round four follow-ups) What a clip is called: a clip of a Mode Lab game by the game's own name
+ * (Blueprints.<game>.name: "Bar Jump", where the card and the drafts said "Mode Lab"), any other clip by its mode, as before.
+ * `mode`: the mode named for a clip without a game (the loop-style draft names its context's).
+ */
+function clipLabel(t: Translate, games: Translate, clip: Pick<PublishClip, "mode" | "game">, mode: string | null = clip.mode): string | null {
+  return clip.game && games.has(`${clip.game}.name`) ? games(`${clip.game}.name`) : modeLabel(t, mode);
+}
+
 /** A known error in the page's language (its code under `Publish.errors`), else the error's own text. */
 const errorText = (p: Translate, code: string | null, raw: string | null) => (code && p.has(`errors.${code}`) ? p(`errors.${code}`) : raw);
 
@@ -70,7 +79,7 @@ function CounterBadge({ c, p }: { c: Counter; p: Translate }) {
   );
 }
 
-function ClipCard({ s, clip, p, t }: { s: PublishSnapshot; clip: PublishClip | null; p: Translate; t: Translate }) {
+function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishClip | null; p: Translate; t: Translate; games: Translate /* --- lab-stage-name --- */ }) {
   const c = getPublishController();
   const thumb = clip ? s.thumbs[clip.id] : null;
   const [editing, setEditing] = useState<PublishClip | null>(null); // --- clip-editor ---
@@ -99,7 +108,7 @@ function ClipCard({ s, clip, p, t }: { s: PublishSnapshot; clip: PublishClip | n
               <span>{p(`sources.${clip.source}`)}</span>
               {clip.durationSec !== null && <span>· {p("seconds", { sec: clip.durationSec.toFixed(1) })}</span>}
               <span>· {p("megabytes", { mb: mb(clip.bytes) })}</span>
-              {modeLabel(t, clip.mode) && <span>· {modeLabel(t, clip.mode)}</span>}
+              {clipLabel(t, games, clip) && <span data-testid="publish-clip-mode">· {clipLabel(t, games, clip) /* --- lab-stage-name --- (a Mode Lab game's own name) */}</span>}
             </div>
           </div>
           {/* --- clip-editor --- the cut for TikTok: start, length, crop-in, hook, end card */}
@@ -503,6 +512,7 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
 
 export default function PublishSection({ t, search, matches, bot, loopCaptionOf }: { t: Translate; search: string; matches: Matcher; bot?: BotPanelProps; loopCaptionOf?: LoopCaptionContext /* --- loop-foundation --- */ }) {
   const p = useTranslations("Publish");
+  const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a Mode Lab game's own name: clipLabel)
   const messages = useMessages() as Record<string, unknown>;
   const c = getPublishController();
   const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getServerSnapshot);
@@ -523,7 +533,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
   const botPlan = bot?.plan ?? null;
   const makeDraft = (x: PublishClip): PublishDraft => {
     const botClip = x.botClipId ? (botPlan?.clips.find((b) => b.id === x.botClipId) ?? null) : null;
-    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: modeLabel(t, x.mode), mode: x.mode, site: SITE_NAME, botClip });
+    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, site: SITE_NAME, botClip });
   };
   // --- loop-foundation --- the "Loop style" draft: the page's mode and numbers in the loop clips' words (LoopCaption), shared by every platform
   const loopStyleDraft = (x: PublishClip): PublishDraft => {
@@ -531,7 +541,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
     // --- low-findings --- the clip's own run (its mode and numbers when it was made), not the page's settings of the moment
     const ctx = clipLoopCaptionContext(x, loopCaptionOf!);
     const mode = ctx.mode;
-    const hook = (words[ctx.hookKey] ?? "{count}").replace("{mode}", modeLabel(t, mode) ?? "");
+    const hook = (words[ctx.hookKey] ?? "{count}").replace("{mode}", clipLabel(t, games, x, mode) /* --- lab-stage-name --- */ ?? "");
     const fields = loopCaption({ mode, hook, count: ctx.count, fact: ctx.factKey ? (words[ctx.factKey] ?? "") : "", locale });
     return { ...emptyDraft(), ...fields };
   };
@@ -556,7 +566,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
       </span>
       <p className="text-xs text-ink-3 leading-snug">{p("intro")}</p>
 
-      <ClipCard s={s} clip={clip} p={p} t={t} />
+      <ClipCard s={s} clip={clip} p={p} t={t} games={games} />
 
       {clip && <CaptionEditor key={clip.id} s={s} clip={clip} p={p} regenerate={() => c.setDraft(clip.id, makeDraft(clip))} loopStyle={loopCaptionOf ? () => c.setDraft(clip.id, loopStyleDraft(clip)) : undefined /* --- loop-foundation --- */} />}
 

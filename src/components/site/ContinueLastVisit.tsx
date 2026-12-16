@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Link, useWarmUp } from "@/i18n/navigation";
 import { assetPath } from "@/lib/site";
-import { readLastStudio, studioQueryMode } from "@/lib/lastStudio";
+import { readLastStudio, studioQueryGame, studioQueryMode } from "@/lib/lastStudio";
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
 
 /*
@@ -19,8 +19,12 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * A plain link: it warms the studio up on intent and dims at the tap, but it does not play on arrival (D16, the owner's) –
  * the studio opens the run paused, as its own Continue does. Its picture is a background, not an <img>: the mode cards stay
  * the page's only <img> of each preview.
+ * --- lab-stage-name --- (round four follow-ups) A remembered Mode Lab game is named by its own name, as the studio's strip
+ * names it ("Continue where you left off · Bar Jump", where it said "· Mode Lab"); a Blueprint of a link keeps "Mode Lab".
+ * `games`: the games' names in the page's language by id, read on the server (Hero.tsx; the page's client messages hold no
+ * Blueprints namespace, and this module imports no catalog).
  */
-export default function ContinueLastVisit({ children }: { children: ReactNode }) {
+export default function ContinueLastVisit({ children, games = {} }: { children: ReactNode; games?: Readonly<Record<string, string>> }) {
   const site = useTranslations("SiteRedesign");
   const modes = useTranslations("Modes");
   const warm = useWarmUp("/simulator");
@@ -28,7 +32,9 @@ export default function ContinueLastVisit({ children }: { children: ReactNode })
   useEffect(() => setQuery(readLastStudio()), []);
   const mode = query ? studioQueryMode(query) : null;
   if (!query || !mode || !modes.has(`${mode}.name`)) return <>{children}</>;
-  const name = modes(`${mode}.name`);
+  const named = (id: string) => Object.prototype.hasOwnProperty.call(games, id) && !!games[id]; // --- lab-stage-name ---
+  const game = studioQueryGame(query, named);
+  const name = game !== null && named(game) ? games[game] : modes(`${mode}.name`);
   const words = site("studio.continueLast");
   const label = `${words} · ${name}`;
   return (

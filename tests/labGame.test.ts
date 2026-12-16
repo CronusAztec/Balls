@@ -179,6 +179,50 @@ describe("the made clip and the Mode block name the Mode Lab game as the strip d
   });
 });
 
+// --- lab-stage-name --- (round four follow-ups) The places that knew the mode and not the game: a clip in the Publish block, a
+// batch job's row and the studio's Continue said "Mode Lab" for a clip or a visit of "Bar Jump"
+describe("a clip, a batch job and Continue name the Mode Lab game (lab-stage-name, follow-ups)", () => {
+  it("the Publish block: the clip's card and both drafts read the game's own name, any other clip its mode", () => {
+    const src = read("src/components/simulator/sections/PublishSection.tsx");
+    expect(src).toContain('function clipLabel(t: Translate, games: Translate, clip: Pick<PublishClip, "mode" | "game">, mode: string | null = clip.mode): string | null {');
+    expect(src).toContain("return clip.game && games.has(`${clip.game}.name`) ? games(`${clip.game}.name`) : modeLabel(t, mode);");
+    expect(src).toContain('const games = useTranslations("Blueprints");');
+    // the card, the default draft and the loop-style draft; no place names a clip by its mode alone any more
+    expect(src).toMatch(/\{clipLabel\(t, games, clip\) && <span data-testid="publish-clip-mode">· \{clipLabel\(t, games, clip\)/);
+    expect(src).toMatch(/modeName: clipLabel\(t, games, x\)/);
+    expect(src).toMatch(/\.replace\("\{mode\}", clipLabel\(t, games, x, mode\)/);
+    expect(src.match(/modeLabel\(/g)).toHaveLength(2); // (its definition, and clipLabel's fallback)
+    // every catalog game has the name the label reads, in en, pl and es
+    for (const [locale, messages] of Object.entries(MESSAGES)) for (const id of BLUEPRINT_PRESET_IDS) expect(hasIn(messages)(`Blueprints.${id}.name`), `${locale} ${id}`).toBe(true);
+  });
+
+  it("the page hands every clip it makes the game of the clip's own look: a recording, a fast export and a batch job", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toMatch(/offerPublishClip\(\{ blob: clip, name: EXPORT_BASE_NAME, source: "recording",[^\n]*game: made\.game /);
+    expect(sim).toMatch(/offerPublishClip\(\{ blob: result\.blob,[^\n]*source: "fast",[^\n]*game: labGameOf\(s\) /);
+    const batch = read("src/components/simulator/useBatchRender.ts");
+    expect(batch).toContain("const game = labGameOf(s);");
+    expect(batch).toContain("patchJob(job.id, { mode, game });");
+    expect(batch).toMatch(/offerPublishClip\(\{[^\n]*source: customJob \? "bot" : "batch",[^\n]*, game /);
+    // a queued job of the page's own mode knows the page's game up front; a link's or another mode's waits for its settings
+    expect(batch).toContain('const game = job.variant.kind === "mode" || job.link ? null : pageGame;');
+    expect(batch).toContain("jobs: jobs.map((job) => initialJob(job, o.settings.mode, labGameOf(o.settings)))");
+    const rows = read("src/components/simulator/sections/BatchSection.tsx");
+    expect(rows).toContain("const named = job.game && games.has(`${job.game}.name`) ? games(`${job.game}.name`) : mode ? modeLabel(t, mode) : null;");
+    expect(rows).toContain('const games = useTranslations("Blueprints");');
+  });
+
+  it("the studio's Continue: the remembered game's name where there is one, else the mode's as before", () => {
+    const controls = read("src/components/simulator/Controls.tsx");
+    expect(controls).toContain('import { studioQueryGame } from "@/lib/lastStudio";');
+    expect(controls).toContain("const resumeGame = lastVisit ? studioQueryGame(lastVisit, (game) => words.has(`Blueprints.${game}.name`)) : null;");
+    expect(controls).toContain("const resumeGameName = resumeGame !== null && words.has(`Blueprints.${resumeGame}.name`) ? words(`Blueprints.${resumeGame}.name`) : null;");
+    expect(controls).toContain('<span className="block truncate text-xs text-ink-2">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>');
+    // the offer itself is as it was: a remembered visit of a mode the panel names
+    expect(controls).toContain("{lastVisit && resumeMode && resumeMode in modeNames && (");
+  });
+});
+
 /** A run of `mode` in the page's 800 × 450 world, played until it is over (at most `maxSec`), then `moreSec` on. */
 function playToEnd(mode: ModeId, patch: Partial<SimulatorSettings>, seed: number, moreSec = 0, maxSec = 90): PhysicsEngine {
   const s = { ...defaultSettings(mode), ...patch } as SimulatorSettings;

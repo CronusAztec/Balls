@@ -452,6 +452,19 @@ describe("the clip inbox", () => {
     expect(seen).toHaveBeenCalledTimes(MAX_CLIPS + 3);
     off();
   });
+
+  // --- lab-stage-name --- (round four follow-ups) a clip of a Mode Lab game knows the game, so the block names it "Bar Jump"
+  it("keeps the Mode Lab game a clip was made of, and none when the page gives none", () => {
+    resetPublishClips();
+    const blob = new Blob(["a"], { type: "video/mp4" });
+    const lab = offerPublishClip({ blob, name: "lab", source: "recording", mode: "blueprint", seed: 5, game: "barJump" });
+    expect(lab).toMatchObject({ mode: "blueprint", game: "barJump", seed: 5 });
+    expect(publishClips()[0].game).toBe("barJump");
+    expect(offerPublishClip({ blob, name: "plain", source: "fast", mode: "classic" }).game).toBeNull();
+    expect(offerPublishClip({ blob, name: "link", source: "batch", mode: "blueprint", game: null }).game).toBeNull();
+    for (const source of ["file", "edit", "bot"] as const) expect(offerPublishClip({ blob, name: "c", source }).game, source).toBeNull();
+    resetPublishClips();
+  });
 });
 
 describe("Send to selected (the controller)", () => {

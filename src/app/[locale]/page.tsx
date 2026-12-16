@@ -35,6 +35,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   // --- lab-game-search --- (round four S3.1) ... and a game's own name opens that game, first on the wall (lib/modeSearch.ts
   // findLabGame): its name in this language and in English, on its gallery look with its picture where it has one
   const labGames = labGamesOf(messages.Blueprints, locale === "en" ? undefined : enMessages.Blueprints, labGalleryLooks(GALLERY));
+  // --- lab-stage-name --- (round four follow-ups) ... and the hero's Continue names a remembered game by its name in this language
+  const labNames = Object.fromEntries(labGames.map((game) => [game.id, game.name]));
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -63,7 +65,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <JsonLd data={faqJsonLd} />
         <Navbar />
         <main id="content">
-          <Hero />
+          <Hero games={labNames} />
           {/* --- hero-shelves --- below 1024 px, the wall's shelves right under the hero (Round two, C10) */}
           <HeroShelves />
           {/* --- home-looks --- six finished looks of the gallery, right under the hero */}

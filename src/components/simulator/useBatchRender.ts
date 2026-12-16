@@ -30,6 +30,7 @@ import { zipBlobs } from "@/lib/recording/zip";
 import { trackClipExport } from "@/lib/analytics/events"; // --- analytics ---
 import { jdmRhythmPlayedByHand } from "@/lib/physics/modes/jdmRhythmFields"; // --- jdm-rhythm-runner ---
 import type { FastExportState } from "./sections/FastExportSection";
+import { labGameOf } from "@/lib/labGame"; // --- lab-stage-name --- (round four follow-ups: a job and its clip name the Mode Lab game)
 import { offerPublishClip, type PublishClipLibrary } from "@/lib/publish/clips"; // --- social-publish --- · --- cut-reedit --- (PublishClipLibrary)
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings ---
 // --- free-watermark --- (was paywall-gate) the batch runner – the Batch block, the viral bot's renders, the desktop render queue –
@@ -77,6 +78,8 @@ export interface BatchJobState {
   variant: BatchVariant;
   /** The mode it was rendered in (known once its settings are on the page). */
   mode: ModeId | null;
+  /** --- lab-stage-name --- (round four follow-ups) The Mode Lab game it renders (lib/labGame.ts labGameOf), null for any other job: the row names it. */
+  game: string | null;
   status: BatchJobStatus;
   /** Wall-clock time of the job (settings + export). */
   wallMs: number | null;
@@ -191,10 +194,11 @@ const SETTLE_MS = 250;
 
 const IDLE: BatchRunState = { status: "idle", jobs: [], startedAt: null, finishedAt: null };
 
-/** A queued job; its mode is known up front unless a link brings its own. */
-function initialJob(job: { id: number; seed: number; link: string | null; variant: BatchVariant }, pageMode: ModeId): BatchJobState {
+/** A queued job; its mode is known up front unless a link brings its own (--- lab-stage-name --- and the page's Mode Lab game with the page's mode). */
+function initialJob(job: { id: number; seed: number; link: string | null; variant: BatchVariant }, pageMode: ModeId, pageGame: string | null): BatchJobState {
   const mode = job.variant.kind === "mode" ? job.variant.mode : job.link ? null : pageMode;
-  return { ...job, mode, status: "queued", wallMs: null, durationSec: null, bytes: null, fileName: null, error: null };
+  const game = job.variant.kind === "mode" || job.link ? null : pageGame;
+  return { ...job, mode, game, status: "queued", wallMs: null, durationSec: null, bytes: null, fileName: null, error: null };
 }
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -275,7 +279,7 @@ export function useBatchRender(options: UseBatchRenderOptions): { panel: BatchPa
     files.current.clear();
     const used = new Set<string>();
     const runId = Date.now().toString(36);
-    setRun({ status: "running", jobs: jobs.map((job) => initialJob(job, o.settings.mode)), startedAt: Date.now(), finishedAt: null });
+    setRun({ status: "running", jobs: jobs.map((job) => initialJob(job, o.settings.mode, labGameOf(o.settings))), startedAt: Date.now(), finishedAt: null });
     // The page's settings come back when the batch is over (and a found run with them); its run stays paused meanwhile.
     const snapshot = o.settings;
     const restoreFound = o.keepFound();
@@ -340,7 +344,8 @@ export function useBatchRender(options: UseBatchRenderOptions): { panel: BatchPa
         if (!mounted.current) break;
         const s = latest.current.settings;
         const mode = s.mode;
-        patchJob(job.id, { mode });
+        const game = labGameOf(s); // --- lab-stage-name --- (the Mode Lab game of the job's own settings)
+        patchJob(job.id, { mode, game });
         // --- jdm-rhythm-runner --- a run played by hand has no player in an export (it would crash / miss on its own).
         if (jdmRhythmPlayedByHand(s)) {
           patchJob(job.id, { status: "failed", error: "handPlay", wallMs: performance.now() - t0 });
@@ -374,7 +379,7 @@ export function useBatchRender(options: UseBatchRenderOptions): { panel: BatchPa
           const extension = result.format.extension;
           const base = uniqueFileBase(customJob ? customJob.name : batchFileBase({ mode, seed: job.seed, durationSec: result.durationSec, variant: job.variant }), extension, used); // --- viral-bot --- (its own name)
           files.current.set(job.id, { name: `${base}.${extension}`, extension, blob: result.blob, durationSec: result.durationSec, result /* --- agent-cli --- */ });
-          offerPublishClip({ blob: result.blob, name: `${base}.${extension}`, source: customJob ? "bot" : "batch", durationSec: result.durationSec, mode, seed: job.seed, botClipId: customJob ? customJob.name : null, loopCaption: loopCaptionContext(s) /* --- low-findings --- (the job's own settings) */, library: customJob?.library ?? null /* --- cut-reedit --- */ }); // --- social-publish --- (a bot clip's copy comes from its plan)
+          offerPublishClip({ blob: result.blob, name: `${base}.${extension}`, source: customJob ? "bot" : "batch", durationSec: result.durationSec, mode, seed: job.seed, botClipId: customJob ? customJob.name : null, loopCaption: loopCaptionContext(s) /* --- low-findings --- (the job's own settings) */, library: customJob?.library ?? null /* --- cut-reedit --- */, game /* --- lab-stage-name --- */ }); // --- social-publish --- (a bot clip's copy comes from its plan)
           if (customJob ? customJob.download : definitionRef.current.downloadEach) downloadExport(result.blob, extension, base);
           patchJob(job.id, { status: "done", wallMs, durationSec: result.durationSec, bytes: result.blob.size, fileName: `${base}.${extension}` });
         }

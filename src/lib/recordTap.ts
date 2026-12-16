@@ -1,3 +1,6 @@
+import type { SimulatorSettings } from "@/lib/settings"; // (types only: the module stays pure)
+import type { LoopCaptionContext } from "@/lib/publish/loopCaption"; // (a type only)
+
 /*
  * --- record-tap --- (round four S4.1, owner decision D8) What a tap on Record Video does, as one pure plan. Pressed in the
  * middle of a run it used to start recording where the run was (Classic 4.1 s in: the clip began mid-flight, its first
@@ -59,3 +62,51 @@ export function recordStartPlan(s: RecordTapState): RecordTapPlan {
   return { action: "record-now", holdFirstFrame: false };
 }
 // --- end record-tap ---
+
+/*
+ * --- clip-run --- (round four follow-ups) Which run a recorded clip shows. The page read it as the recording stopped: the
+ * look and the seed on the stage then. A Find that lands during a recording has put its found run there already (its seed
+ * set, the run waiting at 0.0), so the result's Copy link, the Publish offer and the export count named a run the clip never
+ * showed (Classic at 500 x 500: the clip played seed 801957240, its link said 736230139). The clip's run is the last run
+ * that played under the recorder. The finder notes the run on the stage as its find lands during a recording, before it sets
+ * the found seed (`clipRunNoted`), and Stop takes that note while the found run has not played (`clipRunOf`). Every other
+ * flow reads the stage at Stop, as before: a plain recording, a setting changed while it records (the clip goes on with it),
+ * the R key (the rest of the clip shows the new run), a found run resumed under the recorder (it played), and a find that
+ * landed before the recorder ran (the clip begins on the found run).
+ */
+
+/** What the page keeps of the run a clip shows: for the export count, the Publish offer and the result's Copy link. */
+export interface ClipRun {
+  mode: SimulatorSettings["mode"];
+  /** The clip's format (`recordingResolution`) and its Clip Length in seconds. */
+  res: SimulatorSettings["recordingResolution"];
+  secs: number;
+  /** The first arena's seed (null: no engine). */
+  seed: number | null;
+  /** A split-screen race: its link carries no seed (the arenas keep their own). */
+  split: boolean;
+  /** The loop-style words of the run (lib/publish/loopCaption.ts). */
+  loopCaption: LoopCaptionContext;
+  /** The run's settings as its link writes them (`settingsToSearchParams`): the result offers Copy link while the page still shows them. */
+  linkKey: string;
+  /** --- lab-stage-name --- The Mode Lab game the run plays (lib/labGame.ts labGameOf), null for any other run. */
+  game: string | null;
+}
+
+/**
+ * The note as a find lands during a recording, taken before the found seed is set: the run on the stage (`onStage`) when it
+ * has played (`stageElapsedMs` > 0), else the earlier note (a second find over a found run that never played keeps the
+ * first note; with none, the stage's run is still the one Stop will read).
+ */
+export function clipRunNoted<R>(noted: R | null, onStage: R, stageElapsedMs: number): R | null {
+  return stageElapsedMs > 0 ? onStage : noted;
+}
+
+/**
+ * The clip's run as the recording stops: the note when there is one and the stage's run has not played (a found run waiting
+ * at its start: the clip never showed it), else the run on the stage (`atStop`).
+ */
+export function clipRunOf<R>(noted: R | null, atStop: R, stageElapsedMs: number): R {
+  return noted !== null && !(stageElapsedMs > 0) ? noted : atStop;
+}
+// --- end clip-run ---

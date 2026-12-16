@@ -25196,6 +25196,44 @@ await smokeBlock("landing-continue", async () => {
     `(${JSON.stringify(inherited)})`,
   );
 
+  // --- lab-stage-name --- (round four follow-ups) A remembered Mode Lab game is named by its own name, as the studio's strip
+  // names it once the visit is open: Bar Jump in en, pl and es (it said "· Mode Lab"), Glass Hatchery for ?mode=blueprint
+  // alone and for a blp the catalog does not have (the studio plays the default game for both), and Mode Lab for a Blueprint
+  // of a link (its name is its author's). The link's name, its title and the row say the same words, the picture stays Mode
+  // Lab's and the link opens the stored query.
+  {
+    const labWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+    const labVisit = async (locale, stored, width, height, touch) => ({ ...(await visit({ locale, width, height, touch, stored })), stored });
+    const labLabel = (r, name) => `${labWords[r.locale].SiteRedesign.studio.continueLast} · ${name}`;
+    const labSaid = (r, name) =>
+      !r.error && r.kept === r.stored && !!r.hero?.link && r.hero.link.label === labLabel(r, name) && r.hero.link.title === labLabel(r, name) && r.hero.rowText.replace(/\s*·\s*/, " · ") === labLabel(r, name) && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${r.stored}` && r.hero.link.picture === "/modes/blueprint.webp" && r.hero.row.h === 18 && r.hero.sideways <= 0;
+    const labShown = (r) => ({ locale: r.locale, size: r.size, stored: r.stored, error: r.error, kept: r.kept, label: r.hero?.link?.label ?? null, title: r.hero?.link?.title ?? null, rowText: r.hero?.rowText, href: r.hero?.link?.href ?? null, picture: r.hero?.link?.picture ?? null, row: r.hero?.row, sideways: r.hero?.sideways });
+    const barJump = [];
+    for (const [locale, width, height, touch] of [["en", 1280, 720, false], ["pl", 390, 844, true], ["es", 844, 390, true]]) barJump.push(await labVisit(locale, "?mode=blueprint&blp=barJump", width, height, touch));
+    check(
+      `landing-continue: a visitor back from Mode Lab's Bar Jump (?mode=blueprint&blp=barJump) gets the game's own name, "${labWords.en.SiteRedesign.studio.continueLast} · ${labWords.en.Blueprints.barJump.name}" (en, 1280 × 720), "… · ${labWords.pl.Blueprints.barJump.name}" (pl, 390 × 844) and "… · ${labWords.es.Blueprints.barJump.name}" (es, 844 × 390), never "· ${labWords.en.Modes.blueprint.name}"; the link opens the stored query`,
+      barJump.every((r) => labSaid(r, labWords[r.locale].Blueprints.barJump.name) && labWords[r.locale].Blueprints.barJump.name !== labWords[r.locale].Modes.blueprint.name && !r.hero.link.label.includes(labWords[r.locale].Modes.blueprint.name)),
+      `(${JSON.stringify(barJump.map(labShown))})`,
+    );
+    const defaults = [];
+    for (const [locale, stored] of [["en", "?mode=blueprint"], ["pl", "?mode=blueprint&blp=notAGame"], ["es", "?mode=blueprint&blp=toString"]]) defaults.push(await labVisit(locale, stored, 390, 844, true));
+    check(
+      `landing-continue: a stored ?mode=blueprint (en), a blp the catalog does not have (pl) and a blp every object answers to (es) name the game the studio plays for them, ${labWords.en.Blueprints.hatchery.name} in the page's language`,
+      defaults.every((r) => labSaid(r, labWords[r.locale].Blueprints.hatchery.name)),
+      `(${JSON.stringify(defaults.map(labShown))})`,
+    );
+    const linkSpec = { v: 1, meta: { name: "Continue Name Box" }, arena: { shape: "box", size: 0.8 }, bodies: [{ id: "ball", radius: 10 }], spawners: [{ body: "ball", count: 3, speed: 400 }], finish: { timeoutSec: 6 } };
+    const linkCode = `b1.${Buffer.from(JSON.stringify(linkSpec)).toString("base64url")}`;
+    const ofLink = [];
+    for (const [locale, width, height, touch] of [["en", 1280, 720, false], ["pl", 390, 844, true]]) ofLink.push(await labVisit(locale, `?mode=blueprint&blp=barJump&bls=${linkCode}`, width, height, touch));
+    check(
+      `landing-continue: a remembered Blueprint of a link (bls=…, beside a blp) keeps "· ${labWords.en.Modes.blueprint.name}" (en) and "· ${labWords.pl.Modes.blueprint.name}" (pl): its name is its author's, not a catalog game's`,
+      ofLink.every((r) => labSaid(r, labWords[r.locale].Modes.blueprint.name)),
+      `(${JSON.stringify(ofLink.map(labShown))})`,
+    );
+  }
+  // --- end lab-stage-name ---
+
   // --- sideways-hero --- the hero on phones held sideways, and Download for Windows on touch phones
   const sideways = [];
   for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375]]) sideways.push(await visit({ locale, width, height, touch: true }));
@@ -25932,6 +25970,115 @@ await smokeBlock("midrun-share-record", async () => {
     "midrun-share-record: Record Video 2 s into a two-arena race (1280 × 720) records the race on the stage from where it is: both arenas keep their seeds and their clocks run on (no restart of one arena on a new seed)",
     !race.error && raceSeeds(race.before).length === 2 && race.after?.seeds === race.before.seeds && race.before.elapsed.every((ms) => ms >= 1500) && race.after.elapsed.length === 2 && race.after.elapsed.every((ms, i) => ms > race.before.elapsed[i]) && Number(race.after.start) >= 1500 && race.stop && race.file,
     `(${JSON.stringify(race)})`,
+  );
+
+  // (f) --- clip-run --- (round four follow-ups) A find that lands under a running recording puts the found run on the stage,
+  // waiting at 0.0, while the clip goes on: the clip showed the run before it, so the result's Copy link to this run is that
+  // run's (it carried the found seed, a run the clip never showed). The order is forced, not raced. The search's first seed
+  // is the clock's, so during the Find click, and only then, Date.now() gives 736230139: Classic's 29.9 s run at 500 × 500,
+  // found on the search's first frame (the Clip Length stays 30, so the page still shows the clip's look and Copy link is
+  // offered). That frame is the one requestAnimationFrame made during the click: it is held (nothing outside the click is, the
+  // draw loop runs on) until the check has seen the clip's run play for a second under the recorder, then let go. Every step
+  // on the way is part of the check: a step that did not happen fails it.
+  const FORCED_SEED = 736230139;
+  const forced = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      await c.addInitScript((seed) => {
+        const realNow = Date.now.bind(Date);
+        const realRaf = window.requestAnimationFrame.bind(window);
+        const held = [];
+        let inFindClick = false;
+        Date.now = () => (inFindClick ? seed : realNow());
+        window.requestAnimationFrame = (cb) => {
+          if (!inFindClick) return realRaf(cb);
+          held.push(cb);
+          return -1 - held.length;
+        };
+        window.__smokeFind = {
+          clicks: 0,
+          held: () => held.length,
+          release: () => {
+            const list = held.splice(0);
+            for (const cb of list) realRaf(cb);
+            return list.length;
+          },
+        };
+        // (the capture phase of the Find click, before the page's own handler; the window's bubble phase of the same click ends it)
+        document.addEventListener(
+          "click",
+          (e) => {
+            const b = e.target instanceof Element ? e.target.closest("button") : null;
+            if (!b || !/Find [\d.]+s Simulation/.test(b.textContent ?? "")) return;
+            window.__smokeFind.clicks++;
+            inFindClick = true;
+          },
+          true,
+        );
+        window.addEventListener("click", () => {
+          inFindClick = false;
+        });
+      }, FORCED_SEED);
+      const p = await c.newPage();
+      const shown = (name) => p.getByRole("button", { name }).first().isVisible().catch(() => false);
+      await studio(p, "mode=classic&res=500x500");
+      await press(p, /Start Simulator/);
+      forced.before = { clock: await clockReaches(p, 1.5), ...(await canvasOf(p)) };
+      await press(p, /Find [\d.]+s Simulation/);
+      forced.searching = await p.getByRole("button", { name: /Cancel Search/ }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+      forced.find = await p.evaluate(() => ({ clicks: window.__smokeFind.clicks, held: window.__smokeFind.held() }));
+      const download = p.waitForEvent("download", { timeout: 60000 }).catch(() => null);
+      await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+      await press(p, /Record Video/);
+      // the clip's run seen playing under the recorder: its first frame is the run's first (data-record-start-ms "0"), and
+      // 1.2 s after that frame or later the clock reads 1 s or more, so the clock read is the restarted run's
+      forced.firstFrame = await p
+        .waitForFunction(() => {
+          if (document.querySelector("main canvas")?.getAttribute("data-record-start-ms") !== "0") return false;
+          window.__smokeClipAt ??= performance.now();
+          return true;
+        }, null, { timeout: 15000 })
+        .then(() => true)
+        .catch(() => false);
+      forced.played = await p
+        .waitForFunction(() => {
+          if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
+        }, null, { timeout: 20000 })
+        .then(() => true)
+        .catch(() => false);
+      forced.clip = { clock: await clockOf(p), ...(await canvasOf(p)), stop: await shown(/Stop & Export/), searching: await shown(/Cancel Search/), held: await p.evaluate(() => window.__smokeFind.held()) };
+      // the find lands: the stage goes to the found run, waiting at 0.0, and the recording goes on
+      forced.released = await p.evaluate(() => window.__smokeFind.release());
+      forced.landed = await p.waitForFunction((s) => document.querySelector("main canvas")?.getAttribute("data-seed") === String(s), FORCED_SEED, { timeout: 30000 }).then(() => true).catch(() => false);
+      forced.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 30000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(300);
+      forced.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
+      forced.found = { clock: await clockOf(p), ...(await canvasOf(p)), stop: await shown(/Stop & Export/) };
+      await press(p, /Stop & Export/); // (well past record-tap's 700 ms from the Record: the clip played over a second)
+      forced.file = !!(await download);
+      forced.result = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      forced.copy = await p.getByTestId("export-result-copy").count();
+      await p.getByTestId("export-result-copy").click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      forced.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+      forced.stage = (await canvasOf(p)).seed;
+    } catch (err) {
+      forced.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const forcedLinkSeed = /[?&]seed=(-?\d+)/.exec(forced.link ?? "")?.[1] ?? null;
+  const forcedSetUp =
+    !forced.error && forced.before?.clock >= 1.5 && forced.searching && forced.find?.clicks === 1 && forced.find.held >= 1 && forced.firstFrame && forced.played && forced.clip.clock >= 1 && forced.clip.stop && forced.clip.searching && forced.clip.held >= 1 && forced.clip.seed !== null && forced.clip.seed !== String(FORCED_SEED) && forced.clip.seed === forced.before.seed;
+  const forcedLanded = forcedSetUp && forced.released >= 1 && forced.landed && forced.searchOver && /^Found! /.test(forced.line) && forced.found.seed === String(FORCED_SEED) && forced.found.clock === 0 && forced.found.stop && forced.file && forced.result && forced.stage === String(FORCED_SEED);
+  check(
+    "midrun-share-record: a find forced to land under a running recording (Classic, 1280 × 720: the clip's run played a second, then the stage goes to the found seed 736230139 at 0.0 with Stop still shown) leaves the clip its own run: the result offers Copy link to this run and its link carries the seed the clip played, not the found seed on the stage",
+    forcedLanded && forced.copy === 1 && forcedLinkSeed !== null && forcedLinkSeed === forced.clip.seed && forcedLinkSeed !== String(FORCED_SEED),
+    `(${JSON.stringify({ ...forced, linkSeed: forcedLinkSeed, setUpOk: forcedSetUp, landedOk: forcedLanded })})`,
   );
 });
 
@@ -27433,6 +27580,82 @@ await smokeBlock("lab-stage-name", async () => {
         `run verdict (${l}, a roster on Classic): the region says the card's line, then the winner banner the canvas drew ("${W.Simulator.canvasTeamWins}", its name the canvas's data-team-winner), without its trophy`,
         said && lineOf(l).test(after.line ?? "") && ["Red", "Blue"].includes(winner) && after.status === `${after.line}. ${W.Simulator.canvasTeamWins.replace("[name]", winner)}` && !after.status.includes("🏆"),
         `(${JSON.stringify({ status: after.status, line: after.line, winner })})`,
+      );
+    }
+    // (g) --- lab-stage-name --- (round four follow-ups) a clip of Bar Jump is Bar Jump's in the Publish block: the card's line
+    // and the draft's title name the game, where both said Mode Lab. A recording (the clip's own run names its game) and, with
+    // WebCodecs, a fast export of the same game.
+    {
+      const game = words.en.Blueprints.barJump.name;
+      const lab = words.en.Controls.modeBlueprint;
+      const clipOf = async (p) => {
+        await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click({ timeout: 10000 });
+        await openRecordingRow(p, "publish");
+        await p.locator("[data-publish-clip-source]").waitFor({ timeout: 15000 }).catch(() => {});
+        await p.waitForTimeout(300); // (the draft is written once the clip is on show)
+        return {
+          source: await p.locator("[data-publish-clip-source]").first().getAttribute("data-publish-clip-source").catch(() => null),
+          card: ((await p.getByTestId("publish-clip-mode").first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim(),
+          title: await p.locator('[data-publish-field="title"]').first().inputValue({ timeout: 3000 }).catch(() => ""),
+        };
+      };
+      const named = (clip, source) => !!clip && clip.source === source && clip.card === `· ${game}` && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
+      const made = {};
+      try {
+        const p = await open(1280, 720, false);
+        await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=barJump&res=500x500&seed=1`, { waitUntil: "networkidle" });
+        await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+        await p.waitForTimeout(800);
+        made.strip = await p.getByTestId("stage-mode-name").first().textContent().catch(() => null);
+        const download = p.waitForEvent("download", { timeout: 60000 }).catch(() => null);
+        await p.getByRole("button", { name: /Record Video/ }).first().click({ timeout: 10000 });
+        made.recording = await p.getByRole("button", { name: /Stop & Export/ }).first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(1500); // (a tap within 700 ms of the Record is ignored: record-tap, round three S3.3)
+        await p.getByRole("button", { name: /Stop & Export/ }).first().click({ timeout: 10000 });
+        made.file = !!(await download);
+        made.recorded = await clipOf(p);
+        await p.screenshot({ path: path.join(outDir, "lab-stage-name-publish-clip.png") });
+        made.webCodecs = await p.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
+        if (made.webCodecs) {
+          await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=barJump&dur=5&res=500x500&xfps=30&seed=1`, { waitUntil: "networkidle" });
+          await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+          const fastDownload = p.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+          await p.getByRole("button", { name: /Fast export/ }).first().click({ timeout: 10000 });
+          made.fastFile = !!(await fastDownload);
+          made.fast = await clipOf(p);
+        }
+      } catch (err) {
+        made.error = String(err).split("\n")[0].slice(0, 200);
+      }
+      check(
+        `lab stage name (follow-ups): a recorded clip of ${game} is "· ${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
+        !made.error && made.strip === game && made.recording && made.file && named(made.recorded, "recording") && made.webCodecs === true && made.fastFile && named(made.fast, "fast"),
+        `(${JSON.stringify(made)})`,
+      );
+    }
+    // (h) --- lab-stage-name --- (round four follow-ups) the studio's own Continue, on the bare studio address after a visit to
+    // Bar Jump, names the game in three languages (it said Mode Lab under "Continue where you left off")
+    for (const l of ["en", "pl", "es"]) {
+      const game = words[l].Blueprints.barJump.name;
+      const back = {};
+      try {
+        const p = await open(1280, 720, false);
+        await p.goto(`${BASE}/${l}/simulator/?mode=blueprint&blp=barJump`, { waitUntil: "networkidle" });
+        await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+        await p.waitForTimeout(800);
+        back.kept = await p.evaluate(() => localStorage.getItem("jumpingballslive_last_studio"));
+        await p.goto(`${BASE}/${l}/simulator/`, { waitUntil: "networkidle" });
+        const offer = p.getByTestId("studio-continue");
+        back.offered = await offer.waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+        back.href = back.offered ? await offer.getAttribute("href") : null;
+        back.lines = back.offered ? await offer.evaluate((el) => [...el.querySelectorAll("span.block")].map((s) => (s.textContent ?? "").trim())) : [];
+      } catch (err) {
+        back.error = String(err).split("\n")[0].slice(0, 200);
+      }
+      check(
+        `lab stage name (follow-ups, ${l}): on the bare studio address after a visit to ${game} the studio's Continue says "${words[l].SiteRedesign.studio.continueLast}" and "${game}", not ${words[l].Controls.modeBlueprint}, and links the visit`,
+        !back.error && /[?&]blp=barJump(&|$)/.test(back.kept ?? "") && back.offered && /[?&]mode=blueprint(&|$)/.test(back.href ?? "") && /[?&]blp=barJump(&|$)/.test(back.href ?? "") && back.lines.length === 2 && back.lines[0] === words[l].SiteRedesign.studio.continueLast && back.lines[1] === game && game !== words[l].Controls.modeBlueprint,
+        `(${JSON.stringify(back)})`,
       );
     }
     check("lab stage name: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");

@@ -43,6 +43,11 @@ export interface PublishClip {
   /** Length in seconds when known (a fast export knows it; a recording's is read from the file). */
   durationSec: number | null;
   mode: string | null;
+  /**
+   * --- lab-stage-name --- (round four follow-ups) The Mode Lab game the clip shows (a game of the catalog, lib/labGame.ts
+   * labGameOf), null for any other clip: the block names the clip "Bar Jump", where it said "Mode Lab".
+   */
+  game: string | null;
   seed: number | null;
   /** The viral bot's clip id (its file base) for a bot render: its copy comes from the bot's plan. */
   botClipId: string | null;
@@ -74,6 +79,8 @@ export interface OfferClipInput {
   source: ClipSource;
   durationSec?: number | null;
   mode?: string | null;
+  /** --- lab-stage-name --- The Mode Lab game of the look the clip was made with (absent: none; a file or a cut names none). */
+  game?: string | null;
   seed?: number | null;
   botClipId?: string | null;
   /** --- low-findings --- `loopCaptionContext()` of the settings the clip was made with. */
@@ -134,6 +141,7 @@ export function offerPublishClip(input: OfferClipInput): PublishClip {
     source: input.source,
     durationSec: input.durationSec !== undefined && input.durationSec !== null && Number.isFinite(input.durationSec) && input.durationSec > 0 ? input.durationSec : null,
     mode: input.mode ?? null,
+    game: input.game ?? null, // --- lab-stage-name ---
     seed: input.seed ?? null,
     botClipId: input.botClipId ?? null,
     loopCaption: input.loopCaption ?? null, // --- low-findings ---

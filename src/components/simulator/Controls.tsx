@@ -143,6 +143,7 @@ import { assetPath } from "@/lib/site"; // --- mode-pages ---
 import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
 import { UNDO_SETTLE_MS, isBareStudioQuery, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
 import { labGameWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3-R4: the Mode block names the Mode Lab game the strip names)
+import { studioQueryGame } from "@/lib/lastStudio"; // --- lab-stage-name --- (round four follow-ups: Continue names a remembered Mode Lab game)
 
 /** --- site-redesign --- a group of the studio's rail: the Mode group, a panel section, or the saved presets. */
 export type StudioSection = "mode" | ControlSection | "presets";
@@ -2193,6 +2194,10 @@ export default function Controls(props: ControlsProps) {
   // opens the fold and brings it into view, wherever the mode's own block leaves it.
   const starterSteps = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
+    // --- lab-stage-name --- (round four follow-ups) a remembered Mode Lab game by its own name, as the strip names it once the
+    // visit is open ("Bar Jump", where Continue said "Mode Lab"); a Blueprint of a link and every other mode keep the mode's name
+    const resumeGame = lastVisit ? studioQueryGame(lastVisit, (game) => words.has(`Blueprints.${game}.name`)) : null;
+    const resumeGameName = resumeGame !== null && words.has(`Blueprints.${resumeGame}.name`) ? words(`Blueprints.${resumeGame}.name`) : null;
     const step = (n: number, label: string, onClick: () => void) => (
       <li className="min-w-0">
         <button type="button" onClick={onClick} className="flex h-full w-full flex-col items-start gap-1 rounded-md border border-line bg-surface-2 px-2.5 py-2 text-left text-xs font-medium leading-tight text-ink-2 hover:border-line-strong hover:text-ink cursor-pointer">
@@ -2222,7 +2227,7 @@ export default function Controls(props: ControlsProps) {
           >
             <span className="min-w-0">
               <span className="block font-medium">{site("studio.continueLast")}</span>
-              <span className="block truncate text-xs text-ink-2">{modeNames[resumeMode as ModeId]}</span>
+              <span className="block truncate text-xs text-ink-2">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>
             </span>
             <IconChevronDown size={16} className="-rotate-90 text-ink-3" />
           </a>

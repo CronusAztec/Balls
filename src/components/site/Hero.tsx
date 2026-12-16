@@ -33,12 +33,14 @@ import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
  * shrink and the headline and its line take the screen's width, so the buttons sit in the first screen from 844 × 390 in every
  * language (in English they started at 404 px there). Download for Windows takes no row on a touch phone under 768 px, which
  * cannot run the app (the footer and the menu still link the download page).
+ * --- lab-stage-name --- (round four follow-ups) `games`: Mode Lab's games' names by id, in the page's language (the page reads
+ * its Blueprints messages on the server): Continue names a remembered game "Bar Jump", where it said "Mode Lab".
  */
 
 /** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
 export const HERO_MODES: readonly ModeId[] = ["classic", "fightLeague", "maze", "songRing"];
 
-export default function Hero() {
+export default function Hero({ games = {} }: { games?: Readonly<Record<string, string>> }) {
   const t = useTranslations("SiteRedesign");
   const modes = useTranslations("Modes"); // --- studio-first-open --- (server-side: the picture row's names)
   const desktop = useTranslations("DesktopLink"); // --- desktop-exe --- (server-side: the button's labels as props)
@@ -50,7 +52,7 @@ export default function Hero() {
       <div className="site-container grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_270px] lg:gap-20 lg:py-20 xl:gap-28 [@media(orientation:landscape)_and_(max-height:500px)]:py-6">
         <div className="min-w-0">
           {/* --- last-studio --- the eyebrow, or for a returning visitor the way back to their last studio */}
-          <ContinueLastVisit>
+          <ContinueLastVisit games={games}>
             <div className="eyebrow text-ink-3">{t("hero.eyebrow")}</div>
           </ContinueLastVisit>
           {/* --- sideways-hero --- (a phone held sideways: smaller gaps, and the headline and the line take the screen's width, two lines

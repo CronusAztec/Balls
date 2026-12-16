@@ -25,7 +25,7 @@ import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
 import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
-import { recordStartPlan } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does
+import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does; --- clip-run --- (round four follow-ups) which run a clip shows
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
@@ -345,6 +345,9 @@ export default function Simulator() {
   // --- record-tap --- (round three S3.3) Record Video's taps: when the last one that started or stopped a recording came, a start
   // still on its way (its sound, the recorder's own start) and a Stop pressed while it was
   const recordTapRef = useRef({ at: Number.NEGATIVE_INFINITY, starting: false, stopAsked: false });
+  // --- clip-run --- (round four follow-ups) the run a Find put aside while a clip was recording it (lib/recordTap.ts): noted by
+  // the finder before it sets the found seed, read and cleared by Stop, cleared as a recording starts
+  const clipRunRef = useRef<ClipRun | null>(null);
   const finderAbortRef = useRef<AbortController | null>(null);
   const autoPausedRef = useRef(false);
   const wallBreakObjectUrlRef = useRef<string | null>(null);
@@ -2053,6 +2056,21 @@ export default function Simulator() {
     themeLookRef.current = settings;
   }, [settings]);
   // --- end themes
+  // --- clip-run --- (round four follow-ups) the run on the stage as a clip's run (lib/recordTap.ts ClipRun), from refs alone: Stop
+  // and the finder read it whenever they run, whatever render made them
+  const readClipRun = useCallback((): ClipRun => {
+    const look = themeLookRef.current;
+    return {
+      mode: look.mode,
+      res: look.recordingResolution,
+      secs: look.recordingDuration,
+      seed: engineRef.current?.getSeed() ?? null,
+      split: look.arenaCount > 1, // (a race's link carries no seed, as the run-end card's)
+      loopCaption: loopCaptionContext(look), // --- low-findings --- (the clip's own loop-style words)
+      linkKey: settingsToSearchParams(look).toString(), // --- export-result --- (the clip's settings, as its link writes them)
+      game: labGameOf(look), // --- lab-stage-name --- (the Mode Lab game the clip shows)
+    };
+  }, []);
 
   // Picture Paint: the beat grid the Paint mode follows – the music bed's song (its start offset and loop align the
   // grid with the simulation clock), else the slicer's song – and the length the reveal is paced to.
@@ -2896,9 +2914,10 @@ export default function Simulator() {
     if (recorder) {
       // --- record-tap --- what the clip shows, read before the stop: a mode change puts its own mode and seed on the page while
       // the clip is still being sealed
-      const look = themeLookRef.current;
-      const made = { mode: look.mode, res: look.recordingResolution, secs: look.recordingDuration, seed: engineRef.current?.getSeed() ?? null, loopCaption: loopCaptionContext(look) };
-      const linkKey = settingsToSearchParams(look).toString(); // --- export-result --- (the clip's settings, as its link writes them)
+      // --- clip-run --- (round four follow-ups) ...and a Find that landed during the recording has put its found run there, waiting
+      // at 0.0: the clip's run is then the one the finder noted (lib/recordTap.ts clipRunOf), not the stage's
+      const made = clipRunOf(clipRunRef.current, readClipRun(), engineRef.current?.getElapsedMs() ?? 0);
+      clipRunRef.current = null;
       const blob = await recorder.stopRecording();
       // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
       // the recording did not work (a null blob is a recorder that had already stopped: nothing to say)
@@ -2906,11 +2925,11 @@ export default function Simulator() {
       if (blob && !clip && !quietIfEmpty) setRecordingError(true);
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
-      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */ }); // --- social-publish ---
-      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: look.arenaCount > 1 ? null : made.seed, linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
+      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */ }); // --- social-publish ---
+      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
-  }, []);
+  }, [readClipRun]);
   stopRecordingRef.current = stopRecordingAndDownload; // --- loop-foundation --- (the sound loop's whole-loop cut ends the recording through it)
 
   const toggleRecording = useCallback(async () => {
@@ -2968,6 +2987,7 @@ export default function Simulator() {
       if (held) audioRef.current?.getMusicBed().stop();
     }
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
+    clipRunRef.current = null; // --- clip-run --- (a new clip: no run put aside yet)
     taps.starting = true; // --- record-tap --- (until the recorder's start settles)
     taps.stopAsked = false;
     try {
@@ -3252,7 +3272,7 @@ export default function Simulator() {
       else {
         if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
         setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked })); // --- export-result --- (a batch's clip sets none)
@@ -4064,6 +4084,9 @@ export default function Simulator() {
     if (controller.signal.aborted) return null;
     setSearchResult(result);
     if (result.found) {
+      // --- clip-run --- (round four follow-ups) a clip is recording the run on the stage: noted as the clip's run before the found
+      // seed takes its place (lib/recordTap.ts; Stop reads the note while the found run waits at 0.0)
+      if (recorderRef.current?.isRecording()) clipRunRef.current = clipRunNoted(clipRunRef.current, readClipRun(), engine.getElapsedMs());
       engine.setSeed(result.seed);
       // --- find-answers --- (round three S1.3) the found run is at its start: the clock no longer shows the old run's time, and
       // a run that played does not step on into the found one before the pause reaches the canvas (held until this commit)
@@ -4160,7 +4183,7 @@ export default function Simulator() {
       // --- end fl-overhaul ---
     }
     return result; // --- make-clip-start --- (what Make me a clip's start clip pins)
-  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, t]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount; Stage 6: t)
+  }, [isSearching, findDuration, findTolerance, findMaxSeeds, settings, update, initEngineForMode, finderOutcome, findEscapeAt, findWinnerTeam, paintPicture, findCount, t, readClipRun /* --- clip-run --- */]); // --- rigged --- (the outcome) --- review fix (modes-rhythm) --- (paintPicture) --- fl-overhaul --- (findCount; Stage 6: t)
   const runFinder = useCallback(() => runFinderWith(null), [runFinderWith]); // --- fl-overhaul --- (Stage 6) the Find button: the page's own search
   // --- make-clip-start --- (round two A7) Make me a clip's start clip: the page's own search on the start look the press put on
   // (this render's runFinderWith: the press waits for the look's commit), the found seed read at once (the button turns to

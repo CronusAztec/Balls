@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { recordStartPlan, type RecordTapState } from "@/lib/recordTap";
+import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun, type RecordTapState } from "@/lib/recordTap";
 
 /*
  * --- record-tap --- (round four S4.1, owner decision D8) What a tap on Record Video does (lib/recordTap.ts): pressed in the
@@ -10,6 +10,7 @@ import { recordStartPlan, type RecordTapState } from "@/lib/recordTap";
  */
 
 const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
+const tapOf = (sim: string) => sim.slice(sim.indexOf("const toggleRecording = useCallback("), sim.indexOf("// Stop the recording shortly after the run finishes.")); // --- clip-run ---
 const at = (o: Partial<RecordTapState>): RecordTapState => ({ recording: false, started: true, elapsedMs: 4100, finished: false, foundWaits: false, handPlayed: false, wholeLoops: false, paused: false, ...o });
 
 describe("a tap on Record Video", () => {
@@ -128,3 +129,96 @@ describe("the studio's Record Video", () => {
     expect(tap).toContain("recorderHoldsRef.current = on;");
   });
 });
+
+/*
+ * --- clip-run --- (round four follow-ups) Which run a recorded clip shows (lib/recordTap.ts): the last run that played under
+ * the recorder. A Find that lands during a recording puts its found run on the stage, waiting at 0.0; the result's Copy link,
+ * the Publish offer and the export count named that run, which the clip never showed.
+ */
+describe("the run a recorded clip shows (clip-run)", () => {
+  const run = (seed: number, patch: Partial<ClipRun> = {}): ClipRun => ({ mode: "classic", res: "500x500", secs: 30, seed, split: false, loopCaption: { mode: "classic", hookKey: "seconds", factKey: "", count: 30 }, linkKey: "mode=classic&res=500x500", game: null, ...patch });
+  const played = run(801957240);
+  const found = run(736230139);
+
+  it("without a find the clip's run is the stage's at Stop, played or not (a plain recording, a changed setting, the R key)", () => {
+    expect(clipRunOf(null, played, 4100)).toBe(played);
+    expect(clipRunOf(null, played, 0)).toBe(played);
+    const changed = run(801957240, { secs: 12, linkKey: "mode=classic&res=500x500&dur=12" });
+    expect(clipRunOf(null, changed, 5200)).toBe(changed);
+    const again = run(99);
+    expect(clipRunOf(null, again, 1500)).toBe(again);
+  });
+
+  it("a find landing on a run that played notes that run, and Stop reads the note while the found run waits at 0.0", () => {
+    const noted = clipRunNoted(null, played, 2600);
+    expect(noted).toBe(played);
+    expect(clipRunOf(noted, found, 0)).toBe(played);
+    // the note keeps the clip's own look: a find that also set the Clip Length does not move the clip's link key
+    const longer = run(736230139, { secs: 31, linkKey: "mode=classic&res=500x500&dur=31" });
+    expect(clipRunOf(noted, longer, 0)).toEqual(played);
+    expect(clipRunOf(noted, longer, 0).linkKey).toBe("mode=classic&res=500x500");
+  });
+
+  it("a found run that played under the recorder is the clip's run (Resume), and so is a run restarted after the find", () => {
+    const noted = clipRunNoted(null, played, 2600);
+    expect(clipRunOf(noted, found, 16.666)).toBe(found);
+    expect(clipRunOf(noted, found, 7300)).toBe(found);
+    const again = run(99);
+    expect(clipRunOf(noted, again, 900)).toBe(again);
+  });
+
+  it("a second find over a found run that never played keeps the first note; over one that played it notes that one", () => {
+    const first = clipRunNoted(null, played, 2600);
+    const second = run(555);
+    expect(clipRunNoted(first, found, 0)).toBe(played);
+    expect(clipRunOf(clipRunNoted(first, found, 0), second, 0)).toBe(played);
+    // the first found run was resumed and played: it is the run the clip showed last
+    expect(clipRunNoted(first, found, 3000)).toBe(found);
+    expect(clipRunOf(clipRunNoted(first, found, 3000), second, 0)).toBe(found);
+  });
+
+  it("a find landing on a stage that has not played notes nothing: the found run is the one the clip begins on", () => {
+    expect(clipRunNoted(null, played, 0)).toBeNull();
+    expect(clipRunOf(clipRunNoted(null, played, 0), found, 0)).toBe(found);
+    // a clock that is no number (no engine) never counts as played
+    expect(clipRunNoted(null, played, Number.NaN)).toBeNull();
+    expect(clipRunOf(played, found, Number.NaN)).toBe(played);
+  });
+
+  it("is what the page does: the finder notes the run before it sets the found seed, Stop reads through the note, a new clip clears it", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toContain('import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun } from "@/lib/recordTap";');
+    expect(sim).toContain("const clipRunRef = useRef<ClipRun | null>(null);");
+    // the reader takes everything from refs, so Stop and the finder read the stage as it is, whatever render made them
+    const reader = sim.slice(sim.indexOf("const readClipRun = useCallback((): ClipRun => {"), sim.indexOf("}, []);", sim.indexOf("const readClipRun = useCallback((): ClipRun => {")));
+    for (const field of ["const look = themeLookRef.current;", "mode: look.mode,", "res: look.recordingResolution,", "secs: look.recordingDuration,", "seed: engineRef.current?.getSeed() ?? null,", "split: look.arenaCount > 1,", "loopCaption: loopCaptionContext(look),", "linkKey: settingsToSearchParams(look).toString(),", "game: labGameOf(look),"]) expect(reader, field).toContain(field);
+    expect(reader).not.toMatch(/\bsettings\./);
+    // the finder: inside the found branch, the note stands before the found seed is set
+    const finder = sim.slice(sim.indexOf("const runFinderWith = useCallback("), sim.indexOf("const runFinder = useCallback("));
+    const foundAt = finder.indexOf("if (result.found) {");
+    const note = "if (recorderRef.current?.isRecording()) clipRunRef.current = clipRunNoted(clipRunRef.current, readClipRun(), engine.getElapsedMs());";
+    const noteAt = finder.indexOf(note);
+    const seedAt = finder.indexOf("engine.setSeed(result.seed);");
+    expect(foundAt).toBeGreaterThan(0);
+    expect(noteAt).toBeGreaterThan(foundAt);
+    expect(seedAt).toBeGreaterThan(noteAt);
+    expect(finder.match(/engine\.setSeed\(result\.seed\);/g)).toHaveLength(1);
+    // Stop: read through the note before the recorder is stopped, the note cleared, and every reader of the clip's run takes it
+    const stop = sim.slice(sim.indexOf("const stopRecordingAndDownload = useCallback("), sim.indexOf("stopRecordingRef.current = stopRecordingAndDownload;"));
+    const made = "const made = clipRunOf(clipRunRef.current, readClipRun(), engineRef.current?.getElapsedMs() ?? 0);";
+    const steps = [made, "clipRunRef.current = null;", "const blob = await recorder.stopRecording();", 'trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs });', "mode: made.mode, seed: made.seed, loopCaption: made.loopCaption", 'type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey }'];
+    let i = 0;
+    for (const step of steps) {
+      const next = stop.indexOf(step, i);
+      expect(next, step).toBeGreaterThanOrEqual(i);
+      i = next + step.length;
+    }
+    expect(stop).not.toContain("themeLookRef.current");
+    expect(stop).not.toContain("engineRef.current?.getSeed()");
+    // a new clip starts with no run put aside, before the recorder's start is awaited
+    expect(tapOf(sim).indexOf("clipRunRef.current = null;")).toBeGreaterThan(0);
+    expect(tapOf(sim).indexOf("clipRunRef.current = null;")).toBeLessThan(tapOf(sim).indexOf("taps.starting = true;"));
+    expect(sim.match(/clipRunRef\.current = /g)).toHaveLength(3);
+  });
+});
+// --- end clip-run ---

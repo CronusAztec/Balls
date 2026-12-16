@@ -48,6 +48,32 @@ export function studioQueryMode(query: string): string | null {
 }
 
 /**
+ * --- lab-stage-name --- (round four follow-ups) What a remembered query says of Mode Lab, in this module's own words (it
+ * stays off the settings and the Blueprint language, as the header says): the mode's id, the link keys of a catalog game and
+ * of a link's own Blueprint, and the game the mode plays when its link names none. tests/lastStudio.test.ts pins them to
+ * BLUEPRINT_LINK_KEYS and DEFAULT_BLUEPRINT_SETTINGS.preset.
+ */
+export const LAB_QUERY = { mode: "blueprint", preset: "blp", spec: "bls", defaultGame: "hatchery" } as const;
+
+/**
+ * The Mode Lab game a remembered query opens, so Continue names it as the studio's strip does ("Bar Jump", where both said
+ * "Mode Lab"); null: another mode, or a Blueprint of a link (`bls`, a stranger's game: "Mode Lab" stays). The `blp` when
+ * `has` knows it as a game (an id's shape and no name every object answers to, as studioQueryMode tests a mode), else the
+ * default game: the studio plays that one for a link without a `blp` and for a `blp` it does not know.
+ */
+export function studioQueryGame(query: string, has: (game: string) => boolean): string | null {
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(query);
+  } catch {
+    return null;
+  }
+  if (params.get("mode") !== LAB_QUERY.mode || (params.get(LAB_QUERY.spec) ?? "").trim()) return null; // (a blank `bls` is no Blueprint, as the settings read it)
+  const game = params.get(LAB_QUERY.preset);
+  return game && /^[a-z][A-Za-z0-9]*$/.test(game) && !(game in Object.prototype) && has(game) ? game : LAB_QUERY.defaultGame;
+}
+
+/**
  * The remembered query as studioQueryOf reads it, or null: none stored, no storage, a blocked or damaged store, or a stored
  * value that is no query with a mode (S3 review: a mode studioQueryMode takes). (The studio's own readStudioQuery also leaves
  * out the bare studio's query, which needs the settings: the studio never stores that one.)
