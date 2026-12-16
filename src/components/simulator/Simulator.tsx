@@ -5131,13 +5131,21 @@ export default function Simulator() {
               --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
               same words, with Resume as the bar's primary button */}
           {(!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4" /* --- frame-guide --- (review fix) over the guide's dimming */>
-              <div className="flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line">
-                <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
-                {searchResult?.found && <p className="text-xs font-medium leading-snug text-warn">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4 [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5" /* --- frame-guide --- (review fix) over the guide's dimming */>
+              {/* --- ready-row --- (round four follow-ups, C) On a phone held sideways the canvas is 197 px high (844 × 390) and
+                  the card, a column 88 px high, began at 47 % of it, over Bar Jump's balls (they stand at 58-63 %). There it is
+                  one row at the stage's foot, the words beside the button, 48 px high (the 44 px button and 2 px above and
+                  below it): its top at 73 % there, and at 68 % of the 167 px canvas of a 780-800 × 360 phone, where a 52 px
+                  row began at 65 %. The words are the same, and so is the card on every other screen (the wrapper is no box
+                  of its own there). */}
+              <div className="flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left">
+                <div className="contents [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col">
+                  <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
+                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-warn">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+                </div>
                 {/* --- make-clip --- (not over a found run, which a new clip would replace, nor where none can be made; --- make-clip-start ---
                     A-g4 review: over the run a press found for its clip, as Another clip, and while it makes one) */}
-                {(!searchResult?.found || madeOn || viralBot.making) && !makeBlocked && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
+                {(!searchResult?.found || madeOn || viralBot.making) && !makeBlocked && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
               </div>
             </div>
           )}

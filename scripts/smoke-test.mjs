@@ -25660,6 +25660,52 @@ await smokeBlock("sideways-phone", async () => {
     keyed.every((r) => !r.error && !!r.focus && r.focus.inBar && r.focus.name === words[r.locale].shareLink && r.focus.left >= 0 && r.focus.right <= r.focus.width && (r.focus.right <= r.focus.width - 28 || r.focus.mask === "none") && r.focus.y === 0),
     `(${JSON.stringify(keyed)})`,
   );
+  // --- ready-row --- (round four follow-ups, C) Held sideways, before a run, on Bar Jump. The Ready card was a column 88 px
+  // high over a canvas of 197 px (844 × 390): its top at 47 % of the canvas, over the game's balls (they stand at 58-63 %).
+  // There it is one row at the stage's foot, the words beside Make me a clip: its top at 66 % of the canvas or lower, the
+  // card inside the canvas, the button inside the card and 44 px high.
+  const stand = async ({ locale, width, height }) => {
+    const seen = { locale, size: `${width}x${height}` };
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?mode=blueprint&blp=barJump&seed=7`, { waitUntil: "networkidle" });
+      await p.waitForSelector('[data-testid="make-clip-ready"]', { timeout: 30000 });
+      await p.waitForTimeout(800);
+      seen.ready = await p.evaluate(() => {
+        const button = document.querySelector('[data-testid="make-clip-ready"]');
+        const card = button?.parentElement; // (the card: the words, then the button)
+        const canvas = document.querySelector("main canvas");
+        if (!button || !card || !canvas) return null;
+        const c = canvas.getBoundingClientRect();
+        const r = card.getBoundingClientRect();
+        const b = button.getBoundingClientRect();
+        return {
+          y: Math.round(scrollY),
+          top: Math.round(((r.top - c.top) / c.height) * 1000) / 10, // (the card's top, in % of the canvas's height)
+          canvas: [Math.round(c.width), Math.round(c.height)],
+          card: [Math.round(r.width), Math.round(r.height)],
+          button: [Math.round(b.width), Math.round(b.height)],
+          inCanvas: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5,
+          inCard: b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5,
+          words: [...card.querySelectorAll("p")].map((el) => (el.textContent ?? "").trim()),
+        };
+      });
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-ready-${seen.size}-${locale}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const stood = [];
+  for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375], ["en", 812, 375], ["pl", 800, 360], ["es", 780, 360]]) stood.push(await stand({ locale, width, height }));
+  check(
+    "sideways-phone: held sideways, at every size above, the Ready card is one row at the stage's foot before a run: its top at 66 % of the canvas's height or lower, the card inside the canvas, Make me a clip inside the card and 44 px high or more, the page at its top",
+    stood.every((r) => !r.error && !!r.ready && r.ready.y === 0 && r.ready.top >= 66 && r.ready.inCanvas && r.ready.inCard && r.ready.button[1] >= 44 && r.ready.words.length === 1 && r.ready.words[0] === words[r.locale].ready),
+    `(${JSON.stringify(stood.map((r) => ({ locale: r.locale, size: r.size, error: r.error, ready: r.ready })))})`,
+  );
 });
 
 // --- share-midrun --- / --- record-tap --- (round four S4.1, owner decisions D7 and D8) Share and Record Video pressed in the
