@@ -61,7 +61,11 @@ start look is not the page's first run. To simulate, preview, render or score th
 
 `simulate` and `fingerprint` are deterministic: the same call gives byte-identical JSON. `simulate` runs the finder's
 nominal 800 × 600 world unless `world` says otherwise. The page's canvas is usually another size, so a seed found on the
-page can play differently here. `preview` and `render` run in the page and use its world. A link with `smo=0` (the Slow
+page can play differently here. `preview` and `render` run in the page and use its world. In the page's own world a run
+can still part from the page's: Node and the page's Chromium give some `Math` results a different last bit (`sin`, `cos`,
+`atan2`, `pow`, `exp`; `sqrt` is the same in both), so a mode that takes trigonometry plays some seeds differently in the two.
+Accumulation's seed 6 in an 800 × 450 world ends at 71.2 s here and at 106.4 s in the page, where Find and the run agree
+(Node 22, Chrome 153). A seed is replayed exactly within the page, and within Node. A link with `smo=0` (the Slow
 motion switch off) plays as the page plays it then: Bullseye opens no slow-motion window, Fight League has no KO finale,
 and `finishSec` is the playback time with the engine's time dilation repaid. Balls and sounds per second count seconds of
 that playback time too, so a dilated run plays more than 60 steps in one. The result's `slowMotion` says which. For a Mode
