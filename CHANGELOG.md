@@ -32,17 +32,20 @@ Two new games in Mode Lab and a studio that keeps your run
 - A tapped card or link now dims at once while its page loads, and links inside sentences are underlined. Opening the studio from the keyboard puts you on Pause, and Escape cancels a running export.
 - With reduced motion on, the home page's preview now starts paused, and an escape in Mode Lab shows a small fading ring instead of a bright flash.
 - A large phone held sideways now fits the whole stage, Start Simulator and the playback bar in the first screen. The home page's buttons fit there too.
-- The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records, and the run clock's clip length turns green once the clip is over.
+- On a phone held sideways, the stage's ready note and Make me a clip now share one row at its foot. On a large one, Show Advanced Options now scrolls with the settings, which leaves them more room.
+- The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records.
+- The run clock now stops on the second the Run over line names instead of counting on while the verdict shows. The clip length beside it turns green once a run reaches it. A split-screen race keeps its clock as before.
 - On a touch screen, a tap far along a slider such as Ball Speed now stops at the end of its usual range. A drag or a typed number still goes past it.
-- The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Make me a clip keeps that game, and a screen reader hears its name when the clip is ready.
-- When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League, String Battle and Territory.
+- The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Continue where you left off, a clip's Publish card and a Batch Render row name it too.
+- Make me a clip keeps the Mode Lab game you play, and a screen reader hears its name when the clip is ready.
+- When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League and Square Racing Grand Prix. With Teams on, it hears the winning team too.
 - Last One In now starts with its balls apart and aimed inward, so no two touch at the start. Links to its runs shared before 1.20.0 start differently.
 - At the end of a Mode Lab run, the banner no longer hides a winning ball under it. Exits look like lit doorways, and Grow or Go shows from the start how big a ball still fits.
 - String Battle now opens without the FLASHING LIGHTS badge, and when the threads crown the winner at the time limit, its banner reads MOST THREADS HELD. In the Circle style, 0% chips no longer show mid-battle.
 - Maze Escape now opens with each racer painting its corridors in a darker shade of its own colour, so you can tell whose path is whose, and the scoreboard reads bigger.
 - Double Pendulum Harp now opens on three pendulums that split apart within seconds. Spinning Hoops now opens on a run that ends at 19 s, soon after all eight beads are up.
 - Focus Shot, Chord Stars and Colour Sort now open on a shorter clip of one or two whole loops, instead of the same loop up to five times.
-- Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line.
+- Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line. Hot Potato's How it plays now says the spark, not a ball called spark.
 - The cards and gallery pictures of the changed modes and Mode Lab games show what they now play. Shared in Polish or Spanish, a link to Mode Lab's page now shows its picture in that language.
 
 ### Fixed

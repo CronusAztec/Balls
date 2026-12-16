@@ -142,9 +142,25 @@
         {
           "kind": "improved",
           "text": {
-            "en": "The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records, and the run clock's clip length turns green once the clip is over.",
-            "pl": "Blok Tryb w studiu pokazuje teraz ustawienia trybu zaraz pod trzema krokami. Na szerokiej scenie ramka pokazuje, co nagra klip 9:16, a długość klipu przy zegarze robi się zielona, gdy klip się skończy.",
-            "es": "El bloque Modo del estudio pone ahora los ajustes del modo justo bajo los tres pasos. En un escenario ancho, un marco muestra lo que graba un clip 9:16, y la duración del clip en el reloj se pone verde al acabar."
+            "en": "On a phone held sideways, the stage's ready note and Make me a clip now share one row at its foot. On a large one, Show Advanced Options now scrolls with the settings, which leaves them more room.",
+            "pl": "Na telefonie trzymanym poziomo napis o gotowości i przycisk Zrób mi klip stoją teraz w jednym rzędzie u dołu sceny. Na dużym telefonie Pokaż opcje zaawansowane przewija się z ustawieniami, więc mają one więcej miejsca.",
+            "es": "En un móvil en horizontal, el mensaje de listo y Hazme un clip van ahora en una sola fila al pie del escenario. En uno grande, Mostrar opciones avanzadas se desplaza ahora con los ajustes, que así tienen más sitio."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio's Mode block now puts the mode's own settings right under the three steps. On a wide stage a frame now shows what a 9:16 clip records.",
+            "pl": "Blok Tryb w studiu pokazuje teraz ustawienia trybu zaraz pod trzema krokami. Na szerokiej scenie ramka pokazuje, co nagra klip 9:16.",
+            "es": "El bloque Modo del estudio pone ahora los ajustes del modo justo bajo los tres pasos. En un escenario ancho, un marco muestra lo que graba un clip 9:16."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The run clock now stops on the second the Run over line names instead of counting on while the verdict shows. The clip length beside it turns green once a run reaches it. A split-screen race keeps its clock as before.",
+            "pl": "Zegar staje teraz na sekundzie z napisu Koniec przebiegu, zamiast liczyć dalej, gdy widać werdykt. Długość klipu obok robi się zielona, gdy przebieg do niej dojdzie. Wyścig na podzielonym ekranie ma zegar jak dotąd.",
+            "es": "El reloj se para ahora en el segundo de Fin de la partida, sin seguir contando durante el veredicto. La duración del clip se pone verde cuando la partida la alcanza. En una carrera en pantalla dividida va como antes."
           }
         },
         {
@@ -158,17 +174,25 @@
         {
           "kind": "improved",
           "text": {
-            "en": "The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Make me a clip keeps that game, and a screen reader hears its name when the clip is ready.",
-            "pl": "Studio podaje teraz nazwę granej gry z Laboratorium trybów, na przykład Ostatni w środku, nad sceną i w bloku Tryb. Zrób mi klip zostaje przy tej grze, a czytnik ekranu poda jej nazwę, gdy klip będzie gotowy.",
-            "es": "El estudio nombra ahora el juego del Lab de modos que juegas, como El último dentro, sobre el escenario y en el bloque Modo. Hazme un clip se queda con ese juego, y el lector de pantalla dice su nombre con el clip listo."
+            "en": "The studio now names the Mode Lab game you play, such as Last One In, above the stage and in the Mode block. Continue where you left off, a clip's Publish card and a Batch Render row name it too.",
+            "pl": "Studio podaje teraz nazwę granej gry z Laboratorium trybów, na przykład Ostatni w środku, nad sceną i w bloku Tryb. Podają ją też Wróć do ostatniej sesji, karta klipu w bloku Publikuj i wiersz Renderowania seryjnego.",
+            "es": "El estudio nombra ahora el juego del Lab de modos que juegas, como El último dentro, sobre el escenario y en el bloque Modo. También lo nombran Sigue donde lo dejaste, el clip en Publicar y Renderizado por lotes."
           }
         },
         {
           "kind": "improved",
           "text": {
-            "en": "When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League, String Battle and Territory.",
-            "pl": "Na końcu przebiegu czytnik ekranu odczyta teraz także werdykt widoczny na scenie, w Laboratorium trybów i w wielu trybach, na przykład w Lidze walk, Bitwie na nici i Terytorium.",
-            "es": "Al acabar una partida, el lector de pantalla lee ahora también el veredicto que se ve en el escenario, en el Lab de modos y en muchos modos, como Liga de combate, Batalla de hilos y Territorio."
+            "en": "Make me a clip keeps the Mode Lab game you play, and a screen reader hears its name when the clip is ready.",
+            "pl": "Zrób mi klip zostaje przy granej grze z Laboratorium trybów, a czytnik ekranu poda jej nazwę, gdy klip będzie gotowy.",
+            "es": "Hazme un clip se queda con el juego del Lab de modos que juegas, y el lector de pantalla dice su nombre con el clip listo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "When a run ends, a screen reader now also hears the verdict drawn on the stage, in Mode Lab and in many modes, such as Fight League and Square Racing Grand Prix. With Teams on, it hears the winning team too.",
+            "pl": "Na końcu przebiegu czytnik ekranu odczyta teraz także werdykt ze sceny, w Laboratorium trybów i w wielu trybach, na przykład w Lidze walk i Wyścigu kwadratów Grand Prix. Gdy grają Drużyny, poda też zwycięską drużynę.",
+            "es": "Al acabar una partida, el lector de pantalla lee ahora también el veredicto del escenario, en el Lab de modos y en muchos modos, como Liga de combate y Gran Premio de Cuadrados. Con Equipos, lee además el equipo ganador."
           }
         },
         {
@@ -222,9 +246,9 @@
         {
           "kind": "improved",
           "text": {
-            "en": "Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line.",
-            "pl": "Kilka zdań brzmi lepiej po polsku i hiszpańsku, a kilka także po angielsku, na przykład opis karty Harfy z podwójnym wahadłem.",
-            "es": "Varias frases se leen mejor en polaco y en español, y algunas también en inglés, como la de la tarjeta de Arpa de doble péndulo."
+            "en": "Several lines read better in Polish and Spanish, and a few in English too, such as Double Pendulum Harp's card line. Hot Potato's How it plays now says the spark, not a ball called spark.",
+            "pl": "Kilka zdań brzmi lepiej po polsku i hiszpańsku, a kilka także po angielsku, na przykład opis karty Harfy z podwójnym wahadłem. Jak się gra w Gorącym ziemniaku mówi teraz iskra, a nie kulka spark.",
+            "es": "Varias frases se leen mejor en polaco y en español, y algunas también en inglés, como la de la tarjeta de Arpa de doble péndulo. Cómo se juega de Patata caliente dice ahora la chispa, no la bola spark."
           }
         },
         {
