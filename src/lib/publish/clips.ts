@@ -79,7 +79,7 @@ export interface OfferClipInput {
   source: ClipSource;
   durationSec?: number | null;
   mode?: string | null;
-  /** --- lab-stage-name --- The Mode Lab game of the look the clip was made with (absent: none; a file or a cut names none). */
+  /** --- lab-stage-name --- The Mode Lab game of the look the clip was made with (absent: none: a file, a Library item; a cut made in the Clip editor keeps its clip's). */
   game?: string | null;
   seed?: number | null;
   botClipId?: string | null;

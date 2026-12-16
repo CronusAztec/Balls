@@ -26080,6 +26080,84 @@ await smokeBlock("midrun-share-record", async () => {
     forcedLanded && forced.copy === 1 && forcedLinkSeed !== null && forcedLinkSeed === forced.clip.seed && forcedLinkSeed !== String(FORCED_SEED),
     `(${JSON.stringify({ ...forced, linkSeed: forcedLinkSeed, setUpOk: forcedSetUp, landedOk: forcedLanded })})`,
   );
+
+  // (g) --- clip-run --- (group 1 review, R4) The clip's run is the last one that played under the recorder, whatever set up
+  // the run that waits on the stage at Stop. The finder's note alone went stale once the found run had played, and with no
+  // find at all the page read the stage at Stop. Accumulation's first-ball switch starts the run again and leaves the
+  // recorder running: the clip's run plays over a second, the clip is paused, the switch goes on and off (the look as it
+  // was, a new run on the stage each time, neither played), Stop. The result's Copy link to this run is the link of the run
+  // the clip showed. It carried the seed of the run waiting on the stage, one the clip never showed. No finder in this check.
+  const waiting = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      const shown = (name) => p.getByRole("button", { name }).first().isVisible().catch(() => false);
+      await studio(p, "mode=accumulation&res=500x500");
+      await press(p, /Start Simulator/);
+      waiting.before = { clock: await clockReaches(p, 1.5), ...(await canvasOf(p)) };
+      const download = p.waitForEvent("download", { timeout: 60000 }).catch(() => null);
+      await p.evaluate(() => document.querySelector("main canvas")?.removeAttribute("data-record-start-ms"));
+      await press(p, /Record Video/);
+      // the clip's run seen playing under the recorder, as in (f): its first frame is the run's first, and the clock reads
+      // 1 s or more 1.2 s after that frame or later
+      waiting.firstFrame = await p
+        .waitForFunction(() => {
+          if (document.querySelector("main canvas")?.getAttribute("data-record-start-ms") !== "0") return false;
+          window.__smokeClipAt ??= performance.now();
+          return true;
+        }, null, { timeout: 15000 })
+        .then(() => true)
+        .catch(() => false);
+      waiting.played = await p
+        .waitForFunction(() => {
+          if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
+        }, null, { timeout: 20000 })
+        .then(() => true)
+        .catch(() => false);
+      waiting.clip = { clock: await clockOf(p), ...(await canvasOf(p)), stop: await shown(/Stop & Export/) };
+      await press(p, /^Pause/);
+      waiting.paused = { resume: await p.getByRole("button", { name: /^Resume/ }).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false), ...(await canvasOf(p)), stop: await shown(/Stop & Export/) };
+      // the switch, on and off again: each press sets the run up again (a new seed on the stage), and the recording goes on
+      const aim = p.getByTestId("accumulation-aim");
+      await aim.scrollIntoViewIfNeeded({ timeout: 10000 });
+      const flip = async () => {
+        const was = { aim: await aim.getAttribute("data-accumulation-aim"), seed: (await canvasOf(p)).seed };
+        await aim.getByRole("switch").click({ timeout: 5000 });
+        const setUp = await p
+          .waitForFunction((w) => document.querySelector('[data-testid="accumulation-aim"]')?.getAttribute("data-accumulation-aim") !== w.aim && (document.querySelector("main canvas")?.getAttribute("data-seed") ?? null) !== w.seed, was, { timeout: 5000 })
+          .then(() => true)
+          .catch(() => false);
+        return { setUp, aim: await aim.getAttribute("data-accumulation-aim"), ...(await canvasOf(p)), resume: await shown(/^Resume/), stop: await shown(/Stop & Export/) };
+      };
+      waiting.on = await flip();
+      waiting.off = await flip();
+      await press(p, /Stop & Export/); // (well past record-tap's 700 ms from the Record: the clip played over a second)
+      waiting.file = !!(await download);
+      waiting.result = await p.getByTestId("fast-export-result").waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+      waiting.copy = await p.getByTestId("export-result-copy").count();
+      await p.getByTestId("export-result-copy").click({ timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      waiting.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+      waiting.stage = (await canvasOf(p)).seed;
+    } catch (err) {
+      waiting.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const waitingLinkSeed = /[?&]seed=(-?\d+)/.exec(waiting.link ?? "")?.[1] ?? null;
+  const waitingSetUp =
+    !waiting.error && waiting.before?.clock >= 1.5 && waiting.firstFrame && waiting.played && waiting.clip.clock >= 1 && waiting.clip.stop && waiting.clip.seed !== null && waiting.paused.resume && waiting.paused.stop && waiting.paused.seed === waiting.clip.seed;
+  const waitingRuns =
+    waitingSetUp && waiting.on.setUp && waiting.on.aim === "1" && waiting.on.resume && waiting.on.stop && waiting.off.setUp && waiting.off.aim === "0" && waiting.off.resume && waiting.off.stop && waiting.off.seed !== null && waiting.off.seed !== waiting.clip.seed && waiting.file && waiting.result && waiting.stage === waiting.off.seed;
+  check(
+    "midrun-share-record: a run set up again while the clip is paused (Accumulation, 1280 × 720: the clip's run played a second, Pause, the first-ball switch on and off, each press a new run waiting on the stage with Stop still shown) does not take the clip's name: the result offers Copy link to this run and its link carries the seed the clip played, not the seed waiting on the stage",
+    waitingRuns && waiting.copy === 1 && waitingLinkSeed !== null && waitingLinkSeed === waiting.clip.seed && waitingLinkSeed !== waiting.stage,
+    `(${JSON.stringify({ ...waiting, linkSeed: waitingLinkSeed, setUpOk: waitingSetUp, runsOk: waitingRuns })})`,
+  );
 });
 
 // --- frame-guide --- / --- clip-end-mark --- (round four S4.2, owner decision D6 and idea 9) The stage's frame guide (the square
@@ -27601,6 +27679,7 @@ await smokeBlock("lab-stage-name", async () => {
       };
       const named = (clip, source) => !!clip && clip.source === source && clip.card === `· ${game}` && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
       const made = {};
+      const cut = {}; // (group 1 review, R1: the cut of the recorded clip, below)
       try {
         const p = await open(1280, 720, false);
         await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=barJump&res=500x500&seed=1`, { waitUntil: "networkidle" });
@@ -27615,6 +27694,34 @@ await smokeBlock("lab-stage-name", async () => {
         made.file = !!(await download);
         made.recorded = await clipOf(p);
         await p.screenshot({ path: path.join(outDir, "lab-stage-name-publish-clip.png") });
+        // (group 1 review, R1) Edit for TikTok on that clip, rendered in the Clip editor: the cut is the Publish block's clip
+        // now, and it is still Bar Jump's (the editor did not hand the game on, so the cut said Mode Lab again). Steps of its
+        // own: a failure here fails the cut's check below, not the recorded clip's
+        try {
+          await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+          await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+          cut.canRender = await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 20000 }).then(() => true).catch(() => false);
+          const cutDownload = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+          await p.getByTestId("clip-edit-render").click({ timeout: 10000 });
+          cut.state = await p
+            .waitForFunction(() => ["done", "error"].includes(document.querySelector('[data-testid="clip-editor"]')?.getAttribute("data-clip-editor") ?? ""), null, { timeout: 120000 })
+            .then(() => p.getByTestId("clip-editor").getAttribute("data-clip-editor"))
+            .catch(() => "timeout");
+          cut.file = !!(await Promise.race([cutDownload, p.waitForTimeout(10000).then(() => null)]));
+          await p.keyboard.press("Escape");
+          cut.closed = await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).then(() => true).catch(() => false);
+          await p.waitForFunction(() => document.querySelector("[data-publish-clip-source]")?.getAttribute("data-publish-clip-source") === "edit", null, { timeout: 10000 }).catch(() => {});
+          await p.waitForTimeout(300); // (the cut's draft is written once it is on show)
+          cut.clip = {
+            source: await p.locator("[data-publish-clip-source]").first().getAttribute("data-publish-clip-source").catch(() => null),
+            name: await p.locator("[data-publish-clip-source]").first().getAttribute("data-publish-clip-name").catch(() => null),
+            card: ((await p.getByTestId("publish-clip-mode").first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim(),
+            title: await p.locator('[data-publish-field="title"]').first().inputValue({ timeout: 3000 }).catch(() => ""),
+          };
+          await p.screenshot({ path: path.join(outDir, "lab-stage-name-publish-cut.png") });
+        } catch (err) {
+          cut.error = String(err).split("\n")[0].slice(0, 200);
+        }
         made.webCodecs = await p.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
         if (made.webCodecs) {
           await p.goto(`${BASE}/en/simulator/?mode=blueprint&blp=barJump&dur=5&res=500x500&xfps=30&seed=1`, { waitUntil: "networkidle" });
@@ -27631,6 +27738,11 @@ await smokeBlock("lab-stage-name", async () => {
         `lab stage name (follow-ups): a recorded clip of ${game} is "· ${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
         !made.error && made.strip === game && made.recording && made.file && named(made.recorded, "recording") && made.webCodecs === true && made.fastFile && named(made.fast, "fast"),
         `(${JSON.stringify(made)})`,
+      );
+      check(
+        `lab stage name (group 1 review): a cut of that recorded clip, made with Edit for TikTok in the Clip editor, is the block's clip and still "· ${game}" on its card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}`,
+        named(made.recorded, "recording") && !cut.error && cut.canRender === true && cut.state === "done" && cut.file === true && cut.closed === true && named(cut.clip, "edit") && cut.clip.name !== null && cut.clip.name !== "",
+        `(${JSON.stringify({ recorded: made.recorded ?? null, cut })})`,
       );
     }
     // (h) --- lab-stage-name --- (round four follow-ups) the studio's own Continue, on the bare studio address after a visit to

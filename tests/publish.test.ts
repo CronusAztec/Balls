@@ -463,6 +463,8 @@ describe("the clip inbox", () => {
     expect(offerPublishClip({ blob, name: "plain", source: "fast", mode: "classic" }).game).toBeNull();
     expect(offerPublishClip({ blob, name: "link", source: "batch", mode: "blueprint", game: null }).game).toBeNull();
     for (const source of ["file", "edit", "bot"] as const) expect(offerPublishClip({ blob, name: "c", source }).game, source).toBeNull();
+    // (group 1 review, R1) a cut made in the Clip editor is offered with its clip's game
+    expect(offerPublishClip({ blob, name: "cut", source: "edit", mode: "blueprint", seed: 5, game: "barJump" })).toMatchObject({ source: "edit", mode: "blueprint", game: "barJump" });
     resetPublishClips();
   });
 });

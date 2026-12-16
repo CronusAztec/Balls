@@ -73,6 +73,12 @@ export function recordStartPlan(s: RecordTapState): RecordTapPlan {
  * flow reads the stage at Stop, as before: a plain recording, a setting changed while it records (the clip goes on with it),
  * the R key (the rest of the clip shows the new run), a found run resumed under the recorder (it played), and a find that
  * landed before the recorder ran (the clip begins on the found run).
+ * (Group 1 review, R4) The finder's note alone went stale: once the found run had played under the recorder and a setting
+ * then set the run up again while the clip was paused (Accumulation's first-ball switch, on and off), Stop read the old note,
+ * and the result's Copy link carried the first run's seed, not the found run's, the last one the clip showed. So the page
+ * also notes the stage's run on a frame that shows it playing under the recorder (`clipRunSeenAnew`: once per run and look).
+ * The note is then the last run that played, whatever put the next one on the stage, and a run that waits at 0.0 at Stop
+ * never names the clip: with no find at all, the same switch used to leave the link of a run the clip never showed.
  */
 
 /** What the page keeps of the run a clip shows: for the export count, the Publish offer and the result's Copy link. */
@@ -108,5 +114,15 @@ export function clipRunNoted<R>(noted: R | null, onStage: R, stageElapsedMs: num
  */
 export function clipRunOf<R>(noted: R | null, atStop: R, stageElapsedMs: number): R {
   return noted !== null && !(stageElapsedMs > 0) ? noted : atStop;
+}
+
+/**
+ * (Group 1 review, R4) Whether a frame drawn while a clip records shows a run the page has not noted yet: the stage's run has
+ * played (`stageElapsedMs` > 0) and its look or its seed is not the one seen last (`seen`). The page then notes that run as
+ * the clip's. The look is compared as the object the page holds (a changed setting is a new object) and the run by its seed,
+ * so a frame costs two comparisons and the note is made once per run and look, not once per frame.
+ */
+export function clipRunSeenAnew<L>(seen: { look: L | null; seed: number | null }, look: L, seed: number | null, stageElapsedMs: number): boolean {
+  return stageElapsedMs > 0 && (seen.look !== look || seen.seed !== seed);
 }
 // --- end clip-run ---

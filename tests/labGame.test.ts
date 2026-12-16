@@ -212,6 +212,19 @@ describe("a clip, a batch job and Continue name the Mode Lab game (lab-stage-nam
     expect(rows).toContain('const games = useTranslations("Blueprints");');
   });
 
+  // (group 1 review, R1) Edit for TikTok on a clip of the Publish block: the Clip editor took the clip's mode, seed and copy but
+  // not its game, so the cut of a Bar Jump clip was "Mode Lab" again on the card and in the draft's title
+  it("a cut made in the Clip editor keeps its clip's game: the block hands it to the editor, and the editor offers the cut with it", () => {
+    const publish = read("src/components/simulator/sections/PublishSection.tsx");
+    expect(publish).toMatch(/<ClipEditorDialog source=\{\{ blob: editing\.blob, name: editing\.name, mode: editing\.mode, game: editing\.game /);
+    const editor = read("src/components/simulator/clipEditor/ClipEditorDialog.tsx");
+    const source = editor.slice(editor.indexOf("export interface ClipEditorSource {"), editor.indexOf("export interface ClipEditorDesktop {"));
+    expect(source).toMatch(/\n  mode\?: string \| null;\n[^\n]*\n  game\?: string \| null;\n/);
+    // the editor's one offer: the cut carries the game beside the mode (null for a source without one: a file, a Library item)
+    expect(editor.match(/offerPublishClip\(/g)).toHaveLength(1);
+    expect(editor).toMatch(/offerPublishClip\(\{ blob: result\.blob, name, source: "edit",[^\n]*mode: source\.mode \?\? null, game: source\.game \?\? null /);
+  });
+
   it("the studio's Continue: the remembered game's name where there is one, else the mode's as before", () => {
     const controls = read("src/components/simulator/Controls.tsx");
     expect(controls).toContain('import { studioQueryGame } from "@/lib/lastStudio";');

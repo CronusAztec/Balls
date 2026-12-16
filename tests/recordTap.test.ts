@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun, type RecordTapState } from "@/lib/recordTap";
+import { clipRunNoted, clipRunOf, clipRunSeenAnew, recordStartPlan, type ClipRun, type RecordTapState } from "@/lib/recordTap";
 
 /*
  * --- record-tap --- (round four S4.1, owner decision D8) What a tap on Record Video does (lib/recordTap.ts): pressed in the
@@ -187,7 +187,7 @@ describe("the run a recorded clip shows (clip-run)", () => {
 
   it("is what the page does: the finder notes the run before it sets the found seed, Stop reads through the note, a new clip clears it", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
-    expect(sim).toContain('import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun } from "@/lib/recordTap";');
+    expect(sim).toContain('import { clipRunNoted, clipRunOf, clipRunSeenAnew, recordStartPlan, type ClipRun } from "@/lib/recordTap";');
     expect(sim).toContain("const clipRunRef = useRef<ClipRun | null>(null);");
     // the reader takes everything from refs, so Stop and the finder read the stage as it is, whatever render made them
     const reader = sim.slice(sim.indexOf("const readClipRun = useCallback((): ClipRun => {"), sim.indexOf("}, []);", sim.indexOf("const readClipRun = useCallback((): ClipRun => {")));
@@ -218,7 +218,110 @@ describe("the run a recorded clip shows (clip-run)", () => {
     // a new clip starts with no run put aside, before the recorder's start is awaited
     expect(tapOf(sim).indexOf("clipRunRef.current = null;")).toBeGreaterThan(0);
     expect(tapOf(sim).indexOf("clipRunRef.current = null;")).toBeLessThan(tapOf(sim).indexOf("taps.starting = true;"));
-    expect(sim.match(/clipRunRef\.current = /g)).toHaveLength(3);
+    expect(sim.match(/clipRunRef\.current = /g)).toHaveLength(4); // (group 1 review, R4: and the frame loop's note, pinned below)
+  });
+
+  // (group 1 review, R4) The finder's note alone went stale. Reproduced in Accumulation: a find landed under the recorder
+  // (note: run A), the found run B was resumed and played, was paused, the first-ball switch went on and off (run C on the
+  // stage, unplayed), and Stop's Copy link carried A's seed. The page now also notes the run a frame shows playing.
+  it("a frame under the recorder shows a run to note when the stage's run has played and its look or seed is new", () => {
+    const look = { id: "look" };
+    const other = { id: "look" }; // (the same settings in a new object: a changed setting gives the page a new one)
+    expect(clipRunSeenAnew({ look: null, seed: null }, look, 5, 16.666)).toBe(true);
+    expect(clipRunSeenAnew({ look, seed: 5 }, look, 5, 4100)).toBe(false); // (noted already: a frame of the same run and look)
+    expect(clipRunSeenAnew({ look, seed: 5 }, look, 6, 4100)).toBe(true); // (another run)
+    expect(clipRunSeenAnew({ look, seed: 5 }, other, 5, 4100)).toBe(true); // (another look)
+    expect(clipRunSeenAnew({ look, seed: 5 }, look, null, 4100)).toBe(true);
+    // a run waiting at its start is never noted, whatever it is; nor is one on a clock that is no number
+    expect(clipRunSeenAnew({ look: null, seed: null }, look, 5, 0)).toBe(false);
+    expect(clipRunSeenAnew({ look, seed: 5 }, other, 6, 0)).toBe(false);
+    expect(clipRunSeenAnew({ look: null, seed: null }, look, 5, Number.NaN)).toBe(false);
+  });
+
+  /** The page's three writers of the note and Stop's read, as Simulator.tsx calls them (pinned in the test after this one). */
+  function recorderOf() {
+    let noted: ClipRun | null = null;
+    let seen: { look: object | null; seed: number | null } = { look: null, seed: null };
+    return {
+      /** A frame drawn while the clip records: `stage` is the run on the stage, `look` the page's settings object, `ms` the run's clock. */
+      frame(stage: ClipRun, look: object, ms: number) {
+        if (!clipRunSeenAnew(seen, look, stage.seed, ms)) return;
+        seen = { look, seed: stage.seed };
+        noted = stage;
+      },
+      /** A find lands: the finder's note, taken before the found run is set up. */
+      find(stage: ClipRun, ms: number) {
+        noted = clipRunNoted(noted, stage, ms);
+      },
+      stop: (stage: ClipRun, ms: number) => clipRunOf(noted, stage, ms),
+    };
+  }
+
+  it("the clip's run is the last one that played under the recorder, whatever set up the run that waits at Stop", () => {
+    const look = {};
+    const a = run(957564034);
+    const b = run(109602830);
+    const c = run(1361572950);
+    // the reproduced case: A plays, a find lands, the found run B plays and is paused, a switch sets up C, Stop
+    const stale = recorderOf();
+    for (const ms of [16, 700, 1300]) stale.frame(a, look, ms);
+    stale.find(a, 1300);
+    stale.frame(b, look, 0); // (the found run waits: nothing noted)
+    expect(stale.stop(b, 0)).toBe(a); // (Stop here is the case the follow-up fixed: the clip's own run)
+    for (const ms of [16, 800, 1500]) stale.frame(b, look, ms);
+    stale.frame(c, look, 0);
+    expect(stale.stop(c, 0)).toBe(b);
+    expect(stale.stop(c, 0)).not.toBe(a); // (the finder's old note)
+    // the found run never played: the switch's run waits at Stop, and the clip's run is still the one it showed
+    const unplayed = recorderOf();
+    for (const ms of [16, 1300]) unplayed.frame(a, look, ms);
+    unplayed.find(a, 1300);
+    unplayed.frame(b, look, 0);
+    unplayed.frame(c, look, 0);
+    expect(unplayed.stop(c, 0)).toBe(a);
+    // no find at all: A plays, is paused, the switch sets up C: the clip showed A (the page named C, a run it never showed)
+    const plain = recorderOf();
+    for (const ms of [16, 1300]) plain.frame(a, look, ms);
+    plain.frame(c, look, 0);
+    expect(plain.stop(c, 0)).toBe(a);
+    // a run that plays at Stop is the clip's, as before: the stage is read then (a setting changed while it records, the R key)
+    const playing = recorderOf();
+    for (const ms of [16, 1300]) playing.frame(a, look, ms);
+    const changedLook = {};
+    const changed = run(957564034, { secs: 12, linkKey: "mode=classic&res=500x500&dur=12" });
+    playing.frame(changed, changedLook, 1316);
+    const atStop = run(957564034, { secs: 12, linkKey: "mode=classic&res=500x500&dur=12" });
+    expect(playing.stop(atStop, 2000)).toBe(atStop);
+    // ...and paused after the change, with a run set up after it: the changed look is the one the clip showed last
+    playing.frame(c, changedLook, 0);
+    expect(playing.stop(c, 0)).toBe(changed);
+    // nothing played under the recorder (a clip stopped on a run that waits): the stage's run, as before
+    const still = recorderOf();
+    still.frame(a, look, 0);
+    expect(still.stop(a, 0)).toBe(a);
+  });
+
+  it("is what the page does: the frame loop notes the run that plays under the recorder, and a new clip forgets the last one seen", () => {
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toContain("const clipSeenRef = useRef<{ look: SimulatorSettings | null; seed: number | null }>({ look: null, seed: null });");
+    // the frame loop (the page's one loop, which runs on every frame): under the recorder only, from refs alone
+    const loop = sim.slice(sim.indexOf("// Sound events + audio analyser + finished detection, polled once per frame."), sim.indexOf("// Elapsed time readout (written directly to the DOM to avoid re-renders)."));
+    const steps = ["const engine = engineRef.current;", "if (engine && recorderRef.current?.isRecording()) {", "const seen = clipSeenRef.current;", "const look = themeLookRef.current;", "const seed = engine.getSeed();", "if (clipRunSeenAnew(seen, look, seed, engine.getElapsedMs())) {", "seen.look = look;", "seen.seed = seed;", "clipRunRef.current = readClipRun();", "raf = requestAnimationFrame(loop);"];
+    let i = 0;
+    for (const step of steps) {
+      const next = loop.indexOf(step, i);
+      expect(next, step).toBeGreaterThanOrEqual(i);
+      i = next + step.length;
+    }
+    expect(sim.match(/clipRunSeenAnew\(/g)).toHaveLength(1);
+    // the reader it notes with is declared before the loop's effect and never changes, so the loop is not set up again for it
+    expect(sim.indexOf("const readClipRun = useCallback((): ClipRun => {")).toBeLessThan(sim.indexOf("// Sound events + audio analyser + finished detection, polled once per frame."));
+    // a new clip: the note and the last run seen both go, before the recorder's start is awaited
+    const tap = tapOf(sim);
+    const cleared = tap.indexOf("clipSeenRef.current = { look: null, seed: null };");
+    expect(cleared).toBeGreaterThan(tap.indexOf("clipRunRef.current = null;"));
+    expect(cleared).toBeLessThan(tap.indexOf("taps.starting = true;"));
+    expect(sim.match(/clipSeenRef\.current = /g)).toHaveLength(1);
   });
 });
 // --- end clip-run ---

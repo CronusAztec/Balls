@@ -25,7 +25,7 @@ import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
 import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
-import { clipRunNoted, clipRunOf, recordStartPlan, type ClipRun } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does; --- clip-run --- (round four follow-ups) which run a clip shows
+import { clipRunNoted, clipRunOf, clipRunSeenAnew, recordStartPlan, type ClipRun } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does; --- clip-run --- (round four follow-ups) which run a clip shows
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
@@ -348,6 +348,8 @@ export default function Simulator() {
   // --- clip-run --- (round four follow-ups) the run a Find put aside while a clip was recording it (lib/recordTap.ts): noted by
   // the finder before it sets the found seed, read and cleared by Stop, cleared as a recording starts
   const clipRunRef = useRef<ClipRun | null>(null);
+  // (group 1 review, R4) ...and noted by the frame loop while a run plays under the recorder: the look and the seed it noted last
+  const clipSeenRef = useRef<{ look: SimulatorSettings | null; seed: number | null }>({ look: null, seed: null });
   const finderAbortRef = useRef<AbortController | null>(null);
   const autoPausedRef = useRef(false);
   const wallBreakObjectUrlRef = useRef<string | null>(null);
@@ -2717,6 +2719,19 @@ export default function Simulator() {
         }
         canvasRef.current?.setSongProgress(audio.getSliceProgress());
       }
+      // --- clip-run --- (group 1 review, R4) a clip's run is the last one that played under the recorder: a frame that shows
+      // the stage's run playing notes it, once per run and look (lib/recordTap.ts clipRunSeenAnew). A run set up after it that
+      // never plays (the finder's found run, a switch that starts the run again while the clip is paused) is not the clip's
+      if (engine && recorderRef.current?.isRecording()) {
+        const seen = clipSeenRef.current;
+        const look = themeLookRef.current;
+        const seed = engine.getSeed();
+        if (clipRunSeenAnew(seen, look, seed, engine.getElapsedMs())) {
+          seen.look = look;
+          seen.seed = seed;
+          clipRunRef.current = readClipRun();
+        }
+      }
       // --- loop-foundation --- the whole-loop cut of a recording in progress: the frame that shows the seam closing its last
       // whole cycle ends it (its state is the clip's first frame's), so the clip loops
       const loopCut = wholeLoopCutRef.current;
@@ -2811,7 +2826,7 @@ export default function Simulator() {
     };
     loop();
     return () => cancelAnimationFrame(raf);
-  }, [isStarted, isPaused, audioEnabled]);
+  }, [isStarted, isPaused, audioEnabled, readClipRun /* --- clip-run --- (it never changes: refs alone) */]);
 
   // Elapsed time readout (written directly to the DOM to avoid re-renders).
   // --- clip-end-mark --- (round four S4.2) every write goes through writeRunClock (StageStrip.tsx), which also marks the
@@ -2988,6 +3003,7 @@ export default function Simulator() {
     }
     const drawnBefore = canvasRef.current?.framesDrawn() ?? 0;
     clipRunRef.current = null; // --- clip-run --- (a new clip: no run put aside yet)
+    clipSeenRef.current = { look: null, seed: null }; // (group 1 review, R4: and none seen playing under its recorder)
     taps.starting = true; // --- record-tap --- (until the recorder's start settles)
     taps.stopAsked = false;
     try {
@@ -4318,6 +4334,9 @@ export default function Simulator() {
   // --- run-verdict --- (round four M3.3) ...and the verdict the canvas drew, its title alone ("BLUE STAYS IN"), read once per
   // finished run (Canvas.tsx getVerdict: Mode Lab's banner, a mode's end banner or its verdict plate): the line under it says
   // when the verdict came, which is not the run's length the region says first
+  // (group 1 review, R5: a split-screen race says the line alone, in every mode. Each arena draws its end screen in a hidden
+  // canvas of its own and the split stage, the page's canvas then, hands the page no verdict (splitScreenCanvas.tsx has no
+  // getVerdict). Whether to say its banner, the arena that finished first, or an arena's own verdict is the owner's call)
   const runVerdict = useMemo(() => (runEnd ? (canvasRef.current?.getVerdict?.() ?? "") : ""), [runEnd]);
   const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? t("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */

@@ -44,6 +44,8 @@ export interface ClipEditorSource {
   blob: Blob;
   name: string;
   mode?: string | null;
+  /** --- lab-stage-name --- (round four follow-ups, review) A Publish clip's Mode Lab game: its cut is still that game's clip ("Bar Jump", where a cut said "Mode Lab" again). */
+  game?: string | null;
   seed?: number | null;
   /** --- low-findings --- A Publish clip's viral bot clip id and "Loop style" words: the cut keeps the source's copy and run. */
   botClipId?: string | null;
@@ -233,7 +235,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
         // (--- insights --- with the cut's hook and genes: a trim of it is a cut of those genes)
         library = publishLibraryOf(meta);
       } else downloadExport(result.blob, result.format.extension, name.replace(/\.[a-z0-9]+$/i, ""));
-      offerPublishClip({ blob: result.blob, name, source: "edit", durationSec: result.durationSec, mode: source.mode ?? null, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library });
+      offerPublishClip({ blob: result.blob, name, source: "edit", durationSec: result.durationSec, mode: source.mode ?? null, game: source.game ?? null /* --- lab-stage-name --- (the cut keeps its clip's game) */, seed: source.seed ?? null, botClipId: source.botClipId ?? null, loopCaption: source.loopCaption ?? null, library });
       setRender({ status: "done", result, where });
     } catch (err) {
       setRender({ status: "error", message: failureText(err, t) });

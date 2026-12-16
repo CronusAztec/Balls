@@ -4,8 +4,10 @@ import { isAttributionParam } from "@/lib/analytics/attribution";
  * --- last-studio --- (round four S3.2) The studio's last address, kept in this browser only, as the studio writes it
  * (studioMemory.ts rememberStudioQuery). The storage half lives here, apart from the undo history and the settings, so the
  * landing page's Continue (components/site/ContinueLastVisit.tsx) reads it without reaching the settings, the engine or a
- * mode (tests/perfGuards.test.ts keeps the site's client modules off them). studioMemory.ts re-exports all of it, so the
- * studio's callers stay as they were. No new stored value: the key is the studio's own, and the Privacy page names it.
+ * mode (tests/perfGuards.test.ts keeps the site's client modules off them). studioMemory.ts re-exports the key, its cap and
+ * the two readers the studio had (studioQueryOf, studioQueryMode), so the studio's callers stay as they were; the Mode Lab
+ * reader added since (LAB_QUERY, studioQueryGame) is imported from here. No new stored value: the key is the studio's own,
+ * and the Privacy page names it.
  * Storage is a convenience: every read is in a try/catch, and a missing, blocked or damaged store reads empty.
  */
 
