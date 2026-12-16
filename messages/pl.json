@@ -4635,6 +4635,7 @@
         "ballHitSmaller": "Gdy kulka zderzy się z mniejszą",
         "ballHitOf": "Gdy {who} trafi w inną kulkę",
         "ballHitBody": "Gdy {who} trafi w kulkę {other}",
+        "ballHitWords": "Gdy {who} trafi w {other}",
         "escape": "Gdy {who} ucieka",
         "ringPass": "Gdy {who} przelatuje przez pierścień",
         "countAtLeast": "Gdy {what} dojdzie do {n}",
@@ -4869,6 +4870,15 @@
       },
       "vars": {
         "fuse": "lont"
+      },
+      "bodies": {
+        "spark": {
+          "one": "iskra",
+          "every": "iskra"
+        },
+        "blue": {
+          "every": "niebieska kulka"
+        }
       }
     },
     "lastIn": {
@@ -4894,6 +4904,21 @@
       "timeoutSay": "[winner] PROWADZI",
       "params": {
         "total": "Śpiochy"
+      },
+      "bodies": {
+        "sleeper": {
+          "one": "śpiąca kulka",
+          "every": "każda śpiąca kulka",
+          "count": "liczba śpiących kulek"
+        },
+        "red": {
+          "other": "czerwoną kulkę",
+          "every": "każda czerwona kulka"
+        },
+        "blue": {
+          "other": "niebieską kulkę",
+          "every": "każda niebieska kulka"
+        }
       }
     },
     "barJump": {

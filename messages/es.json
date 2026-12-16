@@ -4635,6 +4635,7 @@
         "ballHitSmaller": "Cuando una bola toca a otra más pequeña",
         "ballHitOf": "Cuando {who} toca otra bola",
         "ballHitBody": "Cuando {who} toca la bola {other}",
+        "ballHitWords": "Cuando {who} toca {other}",
         "escape": "Cuando {who} escapa",
         "ringPass": "Cuando {who} atraviesa un anillo",
         "countAtLeast": "Cuando {what} llega a {n}",
@@ -4869,6 +4870,15 @@
       },
       "vars": {
         "fuse": "mecha"
+      },
+      "bodies": {
+        "spark": {
+          "one": "la chispa",
+          "every": "la chispa"
+        },
+        "blue": {
+          "every": "la bola azul"
+        }
       }
     },
     "lastIn": {
@@ -4894,6 +4904,21 @@
       "timeoutSay": "EL [winner] VA EN CABEZA",
       "params": {
         "total": "Dormidas"
+      },
+      "bodies": {
+        "sleeper": {
+          "one": "una bola dormida",
+          "every": "cada bola dormida",
+          "count": "el número de bolas dormidas"
+        },
+        "red": {
+          "other": "una bola roja",
+          "every": "cada bola roja"
+        },
+        "blue": {
+          "other": "una bola azul",
+          "every": "cada bola azul"
+        }
       }
     },
     "barJump": {

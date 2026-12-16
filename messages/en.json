@@ -4635,6 +4635,7 @@
         "ballHitSmaller": "When a ball touches a smaller one",
         "ballHitOf": "When {who} touches another ball",
         "ballHitBody": "When {who} touches a ball called {other}",
+        "ballHitWords": "When {who} touches {other}",
         "escape": "When {who} escapes",
         "ringPass": "When {who} gets through a ring",
         "countAtLeast": "When {what} reaches {n}",
@@ -4869,6 +4870,15 @@
       },
       "vars": {
         "fuse": "fuse"
+      },
+      "bodies": {
+        "spark": {
+          "one": "the spark",
+          "every": "the spark"
+        },
+        "blue": {
+          "every": "the blue ball"
+        }
       }
     },
     "lastIn": {
@@ -4894,6 +4904,21 @@
       "timeoutSay": "[winner] LEADS",
       "params": {
         "total": "Sleepers"
+      },
+      "bodies": {
+        "sleeper": {
+          "one": "a sleeping ball",
+          "every": "every sleeping ball",
+          "count": "the count of sleeping balls"
+        },
+        "red": {
+          "other": "a red ball",
+          "every": "every red ball"
+        },
+        "blue": {
+          "other": "a blue ball",
+          "every": "every blue ball"
+        }
       }
     },
     "barJump": {

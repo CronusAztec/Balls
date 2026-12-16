@@ -7,6 +7,7 @@ import { settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { BLUEPRINT_CATALOG_IDS, PlayabilityRun, SUMMARY_BIG, formatParamValues, paramBounds, paramsPlayed, paramUnit, paramValue, parseParamValues, sayPhrase, summarizeBlueprint, summaryNumberFormat, type Blueprint, type BlueprintNumberBound, type CheckProblem, type ParamUnit, type PlayabilityReport, type SummaryPhrase } from "@/lib/blueprint";
 import { blueprintSettingsOf, resolveBlueprintSpec, type ResolvedBlueprint } from "@/lib/physics/modes/blueprint";
 import type { NumberRules } from "@/lib/uncap"; // --- unlimited-sizes ---
+import { labBodyWordsKey } from "@/lib/labBodies"; // --- lab-body-words ---
 
 export interface BlueprintSectionProps {
   t: Translate;
@@ -175,7 +176,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
   const description = (!fromLink && catalogKey(resolved.catalogId, "description")) || base.meta.description;
 
   // --- How it plays: the summary of the spec being played (the sliders applied), in the page's language; a catalog game's
-  // variables are called by its HUD's own words
+  // variables are called by its HUD's own words, and its bodies by the game's own words for them
   const summary = useMemo(() => {
     const bp = resolved.blueprint;
     const id = resolved.catalogId;
@@ -187,7 +188,16 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       return key ? b(key) : i >= 0 && bp.hud[i].label ? bp.hud[i].label : v;
     };
     const nf = summaryNumberFormat(locale); // --- review fix (blueprint) --- (a stranger's 1e300 said short: 1E300, not 400 digits)
-    const say = (ph: SummaryPhrase) => sayPhrase(ph, (key, v) => how(key, v), nf);
+    // --- lab-body-words --- (round four follow-ups, F) a body of a catalog game is said by the game's own words for it
+    // (Blueprints.<id>.bodies.<body>.<form>, lib/labBodies.ts), never by its id: "When a sleeping ball touches a red ball",
+    // where Wake the Sleepers said "When a ball called sleeper touches a ball called red" ("kulka sleeper", "la bola
+    // sleeper"). A Blueprint of a link has no game here, and a body without words keeps its phrase.
+    const said = (key: string, v: Record<string, string | number>) => {
+      const words = labBodyWordsKey(id, key, v, (k) => b.has(k));
+      if (!words) return how(key, v);
+      return key === "when.ballHitBody" ? how("when.ballHitWords", { who: v.who, other: b(words) }) : b(words);
+    };
+    const say = (ph: SummaryPhrase) => sayPhrase(ph, said, nf);
     return summarizeBlueprint(bp, { varName }).map((line) => ({ head: say(line.head), body: line.parts.map(say).join(", ") }));
   }, [resolved, b, how, locale]);
 

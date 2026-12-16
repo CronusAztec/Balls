@@ -27153,6 +27153,44 @@ const bpWaitData = async (p, key, want, ms = 8000) => {
   await page.getByPlaceholder("Search settings...").fill("");
   check("search finds the mode lab game picker", found);
 }
+// --- lab-body-words --- (round four follow-ups, F) How it plays says a body of a catalog game in the game's own words, never by
+// its id. Wake the Sleepers said "When a ball called sleeper touches a ball called red", "Gdy kulka sleeper trafi w kulkę red"
+// and "Cuando la bola sleeper toca la bola red" (8 of its 11 lines), Hot Potato "a ball called spark" (4 of its 15).
+{
+  const HOW = {
+    sleepers: {
+      en: ["When a sleeping ball touches a red ball", "End: when the count of sleeping balls drops to 0"],
+      pl: ["Gdy śpiąca kulka trafi w czerwoną kulkę", "Koniec: gdy liczba śpiących kulek spadnie do 0"],
+      es: ["Cuando una bola dormida toca una bola roja", "Final: cuando el número de bolas dormidas baja a 0"],
+    },
+    hotPotato: {
+      en: ["When the spark touches another ball:", "At the start: the blue ball changes team"],
+      pl: ["Gdy iskra trafi w inną kulkę:", "Na starcie: niebieska kulka zmienia drużynę"],
+      es: ["Cuando la chispa toca otra bola:", "Al empezar: la bola azul cambia de equipo"],
+    },
+  };
+  const said = [];
+  for (const game of Object.keys(HOW))
+    for (const locale of ["en", "pl", "es"]) {
+      await page.goto(`${BASE}/${locale}/simulator/?mode=blueprint&blp=${game}`, { waitUntil: "networkidle" });
+      const lines = await page.getByTestId("blueprint-how").locator("li").allInnerTexts().catch(() => []);
+      // (a counter's quoted word is the game's own: «rojas», „czerwone”; a body's id outside one is the fault)
+      const bare = (line) => line.replace(/[“„«][^”»]+[”»]/g, "");
+      said.push({
+        game,
+        locale,
+        lines: lines.length,
+        missing: HOW[game][locale].filter((want) => !lines.some((line) => line.startsWith(want))),
+        called: lines.filter((line) => /\bcalled\b/.test(line)),
+        ids: locale === "en" ? [] : lines.filter((line) => /(^|[^\p{L}])(sleeper|spark|red|blue)([^\p{L}]|$)/u.test(bare(line))),
+      });
+    }
+  check(
+    "mode lab: How it plays says the bodies of Wake the Sleepers and Hot Potato in the game's own words in en, pl and es (a sleeping ball, śpiąca kulka, una bola dormida, the spark, iskra, la chispa): no line says a ball \"called\" by its id, and no Polish or Spanish line holds sleeper, spark, red or blue outside a counter's quoted word",
+    said.length === 6 && said.every((r) => r.lines >= 10 && r.missing.length === 0 && r.called.length === 0 && r.ids.length === 0),
+    `(${JSON.stringify(said)})`,
+  );
+}
 // A Blueprint of a link, and the same link as a share code: one box, three balls, done after 3 s.
 const bpSpec = { v: 1, meta: { name: "Smoke Box" }, arena: { shape: "box", size: 0.8 }, bodies: [{ id: "ball", radius: 10 }], spawners: [{ body: "ball", count: 3, speed: 400 }], finish: { timeoutSec: 6, any: [{ when: "count", what: "time", atLeast: 3, say: "SMOKE DONE" }] } };
 const bpCode = `b1.${Buffer.from(JSON.stringify(bpSpec)).toString("base64url")}`;

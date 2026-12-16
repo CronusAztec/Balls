@@ -3,10 +3,11 @@ import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
-import { BLUEPRINT_CATALOG_IDS, CHECK_HEAVY_STEP_COST, PlayabilityRun, catalogBlueprint, encodeBlueprint, paramUnit, paramValue, sanitizeBlueprint, type BlueprintCatalogId, type ParamUnit } from "@/lib/blueprint";
+import { BLUEPRINT_CATALOG_IDS, CHECK_HEAVY_STEP_COST, PlayabilityRun, catalogBlueprint, encodeBlueprint, isSummaryPhrase, paramUnit, paramValue, sanitizeBlueprint, summarizeBlueprint, type BlueprintCatalogId, type ParamUnit, type SummaryPhrase } from "@/lib/blueprint";
 import BlueprintSection, { CHECK_SLICE_MS, blueprintParamDisplay, copyGameLink } from "@/components/simulator/sections/BlueprintSection";
 import type { Translate } from "@/components/simulator/ControlPrimitives";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import { LAB_BODY_PHRASES, labBodyWordsKey } from "@/lib/labBodies"; // --- lab-body-words ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -136,6 +137,145 @@ describe("blueprint panel: How it plays calls every counter of a catalog game by
     expect(visible("pl")).toContain("Co 1 s: licznik „sekundy bez połączenia” rośnie o 1");
     expect(visible("es")).toContain("el contador «segundos sin fusión» llega a 5");
     expect(visible("en")).toContain("Every 1 s: “seconds without a merge” goes up by 1");
+  });
+});
+
+// --- lab-body-words --- (round four follow-ups, F) How it plays said a body of a catalog game by its id: "When a ball called
+// sleeper touches a ball called red", "Gdy kulka sleeper trafi w kulkę red", "Cuando la bola sleeper toca la bola red" (8 of
+// Wake the Sleepers' 11 lines, 4 of Hot Potato's 15). The panel now says the game's own words for it.
+describe("blueprint panel: How it plays calls every body of a catalog game by the game's own words", () => {
+  /** The lines of How it plays as a visitor reads them (the markup left out), for one catalog game. */
+  const lines = (id: BlueprintCatalogId, locale: Locale) => {
+    const html = render({ blPreset: id }, locale);
+    const how = html.slice(html.indexOf('data-testid="blueprint-how"'));
+    return [...how.slice(0, how.indexOf("</ul>")).matchAll(/<li[^>]*>(.*?)<\/li>/g)].map(([, li]) => li.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&"));
+  };
+
+  it("has the words, in three languages, for every body a catalog game's summary says", () => {
+    const missing: string[] = [];
+    const said = new Set<string>();
+    for (const id of BLUEPRINT_CATALOG_IDS) {
+      const visit = (ph: SummaryPhrase) => {
+        const phrase = Object.hasOwn(LAB_BODY_PHRASES, ph.key) ? LAB_BODY_PHRASES[ph.key] : undefined;
+        if (phrase) said.add(`${id}.bodies.${String(ph.values?.[phrase.value])}.${phrase.form}`);
+        for (const v of Object.values(ph.values ?? {})) if (isSummaryPhrase(v)) visit(v);
+      };
+      for (const line of summarizeBlueprint(catalogBlueprint(id))) [line.head, ...line.parts].forEach(visit);
+    }
+    for (const key of said)
+      for (const locale of ["en", "pl", "es"] as const) {
+        const [game, , body, form] = key.split(".");
+        const words = (LOCALES[locale].Blueprints as unknown as Record<string, { bodies?: Record<string, Record<string, string>> }>)[game]?.bodies?.[body]?.[form];
+        if (typeof words !== "string" || !words.trim()) missing.push(`${locale} Blueprints.${key}`);
+      }
+    expect(missing).toEqual([]);
+    // (the two games that say a body today: the count pins that the walk above found them)
+    expect([...said].sort()).toEqual([
+      "hotPotato.bodies.blue.every",
+      "hotPotato.bodies.spark.every",
+      "hotPotato.bodies.spark.one",
+      "sleepers.bodies.blue.every",
+      "sleepers.bodies.blue.other",
+      "sleepers.bodies.red.every",
+      "sleepers.bodies.red.other",
+      "sleepers.bodies.sleeper.count",
+      "sleepers.bodies.sleeper.every",
+      "sleepers.bodies.sleeper.one",
+    ]);
+    // and no game keeps words for a body, or a form, that its summary never says
+    for (const id of BLUEPRINT_CATALOG_IDS)
+      for (const locale of ["en", "pl", "es"] as const) {
+        const bodies = (LOCALES[locale].Blueprints[id] as unknown as { bodies?: Record<string, Record<string, string>> }).bodies ?? {};
+        const kept = Object.entries(bodies).flatMap(([body, forms]) => Object.keys(forms).map((form) => `${id}.bodies.${body}.${form}`));
+        expect([locale, id, kept.filter((k) => !said.has(k))]).toEqual([locale, id, []]);
+      }
+  });
+
+  it("labBodyWordsKey() gives the words' key for a body the game has words for, and nothing else", () => {
+    const has = (key: string) => ["sleepers.bodies.sleeper.one", "sleepers.bodies.red.other", "sleepers.bodies.sleeper.count"].includes(key);
+    // a known body in each form
+    expect(labBodyWordsKey("sleepers", "whoBody", { body: "sleeper" }, has)).toBe("sleepers.bodies.sleeper.one");
+    expect(labBodyWordsKey("sleepers", "when.ballHitBody", { who: "a sleeping ball", other: "red" }, has)).toBe("sleepers.bodies.red.other");
+    expect(labBodyWordsKey("sleepers", "count.ballsOf", { body: "sleeper" }, has)).toBe("sleepers.bodies.sleeper.count");
+    // a body without words, and a form the game has no words for: the phrase stays
+    expect(labBodyWordsKey("sleepers", "whoBody", { body: "ghost" }, has)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "target.allOf", { body: "sleeper" }, has)).toBeNull();
+    // a phrase outside the table, and one that only looks like a property of every object
+    expect(labBodyWordsKey("sleepers", "target.all", { body: "sleeper" }, has)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "when.ballHit", { who: "sleeper", other: "red" }, () => true)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "constructor", { body: "sleeper" }, () => true)).toBeNull();
+    // no game (a Blueprint of a link): its author's ids stay
+    expect(labBodyWordsKey("", "whoBody", { body: "sleeper" }, () => true)).toBeNull();
+    expect(labBodyWordsKey(null, "whoBody", { body: "sleeper" }, () => true)).toBeNull();
+    expect(labBodyWordsKey(undefined, "whoBody", { body: "sleeper" }, () => true)).toBeNull();
+    // a body that is no id (a number, a phrase, a dotted path into another message): never a key
+    expect(labBodyWordsKey("sleepers", "whoBody", { body: 3 }, () => true)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "whoBody", {}, () => true)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "whoBody", { body: "sleeper.one" }, () => true)).toBeNull();
+    expect(labBodyWordsKey("sleepers", "whoBody", { body: "" }, () => true)).toBeNull();
+    // the table is the four phrases of the summary that say a body, each with the value that holds it
+    expect(LAB_BODY_PHRASES).toEqual({
+      whoBody: { value: "body", form: "one" },
+      "when.ballHitBody": { value: "other", form: "other" },
+      "target.allOf": { value: "body", form: "every" },
+      "count.ballsOf": { value: "body", form: "count" },
+    });
+  });
+
+  it("says Wake the Sleepers and Hot Potato in words, never a body's id, in every language", () => {
+    const expected: Record<Locale, { sleepers: string[]; hotPotato: string[] }> = {
+      en: {
+        sleepers: [
+          "When a sleeping ball touches a red ball, 18% of the time: 1 new ball appears at the ball, the ball disappears, “red” goes up by 1",
+          "When a sleeping ball touches a blue ball: a note plays",
+          "Every 0.25 s: every sleeping ball slows down",
+          "Every 0.25 s: every red ball speeds up",
+          "End: when the count of sleeping balls drops to 0, or after 60 s, the team with the most balls wins",
+        ],
+        hotPotato: ["At the start: the blue ball changes team, 1 new ball appears on the left", "When the spark touches another ball: “fuse” changes", "Every 0.25 s: the spark speeds up"],
+      },
+      pl: {
+        sleepers: [
+          "Gdy śpiąca kulka trafi w czerwoną kulkę, w 18% przypadków: pojawia się 1 nowa kulka przy kulce, kulka znika, licznik „czerwone” rośnie o 1",
+          "Gdy śpiąca kulka trafi w niebieską kulkę: gra nuta",
+          "Co 0,25 s: każda śpiąca kulka zwalnia",
+          "Co 0,25 s: każda czerwona kulka przyspiesza",
+          "Koniec: gdy liczba śpiących kulek spadnie do 0, albo po 60 s, wygrywa drużyna z największą liczbą kulek",
+        ],
+        hotPotato: ["Na starcie: niebieska kulka zmienia drużynę, pojawia się 1 nowa kulka po lewej", "Gdy iskra trafi w inną kulkę: licznik „lont” się zmienia", "Co 0,25 s: iskra przyspiesza"],
+      },
+      es: {
+        sleepers: [
+          "Cuando una bola dormida toca una bola roja, el 18% de las veces: aparece 1 bola nueva junto a la bola, la bola desaparece, el contador «rojas» sube 1",
+          "Cuando una bola dormida toca una bola azul: suena una nota",
+          "Cada 0,25 s: cada bola dormida frena",
+          "Cada 0,25 s: cada bola roja acelera",
+          "Final: cuando el número de bolas dormidas baja a 0, o a los 60 s, gana el equipo con más bolas",
+        ],
+        hotPotato: ["Al empezar: la bola azul cambia de equipo, aparece 1 bola nueva a la izquierda", "Cuando la chispa toca otra bola: el contador «mecha» cambia", "Cada 0,25 s: la chispa acelera"],
+      },
+    };
+    const ID_SAID = ["a ball called", "kulka sleeper", "bola sleeper", "kulka spark", "bola spark", "kulkę red", "bola red", "kulkę blue", "bola blue"];
+    for (const locale of ["en", "pl", "es"] as const)
+      for (const id of ["sleepers", "hotPotato"] as const) {
+        const got = lines(id, locale);
+        expect([locale, id, got.length]).toEqual([locale, id, id === "sleepers" ? 11 : 15]);
+        for (const line of expected[locale][id]) expect(got).toContain(line);
+        expect([locale, id, got.filter((line) => ID_SAID.some((bad) => line.includes(bad)))]).toEqual([locale, id, []]);
+        // outside a counter's quoted word, no Polish or Spanish line holds a body's id as a word of its own (in English
+        // "the spark" and "a red ball" are the words themselves: there the id shows as "a ball called …", checked above)
+        const bare = locale === "en" ? [] : got.filter((line) => /(^|[^\p{L}])(sleeper|spark|red|blue)([^\p{L}]|$)/u.test(line.replace(/[“„«][^”»]+[”»]/g, "")));
+        expect([locale, id, bare]).toEqual([locale, id, []]);
+      }
+  });
+
+  it("leaves a body of a link's game, and a game without words, as the summary says it", () => {
+    // the same game from a link: no catalog game, so its author's ids stay (the words are the catalog's, not a stranger's)
+    const html = render({ blSpec: encodeBlueprint(catalogBlueprint("sleepers")), blPreset: "sleepers" }, "en");
+    expect(tag(html, "blueprint")).toContain('data-blueprint-link="1"');
+    expect(html.replace(/<[^>]+>/g, "")).toContain("When a ball called sleeper touches a ball called red");
+    // a catalog game that names no body reads as before
+    expect(lines("barJump", "en").some((line) => line.includes("called"))).toBe(false);
   });
 });
 
