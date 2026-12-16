@@ -5525,7 +5525,14 @@
     "accountSignedIn": "Zalogowano jako {name}. Twoje kanały są poniżej.",
     "accountLink": "Konto",
     "editClip": "Edytuj na TikToka",
-    "editClipTip": "Wejdź w akcję, dodaj haczyk i planszę końcową i wyrenderuj pionowy plik"
+    "editClipTip": "Wejdź w akcję, dodaj haczyk i planszę końcową i wyrenderuj pionowy plik",
+    "copyFor": "Kopiuj tekst na {platform}",
+    "copyAll": "Kopiuj opis i hashtagi",
+    "copyTitle": "Kopiuj tytuł",
+    "copyDescription": "Kopiuj opis",
+    "copied": "Skopiowano tekst na {platform}.",
+    "copiedPart": "Skopiowano.",
+    "copyFailed": "Kopiowanie jest tu zablokowane. Zaznacz tekst i skopiuj go ręcznie."
   },
   "Unlimited": {
     "label": "Szerokie suwaki",

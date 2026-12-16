@@ -5525,7 +5525,14 @@
     "accountSignedIn": "Sesión iniciada como {name}. Tus canales están abajo.",
     "accountLink": "Cuenta",
     "editClip": "Editar para TikTok",
-    "editClipTip": "Entra en la acción, añade un gancho y una tarjeta final y renderiza un archivo vertical"
+    "editClipTip": "Entra en la acción, añade un gancho y una tarjeta final y renderiza un archivo vertical",
+    "copyFor": "Copiar para {platform}",
+    "copyAll": "Copiar descripción y hashtags",
+    "copyTitle": "Copiar título",
+    "copyDescription": "Copiar descripción",
+    "copied": "Texto para {platform} copiado.",
+    "copiedPart": "Copiado.",
+    "copyFailed": "Aquí no se puede copiar. Selecciona el texto y cópialo a mano."
   },
   "Unlimited": {
     "label": "Deslizadores amplios",

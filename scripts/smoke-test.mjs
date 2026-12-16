@@ -12011,6 +12011,176 @@ await smokeBlock("social-publish", async () => {
 // --- end social-publish ---
 });
 
+await smokeBlock("publish-words", async () => {
+// --- copy-words --- (round five S1.1) The words to post. (a) A free visitor on a phone (390 × 844, touch) records 3 s and
+// presses Publish on the result: the Publish block holds the recording with its words. On each tab of the caption editor a
+// Copy button puts on the clipboard exactly what Send would post there: Copy for TikTok the caption on screen ending in the
+// hashtags on screen and #fyp, Copy for Instagram the same ending in #reels, on YouTube's tab Copy title the title on
+// screen and Copy description the caption over #Shorts and the hashtags, and on the All tab the caption over the hashtags
+// with no platform's tag. No press opens the Unlock dialog (copying is free), the line under the buttons says what was
+// copied, an edit of the words takes the line away, every Copy button is at least 44 px high, and nothing under the row
+// moves when the line appears. On a laptop (1280 × 720) Enter on a focused Copy button copies too.
+{
+  const words = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Publish;
+  const pageErrors = [];
+  const contexts = [];
+  /** A free visitor's studio with a 3 s recording made, its result's Publish pressed and the Publish block holding the clip. */
+  const recorded = async (width, height, touch) => {
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], license: null });
+    contexts.push(c);
+    const p = await c.newPage();
+    p.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message} (page ${p.url()})`));
+    p.on("console", (m) => {
+      if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
+    });
+    const press = (l) => (touch ? l.tap() : l.click());
+    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(800);
+    const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+    await press(p.getByRole("button", { name: /^Record Video/ }).first());
+    const file = await download;
+    await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 });
+    await p.waitForTimeout(600);
+    await press(p.getByTestId("fast-export-publish"));
+    await p.locator("[data-publish]").waitFor({ timeout: 15000 });
+    const ready = await p.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready" && (document.querySelector('[data-publish-field="caption"]')?.value ?? "") !== "", null, { timeout: 15000 }).then(() => true).catch(() => false);
+    return { p, press, file: file?.suggestedFilename() ?? null, ready, source: await p.locator("[data-publish-clip-source]").getAttribute("data-publish-clip-source").catch(() => null) };
+  };
+  /** The editor's words on screen and its Copy row (runs in the page). */
+  const editorState = () => {
+    const q = (s) => document.querySelector(s);
+    const status = q('[data-testid="publish-copy-status"]');
+    const row = q('[data-testid="publish-copy-row"]');
+    const limits = q("[data-publish-limits]");
+    return {
+      tab: q("[data-publish-editor]")?.getAttribute("data-publish-editor") ?? null,
+      title: q('[data-publish-field="title"]')?.value ?? null,
+      caption: q('[data-publish-field="caption"]')?.value ?? null,
+      hashtags: q('[data-publish-field="hashtags"]')?.value ?? null,
+      buttons: [...document.querySelectorAll('[data-testid="publish-copy-row"] button')].map((b) => {
+        const r = b.getBoundingClientRect();
+        return { id: b.getAttribute("data-testid"), name: b.textContent.trim(), off: b.disabled, h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
+      }),
+      status: status ? { text: status.textContent, copied: status.getAttribute("data-copied"), role: status.getAttribute("role"), live: status.getAttribute("aria-live") } : null,
+      // how far under the row's top the platform limits start: the same before and after a press when nothing moved
+      below: row && limits ? Math.round((limits.getBoundingClientRect().top - row.getBoundingClientRect().top) * 10) / 10 : null,
+      dialogs: document.querySelectorAll('[data-testid="unlock-dialog"]').length,
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+    };
+  };
+  const clipboard = (p) => p.evaluate(() => navigator.clipboard.readText()).catch((e) => `(clipboard: ${String(e).slice(0, 80)})`);
+  /** A long text's two ends, for a check's detail. */
+  const ends = (text) => (typeof text === "string" && text.length > 90 ? `${text.slice(0, 40)} … ${text.slice(-44)} (${text.length})` : text);
+  try {
+    // (a) the phone
+    const seen = { tabs: {} };
+    let shared = null;
+    try {
+      const { p, press, file, ready, source } = await recorded(390, 844, true);
+      Object.assign(seen, { file, ready, source });
+      const tab = async (name) => {
+        await press(p.locator('[data-publish-editor] [role="tab"]', { hasText: name }).first());
+        await p.waitForTimeout(250);
+      };
+      const copy = async (id) => {
+        const button = p.getByTestId(`publish-copy-${id}`);
+        await button.scrollIntoViewIfNeeded({ timeout: 10000 });
+        const before = await p.evaluate(editorState);
+        await press(button);
+        await p.waitForFunction((want) => document.querySelector('[data-testid="publish-copy-status"]')?.getAttribute("data-copied") === want, id, { timeout: 5000 }).catch(() => {});
+        const after = await p.evaluate(editorState);
+        return { before, after, text: await clipboard(p) };
+      };
+      shared = await p.evaluate(editorState);
+      seen.all = await copy("all");
+      for (const [name, ids] of [["TikTok", ["tiktok"]], ["Instagram", ["instagram"]], ["YouTube", ["youtube-title", "youtube-description"]]]) {
+        await tab(name);
+        seen.tabs[name] = [];
+        for (const id of ids) seen.tabs[name].push({ id, ...(await copy(id)) });
+      }
+      await p.screenshot({ path: path.join(outDir, "publish-words-phone-youtube.png") });
+      // an edit of the words takes the line away: the clipboard no longer holds what the editor shows
+      await tab("TikTok");
+      const copiedAgain = await copy("tiktok");
+      await p.locator('[data-publish-field="caption"]').fill(`${shared.caption} More.`);
+      await p.waitForTimeout(250);
+      seen.edited = { said: copiedAgain.after.status?.text ?? null, then: (await p.evaluate(editorState)).status?.text ?? null };
+      await p.screenshot({ path: path.join(outDir, "publish-words-phone.png") });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const tags = shared?.hashtags ?? "";
+    const body = (shared?.caption ?? "").trim();
+    const expected = {
+      all: `${body}\n\n${tags}`,
+      tiktok: `${body}\n\n${tags} #fyp`,
+      instagram: `${body}\n\n${tags} #reels`,
+      "youtube-title": shared?.title ?? "",
+      "youtube-description": `${body}\n\n#Shorts ${tags}`,
+    };
+    const presses = [seen.all && { id: "all", ...seen.all }, ...Object.values(seen.tabs).flat()].filter(Boolean);
+    const names = { all: words.copyAll, tiktok: words.copyFor.replace("{platform}", "TikTok"), instagram: words.copyFor.replace("{platform}", "Instagram"), "youtube-title": words.copyTitle, "youtube-description": words.copyDescription };
+    const said = { all: words.copiedPart, tiktok: words.copied.replace("{platform}", "TikTok"), instagram: words.copied.replace("{platform}", "Instagram"), "youtube-title": words.copiedPart, "youtube-description": words.copiedPart };
+    const pressOk = (x) => {
+      const button = x.after.buttons.find((b) => b.id === `publish-copy-${x.id}`);
+      return x.text === expected[x.id] && !!button && button.name === names[x.id] && !button.off && x.after.status?.text === said[x.id] && x.after.status.copied === x.id && x.after.dialogs === 0;
+    };
+    check(
+      `publish words (a): a free visitor records 3 s on a phone, presses Publish on the result and the block holds the recording with its words (title "${shared?.title}", ${tags.split(" ").filter(Boolean).length} hashtags)`,
+      seen.ready && !!seen.file && seen.source === "recording" && !!shared && shared.tab === "all" && shared.title.length > 3 && body.length > 10 && /^#\S+( #\S+)*$/.test(tags) && !/#fyp|#reels|#shorts/i.test(tags),
+      `(${JSON.stringify({ error: seen.error, file: seen.file, ready: seen.ready, source: seen.source, shared: shared && { tab: shared.tab, title: shared.title, caption: ends(shared.caption), hashtags: shared.hashtags } })})`,
+    );
+    check(
+      `publish words (a): Copy for TikTok puts on the clipboard the caption on screen ending in the hashtags on screen and #fyp, and no Unlock dialog opens; the line says "${said.tiktok}"`,
+      !seen.error && !!seen.tabs.TikTok?.[0] && pressOk(seen.tabs.TikTok[0]),
+      `(${JSON.stringify({ error: seen.error, expected: ends(expected.tiktok), got: ends(seen.tabs.TikTok?.[0]?.text), status: seen.tabs.TikTok?.[0]?.after.status, dialogs: seen.tabs.TikTok?.[0]?.after.dialogs, buttons: seen.tabs.TikTok?.[0]?.after.buttons })})`,
+    );
+    check(
+      "publish words (a): every tab's Copy button copies what Send would post there: Instagram's ends in #reels, YouTube's title and description are copied apart with #Shorts first, the All tab's words carry no platform's tag",
+      !seen.error && presses.length === 5 && presses.every(pressOk),
+      `(${JSON.stringify(presses.map((x) => ({ id: x.id, ok: pressOk(x), got: ends(x.text), expected: ends(expected[x.id]), status: x.after.status, dialogs: x.after.dialogs, buttons: x.after.buttons.map((b) => `${b.id} "${b.name}"${b.off ? " off" : ""}`) })))})`,
+    );
+    check(
+      "publish words (a): on a 390 px touch screen every Copy button is at least 44 px high and inside the screen, the line under the buttons is a polite status region, a press moves nothing under the row, and the page does not scroll sideways",
+      !seen.error && presses.length === 5 && presses.every((x) => x.after.buttons.length === (x.id.startsWith("youtube") ? 2 : 1) && x.after.buttons.every((b) => b.h >= 44 && b.left >= 0 && b.right <= x.after.iw) && x.before.status?.role === "status" && x.before.status.live === "polite" && x.before.below !== null && x.after.below === x.before.below && x.after.sw <= x.after.iw),
+      `(${JSON.stringify(presses.map((x) => ({ id: x.id, buttons: x.after.buttons.map((b) => [b.h, b.left, b.right]), status: x.before.status, below: [x.before.below, x.after.below], sw: x.after.sw, iw: x.after.iw })))})`,
+    );
+    check(
+      "publish words (a): an edit of the caption takes the Copied line away (the clipboard no longer holds what the editor shows)",
+      !seen.error && seen.edited?.said === said.tiktok && seen.edited.then === "",
+      `(${JSON.stringify({ error: seen.error, edited: seen.edited })})`,
+    );
+    // the laptop: the keyboard
+    const desk = {};
+    try {
+      const { p, ready } = await recorded(1280, 720, false);
+      desk.ready = ready;
+      desk.words = await p.evaluate(editorState);
+      await p.getByTestId("publish-copy-all").focus({ timeout: 10000 });
+      desk.focused = await p.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null);
+      await p.keyboard.press("Enter");
+      await p.waitForFunction(() => document.querySelector('[data-testid="publish-copy-status"]')?.getAttribute("data-copied") === "all", null, { timeout: 5000 }).catch(() => {});
+      desk.after = await p.evaluate(editorState);
+      desk.text = await clipboard(p);
+      await p.screenshot({ path: path.join(outDir, "publish-words-laptop.png") });
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    check(
+      "publish words (a): on a laptop (1280 × 720) Enter on the focused Copy caption and hashtags button copies the shared words, with no Unlock dialog",
+      !desk.error && desk.ready && desk.focused === "publish-copy-all" && desk.text === `${(desk.words.caption ?? "").trim()}\n\n${desk.words.hashtags}` && desk.after.status?.text === words.copiedPart && desk.after.dialogs === 0 && desk.after.sw <= desk.after.iw,
+      `(${JSON.stringify({ error: desk.error, ready: desk.ready, focused: desk.focused, text: ends(desk.text), status: desk.after?.status, dialogs: desk.after?.dialogs })})`,
+    );
+    check("publish words: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
+  } finally {
+    for (const c of contexts) await c.close().catch(() => {});
+  }
+}
+// --- end copy-words ---
+});
+
 await smokeBlock("desktop-exe", async () => {
 // --- desktop-exe --- the Windows app on the website: the download page and its links, the landing button, the navbar /
 // footer / sitemap entries; the Desktop group absent on the website and working with a stand-in window.desktop (the bridge

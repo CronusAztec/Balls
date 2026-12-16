@@ -6,12 +6,13 @@ import Tooltip from "../Tooltip";
 import { offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
 import type { BotPanelProps } from "../useViralBot";
 import type { BotCopy } from "@/lib/bot/copy";
-import { composePost, editDraft, emptyDraft, fieldsFor, hasOverrides, resetPlatform, type Counter, type DraftField, type PublishDraft } from "@/lib/publish/caption";
+import { composePost, copyPartsFor, editDraft, emptyDraft, fieldsFor, hasOverrides, resetPlatform, type CopyPart, type Counter, type DraftField, type PublishDraft } from "@/lib/publish/caption"; // --- copy-words --- (copyPartsFor)
 import { clipLoopCaptionContext, loopCaption, type LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- loop-foundation --- · --- low-findings --- (clipLoopCaptionContext)
 import type { PublishClip } from "@/lib/publish/clips";
 import { accountViews, getPublishController, sendPlan, type AccountView, type PublishSnapshot, type SendItem } from "@/lib/publish/controller";
 import { defaultDraft } from "@/lib/publish/copy";
 import { PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
+import { copyText } from "@/lib/publish/share"; // --- copy-words ---
 import { SITE_NAME } from "@/lib/site";
 import { getDesktop, isDesktopApp } from "@/lib/desktop/bridge"; // --- desktop-exe --- · --- clip-editor --- (getDesktop: in the Windows app the cut is saved to the Library)
 import { gate } from "@/lib/billing/unlock"; // --- paywall-gate --- Publish sends videos: a Pro feature (a free visitor gets the Unlock dialog)
@@ -162,6 +163,22 @@ function CaptionEditor({ s, clip, p, regenerate, loopStyle }: { s: PublishSnapsh
   const set = (field: DraftField, value: string) => c.setDraft(clip.id, editDraft(draft, platform, field, value));
   const posts = PUBLISH_PLATFORMS.map((x) => composePost(draft, x));
   const shown = platform ? posts.filter((x) => x.platform === platform) : posts;
+  // --- copy-words --- The Copy row: the words Send would post, on the clipboard. One button on the All tab (the shared caption
+  // and hashtags) and on TikTok's and Instagram's (that platform's post), two on YouTube's (its title, its description). Free:
+  // no licence is asked. The line beside the buttons says what was copied, or that the browser refused, for as long as the
+  // clipboard holds what the editor shows: an edit, Suggest or another tab takes the line away
+  const parts = copyPartsFor(draft, platform);
+  const stored = s.drafts[clip.id];
+  const [copiedAt, setCopiedAt] = useState<{ id: string; ok: boolean; tab: typeof tab; draft: PublishDraft | undefined } | null>(null);
+  const copied = copiedAt && copiedAt.tab === tab && copiedAt.draft === stored ? copiedAt : null;
+  const copyId = (part: CopyPart) => (platform === "youtube" ? `youtube-${part.part}` : (platform ?? "all"));
+  const copyLabel = (part: CopyPart) => (part.part === "title" ? p("copyTitle") : part.part === "description" ? p("copyDescription") : platform ? p("copyFor", { platform: PLATFORM_NAMES[platform] }) : p("copyAll"));
+  const copy = async (part: CopyPart) => {
+    setCopiedAt(null);
+    const ok = await copyText(navigator, part.text);
+    setCopiedAt({ id: copyId(part), ok, tab, draft: stored });
+  };
+  const copiedLine = !copied ? "" : !copied.ok ? p("copyFailed") : platform && platform !== "youtube" ? p("copied", { platform: PLATFORM_NAMES[platform] }) : p("copiedPart");
   return (
     <div className="space-y-2" data-publish-editor={tab}>
       <div className="flex flex-wrap gap-1" role="tablist" aria-label={p("wordsTitle")}>
@@ -196,6 +213,19 @@ function CaptionEditor({ s, clip, p, regenerate, loopStyle }: { s: PublishSnapsh
         <span>{p("fieldHashtags")}</span>
         <input type="text" value={fields.hashtags} onChange={(e) => set("hashtags", e.target.value)} className={inputClass} placeholder="#bouncingball #satisfying" data-publish-field="hashtags" />
       </label>
+      {/* --- copy-words --- the line under the buttons keeps its height while it is empty, so a press moves nothing below it */}
+      <div className="space-y-1" data-testid="publish-copy-row">
+        <div className="flex flex-wrap gap-1.5">
+          {parts.map((part) => (
+            <button key={part.part} type="button" onClick={() => void copy(part)} disabled={!part.text} className={`${smallBtn} border border-accent/50 text-accent hover:bg-accent/10`} data-testid={`publish-copy-${copyId(part)}`}>
+              {copyLabel(part)}
+            </button>
+          ))}
+        </div>
+        <p className={`min-h-[1.375em] text-xs leading-snug ${copied && !copied.ok ? "text-warn" : "text-ink-2"}`} role="status" aria-live="polite" data-testid="publish-copy-status" data-copied={copied?.ok ? copied.id : ""}>
+          {copiedLine}
+        </p>
+      </div>
       {platform && hasOverrides(draft, platform) && (
         <button type="button" onClick={() => c.setDraft(clip.id, resetPlatform(draft, platform))} className={`${smallBtn} ${offBtn}`}>
           {p("useShared")}

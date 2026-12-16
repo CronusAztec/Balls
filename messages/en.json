@@ -5525,7 +5525,14 @@
     "accountSignedIn": "Signed in as {name}. Your channels are below.",
     "accountLink": "Account",
     "editClip": "Edit for TikTok",
-    "editClipTip": "Cut in on the action, add a hook and an end card, and render a vertical file"
+    "editClipTip": "Cut in on the action, add a hook and an end card, and render a vertical file",
+    "copyFor": "Copy for {platform}",
+    "copyAll": "Copy caption and hashtags",
+    "copyTitle": "Copy title",
+    "copyDescription": "Copy description",
+    "copied": "Copied the words for {platform}.",
+    "copiedPart": "Copied.",
+    "copyFailed": "Copying is blocked here. Select the text and copy it yourself."
   },
   "Unlimited": {
     "label": "Wide sliders",
