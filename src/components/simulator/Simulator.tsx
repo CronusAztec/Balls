@@ -219,6 +219,7 @@ import {
   type PresetStore,
   type SimulatorSettings,
 } from "@/lib/settings";
+import { dropPresetRun, loadPresetRuns, presetRunOf, savePresetRun, type PresetRuns } from "@/lib/presetRuns"; // --- kept-run --- (round five S3.1) the run a saved preset keeps
 import { scrollBehavior } from "@/lib/reducedMotion"; // --- review fix (ui-i18n) --- no smooth scrolling under reduced motion
 // --- paywall-gate --- the Unlock dialog ("Remove the watermark"; Publish is a Pro feature)
 import { UnlockDialogHost } from "@/components/billing/UnlockDialog";
@@ -410,6 +411,7 @@ export default function Simulator() {
   // --- themes: the background picture uploaded in this session (a data: URL kept in memory, never in links or presets)
   const [backgroundImage, setBackgroundImage] = useState<ThemeImageInfo | null>(null);
   const [presets, setPresets] = useState<PresetStore>({});
+  const [presetRuns, setPresetRuns] = useState<PresetRuns>({}); // --- kept-run --- (the seeds beside them: lib/presetRuns.ts)
   const [findDuration, setFindDuration] = useState(() => clipPacingFindSec(settings)); // --- finder-target --- (review fix B6) a paced mode at its page pace: its own run length
   // --- find-target-follows --- (round two A2b) the target follows the run on the page: while it is the page's own (the visitor
   // typed none), every change that makes another run sets that run's own target (lib/clipPacing.ts nextFindTarget) – a share
@@ -597,6 +599,7 @@ export default function Simulator() {
     audioRef.current.setHitSampleStatusListener(setHitSampleStatus);
     audioRef.current.getMusicBed().setPlayingListener(setMusicPlaying);
     setPresets(loadPresets());
+    setPresetRuns(loadPresetRuns()); // --- kept-run ---
     setEngineReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -3613,11 +3616,27 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ presets */
 
+  // --- kept-run --- (round five S3.1) A saved preset and a project file keep the run pinned on the page. What they keep is
+  // the seed the page's links carry right now (currentLinkSeed, declared below with the address's seed and read here through
+  // a ref: a found run, a link's or a planned clip's seed, never one of a split-screen race or a daily challenge). What they
+  // give back is pinned once the preset's or the project's settings are on the page: about sixty effects let a pinned seed go
+  // when a setting makes another run, so the seed waits in a ref for the effect after pinBotSeed, as a picker card's does.
+  const keptRunSeedRef = useRef<() => number | null>(() => null);
+  const keptRunPinRef = useRef<number | null>(null);
+  const [keptRunTick, setKeptRunTick] = useState(0);
+  const pinKeptRun = useCallback((seed: number) => {
+    keptRunPinRef.current = seed;
+    setKeptRunTick((n) => n + 1); // (the effect runs even when the loaded settings are the page's own)
+  }, []);
+  // --- end kept-run ---
+
   const onSavePreset = useCallback(
     (name: string) => {
       const next = { ...presets, [name]: { ...settings } };
       setPresets(next);
       savePresets(next);
+      // --- kept-run --- its run beside it; a save with no run pinned drops the run an older preset of this name kept
+      setPresetRuns(savePresetRun(name, keptRunSeedRef.current()));
     },
     [presets, settings],
   );
@@ -3667,9 +3686,14 @@ export default function Simulator() {
     (name: string) => {
       if (batchActiveRef.current) return; // --- review fix (recording-export) --- (the Load buttons are off meanwhile)
       const preset = presets[name];
-      if (preset) loadPresetSettings(preset);
+      if (!preset) return;
+      loadPresetSettings(preset);
+      // --- kept-run --- the run it was saved on, pinned after its settings (here, not in loadPresetSettings: a share code, an
+      // imported project and a batch job load through that function too); a preset saved with no run loads as it always did
+      const seed = presetRunOf(presetRuns, name);
+      if (seed !== null) pinKeptRun(seed);
     },
-    [presets, loadPresetSettings],
+    [presets, presetRuns, loadPresetSettings, pinKeptRun],
   );
 
   const onDeletePreset = useCallback(
@@ -3678,6 +3702,7 @@ export default function Simulator() {
       delete next[name];
       setPresets(next);
       savePresets(next);
+      setPresetRuns(dropPresetRun(name)); // --- kept-run ---
     },
     [presets],
   );
@@ -3726,7 +3751,9 @@ export default function Simulator() {
       onCustomMidiUpload,
       onCustomSoundSelect,
       onBeatMediaUpload: videoBeats.onImport, // --- video-beats ---
+      pinSeed: pinKeptRun, // --- kept-run --- (the project's run, once its settings and media are on the page)
     },
+    runSeed: () => keptRunSeedRef.current(), // --- kept-run --- (the run an exported project keeps)
     locked: batchActive || fastRunning, // --- review fix (recording-export) --- (refused with a status line meanwhile)
   });
   // --- review fix (recording-export) --- (a share code decoded while a batch runs is not put over the batch's settings)
@@ -3885,6 +3912,16 @@ export default function Simulator() {
     pinBotSeed(seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings, engineReady]);
+  // --- kept-run --- (round five S3.1) the run of a loaded preset or an imported project, pinned once its settings are on the
+  // page (after the effects above, like a card's seed). A split-screen race keeps its arenas' seeds in its settings, so a
+  // seed that comes with one (a file written by hand) is not pinned.
+  useEffect(() => {
+    const seed = keptRunPinRef.current;
+    if (seed === null || !engineReady) return;
+    keptRunPinRef.current = null;
+    if (themeLookRef.current.arenaCount < 2) pinBotSeed(seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keptRunTick, settings, engineReady]);
   // --- end viral-bot ---
   // --- daily-gallery --- the daily challenge on the page (after the page's seed effects: its seed is pinned last)
   const daily = useDailyChallenge({
@@ -3914,6 +3951,13 @@ export default function Simulator() {
     () => (urlSeedPinned.current ? linkSeedOf({ pinned: engineRef.current?.getPinnedSeed() ?? null, arenaCount: settings.arenaCount, daily: dailyOn }) : urlSeed),
     [settings.arenaCount, dailyOn, urlSeed],
   );
+  // --- kept-run --- (round five S3.1) what a saved preset and an exported project keep (above, at the presets), and what the
+  // Saved Presets block says: the presets that keep a run, and whether Save would keep one now (the pinned seed as the page
+  // last read it, by the rule of the page's links)
+  keptRunSeedRef.current = currentLinkSeed;
+  const presetsWithRun = useMemo(() => Object.keys(presets).filter((name) => presetRunOf(presetRuns, name) !== null), [presets, presetRuns]);
+  const presetKeepsRun = linkSeedOf({ pinned: pinnedSeed, arenaCount: settings.arenaCount, daily: dailyOn }) !== null;
+  // --- end kept-run ---
   useEffect(() => {
     if (!onStudioAddress()) return; // --- card-looks --- (the studio's own address only)
     const now = window.location.search.replace(/^\?/, "");
@@ -5467,6 +5511,8 @@ export default function Simulator() {
           onPaintPictureRemove={onPaintPictureRemove}
           paintBeat={paintBeat}
           savedPresetNames={Object.keys(presets)}
+          presetsWithRun={presetsWithRun} // --- kept-run ---
+          presetKeepsRun={presetKeepsRun} // --- kept-run ---
           onSavePreset={onSavePreset}
           onLoadPreset={onLoadPreset}
           onDeletePreset={onDeletePreset}

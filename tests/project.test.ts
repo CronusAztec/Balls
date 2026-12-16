@@ -17,6 +17,7 @@ import {
   projectFileName,
   projectMediaPatch,
   projectNameFromFileName,
+  projectRunSeed,
   projectSizeCheck,
   projectTextLimit,
   resolveExtras,
@@ -230,6 +231,62 @@ describe("project files", () => {
     expect(resolveExtras({ ballEmoji: "a very long text", melody: "../../etc/passwd" })).toEqual({ ballEmoji: null, melody: null });
     expect(resolveExtras("junk")).toEqual({ ballEmoji: null, melody: null });
   });
+
+  // --- kept-run --- (round five S3.1) a project exported while a run is pinned carries its seed, and only then
+  it("carry the pinned run's seed in the extras when one is given, and no seed key otherwise", () => {
+    const built = buildProject({ name: "run", settings: defaultSettings(), extras: { ballEmoji: null, melody: null, seed: 7 } });
+    expect(built.extras).toEqual({ ballEmoji: null, melody: null, seed: 7 });
+    expect(built.version).toBe(1); // the file layout is the same: an older site reads the file and ignores the seed
+    const back = parseProject(serializeProject(built));
+    expect(back.ok && back.project.extras).toEqual({ ballEmoji: null, melody: null, seed: 7 });
+    // every seed Find hands out, the negative ones included (its order is signed 32-bit)
+    for (const seed of [0, -1, 1618551066, -2147483648, 2147483647]) {
+      const file = parseProject(serializeProject(buildProject({ name: "run", settings: defaultSettings(), extras: { seed } })));
+      expect(file.ok && file.project.extras.seed, String(seed)).toBe(seed);
+    }
+    // no run pinned: the extras are the two they were, with no seed key at all
+    for (const extras of [undefined, {}, { ballEmoji: "🔥" }, { seed: undefined }]) {
+      const plain = buildProject({ name: "plain", settings: defaultSettings(), extras });
+      expect("seed" in plain.extras, JSON.stringify(extras)).toBe(false);
+      expect(serializeProject(plain)).not.toContain('"seed"');
+      const read = parseProject(serializeProject(plain));
+      expect(read.ok && "seed" in read.project.extras).toBe(false);
+    }
+  });
+
+  it("import a file whose seed is no seed without one, and an older file as before", () => {
+    const withSeed = (seed: unknown) => JSON.stringify({ format: PROJECT_FORMAT, version: 1, name: "s", settings: { mode: "drop" }, extras: { ballEmoji: null, melody: "fur-elise", seed } });
+    for (const bad of ["x", "7", 1.5, null, true, [7], { seed: 7 }, 2147483648, -2147483649, 1e21]) {
+      const result = parseProject(withSeed(bad));
+      expect(result.ok && result.project.extras, JSON.stringify(bad)).toEqual({ ballEmoji: null, melody: "fur-elise" });
+      expect(result.ok && "seed" in result.project.extras, JSON.stringify(bad)).toBe(false);
+    }
+    expect(resolveExtras({ seed: 7 })).toEqual({ ballEmoji: null, melody: null, seed: 7 });
+    expect(resolveExtras({ seed: -0 }).seed).toBe(0);
+    expect(Object.is(resolveExtras({ seed: -0 }).seed, 0)).toBe(true);
+    // a file written before the seed existed
+    const old = parseProject(JSON.stringify({ format: PROJECT_FORMAT, version: 1, name: "old", settings: { mode: "drop" }, extras: { ballEmoji: "🔥", melody: "fur-elise" } }));
+    expect(old.ok && old.project.extras).toEqual({ ballEmoji: "🔥", melody: "fur-elise" });
+    expect(old.ok && Object.keys(old.project.extras)).toEqual(["ballEmoji", "melody"]);
+    expect(PROJECT_VERSION).toBe(1);
+  });
+
+  it("pin an imported project's seed, but never over a split-screen race", () => {
+    const loaded = (settings: SimulatorSettings, seed?: number) => {
+      const result = parseProject(serializeProject(buildProject({ name: "r", settings, extras: { seed } })));
+      if (!result.ok) throw new Error(result.error);
+      return result.project;
+    };
+    expect(projectRunSeed(loaded(defaultSettings(), 7))).toBe(7);
+    expect(projectRunSeed(loaded(defaultSettings("box"), -5))).toBe(-5);
+    expect(projectRunSeed(loaded(defaultSettings(), 0))).toBe(0);
+    expect(projectRunSeed(loaded(defaultSettings()))).toBeNull();
+    const race = loaded({ ...defaultSettings(), arenaCount: 2 }, 7);
+    expect(race.settings.arenaCount).toBe(2);
+    expect(race.extras.seed).toBe(7);
+    expect(projectRunSeed(race)).toBeNull();
+  });
+  // --- end kept-run ---
 });
 
 // --- review fix (recording-export) --- legacy files: enumerations, texts and the pre-rename default watermark

@@ -196,6 +196,10 @@ export interface ControlsProps {
   onPaintPictureRemove: () => void;
   paintBeat: PaintBeatInfo;
   savedPresetNames: string[];
+  // --- kept-run --- (round five S3.1) the saved presets that keep a run (their row says so), and whether Save would keep one now
+  presetsWithRun?: string[];
+  presetKeepsRun?: boolean;
+  // --- end kept-run ---
   onSavePreset: (name: string) => void;
   onLoadPreset: (name: string) => void;
   onDeletePreset: (name: string) => void;
@@ -2078,40 +2082,48 @@ export default function Controls(props: ControlsProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openPalette]);
 
+  // --- kept-run --- (round five S3.1) Saved Presets opens on the visitor's own presets: the name, Save and the list. A preset
+  // saved while a run is pinned keeps it (lib/presetRuns.ts): the line under the name says so before the save, in a room
+  // that is always held, so the list never moves when a run is pinned or let go, and the preset's row says so after it.
+  // The Bouncing Orbs presets follow under their own heading (they were first: on a phone the sheet showed only them).
   const presetsPanel = () => (
     <div className="space-y-4">
-      {/* --- orb-grid --- the Bouncing Orbs presets (after the account's clips) above the saved ones */}
-      {props.onOrbGridPreset && <OrbGridPresets t={t} settings={s} onPick={props.onOrbGridPreset} />}
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={presetName}
-          onChange={(e) => setPresetName(e.target.value)}
-          placeholder={t("presetPlaceholder")}
-          maxLength={30}
-          aria-label={t("presetPlaceholder")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && presetName.trim()) {
-              props.onSavePreset(presetName.trim());
-              setPresetName("");
-            }
-          }}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-accent-dim"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-9"
-          onClick={() => {
-            if (presetName.trim()) {
-              props.onSavePreset(presetName.trim());
-              setPresetName("");
-            }
-          }}
-          disabled={!presetName.trim()}
-        >
-          {t("saveBtn")}
-        </Button>
+      <div className="space-y-1.5">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder={t("presetPlaceholder")}
+            maxLength={30}
+            aria-label={t("presetPlaceholder")}
+            aria-describedby="studio-preset-run-note"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && presetName.trim()) {
+                props.onSavePreset(presetName.trim());
+                setPresetName("");
+              }
+            }}
+            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-accent-dim"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9"
+            onClick={() => {
+              if (presetName.trim()) {
+                props.onSavePreset(presetName.trim());
+                setPresetName("");
+              }
+            }}
+            disabled={!presetName.trim()}
+          >
+            {t("saveBtn")}
+          </Button>
+        </div>
+        <p id="studio-preset-run-note" className="min-h-4 text-xs leading-4 text-ink-3" data-testid="preset-run-note">
+          {props.presetKeepsRun ? t("presetSavesRun") : null}
+        </p>
       </div>
       {props.savedPresetNames.length === 0 ? (
         <p className="py-2 text-center text-sm text-ink-3">{t("noSavedPresets")}</p>
@@ -2119,7 +2131,14 @@ export default function Controls(props: ControlsProps) {
         <ul className="divide-y divide-line rounded-lg border border-line">
           {props.savedPresetNames.map((name) => (
             <li key={name} className="group flex items-center gap-2 px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">{name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-ink">{name}</span>
+                {props.presetsWithRun?.includes(name) && (
+                  <span className="block truncate text-xs leading-4 text-ink-3" data-testid="preset-with-run">
+                    {t("presetWithRun")}
+                  </span>
+                )}
+              </span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -2142,8 +2161,11 @@ export default function Controls(props: ControlsProps) {
           ))}
         </ul>
       )}
+      {/* --- orb-grid --- the Bouncing Orbs presets (after the account's clips), --- kept-run --- below the saved ones */}
+      {props.onOrbGridPreset && <OrbGridPresets t={t} settings={s} onPick={props.onOrbGridPreset} />}
     </div>
   );
+  // --- end kept-run ---
 
   // --- make-clip --- the one press to a finished clip, with the line that says what the press does. --- phone-studio ---
   // (round three S1.2) It is the first thing under the mode card while no other group is open, ahead of the Looks row and

@@ -26808,6 +26808,266 @@ await smokeBlock("studio-keyboard", async () => {
   );
 });
 
+await smokeBlock("kept-run", async () => {
+  // --- kept-run --- (round five S3.1) A saved preset and a project file keep the run pinned on the page. On a link whose
+  // seed-7 run ends at a second other seeds do not (one ring, a 10 s clip): a preset saved there says so before the save and
+  // in its row, and its seed is stored beside the presets; Load after a mode change, and in a later visit, pins seed 7 again
+  // (the strip, the address) and the run ends on the link's second; a preset saved with no run loads unpinned, a save with
+  // no run under a kept name drops the old seed, and Delete drops the preset's run; the list keeps its place whether the
+  // note shows or not. A project exported on the pinned run carries the seed and its import pins it and says so; one
+  // exported with no run has no seed and opens as before. On a 390 × 844 phone (en, pl, es) Saved Presets opens on the name
+  // field, above the Bouncing Orbs presets. (The plan's bare ?mode=classic&seed=7 never ends inside a minute, so it has no
+  // end second to compare: the run here is the suite's own short seed-7 run.)
+  const LINK = "mode=classic&wc=1&gap=1&dur=10&seed=7";
+  const LOOSE = "mode=classic&wc=1&gap=1&dur=10";
+  const RUNS_KEY = "jumpingballslive_preset_runs";
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => {
+    const m = JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"));
+    return [l, { note: m.Controls.presetSavesRun, withRun: m.Controls.presetWithRun, name: m.Controls.presetPlaceholder }];
+  }));
+  const krErrors = [];
+  const watch = (p, tag) => {
+    p.on("pageerror", (e) => krErrors.push(`pageerror (${tag}): ${e.message}`));
+    p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && krErrors.push(`console (${tag}): ${m.text()}`));
+  };
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+  };
+  /** The run on the stage: the canvas's seed, the strip's seed and its pin mark, the address's seed and mode. */
+  const runOf = (p) =>
+    p.evaluate(() => {
+      const strip = document.querySelector('[data-testid="stage-strip"] [data-strip="seed"]');
+      const q = new URLSearchParams(location.search);
+      return { seed: document.querySelector("main canvas")?.getAttribute("data-seed") ?? null, strip: strip?.querySelector(".num")?.textContent ?? null, pinned: !!strip?.querySelector('[role="img"]'), link: q.get("seed"), mode: q.get("mode") };
+    });
+  /** Waits until the page plays `mode` with `seed` in its address (null: no seed there), then reads the run. */
+  const settled = async (p, mode, seed) => {
+    await p.waitForFunction(({ mode, seed }) => { const q = new URLSearchParams(location.search); return q.get("mode") === mode && q.get("seed") === seed; }, { mode, seed }, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(900); // (the strip reads the engine twice a second)
+    return runOf(p);
+  };
+  const isSeven = (r) => !!r && r.seed === "7" && r.strip === "7" && r.pinned && r.link === "7" && r.mode === "classic";
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  /** Start pressed and the run played out: the second its run-end card names. */
+  const playToEnd = async (p) => {
+    await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
+    return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 60000 }).catch(() => ""));
+  };
+  const nameField = (p, locale = "en") => p.getByPlaceholder(words[locale].name);
+  const openPresets = async (p) => {
+    if (!(await nameField(p).isVisible().catch(() => false))) await p.getByRole("toolbar").getByRole("button", { name: "Saved Presets", exact: true }).click();
+    await nameField(p).waitFor({ timeout: 10000 });
+  };
+  const savePreset = async (p, name) => {
+    await nameField(p).fill(name);
+    await p.getByRole("button", { name: "Save", exact: true }).click();
+    await p.waitForTimeout(250);
+  };
+  const row = (p, name) => p.locator("#studio-block-presets li", { hasText: new RegExp(`^${name}`) }).first();
+  /** What the Saved Presets block shows: the note, each row's name and whether it says "with its run", the stored runs, and how far the list sits under the name field. */
+  const presetsOf = (p) =>
+    p.evaluate((key) => {
+      const block = document.querySelector("#studio-block-presets");
+      const input = block?.querySelector("input[maxlength='30']");
+      const list = block?.querySelector("ul");
+      return {
+        note: (block?.querySelector('[data-testid="preset-run-note"]')?.textContent ?? "").trim(),
+        rows: [...(block?.querySelectorAll("li") ?? [])].map((li) => ({ name: li.querySelector("span > span")?.textContent ?? "", run: (li.querySelector('[data-testid="preset-with-run"]')?.textContent ?? "").trim() })),
+        stored: localStorage.getItem(key),
+        gap: input && list ? Math.round(list.getBoundingClientRect().top - input.getBoundingClientRect().bottom) : null,
+      };
+    }, RUNS_KEY);
+  const openProject = async (p) => {
+    if (!(await p.getByTestId("project-section").isVisible().catch(() => false))) await p.getByRole("button", { name: /Project file/ }).click();
+    await p.getByTestId("project-section").waitFor({ timeout: 5000 });
+  };
+  const exportProject = async (p, name) => {
+    await openProject(p);
+    await p.locator("#project-name").fill(name);
+    const [download] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.getByRole("button", { name: /Export project/ }).click()]);
+    const file = path.join(outDir, `kept-run-${download.suggestedFilename()}`);
+    await download.saveAs(file);
+    return { file, json: JSON.parse(fs.readFileSync(file, "utf8")) };
+  };
+  const importProject = async (p, file) => {
+    await openProject(p);
+    await p.locator("#project-file-input").setInputFiles(file);
+    return p.getByTestId("project-status").innerText({ timeout: 20000 }).catch(() => "");
+  };
+
+  // (a) presets and (b) project files, at 1280 × 720 in one browser (its storage is the visitor's)
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      watch(p, "desk");
+      // the link's own run: the second every later run has to end on
+      await studio(p, LINK);
+      desk.link = await runOf(p);
+      desk.linkEnd = await playToEnd(p);
+      // a preset saved on the pinned run
+      await studio(p, LINK);
+      await openPresets(p);
+      desk.before = await presetsOf(p);
+      await savePreset(p, "Seven");
+      desk.saved = await presetsOf(p);
+      desk.storedPresets = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("jumpingballslive_saved_settings") ?? "{}")));
+      await p.screenshot({ path: path.join(outDir, "kept-run-saved.png") });
+      // another mode (the strip's arrow), then Load: seed 7 again, and the link's end
+      await p.getByTestId("stage-mode-next").click();
+      await p.waitForFunction(() => new URLSearchParams(location.search).get("mode") !== "classic", null, { timeout: 10000 }).catch(() => {});
+      await p.waitForTimeout(900);
+      desk.away = await runOf(p);
+      await openPresets(p);
+      await row(p, "Seven").getByRole("button", { name: "Load", exact: true }).click();
+      desk.loaded = await settled(p, "classic", "7");
+      await p.screenshot({ path: path.join(outDir, "kept-run-loaded.png") });
+      desk.loadedEnd = await playToEnd(p);
+      // a later visit: another address, the same browser
+      await studio(p, "mode=box");
+      await openPresets(p);
+      desk.later = await presetsOf(p);
+      await row(p, "Seven").getByRole("button", { name: "Load", exact: true }).click();
+      desk.laterLoaded = await settled(p, "classic", "7");
+      desk.laterEnd = await playToEnd(p);
+      // a preset saved with no run pinned
+      await studio(p, LOOSE);
+      await openPresets(p);
+      desk.looseBefore = await presetsOf(p);
+      await savePreset(p, "Loose");
+      desk.looseSaved = await presetsOf(p);
+      await studio(p, "mode=box&seed=9");
+      await openPresets(p);
+      await row(p, "Loose").getByRole("button", { name: "Load", exact: true }).click();
+      desk.looseLoaded = await settled(p, "classic", null);
+      // no run pinned now: a save under the kept name drops its old seed
+      await openPresets(p);
+      await savePreset(p, "Seven");
+      desk.resaved = await presetsOf(p);
+      // Delete drops the run of a preset that keeps one
+      await studio(p, LINK);
+      await openPresets(p);
+      await savePreset(p, "Gone");
+      desk.gone = await presetsOf(p);
+      await row(p, "Gone").getByRole("button", { name: "Delete preset" }).click();
+      await p.waitForTimeout(250);
+      desk.deleted = await presetsOf(p);
+      // (b) a project exported on the pinned run, opened on another mode
+      const kept = await exportProject(p, "Kept run");
+      desk.keptFile = { extras: kept.json.extras, version: kept.json.version, mode: kept.json.settings?.mode };
+      await studio(p, "mode=box");
+      desk.keptStatus = await importProject(p, kept.file);
+      desk.keptRun = await settled(p, "classic", "7");
+      await p.screenshot({ path: path.join(outDir, "kept-run-project.png") });
+      desk.keptEnd = await playToEnd(p);
+      // and one exported with no run pinned: no seed in the file, and it opens as before
+      await studio(p, LOOSE);
+      const plain = await exportProject(p, "Plain");
+      desk.plainFile = { extras: plain.json.extras, hasSeed: "seed" in (plain.json.extras ?? {}) };
+      await studio(p, "mode=box&seed=9");
+      desk.plainStatus = await importProject(p, plain.file);
+      desk.plainRun = await settled(p, "classic", null);
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const rowNamed = (seen, name) => seen?.rows?.find((r) => r.name === name);
+  const endsOnLink = (sec) => Number.isFinite(desk.linkEnd) && sec === desk.linkEnd;
+  check(
+    "kept-run: a preset saved on a pinned run says so under the name field and in its row, and its seed is stored beside the presets",
+    !desk.error && isSeven(desk.link) && desk.before?.note === words.en.note && rowNamed(desk.saved, "Seven")?.run === words.en.withRun && desk.saved?.stored === '{"Seven":7}' && desk.storedPresets?.includes("Seven"),
+    `(${JSON.stringify({ error: desk.error, link: desk.link, before: desk.before, saved: desk.saved, presets: desk.storedPresets })})`,
+  );
+  check(
+    "kept-run: Load after a mode change pins the preset's seed again (the stage, the strip, the address), and the run ends on the link's second",
+    !desk.error && !!desk.away && desk.away.mode !== "classic" && !desk.away.pinned && isSeven(desk.loaded) && endsOnLink(desk.loadedEnd),
+    `(link's run ends at ${desk.linkEnd} s, loaded at ${desk.loadedEnd} s, ${JSON.stringify({ away: desk.away, loaded: desk.loaded })})`,
+  );
+  check(
+    "kept-run: in a later visit the preset still says it keeps its run, and Load plays the same run",
+    !desk.error && rowNamed(desk.later, "Seven")?.run === words.en.withRun && desk.later?.note === "" && isSeven(desk.laterLoaded) && endsOnLink(desk.laterEnd),
+    `(ends at ${desk.laterEnd} s, ${JSON.stringify({ later: desk.later, loaded: desk.laterLoaded })})`,
+  );
+  check(
+    "kept-run: a preset saved with no run pinned says nothing of one and loads unpinned, as before",
+    !desk.error && desk.looseBefore?.note === "" && rowNamed(desk.looseSaved, "Loose")?.run === "" && desk.looseSaved?.stored === '{"Seven":7}' && !!desk.looseLoaded && desk.looseLoaded.mode === "classic" && !desk.looseLoaded.pinned && desk.looseLoaded.link === null,
+    `(${JSON.stringify({ before: desk.looseBefore, saved: desk.looseSaved, loaded: desk.looseLoaded })})`,
+  );
+  check(
+    "kept-run: a save with no run under a name that kept one drops the old seed, and Delete drops the run of the preset it removes",
+    !desk.error && rowNamed(desk.resaved, "Seven")?.run === "" && desk.resaved?.stored === "{}" && rowNamed(desk.gone, "Gone")?.run === words.en.withRun && desk.gone?.stored === '{"Gone":7}' && !rowNamed(desk.deleted, "Gone") && desk.deleted?.stored === "{}",
+    `(${JSON.stringify({ resaved: desk.resaved, gone: desk.gone, deleted: desk.deleted })})`,
+  );
+  check(
+    "kept-run: the list of presets sits as far under the name field with the note as without it",
+    !desk.error && desk.saved?.gap !== null && desk.saved?.gap !== undefined && desk.saved.gap === desk.looseSaved?.gap && desk.saved.gap === desk.later?.gap,
+    `(gap with the note ${desk.saved?.gap} px, without ${desk.looseSaved?.gap} px and ${desk.later?.gap} px)`,
+  );
+  check(
+    "kept-run: a project exported on a pinned run carries its seed (the file's version stays 1), and its import pins the seed, says so and plays the link's run",
+    !desk.error && desk.keptFile?.extras?.seed === 7 && desk.keptFile.version === 1 && desk.keptFile.mode === "classic" && desk.keptStatus === "Opened “Kept run” with its run." && isSeven(desk.keptRun) && endsOnLink(desk.keptEnd),
+    `(status "${desk.keptStatus}", ends at ${desk.keptEnd} s, ${JSON.stringify({ file: desk.keptFile, run: desk.keptRun })})`,
+  );
+  check(
+    "kept-run: a project exported with no run pinned has no seed in its file and opens unpinned with the words it had",
+    !desk.error && !!desk.plainFile && !desk.plainFile.hasSeed && desk.plainStatus === "Opened “Plain”." && !!desk.plainRun && desk.plainRun.mode === "classic" && !desk.plainRun.pinned && desk.plainRun.link === null,
+    `(status "${desk.plainStatus}", ${JSON.stringify({ file: desk.plainFile, run: desk.plainRun })})`,
+  );
+
+  // (c) a 390 × 844 phone, in en, pl and es: the sheet opens on the visitor's own presets
+  const phones = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      watch(p, `phone ${locale}`);
+      await studio(p, "mode=classic&seed=7", locale);
+      await p.locator('.studio-rail [data-section="presets"]').first().click();
+      await nameField(p, locale).waitFor({ timeout: 10000 });
+      await p.waitForTimeout(900); // (the sheet has opened and scrolled to the group)
+      const seen = await p.evaluate(() => {
+        const block = document.querySelector("#studio-block-presets");
+        const input = block?.querySelector("input[maxlength='30']");
+        const orbs = block?.querySelector('[data-testid="orb-grid-presets"]');
+        const note = block?.querySelector('[data-testid="preset-run-note"]');
+        const rail = document.querySelector(".studio-rail")?.getBoundingClientRect().top ?? window.innerHeight;
+        const box = (el) => (el ? el.getBoundingClientRect() : null);
+        const i = box(input);
+        const o = box(orbs);
+        const n = box(note);
+        return {
+          input: i && [Math.round(i.top), Math.round(i.bottom)],
+          orbs: o && Math.round(o.top),
+          chips: orbs?.querySelectorAll("button").length ?? 0,
+          inView: !!i && i.top >= 0 && i.bottom <= rail,
+          note: (note?.textContent ?? "").trim(),
+          noteFits: !!note && !!n && note.scrollWidth <= note.clientWidth + 1 && n.height <= 20 && n.bottom <= rail,
+          sideways: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      phones.push({ locale, ...seen, wants: words[locale].note });
+      if (locale !== "es") await p.screenshot({ path: path.join(outDir, `kept-run-phone-${locale}.png`) });
+    } catch (err) {
+      phones.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "kept-run: on a 390 × 844 phone (en, pl, es) Saved Presets opens on the name field, in view and above the Bouncing Orbs presets, which stay in the group, and the note under it fits on one line",
+    phones.length === 3 && phones.every((r) => !r.error && !!r.input && r.orbs !== null && r.input[1] <= r.orbs && r.inView && r.chips >= 9 && r.note === r.wants && r.noteFits && r.sideways <= 0),
+    `(${JSON.stringify(phones)})`,
+  );
+  check("kept-run: no page errors", krErrors.length === 0, krErrors.length ? `\n   ${krErrors.slice(0, 5).join("\n   ")}` : "");
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm
