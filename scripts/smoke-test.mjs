@@ -25660,10 +25660,13 @@ await smokeBlock("sideways-phone", async () => {
     keyed.every((r) => !r.error && !!r.focus && r.focus.inBar && r.focus.name === words[r.locale].shareLink && r.focus.left >= 0 && r.focus.right <= r.focus.width && (r.focus.right <= r.focus.width - 28 || r.focus.mask === "none") && r.focus.y === 0),
     `(${JSON.stringify(keyed)})`,
   );
-  // --- ready-row --- (round four follow-ups, C) Held sideways, before a run, on Bar Jump. The Ready card was a column 88 px
-  // high over a canvas of 197 px (844 × 390): its top at 47 % of the canvas, over the game's balls (they stand at 58-63 %).
-  // There it is one row at the stage's foot, the words beside Make me a clip: its top at 66 % of the canvas or lower, the
-  // card inside the canvas, the button inside the card and 44 px high.
+  // --- ready-row --- / --- sideways-desk-foot --- (round four follow-ups, C and I) Held sideways, before a run, on Bar Jump.
+  // (C) The Ready card was a column 88 px high over a canvas of 197 px (844 × 390): its top at 47 % of the canvas, over the
+  // game's balls (they stand at 58-63 %). There it is one row at the stage's foot, the words beside Make me a clip: its top
+  // at 66 % of the canvas or lower, the card inside the canvas, the button inside the card and 44 px high. (I) On the
+  // sideways desk the panel's foot (the Advanced settings switch) stood under the panel's scroll and left 86 px (pl) to
+  // 142 px (en) of settings in a 272 px panel. It is the last thing in the panel's scroll there, as in the sheet: 190 px of
+  // settings or more show, and at the scroll's end the foot's bottom is the body's, with the switch in view.
   const stand = async ({ locale, width, height }) => {
     const seen = { locale, size: `${width}x${height}` };
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
@@ -25692,6 +25695,35 @@ await smokeBlock("sideways-phone", async () => {
         };
       });
       await p.screenshot({ path: path.join(outDir, `sideways-phone-ready-${seen.size}-${locale}.png`) });
+      const panel = () => {
+        const body = document.getElementById("studio-panel-body");
+        const foot = document.querySelector(".studio-panel-foot");
+        const mark = foot?.querySelector("input.switch");
+        if (!body || !foot || !mark) return null;
+        const b = body.getBoundingClientRect();
+        const f = foot.getBoundingClientRect();
+        const m = mark.getBoundingClientRect();
+        const footSeen = Math.max(0, Math.min(f.bottom, b.bottom) - Math.max(f.top, b.top));
+        return {
+          desk: getComputedStyle(document.querySelector(".studio-desk")).position,
+          feet: document.querySelectorAll(".studio-panel-foot").length,
+          last: body.lastElementChild === foot, // (the foot: the last thing in the panel's scroll)
+          panel: Math.round(document.getElementById("studio-panel")?.getBoundingClientRect().height ?? 0),
+          settings: Math.round(body.clientHeight - footSeen), // (the settings in view: the body less the foot's part in it)
+          foot: Math.round(f.height),
+          scroll: [Math.round(body.scrollTop), body.scrollHeight - body.clientHeight],
+          gap: Math.round((b.bottom - f.bottom) * 10) / 10,
+          mark: m.top >= b.top - 0.5 && m.bottom <= b.bottom + 0.5 && m.bottom <= innerHeight,
+          y: Math.round(scrollY),
+        };
+      };
+      seen.panel = await p.evaluate(panel);
+      await p.evaluate(() => {
+        const body = document.getElementById("studio-panel-body");
+        if (body) body.scrollTop = body.scrollHeight;
+      });
+      await p.waitForTimeout(300);
+      seen.panelEnd = await p.evaluate(panel);
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -25705,6 +25737,16 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: held sideways, at every size above, the Ready card is one row at the stage's foot before a run: its top at 66 % of the canvas's height or lower, the card inside the canvas, Make me a clip inside the card and 44 px high or more, the page at its top",
     stood.every((r) => !r.error && !!r.ready && r.ready.y === 0 && r.ready.top >= 66 && r.ready.inCanvas && r.ready.inCard && r.ready.button[1] >= 44 && r.ready.words.length === 1 && r.ready.words[0] === words[r.locale].ready),
     `(${JSON.stringify(stood.map((r) => ({ locale: r.locale, size: r.size, error: r.error, ready: r.ready })))})`,
+  );
+  const desks = stood.filter((r) => Number(r.size.split("x")[0]) >= 768);
+  const wide = desks.filter((r) => Number(r.size.split("x")[0]) >= 844);
+  check(
+    "sideways-phone: on the sideways desk (from 768 px) the panel's one foot is the last thing in the panel's scroll, and at the scroll's end its bottom is the body's with the Advanced settings switch in view; from 844 px (844 × 390 en, pl, es, 852 × 393, 915 × 412 es, 932 × 430 pl) 190 px of settings or more show",
+    desks.length === 9 &&
+      wide.length === 6 &&
+      desks.every((r) => !r.error && !!r.panel && !!r.panelEnd && r.panel.desk === "sticky" && r.panel.feet === 1 && r.panel.last && r.panelEnd.last && r.panelEnd.scroll[1] > 0 && r.panelEnd.scroll[0] >= r.panelEnd.scroll[1] - 1 && Math.abs(r.panelEnd.gap) <= 1 && r.panelEnd.mark && r.panelEnd.y === 0) &&
+      wide.every((r) => r.panel.settings >= 190),
+    `(${JSON.stringify(desks.map((r) => ({ locale: r.locale, size: r.size, error: r.error, panel: r.panel, end: r.panelEnd })))})`,
   );
 });
 

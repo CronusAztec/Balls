@@ -1086,6 +1086,13 @@ dialog.ui-dialog[open] {
     .export-result {
       width: min(40rem, calc(min(100cqw - 24px, max(240px, (var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)) - 24px));
     }
+    /* --- sideways-desk-foot --- (round four follow-ups, I) the panel's foot (Reset Category, Reset All, Show Advanced Options)
+       is the last thing in the panel's scroll here too (Controls.tsx puts it there, with this block's query), from edge to
+       edge as in the sheet: under the scroll it took 61 px (en) to 117 px (pl, es) of the 272 px panel of an 844 × 390
+       phone and left 142 px and 86 px of settings; in the scroll 203 px show */
+    .studio-panel-body > .studio-panel-foot {
+      margin: 16px -16px -16px;
+    }
   }
   @media (orientation: landscape) and (max-height: 500px) and (844px <= width < 1280px) {
     .studio-transport {

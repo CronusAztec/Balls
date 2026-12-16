@@ -457,6 +457,10 @@ export default function Controls(props: ControlsProps) {
   // off the screen. A phone held sideways (844 × 390) has no sheet: the sheet's tab strip and bar would cover 100 px of its
   // canvas there, so (C-g4 review) its desk is the column beside the stage it has from 900 px.
   const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
+  // --- sideways-desk-foot --- (round four follow-ups, I) a large phone held sideways, or a window 500 px tall or less, from 768
+  // to 1279 px wide (the sideways-phone block of globals.css): the desk is the column beside the stage, 272-294 px of panel
+  const shortDesk = useMediaQuery("(orientation: landscape) and (max-height: 500px) and (min-width: 768px) and (max-width: 1279.98px)");
+  const footInScroll = phone || shortDesk; // (the panel's foot at the end of the panel's scroll: panelFoot below)
   const railColumn = useMediaQuery("(min-width: 1280px)"); // --- site-nav --- the rail is a column from 1280 px (globals.css): its toolbar says so
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
@@ -2377,6 +2381,9 @@ export default function Controls(props: ControlsProps) {
   // Beside the stage it stands under the panel's own scroll. In the sheet of a phone or a portrait tablet it is the last
   // thing in that scroll (globals.css): its two rows took 117 px of a 360 × 640 phone's open sheet and left 71 px of
   // settings. A group's own Show Advanced Options row still turns the switch on from where the visitor is.
+  // --- sideways-desk-foot --- (round four follow-ups, I) On the sideways desk it is the last thing in the scroll too
+  // (footInScroll): under the scroll it took 61 px (en) to 117 px (pl, es) of a 272 px panel at 844 × 390 and left 142 px
+  // and 86 px of settings; in the scroll 203 px show.
   const panelFoot = (
     <div className="studio-panel-foot flex-wrap">
       {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
@@ -2459,9 +2466,9 @@ export default function Controls(props: ControlsProps) {
             </div>
             <div id="studio-panel-body" className="studio-panel-body">
               {panelBody()}
-              {phone && panelFoot /* --- phone-studio --- (round three S1.1) in the sheet: at the end of its scroll */}
+              {footInScroll && panelFoot /* --- phone-studio --- (round three S1.1) in the sheet: at the end of its scroll --- sideways-desk-foot --- (and on the sideways desk) */}
             </div>
-            {!phone && panelFoot}
+            {!footInScroll && panelFoot}
           </aside>
         </div>
       </div>
