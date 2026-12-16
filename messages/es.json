@@ -5468,11 +5468,11 @@
       "cancelled": "Se ha cancelado el envío.",
       "failed": "Este navegador no puede compartir el archivo: prueba en un ordenador, donde se descarga."
     },
-    "quickHint": "Sin cuentas: en el móvil, el menú de compartir ofrece las apps de TikTok, Instagram y YouTube; en el ordenador, el clip se descarga, la descripción se copia y se abre la página de subida.",
+    "quickHint": "El envío rápido forma parte de Pro. En el móvil abre el menú de compartir. En el ordenador descarga el clip, copia la descripción y abre la página de subida. Copiar el texto es gratis.",
     "pathDirect": "YouTube, directo: añade un ID de cliente de Google OAuth en «Configuración de la app de YouTube» y conecta tus canales; las subidas salen directamente de este navegador.",
     "appYouTube": "En la app, los canales de YouTube se conectan a través de tu relé (el inicio de sesión de Google no acepta la app como sitio web), o usa compartir rápido.",
     "pathRelay": "TikTok e Instagram pasan por un relay, y YouTube también puede. Añade su URL y tu clave en «Relay».",
-    "pathShare": "O usa sin más el envío rápido de arriba: no hay nada que configurar.",
+    "pathShare": "O usa el envío rápido de arriba. Requiere Pro y no hay nada más que configurar.",
     "visibility": "Visibilidad",
     "visibilities": {
       "public": "Público",

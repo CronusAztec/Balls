@@ -12020,6 +12020,12 @@ await smokeBlock("publish-words", async () => {
 // with no platform's tag. No press opens the Unlock dialog (copying is free), the line under the buttons says what was
 // copied, an edit of the words takes the line away, every Copy button is at least 44 px high, and nothing under the row
 // moves when the line appears. On a laptop (1280 × 720) Enter on a focused Copy button copies too.
+// --- quick-share-pro --- (round five S1.2) (b) The same free visitor's quick share row: each of the three Send to buttons
+// holds one Pro lock under its label, inside the button, the three locks on one line and the buttons equal in height, on
+// the phone and in the laptop's narrower panel. The line under the row and the list of ways to post say that quick share
+// is part of Pro and that copying the words is free. A press on each button opens the Unlock dialog for Publish, downloads
+// and shares nothing, and Escape closes it. With the suite's Pro licence the row shows no lock and each label is centred
+// in its button, as before.
 {
   const words = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Publish;
   const pageErrors = [];
@@ -12073,6 +12079,30 @@ await smokeBlock("publish-words", async () => {
   const clipboard = (p) => p.evaluate(() => navigator.clipboard.readText()).catch((e) => `(clipboard: ${String(e).slice(0, 80)})`);
   /** A long text's two ends, for a check's detail. */
   const ends = (text) => (typeof text === "string" && text.length > 90 ? `${text.slice(0, 40)} … ${text.slice(-44)} (${text.length})` : text);
+  /** --- quick-share-pro --- The quick share row (runs in the page): each button with its label and its lock, and the lines that name the quick share. */
+  const quickState = () => {
+    const row = document.querySelector('[data-testid="publish-quick"]');
+    const box = (r) => ({ left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 });
+    const buttons = ["tiktok", "instagram", "youtube"].map((id) => {
+      const b = row?.querySelector(`[data-testid="publish-share-${id}"]`);
+      if (!b) return { id, missing: true };
+      const locks = [...b.querySelectorAll("[data-pro-lock]")];
+      // the label: everything in the button before its lock
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      if (locks[0]) range.setEndBefore(locks[0]);
+      return { id, name: range.toString().trim(), off: b.disabled, box: box(b.getBoundingClientRect()), label: box(range.getBoundingClientRect()), locks: locks.length, lock: locks[0] ? box(locks[0].getBoundingClientRect()) : null, clipped: b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 };
+    });
+    return {
+      buttons,
+      locksInRow: row ? row.querySelectorAll("[data-pro-lock]").length : -1,
+      hint: row?.querySelector("p:not([data-testid])")?.textContent ?? null,
+      note: document.querySelectorAll('[data-testid="publish-share-note"]').length,
+      paths: [...document.querySelectorAll('[data-testid="publish-paths"] li')].map((li) => li.textContent),
+      iw: innerWidth,
+      sw: document.documentElement.scrollWidth,
+    };
+  };
   try {
     // (a) the phone
     const seen = { tabs: {} };
@@ -12108,6 +12138,24 @@ await smokeBlock("publish-words", async () => {
       await p.waitForTimeout(250);
       seen.edited = { said: copiedAgain.after.status?.text ?? null, then: (await p.evaluate(editorState)).status?.text ?? null };
       await p.screenshot({ path: path.join(outDir, "publish-words-phone.png") });
+      // (b) --- quick-share-pro --- the same visitor's quick share row: the locks, then a press on each button
+      await p.getByTestId("publish-share-tiktok").scrollIntoViewIfNeeded({ timeout: 10000 });
+      await p.waitForTimeout(200);
+      seen.quick = await p.evaluate(quickState);
+      await p.screenshot({ path: path.join(outDir, "publish-words-phone-quick.png") });
+      let downloads = 0;
+      p.on("download", () => downloads++);
+      seen.pressed = [];
+      for (const platform of ["tiktok", "instagram", "youtube"]) {
+        await press(p.getByTestId(`publish-share-${platform}`));
+        const dialog = p.getByTestId("unlock-dialog");
+        const open = await dialog.waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+        const feature = open ? await dialog.getAttribute("data-unlock-feature").catch(() => null) : null;
+        await p.keyboard.press("Escape");
+        const closed = await dialog.waitFor({ state: "detached", timeout: 5000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(300);
+        seen.pressed.push({ platform, open, feature, closed, note: await p.getByTestId("publish-share-note").count(), downloads });
+      }
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
     }
@@ -12165,6 +12213,11 @@ await smokeBlock("publish-words", async () => {
       desk.after = await p.evaluate(editorState);
       desk.text = await clipboard(p);
       await p.screenshot({ path: path.join(outDir, "publish-words-laptop.png") });
+      // (b) --- quick-share-pro --- the row in the laptop's narrower panel
+      await p.getByTestId("publish-share-tiktok").scrollIntoViewIfNeeded({ timeout: 10000 });
+      await p.waitForTimeout(200);
+      desk.quick = await p.evaluate(quickState);
+      await p.screenshot({ path: path.join(outDir, "publish-words-laptop-quick.png") });
     } catch (err) {
       desk.error = String(err).split("\n")[0].slice(0, 200);
     }
@@ -12172,6 +12225,63 @@ await smokeBlock("publish-words", async () => {
       "publish words (a): on a laptop (1280 × 720) Enter on the focused Copy caption and hashtags button copies the shared words, with no Unlock dialog",
       !desk.error && desk.ready && desk.focused === "publish-copy-all" && desk.text === `${(desk.words.caption ?? "").trim()}\n\n${desk.words.hashtags}` && desk.after.status?.text === words.copiedPart && desk.after.dialogs === 0 && desk.after.sw <= desk.after.iw,
       `(${JSON.stringify({ error: desk.error, ready: desk.ready, focused: desk.focused, text: ends(desk.text), status: desk.after?.status, dialogs: desk.after?.dialogs })})`,
+    );
+    // (b) --- quick-share-pro --- the quick share says it is Pro
+    // a Pro licence (the suite's own): the Publish block with no clip, where the row's buttons are drawn the same and are off
+    const pro = {};
+    try {
+      const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block" });
+      contexts.push(c);
+      const p = await c.newPage();
+      p.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message} (page ${p.url()})`));
+      p.on("console", (m) => {
+        if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
+      });
+      await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
+      await p.getByRole("button", { name: /Recording/ }).click();
+      await openRecordingRow(p, "publish");
+      await p.locator("[data-publish]").waitFor({ timeout: 15000 });
+      await p.getByTestId("publish-share-tiktok").scrollIntoViewIfNeeded({ timeout: 10000 });
+      await p.waitForTimeout(1000); // the licence is read by now: a free visitor's locks are drawn well within this
+      pro.quick = await p.evaluate(quickState);
+      pro.locksInBlock = await p.locator("[data-publish] [data-pro-lock]").count();
+      await p.screenshot({ path: path.join(outDir, "publish-words-pro-quick.png") });
+    } catch (err) {
+      pro.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const spread = (list) => (list.length ? Math.max(...list) - Math.min(...list) : Infinity);
+    /** Three buttons, each with one lock that stands under its label and inside the button; the locks on one line, the buttons equal in height. */
+    const locked = (q, minHeight) =>
+      !!q && q.buttons.length === 3 && q.locksInRow === 3 &&
+      q.buttons.every((b) => !b.missing && b.locks === 1 && !!b.lock && b.lock.w >= 24 && b.lock.h >= 14 && b.lock.left >= b.box.left && b.lock.right <= b.box.right && b.lock.top >= b.label.bottom - 1 && b.lock.bottom <= b.box.bottom && !b.clipped && b.box.h >= minHeight && b.box.left >= 0 && b.box.right <= q.iw) &&
+      spread(q.buttons.map((b) => b.lock.top)) <= 1 && spread(q.buttons.map((b) => b.box.h)) <= 0.5 && q.sw <= q.iw;
+    const rowDetail = (q) => q && { buttons: q.buttons.map((b) => (b.missing ? `${b.id} missing` : `${b.name}: ${b.box.w}×${b.box.h}, ${b.locks} lock${b.lock ? ` ${b.lock.w}×${b.lock.h} at y ${b.lock.top} (label to ${b.label.bottom}, button to ${b.box.bottom})` : ""}${b.clipped ? ", clipped" : ""}`)), locksInRow: q.locksInRow, sw: q.sw, iw: q.iw };
+    check(
+      "publish words (b): for a free visitor on a 390 px touch screen each of the three quick share buttons holds one Pro lock, under its label and inside the button; the three locks stand on one line and the buttons are equal in height, at least 44 px",
+      !seen.error && locked(seen.quick, 44),
+      `(${JSON.stringify({ error: seen.error, ...rowDetail(seen.quick) })})`,
+    );
+    check(
+      "publish words (b): on a laptop (1280 × 720) the three buttons hold their lock in the narrower panel too, none clipped and the locks on one line",
+      !desk.error && locked(desk.quick, 32),
+      `(${JSON.stringify({ error: desk.error, ...rowDetail(desk.quick) })})`,
+    );
+    check(
+      `publish words (b): the line under the quick share reads "${words.quickHint}" and the list of ways to post ends in "${words.pathShare}"`,
+      !seen.error && seen.quick?.hint === words.quickHint && seen.quick.paths.length === 3 && seen.quick.paths[2] === words.pathShare && desk.quick?.hint === words.quickHint,
+      `(${JSON.stringify({ error: seen.error, hint: seen.quick?.hint, paths: seen.quick?.paths?.map(ends), laptop: desk.quick?.hint === words.quickHint })})`,
+    );
+    check(
+      "publish words (b): a free visitor's press on each of the three buttons opens the Unlock dialog for Publish and Escape closes it; nothing is downloaded and no share is reported",
+      !seen.error && seen.pressed?.length === 3 && seen.pressed.every((x) => x.open && x.feature === "publish" && x.closed && x.note === 0 && x.downloads === 0),
+      `(${JSON.stringify({ error: seen.error, pressed: seen.pressed })})`,
+    );
+    const centred = (b) => !b.missing && Math.abs((b.label.left + b.label.right) / 2 - (b.box.left + b.box.right) / 2) <= 1.5 && Math.abs((b.label.top + b.label.bottom) / 2 - (b.box.top + b.box.bottom) / 2) <= 1.5;
+    check(
+      "publish words (b): with a Pro licence the quick share row shows no lock, each label is centred in its button as before, and the buttons are lower than a free visitor's by the lock alone",
+      !pro.error && !!pro.quick && pro.quick.buttons.length === 3 && pro.quick.locksInRow === 0 && pro.locksInBlock === 0 && pro.quick.buttons.every((b) => centred(b) && b.locks === 0 && !b.clipped) && spread(pro.quick.buttons.map((b) => b.box.h)) <= 0.5 && pro.quick.hint === words.quickHint &&
+        !!desk.quick?.buttons?.[0]?.lock && desk.quick.buttons[0].box.h - pro.quick.buttons[0].box.h > 0 && desk.quick.buttons[0].box.h - pro.quick.buttons[0].box.h <= desk.quick.buttons[0].lock.h + 6,
+      `(${JSON.stringify({ error: pro.error, locksInBlock: pro.locksInBlock, ...rowDetail(pro.quick), labels: pro.quick?.buttons.map((b) => (b.missing ? null : [b.label.top, b.label.bottom, b.box.top, b.box.bottom])), freeHeight: desk.quick?.buttons?.[0]?.box?.h })})`,
     );
     check("publish words: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {

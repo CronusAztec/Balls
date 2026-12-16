@@ -5468,11 +5468,11 @@
       "cancelled": "Sharing cancelled.",
       "failed": "This browser could not share the file – try again on a computer, where it downloads."
     },
-    "quickHint": "No accounts needed: on a phone the share sheet offers the TikTok, Instagram and YouTube apps; on a computer the clip downloads, the caption is copied and the upload page opens.",
+    "quickHint": "Quick share is part of Pro. On a phone it opens the share sheet. On a computer it downloads the clip, copies the caption and opens the upload page. Copying the words is free.",
     "pathDirect": "YouTube, direct: add a Google OAuth client ID under “YouTube app setup” and connect your channels – uploads go straight from this browser.",
     "appYouTube": "In the app, YouTube channels connect through your relay (Google's sign-in does not accept the app as a website) – or use the quick share.",
     "pathRelay": "TikTok and Instagram go through a relay, and YouTube can too. Add its URL and your key under “Relay”.",
-    "pathShare": "Or just use the quick share above – nothing to set up.",
+    "pathShare": "Or use quick share above. It needs Pro and nothing else to set up.",
     "visibility": "Visibility",
     "visibilities": {
       "public": "Public",

@@ -13,6 +13,10 @@ import { copyText, shareText } from "@/lib/publish/share";
  * puts on the clipboard: for TikTok and Instagram the very text Send posts there, for YouTube its title and its
  * description as two parts, on the All tab the shared caption over the shared hashtags. And that the block's Copy row
  * asks for no licence.
+ *
+ * --- quick-share-pro --- (S1.2) The quick share is part of Pro, and a free visitor's press has always met the Unlock
+ * dialog there. Each of its three buttons shows the lock now, and the two lines that pointed at it as the way with
+ * nothing to set up say what is Pro and what is free.
  */
 
 const draft = (patch: Partial<PublishDraft> = {}): PublishDraft => ({ ...emptyDraft(), title: "Can it escape?", caption: "Ring escape\n\nHow many walls?", hashtags: "#ringescape satisfying, #fyp", ...patch });
@@ -130,5 +134,50 @@ describe("the Copy row of the Publish block (copy-words)", () => {
       for (const key of ["copyFor", "copyAll", "copyTitle", "copyDescription"]) expect(String(words[key]).length, `${locale} ${key}`).toBeLessThanOrEqual(32);
       if (locale !== "en") for (const key of ["copyFor", "copyAll", "copyTitle", "copyDescription", "copied", "copiedPart", "copyFailed"]) expect(words[key], `${locale} ${key}`).not.toBe((en.Publish as Record<string, unknown>)[key]);
     }
+  });
+});
+
+describe("the quick share row of the Publish block (quick-share-pro)", () => {
+  const section = read("src/components/simulator/sections/PublishSection.tsx");
+  const from = section.indexOf('data-testid="publish-quick"');
+  const quick = strip(section.slice(from, section.indexOf("{/* Paths A and B", from)));
+  const button = quick.slice(quick.indexOf("<button"), quick.indexOf("</button>"));
+
+  it("shows the Pro lock in each of the three buttons, under the label, and a press still asks the gate", () => {
+    expect(from).toBeGreaterThan(0);
+    // one button drawn per platform: its label, then the lock (which draws nothing for a Pro licence)
+    expect(quick).toContain("{PUBLISH_PLATFORMS.map((platform) => (");
+    expect(quick.split("<button").length - 1).toBe(1);
+    expect(button).toContain('onClick={() => gate("publish") && void c.quickShare(platform)}');
+    expect(button).toContain("data-testid={`publish-share-${platform}`}");
+    expect(button).toMatch(/\{p\("shareTo", \{ platform: PLATFORM_NAMES\[platform\] \}\)\}<\/span>\s*<LockBadge\s*\/>\s*$/);
+    // the quiet buttons' accent tone is the badge's default: "inherit" is for a filled button
+    expect(quick.split("<LockBadge").length - 1).toBe(1);
+    expect(quick).not.toContain("tone=");
+    // the label takes the room over the lock, so the three locks stand in one line when a label wraps
+    expect(button).toMatch(/className=\{`flex flex-col items-center gap-1 px-2 py-2 /);
+    expect(button).toContain('<span className="my-auto">');
+  });
+
+  it("says in the line under the buttons, and in the list of ways to post, that quick share is Pro and copying is free", () => {
+    expect(en.Publish.quickHint).toBe("Quick share is part of Pro. On a phone it opens the share sheet. On a computer it downloads the clip, copies the caption and opens the upload page. Copying the words is free.");
+    expect(en.Publish.pathShare).toBe("Or use quick share above. It needs Pro and nothing else to set up.");
+    expect(quick).toContain('{p("quickHint")}');
+    expect(section).toContain('<li>{p("pathShare")}</li>');
+    for (const [locale, messages] of Object.entries({ en, pl, es })) {
+      const words = messages.Publish;
+      for (const key of ["quickHint", "pathShare"] as const) {
+        expect(words[key], `${locale} ${key}`).toMatch(/\bPro\b/);
+        // docs/COPY-STYLE.md: full sentences, no dash as punctuation, no semicolon, no brackets, no argument
+        expect(words[key], `${locale} ${key}`).not.toMatch(/[–—;(){}]| - /);
+        expect(words[key].endsWith("."), `${locale} ${key}`).toBe(true);
+        if (locale !== "en") expect(words[key], `${locale} ${key}`).not.toBe(en.Publish[key]);
+      }
+      // the hint is four short sentences: Pro, the phone, the computer, what is free
+      expect(words.quickHint.split(". ").length, `${locale} quickHint`).toBe(4);
+      expect(words.quickHint.length, `${locale} quickHint`).toBeLessThanOrEqual(200);
+    }
+    expect(pl.Publish.quickHint).toMatch(/darmowe\.$/);
+    expect(es.Publish.quickHint).toMatch(/gratis\.$/);
   });
 });

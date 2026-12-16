@@ -605,8 +605,10 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         <span className="text-xs font-medium text-ink-2">{t("publishQuickShare")}</span>
         <div className="grid grid-cols-3 gap-1.5">
           {PUBLISH_PLATFORMS.map((platform) => (
-            <button key={platform} type="button" onClick={() => gate("publish") && void c.quickShare(platform)} /* --- paywall-gate --- */ disabled={!clip} className={`px-2 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${offBtn}`} data-testid={`publish-share-${platform}`}>
-              {p("shareTo", { platform: PLATFORM_NAMES[platform] })}
+            <button key={platform} type="button" onClick={() => gate("publish") && void c.quickShare(platform)} /* --- paywall-gate --- */ disabled={!clip} className={`flex flex-col items-center gap-1 px-2 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${offBtn}`} data-testid={`publish-share-${platform}`}>
+              {/* --- quick-share-pro --- The lock a free visitor's press has always met, shown before the press. It stands under the label, which takes the room over it, so the three locks keep one line when a label wraps. For a Pro licence the lock draws nothing and the label is centred as before. */}
+              <span className="my-auto">{p("shareTo", { platform: PLATFORM_NAMES[platform] })}</span>
+              <LockBadge />
             </button>
           ))}
         </div>
