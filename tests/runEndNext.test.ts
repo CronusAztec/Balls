@@ -4,7 +4,7 @@ import path from "path";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { modeNeighbours, modesOnShelf } from "@/lib/siteDesign";
 import { RECENT_MODES_KEY } from "@/lib/modeRecent";
-import { stepToMode } from "@/components/simulator/studio/StageStrip";
+import { runClockSec, stepToMode } from "@/components/simulator/studio/StageStrip";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -207,5 +207,56 @@ describe("the page's run-status region and the focus of a run that plays", () =>
     expect(sim).toContain("if (lost) restartButtonRef.current?.focus({ preventScroll: true });");
     // Space on a focused button is the browser's press of it, so Pause toggles once (the page's shortcut stands back)
     expect(sim).toContain("if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || pressesItself(e.target) || document.querySelector(\"dialog[open]\")) return;");
+  });
+});
+
+// --- run-clock-end --- (round four follow-ups, D) The stage clock stops at the second the run ended on. The engine steps on
+// while a mode holds its verdict on the stage, and the 100 ms timer wrote the time played until the hold was over: Land
+// Claim's card look at 4x read "27.8s" over a run-end card that said "Run over · 16.1s". The clock now shows the engine's
+// own end from the step it finished on, the number the card reads. The browser side is in the smoke suite's run-end-dock block.
+describe("the stage clock at a run's end (run-clock-end)", () => {
+  const sim = read("src/components/simulator/Simulator.tsx");
+
+  it("shows the time played while the run plays and the engine's own end from the step it finished on", () => {
+    // no end yet (the engine's -1): the time played
+    expect(runClockSec(12300, -1)).toBe(12.3);
+    expect(runClockSec(0, -1)).toBe(0);
+    // an end, read on the step it came: the two agree
+    expect(runClockSec(16100, 16100)).toBe(16.1);
+    // an end with a later time played (the hold, or the end screen left open): the end, whatever was played since
+    expect(runClockSec(27800, 16100)).toBe(16.1);
+    expect(runClockSec(3600000, 16100)).toBe(16.1);
+    // an end at 0 is an end (a run over on its first step), not "no end"
+    expect(runClockSec(5000, 0)).toBe(0);
+    // the card's own reading of the same engine, to the tenth both show
+    const card = (elapsedMs: number, at: number) => (at >= 0 ? at : elapsedMs) / 1000;
+    for (const [elapsed, at] of [[27800, 16133.28], [16133.28, 16133.28], [9000, -1], [64000.0001, 63999.9]]) expect(runClockSec(elapsed, at).toFixed(1)).toBe(card(elapsed, at).toFixed(1));
+  });
+
+  it("is what the page writes: the timer and the write at the end go through it, and the card reads the same engine", () => {
+    const from = sim.indexOf("// Elapsed time readout (written directly to the DOM to avoid re-renders).");
+    const effect = sim.slice(from, sim.indexOf("// Keyboard shortcuts: Space = pause/resume, R = restart."));
+    expect(from).toBeGreaterThan(0);
+    expect(effect.length).toBeGreaterThan(200);
+    // one writer: the engine's end once it is over (both conditions of the engine's own runOver), one arena only
+    expect(effect).toContain("const endMs = engine.isSimulationFinished() && s.arenaCount <= 1 ? engine.getFinishedAtMs() : -1;");
+    expect(effect.split("writeRunClock(el, runClockSec(engine.getElapsedMs(), endMs), s.recordingDuration);")).toHaveLength(2);
+    // the timer and the end are its only two callers; the end's comes before the effect leaves a finished run alone
+    expect(effect.split("write(")).toHaveLength(3);
+    const atEnd = effect.indexOf("if (isStarted && finished) write(true);");
+    const leaves = effect.indexOf("if (!isStarted || isPaused || finished) return;");
+    const timer = effect.indexOf("const id = setInterval(() => write(false), 100);");
+    expect(atEnd).toBeGreaterThan(0);
+    expect(leaves).toBeGreaterThan(atEnd);
+    expect(timer).toBeGreaterThan(leaves);
+    // (a split-screen race has no one end: the write at the end leaves its clock as the last tick wrote it)
+    expect(effect).toContain("if (atEnd && endMs < 0) return;");
+    // nothing in it writes the time played past the end any more, and it reads the arena count anew
+    expect(effect).not.toMatch(/writeRunClock\([^;]*getElapsedMs\(\) \/ 1000/);
+    expect(effect).toContain("}, [isStarted, isPaused, finished, s.recordingDuration, s.arenaCount]);");
+    // the run-end card's seconds: the same engine's end, as it was
+    expect(sim).toContain("const at = engine.getFinishedAtMs();");
+    expect(sim).toContain("setRunEnd({ seconds: (at >= 0 ? at : engine.getElapsedMs()) / 1000,");
+    expect(read("src/components/simulator/studio/StageStrip.tsx")).toContain("return (finishedAtMs >= 0 ? finishedAtMs : elapsedMs) / 1000;");
   });
 });

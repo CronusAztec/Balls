@@ -24380,6 +24380,61 @@ await smokeBlock("run-end-dock", async () => {
     [...phones, small].every(oneVerdict) && !small.end.end.verdict.tick && !tablet.error && tablet.ended && still(tablet) && docked(tablet.end) && tablet.end.end.verdict?.tick === true && tablet.end.end.verdict.words === true,
     `(${JSON.stringify([...phones, small, tablet].map((s) => ({ error: s.error, iw: s.end?.iw, verdict: s.end?.end?.verdict, buttons: s.end?.end?.buttons?.length })))})`,
   );
+  // --- run-clock-end --- (round four follow-ups, D) The stage clock stops on the second the run ended, the card's own. On
+  // the landing's Land Claim card (its look and its seed) at 4x the run ended at 16.1 s and the card said "Run over · 16.1s",
+  // while the clock ran on through the end hold to 27.8 s and stayed there. The clock is read every 100 ms from Start until
+  // the card shows, and once more 1.5 s later: no reading is above the card's seconds, the last ones equal them, and
+  // readings were taken in the hold (the run over on the canvas, no card yet), where the clock used to run on.
+  const clockRun = async () => {
+    const seen = { href: null, samples: 0, moved: 0, held: 0, max: -1, last: -1, later: -1, card: null };
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: "en", serviceWorkers: "block" });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      seen.href = await p.evaluate(() => document.querySelector('#modes a[data-mode-card="landClaim"]')?.getAttribute("href") ?? null);
+      await p.goto(new URL(seen.href ?? "", `${BASE}/en/`).href, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      const read = () =>
+        p.evaluate(() => {
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          return { clock: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, over: document.querySelector("main canvas")?.dataset.lcFinished === "1", card: document.querySelector('[data-testid="run-end"] .num')?.textContent ?? null };
+        });
+      seen.ready = (await read()).clock;
+      await p.locator(".studio-transport button").first().click();
+      await p.waitForTimeout(300);
+      await p.locator(".studio-transport button", { hasText: /^4x$/ }).first().click();
+      const until = Date.now() + 120000;
+      while (Date.now() < until) {
+        const at = await read();
+        seen.samples++;
+        if (at.clock > seen.last) seen.moved++;
+        if (at.over && !at.card) seen.held++;
+        seen.max = Math.max(seen.max, at.clock);
+        seen.last = at.clock;
+        if (at.card) {
+          seen.card = at.card;
+          break;
+        }
+        await p.waitForTimeout(100);
+      }
+      await p.waitForTimeout(1500);
+      seen.later = (await read()).clock;
+      await p.screenshot({ path: path.join(outDir, "run-end-dock-clock-land-claim-1280x720.png") });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const clock = await clockRun();
+  const clockEnd = Number(/^Run over · (\d+\.\d)s$/.exec(clock.card ?? "")?.[1] ?? NaN);
+  check(
+    "run-end-dock: the stage clock stops on the run's own end: on the landing's Land Claim card look at 4x (1280 × 720) no reading of the clock, taken every 100 ms from Start through the end hold until the card shows, is above the card's seconds, and the clock reads exactly them when the card shows and 1.5 s later",
+    !clock.error && /[?&]mode=landClaim(&|$)/.test(clock.href ?? "") && /[?&]seed=\d+/.test(clock.href ?? "") && clock.ready === 0 && clockEnd > 1 && clock.moved >= 10 && clock.held >= 3 && clock.max === clockEnd && clock.last === clockEnd && clock.later === clockEnd,
+    `(${JSON.stringify({ ...clock, href: (clock.href ?? "").slice(0, 80) })})`,
+  );
 });
 
 // --- export-result --- (round four S2.2) A finished clip ends the same way on every screen: one result over the foot of the

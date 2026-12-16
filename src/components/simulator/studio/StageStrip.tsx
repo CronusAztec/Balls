@@ -71,10 +71,22 @@ function runClockText(secs: number): string {
 const clockSeconds = new WeakMap<HTMLElement, number>();
 
 /**
- * --- clip-end-mark --- (round four S4.2, idea 9) The stage clock's one writer (Simulator.tsx: the 100 ms timer, the 0.0s of a
- * run set back to its start and of a found run): writes `sec` into the clock `el` (the page's own timer, never a render) and
- * marks its TIME button data-clip-past from the second the clip of `clipSec` ends, as the clock reads it (tenths), so the
- * readout's colour and its words agree. A page overlay under the strip, never on the canvas: never recorded.
+ * --- run-clock-end --- (round four follow-ups, D) The seconds the stage clock shows: the run's own end from the step the
+ * engine finished on (`finishedAtMs`, its getFinishedAtMs(): −1 while the run plays), the time played before that. The engine
+ * keeps stepping while a mode holds its verdict on the stage (Land Claim, Fight League, a roster's winner banner), so the
+ * clock ran on through the hold and stood at "27.8s" over a run-end card that said "Run over · 16.1s". Both now read the
+ * same number.
+ */
+export function runClockSec(elapsedMs: number, finishedAtMs: number): number {
+  return (finishedAtMs >= 0 ? finishedAtMs : elapsedMs) / 1000;
+}
+
+/**
+ * --- clip-end-mark --- (round four S4.2, idea 9) The stage clock's one writer (Simulator.tsx: the 100 ms timer and its write
+ * at a run's end, --- run-clock-end ---, the 0.0s of a run set back to its start and of a found run): writes `sec` into the
+ * clock `el` (the page's own timer, never a render) and marks its TIME button data-clip-past from the second the clip of
+ * `clipSec` ends, as the clock reads it (tenths), so the readout's colour and its words agree. A page overlay under the
+ * strip, never on the canvas: never recorded.
  */
 export function writeRunClock(el: HTMLElement, sec: number, clipSec: number): void {
   el.textContent = runClockText(sec);

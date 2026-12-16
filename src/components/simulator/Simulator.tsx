@@ -20,7 +20,7 @@ import type { PaintBeatInfo, PaintPictureInfo } from "./sections/PicturePaintSec
 import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
-import StageStrip, { writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer)
+import StageStrip, { runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
@@ -2834,15 +2834,24 @@ export default function Simulator() {
   useEffect(() => {
     // --- studio-undo --- a run set back to its start (a mode, a preset, Reset All, an undo) reads 0.0s again
     if (!isStarted && timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, s.recordingDuration);
-    if (!isStarted || isPaused || finished) return;
-    const id = setInterval(() => {
+    // --- run-clock-end --- (round four follow-ups, D) one writer for the timer and for the end. From the step the engine
+    // finished on the clock shows that second (runClockSec), the one the run-end card reads: the engine steps on through a
+    // mode's end hold, and the clock ran on with it (Land Claim's card look at 4x: "27.8s" over "Run over · 16.1s"). Both
+    // conditions are the engine's own runOver. A split-screen race keeps the time played (its arenas end apart), and its
+    // clock is left as the timer's last tick wrote it.
+    const write = (atEnd: boolean) => {
       const el = timeLabelRef.current;
       const engine = engineRef.current;
       if (!el || !engine) return;
-      writeRunClock(el, engine.getElapsedMs() / 1000, s.recordingDuration); // --- find-answers --- (the one formatter, as the found run's 0.0s)
-    }, 100);
+      const endMs = engine.isSimulationFinished() && s.arenaCount <= 1 ? engine.getFinishedAtMs() : -1;
+      if (atEnd && endMs < 0) return;
+      writeRunClock(el, runClockSec(engine.getElapsedMs(), endMs), s.recordingDuration); // --- find-answers --- (the one formatter, as the found run's 0.0s)
+    };
+    if (isStarted && finished) write(true); // (a mode without a hold too: its last tick came up to 0.1 s before its end)
+    if (!isStarted || isPaused || finished) return;
+    const id = setInterval(() => write(false), 100);
     return () => clearInterval(id);
-  }, [isStarted, isPaused, finished, s.recordingDuration]);
+  }, [isStarted, isPaused, finished, s.recordingDuration, s.arenaCount]);
 
   // Keyboard shortcuts: Space = pause/resume, R = restart.
   // --- studio-play --- Space also starts a run that has not started (when Start Simulator would), and leaves a focused
