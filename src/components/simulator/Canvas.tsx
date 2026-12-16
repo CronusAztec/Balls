@@ -4081,6 +4081,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const card = (flView && flLayer.bannerShown ? flLayer.verdictTitle : "") || (sbView && sbView.circle && scLayer.bannerDrawn ? scLayer.verdictTitle : "") || (sbView && !sbView.circle && sbLayer.bannerDrawn ? sbLayer.verdictTitle : "") || (tyView && tyLayer.bannerDrawn ? tyLayer.verdictTitle : "");
         let stacked = "";
         for (const layer of endBanners) if (layer.shown && layer.text.title) stacked = layer.text.title;
+        // (round four follow-ups) and the end screens two layers draw themselves, when nothing above spoke: Race's podium, "PODIUM:
+        // 1st Green, 2nd Blue, 3rd Gold", and the teams' winner banner, "Red wins!", without its trophy and emoji
+        if (!stacked) stacked = (raceView ? raceLayer.verdictTitle : "") || (teamLayer.isActive() ? teamLayer.verdictTitle : "");
         const drawn = (blueprintView ? blueprintLayer.bannerTitle : "") || plate?.text.title || card || stacked;
         verdictRef.current = drawn || (engine.isSimulationFinished() ? verdictRef.current : "");
       }

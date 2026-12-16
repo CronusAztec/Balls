@@ -16,6 +16,8 @@ import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOp
 import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
 import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer, type StringCircleRenderOptions } from "@/components/simulator/stringCircleRenderer";
 import { DEFAULT_TERRITORY_LABELS, TerritoryLayer } from "@/components/simulator/territoryRenderer";
+import { DEFAULT_RACE_LABELS, RaceLayer, podiumAtMs, podiumSaid, podiumShown, type CanvasRaceOptions, type RaceLabels } from "@/components/simulator/raceRenderer"; // --- run-verdict --- (round four follow-ups)
+import { TeamLayer, type CanvasTeamOptions, type TeamLabels } from "@/components/simulator/teamsRenderer"; // --- run-verdict --- (round four follow-ups)
 import { fakeCanvas, fakeDocument } from "./fakeCanvas";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
@@ -305,6 +307,164 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
       expect([layer.bannerDrawn, layer.verdictTitle]).toEqual([false, ""]);
     }
   }, 60_000);
+
+  // --- run-verdict --- (round four follow-ups) Race's podium and the teams' winner banner are drawn by their own layers, with no
+  // plate and no banner of the stack: the run-status region said "Run over · 19.6s" and no verdict
+  it("Race's podium in the canvas's own words: the first three home with their places, '#n' without a name, none with no finisher", () => {
+    const en: Pick<RaceLabels, "podium" | "place"> = DEFAULT_RACE_LABELS;
+    const names = ["Red", "Blue", "Green", "Gold", "Pink"];
+    expect(podiumSaid({ finishOrder: [2, 1, 3, 0, 4] }, names, en)).toBe("PODIUM: 1st Green, 2nd Blue, 3rd Gold");
+    expect(podiumSaid({ finishOrder: [4, 0] }, names, en)).toBe("PODIUM: 1st Pink, 2nd Red");
+    expect(podiumSaid({ finishOrder: [] }, names, en)).toBe("");
+    // a racer the roster does not name is "#n", as on the podium; so is every racer without a roster
+    expect(podiumSaid({ finishOrder: [0, 6, 1] }, names, en)).toBe("PODIUM: 1st Red, 2nd #7, 3rd Blue");
+    expect(podiumSaid({ finishOrder: [1, 0, 2] }, null, en)).toBe("PODIUM: 1st #2, 2nd #1, 3rd #3");
+    // the page's labels: each locale's podium word and places (Simulator.canvasRace*), as Simulator.tsx hands them to the canvas
+    const said: Record<string, string> = { en: "PODIUM: 1st Green, 2nd Blue, 3rd Gold", pl: "PODIUM: 1. Green, 2. Blue, 3. Gold", es: "PODIO: 1.º Green, 2.º Blue, 3.º Gold" };
+    for (const [locale, messages] of Object.entries(MESSAGES)) {
+      const C = messages.Simulator as Record<string, string>;
+      const labels = { podium: C.canvasRacePodium, place: (n: number) => (n >= 1 && n <= 3 ? C[`canvasRacePlace${n}`] : C.canvasRacePlaceN.replace("[n]", String(n))) };
+      expect(podiumSaid({ finishOrder: [2, 1, 3] }, names, labels), locale).toBe(said[locale]);
+    }
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toContain('podium: t("Simulator.canvasRacePodium"),');
+    expect(sim).toContain('place: (n) => (n >= 1 && n <= 3 ? t(`Simulator.canvasRacePlace${n}`) : fill("Simulator.canvasRacePlaceN", { n })),');
+  });
+
+  it("a RaceLayer says the podium on every frame whose end screen is on, and nothing before it or on a new run", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const s = { ...defaultSettings("race"), rcStandings: false, rcMiniMap: false } as SimulatorSettings;
+    const f = finderRequestOfSettings(s, { width: 800, height: 450 }, 60);
+    const e = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 1) as PhysicsEngine;
+    const names = Array.from({ length: 16 }, (_, i) => `R${i + 1}`);
+    const race: CanvasRaceOptions = { names, colors: names.map(() => "#38bdf8"), emoji: names.map(() => ""), showStandings: false, showMiniMap: false, cupEnabled: false, cup: null, cupTitle: "", runKeyPrefix: "t", labels: DEFAULT_RACE_LABELS };
+    const layer = new RaceLayer();
+    expect(layer.verdictTitle).toBe("");
+    let before = 0;
+    let shownAt = -1;
+    for (let frame = 0; frame < 90 * 60 && !e.isSimulationFinished(); frame++) {
+      e.update(1000 / 60, 0);
+      const v = e.getRaceView();
+      const shown = podiumShown(v, v.timeMs);
+      if (frame % 30 !== 0 && !(shown && shownAt < 0)) continue; // (every half second, and the frame the podium comes up)
+      layer.drawOverlay(ctxOf(), v, race, 0, 16);
+      if (!shown) {
+        before++;
+        expect(layer.verdictTitle, `frame ${frame}`).toBe("");
+      } else {
+        if (shownAt < 0) shownAt = v.timeMs;
+        expect(layer.verdictTitle, `frame ${frame}`).toBe(podiumSaid(v, names, DEFAULT_RACE_LABELS));
+      }
+    }
+    expect(e.isSimulationFinished()).toBe(true);
+    const view = e.getRaceView();
+    expect(before).toBeGreaterThan(5);
+    expect(shownAt).toBeGreaterThanOrEqual(podiumAtMs(view));
+    expect(view.finishOrder.length).toBeGreaterThanOrEqual(3);
+    layer.drawOverlay(ctxOf(), view, race, 0, 16);
+    const [a, b, c] = view.finishOrder;
+    expect(layer.verdictTitle).toBe(`PODIUM: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
+    // without the page's options the canvas draws "#n" and its own labels, and says them
+    layer.drawOverlay(ctxOf(), view, null, 0, 16);
+    expect(layer.verdictTitle).toBe(`PODIUM: 1st #${a + 1}, 2nd #${b + 1}, 3rd #${c + 1}`);
+    // the cup's table is the race's end screen too: the region still says the race's podium
+    layer.drawOverlay(ctxOf(), { ...view, phase: "cup" }, { ...race, cupEnabled: true }, 0, 16);
+    expect(layer.verdictTitle).toBe(`PODIUM: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
+    // a new run: its first frame has no end screen, and the words go with it
+    const fresh = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 2) as PhysicsEngine;
+    fresh.update(1000 / 60, 0);
+    layer.drawOverlay(ctxOf(), fresh.getRaceView(), race, 0, 16);
+    expect(layer.verdictTitle).toBe("");
+  }, 60_000);
+
+  it("the teams' winner banner: the win's words by name, a tie's teams, without the trophy and emoji, and none on a frame without the banner", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const LABELS: TeamLabels = { bounces: "Bounces", walls: "Walls", escapes: "Escapes", kills: "Kills", win: "Win", wins: (name) => `${name} wins!`, tie: "It's a tie!", team: (n) => `Team ${n}` };
+    const options: CanvasTeamOptions = { roster: [{ name: "Red", color: "#ef4444", emoji: "🔥" }, { name: "Blue", color: "#3b82f6", emoji: "" }], showNames: true, showScoreboard: true, position: "top-left", labels: LABELS };
+    const frame = (patch: { holdBanner?: boolean; modeVerdict?: boolean } = {}) => ({ width: 800, height: 450, dtMs: 16, inset: 0, modeBanner: false, ...patch });
+    const classic = { ballCount: 2 } as Partial<SimulatorSettings>;
+    // a run that plays: no banner, no words
+    const playing = (() => {
+      const f = finderRequestOfSettings({ ...defaultSettings("classic"), ...classic } as SimulatorSettings, { width: 800, height: 450 }, 60);
+      const e = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 2) as PhysicsEngine;
+      e.update(1000 / 60, 0);
+      return e;
+    })();
+    const layer = new TeamLayer();
+    expect(layer.verdictTitle).toBe("");
+    layer.beginFrame(playing, options);
+    expect(layer.isActive()).toBe(true);
+    layer.drawOverlay(ctxOf(), playing, frame());
+    expect([layer.winnerText(), layer.verdictTitle]).toEqual(["", ""]);
+    // the run over: the banner names the winner, and so do the words (no trophy, no emoji of the team)
+    const e = playToEnd("classic", classic, 2, 0, 180);
+    layer.beginFrame(e, options);
+    const g = fakeCanvas(800, 450);
+    layer.drawOverlay(g.ctx as unknown as CanvasRenderingContext2D, e, frame());
+    const winner = layer.winnerText();
+    expect(["Red", "Blue"]).toContain(winner);
+    expect(layer.verdictTitle).toBe(`${winner} wins!`);
+    const drawn = g.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
+    expect(drawn.some((t) => t.startsWith("🏆") && t.endsWith(`${winner} wins!`))).toBe(true);
+    expect(layer.verdictTitle).not.toMatch(/🏆|🔥/u);
+    // the banner waits for the escape replay, or a mode's own verdict takes its place: no banner on that frame, no words
+    layer.drawOverlay(ctxOf(), e, frame({ holdBanner: true }));
+    expect(layer.verdictTitle).toBe("");
+    layer.drawOverlay(ctxOf(), e, frame({ modeVerdict: true }));
+    expect(layer.verdictTitle).toBe("");
+    layer.drawOverlay(ctxOf(), e, frame());
+    expect(layer.verdictTitle).toBe(`${winner} wins!`);
+    // a dead heat (the same engine, its two teams' stats level): the tie's word, then the teams by name
+    const level = { bounces: 7, walls: 3, escapes: 1, firstEscapeMs: 4000 };
+    const tied = new Proxy(e, {
+      get(target, key) {
+        if (key === "getTeamStats") return () => Array.from({ length: 6 }, (_, i) => (i < 2 ? level : { bounces: 0, walls: 0, escapes: 0, firstEscapeMs: -1 }));
+        const value = Reflect.get(target, key, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as PhysicsEngine;
+    const tie = new TeamLayer();
+    tie.beginFrame(tied, options);
+    tie.drawOverlay(ctxOf(), tied, frame());
+    expect(tie.winnerText()).toBe("tie");
+    expect(tie.verdictTitle).toBe("It's a tie! Red, Blue");
+    // the page's labels in pl and es read as a sentence too (Simulator.canvasTeamWins and canvasTeamTie)
+    const said: Record<string, [string, string]> = { en: ["Red wins!", "It's a tie! Red, Blue"], pl: ["Wygrywa: Red!", "Remis! Red, Blue"], es: ["¡Gana Red!", "¡Empate! Red, Blue"] };
+    for (const [locale, messages] of Object.entries(MESSAGES)) {
+      const C = messages.Simulator as Record<string, string>;
+      const labels: TeamLabels = { ...LABELS, wins: (name) => C.canvasTeamWins.replace("[name]", name), tie: C.canvasTeamTie };
+      const both = new TeamLayer();
+      both.beginFrame(tied, { ...options, labels });
+      both.drawOverlay(ctxOf(), tied, frame());
+      expect(both.verdictTitle, locale).toBe(said[locale][1]);
+      expect(labels.wins("Red"), locale).toBe(said[locale][0]);
+    }
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toContain('wins: (name) => fill("Simulator.canvasTeamWins", "name", name),');
+    expect(sim).toContain('tie: t("Simulator.canvasTeamTie"),');
+  }, 60_000);
+
+  it("the canvas says Race's podium and the teams' banner when no banner of the stack spoke, after a mode's own verdict", () => {
+    const canvas = read("src/components/simulator/Canvas.tsx");
+    const block = canvas.slice(canvas.indexOf("// --- run-verdict --- (round four M3.3) the verdict's title this frame drew"), canvas.indexOf("// --- watermark-everywhere --- The frame's last pass"));
+    const line = 'if (!stacked) stacked = (raceView ? raceLayer.verdictTitle : "") || (teamLayer.isActive() ? teamLayer.verdictTitle : "");';
+    expect(block).toContain(line);
+    // after the stack's loop and before the line that picks the verdict
+    const order = ["for (const layer of endBanners) if (layer.shown && layer.text.title) stacked = layer.text.title;", line, "const drawn = (blueprintView ? blueprintLayer.bannerTitle"];
+    let at = 0;
+    for (const step of order) {
+      const next = block.indexOf(step, at);
+      expect(next, step).toBeGreaterThanOrEqual(at);
+      at = next + step.length;
+    }
+    for (const file of ["raceRenderer.ts", "teamsRenderer.ts"]) expect(read(`src/components/simulator/${file}`), file).toMatch(/\n  verdictTitle = "";\n/);
+    // each layer clears its words as its overlay begins, before any early return
+    const raceSrc = read("src/components/simulator/raceRenderer.ts");
+    expect(raceSrc).toMatch(/drawOverlay\(ctx: CanvasRenderingContext2D, view: RaceView,[^\n]*\{\n    const track = view\.track;\n    this\.verdictTitle = "";[^\n]*\n    if \(!track\) return;/);
+    const teamSrc = read("src/components/simulator/teamsRenderer.ts");
+    expect(teamSrc).toMatch(/this\.scoreboardBottom = 0;\n    this\.verdictTitle = "";[^\n]*\n    if \(!this\.active\) return;/);
+    expect(teamSrc).toMatch(/this\.drawBanner\(ctx, sx \+ side \/ 2, bannerY, side\);\n      this\.verdictTitle = this\.bannerSaid;/);
+  });
 
   it("reads every verdict source of the canvas, keeps a run's verdict while it is over and drops it once a run plays without one", () => {
     const canvas = read("src/components/simulator/Canvas.tsx");

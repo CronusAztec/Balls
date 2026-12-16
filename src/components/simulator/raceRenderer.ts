@@ -151,6 +151,20 @@ export function podiumShown(view: Pick<RaceView, "phase" | "racers" | "finishOrd
   return view.phase === "podium" || view.phase === "cup" || view.phase === "done" || t >= podiumAtMs(view);
 }
 
+/**
+ * --- run-verdict --- (round four follow-ups) The podium as the page's run-status region says it, in the words the canvas
+ * draws: the podium's word, a colon and the first three home, each with its place ("PODIUM: 1st Green, 2nd Blue, 3rd Gold").
+ * A racer without a name is "#n", as on the podium; "" with no finisher.
+ */
+export function podiumSaid(view: Pick<RaceView, "finishOrder">, names: readonly string[] | null | undefined, labels: Pick<RaceLabels, "podium" | "place">): string {
+  const places: string[] = [];
+  for (let k = 0; k < 3 && k < view.finishOrder.length; k++) {
+    const i = view.finishOrder[k];
+    places.push(`${labels.place(k + 1)} ${names?.[i] ?? `#${i + 1}`}`);
+  }
+  return places.length > 0 ? `${labels.podium}: ${places.join(", ")}` : "";
+}
+
 /** The finished race as a cup result (finishers in order; DNFs score nothing). */
 export function raceResultOf(view: Pick<RaceView, "racers" | "finishOrder">): RaceResult {
   return { racers: view.racers, order: view.finishOrder };
@@ -239,6 +253,17 @@ export class RaceLayer {
   private cupTable: RaceCup | null = null;
   private cupFor = "";
   private cupSource: RaceCup | null = null;
+  /**
+   * --- run-verdict --- (round four follow-ups) The podium's words on a frame whose end screen is on (`podiumSaid`), "" on any
+   * other: the page's run-status region says them after the run's length (Canvas.tsx getVerdict). The race draws its end
+   * screens itself, with no plate and no banner of the stack, so the region said the run's length alone. With the cup on it
+   * is still the race's podium, not the cup's table. Composed once per podium: the first three no longer change.
+   */
+  verdictTitle = "";
+  private readonly saidOrder = [-1, -1, -1];
+  private saidNames: readonly string[] | null = null;
+  private saidLabels: RaceLabels | null = null;
+  private saidText = "";
 
   /** Scrolls the world by the race camera (inside the canvas' camera transform, before the world is drawn). */
   applyCamera(ctx: CanvasRenderingContext2D, view: RaceView) {
@@ -689,6 +714,7 @@ export class RaceLayer {
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: RaceView, race: CanvasRaceOptions | null, insetTop: number, dtMs: number) {
     const track = view.track;
+    this.verdictTitle = ""; // --- run-verdict --- (a frame without the end screen says none)
     if (!track) return;
     if (view.runSerial !== this.lastRun) {
       this.lastRun = view.runSerial;
@@ -699,6 +725,7 @@ export class RaceLayer {
     const t = view.timeMs;
     ctx.save();
     const endScreen = podiumShown(view, t); // (--- finales-in-clip --- review fix: 1.5 s after the third racer home)
+    if (endScreen) this.verdictTitle = this.podiumWords(view, race?.names ?? null, labels); // --- run-verdict ---
     if (!endScreen) {
       if (race?.showStandings !== false) this.drawStandings(ctx, view, race, labels, insetTop, dtMs);
       if (race?.showMiniMap !== false) this.drawMiniMap(ctx, view, race);
@@ -707,6 +734,23 @@ export class RaceLayer {
     } else if ((view.phase !== "cup" && view.phase !== "done") || !race?.cupEnabled) this.drawPodium(ctx, view, race, labels, t); // (--- finales-in-clip --- review fix: the podium ahead of the race's end is drawn too)
     else this.drawCup(ctx, view, race, labels, t);
     ctx.restore();
+  }
+
+  /** --- run-verdict --- `podiumSaid` of the podium on screen, composed again only when its first three, the names or the labels change. */
+  private podiumWords(view: RaceView, names: readonly string[] | null, labels: RaceLabels): string {
+    const said = this.saidOrder;
+    let same = this.saidNames === names && this.saidLabels === labels;
+    for (let k = 0; k < 3; k++) {
+      const i = view.finishOrder[k] ?? -1;
+      if (said[k] !== i) same = false;
+      said[k] = i;
+    }
+    if (!same) {
+      this.saidNames = names;
+      this.saidLabels = labels;
+      this.saidText = podiumSaid(view, names, labels);
+    }
+    return this.saidText;
   }
 
   private drawStandings(ctx: CanvasRenderingContext2D, view: RaceView, race: CanvasRaceOptions | null, labels: RaceLabels, insetTop: number, dtMs: number) {

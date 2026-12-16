@@ -27404,6 +27404,37 @@ await smokeBlock("lab-stage-name", async () => {
         );
       }
     }
+    // (f) --- run-verdict --- (round four follow-ups) the end screens the race and the teams draw themselves reach the region
+    // too (both said the card's line alone): the Race's podium as the canvas words it, the locale's podium word, a colon and
+    // the three places with the racers the canvas's data-race-order puts first, and a roster's winner banner on Classic, the
+    // locale's win line with the canvas's data-team-winner, without the trophy
+    for (const l of ["en", "pl", "es"]) {
+      const W = words[l];
+      const p = await open(1280, 720, false);
+      const { after, said } = await runToEnd(p, `/${l}/simulator/?mode=race&rcl=6&rcst=0&rcmm=0&seed=1`);
+      const order = await p.evaluate(() => ([...document.querySelectorAll("main canvas")].find((el) => el.getBoundingClientRect().width > 100)?.dataset.raceOrder ?? "").split(",").filter((v) => v !== "").map(Number));
+      const first = order.slice(0, 3);
+      const names = first.map((i) => W.Controls[`rcName${i + 1}`] ?? null);
+      const podium = `${W.Simulator.canvasRacePodium}: ${first.map((i, k) => `${W.Simulator[`canvasRacePlace${k + 1}`]} ${names[k]}`).join(", ")}`;
+      if (l === "pl") await p.screenshot({ path: path.join(outDir, "lab-stage-name-race-pl.png") });
+      check(
+        `run verdict (${l}, race): the region says the card's line, then the podium the canvas drew ("${W.Simulator.canvasRacePodium}: ${W.Simulator.canvasRacePlace1} …, ${W.Simulator.canvasRacePlace2} …, ${W.Simulator.canvasRacePlace3} …"), its three racers the first of data-race-order`,
+        said && lineOf(l).test(after.line ?? "") && first.length === 3 && new Set(first).size === 3 && names.every((n) => typeof n === "string" && n !== "") && after.status === `${after.line}. ${podium}`,
+        `(${JSON.stringify({ status: after.status, line: after.line, order, podium })})`,
+      );
+    }
+    for (const l of ["en", "pl", "es"]) {
+      const W = words[l];
+      const p = await open(1280, 720, false);
+      const { after, said } = await runToEnd(p, `/${l}/simulator/?mode=classic&s=500&gap=1&wbreak=all&teams=Red*ff0000,Blue*0000ff&seed=2`);
+      const winner = await p.evaluate(() => [...document.querySelectorAll("main canvas")].find((el) => el.getBoundingClientRect().width > 100)?.dataset.teamWinner ?? null);
+      if (l === "es") await p.screenshot({ path: path.join(outDir, "lab-stage-name-teams-es.png") });
+      check(
+        `run verdict (${l}, a roster on Classic): the region says the card's line, then the winner banner the canvas drew ("${W.Simulator.canvasTeamWins}", its name the canvas's data-team-winner), without its trophy`,
+        said && lineOf(l).test(after.line ?? "") && ["Red", "Blue"].includes(winner) && after.status === `${after.line}. ${W.Simulator.canvasTeamWins.replace("[name]", winner)}` && !after.status.includes("🏆"),
+        `(${JSON.stringify({ status: after.status, line: after.line, winner })})`,
+      );
+    }
     check("lab stage name: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {
     for (const c of contexts) await c.close().catch(() => {});

@@ -143,6 +143,14 @@ export class TeamLayer {
   private confettiPending = false;
   private bannerTitle = "";
   private bannerSub = "";
+  /**
+   * --- run-verdict --- (round four follow-ups) The winner banner's words on a frame that draws it, without its trophy and
+   * emoji ("Red wins!", for a tie "It's a tie! Red, Blue"), "" on any other: the page's run-status region says them after the
+   * run's length (Canvas.tsx getVerdict). The banner is drawn here, with no plate and no banner of the stack, so the region
+   * said the run's length alone.
+   */
+  verdictTitle = "";
+  private bannerSaid = "";
   private bannerWidths = { side: -1, title: 0, sub: 0 };
   // Confetti pool (screen space).
   private readonly px = new Float32Array(CONFETTI_MAX);
@@ -480,6 +488,7 @@ export class TeamLayer {
    */
   drawOverlay(ctx: CanvasRenderingContext2D, engine: PhysicsEngine, view: { width: number; height: number; dtMs: number; inset: number; modeBanner: boolean; holdBanner?: boolean; modeVerdict?: boolean }) {
     this.scoreboardBottom = 0;
+    this.verdictTitle = ""; // --- run-verdict --- (a frame without the banner says none)
     if (!this.active) return;
     const o = this.options!;
     const side = Math.min(view.width, view.height);
@@ -530,6 +539,7 @@ export class TeamLayer {
     if (this.result && this.result.winner >= 0 && !this.bannerHeld && !view.modeVerdict) {
       this.bannerMs += view.dtMs;
       this.drawBanner(ctx, sx + side / 2, bannerY, side);
+      this.verdictTitle = this.bannerSaid; // --- run-verdict ---
     }
     this.stepConfetti(ctx, view.dtMs / 1000, side);
     ctx.restore();
@@ -706,15 +716,18 @@ export class TeamLayer {
     if (r.winner < 0) {
       this.bannerTitle = "";
       this.bannerSub = "";
+      this.bannerSaid = ""; // --- run-verdict ---
       return;
     }
     if (r.tie) {
       this.bannerTitle = `🏆 ${L.tie}`;
       this.bannerSub = r.leaders.map((i) => this.texts.emojiNames[i]).join(" · ");
+      this.bannerSaid = `${L.tie} ${r.leaders.map((i) => this.texts.names[i]).join(", ")}`; // --- run-verdict --- (the tie's teams, by name)
       return;
     }
     const emoji = this.texts.emojis[r.winner];
     this.bannerTitle = `🏆 ${emoji ? `${emoji} ` : ""}${L.wins(this.texts.names[r.winner])}`;
+    this.bannerSaid = L.wins(this.texts.names[r.winner]); // --- run-verdict ---
     const s = this.frozen[r.winner];
     // --- review fix (modes-gerald-odd) --- a String Battle counts kills (its "walls"); nothing escaped
     this.bannerSub = this.battle ? `${L.kills} ${s.walls} · ${L.bounces} ${s.bounces}` : `${L.escapes} ${s.escapes} · ${L.walls} ${s.walls} · ${L.bounces} ${s.bounces}`;
