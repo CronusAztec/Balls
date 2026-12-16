@@ -39,4 +39,17 @@ export function labGameWordsKey(s: LabGameSettings, has: (key: string) => boolea
 export function stageWordsKey(s: LabGameSettings, has: (key: string) => boolean): string {
   return labGameWordsKey(s, has) ?? `Modes.${s.mode}`;
 }
+
+/**
+ * (round four follow-ups, final review) The game a batch job renders, known while the job still waits in the queue, so its row
+ * carries one name from start to end: an "Every mode" batch called its Mode Lab row "Mode Lab" while it waited and "Glass
+ * Hatchery" once its turn came. `mode` is the mode the job renders, or null for a job of a link (the link brings its own
+ * settings: its game is known when the job reads them, as its mode is). A job of the page's own mode renders the page's
+ * settings, so the page's game (`pageGame`, its `labGameOf`). A job the batch changes the mode for starts that mode in its
+ * start look (`startOf`: lib/studioLooks.ts startSettings, what a mode picked on the page begins in), so that look's game.
+ */
+export function queuedJobGame(mode: SimulatorSettings["mode"] | null, pageMode: SimulatorSettings["mode"], pageGame: string | null, startOf: (mode: SimulatorSettings["mode"]) => LabGameSettings): string | null {
+  if (mode === null) return null;
+  return mode === pageMode ? pageGame : labGameOf(startOf(mode));
+}
 // --- end lab-stage-name ---
