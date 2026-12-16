@@ -74,8 +74,8 @@ const clockSeconds = new WeakMap<HTMLElement, number>();
  * --- run-clock-end --- (round four follow-ups, D) The seconds the stage clock shows: the run's own end from the step the
  * engine finished on (`finishedAtMs`, its getFinishedAtMs(): −1 while the run plays), the time played before that. The engine
  * keeps stepping while a mode holds its verdict on the stage (Land Claim, Fight League, a roster's winner banner), so the
- * clock ran on through the hold and stood at "27.8s" over a run-end card that said "Run over · 16.1s". Both now read the
- * same number.
+ * clock ran on through the hold and stood at about 28 s over a run-end card that said "Run over · 16.1s". Both now read
+ * the same number.
  */
 export function runClockSec(elapsedMs: number, finishedAtMs: number): number {
   return (finishedAtMs >= 0 ? finishedAtMs : elapsedMs) / 1000;

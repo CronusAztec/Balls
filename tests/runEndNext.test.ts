@@ -212,7 +212,7 @@ describe("the page's run-status region and the focus of a run that plays", () =>
 
 // --- run-clock-end --- (round four follow-ups, D) The stage clock stops at the second the run ended on. The engine steps on
 // while a mode holds its verdict on the stage, and the 100 ms timer wrote the time played until the hold was over: Land
-// Claim's card look at 4x read "27.8s" over a run-end card that said "Run over · 16.1s". The clock now shows the engine's
+// Claim's card look at 4x read about 28 s over a run-end card that said "Run over · 16.1s". The clock now shows the engine's
 // own end from the step it finished on, the number the card reads. The browser side is in the smoke suite's run-end-dock block.
 describe("the stage clock at a run's end (run-clock-end)", () => {
   const sim = read("src/components/simulator/Simulator.tsx");

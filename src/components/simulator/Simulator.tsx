@@ -2836,7 +2836,7 @@ export default function Simulator() {
     if (!isStarted && timeLabelRef.current) writeRunClock(timeLabelRef.current, 0, s.recordingDuration);
     // --- run-clock-end --- (round four follow-ups, D) one writer for the timer and for the end. From the step the engine
     // finished on the clock shows that second (runClockSec), the one the run-end card reads: the engine steps on through a
-    // mode's end hold, and the clock ran on with it (Land Claim's card look at 4x: "27.8s" over "Run over · 16.1s"). Both
+    // mode's end hold, and the clock ran on with it (Land Claim's card look at 4x: about 28 s over "Run over · 16.1s"). Both
     // conditions are the engine's own runOver. A split-screen race keeps the time played (its arenas end apart), and its
     // clock is left as the timer's last tick wrote it.
     const write = (atEnd: boolean) => {
@@ -3928,6 +3928,9 @@ export default function Simulator() {
   // switch, read in the first render like the link's seed (the URL mirror drops it), only sets it up.
   const makeBlocked = viralBot.disabled || dailyOn || viralBot.planning !== null || viralBot.rerolling !== null;
   const madeOn = !!viralBot.lastMade && pinnedSeed === viralBot.lastMade.seed && settings.mode === viralBot.lastMade.mode;
+  // --- make-clip --- the ready screen's button (not over a found run, which a new clip would replace, nor where none can be made;
+  // --- make-clip-start --- A-g4 review: over the run a press found for its clip, as Another clip, and while it makes one)
+  const stageMakeShown = (!searchResult?.found || madeOn || viralBot.making) && !makeBlocked;
   const makeClip = useCallback(
     async (play: boolean) => {
       if (makeBlocked) return;
@@ -5131,21 +5134,28 @@ export default function Simulator() {
               --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
               same words, with Resume as the bar's primary button */}
           {(!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4 [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5" /* --- frame-guide --- (review fix) over the guide's dimming */>
+            <div className={`pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5 [@media(orientation:landscape)_and_(max-height:500px)]:[container-type:size]" : ""}`} /* --- frame-guide --- (review fix) over the guide's dimming */>
               {/* --- ready-row --- (round four follow-ups, C) On a phone held sideways the canvas is 197 px high (844 × 390) and
                   the card, a column 88 px high, began at 47 % of it, over Bar Jump's balls (they stand at 58-63 %). There it is
                   one row at the stage's foot, the words beside the button, 48 px high (the 44 px button and 2 px above and
-                  below it): its top at 73 % there, and at 68 % of the 167 px canvas of a 780-800 × 360 phone, where a 52 px
-                  row began at 65 %. The words are the same, and so is the card on every other screen (the wrapper is no box
-                  of its own there). */}
-              <div className="flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left">
-                <div className="contents [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col">
+                  below it) and 6 px above the foot: its top at 68 % of the 167 px canvas of a 780-800 × 360 phone, where a
+                  52 px row began at 65 %. The words are the same, and so is the card on every other screen (the wrapper is
+                  no box of its own there).
+                  (Group 2 review) Only a card that holds the button is that row. Without one (today's challenge, a run Find
+                  found, a clip being planned) the row's padding, sized for the button, left the words 3 px from the card's
+                  edges: that card is the column it was. And the row over a run not yet found stands 16 px above the foot,
+                  as the column did, on a canvas of 189 px or higher (the overlay is a size container for that, 177 px
+                  inside its padding): clear of the watermark badge the canvas draws in its bottom corner, 3 to 14 px
+                  above the foot, which the row at 6 px half covered. Its top is then at 67.5 % of the 197 px canvas. A
+                  lower canvas has no room for both, and a made clip's taller card would climb further over the stage:
+                  those stay 6 px above the foot. */}
+              <div className={`flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left" : ""}${stageMakeShown && !searchResult?.found ? " [@container_(min-height:177px)]:mb-2.5" : ""}`}>
+                <div className={`contents${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col" : ""}`}>
                   <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
                   {searchResult?.found && <p className="text-xs font-medium leading-snug text-warn">{t("Simulator.doNotChangeSettingsWarning")}</p>}
                 </div>
-                {/* --- make-clip --- (not over a found run, which a new clip would replace, nor where none can be made; --- make-clip-start ---
-                    A-g4 review: over the run a press found for its clip, as Another clip, and while it makes one) */}
-                {(!searchResult?.found || madeOn || viralBot.making) && !makeBlocked && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
+                {/* --- make-clip --- (stageMakeShown: not over a found run, nor where no clip can be made) */}
+                {stageMakeShown && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
               </div>
             </div>
           )}

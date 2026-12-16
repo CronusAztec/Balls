@@ -284,7 +284,13 @@ const rafDeltas = (span) =>
 const pageFrameRates = async (ms) => fpsStats(await page.evaluate(rafDeltas, ms));
 const fpsNote = (f) => `avg ${f.avg.toFixed(1)} fps, low half-second ${f.low.toFixed(1)} fps, worst ${f.min.toFixed(1)} fps`;
 const fpsOk = (f, minWindows, avgFloor, lowFloor = avgFloor) => f.windows.length >= minWindows && f.avg >= avgFloor && f.low >= lowFloor;
-/** The simulator's clock label in seconds ("12.3s", "1:02.3"; NaN without one). It stops when the run finishes or pauses. */
+/**
+ * The simulator's clock label in seconds ("12.3s", "1:02.3"; NaN without one). It stops when the run pauses, and on the step
+ * the run ends on (--- run-clock-end ---, round four follow-ups, D): it stands still through a mode's end hold, where it ran on
+ * before. A retry that needs a moving clock (fpsRetry) and falls into that hold has nothing to measure, and its timing check
+ * fails (it is inconclusive only when the paused baseline says the machine is busy), as one that fell after the hold always
+ * did.
+ */
 const simClock = async () => {
   const text = ((await page.locator("span.tabular-nums").first().innerText({ timeout: 2000 }).catch(() => "")) || "").trim();
   const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec(text);
@@ -24382,7 +24388,7 @@ await smokeBlock("run-end-dock", async () => {
   );
   // --- run-clock-end --- (round four follow-ups, D) The stage clock stops on the second the run ended, the card's own. On
   // the landing's Land Claim card (its look and its seed) at 4x the run ended at 16.1 s and the card said "Run over · 16.1s",
-  // while the clock ran on through the end hold to 27.8 s and stayed there. The clock is read every 100 ms from Start until
+  // while the clock ran on through the end hold to about 28 s and stayed there. The clock is read every 100 ms from Start until
   // the card shows, and once more 1.5 s later: no reading is above the card's seconds, the last ones equal them, and
   // readings were taken in the hold (the run over on the canvas, no card yet), where the clock used to run on.
   const clockRun = async () => {
@@ -25663,7 +25669,14 @@ await smokeBlock("sideways-phone", async () => {
   // --- ready-row --- / --- sideways-desk-foot --- (round four follow-ups, C and I) Held sideways, before a run, on Bar Jump.
   // (C) The Ready card was a column 88 px high over a canvas of 197 px (844 × 390): its top at 47 % of the canvas, over the
   // game's balls (they stand at 58-63 %). There it is one row at the stage's foot, the words beside Make me a clip: its top
-  // at 66 % of the canvas or lower, the card inside the canvas, the button inside the card and 44 px high. (I) On the
+  // at 66 % of the canvas or lower, the card inside the canvas, the button inside the card and 44 px high. (Group 2 review)
+  // A row is what is measured: the card's flex direction, and a height of 52 px at most (48: the button and 2 px above and
+  // below; the one paragraph of words may stand on two lines beside it, as in Polish). On a canvas of 189 px or higher the
+  // row is clear of the watermark badge the canvas draws in the bottom corner of its square (liveLayout.ts: 1.5 % of the
+  // square's side from its foot, 4.5 % of it tall and 18 canvas px at least), which the row half covered from 6 px above
+  // the foot; lower canvases have no room for both, and the row stays at the foot. And a card with no button (today's
+  // challenge, a run Find found) is the column it was, its padding the same on both sides: the row's, sized for the button,
+  // left its words 3 px from the card's edges. (I) On the
   // sideways desk the panel's foot (the Advanced settings switch) stood under the panel's scroll and left 86 px (pl) to
   // 142 px (en) of settings in a 272 px panel. It is the last thing in the panel's scroll there, as in the sheet: 190 px of
   // settings or more show, and at the scroll's end the foot's bottom is the body's, with the switch in view.
@@ -25683,11 +25696,15 @@ await smokeBlock("sideways-phone", async () => {
         const c = canvas.getBoundingClientRect();
         const r = card.getBoundingClientRect();
         const b = button.getBoundingClientRect();
+        const side = Math.min(canvas.width, canvas.height); // (the square the badge stands in, in canvas px)
         return {
           y: Math.round(scrollY),
           top: Math.round(((r.top - c.top) / c.height) * 1000) / 10, // (the card's top, in % of the canvas's height)
           canvas: [Math.round(c.width), Math.round(c.height)],
           card: [Math.round(r.width), Math.round(r.height)],
+          direction: getComputedStyle(card).flexDirection,
+          fromFoot: Math.round((c.bottom - r.bottom) * 10) / 10, // (the card's foot above the canvas's, CSS px)
+          badgeTop: Math.round(((Math.max(1, Math.round(0.015 * side)) + Math.max(18, Math.round(0.045 * side))) * c.height * 10) / canvas.height) / 10, // (the badge's top above the canvas's foot, CSS px)
           button: [Math.round(b.width), Math.round(b.height)],
           inCanvas: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5,
           inCard: b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5,
@@ -25733,10 +25750,69 @@ await smokeBlock("sideways-phone", async () => {
   };
   const stood = [];
   for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375], ["en", 812, 375], ["pl", 800, 360], ["es", 780, 360]]) stood.push(await stand({ locale, width, height }));
+  const roomy = stood.filter((r) => r.ready?.canvas[1] >= 189);
   check(
-    "sideways-phone: held sideways, at every size above, the Ready card is one row at the stage's foot before a run: its top at 66 % of the canvas's height or lower, the card inside the canvas, Make me a clip inside the card and 44 px high or more, the page at its top",
-    stood.every((r) => !r.error && !!r.ready && r.ready.y === 0 && r.ready.top >= 66 && r.ready.inCanvas && r.ready.inCard && r.ready.button[1] >= 44 && r.ready.words.length === 1 && r.ready.words[0] === words[r.locale].ready),
+    "sideways-phone: held sideways, at every size above, the Ready card is one row (52 px high at most) at the stage's foot before a run: its top at 66 % of the canvas's height or lower, the card inside the canvas, Make me a clip inside the card and 44 px high or more, the page at its top; on a canvas of 189 px or higher (eight of the sizes) the row is clear of the watermark badge in the canvas's corner",
+    stood.every((r) => !r.error && !!r.ready && r.ready.y === 0 && r.ready.top >= 66 && r.ready.inCanvas && r.ready.inCard && r.ready.button[1] >= 44 && r.ready.words.length === 1 && r.ready.words[0] === words[r.locale].ready && r.ready.direction === "row" && r.ready.card[1] <= 52) &&
+      roomy.length === 8 &&
+      roomy.every((r) => r.ready.fromFoot >= r.ready.badgeTop + 1),
     `(${JSON.stringify(stood.map((r) => ({ locale: r.locale, size: r.size, error: r.error, ready: r.ready })))})`,
+  );
+  // (group 2 review) the card with no button, at 844 × 390: today's challenge (pl) and a run Find found (Ball Drop, en: every
+  // run of its link base ends at 12.5-17.6 s, so its 14.5 s search is quick)
+  const bare = [];
+  for (const [kind, locale, query] of [["daily", "pl", "mode=classic&daily=1"], ["found", "en", "mode=drop"]]) {
+    const seen = { kind, locale };
+    const c = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      if (kind === "found") {
+        await p.getByRole("button", { name: /Find 14\.5s Simulation/ }).first().tap({ timeout: 10000 });
+        seen.found = await p.getByText(/Ready to start simulation for [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(400);
+      }
+      seen.card = await p.evaluate(() => {
+        const canvas = document.querySelector("main canvas");
+        const overlay = [...document.querySelectorAll(".stage-frame div.absolute.inset-0")].find((el) => el.querySelector(":scope > div > div > p"));
+        const card = overlay?.firstElementChild;
+        if (!canvas || !card) return null;
+        const c = canvas.getBoundingClientRect();
+        const r = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        return {
+          y: Math.round(scrollY),
+          canvas: [Math.round(c.width), Math.round(c.height)],
+          card: [Math.round(r.width), Math.round(r.height)],
+          direction: cs.flexDirection,
+          padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
+          fromFoot: Math.round((c.bottom - r.bottom) * 10) / 10,
+          inCanvas: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5,
+          buttons: card.querySelectorAll("button").length,
+          words: [...card.querySelectorAll("p")].map((el) => (el.textContent ?? "").trim()),
+        };
+      });
+      await p.screenshot({ path: path.join(outDir, `sideways-phone-ready-${kind}-844x390-${locale}.png`) });
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    bare.push(seen);
+  }
+  check(
+    "sideways-phone: at 844 × 390 a Ready card with no button (today's challenge in pl: one line; a run Find found on Ball Drop in en: the line and its warning) is the column it was, inside the canvas: its padding the same above and below (8 px) and left and right (12 px), 12 px or more above the canvas's foot, the page at its top",
+    bare.length === 2 &&
+      bare.every((r) => !r.error && !!r.card && r.card.y === 0 && r.card.buttons === 0 && r.card.direction === "column" && r.card.inCanvas && r.card.padding[0] === 8 && r.card.padding[2] === 8 && r.card.padding[1] === 12 && r.card.padding[3] === 12 && r.card.fromFoot >= 12) &&
+      bare[0].card.words.length === 1 &&
+      bare[0].card.words[0] === words.pl.ready &&
+      bare[1].found === true &&
+      bare[1].card.words.length === 2 &&
+      /^Ready to start simulation for [\d.]+s$/.test(bare[1].card.words[0]) &&
+      bare[1].card.words[1] === words.en.doNotChangeSettingsWarning,
+    `(${JSON.stringify(bare)})`,
   );
   const desks = stood.filter((r) => Number(r.size.split("x")[0]) >= 768);
   const wide = desks.filter((r) => Number(r.size.split("x")[0]) >= 844);
@@ -26230,13 +26306,19 @@ await smokeBlock("midrun-share-record", async () => {
   // recorder running: the clip's run plays over a second, the clip is paused, the switch goes on and off (the look as it
   // was, a new run on the stage each time, neither played), Stop. The result's Copy link to this run is the link of the run
   // the clip showed. It carried the seed of the run waiting on the stage, one the clip never showed. No finder in this check.
+  // (Group 2 review) The clip's run has to outlast the check: 1.5 s before the Record, over a second under the recorder, and
+  // the Pause. Of 200 Accumulation seeds played headless in the page's 800 × 450 world, 15 ended before 1.5 s (nine of them
+  // at 0.4 s, the first ball out), and since the clock stops on the step a run ends on (--- run-clock-end ---) such a run
+  // never reads 1.5 s: before that the clock ran on through the end hold and hid it. So the link names a seed whose run
+  // plays 63.9 s there, headless and in the page alike. The switch still sets up a run of a new seed each time, and the
+  // clip's seed is the link's.
   const waiting = {};
   {
     const c = await open({ width: 1280, height: 720 });
     try {
       const p = await c.newPage();
       const shown = (name) => p.getByRole("button", { name }).first().isVisible().catch(() => false);
-      await studio(p, "mode=accumulation&res=500x500");
+      await studio(p, "mode=accumulation&res=500x500&seed=16");
       await press(p, /Start Simulator/);
       waiting.before = { clock: await clockReaches(p, 1.5), ...(await canvasOf(p)) };
       const download = p.waitForEvent("download", { timeout: 60000 }).catch(() => null);
