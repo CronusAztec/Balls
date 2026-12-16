@@ -12026,6 +12026,15 @@ await smokeBlock("publish-words", async () => {
 // is part of Pro and that copying the words is free. A press on each button opens the Unlock dialog for Publish, downloads
 // and shares nothing, and Escape closes it. With the suite's Pro licence the row shows no lock and each label is centred
 // in its button, as before.
+// --- words-from-clip --- (round five S1.3) (c) The first draft is the clip's own. A free visitor opens Classic with
+// ?make=1 on a laptop, sets 500 × 500 and the Clip Length slider's shortest clip (10 s: a made clip's length is set on the
+// page, and the slider starts there), runs the fast export and presses Publish on the result: the Publish block holds the
+// export, its title is the hook the clip draws (the opening captions of the page's link), the caption opens with it, the
+// line under the fields reads "Words from this clip's plan.", there are at most five hashtags, and nothing says "Day" or
+// carries a series line. Suggest writes the same words again after an edit. A Lines clip set by hand, on the phone, names
+// its mode in that line, opens its caption with the mode's own description and ends it on the credit, under a title that
+// no longer says "oddly satisfying". Loop style takes the line away and moves nothing under it, and Suggest brings the
+// mode's words back. The hashtags field's placeholder comes from the messages.
 {
   const words = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Publish;
   const pageErrors = [];
@@ -12071,6 +12080,16 @@ await smokeBlock("publish-words", async () => {
       status: status ? { text: status.textContent, copied: status.getAttribute("data-copied"), role: status.getAttribute("role"), live: status.getAttribute("aria-live") } : null,
       // how far under the row's top the platform limits start: the same before and after a press when nothing moved
       below: row && limits ? Math.round((limits.getBoundingClientRect().top - row.getBoundingClientRect().top) * 10) / 10 : null,
+      // --- words-from-clip --- the line that says where the words came from (its text, its source, its box), the hashtags
+      // field's placeholder, and how far under that field the Copy row starts
+      source: (() => {
+        const el = q('[data-testid="publish-words-source"]');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent.trim(), from: el.getAttribute("data-words-source"), left: Math.round(r.left), right: Math.round(r.right), h: Math.round(r.height * 10) / 10 };
+      })(),
+      placeholder: q('[data-publish-field="hashtags"]')?.getAttribute("placeholder") ?? null,
+      rowUnder: row && q('[data-publish-field="hashtags"]') ? Math.round((row.getBoundingClientRect().top - q('[data-publish-field="hashtags"]').getBoundingClientRect().bottom) * 10) / 10 : null,
       dialogs: document.querySelectorAll('[data-testid="unlock-dialog"]').length,
       iw: innerWidth,
       sw: document.documentElement.scrollWidth,
@@ -12282,6 +12301,132 @@ await smokeBlock("publish-words", async () => {
       !pro.error && !!pro.quick && pro.quick.buttons.length === 3 && pro.quick.locksInRow === 0 && pro.locksInBlock === 0 && pro.quick.buttons.every((b) => centred(b) && b.locks === 0 && !b.clipped) && spread(pro.quick.buttons.map((b) => b.box.h)) <= 0.5 && pro.quick.hint === words.quickHint &&
         !!desk.quick?.buttons?.[0]?.lock && desk.quick.buttons[0].box.h - pro.quick.buttons[0].box.h > 0 && desk.quick.buttons[0].box.h - pro.quick.buttons[0].box.h <= desk.quick.buttons[0].lock.h + 6,
       `(${JSON.stringify({ error: pro.error, locksInBlock: pro.locksInBlock, ...rowDetail(pro.quick), labels: pro.quick?.buttons.map((b) => (b.missing ? null : [b.label.top, b.label.bottom, b.box.top, b.box.bottom])), freeHeight: desk.quick?.buttons?.[0]?.box?.h })})`,
+    );
+    // (c) --- words-from-clip --- the first draft is the clip's own
+    const modeWords = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Modes;
+    /** A free visitor's page: the fast export run and its result's Publish pressed, the Publish block holding the export. */
+    const exported = async (p, press) => {
+      const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
+      await press(p.getByRole("button", { name: /Fast export/ }).first());
+      const file = await download;
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(600);
+      await press(p.getByTestId("fast-export-publish"));
+      await p.locator("[data-publish]").waitFor({ timeout: 15000 });
+      const ready = await p.waitForFunction(() => document.querySelector("[data-publish]")?.getAttribute("data-publish") === "ready" && (document.querySelector('[data-publish-field="caption"]')?.value ?? "") !== "", null, { timeout: 15000 }).then(() => true).catch(() => false);
+      await p.locator('[data-publish-field="hashtags"]').scrollIntoViewIfNeeded({ timeout: 10000 }).catch(() => {});
+      await p.waitForTimeout(300);
+      return { file: file?.suggestedFilename() ?? null, ready, source: await p.locator("[data-publish-clip-source]").getAttribute("data-publish-clip-source").catch(() => null) };
+    };
+    const freePage = async (width, height, touch) => {
+      const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"], license: null });
+      contexts.push(c);
+      const p = await c.newPage();
+      p.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message} (page ${p.url()})`));
+      p.on("console", (m) => {
+        if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
+      });
+      return { p, press: (l) => (touch ? l.tap() : l.click()) };
+    };
+    const suggest = (p) => p.locator('[data-publish-editor] [role="tablist"] button', { hasText: words.regenerate }).first();
+    // the laptop: a clip made with Make me a clip
+    const madeClip = {};
+    try {
+      const { p, press } = await freePage(1280, 720, false);
+      await p.goto(`${BASE}/en/simulator/?mode=classic&make=1`, { waitUntil: "networkidle" });
+      madeClip.made = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
+      await p.waitForTimeout(600);
+      // the hook the clip draws: the text captions that open the run at the top (the page's own link carries them)
+      const link = new URL(p.url()).searchParams;
+      madeClip.seed = link.get("seed");
+      madeClip.hook = (link.get("cap") ?? "")
+        .split(",")
+        .map((part) => part.split("*"))
+        .filter((f) => f[0] === "tx" && f[1] === "t" && Number(f[2]) === 0 && Number(f[3]) > 0)
+        .map((f) => (f[8] ?? "").replace(/%(25|2A|2C)/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))))
+        .join(" ");
+      await p.screenshot({ path: path.join(outDir, "publish-words-made-stage.png") });
+      if ((await p.locator("#resolution-select").count()) === 0) await press(p.getByRole("button", { name: /Recording/ }).first());
+      await p.locator("#resolution-select").selectOption("500x500", { timeout: 10000 });
+      await p.locator('input[type="range"][aria-label="Clip Length"]').first().evaluate(setRangeValue, "10");
+      await p.waitForTimeout(400);
+      madeClip.length = new URL(p.url()).searchParams.get("dur");
+      Object.assign(madeClip, await exported(p, press));
+      madeClip.seedAfter = new URL(p.url()).searchParams.get("seed");
+      madeClip.words = await p.evaluate(editorState);
+      await p.screenshot({ path: path.join(outDir, "publish-words-made.png") });
+      // an edit, then Suggest: the plan's words again
+      await p.locator('[data-publish-field="title"]').fill("My own title");
+      await p.locator('[data-publish-field="hashtags"]').fill("#one");
+      await p.waitForTimeout(250);
+      madeClip.edited = await p.evaluate(editorState);
+      await press(suggest(p));
+      await p.waitForTimeout(400);
+      madeClip.suggested = await p.evaluate(editorState);
+    } catch (err) {
+      madeClip.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const tagsOf = (list) => (list ?? "").split(/\s+/).filter(Boolean);
+    const sameWords = (a, b) => !!a && !!b && a.title === b.title && a.caption === b.caption && a.hashtags === b.hashtags && a.source?.text === b.source?.text;
+    const mw = madeClip.words;
+    const madeDetail = { error: madeClip.error, made: madeClip.made, seed: [madeClip.seed, madeClip.seedAfter], length: madeClip.length, file: madeClip.file, ready: madeClip.ready, source: madeClip.source, hook: madeClip.hook, words: mw && { title: mw.title, caption: ends(mw.caption), hashtags: mw.hashtags, source: mw.source } };
+    check(
+      `publish words (c): Make me a clip on Classic (?make=1), a 10 s fast export at 500 × 500 and the result's Publish button: the Publish block holds the export and its title is the hook the clip draws ("${madeClip.hook}"), which opens the caption too`,
+      !madeClip.error && madeClip.made && !!madeClip.file && madeClip.ready && madeClip.source === "fast" && madeClip.length === "10" && !!madeClip.seed && madeClip.seedAfter === madeClip.seed && (madeClip.hook ?? "").length > 3 && !!mw && mw.title === madeClip.hook && mw.caption.split("\n\n")[0] === madeClip.hook && mw.caption.split("\n\n").length >= 2,
+      `(${JSON.stringify(madeDetail)})`,
+    );
+    check(
+      `publish words (c): the line under the made clip's words reads "${words.wordsFromClip}", the draft has at most five hashtags and no platform's own tag, no line ends on an emoji, and nothing says "Day", carries a series line or the mode's credit`,
+      !madeClip.error && !!mw && mw.source?.text === words.wordsFromClip && mw.source.from === "clip" && tagsOf(mw.hashtags).length >= 1 && tagsOf(mw.hashtags).length <= 5 && /^#\S+( #\S+)*$/.test(mw.hashtags) && !/#fyp|#reels|#shorts/i.test(mw.hashtags) &&
+        !/\p{Extended_Pictographic}\uFE0F?[ \t]*$/mu.test(`${mw.title}\n${mw.caption}`) && !/\bDay\b/.test(`${mw.title}\n${mw.caption}`) && !mw.caption.includes(" · ") && !mw.caption.includes(words.defaultCaption.replace(" {site}.", "")) && mw.sw <= mw.iw,
+      `(${JSON.stringify(madeDetail)})`,
+    );
+    check(
+      "publish words (c): after an edit of the title and the hashtags, Suggest writes the plan's words again, and the line still says they are the clip's",
+      !madeClip.error && madeClip.edited?.title === "My own title" && madeClip.edited.hashtags === "#one" && sameWords(madeClip.suggested, mw) && madeClip.suggested.source?.from === "clip",
+      `(${JSON.stringify({ error: madeClip.error, edited: madeClip.edited && { title: madeClip.edited.title, hashtags: madeClip.edited.hashtags, source: madeClip.edited.source }, suggested: madeClip.suggested && { title: madeClip.suggested.title, caption: ends(madeClip.suggested.caption), hashtags: madeClip.suggested.hashtags, source: madeClip.suggested.source } })})`,
+    );
+    // the phone: a Lines clip set by hand
+    const byHand = {};
+    try {
+      const { p, press } = await freePage(390, 844, true);
+      await p.goto(`${BASE}/en/simulator/?mode=lines&dur=3&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+      await p.waitForTimeout(800);
+      Object.assign(byHand, await exported(p, press));
+      byHand.words = await p.evaluate(editorState);
+      await p.screenshot({ path: path.join(outDir, "publish-words-by-hand-phone.png") });
+      // Loop style writes other words: the line goes, and nothing under it moves
+      const loop = p.getByTestId("publish-loop-style");
+      await loop.scrollIntoViewIfNeeded({ timeout: 10000 });
+      await press(loop);
+      await p.waitForTimeout(400);
+      byHand.looped = await p.evaluate(editorState);
+      await press(suggest(p));
+      await p.waitForTimeout(400);
+      byHand.suggested = await p.evaluate(editorState);
+    } catch (err) {
+      byHand.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const hw = byHand.words;
+    const handLine = words.wordsFromMode.replace("{mode}", "Lines");
+    const handLines = (hw?.caption ?? "").split("\n\n");
+    const handDetail = { error: byHand.error, file: byHand.file, ready: byHand.ready, source: byHand.source, words: hw && { title: hw.title, caption: hw.caption, hashtags: hw.hashtags, source: hw.source, placeholder: hw.placeholder, sw: hw.sw, iw: hw.iw } };
+    check(
+      `publish words (c): a Lines clip set by hand names its mode: the line reads "${handLine}", the title is "${words.defaultTitle.replace("{mode}", "Lines")}", the caption opens with the mode's own description and ends on the credit, and there are at most five hashtags`,
+      !byHand.error && !!byHand.file && byHand.ready && byHand.source === "fast" && !!hw && hw.source?.text === handLine && hw.source.from === "mode" && hw.title === words.defaultTitle.replace("{mode}", "Lines") && !/satisfying/i.test(hw.title) && handLines.length === 2 && handLines[0] === modeWords.lines.description &&
+        handLines[1].startsWith(words.defaultCaption.replace("{site}.", "")) && handLines[1].endsWith(".") && tagsOf(hw.hashtags).length >= 1 && tagsOf(hw.hashtags).length <= 5 && !/#fyp|#reels|#shorts/i.test(hw.hashtags),
+      `(${JSON.stringify(handDetail)})`,
+    );
+    check(
+      `publish words (c): the hashtags field's placeholder is "${words.hashtagsPlaceholder}" (from the messages) for both clips, and the recording of part (a) names Classic in its line`,
+      !!hw && hw.placeholder === words.hashtagsPlaceholder && mw?.placeholder === words.hashtagsPlaceholder && shared?.placeholder === words.hashtagsPlaceholder && shared.source?.text === words.wordsFromMode.replace("{mode}", "Classic") && shared.source.from === "mode",
+      `(${JSON.stringify({ byHand: hw?.placeholder, made: mw?.placeholder, recording: shared && { placeholder: shared.placeholder, source: shared.source } })})`,
+    );
+    check(
+      "publish words (c): on a 390 px touch screen the line is inside the screen on one row, Loop style takes it away with the Copy row where it was, and Suggest brings the mode's words and the line back",
+      !byHand.error && !!hw?.source && hw.source.left >= 0 && hw.source.right <= hw.iw && hw.source.h <= 20 && hw.sw <= hw.iw && !!byHand.looped && byHand.looped.source?.text === "" && byHand.looped.source.from === "" && byHand.looped.title !== hw.title && byHand.looped.rowUnder !== null && byHand.looped.rowUnder === hw.rowUnder && byHand.looped.source.h === hw.source.h && sameWords(byHand.suggested, hw) && byHand.suggested.rowUnder === hw.rowUnder,
+      `(${JSON.stringify({ error: byHand.error, line: hw?.source, rowUnder: [hw?.rowUnder, byHand.looped?.rowUnder, byHand.suggested?.rowUnder], looped: byHand.looped && { title: byHand.looped.title, source: byHand.looped.source }, suggested: byHand.suggested && { title: byHand.suggested.title, source: byHand.suggested.source }, sw: hw?.sw, iw: hw?.iw })})`,
     );
     check("publish words: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {

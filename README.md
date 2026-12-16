@@ -2042,8 +2042,12 @@ it still offers the third and explains the other two in a line each.
   block shows the name, length, size and a thumbnail (`lib/publish/thumbnail.ts`, a frame drawn from a detached `<video>`;
   MediaRecorder WebM files get their length by one seek past the end).
 - **The words** – `lib/publish/copy.ts` writes the first draft from the viral bot's copy generator: a bot clip's hook, series
-  line, question, keywords and hashtags; any other clip the copy of the bot recipe that plays in its mode (keywords, question,
-  its hashtags) under a title built from the mode's name (`Publish.defaultTitle` / `defaultCaption`). `lib/publish/caption.ts`
+  line, question, keywords and hashtags; a clip made with Make me a clip the words of its plan, with no series line and no
+  day count (`madeClipWords`: the publish clip of that run, its mode on its seed); any other clip its mode's one-line
+  description, the keywords and question of the bot recipe that plays in the mode, then the credit, under a title built from
+  the mode's name (`Publish.defaultTitle` / `defaultCaption`). Every first draft is tidied (`tidyDraft`: no line ends on an
+  emoji, five hashtags at most, the clip's own first) and a line under the editor says where the words came from
+  (`PublishDraft.source`); Suggest writes the draft again by the same rule. `lib/publish/caption.ts`
   keeps one shared draft plus per-platform overrides (the tabs; a field set back to the shared text stops being an override)
   and composes each platform's post: TikTok and Instagram a caption ending in the hashtags, YouTube a title (the caption's
   first line when empty), a description and tags (the hashtags without "#", within 500 characters); every platform gets its

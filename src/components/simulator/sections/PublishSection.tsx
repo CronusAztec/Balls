@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
@@ -10,7 +10,7 @@ import { composePost, copyPartsFor, editDraft, emptyDraft, fieldsFor, hasOverrid
 import { clipLoopCaptionContext, loopCaption, type LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- loop-foundation --- · --- low-findings --- (clipLoopCaptionContext)
 import type { PublishClip } from "@/lib/publish/clips";
 import { accountViews, getPublishController, sendPlan, type AccountView, type PublishSnapshot, type SendItem } from "@/lib/publish/controller";
-import { defaultDraft } from "@/lib/publish/copy";
+import { defaultDraft, madeClipWords, type ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (madeClipWords)
 import { PUBLISH_PLATFORMS, VISIBILITIES, type PublishPlatform, type Visibility } from "@/lib/publish/platforms";
 import { copyText } from "@/lib/publish/share"; // --- copy-words ---
 import { SITE_NAME } from "@/lib/site";
@@ -53,6 +53,15 @@ function modeLabel(t: Translate, mode: string | null): string | null {
  */
 function clipLabel(t: Translate, games: Translate, clip: Pick<PublishClip, "mode" | "game">, mode: string | null = clip.mode): string | null {
   return clip.game && games.has(`${clip.game}.name`) ? games(`${clip.game}.name`) : modeLabel(t, mode);
+}
+
+/**
+ * --- words-from-clip --- The line a hand-made clip's caption opens with: its Mode Lab game's one-line description, else its
+ * mode's (Modes.<mode>.description, the mode card's own line). Null for a clip with no mode: a picked file.
+ */
+function clipDescription(modes: Translate, games: Translate, clip: Pick<PublishClip, "mode" | "game">): string | null {
+  if (clip.game && games.has(`${clip.game}.description`)) return games(`${clip.game}.description`);
+  return clip.mode && modes.has(`${clip.mode}.description`) ? modes(`${clip.mode}.description`) : null;
 }
 
 /** A known error in the page's language (its code under `Publish.errors`), else the error's own text. */
@@ -154,7 +163,7 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
   );
 }
 
-function CaptionEditor({ s, clip, p, regenerate, loopStyle }: { s: PublishSnapshot; clip: PublishClip; p: Translate; regenerate: () => void; loopStyle?: () => void /* --- loop-foundation --- */ }) {
+function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: PublishSnapshot; clip: PublishClip; p: Translate; modeName: string | null /* --- words-from-clip --- */; regenerate: () => void; loopStyle?: () => void /* --- loop-foundation --- */ }) {
   const c = getPublishController();
   const [tab, setTab] = useState<PublishPlatform | "all">("all");
   const draft: PublishDraft = s.drafts[clip.id] ?? emptyDraft();
@@ -179,6 +188,10 @@ function CaptionEditor({ s, clip, p, regenerate, loopStyle }: { s: PublishSnapsh
     setCopiedAt({ id: copyId(part), ok, tab, draft: stored });
   };
   const copiedLine = !copied ? "" : !copied.ok ? p("copyFailed") : platform && platform !== "youtube" ? p("copied", { platform: PLATFORM_NAMES[platform] }) : p("copiedPart");
+  // --- words-from-clip --- Where the first draft's words came from, under the three fields: the clip's own plan (Make me a
+  // clip, the bot), or its mode's. A draft written elsewhere says nothing: Loop style, a Library clip's own copy, a file with
+  // no mode. The line keeps its height while it is empty, so Suggest and Loop style move nothing under it
+  const sourceLine = draft.source === "clip" ? p("wordsFromClip") : draft.source === "mode" && modeName ? p("wordsFromMode", { mode: modeName }) : "";
   return (
     <div className="space-y-2" data-publish-editor={tab}>
       <div className="flex flex-wrap gap-1" role="tablist" aria-label={p("wordsTitle")}>
@@ -211,8 +224,12 @@ function CaptionEditor({ s, clip, p, regenerate, loopStyle }: { s: PublishSnapsh
       </label>
       <label className="block text-xs text-ink-2 space-y-1">
         <span>{p("fieldHashtags")}</span>
-        <input type="text" value={fields.hashtags} onChange={(e) => set("hashtags", e.target.value)} className={inputClass} placeholder="#bouncingball #satisfying" data-publish-field="hashtags" />
+        <input type="text" value={fields.hashtags} onChange={(e) => set("hashtags", e.target.value)} className={inputClass} placeholder={p("hashtagsPlaceholder")} data-publish-field="hashtags" />
       </label>
+      {/* --- words-from-clip --- */}
+      <p className="min-h-[1.375em] text-xs leading-snug text-ink-3" data-testid="publish-words-source" data-words-source={sourceLine ? draft.source : ""}>
+        {sourceLine}
+      </p>
       {/* --- copy-words --- the line under the buttons keeps its height while it is empty, so a press moves nothing below it */}
       <div className="space-y-1" data-testid="publish-copy-row">
         <div className="flex flex-wrap gap-1.5">
@@ -543,6 +560,7 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
 export default function PublishSection({ t, search, matches, bot, loopCaptionOf }: { t: Translate; search: string; matches: Matcher; bot?: BotPanelProps; loopCaptionOf?: LoopCaptionContext /* --- loop-foundation --- */ }) {
   const p = useTranslations("Publish");
   const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a Mode Lab game's own name: clipLabel)
+  const modes = useTranslations("Modes"); // --- words-from-clip --- (a mode's own one-line description: clipDescription)
   const messages = useMessages() as Record<string, unknown>;
   const c = getPublishController();
   const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getServerSnapshot);
@@ -561,9 +579,14 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
   }, [c]);
   const clip = s.clips.find((x) => x.id === s.clipId) ?? null;
   const botPlan = bot?.plan ?? null;
+  // --- words-from-clip --- The plan's words of a clip made with Make me a clip, for the publish clip that is that run (its
+  // mode on its seed). Kept per publish clip, so Suggest writes them again after Another clip has made the next one
+  const madeWords = useRef<Record<string, ClipWords>>({});
   const makeDraft = (x: PublishClip): PublishDraft => {
     const botClip = x.botClipId ? (botPlan?.clips.find((b) => b.id === x.botClipId) ?? null) : null;
-    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, site: SITE_NAME, botClip });
+    const made = madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);
+    if (made) madeWords.current[x.id] = made;
+    return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, modeDescription: clipDescription(modes, games, x), site: SITE_NAME, botClip: botClip ?? made });
   };
   // --- loop-foundation --- the "Loop style" draft: the page's mode and numbers in the loop clips' words (LoopCaption), shared by every platform
   const loopStyleDraft = (x: PublishClip): PublishDraft => {
@@ -598,7 +621,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
 
       <ClipCard s={s} clip={clip} p={p} t={t} games={games} />
 
-      {clip && <CaptionEditor key={clip.id} s={s} clip={clip} p={p} regenerate={() => c.setDraft(clip.id, makeDraft(clip))} loopStyle={loopCaptionOf ? () => c.setDraft(clip.id, loopStyleDraft(clip)) : undefined /* --- loop-foundation --- */} />}
+      {clip && <CaptionEditor key={clip.id} s={s} clip={clip} p={p} modeName={clipLabel(t, games, clip)} regenerate={() => c.setDraft(clip.id, makeDraft(clip))} loopStyle={loopCaptionOf ? () => c.setDraft(clip.id, loopStyleDraft(clip)) : undefined /* --- loop-foundation --- */} />}
 
       {/* Path C: no set-up */}
       <div className="space-y-1.5" data-testid="publish-quick">

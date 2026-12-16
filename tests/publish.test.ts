@@ -138,8 +138,9 @@ describe("the first draft (the bot's copy)", () => {
     expect(recipeForMode("paint")).toBeNull();
     // Power Layers' tags need clip numbers ({ruleTag}): those are left out.
     expect(modeHashtags(en.ViralBot, "powerLayers").some((t) => t.includes("{"))).toBe(false);
-    const plain = defaultDraft({ copy: en.ViralBot, strings: { title: en.Publish.defaultTitle, caption: en.Publish.defaultCaption }, modeName: "Paint", mode: "paint", site: "JumpingBallsLive" });
-    expect(plain.caption).toBe("Every bounce is a note. Made with JumpingBallsLive.");
+    // --- words-from-clip --- (round five, S1.3) the mode's own one-line description, then the credit
+    const plain = defaultDraft({ copy: en.ViralBot, strings: { title: en.Publish.defaultTitle, caption: en.Publish.defaultCaption }, modeName: "Paint", mode: "paint", modeDescription: en.Modes.paint.description, site: "JumpingBallsLive" });
+    expect(plain.caption).toBe("The ball paints a rainbow trail and a counter climbs to 100%. Can it cover the whole circle?\n\nMade with JumpingBallsLive.");
     expect(plain.hashtags).toContain("#bouncingball");
   });
 });

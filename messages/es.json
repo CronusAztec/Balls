@@ -5378,7 +5378,7 @@
     "wordsTitle": "Textos por plataforma",
     "tabAll": "Todas las plataformas",
     "regenerate": "Sugerir",
-    "regenerateTip": "Vuelve a escribir el título, la descripción y los hashtags con los textos del planificador de clips (tus cambios se sustituyen)",
+    "regenerateTip": "Vuelve a escribir el título, la descripción y los hashtags a partir del plan de este clip o, si no tiene, de su modo. Tus cambios se sustituyen.",
     "fieldTitle": "Título (YouTube)",
     "fieldCaption": "Descripción",
     "fieldHashtags": "Hashtags",
@@ -5458,8 +5458,8 @@
       "opened": "página de subida abierta"
     },
     "clearRecent": "Borrar",
-    "defaultTitle": "{mode} · física de bolas muy satisfactoria",
-    "defaultCaption": "Cada rebote es una nota. Hecho con {site}.",
+    "defaultTitle": "{mode} · simulación de física de pelotas",
+    "defaultCaption": "Hecho con {site}.",
     "shareTo": "Enviar a {platform}",
     "shareDesktop": "El clip se ha descargado, la descripción está en el portapapeles y se ha abierto la página de subida de {platform}: suelta ahí el archivo y pega el texto.",
     "shareDesktopNoCopy": "El clip se ha descargado y se ha abierto la página de subida de {platform}: suelta ahí el archivo y copia la descripción de arriba.",
@@ -5532,7 +5532,10 @@
     "copyDescription": "Copiar descripción",
     "copied": "Texto para {platform} copiado.",
     "copiedPart": "Copiado.",
-    "copyFailed": "Aquí no se puede copiar. Selecciona el texto y cópialo a mano."
+    "copyFailed": "Aquí no se puede copiar. Selecciona el texto y cópialo a mano.",
+    "hashtagsPlaceholder": "#bouncingball #simulacion",
+    "wordsFromClip": "Texto del plan de este clip.",
+    "wordsFromMode": "Texto para {mode}. Adáptalo a tu clip."
   },
   "Unlimited": {
     "label": "Deslizadores amplios",

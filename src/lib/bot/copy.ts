@@ -209,6 +209,11 @@ export function recipeCopyVars(copy: BotCopy, recipe: Pick<BotRecipe, "copyVars"
   return out;
 }
 
+/** --- words-from-clip --- The series whose hashtags a recipe's post carries: its `tagFamily` where it names one (null: none), else its own. */
+export function tagFamilyOf(recipe: Pick<BotRecipe, "family"> & Partial<Pick<BotRecipe, "tagFamily">>): BotFamily | null {
+  return recipe.tagFamily === undefined ? recipe.family : recipe.tagFamily;
+}
+
 /**
  * 5–10 niche hashtags (§3.10): the recipe's own first (its list filled with `vars` – a tag that fills in empty is left
  * out), then the family's, the platform's tag and the locale's common ones – never more than HASHTAG_COUNT.max, and padded
@@ -216,11 +221,12 @@ export function recipeCopyVars(copy: BotCopy, recipe: Pick<BotRecipe, "copyVars"
  * posts its format's own tags (`ViralBot.formats.<format>.hashtags`) and not its series': the escape series' "#escape" on a
  * target smashed, a conveyor counted or a bullseye shot was a claim the clip never made.
  */
-export function clipHashtags(copy: BotCopy, recipe: Pick<BotRecipe, "copyKey" | "family" | "formatCopy"> & Partial<Pick<BotRecipe, "postKey">>, platform: BotPlatform, vars: Record<string, string | number> = {}): string[] {
+export function clipHashtags(copy: BotCopy, recipe: Pick<BotRecipe, "copyKey" | "family" | "formatCopy"> & Partial<Pick<BotRecipe, "postKey" | "tagFamily">>, platform: BotPlatform, vars: Record<string, string | number> = {}): string[] {
   // (--- templates --- studio2 review round 2, 11: a binding's own post tags, where its format's do not fit its hook)
   const ownPath = recipe.postKey ? `ownPosts.${recipe.postKey.slice(OWN_POST_FIELD.length)}.hashtags` : `${recipeCopyPath(recipe)}.hashtags`;
   const own = parseHashtags(fillTemplate(copyString(copy, ownPath), vars));
-  const family = recipe.formatCopy ? [] : parseHashtags(copyString(copy, `hashtags.${recipe.family}`));
+  const tagFamily = tagFamilyOf(recipe); // --- words-from-clip --- (the series whose tags it posts: its own, another's or none)
+  const family = recipe.formatCopy || tagFamily === null ? [] : parseHashtags(copyString(copy, `hashtags.${tagFamily}`));
   const common = parseHashtags(copyString(copy, "hashtags.common"));
   const out: string[] = [];
   const add = (tag: string) => {
@@ -239,7 +245,7 @@ export function seriesLabel(copy: BotCopy, recipe: Pick<BotRecipe, "copyKey" | "
 }
 
 export interface PostCopyInput {
-  recipe: Pick<BotRecipe, "copyKey" | "family" | "formatCopy"> & Partial<Pick<BotRecipe, "postKey">>;
+  recipe: Pick<BotRecipe, "copyKey" | "family" | "formatCopy"> & Partial<Pick<BotRecipe, "postKey" | "tagFamily">>;
   platform: BotPlatform;
   ending: EndingStyle;
   hook: string;

@@ -5378,7 +5378,7 @@
     "wordsTitle": "Words per platform",
     "tabAll": "All platforms",
     "regenerate": "Suggest",
-    "regenerateTip": "Write the title, caption and hashtags again from the clip planner's copy (your edits are replaced)",
+    "regenerateTip": "Write the title, caption and hashtags again from this clip's plan, or from its mode when it has none. Your edits are replaced.",
     "fieldTitle": "Title (YouTube)",
     "fieldCaption": "Caption / description",
     "fieldHashtags": "Hashtags",
@@ -5458,8 +5458,8 @@
       "opened": "upload page opened"
     },
     "clearRecent": "Clear",
-    "defaultTitle": "{mode} · oddly satisfying ball physics",
-    "defaultCaption": "Every bounce is a note. Made with {site}.",
+    "defaultTitle": "{mode} · ball physics simulation",
+    "defaultCaption": "Made with {site}.",
     "shareTo": "Send to {platform}",
     "shareDesktop": "The clip downloaded, the caption is on the clipboard and the {platform} upload page opened – drop the file there and paste.",
     "shareDesktopNoCopy": "The clip downloaded and the {platform} upload page opened – drop the file there and copy the caption from above.",
@@ -5532,7 +5532,10 @@
     "copyDescription": "Copy description",
     "copied": "Copied the words for {platform}.",
     "copiedPart": "Copied.",
-    "copyFailed": "Copying is blocked here. Select the text and copy it yourself."
+    "copyFailed": "Copying is blocked here. Select the text and copy it yourself.",
+    "hashtagsPlaceholder": "#bouncingball #simulation",
+    "wordsFromClip": "Words from this clip's plan.",
+    "wordsFromMode": "Words for {mode}. Edit them to fit your clip."
   },
   "Unlimited": {
     "label": "Wide sliders",

@@ -13,7 +13,15 @@ export interface PublishDraft {
   /** Free text: "#a #b, c" – normalised when composed. */
   hashtags: string;
   overrides: Partial<Record<PublishPlatform, Partial<DraftFields>>>;
+  /**
+   * --- words-from-clip --- Where a first draft's words came from (copy.ts defaultDraft), for the line under the editor. It
+   * stays through an edit of a field. A draft written elsewhere (Loop style, a Library clip's own copy) has none.
+   */
+  source?: DraftSource;
 }
+
+/** --- words-from-clip --- The clip's own plan, its mode's words, or the page's plain ones (a file with no mode). */
+export type DraftSource = "clip" | "mode" | "default";
 
 export interface DraftFields {
   title: string;

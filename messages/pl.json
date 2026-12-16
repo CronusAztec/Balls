@@ -5378,7 +5378,7 @@
     "wordsTitle": "Tekst dla każdej platformy",
     "tabAll": "Wszystkie platformy",
     "regenerate": "Zaproponuj",
-    "regenerateTip": "Napisz tytuł, opis i hashtagi od nowa na podstawie tekstów planera klipów (twoje zmiany zostaną zastąpione)",
+    "regenerateTip": "Napisz tytuł, opis i hashtagi od nowa z planu tego klipu, a gdy go nie ma, z jego trybu. Twoje zmiany zostaną zastąpione.",
     "fieldTitle": "Tytuł (YouTube)",
     "fieldCaption": "Opis",
     "fieldHashtags": "Hashtagi",
@@ -5458,8 +5458,8 @@
       "opened": "otwarto stronę przesyłania"
     },
     "clearRecent": "Wyczyść",
-    "defaultTitle": "{mode} · satysfakcjonująca fizyka piłek",
-    "defaultCaption": "Każde odbicie to nuta. Zrobione w {site}.",
+    "defaultTitle": "{mode} · symulacja fizyki piłek",
+    "defaultCaption": "Zrobione w {site}.",
     "shareTo": "Wyślij na {platform}",
     "shareDesktop": "Klip został pobrany, opis jest w schowku, a strona przesyłania ({platform}) się otworzyła – upuść tam plik i wklej opis.",
     "shareDesktopNoCopy": "Klip został pobrany, a strona przesyłania ({platform}) się otworzyła – upuść tam plik i skopiuj opis z pola powyżej.",
@@ -5532,7 +5532,10 @@
     "copyDescription": "Kopiuj opis",
     "copied": "Skopiowano tekst na {platform}.",
     "copiedPart": "Skopiowano.",
-    "copyFailed": "Kopiowanie jest tu zablokowane. Zaznacz tekst i skopiuj go ręcznie."
+    "copyFailed": "Kopiowanie jest tu zablokowane. Zaznacz tekst i skopiuj go ręcznie.",
+    "hashtagsPlaceholder": "#bouncingball #symulacja",
+    "wordsFromClip": "Tekst z planu tego klipu.",
+    "wordsFromMode": "Tekst dla trybu {mode}. Dopasuj go do swojego klipu."
   },
   "Unlimited": {
     "label": "Szerokie suwaki",

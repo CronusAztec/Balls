@@ -12,6 +12,7 @@ import { isBotFamily, isBotPlatform, isEndingChoice, isLengthBucket, type BotPla
 import { localIsoDate, parseIsoDate, planDaySteps, planTemplateSteps, rerollClipSteps, type ClipPlan, type PlanOptions } from "@/lib/bot/planner";
 import { MAKE_CLIP_ENDING, makeClipPick, type MakeClipFind, type MakeClipKind, type MakeClipPick } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kinds and a start clip's Find)
 import { labGameOf } from "@/lib/labGame"; // --- make-clip-lab --- (round four M3.3: the Mode Lab game a press keeps)
+import type { ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (a type only: the words a made clip keeps of its plan)
 import type { ModeId } from "@/lib/physics/types"; // --- make-clip ---
 import { BOT_COUNT_RANGE, defaultBotOptions, loadBotState, panelLengthAndEnding, panelPlanChoice, saveBotState, type BotOptions, type BotState, type BotStoredPlan } from "@/lib/bot/store";
 import { clarityJudges } from "@/lib/bot/templates"; // --- bot-templates ---
@@ -82,11 +83,16 @@ export interface BotPanelProps {
   lastMade: MadeClip | null;
 }
 
-/** --- make-clip --- A clip made on the page: its kind, its mode and the seed pinned for it (a template's plan or a found run). */
+/**
+ * --- make-clip --- A clip made on the page: its kind, its mode and the seed pinned for it (a template's plan or a found run).
+ * --- words-from-clip --- With the words of a template's plan (its hook and its post, never its series): the Publish block
+ * opens that run's clip with them. A start clip has no plan, so no words.
+ */
 export interface MadeClip {
   kind: MakeClipKind;
   mode: ModeId;
   seed: number;
+  words?: ClipWords;
 }
 
 export interface UseViralBotOptions {
@@ -430,7 +436,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
         await latest.current.selectMelody(clip.melodyId);
         await nextCommit();
         latest.current.pinSeed(clip.seed);
-        const made: MadeClip = { kind: "template", mode: clip.settings.mode, seed: clip.seed };
+        const made: MadeClip = { kind: "template", mode: clip.settings.mode, seed: clip.seed, words: { hook: clip.hook, post: clip.post } }; // --- words-from-clip ---
         setLastMade(made);
         return made;
       } catch {

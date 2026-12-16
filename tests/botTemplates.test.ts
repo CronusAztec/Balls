@@ -91,7 +91,7 @@ import { intentView, screenView } from "@/lib/crew/dossier";
 import { STUDIO_RENDER_WORLD, studioTemplates } from "@/lib/agentKit/studioKit"; // --- templates --- (studio round 1, 1)
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "@/lib/blueprint/catalog"; // --- templates --- (AI studio step 6)
 import { END_HOLD_SEC as LAB_END_HOLD_SEC } from "@/lib/physics/modes/blueprint";
-import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD } from "@/lib/bot/copy";
+import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD, copyString, parseHashtags } from "@/lib/bot/copy"; // (--- words-from-clip --- copyString, parseHashtags)
 import { defaultSongRingFields, resolveSongRingFields } from "@/lib/physics/modes/songRing"; // --- song-ring ---
 import { defaultSandPlateFields, resolveSandPlateFields } from "@/lib/physics/modes/sandPlate"; // --- sand-plate ---
 import { crowding, drawnHookText, endBannersShown, overlaysOf, SIMPLE_TRAIL_THICKNESS, textOverActionSec, wordCount } from "@/lib/crew/simplicity";
@@ -548,7 +548,7 @@ const BOT_DIGESTS: readonly (readonly [string, number, number])[] = [
   ["pendulum-wave", 3496796328, 2513376003],
   ["polyrhythm", 2825778873, 904885007],
   ["drop-symphony", 1321345401, 1949178032],
-  ["glass-smash", 3393907217, 512740862],
+  ["glass-smash", 2497111475, 1931926176], // --- words-from-clip --- (round five S1.3) its post carries no rhythm tags: GLASS_WITH_SERIES_TAGS
   ["string-battle", 1277820912, 4028239604],
   ["territory", 2718466655, 3666361527],
   ["battle-royale", 1330852376, 1619894476],
@@ -566,6 +566,12 @@ const BOT_SEARCH_DIGESTS: readonly (readonly [string, number])[] = [
   ["square-race", 2188407354],
 ];
 const BOT_DAY_DIGEST = 4171265516;
+/**
+ * --- words-from-clip --- (round five S1.3) Glass Smash's two digests as recorded before the templates. Its post has dropped
+ * the rhythm series' tags since (playbook.ts `tagFamily: null`: a pane of glass breaking is no #polyrhythm), so its row above
+ * holds the plan as it is now. Planned without that field, the recipe still gives the recorded plan, byte for byte.
+ */
+const GLASS_WITH_SERIES_TAGS = [3393907217, 512740862] as const;
 
 describe("the bot's own look", () => {
   /**
@@ -619,6 +625,32 @@ describe("the bot's own look", () => {
       expect(digest(searched), id).toBe(d);
     }
     expect(digest(day)).toBe(BOT_DAY_DIGEST);
+  });
+
+  // --- words-from-clip --- (round five S1.3)
+  it("plans Glass Smash as recorded but for its post's tags: with the rhythm series' tags back it is the recorded plan, byte for byte", { timeout: 120_000 }, () => {
+    const { tagFamily, ...asRecorded } = recipeById("glass-smash")!;
+    expect([tagFamily, asRecorded.family]).toEqual([null, "rhythm"]);
+    const recorded = [
+      planClip(asRecorded, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }),
+      planClip(asRecorded, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }),
+    ];
+    expect(recorded.map(digest)).toEqual([...GLASS_WITH_SERIES_TAGS]);
+    const [, ...now] = planRecipes().recipes.find(([id]) => id === "glass-smash")!;
+    for (const [i, plan] of now.entries()) {
+      // the plan as it is now is that one with other tags in its post, and nothing else: the settings, the seed, the hook, the words
+      expect({ ...plan, post: { ...plan.post, hashtags: recorded[i].post.hashtags, caption: recorded[i].post.caption } }).toEqual(recorded[i]);
+      const [was, is] = [recorded[i].post.hashtags, plan.post.hashtags];
+      const series = parseHashtags(copyString(i === 0 ? COPY.en : COPY.pl, "hashtags.rhythm"));
+      expect(series.length).toBeGreaterThan(0);
+      // the series' tags are out and every other tag it had stays, in its order (the copy's common tags fill the room they left)
+      expect(is.filter((t) => series.includes(t))).toEqual([]);
+      expect(was.filter((t) => !series.includes(t))).toEqual(is.slice(0, was.length - was.filter((t) => series.includes(t)).length));
+      expect(was.filter((t) => series.includes(t)).length).toBeGreaterThan(0);
+      expect(is.length).toBeLessThanOrEqual(was.length);
+      expect(plan.post.caption.split("\n\n").slice(0, -1)).toEqual(recorded[i].post.caption.split("\n\n").slice(0, -1));
+      expect(plan.post.caption.split("\n\n").at(-1)).toBe(is.join(" "));
+    }
   });
 
   it("carries the fields the digest leaves out at their defaults in every plan (no search, a search, a day)", { timeout: 120_000 }, () => {
