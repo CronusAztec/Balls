@@ -113,17 +113,19 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
             {/* relative: the table's sr-only labels are absolutely positioned and would otherwise escape this scroller and widen the page on a phone */}
             {/* --- site-nav --- a tab stop with a name: on a phone the table scrolls sideways, and the arrow keys must reach it */}
             <div className="relative mt-6 overflow-x-auto" tabIndex={0} role="group" aria-labelledby="pricing-compare">
-              <table className="w-full min-w-[480px] border-collapse text-left text-md" data-testid="pricing-compare">
+              {/* --- pricing-phone --- (round five sweep) under 640 px the table is as wide as the page and its Free and Pro columns
+                narrower, the feature names wrapping: at 480 px wide it showed a phone the names alone, Free and Pro off the screen */}
+              <table className="w-full border-collapse text-left text-md sm:min-w-[480px]" data-testid="pricing-compare">
                 <caption className="sr-only">{t("compare.title")}</caption>
                 <thead>
                   <tr className={row}>
                     <th scope="col" className="py-3 pr-4 font-medium text-ink-3">
                       <span className="eyebrow">{t("compare.feature")}</span>
                     </th>
-                    <th scope="col" className="w-24 py-3 text-center">
+                    <th scope="col" className="w-[4.5rem] py-3 text-center sm:w-24">
                       <span className="eyebrow text-ink-3">{t("compare.free")}</span>
                     </th>
-                    <th scope="col" className="w-24 py-3 text-center">
+                    <th scope="col" className="w-[4.5rem] py-3 text-center sm:w-24">
                       <span className="eyebrow text-accent">{t("compare.pro")}</span>
                     </th>
                   </tr>
