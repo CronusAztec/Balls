@@ -3501,7 +3501,7 @@
     "runEndExport": "Eksportuj",
     "buttonTip": "Tworzy klip klatka po klatce od początku bieżącego przebiegu zamiast nagrywać ekran – zwykle szybciej niż w czasie rzeczywistym, bez gubienia klatek, a to samo ziarno zawsze daje ten sam film. Używa rozdzielczości, czasu trwania i liczby klatek z sekcji Nagrywanie; symulacja jest w tym czasie wstrzymana.",
     "preparing": "Przygotowywanie eksportu…",
-    "rendering": "Renderowanie klatki {frame} z {frames}",
+    "rendering": "Klatka {frame} z {frames}",
     "mixing": "Miksowanie i kodowanie dźwięku…",
     "finishing": "Zapisywanie pliku…",
     "progressLabel": "Postęp szybkiego eksportu",
