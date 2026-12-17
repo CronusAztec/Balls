@@ -14863,6 +14863,99 @@ await smokeBlock("panel-basics", async () => {
       `(${JSON.stringify({ drawing: dead.drawingStarter, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
     );
   }
+  // --- panel-foot --- (round five S3.3) the panel's foot keeps one height in every group: Reset Category stands in it on
+  // the Mode block too, off, with a title that says what turns it on. Before, it came and went with the group, so the foot
+  // was 49 px on Mode and 93 px in a group at 1280 px in English (61 and 117 px in the 272 px high panel of a phone held
+  // sideways) and the panel's end moved with every change of group. In a group it resets that group and no other, as it did.
+  {
+    const feet = {};
+    const titles = Object.fromEntries(["en", "pl", "es"].map((lang) => [lang, JSON.parse(fs.readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), "utf8")).Controls.resetSectionNone]));
+    const views = [
+      ["1280", { viewport: { width: 1280, height: 720 } }],
+      ["sideways", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }],
+    ];
+    for (const [name, options] of views) {
+      for (const lang of ["en", "pl", "es"]) {
+        const row = (feet[`${name}-${lang}`] = {});
+        const c = await browser.newContext(options);
+        try {
+          const p = await c.newPage();
+          p.on("pageerror", (e) => pbErrors.push(`pageerror (panel-foot ${name} ${lang}): ${e.message}`));
+          p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (panel-foot ${name} ${lang}): ${m.text()}`));
+          const press = (l) => (options.hasTouch ? l.tap() : l.click());
+          const footNow = () =>
+            p.evaluate(() => {
+              const foot = document.querySelector(".studio-panel-foot");
+              const reset = foot?.querySelector('[data-testid="studio-reset-section"]');
+              return {
+                h: foot ? Math.round(foot.getBoundingClientRect().height * 10) / 10 : -1,
+                panel: Math.round(document.getElementById("studio-panel")?.getBoundingClientRect().height ?? -1), // (the panel's height: 272 px on a phone held sideways)
+                group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
+                reset: reset ? { off: reset.disabled, title: reset.getAttribute("title"), shown: reset.getClientRects().length > 0 } : null,
+                resetAll: !!foot?.querySelector('[data-testid="studio-reset-all"]'),
+              };
+            });
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+          await p.waitForTimeout(400);
+          row.mode = await footNow();
+          for (const group of ["ball", "recording"]) {
+            await press(p.locator(`.studio-rail-item[data-section="${group}"]`));
+            await p.waitForFunction((g) => document.querySelector(".studio")?.getAttribute("data-studio-active") === g, group, { timeout: 5000 }).catch(() => {});
+            await p.waitForTimeout(300);
+            row[group] = await footNow();
+          }
+        } catch (err) {
+          row.error = String(err).split("\n")[0].slice(0, 200);
+        } finally {
+          await c.close().catch(() => {});
+        }
+      }
+    }
+    check(
+      "panel basics: the panel's foot is as tall on the Mode block as in Ball & Physics and in Recording, at 1280 px and in the 272 px high panel of a phone held sideways (844 × 390), in en, pl and es",
+      Object.keys(feet).length === 6 && Object.values(feet).every((r) => !r.error && r.mode.h > 0 && r.mode.h === r.ball.h && r.mode.h === r.recording.h && r.mode.group === "mode" && r.ball.group === "ball" && r.recording.group === "recording") && ["en", "pl", "es"].every((lang) => feet[`sideways-${lang}`].mode.panel === 272),
+      `(${JSON.stringify(Object.fromEntries(Object.entries(feet).map(([k, r]) => [k, r.error ?? [r.mode.h, r.ball.h, r.recording.h, r.mode.panel]])))})`,
+    );
+    check(
+      "panel basics: on the Mode block Reset Category is shown, off, with a title in the page's language that says to open a group; in a group it is on, with no title, beside Reset All",
+      Object.entries(feet).every(([key, r]) => !r.error && !!r.mode.reset && r.mode.reset.shown && r.mode.reset.off && r.mode.reset.title === titles[key.split("-")[1]] && !!r.ball.reset && r.ball.reset.shown && !r.ball.reset.off && r.ball.reset.title === null && !!r.recording.reset && !r.recording.reset.off && r.mode.resetAll && r.ball.resetAll) && titles.en === "Open a group to reset its settings." && new Set(Object.values(titles)).size === 3,
+      `(${JSON.stringify({ titles, feet: Object.fromEntries(Object.entries(feet).map(([k, r]) => [k, r.error ?? { mode: r.mode.reset, ball: r.ball.reset }])) })})`,
+    );
+    // off, it takes no press: nothing of the link changes. In Ball & Physics it resets that group (the ball's speed goes back
+    // to its default and leaves the link) and no other (the wall count of 3 stays)
+    const reset = {};
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    try {
+      const p = await c.newPage();
+      p.on("pageerror", (e) => pbErrors.push(`pageerror (panel-foot reset): ${e.message}`));
+      p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (panel-foot reset): ${m.text()}`));
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(400);
+      const link = () => { const q = new URL(p.url()).searchParams; return { s: q.get("s"), wc: q.get("wc") }; };
+      const button = p.getByTestId("studio-reset-section");
+      reset.before = link();
+      await button.click({ force: true, timeout: 3000 }).catch(() => {});
+      await p.waitForTimeout(600);
+      reset.pressedOff = { ...link(), off: await button.isDisabled() };
+      await p.locator('.studio-rail-item[data-section="ball"]').click();
+      await p.waitForFunction(() => document.querySelector(".studio")?.getAttribute("data-studio-active") === "ball", null, { timeout: 5000 }).catch(() => {});
+      reset.speed = await p.locator('#studio-panel input[data-number-field="ballSpeed"]').first().inputValue().catch(() => null);
+      await button.click({ timeout: 5000 });
+      await p.waitForFunction(() => !new URL(location.href).searchParams.has("s"), null, { timeout: 5000 }).catch(() => {});
+      reset.after = { ...link(), speed: await p.locator('#studio-panel input[data-number-field="ballSpeed"]').first().inputValue().catch(() => null), off: await button.isDisabled() };
+    } catch (err) {
+      reset.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    check(
+      "panel basics: a press on the Reset Category of the Mode block changes nothing, and in Ball & Physics it resets that group alone (the ball's speed of 900 goes back to 400, the wall count of 3 stays)",
+      !reset.error && reset.before.s === "900" && reset.before.wc === "3" && reset.pressedOff.off && reset.pressedOff.s === "900" && reset.pressedOff.wc === "3" && reset.speed === "900" && reset.after.s === null && reset.after.wc === "3" && reset.after.speed === "400" && !reset.after.off,
+      `(${JSON.stringify(reset)})`,
+    );
+  }
   check("panel-basics: no page errors", pbErrors.length === 0, pbErrors.length ? `\n   ${pbErrors.slice(0, 5).join("\n   ")}` : "");
 }
 // --- end panel-basics ---

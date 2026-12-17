@@ -640,6 +640,7 @@
     "resetSection": "Reset Category",
     "resetAll": "Reset All",
     "resetAllTip": "Every setting of this mode goes back to its default. Undo takes it back.",
+    "resetSectionNone": "Open a group to reset its settings.",
     "topTextTip": "Custom text overlay displayed above the physics arena.",
     "bottomTextTip": "Custom text overlay displayed below the physics arena.",
     "textSizeTip": "Adjust the font size of the text overlays.",

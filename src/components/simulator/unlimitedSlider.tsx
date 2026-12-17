@@ -15,7 +15,6 @@ import { createContext, useContext, type ReactNode } from "react";
 import { RANGES, unlimitedSettingKeys } from "@/lib/settings";
 import { LINEAR_SPAN, SLIDER_SPAN, hasWideTrack, isBoundedKey, isIntegerRange, moveWideTap, sliderPosition, sliderValue, startWideTap, wideTrackTapValue, type NumericRange, type WideTap } from "@/lib/unlimited"; // (--- wide-tap --- startWideTap, moveWideTap, wideTrackTapValue)
 import { floorOf, formatCompact, type NumberRules } from "@/lib/uncap";
-import { ACCENT, ACCENT_LIGHT } from "@/lib/site";
 
 /** Whether the Wide sliders switch is on for the panel (Controls.tsx provides it; --- unlimited-sizes --- on by default). */
 export const UnlimitedContext = createContext(true);
@@ -58,14 +57,23 @@ export function rulesForRange(range: NumericRange, key: string | undefined = key
   return { min: Number.isFinite(floor.min) ? floor.min : undefined, ...(floor.above ? { above: true } : {}), integer: isIntegerRange(range) };
 }
 
-/** The wide track: lime up to the thumb, a warmer tint over the part above the comfort range. */
-function trackStyle(pos: number) {
+// --- panel-foot --- (round five S3.3) the wide track in the site's own colours. It drew its empty part in a grey of its
+// own and the part past the comfort range in a brown, on every slider, all the time (Wide sliders is on by default): a
+// warning colour with nothing to warn about. Now the track is the panel's own surface (as a plain slider's, sliderStyle()), the fill
+// the accent, the comfort range's end a 1 px tick on the empty track, and amber only where the thumb is past that end.
+/** Amber: the fill past the comfort range, and only there. */
+export const WIDE_TRACK_AMBER = "#f59e0b";
+
+/** The wide track for a slider position (0 … `SLIDER_SPAN`): the accent up to the thumb, amber past the comfort range. */
+export function trackStyle(pos: number) {
   const pct = (pos / SLIDER_SPAN) * 100;
   const normal = (LINEAR_SPAN / SLIDER_SPAN) * 100;
-  const fill = pos > LINEAR_SPAN ? `${ACCENT_LIGHT} 0%, ${ACCENT} ${normal}%, #f59e0b ${pct}%` : `${ACCENT_LIGHT} 0%, ${ACCENT} ${pct}%`;
+  const fill = pos > LINEAR_SPAN ? `var(--color-accent) 0%, var(--color-accent) ${normal}%, ${WIDE_TRACK_AMBER} ${normal}%, ${WIDE_TRACK_AMBER} ${pct}%` : `var(--color-accent) 0%, var(--color-accent) ${pct}%`;
+  // (the tick stands on the empty track only: once the fill reaches the comfort range's end the fill's own colour change marks it)
+  const empty = pos < LINEAR_SPAN ? `var(--color-surface-3) ${pct}%, var(--color-surface-3) ${normal}%, var(--color-line-strong) ${normal}%, var(--color-line-strong) calc(${normal}% + 1px), var(--color-surface-3) calc(${normal}% + 1px)` : `var(--color-surface-3) ${pct}%`;
   return {
-    background: `linear-gradient(to right, ${fill}, #27272a ${pct}%, #27272a ${normal}%, #3f2a12 ${normal}%, #3f2a12 100%)`,
-    accentColor: ACCENT,
+    background: `linear-gradient(to right, ${fill}, ${empty}, var(--color-surface-3) 100%)`,
+    accentColor: "var(--color-accent)",
   };
 }
 

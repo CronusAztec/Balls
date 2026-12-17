@@ -640,6 +640,7 @@
     "resetSection": "Restablecer categoría",
     "resetAll": "Restablecer todo",
     "resetAllTip": "Cada ajuste de este modo vuelve a su valor inicial. Deshacer lo revierte.",
+    "resetSectionNone": "Abre un grupo para restablecer sus ajustes.",
     "topTextTip": "Texto personalizado que se muestra sobre la arena.",
     "bottomTextTip": "Texto personalizado que se muestra bajo la arena.",
     "textSizeTip": "Ajusta el tamaño de fuente de los textos superpuestos.",

@@ -640,6 +640,7 @@
     "resetSection": "Resetuj kategorię",
     "resetAll": "Resetuj wszystko",
     "resetAllTip": "Każde ustawienie tego trybu wraca do domyślnego. Cofnij przywraca poprzednie.",
+    "resetSectionNone": "Otwórz grupę, aby zresetować jej ustawienia.",
     "topTextTip": "Własny tekst wyświetlany nad areną.",
     "bottomTextTip": "Własny tekst wyświetlany pod areną.",
     "textSizeTip": "Dostosuj rozmiar czcionki nakładek tekstowych.",

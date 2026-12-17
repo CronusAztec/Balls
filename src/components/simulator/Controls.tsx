@@ -2410,15 +2410,22 @@ export default function Controls(props: ControlsProps) {
     <div className="studio-panel-foot flex-wrap">
       {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
       <div className="-ml-2 flex flex-wrap items-center gap-x-1">
-        {resettable && !search && (
+        {/* --- panel-foot --- (round five S3.3) Reset Category stands in the foot on the Mode block too, off, with a title that
+            says what turns it on: it came and went with the group, so the foot was 49 px on the Mode block and 93 px in a
+            group (1280 px, en) and the panel's end moved with every change of group. In a group it resets that group alone */}
+        {!search && (
           <Button
             variant="ghost"
             size="sm"
             icon={<IconReset size={16} />}
+            disabled={!resettable}
+            title={resettable ? undefined : t("resetSectionNone")}
             onClick={() => {
+              if (!resettable) return;
               props.onResetSection(resettable);
               setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
             }}
+            data-testid="studio-reset-section"
           >
             {t("resetSection")}
           </Button>
