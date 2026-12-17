@@ -9187,13 +9187,24 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   const light = await canvasData();
   await page.goto(`${BASE}/en/simulator/?mode=classic&ac=4&al=grid&gap=0&nb=20000&smo=0`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Start Simulator/ }).click();
-  const behind = await page
-    .waitForFunction(() => {
-      const d = document.querySelector("main canvas")?.dataset;
-      return d?.splitSlowMotion === "0" && d.splitRealtimeSlow === "1" ? { ...d } : null;
-    }, null, { timeout: 30000 })
-    .then((h) => h.jsonValue())
-    .catch(() => null);
+  // (tier 2, round five) the race runs at a quarter of the machine's speed (the phone's speed, as make-clip uses) until its badge
+  // is read: unslowed, the four arenas of 20,000 balls measured x0.55-0.75 of real time in November's runs and x0.82-0.9 in
+  // December's, and on a 4-CPU machine they kept up (never under 0.9 in 30 s) in two of three tier-2 runs; slowed, about x0.29
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  let behind;
+  try {
+    behind = await page
+      .waitForFunction(() => {
+        const d = document.querySelector("main canvas")?.dataset;
+        return d?.splitSlowMotion === "0" && d.splitRealtimeSlow === "1" ? { ...d } : null;
+      }, null, { timeout: 30000 })
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+  } finally {
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+    await cdp.detach().catch(() => {});
+  }
   // (the badge shows below SLOW_BADGE_BELOW, 0.9 of real time, and the element holds the ratio to three decimals: a race
   // caught the frame its badge first shows can read "0.900", a rate from 0.8995 up to just under 0.9, as on CI's runners)
   check(
