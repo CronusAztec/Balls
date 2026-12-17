@@ -7729,9 +7729,9 @@
     "checking": "Playing the run ahead",
     "stale": "Changed since this check. Check again.",
     "firstHit": {
-      "ok": "First hit at {sec} s.",
-      "late": "First hit at {sec} s. The clip opens on a wait.",
-      "none": "Nothing is hit in this clip."
+      "ok": "First sound at {sec} s.",
+      "late": "First sound at {sec} s. The clip opens on a wait.",
+      "none": "The run makes no sound in this clip."
     },
     "ending": {
       "ok": "The run ends at {sec} s, inside the clip.",

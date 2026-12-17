@@ -5,6 +5,7 @@ import type { SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings, runNeverFinishes, type FinderRequest } from "@/lib/simulation/finder";
 import { pageFinderRequest, type PageFinderInputs } from "@/lib/simulation/pageFinderRequest";
 import { ctfSettingsOf } from "@/lib/physics/modes/arenaGames";
+import { orbGridSettingsOf } from "@/lib/physics/modes/orbGrid";
 import { MODE_IDS } from "@/lib/physics/types";
 import { SCORE_SLICE_MS } from "./score";
 
@@ -13,8 +14,9 @@ import { SCORE_SLICE_MS } from "./score";
  * the run ahead, off screen, in its own world and with its own song, melody and On beat (Simulator.tsx builds the request the
  * way its Find does, `pageFinderRequest`), and these functions turn what that run did into three lines:
  *
- * - First hit: the run's first sound (the planner's first impact), "ok" up to the planner's own mark (FIRST_IMPACT_SEC), a note
- *   after it, and a note when nothing is hit inside the clip.
+ * - First sound: the run's first sound (the planner's first impact), "ok" up to the planner's own mark (FIRST_IMPACT_SEC), a
+ *   note after it, and a note when the run makes no sound inside the clip. (S4 review) The line says "sound", not "hit": a
+ *   look's first sound can be its start sound or a note, not a collision.
  * - Ending: where the run ends against the Clip Length. A run that ends after the clip carries one fix, the Clip Length that
  *   holds the end with a second to spare, unless the clip's length is part of the run itself (a Capture the Flag game's time
  *   limit), where a longer clip would play another run. A look that loops says so, and a run with no end says so.
@@ -107,12 +109,13 @@ export type ClipCheckPage = Pick<PageFinderInputs, "physicsConfig" | "rhythmBeat
 /**
  * The request the check plays: the page's Find request for these settings (`pageFinderRequest`: the page's world, song, melody
  * and On beat), aimed at the Clip Length and followed as far as Find follows a run. Capture the Flag keeps the time limit the
- * stage plays (its clip), where Find widens it to search.
+ * stage plays (its clip), where Find widens it to search; (S4 review) Bouncing Orbs keeps the stage's end at the clip, where
+ * Find follows its orbs until they rest.
  */
 export function clipCheckRequest(settings: SimulatorSettings, page: ClipCheckPage): FinderRequest {
   const clipSec = settings.recordingDuration;
   const request = pageFinderRequest(settings, { ...page, targetSec: clipSec, toleranceSec: 0, maxSeeds: 1, depthBudgetMs: 0, panelTargetSec: clipSec, panelToleranceSec: 0 });
-  return { ...request, modeSettings: { ...request.modeSettings, ctf: ctfSettingsOf(settings) } };
+  return { ...request, modeSettings: { ...request.modeSettings, ctf: ctfSettingsOf(settings), orbGrid: orbGridSettingsOf(settings) } };
 }
 
 /** Whether the Clip Length `clipSec` plays another run than the settings' own (a Capture the Flag game's time limit follows it). */

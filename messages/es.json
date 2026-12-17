@@ -7727,11 +7727,11 @@
     "run": "Revisar esta partida",
     "stop": "Detener",
     "checking": "Reproduciendo la partida por adelantado",
-    "stale": "Algo cambió desde la revisión. Vuelve a revisarla.",
+    "stale": "Algo cambió desde la revisión. Vuelve a revisar la partida.",
     "firstHit": {
-      "ok": "Primer impacto a los {sec} s.",
-      "late": "Primer impacto a los {sec} s. El clip empieza con una espera.",
-      "none": "En este clip no hay ningún impacto."
+      "ok": "Primer sonido a los {sec} s.",
+      "late": "Primer sonido a los {sec} s. El clip empieza con una espera.",
+      "none": "En este clip la partida no emite ningún sonido."
     },
     "ending": {
       "ok": "La partida termina a los {sec} s, dentro del clip.",

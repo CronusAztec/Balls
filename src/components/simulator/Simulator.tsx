@@ -4283,9 +4283,12 @@ export default function Simulator() {
 
   // --- clip-check --- (round five S4.1) the Clip check's run (studio/ClipCheck.tsx): the run on the stage (its pinned seed, else the
   // one it plays), played ahead off screen in the page's own world with its song, melody and On beat (the request the page's Find
-  // builds: lib/insights/clipCheck.ts clipCheckRequest) to its own end, in slices that Stop ends. The run checked is then pinned, as
-  // Find pins a found run, so Start, Record and Export play what the lines describe; not when the page moved on meanwhile (another
-  // setting, another pinned run), whose lines then read "check again". The stamp names the settings and the run the lines are for.
+  // builds: lib/insights/clipCheck.ts clipCheckRequest) to its own end, in slices that Stop ends. The run checked is pinned, as
+  // Find pins a found run, so Start, Record and Export play what the lines describe. (S4 review) It is pinned at the press, so the
+  // stage goes back to the run's start on the visitor's own tap: a Start, a recording or an export begun while the check plays
+  // already plays that run, and nothing resets under them when the check ends. Stop unpins it again (unpinning moves nothing on
+  // the stage), unless the page has pinned another run since. A change of the settings or of the pinned run after the press
+  // makes the lines read "check again": the stamp names the settings and the run the lines are for.
   const settingsStamp = useMemo(() => JSON.stringify(settings), [settings]);
   const checkClip = useCallback(
     async (signal: AbortSignal, onProgress: (share: number) => void): Promise<ClipCheckResult | null> => {
@@ -4295,15 +4298,20 @@ export default function Simulator() {
       const page: ClipCheckPage = { physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture };
       const pinnedBefore = engine.getPinnedSeed();
       const seed = pinnedBefore ?? engine.getSeed();
+      const pinned = pinnedBefore === null && themeLookRef.current === own;
+      if (pinned) pinBotSeed(seed);
       const request = clipCheckRequest(own, page);
       const facts = await clipCheckRun(request, seed, { signal, onProgress });
-      if (!facts || signal.aborted) return null;
+      if (!facts || signal.aborted) {
+        if (pinned && engineRef.current === engine && engine.getPinnedSeed() === seed) {
+          engine.setSeed(null);
+          setPinnedSeed(null);
+        }
+        return null;
+      }
       const look = clipCheckLook(request, seed);
       const lengthMovesRun = facts.endSec !== null && clipLengthMovesRun(own, page, clipCheckFixSec(facts.endSec));
       const lines = clipCheckOf({ facts, clipSec: own.recordingDuration, ...look, wordsOn: wordsOnClip(own), lengthMovesRun });
-      const steady = engineRef.current === engine && themeLookRef.current === own && engine.getPinnedSeed() === pinnedBefore;
-      const pinned = steady && pinnedBefore !== seed;
-      if (pinned) pinBotSeed(seed);
       return { lines, stamp: `${JSON.stringify(own)}|${seed}`, pinned };
     },
     [settings, paintPicture, pinBotSeed],

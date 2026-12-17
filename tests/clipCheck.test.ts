@@ -117,6 +117,20 @@ describe("clip-check: the run is the page's own, played to its own end", () => {
     expect(clipLengthMovesRun(s, page, 38)).toBe(false);
   });
 
+  it("(S4 review) Bouncing Orbs ends where the stage ends it, at its clip at the latest, with no fix", () => {
+    for (const s of [startLook("orbGrid"), settingsFromSearchParams(new URLSearchParams(GALLERY.find((g) => g.id === "aurora-orbs")!.query))]) {
+      const page = pageOf(s);
+      // the stage's own Bouncing Orbs settings (its end at the clip), not Find's (its orbs followed until they rest)
+      expect(clipCheckRequest(s, page).modeSettings.orbGrid?.maxSec).toBe(s.recordingDuration);
+      expect(clipLengthMovesRun(s, page, s.recordingDuration + 8)).toBe(true);
+      const { facts: f, lines } = check(s, 1);
+      expect(f.endSec).not.toBeNull();
+      expect(f.endSec!).toBeLessThanOrEqual(s.recordingDuration + 1e-6);
+      expect(line(lines, "ending")).toMatchObject({ words: "ending.ok" });
+      expect(line(lines, "ending").fix).toBeUndefined();
+    }
+  });
+
   it("each start look and every gallery look answers three lines, and a fix only where the run ends past the clip", { timeout: 300_000 }, () => {
     const looks: [string, SimulatorSettings, number][] = MODE_IDS.map((mode) => [`start:${mode}`, startLook(mode), 1]);
     for (const g of GALLERY) {

@@ -6151,7 +6151,7 @@
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
       "shelvesLabel": "Przejdź do rodziny",
-      "live": "Działa",
+      "live": "Odtwarzanie",
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",
       "previewOpen": "Otwórz tryb {mode} w studiu",
@@ -7729,14 +7729,14 @@
     "checking": "Odtwarzam przebieg z wyprzedzeniem",
     "stale": "Od sprawdzenia coś się zmieniło. Sprawdź jeszcze raz.",
     "firstHit": {
-      "ok": "Pierwsze uderzenie po {sec} s.",
-      "late": "Pierwsze uderzenie po {sec} s. Klip zaczyna się od czekania.",
-      "none": "W tym klipie nie ma żadnego uderzenia."
+      "ok": "Pierwszy dźwięk po {sec} s.",
+      "late": "Pierwszy dźwięk po {sec} s. Klip zaczyna się od czekania.",
+      "none": "W tym klipie przebieg nie wydaje żadnego dźwięku."
     },
     "ending": {
       "ok": "Przebieg kończy się po {sec} s i mieści się w klipie.",
       "outside": "Przebieg kończy się po {sec} s. Klip urywa się po {clip} s.",
-      "loop": "Ten przebieg się zapętla i nie ma końca do zachowania. Eksportuj całe pętle ukrywa szew.",
+      "loop": "Ten przebieg się zapętla, więc nie ma zakończenia. Opcja „Eksportuj całe pętle” ukrywa szew.",
       "none": "Ten przebieg nie kończy się w ciągu {sec} s."
     },
     "words": {

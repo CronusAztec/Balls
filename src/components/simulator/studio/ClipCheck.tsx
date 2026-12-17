@@ -11,11 +11,14 @@ import type { ClipCheckLine, ClipCheckLineId } from "@/lib/insights/clipCheck";
 /*
  * --- clip-check --- (round five S4.1) The Clip check row of the Recording group (Controls.tsx, a fold row): Check this run plays
  * the run on the stage ahead, off screen, through the page's own callback (Simulator.tsx: the request its Find builds, the seed
- * the stage plays, pinned once checked), and shows three lines (lib/insights/clipCheck.ts): first hit, ending, words. Nothing
+ * the stage plays, pinned at the press), and shows three lines (lib/insights/clipCheck.ts): first sound, ending, words. Nothing
  * runs until it is pressed; Stop ends it and leaves the rows empty. The rows keep one height whatever they say (each holds
  * every wording it can show, unseen, in one grid cell), so the panel never jumps when the lines arrive. A change of the
  * settings or of the run after the check marks the lines with "Check again". No score, no grade: a footer says these are the
  * site's own rules.
+ * (S4 review) The list is named after the row and is a polite live region, so a screen reader hears the lines when they
+ * arrive. Check and Stop share one place, so a Stop within STOP_GUARD_MS of the press is taken for a double tap and ignored.
+ * The fix gives the focus back to Check (the fix is disabled once the lines are out of date).
  */
 
 /** Search keys of the row (SECTION_KEYS.recording in Controls.tsx; its label is Controls.clipCheck). */
@@ -29,7 +32,7 @@ export interface ClipCheckResult {
 }
 
 export interface ClipCheckPanelProps {
-  /** Plays the run on the stage ahead and pins it (null: stopped, or the stage moved on). */
+  /** Pins the run on the stage and plays it ahead (null: stopped, and the run unpinned again). */
   run: (signal: AbortSignal, onProgress: (share: number) => void) => Promise<ClipCheckResult | null>;
   /** The page's settings and pinned run now: lines checked under another stamp ask to be checked again. */
   stamp: string;
@@ -62,11 +65,16 @@ const ROOM: Record<ClipCheckLineId, ClipCheckLine[]> = {
   ],
 };
 const ROWS: ClipCheckLineId[] = ["firstHit", "ending", "words"];
+/** A Stop this soon after the press is the second tap of a double tap on the shared button (ms). */
+const STOP_GUARD_MS = 400;
 
 export default function ClipCheck({ search, matches, check, onFix }: { search: string; matches: Matcher; check: ClipCheckPanelProps; onFix: (recordingDuration: number) => void }) {
   const t = useTranslations("ClipCheck");
+  const controls = useTranslations("Controls");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const abortRef = useRef<AbortController | null>(null);
+  const startedAtRef = useRef(0);
+  const runRef = useRef<HTMLButtonElement | null>(null);
   // (a row closed or a group left mid check stops it: nothing plays on unseen)
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -74,6 +82,7 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
     if (abortRef.current || check.disabled) return;
     const controller = new AbortController();
     abortRef.current = controller;
+    startedAtRef.current = performance.now();
     setPhase({ kind: "running", share: 0 });
     try {
       const result = await check.run(controller.signal, (share) => {
@@ -85,6 +94,7 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
     }
   };
   const stop = () => {
+    if (performance.now() - startedAtRef.current < STOP_GUARD_MS) return;
     abortRef.current?.abort();
     abortRef.current = null;
     setPhase({ kind: "idle" });
@@ -105,7 +115,14 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
             className={buttonClass({ variant: "secondary", size: "sm", wrap: true })}
             disabled={room || stale || running}
             tabIndex={room ? -1 : undefined}
-            onClick={room ? undefined : () => onFix(l.fix!.recordingDuration)}
+            onClick={
+              room
+                ? undefined
+                : () => {
+                    onFix(l.fix!.recordingDuration);
+                    runRef.current?.focus();
+                  }
+            }
             data-clip-check-fix={room ? undefined : l.fix.recordingDuration}
           >
             {t("fix.length", { sec: room ? ROOM_CLIP : l.fix.recordingDuration })}
@@ -123,7 +140,7 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
         <div className="flex items-center gap-3">
           <div className="grid shrink-0">
             {/* (Check and Stop share one place: the button keeps the wider word's width) */}
-            <Button size="sm" variant="secondary" onClick={running ? stop : () => void start()} disabled={!running && check.disabled} className="col-start-1 row-start-1" data-clip-check-run="">
+            <Button size="sm" variant="secondary" onClick={running ? stop : () => void start()} disabled={!running && check.disabled} className="col-start-1 row-start-1" data-clip-check-run="" ref={runRef}>
               {running ? t("stop") : t("run")}
             </Button>
             {[t("run"), t("stop")].map((words) => (
@@ -147,7 +164,7 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
             </div>
           </div>
         </div>
-        <ul className={cx("space-y-2 text-xs", stale ? "text-ink-3" : "text-ink-2")} aria-label={t("run")}>
+        <ul className={cx("space-y-2 text-xs", stale ? "text-ink-3" : "text-ink-2")} aria-label={controls("clipCheck")} aria-live="polite">
           {ROWS.map((id) => {
             const shown = result?.lines.find((l) => l.id === id) ?? null;
             return (

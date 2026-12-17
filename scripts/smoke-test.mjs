@@ -28103,8 +28103,13 @@ await smokeBlock("clip-check", async () => {
   // keeps the stage drawing, and Stop mid check leaves the rows empty and the page answering; Focus Shot gives the loop note; the panel's scroll height is the same
   // before and after a result; nothing runs until asked; a split screen offers no row; on a 390 × 844 phone (en, pl, es)
   // the footer is there, the targets are 44 px and nothing scrolls sideways.
+  // (S4 review) The heavy case plays a pinned seed, so it checks the same run every time; a double tap on Check starts one check;
+  // Bouncing Orbs' Ending line names the second its run-end card names; the lines are a live list named after the row; the fix
+  // gives the focus back to Check; and a check on an unpinned link pins the run at the press, so a recording started while it
+  // plays never jumps back to 0 s when the check ends.
   const LINK = "mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&res=500x500";
   const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).ClipCheck]));
+  const rowName = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Controls.clipCheck;
   const ccErrors = [];
   const watch = (p, tag) => {
     p.on("pageerror", (e) => ccErrors.push(`pageerror (${tag}): ${e.message}`));
@@ -28172,12 +28177,14 @@ await smokeBlock("clip-check", async () => {
       desk.before = await panelHeight(p);
       desk.first = await runCheck(p);
       desk.after = await panelHeight(p);
+      desk.list = await p.evaluate(() => { const ul = document.querySelector('[data-testid="clip-check"] ul'); return { label: ul?.getAttribute("aria-label") ?? null, live: ul?.getAttribute("aria-live") ?? null }; });
       desk.strip = await stripOf(p);
       await p.screenshot({ path: path.join(outDir, "clip-check-desk.png") });
       desk.card = await playToEnd(p);
       await p.locator("[data-clip-check-fix]").click({ timeout: 10000 });
       await p.waitForTimeout(600);
       desk.fixed = { ...(await readCheck(p)), ...(await stripOf(p)) };
+      desk.focus = await p.evaluate(() => (document.activeElement?.hasAttribute("data-clip-check-run") ? "check" : (document.activeElement?.tagName ?? null)));
       desk.again = await runCheck(p);
       desk.againStrip = await stripOf(p);
       // the same link unpinned: the check pins the run it checked, and the card names its second
@@ -28191,6 +28198,11 @@ await smokeBlock("clip-check", async () => {
       await studio(p, "mode=ellipseFoci");
       await openCheck(p);
       desk.loop = await runCheck(p);
+      // Bouncing Orbs: the stage ends its run at the clip at the latest; the line names the second the card names
+      await studio(p, "mode=orbGrid&seed=3");
+      await openCheck(p);
+      desk.orbs = await runCheck(p);
+      desk.orbsCard = await playToEnd(p);
       // a split screen offers no row
       await studio(p, "mode=classic&ac=2");
       await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click();
@@ -28229,6 +28241,17 @@ await smokeBlock("clip-check", async () => {
     `(${JSON.stringify({ loose: desk.loose, strip: desk.looseStrip, card: desk.looseCard })})`,
   );
   check("clip-check: Focus Shot gives the loop note and no fix", !desk.error && lineOf(desk.loop, "ending")?.words === "ending.loop" && desk.loop.fix === null, `(${JSON.stringify(desk.loop)})`);
+  const endOrbs = lineOf(desk.orbs, "ending");
+  check(
+    "clip-check: Bouncing Orbs' Ending line says the run ends inside the clip, offers no fix, and names the second its run-end card names at 8x",
+    !desk.error && endOrbs?.words === "ending.ok" && desk.orbs.fix === null && Number.isFinite(desk.orbsCard) && desk.orbsCard === secOf(endOrbs.text),
+    `(${JSON.stringify({ orbs: desk.orbs, card: desk.orbsCard })})`,
+  );
+  check(
+    "clip-check: the lines are a polite live list named after the row, and the fix gives the focus back to Check this run",
+    !desk.error && desk.list?.label === rowName && desk.list.live === "polite" && desk.focus === "check",
+    `(${JSON.stringify({ list: desk.list, focus: desk.focus })})`,
+  );
   check("clip-check: a split screen offers no Clip check row", !desk.error && desk.splitRow === 0, `(${desk.splitRow})`);
 
   // (b) a heavy run (Multiply's start look: no end within 90 s) with a 60 s clip at 4x CPU throttle: the stage keeps
@@ -28240,11 +28263,13 @@ await smokeBlock("clip-check", async () => {
     try {
       const p = await c.newPage();
       watch(p, "stop");
-      await studio(p, "mode=multiply&dur=60");
+      await studio(p, "mode=multiply&dur=60&seed=7");
       await openCheck(p);
       cdp = await c.newCDPSession(p);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-      await p.locator("[data-clip-check-run]").click();
+      await p.locator("[data-clip-check-run]").dblclick();
+      await p.waitForTimeout(600);
+      slow.doubled = await readCheck(p);
       await p.evaluate(() => {
         window.__ccGaps = [];
         let last = performance.now();
@@ -28270,6 +28295,7 @@ await smokeBlock("clip-check", async () => {
       await c.close().catch(() => {});
     }
   }
+  check("clip-check: a double tap on Check starts one check: it still runs 0.6 s later", !slow.error && slow.doubled?.state === "running", `(${JSON.stringify({ doubled: slow.doubled?.state, error: slow.error })})`);
   check(
     "clip-check: while a heavy 60 s clip is checked at 4x CPU the stage keeps drawing (no frame gap of 250 ms in 3 s)",
     !slow.error && slow.mid?.state === "running" && slow.gaps?.frames >= 12 && slow.gaps.max < 250,
@@ -28279,6 +28305,51 @@ await smokeBlock("clip-check", async () => {
     "clip-check: Stop in mid check leaves the rows empty and the page answering",
     !slow.error && slow.mid?.state === "running" && slow.mid.status === words.en.checking && slow.stopped?.state === "idle" && slow.stopped.lines.every((l) => l.words === "" && l.text === "") && slow.stopMs < 1500 && slow.frameMs < 1000,
     `(${JSON.stringify({ mid: slow.mid?.state, stopped: slow.stopped?.state, stopMs: slow.stopMs, frameMs: slow.frameMs, error: slow.error })})`,
+  );
+
+  // (b2) an unpinned heavy link at 2x CPU: Check pins the run at the press (the strip and the address name it while the check
+  // plays), and Record Video pressed while it plays records that run: the stage's clock never goes back until the check is done
+  const rec = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let cdp = null;
+    try {
+      const p = await c.newPage();
+      watch(p, "record");
+      await studio(p, "mode=multiply&dur=60");
+      await openCheck(p);
+      cdp = await c.newCDPSession(p);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 2 });
+      await p.locator("[data-clip-check-run]").click();
+      await p.waitForTimeout(700); // (the strip reads the engine twice a second)
+      rec.press = { ...(await readCheck(p)), ...(await stripOf(p)) };
+      await p.getByRole("button", { name: /Record Video/ }).first().click({ timeout: 10000 });
+      await p.waitForTimeout(500);
+      const clock = () => p.evaluate(() => parseFloat(document.querySelector('[data-testid="stage-time"] .tabular-nums')?.textContent ?? "NaN"));
+      const recording = () => p.getByRole("button", { name: /Stop & Export/ }).count();
+      rec.samples = [];
+      let doneAt = -1;
+      // (until the check is done and 1.5 s after it, and for 3 s of the recording at least: an unpinned seed's check can end at once)
+      for (let i = 0; i < 160 && (doneAt < 0 || i < doneAt + 6 || i < 12); i++) {
+        const state = (await readCheck(p)).state;
+        rec.samples.push({ t: await clock(), on: (await recording()) > 0, state });
+        if (state !== "running" && doneAt < 0) doneAt = i;
+        await p.waitForTimeout(250);
+      }
+      rec.end = await stripOf(p);
+    } catch (err) {
+      rec.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+      await c.close().catch(() => {});
+    }
+  }
+  const recOn = (rec.samples ?? []).filter((x) => x.on && Number.isFinite(x.t));
+  const recBack = recOn.reduce((worst, x, i) => (i === 0 ? worst : Math.max(worst, recOn[i - 1].t - x.t)), 0);
+  check(
+    "clip-check: on an unpinned link Check pins the run at the press, and a recording started while the check plays never jumps back (its clock only moves on)",
+    !rec.error && rec.press?.pinned && !!rec.press.link && rec.press.seed === rec.press.link && recOn.length >= 8 && recBack <= 0.25 && rec.end?.seed === rec.press.seed && rec.end.pinned,
+    `(${JSON.stringify({ press: rec.press && { state: rec.press.state, seed: rec.press.seed, pinned: rec.press.pinned, link: rec.press.link }, recorded: recOn.length, back: recBack, checkDone: (rec.samples ?? []).findIndex((x) => x.state !== "running"), end: rec.end, error: rec.error, first: recOn.slice(0, 3), last: recOn.slice(-3) })})`,
   );
 
   // (c) a 390 × 844 phone, in en, pl and es
