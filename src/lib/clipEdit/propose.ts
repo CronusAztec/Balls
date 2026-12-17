@@ -247,3 +247,106 @@ export function describeBeats(beats: ClipBeats): string {
   if (beats.hook) parts.push(`its hook: "${beats.hook}"`);
   return parts.join(", ");
 }
+
+// --- cut-keeps-ending --- (round five) Edit on a clip just exported opens on a cut that keeps the run's ending: the export
+// says when its run ended (lib/recording/fastRender.ts `runEndSec`), the rule cut ends a moment after it, a cut that leaves
+// it out is told and moved back (keepEnding), and a clip of whole loops keeps the whole file. It is a rule, not the AI.
+
+/** What a fast export knows of its run: the file's length, its first hit, the run's end (null: not inside the render), whole loops. */
+export interface ExportBeatsInput {
+  durationSec: number;
+  mode: string;
+  firstImpactSec: number | null;
+  runEndSec: number | null;
+  seamlessLoop: boolean;
+}
+
+const known = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+/**
+ * --- cut-keeps-ending --- The beats of a fast export. The payoff is the run's end; the ending is "resolved" only when that end
+ * lies inside the file (so cutProblems can warn), else unknown. The hook is always null: the exported frames already carry
+ * the Top Text, and a hook of the clip's own would put it on the pill again.
+ */
+export function beatsOfExport(input: ExportBeatsInput): ClipBeats {
+  const durationSec = known(input.durationSec) && input.durationSec > 0 ? input.durationSec : 0;
+  const payoffSec = known(input.runEndSec) ? input.runEndSec : null;
+  const inside = payoffSec !== null && durationSec > 0 && payoffSec <= durationSec;
+  return { durationSec, mode: input.mode, firstImpactSec: known(input.firstImpactSec) ? input.firstImpactSec : null, payoffSec, cutGapSec: null, ending: inside ? "resolved" : null, seamlessLoop: input.seamlessLoop, hook: null };
+}
+
+/**
+ * --- cut-keeps-ending --- (review fix) Whether a fast export is whole loops: at least one whole cycle, the export line's own
+ * rule (FastExportSection). A looping mode's export cut at its set length before its first seam (no cycle) is not a loop.
+ */
+export function wholeLoopExport(loopCycles: number | null | undefined): boolean {
+  return typeof loopCycles === "number" && loopCycles >= 1;
+}
+
+/** --- cut-keeps-ending --- When the run's ending lands in the file (s), else null (unknown, past the file, or a loop: no ending to keep). */
+export function endingSecOf(beats: ClipBeats | null | undefined): number | null {
+  if (!beats || beats.seamlessLoop || beats.ending !== "resolved" || !known(beats.payoffSec)) return null;
+  return beats.durationSec <= 0 || beats.payoffSec <= beats.durationSec ? beats.payoffSec : null;
+}
+
+/** --- cut-keeps-ending --- Whether the rule has a cut to offer: an ending inside the file, or whole loops. */
+export function hasCutRule(beats: ClipBeats | null | undefined): beats is ClipBeats {
+  return !!beats && (beats.seamlessLoop || endingSecOf(beats) !== null);
+}
+
+/**
+ * --- cut-keeps-ending --- The rule's cut: the start and the length of suggestClipEdit (8 to 15 s from a breath before the
+ * first hit, ending CUT_SEC.afterPayoff after the ending; a loop's whole file with no card), and everything else as `base`
+ * has it: the creator's own crop-in, hook, address and card are not moved onto the AI's steps.
+ */
+export function ruleCut(beats: ClipBeats, base: ClipEditSpec): ClipEditSpec {
+  const cut = suggestClipEdit(beats, base);
+  const spec = { ...base, startSec: cut.startSec, lengthSec: cut.lengthSec, cardSec: beats.seamlessLoop ? 0 : base.cardSec };
+  return beats.durationSec > 0 ? fitClipEdit(spec, beats.durationSec) : spec;
+}
+
+/**
+ * --- cut-keeps-ending --- The cut the editor opens on: a clip with an ending (or whole loops) opened for the first time gets the
+ * rule's cut, anything else the remembered spec, unchanged.
+ */
+export function openingCut(beats: ClipBeats | null | undefined, remembered: ClipEditSpec, isNewClip: boolean): ClipEditSpec {
+  return isNewClip && hasCutRule(beats) ? ruleCut(beats, remembered) : remembered;
+}
+
+/** Which of the cut's start and length on screen are the rule's (the rule's cut, Suggest a cut, Keep the ending), not the user's. */
+export interface RuleCutParts {
+  startSec: boolean;
+  lengthSec: boolean;
+}
+
+/**
+ * --- cut-keeps-ending --- (review fix) The spec an edit makes the remembered one. A start or a length the rule put on screen is
+ * never remembered: the edit keeps the start and the length remembered before (`saved`) in their place, so the rule's late
+ * start on a long run never becomes the next clip's cut. A start or a length the user set is remembered as shown.
+ */
+export function rememberedEdit(saved: ClipEditSpec, shown: ClipEditSpec, fromRule: RuleCutParts): ClipEditSpec {
+  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec };
+}
+
+/** --- cut-keeps-ending --- Where the ending is against a cut: inside it, after its end, before its start; null: no ending known. */
+export function endingPlace(spec: Pick<ClipEditSpec, "startSec" | "lengthSec">, beats: ClipBeats | null | undefined): "in" | "before" | "after" | null {
+  const ending = endingSecOf(beats);
+  if (ending === null) return null;
+  if (ending < spec.startSec) return "after";
+  return ending > spec.startSec + spec.lengthSec ? "before" : "in";
+}
+
+/**
+ * --- cut-keeps-ending --- Keep the ending: the same length, moved to end CUT_SEC.afterPayoff after the ending (or at the file's
+ * end, `durationSec`, when that comes first). A cut with no ending known is returned as it is.
+ */
+export function keepEnding(spec: ClipEditSpec, beats: ClipBeats | null | undefined, durationSec: number): ClipEditSpec {
+  const ending = endingSecOf(beats);
+  if (ending === null) return spec;
+  const d = known(durationSec) && durationSec > 0 ? durationSec : (beats?.durationSec ?? 0);
+  const end = d > 0 ? Math.min(d, ending + CUT_SEC.afterPayoff) : ending + CUT_SEC.afterPayoff;
+  let startSec = tenth(Math.max(0, end - spec.lengthSec));
+  // (a tenth rounded down could leave an ending in the file's last moments just outside: the start goes up a tenth instead)
+  if (startSec + spec.lengthSec < ending) startSec = Math.ceil((end - spec.lengthSec) * 10 - 1e-9) / 10;
+  return d > 0 ? fitClipEdit({ ...spec, startSec }, d) : { ...spec, startSec };
+}

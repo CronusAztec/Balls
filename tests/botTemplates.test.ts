@@ -91,7 +91,7 @@ import { intentView, screenView } from "@/lib/crew/dossier";
 import { STUDIO_RENDER_WORLD, studioTemplates } from "@/lib/agentKit/studioKit"; // --- templates --- (studio round 1, 1)
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "@/lib/blueprint/catalog"; // --- templates --- (AI studio step 6)
 import { END_HOLD_SEC as LAB_END_HOLD_SEC } from "@/lib/physics/modes/blueprint";
-import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD } from "@/lib/bot/copy";
+import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD, copyString, parseHashtags } from "@/lib/bot/copy"; // (--- words-from-clip --- copyString, parseHashtags)
 import { defaultSongRingFields, resolveSongRingFields } from "@/lib/physics/modes/songRing"; // --- song-ring ---
 import { defaultSandPlateFields, resolveSandPlateFields } from "@/lib/physics/modes/sandPlate"; // --- sand-plate ---
 import { crowding, drawnHookText, endBannersShown, overlaysOf, SIMPLE_TRAIL_THICKNESS, textOverActionSec, wordCount } from "@/lib/crew/simplicity";
@@ -548,7 +548,7 @@ const BOT_DIGESTS: readonly (readonly [string, number, number])[] = [
   ["pendulum-wave", 3496796328, 2513376003],
   ["polyrhythm", 2825778873, 904885007],
   ["drop-symphony", 1321345401, 1949178032],
-  ["glass-smash", 3393907217, 512740862],
+  ["glass-smash", 2497111475, 1931926176], // --- words-from-clip --- (round five S1.3) its post carries no rhythm tags: see the test after this one
   ["string-battle", 1277820912, 4028239604],
   ["territory", 2718466655, 3666361527],
   ["battle-royale", 1330852376, 1619894476],
@@ -655,6 +655,35 @@ describe("the bot's own look", () => {
       expect([p.id, p.post.hashtags.filter((t) => !before[i].post.hashtags.includes(t) && !common.includes(t))]).toEqual([p.id, []]);
       expect([p.id, p.post.hashtags.length >= HASHTAG_COUNT.min && p.post.hashtags.length <= HASHTAG_COUNT.max]).toEqual([p.id, true]);
       expect([p.id, p.post.hashtags.filter((t) => /^#(asmr|oddlysatisfying|satisfyingvideos)$/i.test(t))]).toEqual([p.id, []]);
+    }
+  });
+
+  // --- words-from-clip --- (round five S1.3) Glass Smash's post has dropped the rhythm series' tags (playbook.ts `tagFamily: null`:
+  // a pane of glass breaking is no #polyrhythm), so its row above holds the plan as it is now. Planned without that field, the
+  // recipe gives a plan that differs from it in the post's tags and the caption's tag line alone. (S1 review: no digest of that
+  // other plan is pinned here. Every row moves with the copy's common tags, and that plan's digest could only follow by a re-record.)
+  // (merge of lanes P and M: planned on the recorded copy, as the rows it is compared with are)
+  it("plans Glass Smash as it would with the rhythm series' tags but for its post's tags", { timeout: 120_000 }, () => {
+    const { tagFamily, ...asRecorded } = recipeById("glass-smash")!;
+    expect([tagFamily, asRecorded.family]).toEqual([null, "rhythm"]);
+    const recorded = [
+      planClip(asRecorded, 7, "reels", { copy: recordedCopy("en"), search: false, siteUrl: SITE, episode: 4, index: 2 }),
+      planClip(asRecorded, 11, "tiktok", { copy: recordedCopy("pl"), locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }),
+    ];
+    const [, ...now] = planRecipes().recipes.find(([id]) => id === "glass-smash")!;
+    for (const [i, plan] of now.entries()) {
+      // the plan as it is now is that one with other tags in its post, and nothing else: the settings, the seed, the hook, the words
+      expect({ ...plan, post: { ...plan.post, hashtags: recorded[i].post.hashtags, caption: recorded[i].post.caption } }).toEqual(recorded[i]);
+      const [was, is] = [recorded[i].post.hashtags, plan.post.hashtags];
+      const series = parseHashtags(copyString(recordedCopy(i === 0 ? "en" : "pl"), "hashtags.rhythm"));
+      expect(series.length).toBeGreaterThan(0);
+      // the series' tags are out and every other tag it had stays, in its order (the copy's common tags fill the room they left)
+      expect(is.filter((t) => series.includes(t))).toEqual([]);
+      expect(was.filter((t) => !series.includes(t))).toEqual(is.slice(0, was.length - was.filter((t) => series.includes(t)).length));
+      expect(was.filter((t) => series.includes(t)).length).toBeGreaterThan(0);
+      expect(is.length).toBeLessThanOrEqual(was.length);
+      expect(plan.post.caption.split("\n\n").slice(0, -1)).toEqual(recorded[i].post.caption.split("\n\n").slice(0, -1));
+      expect(plan.post.caption.split("\n\n").at(-1)).toBe(is.join(" "));
     }
   });
 

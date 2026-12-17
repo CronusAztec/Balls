@@ -238,6 +238,11 @@ export interface FastRenderResult {
    * thumbnails, the frames' sound events, the finished mix). Absent when the measurement failed: it never fails an export.
    */
   features?: ClipFeatures;
+  /**
+   * --- cut-keeps-ending --- When the run ended in the clip (s): the moment its end screen would appear on the page (the
+   * tracker's `finishedAt`, its holds included). Absent when the run did not end inside the render.
+   */
+  runEndSec?: number;
 }
 
 // --- insights ---
@@ -738,6 +743,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
       loudnessGainDb: loudness.gainDb,
       ...(pacer ? { laggedFrames: pacer.laggedFrames } : {}), // --- slow-motion ---
       ...(measured ? { features: measured } : {}), // --- insights ---
+      ...(tracker.finishedAt !== null ? { runEndSec: tracker.finishedAt / 1000 } : {}), // --- cut-keeps-ending ---
     };
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") return null;

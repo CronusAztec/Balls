@@ -6,6 +6,8 @@ import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot } from "./useViralBot"; // --- viral-bot ---
 import { useHeroStill } from "./useHeroStill"; // --- mode-thumbnails ---
 import { offerPublishClip } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
+import { beatsOfExport, wholeLoopExport } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a fast export's beats travel with its clip)
+import { measuredFirstImpactSec } from "@/lib/crew/clip"; // --- cut-keeps-ending ---
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings --- (a clip keeps the loop-style words of its run)
 import { isBotLocale, type BotCopy } from "@/lib/bot/copy"; // --- viral-bot ---
 import { botModeNames } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25)
@@ -3299,7 +3301,7 @@ export default function Simulator() {
       else {
         if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
         setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked })); // --- export-result --- (a batch's clip sets none)

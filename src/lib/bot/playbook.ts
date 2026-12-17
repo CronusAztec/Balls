@@ -203,6 +203,12 @@ export interface BotRecipe {
   /** Key of its copy under `ViralBot.recipes` in messages/*.json (--- templates --- under `ViralBot.formats` with `formatCopy`). */
   copyKey: string;
   family: BotFamily;
+  /**
+   * --- words-from-clip --- The series whose hashtags its post carries, where that is not its own `family`: null for none
+   * (Glass Smash plans in the rhythm rotation, and a pane of glass breaking is no #polyrhythm). Read by clipHashtags
+   * (copy.ts) and the Publish block's modeHashtags. The planner's rotation reads `family` alone.
+   */
+  tagFamily?: BotFamily | null;
   /** The modes it plays in; the generator picks one (the first is the main one). */
   modes: readonly ModeId[];
   payoff: PayoffType;
@@ -556,6 +562,7 @@ export const RECIPES: readonly BotRecipe[] = [
     id: "glass-smash",
     copyKey: "glassSmash",
     family: "rhythm",
+    tagFamily: null, // --- words-from-clip --- (its own tags and the common ones, never the rhythm series')
     modes: ["glass"],
     payoff: "shatter",
     countdown: { kind: "timer", source: "caption" },

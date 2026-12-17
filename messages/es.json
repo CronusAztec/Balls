@@ -5379,7 +5379,7 @@
     "wordsTitle": "Textos por plataforma",
     "tabAll": "Todas las plataformas",
     "regenerate": "Sugerir",
-    "regenerateTip": "Vuelve a escribir el título, la descripción y los hashtags con los textos del planificador de clips (tus cambios se sustituyen)",
+    "regenerateTip": "Vuelve a escribir el título, la descripción y los hashtags a partir del plan de este clip o, si no tiene, de su modo. Tus cambios se sustituyen.",
     "fieldTitle": "Título (YouTube)",
     "fieldCaption": "Descripción",
     "fieldHashtags": "Hashtags",
@@ -5459,8 +5459,8 @@
       "opened": "página de subida abierta"
     },
     "clearRecent": "Borrar",
-    "defaultTitle": "{mode} · física de bolas muy satisfactoria",
-    "defaultCaption": "Cada rebote es una nota. Hecho con {site}.",
+    "defaultTitle": "{mode} · simulación de física de pelotas",
+    "defaultCaption": "Hecho con {site}.",
     "shareTo": "Enviar a {platform}",
     "shareDesktop": "El clip se ha descargado, la descripción está en el portapapeles y se ha abierto la página de subida de {platform}: suelta ahí el archivo y pega el texto.",
     "shareDesktopNoCopy": "El clip se ha descargado y se ha abierto la página de subida de {platform}: suelta ahí el archivo y copia la descripción de arriba.",
@@ -5469,11 +5469,11 @@
       "cancelled": "Se ha cancelado el envío.",
       "failed": "Este navegador no puede compartir el archivo: prueba en un ordenador, donde se descarga."
     },
-    "quickHint": "Sin cuentas: en el móvil, el menú de compartir ofrece las apps de TikTok, Instagram y YouTube; en el ordenador, el clip se descarga, la descripción se copia y se abre la página de subida.",
+    "quickHint": "El envío rápido forma parte de Pro. En el móvil abre el menú de compartir. En el ordenador descarga el clip, copia la descripción y abre la página de subida. Copiar el texto es gratis.",
     "pathDirect": "YouTube, directo: añade un ID de cliente de Google OAuth en «Configuración de la app de YouTube» y conecta tus canales; las subidas salen directamente de este navegador.",
     "appYouTube": "En la app, los canales de YouTube se conectan a través de tu relé (el inicio de sesión de Google no acepta la app como sitio web), o usa compartir rápido.",
     "pathRelay": "TikTok e Instagram pasan por un relay, y YouTube también puede. Añade su URL y tu clave en «Relay».",
-    "pathShare": "O usa sin más el envío rápido de arriba: no hay nada que configurar.",
+    "pathShare": "O usa el envío rápido de arriba. Requiere Pro y no hay nada más que configurar.",
     "visibility": "Visibilidad",
     "visibilities": {
       "public": "Público",
@@ -5526,7 +5526,17 @@
     "accountSignedIn": "Sesión iniciada como {name}. Tus canales están abajo.",
     "accountLink": "Cuenta",
     "editClip": "Editar para TikTok",
-    "editClipTip": "Entra en la acción, añade un gancho y una tarjeta final y renderiza un archivo vertical"
+    "editClipTip": "Entra en la acción, añade un gancho y una tarjeta final y renderiza un archivo vertical",
+    "copyFor": "Copiar para {platform}",
+    "copyAll": "Copiar descripción y hashtags",
+    "copyTitle": "Copiar título",
+    "copyDescription": "Copiar descripción",
+    "copied": "Texto para {platform} copiado.",
+    "copiedPart": "Copiado.",
+    "copyFailed": "No se puede copiar. Selecciona y copia el texto.",
+    "hashtagsPlaceholder": "#bouncingball #simulacion",
+    "wordsFromClip": "Texto del plan de este clip.",
+    "wordsFromMode": "Texto para {mode}. Adáptalo a tu clip."
   },
   "Unlimited": {
     "label": "Deslizadores amplios",
@@ -7694,7 +7704,15 @@
     "suggesting": "Preguntando a la IA…",
     "suggested": "IA: {summary}",
     "suggestedPlain": "La IA ajustó el corte.",
-    "suggestFailed": "La IA no pudo proponer un corte: {error}"
+    "suggestFailed": "La IA no pudo proponer un corte: {error}",
+    "suggestCut": "Sugerir un corte",
+    "cutSuggested": "Recortado a {seconds} s, con el final a los {end} s.",
+    "lastCut": "Mi último corte",
+    "endsBefore": "Este corte termina antes del final, que llega a los {end} s.",
+    "startsAfter": "Este corte empieza después del final, que llega a los {end} s.",
+    "keepEnding": "Conservar el final",
+    "endingMark": "Final",
+    "loopWhole": "Este clip se repite en bucle, así que se conserva el archivo entero."
   },
   "Insights": {
     "chip": "Guía {score}",
