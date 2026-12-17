@@ -294,7 +294,7 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
   it("draws plain words on a clip: no emoji and none of the removed titles in the modes' canvas keys", () => {
     const EMOJI = /\p{Extended_Pictographic}/u;
     const REMOVED: Record<Locale, string[]> = { en: ["PEW", "WEB DOMINION"], pl: ["PEW", "WŁADZA SIECI"], es: ["PEW", "DOMINIO DE LA RED"] };
-    const canvasKeys = (locale: Locale) => Object.entries(FLAT[locale]).filter(([key]) => /\.canvas[A-Z]/.test(key) && !key.startsWith("Uncap."));
+    const canvasKeys = (locale: Locale) => Object.entries(FLAT[locale]).filter(([key]) => /\.canvas[A-Z]/.test(key) && key !== "Uncap.canvasSpeed"); // (M1 review: that one key, not its namespace)
     for (const locale of Object.keys(LOCALES) as Locale[]) {
       const keys = canvasKeys(locale);
       expect(keys.length, locale).toBeGreaterThan(300);

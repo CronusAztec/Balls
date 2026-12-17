@@ -2527,7 +2527,7 @@
     "lcPresetPyramid1144": "Piramida, 1144 bloki",
     "reDesc": "Ucieczka z pierścieni: ułóż szczeliny w spiralę, obracaj pierścienie razem, pomaluj je w tęczę, mierz czas w każdym pierścieniu i słuchaj rosnącego dźwięku za każdy pierścień, przez który przejdzie piłka.",
     "reSpiralPreset": "Ucieczka z pierścieni",
-    "reSpiralPresetTip": "Wygląd z filmu: czysto czarne tło, jedenaście cienkich tęczowych pierścieni, których szczeliny przesuwają się spiralnie i obracają razem, biała piłka z krótkim śladem i dźwięki pierścieni. Bez tytułu i bez licznika.",
+    "reSpiralPresetTip": "Ten wygląd: czysto czarne tło, jedenaście cienkich tęczowych pierścieni, których szczeliny przesuwają się spiralnie i obracają razem, biała piłka z krótkim śladem i dźwięki pierścieni. Bez tytułu i bez licznika.",
     "reSpiralPresetButton": "Tęczowa spirala, 11 pierścieni",
     "gapLayout": "Układ szczelin",
     "gapLayoutTip": "Gdzie zaczyna się szczelina każdego pierścienia. Równy: rozłożone równo dookoła (klasyczny wygląd). Losowy: w dowolnym miejscu, z seeda przebiegu. W linii: wszystkie szczeliny w jednej prostej. Spirala: każda szczelina o stały krok dalej niż ta w pierścieniu wewnątrz.",

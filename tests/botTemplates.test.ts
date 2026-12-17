@@ -635,19 +635,22 @@ describe("the bot's own look", () => {
 
   // --- tone-sweep --- (round five M1.1) The copy as it is changes only the post's words of the plans above: its hashtags, its
   // caption (which carries them) and its note (the posting-time line), and each post still carries 5 to 10 tags, one word once.
+  // (M1 review: the searched plans too, which the digests pin as well)
   it("plans every recipe with the swept copy exactly as with the recorded one, but for the post's hashtags, caption and note", { timeout: 120_000 }, () => {
-    const { recipes, day } = planRecipes();
+    const { recipes, searched, day } = planRecipes();
     const now = RECIPES.map((r) => [planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }), planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" })] as const);
+    const nowSearched = BOT_SEARCH_DIGESTS.map(([id]) => planClip(recipeById(id)!, 3, "shorts", { copy, siteUrl: SITE, maxSeeds: 6, episode: 2 }));
     const nowDay = planDay("2026-10-20", "reels", 3, { copy, siteUrl: SITE, search: false, family: "all" });
-    const before: ClipPlan[] = [...recipes.flatMap(([, first, second]) => [first, second]), ...day.clips];
-    const after: ClipPlan[] = [...now.flatMap(([first, second]) => [first, second]), ...nowDay.clips];
+    const before: ClipPlan[] = [...recipes.flatMap(([, first, second]) => [first, second]), ...searched.map(([, plan]) => plan), ...day.clips];
+    const after: ClipPlan[] = [...now.flatMap(([first, second]) => [first, second]), ...nowSearched, ...nowDay.clips];
+    expect(after.length).toBe(RECIPES.length * 2 + BOT_SEARCH_DIGESTS.length + day.clips.length);
     const unposted = (p: ClipPlan) => ({ ...p, post: { ...p.post, hashtags: [], caption: "", note: "" } });
     expect(after.map(unposted)).toEqual(before.map(unposted));
     expect(after.filter((p, i) => p.post.note === before[i].post.note).map((p) => p.id)).toEqual([]);
     // the caption is the recorded one with its hashtag line swapped; every tag was the recorded post's or is a common one now
     expect(after.map((p, i) => before[i].post.caption.replace(before[i].post.hashtags.join(" "), p.post.hashtags.join(" ")))).toEqual(after.map((p) => p.post.caption));
     for (const [i, p] of after.entries()) {
-      const locale = i < now.length * 2 && i % 2 === 1 ? "pl" : "en"; // (each recipe's reels plan in English, its TikTok plan in Polish; the day's in English)
+      const locale = i < now.length * 2 && i % 2 === 1 ? "pl" : "en"; // (each recipe's reels plan in English, its TikTok plan in Polish; the searched and the day's in English)
       const common = String((COPY[locale].hashtags as Record<string, string>).common).split(" ");
       expect([p.id, p.post.hashtags.filter((t) => !before[i].post.hashtags.includes(t) && !common.includes(t))]).toEqual([p.id, []]);
       expect([p.id, p.post.hashtags.length >= HASHTAG_COUNT.min && p.post.hashtags.length <= HASHTAG_COUNT.max]).toEqual([p.id, true]);

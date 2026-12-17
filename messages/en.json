@@ -2527,7 +2527,7 @@
     "lcPresetPyramid1144": "Pyramid, 1,144 blocks",
     "reDesc": "Ring Escape: lay the gaps out in a spiral, turn the rings together, paint them in a rainbow, time every ring and hear a rising note for each ring the ball gets through.",
     "reSpiralPreset": "Ring Escape",
-    "reSpiralPresetTip": "The reel's look: a pure black page, eleven thin rainbow rings whose gaps step round in a spiral and turn together, a white ball with a short trail and the ring sounds. No title and no counter.",
+    "reSpiralPresetTip": "This look: a pure black page, eleven thin rainbow rings whose gaps step round in a spiral and turn together, a white ball with a short trail and the ring sounds. No title and no counter.",
     "reSpiralPresetButton": "Rainbow spiral, 11 rings",
     "gapLayout": "Gap Layout",
     "gapLayoutTip": "Where each ring's gap starts. Even: spread evenly round the rings (the classic look). Random: anywhere, drawn from the run's seed. Aligned: every gap in one straight line. Spiral: each gap a fixed step round from the one inside it.",
@@ -3967,7 +3967,7 @@
       "noteTrial": "A new hook? Post it as a Trial Reel first."
     },
     "hashtags": {
-      "common": "#bouncingball #physicssimulation #simulation #satisfying",
+      "common": "#bouncingball #physicssimulation #physics #simulation #satisfying",
       "escape": "#escape #ballescape",
       "rhythm": "#polyrhythm #mathart",
       "battle": "#ballbattle #whowins"
@@ -4486,7 +4486,7 @@
       "shows": "#tvshows",
       "other": "#battle"
     },
-    "scoreNote": "The score is this site's own checklist. It does not predict views."
+    "scoreNote": "The score follows this site's own checklist. It does not predict views."
   },
   "Journey": {
     "canvasBanner": "Stage [n]/[total]: [name]",

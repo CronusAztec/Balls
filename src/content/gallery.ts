@@ -223,7 +223,7 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-busy-line --- (round five M1.2) without the standings and the mini-map (rcst=0, rcmm=0, draw-only: the same run): Simple
-  // 44 to 82, under the busy line
+  // 44 to 82, under the busy line, and its words no longer promise the standings (M1 review)
   {
     id: "grand-prix",
     mode: "race",
@@ -231,9 +231,9 @@ export const GALLERY: readonly GalleryPreset[] = [
     previewAt: 6,
     name: { en: "Ten-Racer Grand Prix", pl: "Grand Prix dziesięciu", es: "Gran Premio de diez" },
     description: {
-      en: "Ten squares tumble down a track of bumpers, turbo pads and swap zones, with live standings, passing callouts and a podium.",
-      pl: "Dziesięć kwadratów pędzi w dół toru pełnego odbijaczy, turbo i stref zamiany, z tabelą na żywo, komunikatami o wyprzedzaniu i podium.",
-      es: "Diez cuadrados caen por una pista de rebotadores, turbos y zonas de intercambio, con clasificación en directo, avisos de adelantamiento y podio.",
+      en: "Ten squares tumble down a track of bumpers, turbo pads and swap zones, with passing callouts and a podium.",
+      pl: "Dziesięć kwadratów pędzi w dół toru pełnego odbijaczy, turbo i stref zamiany, z komunikatami o wyprzedzaniu i podium.",
+      es: "Diez cuadrados caen por una pista de rebotadores, turbos y zonas de intercambio, con avisos de adelantamiento y podio.",
     },
   },
   // --- gallery-in-clip --- (round two A6) the multiply law, the run ending at the fill (its own 11 % a bounce from 5 %, faster than
@@ -555,7 +555,7 @@ export const GALLERY: readonly GalleryPreset[] = [
   {
     id: "aurora-orbs",
     mode: "orbGrid",
-    query: "mode=orbGrid&glow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&ogC=44&ogR=43&ogS=0.8&ogB=0.882&ogCycle=26&ogD=corner&ogRhythm=corner&ogHud=0&seed=3" /* --- finales-in-clip --- (B6: the 30 s cycle; --- pace-as-look --- the link base's, the start look has 26) */,
+    query: "mode=orbGrid&glow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&ogC=44&ogR=43&ogS=0.8&ogB=0.882&ogCycle=26&ogD=corner&ogRhythm=corner&ogHud=0&seed=3" /* --- finales-in-clip --- (B6: the 30 s cycle; --- gallery-busy-line --- round five M1.2: now the start look's 26, so every orb lands inside the clip) */,
     previewAt: 14.5,
     name: { en: "Orb Wave", pl: "Fala kul", es: "Ola de orbes" },
     description: {

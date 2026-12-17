@@ -11,6 +11,8 @@ import { RelayClient, RelayError, fetchSendForm, jobFinished, normalizeRelayUrl,
 import { canShareFile, isPhoneLike, quickShare, shareText, type ShareEnv, type ShareNavigator } from "@/lib/publish/share";
 import { PUBLISH_STORAGE_KEY, RECENT_MAX, addRecent, defaultPublishState, loadPublishState, parsePublishState, relayKey, savePublishState, youtubeKey, type RecentSend } from "@/lib/publish/store";
 import { YT_UPLOAD_SCOPE, YouTubeError, fetchMyChannel, nextOffsetFromRange, resumableStartUrl, startResumableSession, tokenFromResponse, uploadResumable, uploadToYouTube, youtubeErrorFor, type FetchLike } from "@/lib/publish/youtube";
+import { HASHTAG_COUNT } from "@/lib/bot/playbook"; // --- tone-sweep ---
+import { MODE_IDS } from "@/lib/physics/types"; // --- tone-sweep ---
 
 /*
  * --- social-publish --- The Publish block's logic: the words per platform and their limits, the first draft from the bot's
@@ -866,5 +868,24 @@ describe("the bot CLI's --relay path", () => {
     expect(unknown).toBe(false);
     expect(lines.some((l) => l.includes("no account a_9"))).toBe(true);
     fs.rmSync(out, { recursive: true, force: true });
+  });
+});
+
+// --- tone-sweep --- (round five, M1 review) The common hashtags were cut to one spelling a word (no #asmr, no three
+// spellings of "satisfying"). A mode no bot recipe plays in drafts the common list alone, so that list still has to reach
+// the playbook's own floor: English gave 4 tags for 34 of the 50 modes, where Polish and Spanish gave 5.
+describe("a mode's hashtags (tone sweep)", () => {
+  it("reach the playbook's 5 to 10 for every mode in en, pl and es, one tag once, with no platform tag", () => {
+    const short: string[] = [];
+    for (const [locale, messages] of [["en", en], ["pl", pl], ["es", es]] as const) {
+      expect([locale, parseHashtagInput(messages.ViralBot.hashtags.common).length >= HASHTAG_COUNT.min]).toEqual([locale, true]);
+      for (const mode of MODE_IDS) {
+        const tags = modeHashtags(messages.ViralBot, mode);
+        if (tags.length < HASHTAG_COUNT.min || tags.length > HASHTAG_COUNT.max) short.push(`${locale} ${mode}: ${tags.length}`);
+        expect(new Set(tags.map((t) => t.toLowerCase())).size, `${locale} ${mode}`).toBe(tags.length);
+        expect(withoutPlatformTags(tags), `${locale} ${mode}`).toEqual(tags);
+      }
+    }
+    expect(short).toEqual([]);
   });
 });

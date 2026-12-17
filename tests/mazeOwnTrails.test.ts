@@ -135,6 +135,17 @@ describe("--- maze-own-trails --- the start look on the canvas", () => {
     const red = drawn(redLook(), 1);
     expect(red.drawn).toContain(DEFAULT_MAZE_LABELS.caption);
   });
+
+  // --- tone-sweep --- (round five, M1 review) The caption is the maze's rule now, "first ball out wins": under a TIME'S UP,
+  // where no ball got out, it would contradict the verdict. It stands under an escape only, on the red trail too.
+  it("draws the maze's rule under an escape only: a TIME'S UP banner says who got closest and no rule", () => {
+    const timeUp = drawn({ ...redLook(), mzCols: 40, mzBalls: 3, mzDuration: 10 }, 4);
+    expect(timeUp.view.verdict).toBe("time");
+    expect(timeUp.layer.bannerDrawn).toBe(true);
+    expect(timeUp.drawn).toContain(DEFAULT_MAZE_LABELS.timeUp);
+    expect(timeUp.drawn.join(" ")).toMatch(/ got closest$/); // (the line wraps in the phone's square: "SNOW got", "closest")
+    expect(timeUp.drawn).not.toContain(DEFAULT_MAZE_LABELS.caption);
+  });
 });
 
 describe("--- maze-scoreboard --- the HUD reads", () => {

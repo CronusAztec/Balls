@@ -42,6 +42,23 @@ describe("claims about the audience (tone sweep)", () => {
     expect(found).toEqual([]);
   });
 
+  // --- tone-sweep --- (round five, M1 review) Rule 3: no other creator's reel. Controls.reDesc lost "after the loop family's
+  // oldest reel" in M1.1, and the Spiral look's tip still called itself "the reel's look", a reel the panel no longer names.
+  it("names no other creator's reel in Ring Escape's panel: its look's tip says what the look is", () => {
+    const REEL: Record<Locale, RegExp> = { en: /\breel/i, pl: /z filmu/i, es: /del vídeo/i };
+    const found: string[] = [];
+    let keys = 0;
+    for (const locale of Object.keys(CATALOGS) as Locale[]) {
+      for (const [key, text] of Object.entries(flatten(CATALOGS[locale]))) {
+        if (!/^Controls\.re[A-Z]/.test(key)) continue;
+        keys++;
+        if (REEL[locale].test(text)) found.push(`${locale} ${key}: ${text}`);
+      }
+    }
+    expect(keys).toBeGreaterThanOrEqual(12); // (four keys a language)
+    expect(found).toEqual([]);
+  });
+
   it("keeps the Disclaimer's own words: the site does not promise a clip goes viral", () => {
     expect(en.Disclaimer.noGuarantee.content.toLowerCase()).toContain("go viral");
   });

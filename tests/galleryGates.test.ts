@@ -45,3 +45,23 @@ describe("gallery looks under the busy line (src/content/gallery.ts)", () => {
     }
   });
 });
+
+// --- gallery-busy-line --- (round five, M1 review) A look's card says only what the look shows: a HUD the row switches off is
+// not in its words. Grand Prix lost its standings in M1.2 (rcst=0) and kept "with live standings" in all three languages.
+describe("gallery words for a calmer look", () => {
+  /** A HUD a row can switch off, and the words that name it in each language. */
+  const HUDS = [{ mode: "race", off: (q: URLSearchParams) => !settingsFromSearchParams(q).rcStandings, words: { en: /standings/i, pl: /tabel/i, es: /clasificaci/i } }] as const;
+
+  it("never names a HUD its look switches off, in en, pl and es", () => {
+    const named: string[] = [];
+    let off = 0;
+    for (const hud of HUDS) {
+      for (const preset of GALLERY.filter((p) => p.mode === hud.mode && hud.off(new URLSearchParams(p.query)))) {
+        off++;
+        for (const locale of ["en", "pl", "es"] as const) if (hud.words[locale].test(preset.description[locale])) named.push(`${preset.id} ${locale}: ${preset.description[locale]}`);
+      }
+    }
+    expect(off).toBeGreaterThan(0);
+    expect(named).toEqual([]);
+  });
+});

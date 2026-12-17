@@ -17,7 +17,7 @@ import { EndBannerLayer, contrast, drawEndBannerStrip, luminance } from "./endBa
  *  - `drawBodies()` (world space, the ball pass): soft colour halos, a ring in each racer's colour between two dark
  *    edges (--- maze-racer-ring ---), glossy bodies, the names of a team roster;
  *  - `drawOverlay()` (screen space, inside the square the recorder exports): the "FLASHING LIGHTS – THE END GETS
- *    INTENSE" badge, the HUD – a distance-to-exit bar per ball – and the verdict banner with its deadpan caption (with a
+ *    INTENSE" badge, the HUD – a distance-to-exit bar per ball – and the verdict banner with the maze's rule under an escape (with a
  *    roster the teams banner takes over once the run is finished).
  *
  * Visual only: it reads the view and never writes to the engine. The cached layers are rebuilt only when the maze, the
@@ -38,7 +38,7 @@ export interface MazeLabels {
   /** The clip limit came with nobody out: "TIME'S UP" and "[name] got closest". */
   timeUp: string;
   closest: (name: string) => string;
-  /** The caption under the banner: the maze's rule. (--- tone-sweep --- round five M1.1: was a joke at the red trail) */
+  /** The caption under an escape's banner: the maze's rule. (--- tone-sweep --- round five M1.1: was a joke at the red trail) */
   caption: string;
   /** Name of an unnamed roster team: "Team 3". */
   team: (n: number) => string;
@@ -1044,7 +1044,7 @@ export class MazeLayer {
 
   /**
    * --- end-banner --- The verdict: the shared end banner (endBanner.ts: the winner's colour on a dark plate, the time and the
-   * deadpan caption under it) across the middle of the maze while it is news – MAZE_BANNER_FULL_MS – and once the run is over;
+   * maze's rule under it, but on a TIME'S UP) across the middle of the maze while it is news – MAZE_BANNER_FULL_MS – and once the run is over;
    * in between, while the other balls run on, one line on a strip under the maze, so the race stays in view.
    */
   private drawBanner(ctx: CanvasRenderingContext2D, view: MazeView, sx: number, sy: number, side: number, o: MazeRenderOptions, dtMs: number, strip: boolean, portrait: boolean) {
@@ -1068,7 +1068,9 @@ export class MazeLayer {
     const words = this.endBanner.text;
     words.title = title;
     words.sub = sub;
-    words.note = view.settings.trailOwn ? "" : L.caption; // --- maze-own-trails --- (round four M1.2: the "blood" caption only over the red trail)
+    // --- maze-own-trails --- (round four M1.2: the caption only over the red trail) --- tone-sweep --- (round five, M1 review: and
+    // only under a ball that got out, as the caption is now the maze's rule, which a TIME'S UP verdict would contradict)
+    words.note = view.verdict === "time" || view.settings.trailOwn ? "" : L.caption;
     words.color = color;
     const lay = this.endBanner.layout(ctx, words, side);
     const cy = sy + 0.46 * side;

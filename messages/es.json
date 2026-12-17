@@ -2527,7 +2527,7 @@
     "lcPresetPyramid1144": "Pirámide, 1144 bloques",
     "reDesc": "Escape de anillos: coloca los huecos en espiral, gira los anillos juntos, píntalos de arcoíris, cronometra cada anillo y oye una nota que sube por cada anillo que atraviesa la bola.",
     "reSpiralPreset": "Escape de anillos",
-    "reSpiralPresetTip": "El aspecto del vídeo: un fondo negro puro, once anillos finos de arcoíris cuyos huecos avanzan en espiral y giran juntos, una bola blanca con una estela corta y los sonidos de los anillos. Sin título ni contador.",
+    "reSpiralPresetTip": "Este aspecto: un fondo negro puro, once anillos finos de arcoíris cuyos huecos avanzan en espiral y giran juntos, una bola blanca con una estela corta y los sonidos de los anillos. Sin título ni contador.",
     "reSpiralPresetButton": "Espiral arcoíris, 11 anillos",
     "gapLayout": "Disposición de huecos",
     "gapLayoutTip": "Dónde empieza el hueco de cada anillo. Uniforme: repartidos por igual alrededor (el aspecto clásico). Aleatoria: en cualquier sitio, según la semilla de la partida. Alineada: todos los huecos en una línea recta. Espiral: cada hueco un paso fijo más allá que el del anillo interior.",

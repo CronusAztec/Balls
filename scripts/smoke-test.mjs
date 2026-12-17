@@ -9334,7 +9334,7 @@ await smokeBlock("viral-bot", async () => {
     `(${JSON.stringify(rows)}; ${reasons} reasons; ${planMs} ms)`,
   );
   // --- tone-sweep --- (round five M1.1) whose score it is: one line above the list of planned clips (not one under every
-  // clip) says the score is the site's own checklist and predicts no views
+  // clip) says the score follows the site's own checklist and predicts no views
   {
     const notes = await bot.locator("[data-testid='bot-score-note']").count();
     const note = (await bot.locator("[data-testid='bot-score-note']").first().innerText().catch(() => "")).trim();
@@ -9344,8 +9344,8 @@ await smokeBlock("viral-bot", async () => {
       return !!line && !!list && !list.contains(line) && !!(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     check(
-      "viral bot: one line above the planned clips says the score is the site's own checklist and does not predict views",
-      notes === 1 && above && note === "The score is this site's own checklist. It does not predict views.",
+      "viral bot: one line above the planned clips says the score follows the site's own checklist and does not predict views",
+      notes === 1 && above && note === "The score follows this site's own checklist. It does not predict views.",
       `(${notes} lines, above the list: ${above}, "${note}")`,
     );
   }
