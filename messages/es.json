@@ -4956,7 +4956,7 @@
     "cardImageAlt": "{mode}, el modo del reto de hoy",
     "play": "Jugar la semilla de hoy",
     "nextIn": "Próximo reto en {time}",
-    "streak": "{days, plural, one {# día} other {# días}} seguidos",
+    "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
     "barActive": "Reto diario n.º {number} · {mode} · semilla {seed}",
     "barIdle": "Reto diario: un modo, una semilla, hoy los mismos para todos",
     "resultTitle": "Reto diario n.º {number} completado",
