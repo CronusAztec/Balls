@@ -300,7 +300,7 @@ export function Toggle({
         aria-labelledby={labelId}
         aria-describedby={overridden?.describedBy}
         data-on={value ? "" : undefined}
-        className="group/sw inline-flex shrink-0 items-center justify-end gap-2 rounded-full py-1 pl-1 pr-0.5 cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11" /* --- touch-targets --- (round five sweep) 44 px wide too: ON with its track was 41 */
+        className="group/sw inline-flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-0.5 cursor-pointer [@media(pointer:coarse)]:min-h-11"
       >
         <span className={`num text-xs tracking-[0.08em] ${value && !overridden ? "text-ink" : "text-ink-3"}`}>
           <span aria-hidden="true">{value ? t(caseStyle === "upper" ? "onText" : "onTextCase") : t(caseStyle === "upper" ? "offText" : "offTextCase")}</span>
