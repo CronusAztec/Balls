@@ -93,7 +93,9 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
   let lastList: ReturnType<typeof listOf> | null = null;
   return (
     <Dialog title={t("studio.paletteTitle")} hideTitle closeLabel={t("dialog.close")} onClose={onClose} placement="top" initialFocus={inputRef} bodyClassName="flex flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
+      {/* --- palette-focus --- (round five sweep) the field draws no ring of its own (it is the dialog's whole head): the line
+          under it turns the accent colour while it has the focus, so a keyboard user sees where the typing goes */}
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 transition-colors duration-150 focus-within:border-accent">
         <IconSearch size={18} className="text-ink-3" />
         <input
           ref={inputRef}
