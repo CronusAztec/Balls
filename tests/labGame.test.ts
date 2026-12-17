@@ -1,9 +1,11 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { labGameKey, labGameOf, labGameWordsKey, stageWordsKey } from "@/lib/labGame";
+import { labGameKey, labGameOf, labGameWordsKey, queuedJobGame, stageWordsKey } from "@/lib/labGame";
 import { IntlMessageFormat } from "intl-messageformat"; // --- lab-stage-name --- (M3-R4: the made clip's announcement)
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
+import { MODE_CARD_ORDER } from "@/lib/modes"; // --- lab-stage-name --- (final review: the modes of an "Every mode" batch)
+import { startSettings } from "@/lib/studioLooks"; // --- lab-stage-name --- (final review: the look a mode the batch changes to begins in)
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { ModeId } from "@/lib/physics/types";
 import { BLUEPRINT_PRESET_IDS } from "@/lib/physics/modes/blueprint";
@@ -204,12 +206,50 @@ describe("a clip, a batch job and Continue name the Mode Lab game (lab-stage-nam
     expect(batch).toContain("const game = labGameOf(s);");
     expect(batch).toContain("patchJob(job.id, { mode, game });");
     expect(batch).toMatch(/offerPublishClip\(\{[^\n]*source: customJob \? "bot" : "batch",[^\n]*, game /);
-    // a queued job of the page's own mode knows the page's game up front; a link's or another mode's waits for its settings
-    expect(batch).toContain('const game = job.variant.kind === "mode" || job.link ? null : pageGame;');
+    // a queued job knows its game up front: the page's with the page's mode and (final review) the start look's with a mode the
+    // batch changes to, which waited for its settings and so changed the row's name mid-batch; a link's still waits for them
+    expect(batch).toContain("const game = queuedJobGame(job.link ? null : mode, pageMode, pageGame, startSettings);");
+    expect(batch).toContain('import { startSettings } from "@/lib/studioLooks";');
     expect(batch).toContain("jobs: jobs.map((job) => initialJob(job, o.settings.mode, labGameOf(o.settings)))");
     const rows = read("src/components/simulator/sections/BatchSection.tsx");
     expect(rows).toContain("const named = job.game && games.has(`${job.game}.name`) ? games(`${job.game}.name`) : mode ? modeLabel(t, mode) : null;");
     expect(rows).toContain('const games = useTranslations("Blueprints");');
+  });
+
+  // (final review, B-R2) An "Every mode" batch named its Mode Lab row twice: "Mode Lab" while the job waited (a job the batch
+  // changes the mode for knew no game), then "Glass Hatchery" from a Classic page, or "Bar Jump" from Bar Jump's, once its
+  // turn came. A queued job now knows the game it will render, so the row reads one name from start to end
+  it("a queued batch job knows the game it will render: the page's with the page's mode, the start look's with a mode the batch changes to", () => {
+    const start = (mode: ModeId) => startSettings(mode);
+    const classic = defaultSettings("classic");
+    const barJump = lab({ blPreset: "barJump" });
+    const linked = lab({ blPreset: "barJump", blSpec: "b1.x" });
+    const queued = (mode: ModeId | null, page: SimulatorSettings) => queuedJobGame(mode, page.mode, labGameOf(page), start);
+    // the Mode Lab job of an "Every mode" batch: from another mode's page the mode change gives the lab's start look, so its game
+    const startGame = labGameOf(startSettings("blueprint"));
+    expect(startGame).toBe(defaultSettings("blueprint").blPreset);
+    expect(queued("blueprint", classic)).toBe(startGame);
+    expect(queued("blueprint", { ...classic, blPreset: "barJump" })).toBe(startGame); // (a game left in another mode's settings is not carried over)
+    // from a Mode Lab page the job renders the page's own settings: its game, or none for a Blueprint of a link
+    expect(queued("blueprint", barJump)).toBe("barJump");
+    expect(queued("blueprint", linked)).toBeNull();
+    // a plain or swept job renders the page's mode: the page's game, as before
+    expect(queued(barJump.mode, barJump)).toBe("barJump");
+    expect(queued(classic.mode, classic)).toBeNull();
+    // every other mode of the batch has no game, whatever page it starts from; a link's job waits for the link's settings
+    for (const mode of MODE_CARD_ORDER) {
+      if (mode === "blueprint") continue;
+      expect(queued(mode, classic), mode).toBeNull();
+      expect(queued(mode, barJump), mode).toBeNull();
+    }
+    expect(MODE_CARD_ORDER).toContain("blueprint");
+    expect(queued(null, barJump)).toBeNull();
+    expect(queued(null, classic)).toBeNull();
+    // the name the row then reads from its first line on, in en, pl and es
+    for (const [locale, messages] of Object.entries(MESSAGES)) expect(hasIn(messages)(`Blueprints.${startGame}.name`), locale).toBe(true);
+    // the job's own settings still have the last word once they are on the page (a link's job gets its game there)
+    const batch = read("src/components/simulator/useBatchRender.ts");
+    expect(batch.indexOf("const game = queuedJobGame(")).toBeLessThan(batch.indexOf("const game = labGameOf(s);"));
   });
 
   // (group 1 review, R1) Edit for TikTok on a clip of the Publish block: the Clip editor took the clip's mode, seed and copy but

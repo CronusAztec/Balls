@@ -2942,7 +2942,9 @@ export default function Simulator() {
       // --- record-tap --- what the clip shows, read before the stop: a mode change puts its own mode and seed on the page while
       // the clip is still being sealed
       // --- clip-run --- (round four follow-ups) ...and a Find that landed during the recording has put its found run there, waiting
-      // at 0.0: the clip's run is then the one the finder noted (lib/recordTap.ts clipRunOf), not the stage's
+      // at 0.0: the clip's run is then the note, the last run that played under the recorder (lib/recordTap.ts clipRunOf), not the
+      // stage's. Two writers keep that note: the frame loop, on a frame that shows a run playing (group 1 review, R4), and the
+      // finder as its find lands, for a run no frame has noted yet (a find in the frame the recording or a changed look began in)
       const made = clipRunOf(clipRunRef.current, readClipRun(), engineRef.current?.getElapsedMs() ?? 0);
       clipRunRef.current = null;
       const blob = await recorder.stopRecording();

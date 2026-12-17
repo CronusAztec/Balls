@@ -30,7 +30,8 @@ import { zipBlobs } from "@/lib/recording/zip";
 import { trackClipExport } from "@/lib/analytics/events"; // --- analytics ---
 import { jdmRhythmPlayedByHand } from "@/lib/physics/modes/jdmRhythmFields"; // --- jdm-rhythm-runner ---
 import type { FastExportState } from "./sections/FastExportSection";
-import { labGameOf } from "@/lib/labGame"; // --- lab-stage-name --- (round four follow-ups: a job and its clip name the Mode Lab game)
+import { labGameOf, queuedJobGame } from "@/lib/labGame"; // --- lab-stage-name --- (round four follow-ups: a job and its clip name the Mode Lab game)
+import { startSettings } from "@/lib/studioLooks"; // --- lab-stage-name --- (final review: the look a mode the batch changes to begins in)
 import { offerPublishClip, type PublishClipLibrary } from "@/lib/publish/clips"; // --- social-publish --- · --- cut-reedit --- (PublishClipLibrary)
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings ---
 // --- free-watermark --- (was paywall-gate) the batch runner – the Batch block, the viral bot's renders, the desktop render queue –
@@ -194,10 +195,15 @@ const SETTLE_MS = 250;
 
 const IDLE: BatchRunState = { status: "idle", jobs: [], startedAt: null, finishedAt: null };
 
-/** A queued job; its mode is known up front unless a link brings its own (--- lab-stage-name --- and the page's Mode Lab game with the page's mode). */
+/**
+ * A queued job; its mode is known up front unless a link brings its own. --- lab-stage-name --- So is its Mode Lab game
+ * (lib/labGame.ts queuedJobGame): the page's with the page's mode, the start look's with a mode the batch changes to (final
+ * review: the Mode Lab row of an "Every mode" batch read "Mode Lab" while it waited and the game's name once its turn came).
+ * A link's job waits for the link's settings, as before.
+ */
 function initialJob(job: { id: number; seed: number; link: string | null; variant: BatchVariant }, pageMode: ModeId, pageGame: string | null): BatchJobState {
   const mode = job.variant.kind === "mode" ? job.variant.mode : job.link ? null : pageMode;
-  const game = job.variant.kind === "mode" || job.link ? null : pageGame;
+  const game = queuedJobGame(job.link ? null : mode, pageMode, pageGame, startSettings);
   return { ...job, mode, game, status: "queued", wallMs: null, durationSec: null, bytes: null, fileName: null, error: null };
 }
 
