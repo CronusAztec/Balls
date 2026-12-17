@@ -19,6 +19,8 @@ import type { ClipCheckLine, ClipCheckLineId } from "@/lib/insights/clipCheck";
  * (S4 review) The list is named after the row and is a polite live region, so a screen reader hears the lines when they
  * arrive. Check and Stop share one place, so a Stop within STOP_GUARD_MS of the press is taken for a double tap and ignored.
  * The fix gives the focus back to Check (the fix is disabled once the lines are out of date).
+ * (closing fix) The fix is disabled too while no check can start (a recording, a search, an export): the page locks Clip
+ * Length's own slider and field while it records, and the fix sets that same length.
  */
 
 /** Search keys of the row (SECTION_KEYS.recording in Controls.tsx; its label is Controls.clipCheck). */
@@ -113,7 +115,7 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
           <button
             type="button"
             className={buttonClass({ variant: "secondary", size: "sm", wrap: true })}
-            disabled={room || stale || running}
+            disabled={room || stale || running || check.disabled}
             tabIndex={room ? -1 : undefined}
             onClick={
               room

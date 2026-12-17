@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { defaultSettings, settingsFromSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { clipStartSettings } from "@/lib/clipPacing";
@@ -98,6 +100,17 @@ describe("clip-check: the three lines", () => {
       expect(typeof (messages as { Controls: Record<string, unknown> }).Controls.clipCheck).toBe("string");
       expect(typeof (messages as { Controls: Record<string, unknown> }).Controls.clipCheckTip).toBe("string");
     }
+  });
+});
+
+// --- clip-check --- (closing fix) the fix sets Clip Length, which the page locks while it records: it is off whenever no check can start
+describe("clip-check: the fix button", () => {
+  it("is disabled while a recording, a search or an export is on, as Check is", () => {
+    const panel = readFileSync(join(process.cwd(), "src/components/simulator/studio/ClipCheck.tsx"), "utf8");
+    expect(panel).toMatch(/disabled=\{room \|\| stale \|\| running \|\| check\.disabled\}/);
+    expect(panel).toMatch(/disabled=\{!running && check\.disabled\}/);
+    const sim = readFileSync(join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    expect(sim).toMatch(/\{ run: checkClip, stamp: [^\n]*disabled: isRecording \|\| isSearching \|\| fastRunning \|\| batchRender\.running/);
   });
 });
 
