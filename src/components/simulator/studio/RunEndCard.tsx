@@ -85,19 +85,21 @@ export default function RunEndCard({
   // from there back to the bar's Fast export once the clip is out (FastExportSection.tsx, fast-export-focus). A press whose
   // button did not hold the focus, or an export that does not start (Record Video instead), changes nothing.
   const exportRun = (e: { currentTarget: HTMLElement }) => {
-    const held = document.activeElement === e.currentTarget;
+    const button = e.currentTarget; // (read now: an event's currentTarget is gone once its handler returns)
+    const held = document.activeElement === button;
     onExport();
     if (!held) return;
-    let frames = 0;
+    // (the export may first set its run up again: its Cancel is looked for over 4 s, then given up)
+    const until = performance.now() + 4000;
     const pass = () => {
       const cancel = document.querySelector<HTMLButtonElement>('.studio-transport [data-fast-export="running"] button');
       if (cancel) {
-        if (!document.activeElement || document.activeElement === document.body || document.activeElement === e.currentTarget) cancel.focus({ preventScroll: true });
+        if (!document.activeElement || document.activeElement === document.body || document.activeElement === button) cancel.focus({ preventScroll: true });
         return;
       }
-      if (++frames < 30) requestAnimationFrame(pass);
+      if (performance.now() < until) window.setTimeout(pass, 50);
     };
-    requestAnimationFrame(pass);
+    window.setTimeout(pass, 0);
   };
   useEffect(() => {
     if (!copied) return;
