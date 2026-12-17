@@ -87,10 +87,11 @@ export const GALLERY: readonly GalleryPreset[] = [
   // --- looks-in-clip --- (round three M1.1) the start look's clip limit of 25 s and steady verdict, on the neon style: every one of
   // seeds 1–200 is over by 25.0 s in both worlds (without the limit: 105 by 27 s and 73 past 30 s, its old seed 228323246 over at
   // 39.6 s of a 30 s clip); seed 101 is a knockout, a ball out at 5.4, 10.3 and 19.9 s and the winner alone at 19.9 s
+  // --- gallery-busy-line --- (round five M1.2) without the FLASHING LIGHTS badge (sbb=0, draw-only: the same run): Simple 49 to 87
   {
     id: "web-dominion",
     mode: "stringBattle",
-    query: "mode=stringBattle&sbv=1&sbd=25&sbst=neon&seed=101",
+    query: "mode=stringBattle&sbv=1&sbd=25&sbst=neon&sbb=0&seed=101",
     // (E2 review: a camera that leaves the corner's English FLASHING LIGHTS notice out) (--- looks-in-clip --- the four balls and
     // their fans at 5 s, before the first knockout at 5.4 s; the last duel's caption, English on every page, shows at 10.3–11.5 s)
     previewAt: 5,
@@ -221,10 +222,12 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Ocho voces del 3 al 10 orbitan sus propios polígonos giratorios y marcan 3 contra 4 contra 5… hasta que cada 12 segundos todo vuelve a entrar en fase.",
     },
   },
+  // --- gallery-busy-line --- (round five M1.2) without the standings and the mini-map (rcst=0, rcmm=0, draw-only: the same run): Simple
+  // 44 to 82, under the busy line
   {
     id: "grand-prix",
     mode: "race",
-    query: "mode=race&glow=1&rcn=10&rcl=6&seed=3" /* --- gallery-in-clip --- (round two A6) the start look's 6 screens written out: 190 of 200 runs over by 27 s, seed 3 at 22.9 s in both worlds, the podium on screen by 20 s (before: --- finales-in-clip --- B6's 8-screen track, the link base's since --- pace-as-look ---, where its old seed ran 31.2 s) */,
+    query: "mode=race&glow=1&rcn=10&rcl=6&rcst=0&rcmm=0&seed=3" /* --- gallery-in-clip --- (round two A6) the start look's 6 screens written out: 190 of 200 runs over by 27 s, seed 3 at 22.9 s in both worlds, the podium on screen by 20 s (before: --- finales-in-clip --- B6's 8-screen track, the link base's since --- pace-as-look ---, where its old seed ran 31.2 s) */,
     previewAt: 6,
     name: { en: "Ten-Racer Grand Prix", pl: "Grand Prix dziesięciu", es: "Gran Premio de diez" },
     description: {
@@ -304,10 +307,12 @@ export const GALLERY: readonly GalleryPreset[] = [
       es: "Cuatro cuadrados synthwave cuentan hacia atrás desde 30 con cada golpe en la pared y crecen un poco cada vez: ¿cuál llegará antes a cero?",
     },
   },
+  // --- gallery-busy-line --- (round five M1.2) without the badge and the rule pills (plb=none, plp=0, draw-only: the same run): Simple 23
+  // to 77, under the busy line
   {
     id: "power-800",
     mode: "powerLayers",
-    query: "mode=powerLayers&glow=1&pll=800&seed=767578806",
+    query: "mode=powerLayers&glow=1&pll=800&plb=none&plp=0&seed=767578806",
     previewAt: 8,
     name: { en: "800 Layers", pl: "800 warstw", es: "800 capas" },
     description: {
@@ -445,10 +450,11 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-every-mode --- seed 2: the run ends at 21.8 s of its 30 s clip in the 800 × 450 world (21.8 s in a phone's 450 × 450)
+  // --- gallery-busy-line --- (round five M1.2) the HUD off (jshud=0, draw-only: the same run): Simple 26 to 90, under the busy line
   {
     id: "pastel-commute",
     mode: "journey",
-    query: "mode=journey&glow=1&rwalls=0&cc=%23ffc8dd&bc=%23bde0fe&bc2=%23cdb4db&lc=%23ffafcc&face=cute&theme=pastel&bgt=gradient&bg1=%232b2d42&bg2=%234a4e69&ps=petals&trc=%23a2d2ff%2C%23ffc8dd&js=rings-l%2Cglass%2Cpegs%2Chome&seed=2",
+    query: "mode=journey&glow=1&rwalls=0&jshud=0&cc=%23ffc8dd&bc=%23bde0fe&bc2=%23cdb4db&lc=%23ffafcc&face=cute&theme=pastel&bgt=gradient&bg1=%232b2d42&bg2=%234a4e69&ps=petals&trc=%23a2d2ff%2C%23ffc8dd&js=rings-l%2Cglass%2Cpegs%2Chome&seed=2",
     previewAt: 6,
     name: { en: "Pastel Commute", pl: "Pastelowa droga do domu", es: "Vuelta a casa pastel" },
     description: {
@@ -544,10 +550,12 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-every-mode --- the mode keeps going to the end of its 30 s clip (no end of its own inside it)
+  // --- gallery-busy-line --- (round five M1.2) the start look's 26 s cycle (clipPacingDefaults), so the landing, its card and its chord
+  // fall inside the 30 s clip (before: the link base's 30 s cycle landed on the clip's last frame)
   {
     id: "aurora-orbs",
     mode: "orbGrid",
-    query: "mode=orbGrid&glow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&ogC=44&ogR=43&ogS=0.8&ogB=0.882&ogD=corner&ogRhythm=corner&ogHud=0&seed=3" /* --- finales-in-clip --- (B6: the 30 s cycle; --- pace-as-look --- the link base's, the start look has 26) */,
+    query: "mode=orbGrid&glow=1&rwalls=0&cc=%237cffcb&bc=%23ffffff&bc2=%23c084fc&lc=%237cffcb&theme=aurora&bgt=gradient&bg1=%23020024&bg2=%23093637&ps=bubbles&trc=%237cffcb%2C%23c084fc&ogC=44&ogR=43&ogS=0.8&ogB=0.882&ogCycle=26&ogD=corner&ogRhythm=corner&ogHud=0&seed=3" /* --- finales-in-clip --- (B6: the 30 s cycle; --- pace-as-look --- the link base's, the start look has 26) */,
     previewAt: 14.5,
     name: { en: "Orb Wave", pl: "Fala kul", es: "Ola de orbes" },
     description: {
@@ -720,10 +728,11 @@ export const GALLERY: readonly GalleryPreset[] = [
     },
   },
   // --- gallery-every-mode --- seed 3: the run ends at 19.9 s of its 30 s clip in the 800 × 450 world (19.9 s in a phone's 450 × 450)
+  // --- gallery-busy-line --- (round five M1.2) the HUD off (sghud=0, draw-only: the same run): Simple 24 to 89, under the busy line
   {
     id: "sunset-spiral",
     mode: "spiralGlass",
-    query: "mode=spiralGlass&glow=1&rwalls=0&cc=%23ffd166&bc=%23ffffff&bc2=%23ef476f&lc=%23ffd166&theme=sunset&bgt=gradient&bg1=%232d1b69&bg2=%23b33951&ps=petals&trc=%23ff9a3c%2C%23ff3c78&sgh=1&sgv=1.2&seed=3" /* --- pace-as-look --- (the start look's pace written out: the run it was measured on) */,
+    query: "mode=spiralGlass&glow=1&rwalls=0&sghud=0&cc=%23ffd166&bc=%23ffffff&bc2=%23ef476f&lc=%23ffd166&theme=sunset&bgt=gradient&bg1=%232d1b69&bg2=%23b33951&ps=petals&trc=%23ff9a3c%2C%23ff3c78&sgh=1&sgv=1.2&seed=3" /* --- pace-as-look --- (the start look's pace written out: the run it was measured on) */,
     previewAt: 14,
     name: { en: "Sunset Spiral", pl: "Spirala o zachodzie", es: "Espiral al atardecer" },
     description: {
