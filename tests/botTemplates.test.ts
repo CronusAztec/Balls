@@ -91,9 +91,10 @@ import { intentView, screenView } from "@/lib/crew/dossier";
 import { STUDIO_RENDER_WORLD, studioTemplates } from "@/lib/agentKit/studioKit"; // --- templates --- (studio round 1, 1)
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "@/lib/blueprint/catalog"; // --- templates --- (AI studio step 6)
 import { END_HOLD_SEC as LAB_END_HOLD_SEC } from "@/lib/physics/modes/blueprint";
-import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD } from "@/lib/bot/copy";
+import { OWN_HOOK_FIELD, OWN_PAYOFF_FIELD, copyString } from "@/lib/bot/copy";
 import { defaultSongRingFields, resolveSongRingFields } from "@/lib/physics/modes/songRing"; // --- song-ring ---
 import { defaultSandPlateFields, resolveSandPlateFields } from "@/lib/physics/modes/sandPlate"; // --- sand-plate ---
+import RECORDED_COPY_LINES from "./fixtures/plannerRecordedCopy.json"; // --- plain-planned-words ---
 import { crowding, drawnHookText, endBannersShown, overlaysOf, SIMPLE_TRAIL_THICKNESS, textOverActionSec, wordCount } from "@/lib/crew/simplicity";
 
 /*
@@ -567,6 +568,23 @@ const BOT_SEARCH_DIGESTS: readonly (readonly [string, number])[] = [
 ];
 const BOT_DAY_DIGEST = 4171265516;
 
+// --- plain-planned-words --- (round five, M2.1) The digests were recorded on the copy as it read then, its emoji included:
+// the clips they digest are planned on that copy, its changed lines put back from tests/fixtures/plannerRecordedCopy.json, so a
+// digest still proves the planner plans byte for byte as before. The test after them plans the same clips on the copy as it
+// is and holds them to the same clip in plain words.
+function recordedCopy(locale: "en" | "pl"): BotCopy {
+  const out = structuredClone(COPY[locale]) as Record<string, unknown>;
+  for (const [key, text] of Object.entries((RECORDED_COPY_LINES as unknown as Record<string, Record<string, string>>)[locale])) {
+    const path = key.split(".");
+    let node = out;
+    for (const part of path.slice(0, -1)) node = node[part] as Record<string, unknown>;
+    node[path[path.length - 1]] = text;
+  }
+  return out;
+}
+const RECORDED_COPY = { en: recordedCopy("en"), pl: recordedCopy("pl") };
+// --- end plain-planned-words ---
+
 describe("the bot's own look", () => {
   /**
    * --- templates --- (AI studio step 4b) Every settings object carries the two overlay switches since that step (`journeyHud`,
@@ -598,12 +616,12 @@ describe("the bot's own look", () => {
     (plannedOnce ??= {
       recipes: BOT_DIGESTS.map(([id]) => {
         const r = recipeById(id)!;
-        const first = planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
-        const second = planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
+        const first = planClip(r, 7, "reels", { copy: RECORDED_COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
+        const second = planClip(r, 11, "tiktok", { copy: RECORDED_COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
         return [id, first, second] as const;
       }),
-      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy, siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
-      day: planDay("2026-10-20", "reels", 3, { copy, siteUrl: SITE, search: false, family: "all" }),
+      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy: RECORDED_COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
+      day: planDay("2026-10-20", "reels", 3, { copy: RECORDED_COPY.en, siteUrl: SITE, search: false, family: "all" }),
     });
 
   it("plans every recipe byte for byte as before the templates (no search, a search, a day)", { timeout: 120_000 }, () => {
@@ -619,6 +637,31 @@ describe("the bot's own look", () => {
       expect(digest(searched), id).toBe(d);
     }
     expect(digest(day)).toBe(BOT_DAY_DIGEST);
+  });
+
+  // --- plain-planned-words --- the copy as it is plans the very clips the digests hold: the same seed, run, timing, payoff
+  // moment, settings and link but for the words, and the words are the recorded ones without their emoji (Polish String
+  // Battle's hook names its lives in words)
+  it("plans the same clips on the copy as it is, in plain words", { timeout: 120_000 }, () => {
+    const EMOJI_RUN = /\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3)+/gu;
+    const plainOf = (text: string) => text.replace(EMOJI_RUN, "").trim();
+    const WORDS = new Set(["hook", "shareUrl", "post", "captionRoles", "reasons", "captions"]);
+    const clipOnly = (p: ClipPlan): unknown => JSON.parse(JSON.stringify({ ...p, payoff: { ...p.payoff, text: "" } }, (key, v) => (WORDS.has(key) ? undefined : v)));
+    const linkBut = (p: ClipPlan) => [...new URL(p.shareUrl).searchParams].filter(([k]) => k !== "cap");
+    const wordsOf = (p: ClipPlan) => [p.hook, p.payoff.text, p.post.caption, p.post.question, p.post.note, ...p.settings.captions.map((c) => c.text)];
+    const { recipes } = planRecipes();
+    for (const [id, recordedFirst, recordedSecond] of recipes) {
+      const r = recipeById(id)!;
+      const first = planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
+      const second = planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
+      for (const [where, then, now] of [[`${id} en`, recordedFirst, first], [`${id} pl`, recordedSecond, second]] as const) {
+        expect([where, clipOnly(now), linkBut(now)]).toEqual([where, clipOnly(then), linkBut(then)]);
+        expect([where, now.payoff.text]).toEqual([where, plainOf(then.payoff.text)]);
+        const hook = where === "string-battle pl" ? `Liczba żyć: ${now.settings.sbLives}. Przetnij nić, zabierz życie.` : plainOf(then.hook);
+        expect([where, now.hook]).toEqual([where, hook]);
+        expect([where, wordsOf(now).filter((t) => /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u.test(t))]).toEqual([where, []]);
+      }
+    }
   });
 
   it("carries the fields the digest leaves out at their defaults in every plan (no search, a search, a day)", { timeout: 120_000 }, () => {
@@ -855,26 +898,44 @@ describe("the Simple look", () => {
     expect(SIMPLE_TEXT.secPerLine).toBe(CLARITY.secPerLine);
     /** The payoff's captions in reading order (a text at the bottom of the square reads upwards). */
     const payoffOf = (plan: ClipPlan) => inReadingOrder(plan.settings.captions, plan.captionRoles.flatMap((r, i) => (r === "payoff" ? [i] : []))).map((i) => plan.settings.captions[i]);
+    // --- plain-planned-words --- (round five, M2.1) the copy's payoff is plain words now ("Znów w jednej linii."); the planner still
+    // leaves a closing emoji out where a payoff holds one, so the checks below run on the copy as it was (its 🎼 put back) and on
+    // the copy as it is
+    const withNote = (c: BotCopy, payoff: string): BotCopy => {
+      const recipes = c.recipes as Record<string, Record<string, string>>;
+      return { ...c, recipes: { ...recipes, pendulumWave: { ...recipes.pendulumWave, payoff } } };
+    };
+    const noted = { en: withNote(copy, "Back in line. 🎼"), pl: withNote(COPY.pl, "Znów w jednej linii. 🎼") };
+    expect([copyString(copy, "recipes.pendulumWave.payoff"), copyString(COPY.pl, "recipes.pendulumWave.payoff")]).toEqual(["Back in line.", "Znów w jednej linii."]);
     // (in the planner's world and in the page's, where the studio renders)
-    for (const [world, seed] of [null, { width: 800, height: 450 }].flatMap((w) => [1, 2, 3, 4].map((n) => [w, n] as const))) {
-      const plan = planTemplate("line-up-pendulum", seed, "shorts", { copy: COPY.pl, locale: "pl", episode: 3, index: seed, ...(world ? { world } : {}) });
-      const where = `pl/shorts/${world ? "800x450/" : ""}${seed}`;
-      const lines = payoffOf(plan);
-      expect([where, lines.map((c) => c.text), plan.payoff.text]).toEqual([where, ["Znów w jednej linii."], "Znów w jednej linii."]);
-      // (two lines would have had 1 s each)
-      expect(plan.timing.clipSec - lines[0].start, where).toBeLessThan(2 * SIMPLE_TEXT.secPerLine);
-      expect(clarityOf(crewClipOfPlan(plan)).gates.find((g) => g.id === "G5")!.ok, where).toBe(true);
+    for (const plCopy of [noted.pl, COPY.pl]) {
+      for (const [world, seed] of [null, { width: 800, height: 450 }].flatMap((w) => [1, 2, 3, 4].map((n) => [w, n] as const))) {
+        const plan = planTemplate("line-up-pendulum", seed, "shorts", { copy: plCopy, locale: "pl", episode: 3, index: seed, ...(world ? { world } : {}) });
+        const where = `pl/shorts/${world ? "800x450/" : ""}${seed}/${plCopy === COPY.pl ? "plain" : "noted"}`;
+        const lines = payoffOf(plan);
+        expect([where, lines.map((c) => c.text), plan.payoff.text]).toEqual([where, ["Znów w jednej linii."], "Znów w jednej linii."]);
+        // (two lines would have had 1 s each)
+        expect(plan.timing.clipSec - lines[0].start, where).toBeLessThan(2 * SIMPLE_TEXT.secPerLine);
+        expect(clarityOf(crewClipOfPlan(plan)).gates.find((g) => g.id === "G5")!.ok, where).toBe(true);
+      }
     }
     // a payoff that fits one line keeps its emoji ("Back in line. 🎼"), and one with time for two lines keeps both
-    const en = planTemplate("line-up-pendulum", 1, "shorts", { copy, episode: 3, index: 1 });
+    const en = planTemplate("line-up-pendulum", 1, "shorts", { copy: noted.en, episode: 3, index: 1 });
     expect(payoffOf(en).map((c) => c.text)).toEqual(["Back in line. 🎼"]);
-    const reels = planTemplate("line-up-pendulum", 1, "reels", { copy: COPY.pl, locale: "pl", episode: 3, index: 1 });
+    const reels = planTemplate("line-up-pendulum", 1, "reels", { copy: noted.pl, locale: "pl", episode: 3, index: 1 });
     const two = payoffOf(reels);
     expect([two.map((c) => c.text), reels.payoff.text]).toEqual([["Znów w jednej linii.", "🎼"], "Znów w jednej linii. 🎼"]);
     expect((reels.timing.clipSec - two[0].start) / two.length).toBeGreaterThanOrEqual(SIMPLE_TEXT.secPerLine);
     // the bot's look draws the recipe's own words, as before
-    const bot = planTemplate("line-up-pendulum", 1, "shorts", { copy: COPY.pl, locale: "pl", episode: 3, index: 1, look: "bot" });
+    const bot = planTemplate("line-up-pendulum", 1, "shorts", { copy: noted.pl, locale: "pl", episode: 3, index: 1, look: "bot" });
     expect(bot.payoff.text).toBe("Znów w jednej linii. 🎼");
+    // --- plain-planned-words --- the copy as it is: the same words, on one line wherever they are drawn, with the time they need
+    expect(payoffOf(planTemplate("line-up-pendulum", 1, "shorts", { copy, episode: 3, index: 1 })).map((c) => c.text)).toEqual(["Back in line."]);
+    const plainReels = planTemplate("line-up-pendulum", 1, "reels", { copy: COPY.pl, locale: "pl", episode: 3, index: 1 });
+    const one = payoffOf(plainReels);
+    expect([one.map((c) => c.text), plainReels.payoff.text]).toEqual([["Znów w jednej linii."], "Znów w jednej linii."]);
+    expect((plainReels.timing.clipSec - one[0].start) / one.length).toBeGreaterThanOrEqual(SIMPLE_TEXT.secPerLine);
+    expect(planTemplate("line-up-pendulum", 1, "shorts", { copy: COPY.pl, locale: "pl", episode: 3, index: 1, look: "bot" }).payoff.text).toBe("Znów w jednej linii.");
   });
 
   // --- templates --- (studio round 1, 10) floored to the half second, a payoff's words came up to 0.5 s before the event they name –
@@ -1867,7 +1928,7 @@ describe("the overlay switches: the Journey and Spiral Glass, their overlays off
     expect(planTemplate("get-out-journey", 1, "reels", { copy, episode: 3, index: 1 }).hook).toBe("Will Gerald make it home?");
     // (--- templates --- studio round 1, 9) the bot look says HOME in its own words too, without the card beside them
     const bot = planTemplate("get-out-journey", 1, "reels", { copy, episode: 3, index: 1, look: "bot" });
-    expect([bot.payoff.text, endBannersIn(bot.settings, { ending: "resolved", payoffSec: bot.payoff.atSec, clipSec: bot.timing.clipSec, runEndSec: null }).length]).toEqual(["Home! 🏠", 0]);
+    expect([bot.payoff.text, endBannersIn(bot.settings, { ending: "resolved", payoffSec: bot.payoff.atSec, clipSec: bot.timing.clipSec, runEndSec: null }).length]).toEqual(["Home!", 0]);
   });
 
   // --- templates --- (studio round 1, 8) the overlay's own question ("Will the ball multiply?") was answered by the badge's first x2,

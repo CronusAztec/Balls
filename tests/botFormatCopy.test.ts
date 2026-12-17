@@ -165,12 +165,12 @@ describe("the formats' words (ViralBot.formats, things and looks)", () => {
     expect(formatText(COPY.en, "getOut", "hook")).toBe("");
     expect(formatText(COPY.en, "count", "payoff")).toBe("");
     expect(formatText(COPY.en, "count", "payoff", { count: " " })).toBe("");
-    expect(formatText(COPY.en, "count", "payoff", { count: 120 })).toBe("120! 🤯");
-    expect(formatText(COPY.pl, "whoWins", "payoff", { winner: "Blaze" })).toBe("Blaze wygrywa! 🏆");
-    expect(formatText(COPY.es, "whoWins", "payoff", { winner: "Blaze" })).toBe("¡Blaze gana! 🏆");
+    expect(formatText(COPY.en, "count", "payoff", { count: 120 })).toBe("120!");
+    expect(formatText(COPY.pl, "whoWins", "payoff", { winner: "Blaze" })).toBe("Blaze wygrywa!");
+    expect(formatText(COPY.es, "whoWins", "payoff", { winner: "Blaze" })).toBe("¡Blaze gana!");
     // the recipe fields a format has none of: its name as the series, its closing question as a cliffhanger's post question (and no
     // keywords); --- templates --- (step 2's review round 1, 16) its hashtags are its own, which name its claim
-    expect([formatText(COPY.en, "getOut", "series"), formatText(COPY.en, "getOut", "cliffPostQuestion"), formatText(COPY.en, "getOut", "keywords"), formatText(COPY.en, "getOut", "hashtags")]).toEqual(["Get out", "Out or not? 👇", "", "#ballescape #canitescape #escape"]);
+    expect([formatText(COPY.en, "getOut", "series"), formatText(COPY.en, "getOut", "cliffPostQuestion"), formatText(COPY.en, "getOut", "keywords"), formatText(COPY.en, "getOut", "hashtags")]).toEqual(["Get out", "Out or not?", "", "#ballescape #canitescape #escape"]);
     expect(formatText(COPY.en, "nope", "hook", thing("en", "classic"))).toBe("");
   });
 
