@@ -216,7 +216,9 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
           <NumberField value={o.count} onCommit={(v) => bot.setOptions({ count: v })} label={b("count")} range={BOT_COUNT_RANGE} rules={{ min: BOT_COUNT_RANGE.min, integer: true }} disabled={busy} settingKey="botCount" /* --- uncap-all --- */ />
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        {/* --- planner-selects --- (round five sweep) one select a row: three abreast in the panel's column cut their chosen
+            words at 1280 px in English, Polish and Spanish */}
+        <div className="grid grid-cols-1 gap-2">
           <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor="bot-family">
             {b("family")}
             <select id="bot-family" value={o.family} disabled={busy} onChange={(e) => bot.setOptions({ family: e.target.value as BotFamily | "all" })} className={`${selectClass} text-xs px-2`}>
