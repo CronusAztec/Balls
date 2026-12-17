@@ -7703,7 +7703,15 @@
     "suggesting": "Asking the AI…",
     "suggested": "AI: {summary}",
     "suggestedPlain": "The AI set the cut.",
-    "suggestFailed": "The AI could not propose a cut: {error}"
+    "suggestFailed": "The AI could not propose a cut: {error}",
+    "suggestCut": "Suggest a cut",
+    "cutSuggested": "Cut to {seconds} s. It keeps the ending at {end} s.",
+    "lastCut": "My last cut",
+    "endsBefore": "This cut stops before the ending at {end} s.",
+    "startsAfter": "This cut starts after the ending at {end} s.",
+    "keepEnding": "Keep the ending",
+    "endingMark": "Ending",
+    "loopWhole": "This clip loops, so the whole file is kept."
   },
   "Insights": {
     "chip": "Playbook {score}",

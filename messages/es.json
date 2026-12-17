@@ -7703,7 +7703,15 @@
     "suggesting": "Preguntando a la IA…",
     "suggested": "IA: {summary}",
     "suggestedPlain": "La IA ajustó el corte.",
-    "suggestFailed": "La IA no pudo proponer un corte: {error}"
+    "suggestFailed": "La IA no pudo proponer un corte: {error}",
+    "suggestCut": "Sugerir un corte",
+    "cutSuggested": "Recortado a {seconds} s, con el final a los {end} s.",
+    "lastCut": "Mi último corte",
+    "endsBefore": "Este corte termina antes del final, a los {end} s.",
+    "startsAfter": "Este corte empieza después del final, a los {end} s.",
+    "keepEnding": "Conservar el final",
+    "endingMark": "Final",
+    "loopWhole": "Este clip se repite en bucle, así que se conserva el archivo entero."
   },
   "Insights": {
     "chip": "Guía {score}",

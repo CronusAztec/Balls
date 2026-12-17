@@ -12,6 +12,7 @@ import { burnedBadgeBox, burnedBadgeShows, drawEditFrame, fanMadeLine, fanMadeMo
 import { BADGE_HEIGHT, BADGE_INSET, safeZone } from "@/lib/watermark/layout";
 import { ClipEditOpenError, ClipEditSeekError, clipEditErrorKey, cutAudio, liveProgress, openSourceVideo, seekVideo } from "@/lib/clipEdit/render";
 import { composeCutSpec, cutFileSpec, cutFileTrim, editCutJobId, isCutJob, libraryEditOpen, refitClipEdit, type LibraryEditItem } from "@/lib/clipEdit/propose";
+import { beatsOfExport, cutProblems, endingPlace, endingSecOf, hasCutRule, keepEnding, openingCut, type ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
 import { offerPublishClip, publishLibraryOf, resetPublishClips } from "@/lib/publish/clips";
 import { FastRenderUnsupportedError, pickExportFormat } from "@/lib/recording/fastRender";
 import { sealWatermark } from "@/lib/watermark/seal";
@@ -1211,5 +1212,142 @@ describe("Clip editor: every number past its slider", () => {
     const atCeiling = clipTimeline({ ...DEFAULT_CLIP_EDIT, lengthSec: 10, cardSec: EXPORT_FRAME_CEILING / 30 - 10 }, 30);
     expect([atCeiling.frames, atCeiling.totalSec]).toEqual([EXPORT_FRAME_CEILING, EXPORT_FRAME_CEILING / 30]);
     expect(clipTimeline(DEFAULT_CLIP_EDIT, 30)).toEqual({ actionSec: 11, cardSec: 1.5, fadeStartSec: 11 - CARD_FADE_SEC, totalSec: 12.5, frames: 375 });
+  });
+});
+
+// --- cut-keeps-ending --- (round five S2.2) Edit on a clip just exported opens on a cut that keeps the run's ending: the
+// export carries its beats (its first impact, the run's end when it fell inside the file, whether it is whole loops), the
+// rule cut ends just after the ending, a cut dragged short is told and moved back, and My last cut restores the cut before.
+describe("Clip editor: the cut keeps the ending", () => {
+  /** A 28.7 s fast export whose run ended at 26.5 s, its first hit at 0.6 s. */
+  const run = (over: Partial<Parameters<typeof beatsOfExport>[0]> = {}) => beatsOfExport({ durationSec: 28.7, mode: "classic", firstImpactSec: 0.6, runEndSec: 26.5, seamlessLoop: false, ...over });
+  const remembered: ClipEditSpec = { ...DEFAULT_CLIP_EDIT, zoom: 1.3, hook: "Which ball stops last?", url: "smoke.example" };
+
+  it("reads an export's beats: the ending is resolved only when the run ended inside the file, and the export sets no hook", () => {
+    const b = run();
+    expect(b).toEqual({ durationSec: 28.7, mode: "classic", firstImpactSec: 0.6, payoffSec: 26.5, cutGapSec: null, ending: "resolved", seamlessLoop: false, hook: null });
+    expect(endingSecOf(b)).toBe(26.5);
+    // the run went on past the file, or was not seen ending: no ending to keep
+    for (const runEndSec of [30, null]) {
+      const open = run({ runEndSec });
+      expect(open.ending, String(runEndSec)).toBeNull();
+      expect(open.hook).toBeNull();
+      expect(endingSecOf(open)).toBeNull();
+      expect(hasCutRule(open)).toBe(false);
+    }
+    // a run that ends on the file's last frame is inside it
+    expect(run({ runEndSec: 28.7 }).ending).toBe("resolved");
+    // nothing measured: the numbers are null, never NaN
+    expect(beatsOfExport({ durationSec: Number.NaN, mode: "lines", firstImpactSec: Number.NaN, runEndSec: Number.NaN, seamlessLoop: false })).toMatchObject({ durationSec: 0, firstImpactSec: null, payoffSec: null, ending: null });
+    // a whole-loop export: no ending to keep, the whole file is the cut
+    const loop = run({ seamlessLoop: true });
+    expect(endingSecOf(loop)).toBeNull();
+    expect(hasCutRule(loop)).toBe(true);
+  });
+
+  it("opens a new clip with an ending on a cut of 8 to 15 s that ends just after it, keeping the remembered look", () => {
+    const cut = openingCut(run(), remembered, true);
+    expect(cut).toEqual({ ...remembered, startSec: 13, lengthSec: 15 });
+    expect(cut.startSec + cut.lengthSec).toBeGreaterThanOrEqual(26.5);
+    expect(cut.startSec + cut.lengthSec).toBeLessThanOrEqual(28.7);
+    expect(endingPlace(cut, run())).toBe("in");
+    // the crop-in is the creator's own (1.3), not the AI's nearest step (1.25)
+    expect(cut.zoom).toBe(1.3);
+    // a short file: the cut keeps at least 8 s when the file has them
+    const short = openingCut(run({ durationSec: 9.5, runEndSec: 9, firstImpactSec: 2 }), remembered, true);
+    expect(short.lengthSec).toBeGreaterThanOrEqual(8);
+    expect(short.startSec + short.lengthSec).toBeCloseTo(9.5, 5);
+    // the 36.4 s run of the smoke suite's address, exported whole (36.9 s): the cut is 15 s and ends at the file's end
+    const smoke = openingCut(beatsOfExport({ durationSec: 36.9167, mode: "classic", firstImpactSec: 0.4, runEndSec: 36.4167, seamlessLoop: false }), remembered, true);
+    expect([smoke.startSec, smoke.lengthSec]).toEqual([21.9, 15]);
+  });
+
+  it("opens on the remembered cut with no beats, no ending in the file, or on a second open; a loop keeps the whole file", () => {
+    expect(openingCut(null, remembered, true)).toBe(remembered);
+    expect(openingCut(undefined, remembered, true)).toBe(remembered);
+    expect(openingCut(run(), remembered, false)).toBe(remembered);
+    expect(openingCut(run({ runEndSec: null }), remembered, true)).toBe(remembered);
+    const loop = openingCut(run({ seamlessLoop: true }), remembered, true);
+    expect(loop).toEqual({ ...remembered, startSec: 0, lengthSec: 28.7, cardSec: 0 });
+  });
+
+  it("warns for a cut that ends before the ending or starts after it, and Keep the ending moves the same length to end just after it", () => {
+    const b = run();
+    const short: ClipEditSpec = { ...remembered, startSec: 10, lengthSec: 10 };
+    expect(endingPlace(short, b)).toBe("before");
+    expect(cutProblems(short, b)).toHaveLength(1);
+    const kept = keepEnding(short, b, 28.7);
+    expect(kept).toEqual({ ...short, startSec: 18 });
+    expect(endingPlace(kept, b)).toBe("in");
+    expect(cutProblems(kept, b)).toEqual([]);
+    const late: ClipEditSpec = { ...remembered, startSec: 27, lengthSec: 1.7 };
+    expect(endingPlace(late, b)).toBe("after");
+    expect(cutProblems(late, b)).toHaveLength(1);
+    expect(endingPlace(keepEnding(late, b, 28.7), b)).toBe("in");
+    // a length longer than the room before the end starts at 0
+    expect(keepEnding({ ...remembered, startSec: 5, lengthSec: 40 }, b, 28.7)).toMatchObject({ startSec: 0, lengthSec: 28.7 });
+    // an ending on the file's last frame is still inside the moved cut
+    const atEnd = run({ durationSec: 36.92, runEndSec: 36.9 });
+    expect(endingPlace(keepEnding({ ...remembered, startSec: 2, lengthSec: 4 }, atEnd, 36.92), atEnd)).toBe("in");
+    // no ending: nothing moves and nothing warns
+    expect(keepEnding(short, run({ runEndSec: null }), 28.7)).toBe(short);
+    expect(endingPlace(short, run({ runEndSec: null }))).toBeNull();
+  });
+
+  it("opens the dialog on the rule's cut once per clip, with its line, the ending mark, Suggest a cut and My last cut", () => {
+    const beats = run();
+    const source: ClipEditorSource = { blob: new Blob([]), name: "x.webm", mode: "classic" };
+    const open = (b: ClipBeats | null, locale: "en" | "pl" = "en", initialSpec?: Partial<ClipEditSpec>, from: ClipEditorSource = source) =>
+      renderToStaticMarkup(
+        createElement(
+          NextIntlClientProvider,
+          { locale, messages: JSON.parse(read(`messages/${locale}.json`)), timeZone: "UTC" } as unknown as React.ComponentProps<typeof NextIntlClientProvider>,
+          createElement(ClipEditorDialog, { source: from, onClose: () => {}, beats: b, initialSpec }),
+        ),
+      );
+    const en = (JSON.parse(read("messages/en.json")) as { ClipEditor: Record<string, string> }).ClipEditor;
+    const html = open(beats);
+    expect(attrOf(tagOf(html, "clip-edit-startSec-value"), "value")).toBe("13");
+    expect(attrOf(tagOf(html, "clip-edit-lengthSec-value"), "value")).toBe("15");
+    expect(html).toContain(en.cutSuggested.replace("{seconds}", "15.0").replace("{end}", "26.5"));
+    expect(attrOf(tagOf(html, "clip-edit-ending-mark"), "data-ending-sec")).toBe("26.5");
+    expect(attrOf(tagOf(html, "clip-edit-ending-mark"), "data-in-cut")).toBe("true");
+    for (const id of ["clip-edit-suggest-cut", "clip-edit-last-cut"]) expect(tagOf(html, id), id).not.toBe("");
+    expect(tagOf(html, "clip-edit-keep-ending")).toBe("");
+    // a source with no beats, and a cut file's trim, open as they did
+    for (const plain of [open(null), open(beats, "en", cutFileSpec(28.7), { ...source, cutFile: true })]) {
+      for (const id of ["clip-edit-suggest-cut", "clip-edit-last-cut", "clip-edit-ending-mark"]) expect(tagOf(plain, id), id).toBe("");
+    }
+    expect(attrOf(tagOf(open(null), "clip-edit-startSec-value"), "value")).toBe(String(DEFAULT_CLIP_EDIT.startSec));
+    // in Polish the line is the Polish one
+    const pl = (JSON.parse(read("messages/pl.json")) as { ClipEditor: Record<string, string> }).ClipEditor;
+    expect(open(run({ durationSec: 30, runEndSec: 20 }), "pl")).toContain(pl.cutSuggested.replace("{seconds}", "15.0").replace("{end}", "20.0"));
+    // the rule is not the AI and says nothing about views
+    for (const loc of ["en", "pl", "es"]) {
+      const m = (JSON.parse(read(`messages/${loc}.json`)) as { ClipEditor: Record<string, string> }).ClipEditor;
+      for (const key of ["suggestCut", "cutSuggested", "lastCut", "endsBefore", "startsAfter", "keepEnding", "endingMark", "loopWhole"]) {
+        expect(m[key], `${loc} ${key}`).toBeTruthy();
+        expect(m[key], `${loc} ${key}`).not.toMatch(/\b(AI|IA)\b|view|wyświetl|visualiz/i);
+      }
+    }
+  });
+
+  it("carries the beats from the fast export to the editor: the result's run end, the offer and the Publish block's prop", () => {
+    const blob = new Blob([new Uint8Array([1])], { type: "video/webm" });
+    resetPublishClips();
+    expect(offerPublishClip({ blob, name: "a", source: "fast", beats: run() }).beats).toEqual(run());
+    expect(offerPublishClip({ blob, name: "b", source: "recording" })).not.toHaveProperty("beats");
+    resetPublishClips();
+    const fast = read("src/lib/recording/fastRender.ts");
+    expect(fast).toMatch(/runEndSec\?: number;/);
+    expect(fast).toMatch(/\.\.\.\(tracker\.finishedAt !== null \? \{ runEndSec: tracker\.finishedAt \/ 1000 \} : \{\}\)/);
+    const sim = read("src/components/simulator/Simulator.tsx");
+    expect(sim).toMatch(/source: "fast",[^\n]*beats: beatsOfExport\(\{ durationSec: result\.durationSec, mode: s\.mode, firstImpactSec: result\.features \? measuredFirstImpactSec\(result\.features\) : null, runEndSec: result\.runEndSec \?\? null, seamlessLoop: result\.loopCycles !== undefined \}\)/);
+    const publish = read("src/components/simulator/sections/PublishSection.tsx");
+    expect(publish).toMatch(/onClose=\{\(\) => setEditing\(null\)\} beats=\{editing\.beats \?\? null[^}]*\} desktop=/);
+    // the rule opens a cut only without a handed cut and without the app's AI
+    const dialog = read("src/components/simulator/clipEditor/ClipEditorDialog.tsx");
+    expect(dialog).toMatch(/const ruleOn = !!beats && !cutFile && !desktop\?\.suggest;/);
+    expect(dialog).toMatch(/openingCut\(ruleOn && !initialSpec \? beats : null, remembered, !!beats && !openedBeats\.has\(beats\)\)/);
   });
 });

@@ -7703,7 +7703,15 @@
     "suggesting": "Pytam AI…",
     "suggested": "AI: {summary}",
     "suggestedPlain": "AI ustawiła cięcie.",
-    "suggestFailed": "AI nie zaproponowała cięcia: {error}"
+    "suggestFailed": "AI nie zaproponowała cięcia: {error}",
+    "suggestCut": "Zaproponuj cięcie",
+    "cutSuggested": "Przycięto do {seconds} s, z finałem w {end} s.",
+    "lastCut": "Moje ostatnie cięcie",
+    "endsBefore": "To cięcie urywa się przed finałem w {end} s.",
+    "startsAfter": "To cięcie zaczyna się po finale w {end} s.",
+    "keepEnding": "Zachowaj finał",
+    "endingMark": "Finał",
+    "loopWhole": "Ten klip się zapętla, więc zostaje cały plik."
   },
   "Insights": {
     "chip": "Poradnik {score}",

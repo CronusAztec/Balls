@@ -8,6 +8,7 @@ import { SITE_SLUG } from "@/lib/site";
 import type { LoopCaptionContext } from "./loopCaption"; // --- low-findings ---
 import type { LibraryMeta } from "@/lib/desktop/contract"; // --- cut-reedit --- (a type only)
 import type { ClipGenes } from "@/lib/insights/genes"; // --- insights --- (a type only)
+import type { ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a type only)
 
 export const CLIP_SOURCES = ["recording", "fast", "batch", "bot", "file", "edit" /* --- clip-editor --- */] as const;
 export type ClipSource = (typeof CLIP_SOURCES)[number];
@@ -69,6 +70,11 @@ export interface PublishClip {
    * cut of it draws the badge on every frame.
    */
   fanMadeBurned: boolean;
+  /**
+   * --- cut-keeps-ending --- What a fast export knows of its run (its first hit, the run's end inside the file, whole loops):
+   * the Clip editor opens it on a cut that keeps the ending. Absent: not known (a recording, a picked file, a cut).
+   */
+  beats?: ClipBeats;
   createdAt: number;
 }
 
@@ -91,6 +97,8 @@ export interface OfferClipInput {
   library?: PublishClipLibrary | null;
   /** --- badge-safe --- The file carries the fan-made badge (absent: a clip the page made does, a picked file does not). */
   fanMadeBurned?: boolean;
+  /** --- cut-keeps-ending --- The export's beats (lib/clipEdit/propose.ts beatsOfExport); absent: none known. */
+  beats?: ClipBeats | null;
 }
 
 /** Clips kept (each can be tens of MB). */
@@ -148,6 +156,7 @@ export function offerPublishClip(input: OfferClipInput): PublishClip {
     cutFile: input.cutFile ?? input.source === "edit", // --- cut-reedit ---
     library: input.library ?? null, // --- cut-reedit ---
     fanMadeBurned: input.fanMadeBurned ?? input.source !== "file", // --- badge-safe ---
+    ...(input.beats ? { beats: input.beats } : {}), // --- cut-keeps-ending ---
     createdAt: Date.now(),
   };
   clips = [clip, ...clips].slice(0, MAX_CLIPS);

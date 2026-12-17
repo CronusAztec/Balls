@@ -12599,7 +12599,7 @@ await smokeBlock("clip-editor", async () => {
     const q = (s) => document.querySelector(s);
     const val = (id) => q(`[data-testid="${id}"]`)?.value ?? null;
     const scrub = q('[data-testid="clip-edit-scrub"]');
-    const time = scrub?.nextElementSibling?.textContent ?? "";
+    const time = q('[data-testid="clip-edit-time"]')?.textContent ?? ""; // (--- cut-keeps-ending --- the scrub bar sits in a box of its own now, with the Ending tick)
     const nums = [...time.matchAll(/(\d+(?:\.\d+)?) s/g)].map((m) => Number(m[1]));
     return {
       state: q('[data-testid="clip-editor"]')?.getAttribute("data-clip-editor") ?? null,
@@ -12617,6 +12617,14 @@ await smokeBlock("clip-editor", async () => {
       progress: q('[data-testid="clip-edit-progress"]')?.getAttribute("aria-valuenow") ?? null,
       done: q('[data-testid="clip-edit-done"]')?.textContent.trim() ?? null,
       error: q('[data-testid="clip-edit-error"]')?.textContent.trim() ?? null,
+      // --- cut-keeps-ending --- the rule's tools: the ending's mark and its place, the line, the warning, the buttons, the focus
+      mark: q('[data-testid="clip-edit-ending-mark"]') ? { sec: Number(q('[data-testid="clip-edit-ending-mark"]').getAttribute("data-ending-sec")), inCut: q('[data-testid="clip-edit-ending-mark"]').getAttribute("data-in-cut") === "true" } : null,
+      line: q('[data-testid="clip-edit-suggested"]')?.textContent.trim() ?? null,
+      warning: q('[data-testid="clip-edit-ending-warning"]')?.textContent.trim() ?? null,
+      keep: !!q('[data-testid="clip-edit-keep-ending"]'),
+      suggestCut: !!q('[data-testid="clip-edit-suggest-cut"]'),
+      lastCut: !!q('[data-testid="clip-edit-last-cut"]'),
+      focus: document.activeElement?.getAttribute("data-testid") ?? null,
     };
   };
   /** The Publish block's clip on show and how many clips it holds (runs in the page). */
@@ -12723,6 +12731,53 @@ await smokeBlock("clip-editor", async () => {
     await p.keyboard.press("Escape");
     await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
     seen.after = await p.evaluate(publishState, W.Publish.pickClip);
+    // --- cut-keeps-ending --- (round five S2.2) (d) the 36.4 s run of Classic's start look (seed 21), played to its end at 8x and
+    // exported from its run-end card, then Publish and Edit: the editor opens on the rule's cut, which keeps the ending
+    const k = {};
+    seen.keep = k;
+    await p.goto(`${BASE}/en/simulator/?mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&seed=21&res=500x500`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(600);
+    await p.locator(".studio-transport button").first().click({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click({ timeout: 10000 }).catch(() => {});
+    await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 150000 });
+    k.ran = Number(/(\d+\.\d)s/.exec((await p.locator('[data-testid="run-end"] .num').first().textContent({ timeout: 5000 }).catch(() => "")) ?? "")?.[1] ?? NaN);
+    await p.waitForTimeout(800);
+    const whole = p.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+    await p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ }).click({ timeout: 10000 });
+    k.export = await fileOf(await whole);
+    await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+    await p.waitForTimeout(600);
+    await p.getByTestId("fast-export-publish").click({ timeout: 10000 });
+    await p.locator("[data-publish-clip-source]").waitFor({ timeout: 15000 });
+    await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+    await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+    k.ready = await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 }).then(() => true).catch(() => false);
+    await p.waitForTimeout(300);
+    k.open = await p.evaluate(editorState);
+    await p.screenshot({ path: path.join(outDir, "clip-editor-keeps-ending.png") });
+    // the cut dragged short of the ending: a length of 10 s typed
+    await p.getByTestId("clip-edit-lengthSec-value").fill("10", { timeout: 10000 });
+    await p.getByTestId("clip-edit-lengthSec-value").press("Enter");
+    await p.waitForTimeout(300);
+    k.short = await p.evaluate(editorState);
+    await p.screenshot({ path: path.join(outDir, "clip-editor-ends-before.png") });
+    // Keep the ending
+    await p.getByTestId("clip-edit-keep-ending").click({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    k.kept = await p.evaluate(editorState);
+    // My last cut: the cut typed in the first part (start 2 s, length 4 s), remembered when this dialog opened
+    await p.getByTestId("clip-edit-last-cut").click({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    k.last = await p.evaluate(editorState);
+    // Suggest a cut: the rule's cut again
+    await p.getByTestId("clip-edit-suggest-cut").click({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    k.again = await p.evaluate(editorState);
+    await p.keyboard.press("Escape");
+    await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    // --- end cut-keeps-ending ---
   } catch (err) {
     seen.error = String(err).split("\n")[0].slice(0, 200);
   } finally {
@@ -12772,6 +12827,37 @@ await smokeBlock("clip-editor", async () => {
     !seen.error && seen.secondFrames && seen.secondMid?.state === "rendering" && seen.secondMid.cancel && seen.stopped && x?.state === "idle" && x.renderOff === false && !x.cancel && x.done === null && x.error === null && seen.lateDownloads === 0 && seen.after?.clips === 2 && seen.after.source === "edit" && seen.after.name === pub?.name,
     `(${JSON.stringify({ frames: seen.secondFrames, mid: seen.secondMid && { state: seen.secondMid.state, progress: seen.secondMid.progress, cancel: seen.secondMid.cancel }, stopped: seen.stopped, after: x && { state: x.state, renderOff: x.renderOff, done: x.done, error: x.error }, downloads: seen.lateDownloads, publish: seen.after })})`,
   );
+  // --- cut-keeps-ending --- (round five S2.2) a clip whose run did not end in the file opens as it did; one that did opens on
+  // a cut that keeps its ending, told, marked, warned about when it is cut away, and put back
+  const k = seen.keep ?? {};
+  const cutLine = (len, end) => E.cutSuggested.replace("{seconds}", Number(len).toFixed(1)).replace("{end}", Number(end).toFixed(1));
+  const ends = (st) => Number(st?.start) + Number(st?.length);
+  check(
+    "clip editor: the 10 s export, whose run had not ended, opened on the remembered cut (start 3 s, cut to the file) with no Ending mark, no line, no Suggest a cut and no My last cut",
+    !seen.error && Number(o?.start) === 3 && !!o && Math.abs(Number(o.length) - (Number(seen.offered?.sec ?? 10) - 3)) <= 0.15 && o.mark === null && o.line === null && !o.suggestCut && !o.lastCut,
+    `(${JSON.stringify({ opened: o && { start: o.start, length: o.length, mark: o.mark, line: o.line, suggestCut: o.suggestCut, lastCut: o.lastCut }, offered: seen.offered })})`,
+  );
+  const ko = k.open;
+  check(
+    "clip editor: Export this run on the 36.4 s run opens the editor on a cut of 8 to 15 s that ends past the Ending mark (the run's end), and the line names the cut's length and the ending",
+    !seen.error && k.ready && Number.isFinite(k.ran) && !!k.export?.kind && !!ko?.mark && Math.abs(ko.mark.sec - k.ran) <= 0.15 && ko.mark.inCut && Number(ko.length) >= 8 && Number(ko.length) <= 15 && ends(ko) >= ko.mark.sec && ko.line === cutLine(ko.length, ko.mark.sec) && ko.warning === null && ko.suggestCut && ko.lastCut,
+    `(${JSON.stringify({ ran: k.ran, export: k.export, open: ko && { start: ko.start, length: ko.length, mark: ko.mark, line: ko.line, warning: ko.warning } })})`,
+  );
+  const ks = k.short;
+  const kk = k.kept;
+  check(
+    "clip editor: a cut that stops before the ending says so with Keep the ending, which moves the same 10 s to end past the mark, clears the note and leaves the focus on Suggest a cut",
+    !seen.error && !!ks && Number(ks.length) === 10 && ends(ks) < ko?.mark?.sec && ks.mark?.inCut === false && ks.warning === E.endsBefore.replace("{end}", ko.mark.sec.toFixed(1)) && ks.keep && ks.line === null && !!kk && Number(kk.length) === 10 && ends(kk) >= ko.mark.sec && kk.mark?.inCut === true && kk.warning === null && !kk.keep && kk.line === cutLine(10, ko.mark.sec) && kk.focus === "clip-edit-suggest-cut",
+    `(${JSON.stringify({ short: ks && { start: ks.start, length: ks.length, mark: ks.mark, warning: ks.warning, keep: ks.keep, line: ks.line }, kept: kk && { start: kk.start, length: kk.length, mark: kk.mark, warning: kk.warning, line: kk.line, focus: kk.focus } })})`,
+  );
+  const kl = k.last;
+  const ka = k.again;
+  check(
+    "clip editor: My last cut brings back the cut typed before (start 2 s, length 4 s, its hook), which stops before the ending and says so, and Suggest a cut sets the opening cut again",
+    !seen.error && !!kl && Number(kl.start) === 2 && Number(kl.length) === 4 && kl.hook === seen.hookTyped && kl.warning === E.endsBefore.replace("{end}", ko?.mark?.sec.toFixed(1)) && !!ka && ka.start === ko?.start && ka.length === ko.length && ka.line === ko.line && ka.warning === null,
+    `(${JSON.stringify({ last: kl && { start: kl.start, length: kl.length, hook: kl.hook, warning: kl.warning }, again: ka && { start: ka.start, length: ka.length, line: ka.line } })})`,
+  );
+  // --- end cut-keeps-ending ---
   check("clip editor: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
 }
 // --- end clip-editor-proof ---
