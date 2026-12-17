@@ -15189,7 +15189,7 @@ await smokeBlock("panel-basics", async () => {
 // (the theme cards, the ball's colour, size and speed, the clip length, the top text), gone once a group opens; Ball &
 // Physics starts with speed and size, shows Gravity with Show Advanced Options off and ends with a row that says how many
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
-// find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
+// find their settings; Recording shows the Clip check, Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
 // (--- mode-order --- round four S4.2, owner decision D3: the three steps in a row of their own, then the mode's own
 // controls, then the starter block, the Make It Yours fold, last.)
@@ -15265,15 +15265,15 @@ await smokeBlock("panel-basics", async () => {
       colour.groups.includes("Ball & Physics") && colour.keys.includes("ballColor") && colour.keys.includes("wallColor") && length.groups.includes("Recording") && length.keys.includes("videoDuration") && hook.groups.join() === "Recording" && hook.keys.join() === "topText",
       `(colour ${JSON.stringify(colour)}, length ${JSON.stringify(length)}, hook ${JSON.stringify(hook)})`,
     );
-    // 4. Recording: the three named rows, closed, a press opens one
+    // 4. Recording: the four named rows, closed, a press opens one (--- clip-check --- round five S4.1: the Clip check row first)
     await rail("Recording").click();
     await p.waitForTimeout(300);
     const rows = await p.evaluate(() => ({ rows: [...document.querySelectorAll("#studio-block-recording [data-recording-row]")].map((b) => `${b.getAttribute("data-recording-row")}:${b.getAttribute("aria-expanded")}`), batch: !!document.querySelector("[data-batch]"), top: !!document.querySelector("#topText-input") }));
     await p.locator('[data-recording-row="batch"]').click();
     const opened = await p.locator("[data-batch]").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
     check(
-      "panel basics: Recording shows Batch Render, the Clip planner and Publish as closed rows (a press opens one), and the top text with the switch off",
-      rows.rows.join() === "batch:false,bot:false,publish:false" && !rows.batch && rows.top && opened,
+      "panel basics: Recording shows the Clip check, Batch Render, the Clip planner and Publish as closed rows (a press opens one), and the top text with the switch off",
+      rows.rows.join() === "check:false,batch:false,bot:false,publish:false" && !rows.batch && rows.top && opened,
       `(${JSON.stringify(rows)}, opened ${opened})`,
     );
     // 5. Undo: the button, then Ctrl+Z outside a text field
