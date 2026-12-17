@@ -30,7 +30,7 @@ export interface VortexLabels {
   title: string;
   /** "3 / 12 swallowed" */
   swallowed: (n: number, total: number) => string;
-  /** With the loop on: "17 × PEW". */
+  /** With the loop on: "IN: 17". (--- tone-sweep --- round five M1.1: the balls in, counted plainly) */
   pews: (n: number) => string;
   /** The banner when every ball is gone, and its line (balls, notes). */
   done: string;
@@ -43,8 +43,8 @@ export interface VortexLabels {
 export const DEFAULT_VORTEX_LABELS: VortexLabels = {
   title: "SOUND VORTEX",
   swallowed: (n, total) => `${n} / ${total} swallowed`,
-  pews: (n) => `${n} × PEW`,
-  done: "PEW!",
+  pews: (n) => `IN: ${n}`, // --- tone-sweep --- (the messages' Vortex.canvasPews and canvasDone)
+  done: "ALL IN",
   doneSub: (balls, notes) => `${balls} ball${balls !== 1 ? "s" : ""} swallowed · ${notes} notes`,
   funnelTitle: "why marbles speed up in a funnel", // --- funnel-spin ---
   lapTime: (seconds) => `lap ${seconds} s`,

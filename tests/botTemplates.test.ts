@@ -8,7 +8,7 @@ import { sameSettings } from "@/lib/recording/batch";
 import { RANGES, defaultSettings, presetToSettings, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (round two A3a: the page's pace is its start look)
 import type { BotCopy, BotLocale } from "@/lib/bot/copy";
-import { BOT_DEFAULT_FAMILIES, BOT_PLATFORMS, BUCKET_SECONDS, CLIFF_GAP_SEC, LENGTH_BUCKETS, PAYOFF_BAND, PAYOFF_STRATEGIES, PLATFORMS, RECIPES, recipeById, type BotPlatform, type RecipeContext } from "@/lib/bot/playbook";
+import { BOT_DEFAULT_FAMILIES, BOT_PLATFORMS, BUCKET_SECONDS, CLIFF_GAP_SEC, HASHTAG_COUNT /* --- tone-sweep --- */, LENGTH_BUCKETS, PAYOFF_BAND, PAYOFF_STRATEGIES, PLATFORMS, RECIPES, recipeById, type BotPlatform, type RecipeContext } from "@/lib/bot/playbook";
 import {
   ACTION_GAIN_SEC,
   BOT_PLAN_VERSION,
@@ -590,6 +590,18 @@ describe("the bot's own look", () => {
   const withoutOverlayDefaults = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (key, v) => (Object.hasOwn(OVERLAY_DEFAULTS, key) && v === OVERLAY_DEFAULTS[key] ? undefined : v)));
   const overlaysShown = (plans: readonly ClipPlan[]) => plans.map((p) => [p.recipe, p.settings.journeyHud, p.settings.sgHud]);
   const digest = (value: unknown) => hashString(JSON.stringify(withoutOverlayDefaults(value)));
+  // --- tone-sweep --- (round five M1.1) The digests were recorded with the post's common hashtags and its posting-time line as
+  // they read before the tone sweep: the recipes are planned for them with those two strings of the copy put back, so a digest
+  // still proves the planner byte for byte, and the test after them plans with the copy as it is and finds nothing else changed.
+  const BEFORE_SWEEP: Readonly<Record<"en" | "pl", { common: string; noteTime: string }>> = {
+    en: { common: "#bouncingball #physicssimulation #satisfying #oddlysatisfying #simulation #asmr #satisfyingvideos", noteTime: "Post at {time} on {platform}, when your audience is online." },
+    pl: { common: "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation", noteTime: "Opublikuj o {time} na {platform}, gdy twoi widzowie są online." },
+  };
+  const recordedCopy = (locale: "en" | "pl"): BotCopy => ({
+    ...COPY[locale],
+    hashtags: { ...(COPY[locale].hashtags as Record<string, string>), common: BEFORE_SWEEP[locale].common },
+    post: { ...(COPY[locale].post as Record<string, string>), noteTime: BEFORE_SWEEP[locale].noteTime },
+  });
 
   // (--- finales-in-clip --- review fix: the recipes are planned once, for the digests and for the fields the digest leaves out,
   // which are checked in a test of their own, so a digest that moved does not hide them)
@@ -598,12 +610,12 @@ describe("the bot's own look", () => {
     (plannedOnce ??= {
       recipes: BOT_DIGESTS.map(([id]) => {
         const r = recipeById(id)!;
-        const first = planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
-        const second = planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
+        const first = planClip(r, 7, "reels", { copy: recordedCopy("en"), search: false, siteUrl: SITE, episode: 4, index: 2 });
+        const second = planClip(r, 11, "tiktok", { copy: recordedCopy("pl"), locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
         return [id, first, second] as const;
       }),
-      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy, siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
-      day: planDay("2026-10-20", "reels", 3, { copy, siteUrl: SITE, search: false, family: "all" }),
+      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy: recordedCopy("en"), siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
+      day: planDay("2026-10-20", "reels", 3, { copy: recordedCopy("en"), siteUrl: SITE, search: false, family: "all" }),
     });
 
   it("plans every recipe byte for byte as before the templates (no search, a search, a day)", { timeout: 120_000 }, () => {
@@ -619,6 +631,28 @@ describe("the bot's own look", () => {
       expect(digest(searched), id).toBe(d);
     }
     expect(digest(day)).toBe(BOT_DAY_DIGEST);
+  });
+
+  // --- tone-sweep --- (round five M1.1) The copy as it is changes only the post's words of the plans above: its hashtags, its
+  // caption (which carries them) and its note (the posting-time line), and each post still carries 5 to 10 tags, one word once.
+  it("plans every recipe with the swept copy exactly as with the recorded one, but for the post's hashtags, caption and note", { timeout: 120_000 }, () => {
+    const { recipes, day } = planRecipes();
+    const now = RECIPES.map((r) => [planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }), planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" })] as const);
+    const nowDay = planDay("2026-10-20", "reels", 3, { copy, siteUrl: SITE, search: false, family: "all" });
+    const before: ClipPlan[] = [...recipes.flatMap(([, first, second]) => [first, second]), ...day.clips];
+    const after: ClipPlan[] = [...now.flatMap(([first, second]) => [first, second]), ...nowDay.clips];
+    const unposted = (p: ClipPlan) => ({ ...p, post: { ...p.post, hashtags: [], caption: "", note: "" } });
+    expect(after.map(unposted)).toEqual(before.map(unposted));
+    expect(after.filter((p, i) => p.post.note === before[i].post.note).map((p) => p.id)).toEqual([]);
+    // the caption is the recorded one with its hashtag line swapped; every tag was the recorded post's or is a common one now
+    expect(after.map((p, i) => before[i].post.caption.replace(before[i].post.hashtags.join(" "), p.post.hashtags.join(" ")))).toEqual(after.map((p) => p.post.caption));
+    for (const [i, p] of after.entries()) {
+      const locale = i < now.length * 2 && i % 2 === 1 ? "pl" : "en"; // (each recipe's reels plan in English, its TikTok plan in Polish; the day's in English)
+      const common = String((COPY[locale].hashtags as Record<string, string>).common).split(" ");
+      expect([p.id, p.post.hashtags.filter((t) => !before[i].post.hashtags.includes(t) && !common.includes(t))]).toEqual([p.id, []]);
+      expect([p.id, p.post.hashtags.length >= HASHTAG_COUNT.min && p.post.hashtags.length <= HASHTAG_COUNT.max]).toEqual([p.id, true]);
+      expect([p.id, p.post.hashtags.filter((t) => /^#(asmr|oddlysatisfying|satisfyingvideos)$/i.test(t))]).toEqual([p.id, []]);
+    }
   });
 
   it("carries the fields the digest leaves out at their defaults in every plan (no search, a search, a day)", { timeout: 120_000 }, () => {

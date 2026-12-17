@@ -123,7 +123,7 @@ describe("--- string-battle-first-look --- String Battle's winner banner on its 
     expect([pips(oneStep), pips(steady)]).toEqual([3 * 4, 0]);
     // the same box: the title at its left edge, the figures at its right one, the WEB line at its foot
     const at = (r: typeof steady, text: string | RegExp) => r.texts.find((t) => (typeof text === "string" ? t.text === text : text.test(t.text)))!;
-    expect([at(steady, "WEB DOMINION").x, at(steady, "WEB DOMINION").y, at(steady, /^WEB \d+$/).y]).toEqual([at(oneStep, "WEB DOMINION").x, at(oneStep, "WEB DOMINION").y, at(oneStep, /^WEB \d+$/).y]);
+    expect([at(steady, "STRING BATTLE").x, at(steady, "STRING BATTLE").y, at(steady, /^WEB \d+$/).y]).toEqual([at(oneStep, "STRING BATTLE").x, at(oneStep, "STRING BATTLE").y, at(oneStep, /^WEB \d+$/).y]);
     const figureX = (r: typeof steady) => new Set(r.texts.filter((t) => /^\d+$/.test(t.text) && t.x > PHONE.width / 2).map((t) => t.x));
     expect([...figureX(steady)]).toEqual([...figureX(oneStep)]);
     expect(figureX(steady).size).toBe(1);

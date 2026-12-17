@@ -19,7 +19,7 @@ import { WOBBLE_MAX_AGE_SEC, saturateWobble, wobbleDisplacement } from "@/lib/ph
  */
 
 export interface PowerLayersLabels {
-  /** The rule text of every sequence ("Each hit x2 the power", "fibonacci cooked this run" …). */
+  /** The rule text of every sequence ("Each hit x2 the power", "each hit adds the last two" …). */
   rules: Record<PlSequence, string>;
   power: (n: string) => string;
   level: (n: number) => string;
@@ -35,10 +35,11 @@ export interface PowerLayersLabels {
 export const DEFAULT_POWER_LAYERS_LABELS: PowerLayersLabels = {
   rules: {
     double: "Each hit x2 the power",
-    fibonacci: "fibonacci cooked this run",
-    primes: "prime numbers took over",
+    // --- tone-sweep --- (round five M1.1) each rule says what the sequence does (the messages' Simulator.canvasPlRule*)
+    fibonacci: "each hit adds the last two",
+    primes: "each hit is the next prime",
     plusOne: "every hit +1",
-    random: "chaos picks the power",
+    random: "each hit is a random power",
   },
   power: (n) => `power ${n}`,
   level: (n) => `level ${n}`,

@@ -5032,7 +5032,7 @@ await smokeBlock("captions", async () => {
   await page.getByTestId("caption-add-text").click();
   await page.waitForTimeout(400);
   const linked = new URL(page.url()).searchParams.get("cap") ?? "";
-  check("a caption added in the panel lands in the link", (await rows.count()) === 5 && linked === `${cap},tx*b*0*0*f*1*ffffff**Watch till the end!`, `(${await rows.count()} rows, cap=${linked.slice(-60)})`);
+  check("a caption added in the panel lands in the link", (await rows.count()) === 5 && linked === `${cap},tx*b*0*0*f*1*ffffff**Your text`, `(${await rows.count()} rows, cap=${linked.slice(-60)})`);
   await page.getByPlaceholder("Search settings...").fill("answer");
   const answerField = await page.locator('input[aria-label="Caption 4 answer"]').inputValue().catch(() => null);
   check("the search box finds the caption fields", answerField === "YES!", `(answer field: ${answerField})`);
@@ -5041,7 +5041,7 @@ await smokeBlock("captions", async () => {
   await page.waitForTimeout(1500);
   const early = await canvasData();
   const texts = early.captionTexts ?? "";
-  check("captions show on the canvas while the run plays", Number(early.captions) === 5 && /\b0:(29|30|28)\b/.test(texts) && /Wall \d\/7/.test(texts) && texts.includes("Will it escape?") && texts.includes("Watch till the end!") && early.captionReveal === "0", `(${early.captions} drawn: "${texts}", reveal=${early.captionReveal})`);
+  check("captions show on the canvas while the run plays", Number(early.captions) === 5 && /\b0:(29|30|28)\b/.test(texts) && /Wall \d\/7/.test(texts) && texts.includes("Will it escape?") && texts.includes("Your text") && early.captionReveal === "0", `(${early.captions} drawn: "${texts}", reveal=${early.captionReveal})`);
   await page.screenshot({ path: path.join(outDir, "sim-captions.png") });
   await page.getByRole("button", { name: "8x", exact: true }).click();
   const revealed = await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.captionReveal === "1", null, { timeout: 60000 }).then(() => true).catch(() => false);
@@ -6233,7 +6233,7 @@ await smokeBlock("odd-string-battle", async () => {
     const touch = await pick("Combat Rule", "Touch").getAttribute("aria-pressed");
     const neon = await pick("Style", "Neon").getAttribute("aria-pressed");
     const badge = await toggle("Warning Badge").getAttribute("aria-checked");
-    const noHudToggle = (await toggle("WEB DOMINION HUD").count()) === 0;
+    const noHudToggle = (await toggle("String Battle HUD").count()) === 0;
     const noRingControls = (await page.locator('input[aria-label="Wall Count"]').count()) === 0;
     const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value));
     check(
@@ -6249,7 +6249,7 @@ await smokeBlock("odd-string-battle", async () => {
   await page.waitForTimeout(300);
   {
     const query = new URLSearchParams(page.url().split("?")[1] || "");
-    const hudShown = (await toggle("WEB DOMINION HUD").count()) === 1;
+    const hudShown = (await toggle("String Battle HUD").count()) === 1;
     check(
       "string battle mirrors into the URL",
       query.get("mode") === "stringBattle" && query.get("sbn") === "3" && query.get("sbl") === "6" && !query.has("sbr") && !query.has("sbst") && !query.has("sbb") && query.get("sbd") === "60" && hudShown,
@@ -8944,7 +8944,7 @@ await smokeBlock("gerald-vortex", async () => {
 // time, pull, depth cue, loop, the run summary), controls → URL and the search box; the Respawn Loop hides the finder and
 // says why; a short run at 1× at 30+ fps whose ring notes climb the C-major degrees ring by ring and whose swallows pew –
 // a sweep from an octave above the innermost ring (OscillatorNode.start is instrumented) – and whose last swallow holds the
-// PEW! banner for a moment before the run finishes; the finder
+// ALL IN banner for a moment before the run finishes; the finder
 // lands a 30 s seed and the run keeps the promise at 8×; the default run at 1× keeps 30+ fps; a 1080×1920 recording
 // keeps 20+ fps (the software encoder's share of a headless frame) and downloads; and a fast export pews through its own audio.
 {
@@ -9006,7 +9006,7 @@ await smokeBlock("gerald-vortex", async () => {
   const fps = await vxFrameRates(4500);
   const mid = await canvasData();
   await page.screenshot({ path: path.join(outDir, "sim-vortex.png") });
-  // The last swallow raises the "PEW!" banner, which holds for a second before the run finishes and the end screen covers it.
+  // The last swallow raises the "ALL IN" banner, which holds for a second before the run finishes and the end screen covers it.
   const banner = await page
     .waitForFunction(() => {
       const d = document.querySelector("main canvas")?.dataset;
@@ -9036,7 +9036,7 @@ await smokeBlock("gerald-vortex", async () => {
     `(notes ${mid.vortexNotes}, in flight ${mid.vortexInFlight}, first MIDI ${firstTwo}, ${tones.length} tones, ${fpsNote(fps)}, floor 30${loadNote()})`,
   );
   check(
-    "sound vortex: every ball is swallowed with a pew, the PEW! banner holds, then the run finishes",
+    "sound vortex: every ball is swallowed with a pew, the ALL IN banner holds, then the run finishes",
     banner && done && data.vortexSwallowed === "3" && data.vortexNotes === "36" && notes.length === 36 && data.vortexDeepest === "11" && data.vortexAllSwallowed === "1" && data.vortexFinished === "1" && pews === 3 && data.face === "cute",
     `(banner=${banner}, finished=${done}, ${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith("vortex"))))}, ${notes.length} ring tones, ${pews} pews)`,
   );
@@ -9065,7 +9065,7 @@ await smokeBlock("gerald-vortex", async () => {
 {
   // --- finder-target --- --- vortex-finale --- (review fix B6) The page's ring release lasts its cycle, 22.5 s, on every seed: the
   // finder's target is that (lib/clipPacing.ts), and the run ends on its last ring – all 42 marbles down, the hole's flash and the
-  // PEW! card from the last swallow, a second before the run finishes. (--- pace-as-look --- round two A4a: the page's start look,
+  // ALL IN card from the last swallow, a second before the run finishes. (--- pace-as-look --- round two A4a: the page's start look,
   // lib/studioLooks.ts startQuery; a bare link plays the link base's stagger)
   await page.goto(`${BASE}/en/simulator/?mode=vortex&vxrl=rings`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 22\.5s Simulation/ }).click();
@@ -9333,6 +9333,22 @@ await smokeBlock("viral-bot", async () => {
     planned && rows.length === 3 && rows.every((r) => r.recipe && r.score > 0 && r.score <= 100 && /^(resolved|cliffhanger)$/.test(r.ending) && /^\d+$/.test(r.seed) && /^ep\d{3}-\d+-[a-z-]+-\d+$/.test(r.id)) && reasons === 9 && hooks.every((h) => h.length > 4),
     `(${JSON.stringify(rows)}; ${reasons} reasons; ${planMs} ms)`,
   );
+  // --- tone-sweep --- (round five M1.1) whose score it is: one line above the list of planned clips (not one under every
+  // clip) says the score is the site's own checklist and predicts no views
+  {
+    const notes = await bot.locator("[data-testid='bot-score-note']").count();
+    const note = (await bot.locator("[data-testid='bot-score-note']").first().innerText().catch(() => "")).trim();
+    const above = await bot.evaluate((el) => {
+      const line = el.querySelector("[data-testid='bot-score-note']");
+      const list = el.querySelector("[data-bot-clip]")?.closest("ol");
+      return !!line && !!list && !list.contains(line) && !!(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    check(
+      "viral bot: one line above the planned clips says the score is the site's own checklist and does not predict views",
+      notes === 1 && above && note === "The score is this site's own checklist. It does not predict views.",
+      `(${notes} lines, above the list: ${above}, "${note}")`,
+    );
+  }
   // --- bot-templates --- the clarity lines under the checklist are the Simple look's rules: (studio round 1, 3) a clip in the
   // bot's own look, the default here, gets one neutral line that says so, never a Simple score or a gate's verdict (every one of
   // them had read Busy beside its ticks); the seven lines of a Simple clip are checked with the Simple switch below
@@ -17612,7 +17628,7 @@ await smokeBlock("string-circle", async () => {
       rule: (await battle.getByRole("group", { name: "Combat Rule", exact: true }).count()) === 0,
       threads: (await page.locator('input[aria-label="Threads per Ball"]').count()) === 0,
       badge: (await battle.getByRole("switch", { name: switchName("Warning Badge") }).count()) === 0,
-      hud: (await battle.getByRole("switch", { name: switchName("WEB DOMINION HUD") }).count()) === 0,
+      hud: (await battle.getByRole("switch", { name: switchName("String Battle HUD") }).count()) === 0,
     };
     const lineup = await section.getByTestId("sc-lineup-note").innerText().catch(() => "");
     const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value));

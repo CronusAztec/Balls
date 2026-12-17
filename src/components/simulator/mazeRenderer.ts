@@ -38,7 +38,7 @@ export interface MazeLabels {
   /** The clip limit came with nobody out: "TIME'S UP" and "[name] got closest". */
   timeUp: string;
   closest: (name: string) => string;
-  /** The deadpan caption under the banner. */
+  /** The caption under the banner: the maze's rule. (--- tone-sweep --- round five M1.1: was a joke at the red trail) */
   caption: string;
   /** Name of an unnamed roster team: "Team 3". */
   team: (n: number) => string;
@@ -53,7 +53,7 @@ export const DEFAULT_MAZE_LABELS: MazeLabels = {
   time: (seconds) => `in ${seconds}s`,
   timeUp: "TIME'S UP",
   closest: (name) => `${name} got closest`,
-  caption: "who else thought that was blood",
+  caption: "first ball out wins", // --- tone-sweep --- (the messages' Maze.canvasCaption)
   team: (n) => `Team ${n}`,
 };
 

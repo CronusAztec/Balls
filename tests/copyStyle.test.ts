@@ -9,6 +9,10 @@ import { MODE_FIRST_SETTINGS, MODE_INTROS, modePageModes, modeSettingLineKey, st
 import { LOOK_NAMES } from "@/content/looks"; // --- mode-page-words --- (C4) the looks' names a mode page shows
 import type { ModeId } from "@/lib/physics/types";
 import { IntlMessageFormat } from "intl-messageformat"; // --- seo --- (plural forms in a meta string)
+import { DEFAULT_VORTEX_LABELS } from "@/components/simulator/vortexRenderer"; // --- tone-sweep --- the renderers' English fallback labels
+import { DEFAULT_MAZE_LABELS } from "@/components/simulator/mazeRenderer"; // --- tone-sweep ---
+import { DEFAULT_POWER_LAYERS_LABELS } from "@/components/simulator/powerLayersRenderer"; // --- tone-sweep ---
+import { DEFAULT_STRING_BATTLE_LABELS } from "@/components/simulator/stringBattleRenderer"; // --- tone-sweep ---
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -280,6 +284,28 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
     const keys = (locale: Locale) => coveredStrings(locale).map(([key]) => key).sort();
     expect(keys("pl")).toEqual(keys("en"));
     expect(keys("es")).toEqual(keys("en"));
+  });
+
+  // --- tone-sweep --- (round five, M1.1) Words a mode draws on a clip are plain text: no emoji (an emoji is drawn in the
+  // system's font, so the same seed gives another picture on another machine) and none of the titles the tone sweep took out
+  // (another creator's clip title, a sound shouted as a word), in every mode's canvas keys and in the four renderers' English
+  // fallback labels, which draw wherever a renderer has no page labels. Uncap.canvasSpeed is not a mode's word: it is the
+  // uncapped speed readout every mode shares, and its icon waits with the renderers' trophy (round five, Later 16).
+  it("draws plain words on a clip: no emoji and none of the removed titles in the modes' canvas keys", () => {
+    const EMOJI = /\p{Extended_Pictographic}/u;
+    const REMOVED: Record<Locale, string[]> = { en: ["PEW", "WEB DOMINION"], pl: ["PEW", "WŁADZA SIECI"], es: ["PEW", "DOMINIO DE LA RED"] };
+    const canvasKeys = (locale: Locale) => Object.entries(FLAT[locale]).filter(([key]) => /\.canvas[A-Z]/.test(key) && !key.startsWith("Uncap."));
+    for (const locale of Object.keys(LOCALES) as Locale[]) {
+      const keys = canvasKeys(locale);
+      expect(keys.length, locale).toBeGreaterThan(300);
+      expect(keys.filter(([, text]) => EMOJI.test(text)).map(([key, text]) => `${locale} ${key}: ${text}`)).toEqual([]);
+      expect(keys.filter(([, text]) => REMOVED[locale].some((title) => wholeWord(title).test(text))).map(([key, text]) => `${locale} ${key}: ${text}`)).toEqual([]);
+    }
+    // (a label that is a function is drawn with numbers filled in: 3 of 12)
+    const drawn = (label: unknown) => (typeof label === "function" ? String((label as (...args: unknown[]) => unknown)(3, 12)) : String(label));
+    const fallbacks = [...Object.values(DEFAULT_VORTEX_LABELS), ...Object.values(DEFAULT_MAZE_LABELS), ...Object.values(DEFAULT_POWER_LAYERS_LABELS.rules), ...Object.values(DEFAULT_STRING_BATTLE_LABELS)].map(drawn);
+    expect(fallbacks.length).toBeGreaterThan(30);
+    expect(fallbacks.filter((text) => EMOJI.test(text) || REMOVED.en.some((title) => wholeWord(title).test(text)))).toEqual([]);
   });
 
   it("keeps the hero's mode-count phrases the smoke suite reads", () => {

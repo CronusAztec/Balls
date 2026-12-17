@@ -165,7 +165,7 @@
     "canvasIllusionCircleSub": "Każda piłka jechała tylko po prostej",
     "finderFixedIllusion": "Iluzja okręgu przy tych ustawieniach trwa zawsze dokładnie {duration}s (cykle × długość cyklu), niezależnie od ziarna. Zmień prędkość albo liczbę cykli w wierszu Tryb, żeby trafić w cel – albo wypróbuj białe plamy, których długość zależy od ziarna.",
     "finderFixedSandPlate": "Przebieg Piaskowej płyty przy tych ustawieniach trwa zawsze dokładnie {duration}s, niezależnie od ziarna. Zmień Nuty albo Długość nuty w wierszu Tryb, żeby trafić w cel.",
-    "canvasSbTitle": "WŁADZA SIECI",
+    "canvasSbTitle": "BITWA NA NICI",
     "canvasSbWeb": "SIEĆ [count]",
     "canvasSbBadgeTop": "MIGAJĄCE ŚWIATŁA",
     "canvasSbBadgeBottom": "KOŃCÓWKA BĘDZIE INTENSYWNA",
@@ -174,10 +174,10 @@
     "canvasSbDraw": "REMIS",
     "finderFixedPowerLayers": "Warstwy mocy przy tych ustawieniach trwają zawsze dokładnie {duration}s (liczba uderzeń × okres odbicia plus finał), niezależnie od ziarna. Zmień warstwy, ciąg mocy albo szybkość odbić w wierszu Tryb, żeby trafić w cel – albo wybierz Chaos, którego długość zależy od ziarna.",
     "canvasPlRuleDouble": "Każde uderzenie x2 moc",
-    "canvasPlRuleFibonacci": "fibonacci ugotował ten bieg",
-    "canvasPlRulePrimes": "liczby pierwsze przejęły władzę",
+    "canvasPlRuleFibonacci": "suma dwóch poprzednich uderzeń",
+    "canvasPlRulePrimes": "kolejne liczby pierwsze",
     "canvasPlRulePlusOne": "każde uderzenie +1",
-    "canvasPlRuleRandom": "chaos wybiera moc",
+    "canvasPlRuleRandom": "losowa moc przy każdym uderzeniu",
     "canvasPlPower": "moc [n]",
     "canvasPlLevel": "poziom [n]",
     "canvasPlNewSound": "nowy dźwięk co poziom",
@@ -384,7 +384,7 @@
     "midiSourceText": "Nie wiesz, skąd wziąć pliki MIDI? Spróbuj",
     "midiParseError": "Nie udało się odczytać pliku MIDI. Upewnij się, że to poprawny plik MIDI w formacie 0 lub 1.",
     "sliceSong": "Piosenka po kawałku",
-    "sliceSongTip": "Viralowy format: wgraj dowolną piosenkę, a każde odbicie odtworzy jej kolejny kawałek – piłka „gra” utwór.",
+    "sliceSongTip": "Wgraj dowolną piosenkę, a każde odbicie odtworzy jej kolejny kawałek – piłka „gra” utwór.",
     "sliceSongDesc": "Wgraj plik MP3, OGG, WAV lub M4A. Każde uderzenie w ścianę odtwarza następny fragment piosenki, od miejsca, w którym skończył się poprzedni. Piosenka nie opuszcza Twojej przeglądarki.",
     "sliceEnabled": "Kawałek przy odbiciu",
     "sliceEnabledTip": "Gdy włączone, fragmenty wgranej piosenki zastępują tony odbić i nuty melodii.",
@@ -967,7 +967,7 @@
     "captionProgressPlaceholder": "Postęp [pct]",
     "captionDefaultQuestion": "Czy ucieknie?",
     "captionDefaultAnswer": "TAK!",
-    "captionDefaultText": "Oglądaj do końca!",
+    "captionDefaultText": "Twój tekst",
     "captionTextOf": "Tekst napisu {n}",
     "captionAnswer": "Odpowiedź",
     "captionAnswerTip": "Pojawia się pod pytaniem w chwili, gdy piłka ucieknie albo przebieg się skończy – wyskakuje i zostaje do końca. Zostaw puste pole, żeby pokazać samo pytanie.",
@@ -1142,11 +1142,11 @@
     "sbHintTouch": "Nici są laserami: dotknięcie nici rywala kosztuje życie tę kulkę, która jej dotknęła.",
     "sbHintCollide": "Zderzenie kulek kosztuje życie wolniejszą z nich; nici są tylko ozdobą.",
     "sbStyle": "Styl",
-    "sbStyleTip": "Sieć: ponumerowane kulki, odcinki nici i tablica WŁADZA SIECI. Neon: każda nić to nieskończona linia malowana addytywnie na całym płótnie (mora), pierścień drga jak galareta na tle kolorowych obwódek, a każda utrata życia zakłóca obraz glitchem.",
+    "sbStyleTip": "Sieć: ponumerowane kulki, odcinki nici i tablica Bitwy na nici. Neon: każda nić to nieskończona linia malowana addytywnie na całym płótnie (mora), pierścień drga jak galareta na tle kolorowych obwódek, a każda utrata życia zakłóca obraz glitchem.",
     "sbStyleWeb": "Sieć",
     "sbStyleNeon": "Neon",
-    "sbHintWeb": "Ponumerowane kulki, świecące odcinki nici i tablica WŁADZA SIECI.",
-    "sbHintNeon": "#neonphysics: nieskończone linie malują morę, pierścień drga jak galareta, a każda utrata życia zakłóca obraz glitchem.",
+    "sbHintWeb": "Ponumerowane kulki, świecące odcinki nici i tablica Bitwy na nici.",
+    "sbHintNeon": "Nieskończone linie malują morę, pierścień drga jak galareta, a każda utrata życia zakłóca obraz glitchem.",
     "sbBalls": "Wojownicy",
     "sbBallsTip": "Ile kulek walczy. Zwykły zakres suwaka to 2–6, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 256. Skład z sekcji Drużyny i tablica wyników nadaje pierwszym swoje kolory i nazwy, a pozostałe biorą neonową paletę.",
     "sbLives": "Życia",
@@ -1164,7 +1164,7 @@
     "sbWobbleOff": "Wył.",
     "sbBadge": "Plakietka ostrzegawcza",
     "sbBadgeTip": "Plakietka „MIGAJĄCE ŚWIATŁA – KOŃCÓWKA BĘDZIE INTENSYWNA” w lewym górnym rogu klipu.",
-    "sbHud": "Tablica WŁADZA SIECI",
+    "sbHud": "Tablica Bitwy na nici",
     "sbHudTip": "Styl sieci: wiersz na kulkę w prawym górnym rogu – kolor, nazwa, znaczniki eliminacji i ×eliminacje – pod spodem liczba żywych nici, a wokół kulki o jedno cięcie od eliminacji przerywany pierścień.",
     "sbRosterNote": "Pierwsze kulki ({count} z {balls}) noszą barwy składu z sekcji Drużyny i tablica wyników; pozostałe biorą neonową paletę.",
     "sbPaletteNote": "Paleta: {names} – albo ustaw skład w sekcji Drużyny i tablica wyników.",
@@ -1431,7 +1431,7 @@
     "splitSingleNote": "Wybierz 2 lub 4 areny, aby rozpocząć wyścig na podzielonym ekranie.",
     "modeVortex": "Dźwiękowy wir",
     "vxTitle": "Wir",
-    "vxDesc": "Kulki wchodzą na krawędzi jedna po drugiej i spiralą wpadają do dziury. Każdy dźwiękowy pierścień, który kulka minie, gra kolejną nutę Twojej skali. Dziura połyka ją z „piu”.",
+    "vxDesc": "Kulki wchodzą na krawędzi jedna po drugiej i spiralą wpadają do dziury. Każdy dźwiękowy pierścień, który kulka minie, gra kolejną nutę Twojej skali. Dziura połyka ją z krótkim opadającym tonem.",
     "vxBalls": "Kulki w wirze",
     "vxBallsTip": "Ile kulek wpada do wiru. Zwykły zakres suwaka to 1–30, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Każda gra po drodze wszystkie pierścienie, więc więcej kulek to gęstsze arpeggia.",
     "vxStagger": "Odstęp wejścia",
@@ -1503,7 +1503,7 @@
     "vbOnBeatRangeTip": "O ile szybszy lub wolniejszy może być lot. Szerszy zakres trafia więcej uderzeń w bit, węższy zostawia bardziej naturalny ruch.",
     "projectMediumBeatMedia": "Wideo / audio z bitami",
     "viralBot": "Planer klipów",
-    "viralBotTip": "Planuje klipy według przepisu kont, które robią zasięgi (hook w jednym zdaniu, odliczanie, finał w ostatnich sekundach, naprzemienne zakończenia), ocenia każdy z nich, renderuje wszystkie szybkim eksportem i pobiera ZIP z filmami, opisami, manifestem i harmonogramem publikacji.",
+    "viralBotTip": "Planuje klipy według własnej listy kontrolnej tej strony (hook w jednym zdaniu, odliczanie, finał w ostatnich sekundach, naprzemienne zakończenia), ocenia każdy z nich, renderuje wszystkie szybkim eksportem i pobiera ZIP z filmami, opisami, manifestem i harmonogramem publikacji.",
     "modeJourney": "Podróż",
     "journeyTitle": "Podróż",
     "journeyDesc": "Kulka pokonuje etap za etapem w drodze do DOMU, a kamera zjeżdża razem z nią. Ułóż własną trasę albo zagraj losową.",
@@ -2525,7 +2525,7 @@
     "lcpLoopNote": "Przebieg się zapętla: zbicie, krótka pauza, odbudowa i znów pierwsza klatka. Znajdź symulację przeszukuje pierwszy cykl; klip obejmuje cały cykl.",
     "lcpEndNote": "Przebieg kończy się, gdy spadnie ostatni blok (albo po czasie bitwy), jak bitwa na ścianie.",
     "lcPresetPyramid1144": "Piramida, 1144 bloki",
-    "reDesc": "Ucieczka z pierścieni, na wzór najstarszego filmu z rodziny pętli: ułóż szczeliny w spiralę, obracaj pierścienie razem, pomaluj je w tęczę, mierz czas w każdym pierścieniu i słuchaj rosnącego dźwięku za każdy pierścień, przez który przejdzie piłka.",
+    "reDesc": "Ucieczka z pierścieni: ułóż szczeliny w spiralę, obracaj pierścienie razem, pomaluj je w tęczę, mierz czas w każdym pierścieniu i słuchaj rosnącego dźwięku za każdy pierścień, przez który przejdzie piłka.",
     "reSpiralPreset": "Ucieczka z pierścieni",
     "reSpiralPresetTip": "Wygląd z filmu: czysto czarne tło, jedenaście cienkich tęczowych pierścieni, których szczeliny przesuwają się spiralnie i obracają razem, biała piłka z krótkim śladem i dźwięki pierścieni. Bez tytułu i bez licznika.",
     "reSpiralPresetButton": "Tęczowa spirala, 11 pierścieni",
@@ -2671,7 +2671,7 @@
     },
     "vortex": {
       "name": "Dźwiękowy wir",
-      "description": "Piłki spływają spiralą przez wir dźwiękowych pierścieni. Każdy pierścień to nuta. Dziura połyka je z „piu”."
+      "description": "Piłki spływają spiralą przez wir dźwiękowych pierścieni. Każdy pierścień to nuta. Dziura połyka je z krótkim opadającym tonem."
     },
     "journey": {
       "name": "Podróż",
@@ -2810,7 +2810,7 @@
     "tipFindSimulationTitle": "Użyj funkcji Znajdź symulację",
     "tipFindSimulationBody": "Ustaw długość klipu, a Znajdź symulację przeszuka seedy i znajdzie przebieg, który trwa dokładnie tyle. Potem go nagraj.",
     "tipTextHooksTitle": "Dodaj haczyk",
-    "tipTextHooksBody": "Napis u góry w stylu „Czy ucieknie?” daje widzom powód, by zostać. Zadbaj, by był czytelny na telefonie.",
+    "tipTextHooksBody": "Napis u góry w stylu „Czy ucieknie?” mówi, na co patrzeć. Zadbaj, by był czytelny na telefonie.",
     "tipClipLengthTitle": "Niech będzie krótko",
     "tipClipLengthBody": "Krótkie klipy po 15–30 sekund to dobry początek. Ustaw długość w sekcji Nagrywanie i wybierz 1080×1920.",
     "tipSpeedTitle": "Szybki podgląd, nagrywanie przy 1×",
@@ -3238,7 +3238,7 @@
     "toolP1": "Przeglądarkowe narzędzie do filmów z odbijającą się piłką, którymi pełne są TikTok, Reels i Shorts. Wybierz tryb, zmień kilka ustawień i patrz, jak gra. Gdy klip jest gotowy, nagraj go i pobierz. Pomysł staje się filmem w parę minut.",
     "toolP2": "Format działa, bo jest prosty. Piłka odbija się w pierścieniu ze szczeliną. Za każdym razem, gdy się prześlizgnie, coś się dzieje. Widzowie chcą wiedzieć, jak to się skończy, więc oglądają dalej.",
     "tweakTitle": "Stworzony do majstrowania",
-    "tweakP": "Dodaj pierścienie, by dłużej budować napięcie, albo usuń je dla szybkiego finału. Włącz tęczowe ściany, wybierz efekt przebicia, dodaj poświatę i kolorowy ślad. Daj piłce własny obrazek, napisz haczyk u góry i wgraj melodię. Jeden pierścień więcej może zdecydować, czy ktoś przewinie, czy obejrzy jeszcze raz.",
+    "tweakP": "Dodaj pierścienie, by dłużej budować napięcie, albo usuń je dla szybkiego finału. Włącz tęczowe ściany, wybierz efekt przebicia, dodaj poświatę i kolorowy ślad. Daj piłce własny obrazek, napisz haczyk u góry i wgraj melodię.",
     "exportTitle": "Nagraj, wyeksportuj, opublikuj",
     "exportP": "Gdy przebieg wygląda dobrze, nagraj go w przeglądarce i wyeksportuj pionowy film. Bez nagrywania ekranu i ponownego kodowania. Zapisz konfigurację jako preset i publikuj nowy film codziennie."
   },
@@ -3644,8 +3644,8 @@
   "Vortex": {
     "canvasTitle": "DŹWIĘKOWY WIR",
     "canvasSwallowed": "połknięte: [count] / [total]",
-    "canvasPews": "[count] × PEW",
-    "canvasDone": "PEW!",
+    "canvasPews": "W ŚRODKU: [count]",
+    "canvasDone": "WSZYSTKIE WPADŁY",
     "canvasDoneSub": "połknięte kulki: {balls} · nuty: {notes}",
     "canvasTitleFunnel": "dlaczego kulki przyspieszają w lejku",
     "canvasSubtitleFunnel": "wpadając, kulka zachowuje swój obrót, / więc każde ciaśniejsze koło to szybsze okrążenie",
@@ -3659,7 +3659,7 @@
     "vxPresetCoin": "Lejek na monety",
     "vxPresetDoubling": "Podwajanie",
     "vxRelease": "Wypuszczanie",
-    "vxReleaseTip": "Po kolei: kulki wchodzą jedna po drugiej (Dźwiękowy wir z nutami pierścieni i „pew”). Fale pierścieni: kulki wypuszczane razem, równo rozstawione na krawędzi, z tą samą prędkością i obrotem, więc każda fala aż do dołu pozostaje idealnym pierścieniem; każde okrążenie pierścienia gra dzwonek, który idzie w górę, gdy pierścień się rozkręca.",
+    "vxReleaseTip": "Po kolei: kulki wchodzą jedna po drugiej (Dźwiękowy wir z nutami pierścieni i opadającymi tonami). Fale pierścieni: kulki wypuszczane razem, równo rozstawione na krawędzi, z tą samą prędkością i obrotem, więc każda fala aż do dołu pozostaje idealnym pierścieniem; każde okrążenie pierścienia gra dzwonek, który idzie w górę, gdy pierścień się rozkręca.",
     "vxReleaseStagger": "Po kolei",
     "vxReleaseRings": "Fale pierścieni",
     "vxView": "Widok",
@@ -3845,7 +3845,7 @@
     "reasons": {
       "motionOk": "Ruch od pierwszej klatki – pierwsze uderzenie po {sec} s.",
       "motionLate": "Pierwsze uderzenie dopiero po {sec} s – pierwsza sekunda jest cicha.",
-      "motionSlow": "Nic się nie dzieje do {sec} s – widzowie przewiną dalej.",
+      "motionSlow": "Nic się nie rusza do {sec} s.",
       "motionUnknown": "Pierwszego uderzenia nie zmierzono.",
       "hookOk": "Hook widać przez pierwsze sekundy, z dala od interfejsu platformy: „{text}”.",
       "hookTiming": "Hook mieści się w bezpiecznej strefie, ale nie widać go przez 2–3 s od startu.",
@@ -3958,7 +3958,7 @@
     },
     "post": {
       "seriesLabel": "{series} · Dzień {episode}",
-      "noteTime": "Opublikuj o {time} na {platform}, gdy twoi widzowie są online.",
+      "noteTime": "Planowana publikacja: {time} na {platform}. Tę porę wyznacza planer, a nie pomiar najlepszej godziny.",
       "noteResolved": "Zakończenie rozstrzygnięte: klip się zapętla – obserwuj ponowne obejrzenia i udostępnienia.",
       "noteCliff": "Zakończenie cliffhanger: po godzinie przypnij komentarz z odpowiedzią i odpowiadaj na typy.",
       "noteAnswer": "Odpowiedź do przypięcia później: {answer}.",
@@ -3967,7 +3967,7 @@
       "noteTrial": "Nowy hook? Opublikuj go najpierw jako próbną rolkę."
     },
     "hashtags": {
-      "common": "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation",
+      "common": "#bouncingball #symulacja #fizyka #satysfakcjonujace #physicssimulation",
       "escape": "#ucieczka #ballescape",
       "rhythm": "#polirytm #matematyka",
       "battle": "#bitwa #ktowygra"
@@ -4485,7 +4485,8 @@
       "movies": "#filmy",
       "shows": "#seriale",
       "other": "#bitwa"
-    }
+    },
+    "scoreNote": "Ocena pochodzi z własnej listy kontrolnej tej strony. Nie przewiduje wyświetleń."
   },
   "Journey": {
     "canvasBanner": "Etap [n]/[total]: [name]",
@@ -5751,7 +5752,7 @@
       "videos": "Opisz, jakich klipów chcesz: AI zaplanuje je planerem klipów i funkcją Znajdź symulację, napisze teksty dla każdej platformy i doda je do kolejki.",
       "copy": "Tytuły, haczyki, opisy i zestawy hashtagów dla bloku Publikuj – do klipu na stronie.",
       "settings": "Powiedz, co zmienić – AI zaproponuje sprawdzoną zmianę ustawień i ją zastosuje (z cofnięciem).",
-      "ideas": "Świeże pomysły na klipy oparte na poradniku o wiralności.",
+      "ideas": "Pomysły na klipy oparte na własnych notatkach z badań tej strony.",
       "fighter": "Opisz wojownika do Ball Fight League – AI zaprojektuje go z broni i umiejętności, które ma aplikacja, zadba o uczciwe liczby i zapisze go na tym komputerze (dywizja Wildcard).",
       "mode": "Opisz tryb gry – AI zbuduje go z mechanik, które aplikacja już ma (tryb bazowy plus ustawienia), zastosuje (z cofnięciem) i zapisze na tym komputerze.",
       "plan": "Propozycje do zakładki Posty: który nieopublikowany klip, dla jakich kanałów, z tekstem i terminem. Nic nie zostanie opublikowane, dopóki nie zatwierdzisz każdej na jej karcie."
@@ -6218,7 +6219,7 @@
     "canvasTime": "w [seconds] s",
     "canvasTimeUp": "KONIEC CZASU",
     "canvasClosest": "najbliżej wyjścia: [name]",
-    "canvasCaption": "kto jeszcze pomyślał, że to krew"
+    "canvasCaption": "wygrywa pierwsza piłka, która wyjdzie"
   },
   "Conveyor": {
     "canvasTitle": "TAŚMOCIĄG",
@@ -7688,7 +7689,7 @@
     "unsupported": "Ta przeglądarka nie koduje wideo. Chrome lub Edge potrafią, a także aplikacja na Windows.",
     "cannotOpen": "Tego wideo nie da się tu otworzyć. Spróbuj z plikiem wyeksportowanym ze studia.",
     "cannotSeek": "Tego wideo nie da się przejrzeć klatka po klatce. Wyeksportuj je ponownie ze studia i przytnij ten plik.",
-    "tip": "Zacznij od ruchu, nie od nieruchomego pierścienia: większość widzów decyduje w pierwszej sekundzie. 8 do 15 sekund, które dobrze się zapętlają, działa lepiej niż długi klip.",
+    "tip": "Zacznij od ruchu, nie od nieruchomego pierścienia. Niech zakończenie zmieści się w cięciu.",
     "suggest": "Zaproponuj z AI",
     "suggesting": "Pytam AI…",
     "suggested": "AI: {summary}",

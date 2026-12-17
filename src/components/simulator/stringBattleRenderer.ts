@@ -18,7 +18,7 @@ import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battl
  *  - `drawBodies()` (world space, the ball pass): soft colour halos (pulsing in the finale), the glossy bodies with
  *    their lives (web), the shield blink, the names of a team roster and the glass-like shatter bursts;
  *  - `drawOverlay()` (screen space, inside the square the recorder exports): the "FLASHING LIGHTS – THE END GETS
- *    INTENSE" badge, the WEB DOMINION HUD and – without a team roster (the teams banner takes over with one) – the winner
+ *    INTENSE" badge, the STRING BATTLE HUD and – without a team roster (the teams banner takes over with one) – the winner
  *    banner with its confetti;
  *  - `applyGlitch()` (last, device pixels): the neon style's glitch bars – horizontally displaced slices of the frame for
  *    3–6 frames – whenever a life is lost.
@@ -30,7 +30,7 @@ import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battl
  */
 
 export interface StringBattleLabels {
-  /** "WEB DOMINION". */
+  /** "STRING BATTLE": the mode's own name. (--- tone-sweep --- round five M1.1: was another creator's clip title) */
   title: string;
   /** "WEB [n]": the threads alive. */
   web: (n: number) => string;
@@ -50,7 +50,7 @@ export interface StringBattleLabels {
 }
 
 export const DEFAULT_STRING_BATTLE_LABELS: StringBattleLabels = {
-  title: "WEB DOMINION",
+  title: "STRING BATTLE",
   web: (n) => `WEB ${n}`,
   badgeTop: "FLASHING LIGHTS",
   badgeBottom: "THE END GETS INTENSE",

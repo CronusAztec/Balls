@@ -339,6 +339,8 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
               </button>
             </div>
             {bot.worldChanged && <p className="text-xs text-warn leading-snug">{b("worldChanged")}</p>}
+            {/* --- tone-sweep --- (round five M1.1) whose score it is, once above the list rather than under every clip's */}
+            <p className="text-xs text-ink-3 leading-snug" data-testid="bot-score-note">{b("scoreNote")}</p>
             <ol className="space-y-1.5 max-h-[28rem] overflow-y-auto pr-1 custom-scrollbar" aria-label={b("title")}>
               {plan.clips.map((clip) => (
                 <ClipRow key={clip.id} clip={clip} t={t} b={b} bot={bot} botCopy={botCopy} />

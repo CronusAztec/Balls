@@ -165,7 +165,7 @@
     "canvasIllusionCircleSub": "Cada pelota solo se movía en línea recta",
     "finderFixedIllusion": "La ilusión del círculo dura siempre exactamente {duration}s con estos ajustes (los ciclos × la duración del ciclo), sea cual sea la semilla. Cambia la velocidad o el número de ciclos en la fila Modo para alcanzar el objetivo, o prueba los espacios en blanco, cuya duración depende de la semilla.",
     "finderFixedSandPlate": "Una partida de Placa de arena dura siempre exactamente {duration}s con estos ajustes, sea cual sea la semilla. Cambia Notas o Duración de nota en la fila Modo para alcanzar el objetivo.",
-    "canvasSbTitle": "DOMINIO DE LA RED",
+    "canvasSbTitle": "BATALLA DE HILOS",
     "canvasSbWeb": "RED [count]",
     "canvasSbBadgeTop": "LUCES INTERMITENTES",
     "canvasSbBadgeBottom": "EL FINAL SE PONE INTENSO",
@@ -174,10 +174,10 @@
     "canvasSbDraw": "EMPATE",
     "finderFixedPowerLayers": "Capas de poder dura siempre exactamente {duration}s con estos ajustes (el número de golpes × el periodo de rebote, más el final), sea cual sea la semilla. Cambia las capas, la secuencia de poder o la velocidad de rebote en la fila Modo para acertar, o elige Caos, cuya duración depende de la semilla.",
     "canvasPlRuleDouble": "Cada golpe x2 el poder",
-    "canvasPlRuleFibonacci": "fibonacci cocinó esta partida",
-    "canvasPlRulePrimes": "los números primos tomaron el control",
+    "canvasPlRuleFibonacci": "cada golpe suma los dos anteriores",
+    "canvasPlRulePrimes": "cada golpe es el siguiente primo",
     "canvasPlRulePlusOne": "cada golpe +1",
-    "canvasPlRuleRandom": "el caos elige el poder",
+    "canvasPlRuleRandom": "cada golpe tiene un poder al azar",
     "canvasPlPower": "poder [n]",
     "canvasPlLevel": "nivel [n]",
     "canvasPlNewSound": "sonido nuevo en cada nivel",
@@ -384,7 +384,7 @@
     "midiSourceText": "¿No sabes dónde conseguir archivos MIDI? Prueba",
     "midiParseError": "No se pudo leer el archivo MIDI. Asegúrate de que sea un archivo MIDI válido en formato 0 o 1.",
     "sliceSong": "Canción a trozos",
-    "sliceSongTip": "El formato viral: sube cualquier canción y cada rebote reproduce el siguiente trocito, como si la pelota «tocara» el tema.",
+    "sliceSongTip": "Sube cualquier canción y cada rebote reproduce el siguiente trocito, como si la pelota «tocara» el tema.",
     "sliceSongDesc": "Sube un archivo MP3, OGG, WAV o M4A. Cada golpe en la pared reproduce el siguiente fragmento de la canción, continuando donde se quedó el anterior. La canción no sale de tu navegador.",
     "sliceEnabled": "Trozo por rebote",
     "sliceEnabledTip": "Mientras está activo, los fragmentos de la canción subida sustituyen a los tonos de rebote y a las notas de la melodía.",
@@ -967,7 +967,7 @@
     "captionProgressPlaceholder": "Progreso [pct]",
     "captionDefaultQuestion": "¿Escapará?",
     "captionDefaultAnswer": "¡SÍ!",
-    "captionDefaultText": "¡Míralo hasta el final!",
+    "captionDefaultText": "Tu texto",
     "captionTextOf": "Texto del subtítulo {n}",
     "captionAnswer": "Respuesta",
     "captionAnswerTip": "Aparece bajo la pregunta en el momento en que una bola escapa o la partida termina: salta a la vista y se queda hasta el final. Déjala vacía para mostrar solo la pregunta.",
@@ -1142,11 +1142,11 @@
     "sbHintTouch": "Los hilos son láseres: tocar un hilo rival le cuesta una vida a quien lo toca.",
     "sbHintCollide": "Los choques entre bolas le cuestan una vida a la más lenta; los hilos son decoración.",
     "sbStyle": "Estilo",
-    "sbStyleTip": "Red: bolas numeradas, segmentos de hilo y el marcador DOMINIO DE LA RED. Neón: cada hilo es una línea infinita pintada de forma aditiva por todo el lienzo (arte moaré), el anillo tiembla como gelatina ante anillos de contorno de colores y cada vida perdida provoca un glitch en la imagen.",
+    "sbStyleTip": "Red: bolas numeradas, segmentos de hilo y el marcador de Batalla de hilos. Neón: cada hilo es una línea infinita pintada de forma aditiva por todo el lienzo (arte moaré), el anillo tiembla como gelatina ante anillos de contorno de colores y cada vida perdida provoca un glitch en la imagen.",
     "sbStyleWeb": "Red",
     "sbStyleNeon": "Neón",
-    "sbHintWeb": "Bolas numeradas, segmentos de hilo brillantes y el marcador DOMINIO DE LA RED.",
-    "sbHintNeon": "#neonphysics: líneas infinitas pintan arte moaré, el anillo tiembla como gelatina y cada vida perdida provoca un glitch.",
+    "sbHintWeb": "Bolas numeradas, segmentos de hilo brillantes y el marcador de Batalla de hilos.",
+    "sbHintNeon": "Líneas infinitas pintan arte moaré, el anillo tiembla como gelatina y cada vida perdida provoca un glitch.",
     "sbBalls": "Luchadoras",
     "sbBallsTip": "Cuántas bolas luchan. El rango habitual del deslizador es de 2 a 6, y un número escrito puede superarlo. Una partida crea como mucho 256. Una plantilla en Equipos y marcador da a las primeras sus colores y nombres, y las demás usan la paleta neón.",
     "sbLives": "Vidas",
@@ -1164,7 +1164,7 @@
     "sbWobbleOff": "No",
     "sbBadge": "Insignia de aviso",
     "sbBadgeTip": "La insignia «LUCES INTERMITENTES – EL FINAL SE PONE INTENSO» en la esquina superior izquierda del clip.",
-    "sbHud": "Marcador DOMINIO DE LA RED",
+    "sbHud": "Marcador de Batalla de hilos",
     "sbHudTip": "Estilo red: una fila por bola en la esquina superior derecha (color, nombre, marcas de eliminación y ×eliminaciones) con los hilos vivos debajo, y un anillo discontinuo alrededor de la bola a la que le falta un corte para caer.",
     "sbRosterNote": "Las primeras bolas ({count} de {balls}) llevan la plantilla de Equipos y marcador; las demás usan la paleta neón.",
     "sbPaletteNote": "Paleta: {names}; o crea una plantilla en Equipos y marcador.",
@@ -1431,7 +1431,7 @@
     "splitSingleNote": "Elige 2 o 4 arenas para empezar una carrera en pantalla dividida.",
     "modeVortex": "Vórtice sonoro",
     "vxTitle": "Vórtice",
-    "vxDesc": "Las bolas entran por el borde una tras otra y caen en espiral hacia el agujero. Cada anillo sonoro que cruza una bola toca la siguiente nota de tu escala. El agujero se la traga con un «piu».",
+    "vxDesc": "Las bolas entran por el borde una tras otra y caen en espiral hacia el agujero. Cada anillo sonoro que cruza una bola toca la siguiente nota de tu escala. El agujero se la traga con un breve tono descendente.",
     "vxBalls": "Bolas del vórtice",
     "vxBallsTip": "Cuántas bolas bajan por el vórtice. El rango habitual del deslizador es de 1 a 30, y un número escrito puede superarlo. Una partida crea como mucho 5000. Cada una toca todos los anillos en su camino, así que más bolas dan arpegios más densos.",
     "vxStagger": "Intervalo de entrada",
@@ -1503,7 +1503,7 @@
     "vbOnBeatRangeTip": "Cuánto más rápido o más lento puede ir un vuelo. Un margen más amplio pone más golpes en el pulso; uno más estrecho deja un movimiento más natural.",
     "projectMediumBeatMedia": "Vídeo / audio de pulsos",
     "viralBot": "Planificador de clips",
-    "viralBotTip": "Planifica clips según la receta de las cuentas que se vuelven virales (un gancho de una frase, una cuenta atrás, el desenlace en los últimos segundos, finales alternos), puntúa cada uno, los renderiza todos con la exportación rápida y descarga un ZIP con los vídeos, los textos, un manifiesto y un calendario de publicación.",
+    "viralBotTip": "Planifica clips según la lista de control propia de este sitio (un gancho de una frase, una cuenta atrás, el desenlace en los últimos segundos, finales alternos), puntúa cada uno, los renderiza todos con la exportación rápida y descarga un ZIP con los vídeos, los textos, un manifiesto y un calendario de publicación.",
     "modeJourney": "Viaje",
     "journeyTitle": "Viaje",
     "journeyDesc": "La bola supera una etapa tras otra de camino a CASA mientras la cámara baja. Construye tu propia ruta o juega una al azar.",
@@ -2525,7 +2525,7 @@
     "lcpLoopNote": "La partida se repite: derribo, una breve pausa, reconstrucción y de nuevo el primer fotograma. Buscar simulación examina el primer ciclo; el clip abarca uno entero.",
     "lcpEndNote": "La partida termina cuando cae el último bloque (o al acabar la duración de la batalla), como una batalla en la pared.",
     "lcPresetPyramid1144": "Pirámide, 1144 bloques",
-    "reDesc": "Escape de anillos, como el vídeo más antiguo de la familia de bucles: coloca los huecos en espiral, gira los anillos juntos, píntalos de arcoíris, cronometra cada anillo y oye una nota que sube por cada anillo que atraviesa la bola.",
+    "reDesc": "Escape de anillos: coloca los huecos en espiral, gira los anillos juntos, píntalos de arcoíris, cronometra cada anillo y oye una nota que sube por cada anillo que atraviesa la bola.",
     "reSpiralPreset": "Escape de anillos",
     "reSpiralPresetTip": "El aspecto del vídeo: un fondo negro puro, once anillos finos de arcoíris cuyos huecos avanzan en espiral y giran juntos, una bola blanca con una estela corta y los sonidos de los anillos. Sin título ni contador.",
     "reSpiralPresetButton": "Espiral arcoíris, 11 anillos",
@@ -2671,7 +2671,7 @@
     },
     "vortex": {
       "name": "Vórtice sonoro",
-      "description": "Las pelotas bajan en espiral por un remolino de anillos sonoros. Cada anillo es una nota. El agujero se las traga con un «piu»."
+      "description": "Las pelotas bajan en espiral por un remolino de anillos sonoros. Cada anillo es una nota. El agujero se las traga con un tono descendente."
     },
     "journey": {
       "name": "Viaje",
@@ -2810,7 +2810,7 @@
     "tipFindSimulationTitle": "Usa Buscar simulación",
     "tipFindSimulationBody": "Fija la duración del clip y deja que Buscar simulación pruebe semillas hasta dar con una partida que dure justo eso. Luego grábala.",
     "tipTextHooksTitle": "Añade un gancho",
-    "tipTextHooksBody": "Una frase arriba como «¿Escapará?» da a la gente un motivo para quedarse. Que se lea bien en el móvil.",
+    "tipTextHooksBody": "Una frase arriba como «¿Escapará?» dice qué hay que mirar. Que se lea bien en el móvil.",
     "tipClipLengthTitle": "Que sea corto",
     "tipClipLengthBody": "Los clips cortos de 15 a 30 segundos son un buen punto de partida. Fija la duración en Grabación y elige 1080×1920.",
     "tipSpeedTitle": "Previsualiza rápido, graba a 1×",
@@ -3238,7 +3238,7 @@
     "toolP1": "Una herramienta web para los vídeos de pelotas rebotando que llenan TikTok, Reels y Shorts. Elige un modo, cambia algunos ajustes y míralo en acción. Cuando el clip esté listo, grábalo y descárgalo. Una idea se convierte en vídeo en un par de minutos.",
     "toolP2": "El formato funciona porque es simple. Una pelota rebota dentro de un anillo con un hueco. Cada vez que se cuela, pasa algo. La gente quiere saber cómo acaba, así que sigue mirando.",
     "tweakTitle": "Hecho para trastear",
-    "tweakP": "Añade anillos para alargar la tensión o quítalos para un final rápido. Activa las paredes arcoíris, elige un efecto de ruptura y añade brillo y una estela de color. Pon tu imagen en la pelota, escribe un gancho arriba y carga una melodía. Un anillo más puede marcar la diferencia entre saltar el vídeo y volver a verlo.",
+    "tweakP": "Añade anillos para alargar la tensión o quítalos para un final rápido. Activa las paredes arcoíris, elige un efecto de ruptura y añade brillo y una estela de color. Pon tu imagen en la pelota, escribe un gancho arriba y carga una melodía.",
     "exportTitle": "Graba, exporta, publica",
     "exportP": "Cuando la partida se vea bien, grábala en el navegador y exporta un vídeo vertical. Sin capturar la pantalla ni recodificar. Guarda la configuración como preset y publica uno nuevo cada día."
   },
@@ -3644,8 +3644,8 @@
   "Vortex": {
     "canvasTitle": "VÓRTICE SONORO",
     "canvasSwallowed": "[count] / [total] tragadas",
-    "canvasPews": "[count] × PEW",
-    "canvasDone": "¡PEW!",
+    "canvasPews": "DENTRO: [count]",
+    "canvasDone": "TODAS DENTRO",
     "canvasDoneSub": "{balls, plural, one {# bola tragada} other {# bolas tragadas}} · {notes, plural, one {# nota} other {# notas}}",
     "canvasTitleFunnel": "por qué las canicas aceleran en un embudo",
     "canvasSubtitleFunnel": "al caer, una canica conserva su giro, / y cada círculo más cerrado es una vuelta más rápida",
@@ -3659,7 +3659,7 @@
     "vxPresetCoin": "Embudo de monedas",
     "vxPresetDoubling": "Duplicando",
     "vxRelease": "Salida",
-    "vxReleaseTip": "Una a una: las bolas entran una tras otra (el Vórtice sonoro, con sus notas de anillo y sus «pew»). Oleadas de anillos: canicas soltadas juntas, repartidas por igual en el borde con la misma velocidad y el mismo giro, así que cada oleada sigue siendo un anillo perfecto hasta abajo; cada vuelta de un anillo toca una campanita que sube a medida que acelera.",
+    "vxReleaseTip": "Una a una: las bolas entran una tras otra (el Vórtice sonoro, con sus notas de anillo y sus tonos descendentes). Oleadas de anillos: canicas soltadas juntas, repartidas por igual en el borde con la misma velocidad y el mismo giro, así que cada oleada sigue siendo un anillo perfecto hasta abajo; cada vuelta de un anillo toca una campanita que sube a medida que acelera.",
     "vxReleaseStagger": "Una a una",
     "vxReleaseRings": "Oleadas de anillos",
     "vxView": "Vista",
@@ -3845,7 +3845,7 @@
     "reasons": {
       "motionOk": "Movimiento desde el primer fotograma – primer impacto a los {sec} s.",
       "motionLate": "El primer impacto llega a los {sec} s – el primer segundo está quieto.",
-      "motionSlow": "No pasa nada hasta los {sec} s – la gente sigue deslizando.",
+      "motionSlow": "Nada se mueve hasta los {sec} s.",
       "motionUnknown": "No se midió el primer impacto.",
       "hookOk": "El gancho se ve en los primeros segundos, lejos de la interfaz de la plataforma: «{text}».",
       "hookTiming": "El gancho está en la zona segura, pero no se ve 2–3 s desde el inicio.",
@@ -3958,7 +3958,7 @@
     },
     "post": {
       "seriesLabel": "{series} · Día {episode}",
-      "noteTime": "Publica a las {time} en {platform}, cuando tu público está conectado.",
+      "noteTime": "Publicación prevista a las {time} en {platform}. La hora es una franja fija del planificador, no la mejor hora medida.",
       "noteResolved": "Final resuelto: se repite en bucle – mira las reproducciones repetidas y los envíos.",
       "noteCliff": "Final cliffhanger: pasada una hora, fija un comentario con la respuesta y contesta a las apuestas.",
       "noteAnswer": "Respuesta para fijar después: {answer}.",
@@ -3967,7 +3967,7 @@
       "noteTrial": "¿Gancho nuevo? Publícalo primero como reel de prueba."
     },
     "hashtags": {
-      "common": "#bouncingball #simulacion #fisica #satisfactorio #oddlysatisfying #asmr #physicssimulation",
+      "common": "#bouncingball #simulacion #fisica #satisfactorio #physicssimulation",
       "escape": "#escape #ballescape",
       "rhythm": "#polirritmo #arteymatematicas",
       "battle": "#batalla #quiengana"
@@ -4485,7 +4485,8 @@
       "movies": "#peliculas",
       "shows": "#series",
       "other": "#batalla"
-    }
+    },
+    "scoreNote": "La puntuación sale de la lista de control propia de este sitio. No predice visualizaciones."
   },
   "Journey": {
     "canvasBanner": "Etapa [n]/[total]: [name]",
@@ -5751,7 +5752,7 @@
       "videos": "Describe los clips que quieres: la IA los planifica con el planificador de clips y Buscar simulación, escribe los textos para cada plataforma y los añade a la cola.",
       "copy": "Títulos, ganchos, descripciones y hashtags para el bloque Publicar, para el clip de la página.",
       "settings": "Di qué quieres cambiar: la IA propone un cambio de ajustes comprobado y lo aplica (con deshacer).",
-      "ideas": "Ideas nuevas de clips basadas en la guía de viralidad.",
+      "ideas": "Ideas de clips basadas en las notas de investigación propias de este sitio.",
       "fighter": "Describe un luchador para la Ball Fight League: la IA lo diseña con las armas y habilidades de la app, lo mantiene equilibrado y lo guarda en este ordenador (división Wildcard).",
       "mode": "Describe un modo de juego: la IA lo construye con las mecánicas que la app ya tiene (un modo base más ajustes), lo aplica (con deshacer) y lo guarda en este ordenador.",
       "plan": "Propuestas para la pestaña Publicaciones: qué clip sin publicar, para qué canales, con el texto y una hora. No se publica nada hasta que apruebes cada una en su tarjeta."
@@ -6218,7 +6219,7 @@
     "canvasTime": "en [seconds] s",
     "canvasTimeUp": "¡SE ACABÓ EL TIEMPO!",
     "canvasClosest": "[name] quedó más cerca",
-    "canvasCaption": "¿a alguien más le pareció sangre?"
+    "canvasCaption": "gana la primera pelota que salga"
   },
   "Conveyor": {
     "canvasTitle": "CINTA TRANSPORTADORA",
@@ -7688,7 +7689,7 @@
     "unsupported": "Este navegador no puede codificar vídeo. Chrome o Edge sí pueden, y también la aplicación de Windows.",
     "cannotOpen": "Este vídeo no se puede abrir aquí. Prueba con un archivo exportado desde el estudio.",
     "cannotSeek": "Este vídeo no se puede recorrer fotograma a fotograma. Expórtalo de nuevo desde el estudio y corta ese archivo.",
-    "tip": "Empieza con movimiento, no con un anillo quieto: la mayoría decide en el primer segundo. De 8 a 15 segundos que se repiten bien funcionan mejor que un clip largo.",
+    "tip": "Empieza con movimiento, no con un anillo quieto. Deja el final dentro del corte.",
     "suggest": "Sugerir con IA",
     "suggesting": "Preguntando a la IA…",
     "suggested": "IA: {summary}",
