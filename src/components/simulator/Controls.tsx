@@ -538,7 +538,12 @@ export default function Controls(props: ControlsProps) {
     const q = search.toLowerCase();
     const label = t.has(key) ? t(key) : colourSortT.has(key) ? colourSortT(key) : beatMachineT.has(key) ? beatMachineT(key) /* --- beat-machine --- */ : vortexT.has(key) ? vortexT(key) /* --- funnel-spin --- */ : brickRebuildT.has(key) ? brickRebuildT(key) /* --- brick-rebuild --- */ : perfectFitT.has(key) ? perfectFitT(key) /* --- perfect-fit --- */ : waveTankT.has(key) ? waveTankT(key) /* --- wave-tank --- */ : drawingMachineT.has(key) ? drawingMachineT(key) /* --- drawing-machine --- */ : "";
     // --- panel-basics --- and the words a visitor types for it ("colour", "length", "hook", "logo": panelKeys.ts)
-    return key.toLowerCase().includes(q) || label.toLowerCase().includes(q) || settingSearchWords(key, locale).split(" ").some((word) => !!word && word.includes(q));
+    // --- panel-search-words --- (round five sweep) every word typed is found on its own, in any order: "loop clip" found
+    // nothing in a loop mode (the query was one substring). A query of one word, or a phrase in a label, finds what it found
+    const words = settingSearchWords(key, locale).split(" ").filter(Boolean);
+    const lowLabel = label.toLowerCase();
+    const lowKey = key.toLowerCase();
+    return q.split(/\s+/).filter(Boolean).every((term) => lowKey.includes(term) || lowLabel.includes(term) || words.some((word) => word.includes(term)));
   };
   const showAdvanced = advanced || !!search;
   /** --- panel-basics --- Whether the control with this key shows: a basic one always, one behind the switch with it on (ADVANCED_KEYS). */
