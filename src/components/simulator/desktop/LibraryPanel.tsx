@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { DesktopApi, LibraryItem } from "@/lib/desktop/contract";
 import { pickedToFile } from "@/lib/desktop/bridge";
 import { onPublishTargetsChange, postText, publishTargets, type PublishTarget } from "@/lib/desktop/publish";
+import { EntitlementRequiredError } from "@/lib/billing/guard"; // --- free-publish --- (round five sweep)
 import { Card, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, primaryBtn } from "./ui";
 
 import { IconVideo } from "@/components/ui/icons"; // --- site-redesign ---
@@ -70,7 +71,9 @@ export default function LibraryPanel({ bridge, items, onRefresh, onRerender, onS
       const result = await target.publish({ item, file, title: item.meta.title, caption: item.meta.caption ?? "", hashtags: item.meta.hashtags });
       setStatus(result && result.message ? result.message : result && result.url ? t("libPublishedAt", { url: result.url }) : t("libPublished", { target: target.label }));
     } catch (err) {
-      setStatus(errorText(err));
+      // --- free-publish --- (round five sweep) a free user's refusal is the Unlock dialog, which opens and says it: the line
+      // under the Library is cleared, never the refusal's English developer words ("A Pro licence is needed for publish")
+      setStatus(err instanceof EntitlementRequiredError ? "" : errorText(err));
     } finally {
       setPublishing(false);
       setPublishes((n) => n + 1);
