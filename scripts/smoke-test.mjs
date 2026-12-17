@@ -28598,6 +28598,61 @@ await smokeBlock("lab-stage-name", async () => {
         `(${JSON.stringify(back)})`,
       );
     }
+    // (i) --- lab-stage-name --- (final review, B-R2) a batch of "Every mode" names its Mode Lab row once, by the game its job
+    // renders, from the row's first line on: the row read Mode Lab while the job waited and the game's name once its turn came.
+    // One seed in two modes, Classic and Mode Lab: the rows are read while Classic's clip is made and Mode Lab's waits, and
+    // again when both are done. From a Classic page the batch changes the mode, which begins in the lab's start look (Glass
+    // Hatchery); from Bar Jump's page the job renders the page's own game
+    {
+      const lab = words.en.Controls.modeBlueprint;
+      const classic = words.en.Controls.modeClassic;
+      /** In the page: the batch's rows (status and name), once the two of them are in the states `want` names (null: as they are). */
+      const rowsWhen = (want) => {
+        const rows = [...document.querySelectorAll("[data-batch-job]")].map((e) => ({ status: e.getAttribute("data-batch-job"), name: (e.querySelector("span.truncate")?.textContent ?? "").split(" · ")[0].trim() }));
+        return want === null || (rows.length === 2 && want[0].includes(rows[0].status) && want[1].includes(rows[1].status)) ? rows : null;
+      };
+      for (const [query, id] of [["mode=classic", "hatchery"], ["mode=blueprint&blp=barJump", "barJump"]]) {
+        const game = words.en.Blueprints[id].name;
+        const run = {};
+        try {
+          const p = await open(1280, 720, false);
+          await p.goto(`${BASE}/en/simulator/?${query}&dur=3&res=500x500&xfps=30&seed=1`, { waitUntil: "networkidle" });
+          await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+          await p.waitForTimeout(800);
+          run.strip = await p.getByTestId("stage-mode-name").first().textContent().catch(() => null);
+          run.webCodecs = await p.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
+          await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click({ timeout: 10000 });
+          await openRecordingRow(p, "batch");
+          const block = p.locator("[data-batch]");
+          await block.waitFor({ timeout: 10000 });
+          await block.getByRole("button", { name: words.en.BatchRender.sourceList, exact: true }).click({ timeout: 5000 });
+          await p.locator("#batch-list").fill("101");
+          await block.getByRole("button", { name: words.en.BatchRender.variantModes, exact: true }).click({ timeout: 5000 });
+          await block.getByRole("button", { name: words.en.BatchRender.modesClear, exact: true }).click({ timeout: 5000 });
+          const chips = block.getByRole("group", { name: words.en.BatchRender.variantModes, exact: true });
+          await chips.getByRole("button", { name: classic, exact: true }).click({ timeout: 5000 });
+          await chips.getByRole("button", { name: lab, exact: true }).click({ timeout: 5000 });
+          await block.getByRole("button", { name: words.en.BatchRender.start, exact: true }).click({ timeout: 10000 });
+          // read in the page, in one task: the first job at work, the second still queued
+          run.waiting = await p
+            .waitForFunction(rowsWhen, [["preparing", "rendering"], ["queued"]], { timeout: 30000 })
+            .then((h) => h.jsonValue())
+            .catch(() => null);
+          if (id === "hatchery") await p.screenshot({ path: path.join(outDir, "lab-stage-name-batch-row.png") });
+          run.finished = await p.waitForFunction(() => document.querySelector("[data-batch]")?.getAttribute("data-batch") === "finished", null, { timeout: 180000 }).then(() => true).catch(() => false);
+          await p.waitForTimeout(300);
+          run.done = await p.evaluate(rowsWhen, null);
+        } catch (err) {
+          run.error = String(err).split("\n")[0].slice(0, 200);
+        }
+        const mine = (rows) => Array.isArray(rows) && rows.length === 2 && rows[0].name === classic && rows[1].name === game;
+        check(
+          `lab stage name (final review): an "Every mode" batch of ${classic} and ${lab} from ${run.strip ?? query} names its ${lab} row "${game}" while the job waits in the queue and when its clip is done, never ${lab} (the row changed its name when its turn came)`,
+          !run.error && run.webCodecs === true && mine(run.waiting) && run.waiting[1].status === "queued" && run.finished && mine(run.done) && run.done.every((r) => r.status === "done") && game !== lab,
+          `(${JSON.stringify(run)})`,
+        );
+      }
+    }
     check("lab stage name: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
   } finally {
     for (const c of contexts) await c.close().catch(() => {});
