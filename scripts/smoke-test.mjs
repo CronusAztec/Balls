@@ -5423,6 +5423,106 @@ await smokeBlock("obstacle-editor-captions", async () => {
 // --- end obstacle-editor + captions ---
 });
 
+await smokeBlock("text-on-frame", async () => {
+// --- text-on-frame --- (round five S1.4) The words a creator puts on every clip, read as pixels. Top Text, Bottom Text and the
+// custom watermark text are typed into their fields (Recording, the watermark under Show Advanced Options), a Classic run on
+// seed 7 starts and is paused, and the canvas is read with getImageData in each text's band at three points: the centre and
+// a tenth of the square's side to either side. The bands are placed by the canvas's own ratios, the ones it draws by: the
+// short side s, the Top / Bottom Text at the centre ∓ (0.85 × s / 2 + 0.6 font sizes) in bold max(14, 0.045 × s) px × the
+// text size, the watermark text in the middle at max(14, 0.045 × s) px. At each point a window 1.2 font sizes wide and 0.7
+// high holds ink in 6 % of its pixels or more: pixels that are the window's own background lifted towards white by the same share in all three channels,
+// 0.6 or more for the Top / Bottom Text (white at 0.95 alpha), 0.1 to 0.22 for the watermark text (white at 0.15 alpha).
+// The background is the window's commonest colour, read each time, so the rings' moving colours do not count, and a rainbow
+// ring or a coloured trail lifts the three channels unevenly, so neither passes for text. The ball starts in the middle and
+// bounces through the watermark's band: while anything bright sits in one of that band's windows, the run plays on a moment
+// and is paused again. Then the fields are emptied on the same paused frame (same seed, same elapsed time): every window is
+// background again, with at most 0.5 % of its pixels read as ink.
+{
+  const words = { top: "TOP TEXT ON THE FRAME", bottom: "BOTTOM TEXT ON THE FRAME", mark: "WATERMARK ON THE FRAME" };
+  await page.goto(`${BASE}/en/simulator/?mode=classic&seed=7`, { waitUntil: "networkidle" });
+  if (!(await page.locator("#topText-input").isVisible())) await page.getByRole("button", { name: /Recording/ }).first().click();
+  await page.getByLabel("Show Advanced Options").check();
+  const fill = async (top, bottom, mark) => {
+    await page.locator("#topText-input").fill(top);
+    await page.locator("#bottomText-input").fill(bottom);
+    await page.locator("#watermark-input").fill(mark);
+    await page.waitForTimeout(500);
+  };
+  await fill(words.top, words.bottom, words.mark);
+  const linked = new URL(page.url()).searchParams;
+  await page.getByRole("button", { name: /Start Simulator/ }).click();
+  const elapsed = () => page.getByTestId("stage-strip").locator("span.tabular-nums").first().innerText().catch(() => "");
+  /** Per band (top, bottom, mark): for each of its three windows, the share of pixels that are white ink of the band's alpha. */
+  const readBands = () =>
+    page.evaluate(() => {
+      const c = document.querySelector("main canvas");
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      const g = c.getContext("2d");
+      const s = Math.min(r.width, r.height);
+      const cx = r.width / 2;
+      const cy = r.height / 2;
+      const fs = Math.max(14, 0.045 * s); // the text size is 1 (its default)
+      const d = 0.85 * (s / 2) + 0.6 * fs;
+      const bands = { top: { y: cy - d, lo: 0.6, hi: 1.01 }, bottom: { y: cy + d, lo: 0.6, hi: 1.01 }, mark: { y: cy, lo: 0.1, hi: 0.22 } };
+      const out = {};
+      let clear = true;
+      for (const [name, band] of Object.entries(bands)) {
+        out[name] = [-0.1, 0, 0.1].map((f) => {
+          const w = Math.max(1, Math.round(1.2 * fs * k));
+          const h = Math.max(1, Math.round(0.7 * fs * k));
+          const data = g.getImageData(Math.round((cx + f * s) * k - w / 2), Math.round(band.y * k - h / 2), w, h).data;
+          if (name === "mark") for (let i = 0; i < data.length; i += 4) if (Math.max(data[i], data[i + 1], data[i + 2]) >= 150) clear = false;
+          const counts = new Map();
+          for (let i = 0; i < data.length; i += 4) {
+            const key = ((data[i] >> 2) << 12) | ((data[i + 1] >> 2) << 6) | (data[i + 2] >> 2);
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          }
+          let top = 0;
+          let most = -1;
+          for (const [key, n] of counts) if (n > most) [top, most] = [key, n];
+          const bg = [((top >> 12) & 63) * 4 + 2, ((top >> 6) & 63) * 4 + 2, (top & 63) * 4 + 2];
+          let ink = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const a = [0, 1, 2].map((j) => (data[i + j] - bg[j]) / Math.max(1, 255 - bg[j]));
+            const mean = (a[0] + a[1] + a[2]) / 3;
+            if (mean >= band.lo && mean <= band.hi && a.every((v) => Math.abs(v - mean) <= 0.05)) ink++;
+          }
+          return Math.round((1000 * ink) / (w * h)) / 1000;
+        });
+      }
+      return { bands: out, clear, seed: c.dataset.seed, fs: Math.round(10 * fs) / 10 };
+    });
+  // The ball starts in the middle and bounces through the watermark's band: pause, and while anything bright (the ball, its
+  // ring, its trail) is in one of that band's windows, play on a moment and pause again.
+  let set = null;
+  let pauses = 0;
+  while (pauses < 12) {
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^Pause/ }).first().click();
+    pauses++;
+    await page.waitForTimeout(400);
+    set = await readBands();
+    if (set.clear) break;
+    await page.getByRole("button", { name: /^Resume/ }).first().click();
+  }
+  const setAt = await elapsed();
+  await page.screenshot({ path: path.join(outDir, "text-on-frame-set.png") });
+  await fill("", "", "");
+  const empty = await readBands();
+  const emptyAt = await elapsed();
+  await page.screenshot({ path: path.join(outDir, "text-on-frame-empty.png") });
+  const shares = (b) => b.map((v) => `${(100 * v).toFixed(1)} %`).join(", ");
+  check("text-on-frame: the three fields land in the link and the run stays paused on seed 7, the ball clear of the watermark's band, while they change", linked.get("top") === words.top && linked.get("bottom") === words.bottom && linked.get("wm") === words.mark && set.clear && set.seed === "7" && empty.seed === "7" && setAt !== "" && setAt === emptyAt && setAt !== "0.0s", `(top=${linked.get("top")}, bottom=${linked.get("bottom")}, wm=${linked.get("wm")}, ${pauses} pause(s), band clear=${set.clear}, seed ${set.seed} then ${empty.seed}, elapsed ${setAt} then ${emptyAt})`);
+  for (const [name, label] of [["top", "the Top Text"], ["bottom", "the Bottom Text"], ["mark", "the watermark text"]]) {
+    check(`text-on-frame: ${label} is ink on the frame at all three points of its band`, set.bands[name].every((v) => v >= 0.06), `(ink ${shares(set.bands[name])}; font ${set.fs} px)`);
+    check(`text-on-frame: with the field emptied ${label}'s band is background at all three points`, empty.bands[name].every((v) => v <= 0.005), `(ink ${shares(empty.bands[name])})`);
+  }
+  await page.getByLabel("Show Advanced Options").uncheck();
+}
+// --- end text-on-frame ---
+});
+
 await smokeBlock("jdm-double-pendulum", async () => {
 // --- jdm-double-pendulum ---
 // 22. Double Pendulum Harp & sparring: the preview image, URL → the "Double pendulum" block of the Mode row, controls →
