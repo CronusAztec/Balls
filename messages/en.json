@@ -4062,7 +4062,7 @@
         "name": "Power layers",
         "series": "Power Layers",
         "hook": "{rule}. {layers} layers to go.",
-        "payoff": "FREEDOM",
+        "payoff": "FREEDOM!",
         "cliffQuestion": "One more hit?",
         "postQuestion": "How many hits did it take to break {layers} layers?",
         "cliffPostQuestion": "How many hits to break through? Guess.",

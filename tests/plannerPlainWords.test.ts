@@ -49,7 +49,7 @@ describe("the planner's words are plain text (--- plain-planned-words ---)", () 
     // and the forms it never held: a keycap, a bare keycap ring, a flag, a skin tone, a joined picture, a bare selector or joiner, tag letters
     for (const text of ["1\uFE0F\u20E3", "3\u20E3", "\u{1F1F5}\u{1F1F1}", "\u{1F44D}\u{1F3FD}", "\u{1F469}\u200D\u{1F680}", "a\uFE0F", "a\u200Db", "\u{1F3F4}\u{E0067}\u{E0062}\u{E007F}"]) expect([text, EMOJI.test(text)]).toEqual([text, true]);
     // plain words in three languages, with their marks, numbers, placeholders and hashtags
-    for (const text of ["ESCAPED!", "[n]/[total]", "[time]", "[pct]", "{winner} wins!", "¿{a} o {b}? Elige bando.", "¡{count}!", "Liczba żyć: {lives}. Przetnij nić, zabierz życie.", "x2 x4 x8… until it breaks.", "Double KO – the last two fell together!", "{series} · Day {episode}", "#ringescape #1 *", "1. Open Instagram and tap + → Reel."])
+    for (const text of ["ESCAPED!", "[n]/[total]", "[time]", "[pct]", "{winner} wins!", "¿{a} o {b}? Elige bando.", "¡{count}!", "Życia każdej: {lives}. Przetnij nić, zabierz życie.", "x2 x4 x8… until it breaks.", "Double KO – the last two fell together!", "{series} · Day {episode}", "#ringescape #1 *", "1. Open Instagram and tap + → Reel."])
       expect([text, EMOJI.test(text)]).toEqual([text, false]);
   });
 
@@ -73,8 +73,12 @@ describe("the planner's words are plain text (--- plain-planned-words ---)", () 
     expect([at("pl", "recipes.ringEscape.cliffPostQuestion"), at("es", "recipes.ringEscape.cliffPostQuestion")]).toEqual(["Ucieknie czy nie?", "¿Escapa o no?"]);
     // a counter is its numbers alone, the same in every language (lib/captions.ts fills them in)
     for (const locale of LOCALES) expect([locale, at(locale, "countdown.walls"), at(locale, "countdown.timer"), at(locale, "countdown.percent")]).toEqual([locale, "[n]/[total]", "[time]", "[pct]"]);
-    // Polish counted the lives with a heart: it names them in words now ("Liczba żyć", the panel's own words), a form every number takes
-    expect(at("pl", "recipes.stringBattle.hook")).toBe("Liczba żyć: {lives}. Przetnij nić, zabierz życie.");
+    // Polish counted the lives with a heart: it names them in words now, each ball's ("każdej", as en "each" and es "cada una"), in a
+    // form every number takes and in at most seven words, the hook's ceiling (crew G5)
+    expect(at("pl", "recipes.stringBattle.hook")).toBe("Życia każdej: {lives}. Przetnij nić, zabierz życie.");
+    // a verdict closes with its mark where the emoji stood for it: Power Layers' as its own banner reads (Simulator.canvasPlFreedom)
+    const banner = { en: en.Simulator.canvasPlFreedom, pl: pl.Simulator.canvasPlFreedom, es: es.Simulator.canvasPlFreedom };
+    for (const locale of LOCALES) expect([locale, at(locale, "recipes.powerLayers.payoff"), banner[locale]]).toEqual([locale, { en: "FREEDOM!", pl: "WOLNOŚĆ!", es: "¡LIBERTAD!" }[locale], { en: "FREEDOM!", pl: "WOLNOŚĆ!", es: "¡LIBERTAD!" }[locale]]);
   });
 
   it("plans clips whose captions, hook, payoff and post hold none: every ready template, both endings, both looks, three languages", () => {

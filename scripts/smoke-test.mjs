@@ -9578,6 +9578,54 @@ await smokeBlock("viral-bot", async () => {
     pinned.length === 3 && pinned.every((p) => p.hit && p.page === String(p.planned) && p.mode),
     `(${JSON.stringify(pinned)})`,
   );
+  // --- plain-planned-words --- (round five, M2.1 review) a planned clip draws plain words: in en, pl and es the page's own planner
+  // (the CLI's handle, on the page's copy) plans escape clips of both endings, whose hook, payoff, captions and post hold no emoji;
+  // the first clip of each ending that draws its verdict or its question is opened by its link and played at 8x to its end, and every caption the canvas draws on the
+  // way (data-caption-texts, sampled) is plain text, its verdict or closing question and its counter among them
+  {
+    const EMOJI = /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u;
+    const START = /^(Start Simulator|Uruchom symulator|Iniciar simulador)$/;
+    const plainRows = [];
+    for (const locale of ["en", "pl", "es"]) {
+      for (const ending of ["resolved", "cliffhanger"]) {
+        await page.goto(`${BASE}/${locale}/simulator/`, { waitUntil: "networkidle" });
+        const plans = await page.evaluate((e) => window.__jumpingBallsBot?.plan({ count: 4, family: "escape", ending: e, platform: "shorts", maxSeeds: 2 }), ending).catch(() => null);
+        // (the first clip whose own words close it: a clip whose mode draws its own verdict banner draws no payoff words)
+        const role = ending === "resolved" ? "payoff" : "question";
+        const clip = plans?.find((p) => p.captionRoles.includes(role));
+        const words = (plans ?? []).flatMap((p) => [p.hook, p.payoff?.text ?? "", p.post?.caption ?? "", p.post?.question ?? "", p.post?.note ?? "", ...p.settings.captions.flatMap((c) => [c.text, c.answer ?? ""])]);
+        const planned = words.filter((t) => EMOJI.test(t));
+        const closing = clip ? clip.settings.captions.filter((_, i) => clip.captionRoles[i] === role).map((c) => c.text) : [];
+        const drawn = new Set();
+        let ended = false;
+        if (clip) {
+          await page.goto(`${BASE}/${locale}/simulator/${new URL(clip.shareUrl).search}`, { waitUntil: "networkidle" });
+          await page.getByRole("button", { name: START }).click();
+          await page.getByRole("button", { name: "8x", exact: true }).click();
+          const until = Date.now() + 60000;
+          while (Date.now() < until) {
+            const d = await canvasData();
+            for (const part of (d.captionTexts ?? "").split(" | ")) if (part.trim()) drawn.add(part.trim());
+            if (await page.getByRole("button", { name: /Restart Simulation|Uruchom symulację ponownie|Reiniciar simulación/ }).isVisible().catch(() => false)) {
+              ended = true;
+              break;
+            }
+            await page.waitForTimeout(150);
+          }
+        }
+        const texts = [...drawn];
+        const hasClosing = closing.length > 0 && closing.every((line) => texts.some((t) => t.includes(line)));
+        const hasCounter = !clip?.captionRoles.includes("countdown") || texts.some((t) => /\d+\s*\/\s*\d+|\d+:\d\d|\d+%/.test(t));
+        plainRows.push({ locale, ending, recipe: clip?.recipe, planned, ended, closing, hasClosing, hasCounter, emoji: texts.filter((t) => EMOJI.test(t)), drawn: texts.slice(0, 12) });
+      }
+    }
+    check(
+      "viral bot: a planned clip draws plain words in en, pl and es: its plan holds no emoji, and played to its end the canvas draws its verdict or closing question and its counter with none",
+      plainRows.length === 6 && plainRows.every((r) => r.recipe && r.planned.length === 0 && r.ended && r.hasClosing && r.hasCounter && r.emoji.length === 0),
+      `(${JSON.stringify(plainRows).slice(0, 1600)})`,
+    );
+  }
+  // --- end plain-planned-words ---
   // --- low-findings --- a found simulation's seed may be negative (the finder's order is signed 32-bit): its link pins it too
   {
     const negative = [];

@@ -4062,7 +4062,7 @@
         "name": "Warstwy mocy",
         "series": "Warstwy mocy",
         "hook": "{rule}. Zostało {layers} warstw.",
-        "payoff": "WOLNOŚĆ",
+        "payoff": "WOLNOŚĆ!",
         "cliffQuestion": "Jeszcze jedno uderzenie?",
         "postQuestion": "Ile uderzeń trzeba było na {layers} warstw?",
         "cliffPostQuestion": "Ile uderzeń do przebicia? Zgaduj.",
@@ -4116,7 +4116,7 @@
       "stringBattle": {
         "name": "Bitwa na nici",
         "series": "Wojny nici",
-        "hook": "Liczba żyć: {lives}. Przetnij nić, zabierz życie.",
+        "hook": "Życia każdej: {lives}. Przetnij nić, zabierz życie.",
         "payoff": "{winner} wygrywa!",
         "payoffDoubleKo": "Podwójny nokaut – dwie ostatnie piłki padły razem!",
         "cliffQuestion": "Kto przetrwa?",

@@ -4062,7 +4062,7 @@
         "name": "Capas de poder",
         "series": "Capas de poder",
         "hook": "{rule}. Quedan {layers} capas.",
-        "payoff": "LIBERTAD",
+        "payoff": "¡LIBERTAD!",
         "cliffQuestion": "¿Un golpe más?",
         "postQuestion": "¿Cuántos golpes hicieron falta para romper {layers} capas?",
         "cliffPostQuestion": "¿Cuántos golpes para atravesarlas? Adivina.",

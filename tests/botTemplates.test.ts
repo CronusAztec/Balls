@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
-import { MAX_CAPTIONS, sanitizeCaption } from "@/lib/captions";
+import { MAX_CAPTIONS, sanitizeCaption, type Caption } from "@/lib/captions";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { sameSettings } from "@/lib/recording/batch";
 import { RANGES, defaultSettings, presetToSettings, type SimulatorSettings } from "@/lib/settings";
@@ -639,29 +639,87 @@ describe("the bot's own look", () => {
     expect(digest(day)).toBe(BOT_DAY_DIGEST);
   });
 
-  // --- plain-planned-words --- the copy as it is plans the very clips the digests hold: the same seed, run, timing, payoff
-  // moment, settings and link but for the words, and the words are the recorded ones without their emoji (Polish String
-  // Battle's hook names its lives in words)
-  it("plans the same clips on the copy as it is, in plain words", { timeout: 120_000 }, () => {
+  // --- plain-planned-words --- the copy as it is plans the very clips the digests hold (no search, a search, a day): the same seed,
+  // run, timing, payoff moment, settings and link but for the words; every caption in the same place, size and time with the
+  // recorded words less their emoji (a line that held an emoji alone is gone); the same post less its emoji. What reads otherwise
+  // is listed below, line by line: Power Layers' verdict closes as its banner does, Polish String Battle's hook names each ball's
+  // lives in words, and the post questions whose emoji stood for their end mark (or for a promise: Ring Escape's) close with one.
+  it("plans the same clips on the copy as it is, in plain words", { timeout: 240_000 }, () => {
     const EMOJI_RUN = /\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3)+/gu;
     const plainOf = (text: string) => text.replace(EMOJI_RUN, "").trim();
+    /** The verdicts that read otherwise than their recorded words less the emoji. */
+    const VERDICTS: Readonly<Record<string, string>> = { FREEDOM: "FREEDOM!", WOLNOŚĆ: "WOLNOŚĆ!" };
+    const verdictOf = (text: string) => VERDICTS[text] ?? text;
+    /** The post questions that read otherwise than their recorded words less the emoji, by plan. */
+    const QUESTIONS: Readonly<Record<string, string>> = {
+      "ring-escape pl": "Ucieknie czy nie?",
+      "pip-escape pl": "Czy Gerald dziś się wydostanie? Tak czy nie?",
+      "power-layers pl": "Ile uderzeń do przebicia? Zgaduj.",
+      "pendulum-wave pl": "Wrócą do jednej linii? Zgadnij sekundę.",
+      "polyrhythm pl": "Zgadnij sekundę, w której wszystkie uderzą razem.",
+      "glass-smash pl": "Czy Gerald dotrze do domu? Tak czy nie?",
+      "battle-royale pl": "Kto to weźmie? Napisz swój typ.",
+      "fight-duel pl": "Jon Snow czy Night King? Napisz, kogo wybierasz.",
+      "ring-escape search": "Escape or not?",
+      "power-layers search": "How many hits to break through? Guess.",
+    };
+    /** The lines drawn at another size than the recorded ones: Polish String Battle's hook in its new words, a step larger (it was 1). */
+    const SIZES: Readonly<Record<string, { role: string; size: number }>> = { "string-battle pl": { role: "hook", size: 1.1 } };
     const WORDS = new Set(["hook", "shareUrl", "post", "captionRoles", "reasons", "captions"]);
     const clipOnly = (p: ClipPlan): unknown => JSON.parse(JSON.stringify({ ...p, payoff: { ...p.payoff, text: "" } }, (key, v) => (WORDS.has(key) ? undefined : v)));
     const linkBut = (p: ClipPlan) => [...new URL(p.shareUrl).searchParams].filter(([k]) => k !== "cap");
-    const wordsOf = (p: ClipPlan) => [p.hook, p.payoff.text, p.post.caption, p.post.question, p.post.note, ...p.settings.captions.map((c) => c.text)];
-    const { recipes } = planRecipes();
+    const wordsOf = (p: ClipPlan) => [p.hook, p.payoff.text, p.post.caption, p.post.question, p.post.keywords, p.post.note, ...p.post.hashtags, ...p.settings.captions.flatMap((c) => [c.text, c.answer ?? ""])];
+    const unworded = (c: Caption) => ({ ...c, text: "", answer: c.answer === undefined ? undefined : "" });
+    const textsOf = (captions: readonly Caption[], roles: readonly string[], role: string) => captions.flatMap((c, i) => (roles[i] === role ? [c.text] : []));
+    let compared = 0;
+    let dropped = 0;
+    const met = new Set<string>();
+    const compare = (where: string, then: ClipPlan, now: ClipPlan) => {
+      compared++;
+      if (where in QUESTIONS) met.add(where);
+      expect([where, clipOnly(now), linkBut(now)]).toEqual([where, clipOnly(then), linkBut(then)]);
+      expect([where, now.payoff.text]).toEqual([where, verdictOf(plainOf(then.payoff.text))]);
+      const hook = where === "string-battle pl" ? `Życia każdej: ${now.settings.sbLives}. Przetnij nić, zabierz życie.` : plainOf(then.hook);
+      expect([where, now.hook]).toEqual([where, hook]);
+      // the captions: the recorded ones less the lines that held an emoji alone, in the same roles, places, sizes and times
+      const kept = then.settings.captions.flatMap((c, i) => (plainOf(c.text) ? [[c, then.captionRoles[i]] as const] : []));
+      dropped += then.settings.captions.length - kept.length;
+      const keptCaptions = kept.map(([c]) => c);
+      const keptRoles = kept.map(([, role]) => role);
+      expect([where, now.captionRoles]).toEqual([where, keptRoles]);
+      const resized = (c: Caption, i: number) => (SIZES[where]?.role === keptRoles[i] ? { ...c, style: { ...c.style, size: SIZES[where].size } } : c);
+      expect([where, now.settings.captions.map(unworded)]).toEqual([where, keptCaptions.map(resized).map(unworded)]);
+      // and their words: each role's lines read the recorded words less the emoji, line for line where the words are the same
+      for (const role of new Set(keptRoles)) {
+        const was = textsOf(keptCaptions, keptRoles, role).map(plainOf);
+        const is = textsOf(now.settings.captions, now.captionRoles, role);
+        const expected = role === "hook" ? hook : verdictOf(was.join(" "));
+        if (expected === was.join(" ")) expect([where, role, is]).toEqual([where, role, was]);
+        else expect([where, role, is.join(" ")]).toEqual([where, role, expected]);
+      }
+      expect([where, now.settings.captions.map((c) => c.answer)]).toEqual([where, keptCaptions.map((c) => (c.answer === undefined ? undefined : plainOf(c.answer)))]);
+      // the post: its question as listed or less its emoji, its caption the recorded one with that question and the hook, the rest the same
+      const question = QUESTIONS[where] ?? plainOf(then.post.question);
+      expect([where, now.post.question]).toEqual([where, question]);
+      expect([where, now.post.caption]).toEqual([where, then.post.caption.replace(then.post.question, question).replace(then.hook, now.hook)]);
+      // (a cliffhanger's note names the answer to pin: the verdict as drawn, with no full stop after its own mark, "UCIEKŁA!")
+      const closed = (text: string) => (/[.!?…]$/u.test(text) ? text : `${text}.`);
+      expect([where, now.post.note]).toEqual([where, then.post.note.replace(`${then.payoff.text}.`, closed(now.payoff.text))]);
+      expect([where, { ...now.post, question: "", caption: "", note: "" }]).toEqual([where, { ...then.post, question: "", caption: "", note: "" }]);
+      expect([where, wordsOf(now).filter((t) => /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u.test(t))]).toEqual([where, []]);
+    };
+    const { recipes, searched, day } = planRecipes();
     for (const [id, recordedFirst, recordedSecond] of recipes) {
       const r = recipeById(id)!;
-      const first = planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
-      const second = planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
-      for (const [where, then, now] of [[`${id} en`, recordedFirst, first], [`${id} pl`, recordedSecond, second]] as const) {
-        expect([where, clipOnly(now), linkBut(now)]).toEqual([where, clipOnly(then), linkBut(then)]);
-        expect([where, now.payoff.text]).toEqual([where, plainOf(then.payoff.text)]);
-        const hook = where === "string-battle pl" ? `Liczba żyć: ${now.settings.sbLives}. Przetnij nić, zabierz życie.` : plainOf(then.hook);
-        expect([where, now.hook]).toEqual([where, hook]);
-        expect([where, wordsOf(now).filter((t) => /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u.test(t))]).toEqual([where, []]);
-      }
+      compare(`${id} en`, recordedFirst, planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }));
+      compare(`${id} pl`, recordedSecond, planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }));
     }
+    for (const [id, recorded] of searched) compare(`${id} search`, recorded, planClip(recipeById(id)!, 3, "shorts", { copy: COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 }));
+    const today = planDay("2026-10-20", "reels", 3, { copy: COPY.en, siteUrl: SITE, search: false, family: "all" });
+    expect({ ...today, clips: today.clips.length }).toEqual({ ...day, clips: day.clips.length });
+    day.clips.forEach((recorded, i) => compare(`day ${i} ${recorded.recipe}`, recorded, today.clips[i]));
+    // (every listed question was met, and the plans read did drop the lines that held an emoji alone)
+    expect([compared, [...met].sort(), dropped > 0]).toEqual([recipes.length * 2 + searched.length + day.clips.length, Object.keys(QUESTIONS).sort(), true]);
   });
 
   it("carries the fields the digest leaves out at their defaults in every plan (no search, a search, a day)", { timeout: 120_000 }, () => {
