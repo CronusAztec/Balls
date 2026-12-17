@@ -176,7 +176,7 @@ describe("the quick share row of the Publish block (quick-share-pro)", () => {
 
   it("says in the line under the buttons, and in the list of ways to post, that quick share is Pro and copying is free", () => {
     expect(en.Publish.quickHint).toBe("Quick share is part of Pro. On a phone it opens the share sheet. On a computer it downloads the clip, copies the caption and opens the upload page. Copying the words is free.");
-    expect(en.Publish.pathShare).toBe("Or use quick share above. It needs Pro and nothing else to set up.");
+    expect(en.Publish.pathShare).toBe("Or use quick share above. It is part of Pro and needs no setup.");
     expect(quick).toContain('{p("quickHint")}');
     expect(section).toContain('<li>{p("pathShare")}</li>');
     for (const [locale, messages] of Object.entries({ en, pl, es })) {

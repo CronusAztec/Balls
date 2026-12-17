@@ -5479,7 +5479,7 @@
     "pathDirect": "YouTube, direct: add a Google OAuth client ID under “YouTube app setup” and connect your channels – uploads go straight from this browser.",
     "appYouTube": "In the app, YouTube channels connect through your relay (Google's sign-in does not accept the app as a website) – or use the quick share.",
     "pathRelay": "TikTok and Instagram go through a relay, and YouTube can too. Add its URL and your key under “Relay”.",
-    "pathShare": "Or use quick share above. It needs Pro and nothing else to set up.",
+    "pathShare": "Or use quick share above. It is part of Pro and needs no setup.",
     "visibility": "Visibility",
     "visibilities": {
       "public": "Public",
