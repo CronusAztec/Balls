@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Button, { buttonClass } from "@/components/ui/Button";
 import { IconCheck, IconInfo } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
@@ -72,6 +72,7 @@ const STOP_GUARD_MS = 400;
 
 export default function ClipCheck({ search, matches, check, onFix }: { search: string; matches: Matcher; check: ClipCheckPanelProps; onFix: (recordingDuration: number) => void }) {
   const t = useTranslations("ClipCheck");
+  const locale = useLocale(); // --- clip-check --- (round five sweep: the seconds in the page's own way)
   const controls = useTranslations("Controls");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const abortRef = useRef<AbortController | null>(null);
@@ -105,7 +106,10 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
   const running = phase.kind === "running";
   const result = phase.kind === "done" ? phase.result : null;
   const stale = !!result && result.stamp !== check.stamp;
-  const text = (l: ClipCheckLine, room = false) => t(l.words, { sec: room ? ROOM_SEC : l.words === "ending.none" ? String(l.sec ?? 0) : (l.sec ?? 0).toFixed(1), clip: room ? ROOM_CLIP : (l.clip ?? 0) });
+  // --- clip-check --- (round five sweep) a second with one decimal in the page's own way: 36.4 s in English, 36,4 s in Polish
+  // and Spanish, as their other copy writes it (the room's line too, so it keeps the same characters)
+  const oneDecimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false });
+  const text = (l: ClipCheckLine, room = false) => t(l.words, { sec: room ? oneDecimal.format(Number(ROOM_SEC)) : l.words === "ending.none" ? String(l.sec ?? 0) : oneDecimal.format(l.sec ?? 0), clip: room ? ROOM_CLIP : (l.clip ?? 0) });
   const lineOf = (l: ClipCheckLine, room: boolean): ReactNode => (
     <span className="flex min-w-0 items-start gap-2">
       {l.state === "ok" ? <IconCheck size={14} className="mt-0.5 shrink-0 text-ok" aria-hidden="true" /> : <IconInfo size={14} className="mt-0.5 shrink-0 text-ink-3" aria-hidden="true" />}
