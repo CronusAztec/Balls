@@ -275,6 +275,14 @@ export function beatsOfExport(input: ExportBeatsInput): ClipBeats {
   return { durationSec, mode: input.mode, firstImpactSec: known(input.firstImpactSec) ? input.firstImpactSec : null, payoffSec, cutGapSec: null, ending: inside ? "resolved" : null, seamlessLoop: input.seamlessLoop, hook: null };
 }
 
+/**
+ * --- cut-keeps-ending --- (review fix) Whether a fast export is whole loops: at least one whole cycle, the export line's own
+ * rule (FastExportSection). A looping mode's export cut at its set length before its first seam (no cycle) is not a loop.
+ */
+export function wholeLoopExport(loopCycles: number | null | undefined): boolean {
+  return typeof loopCycles === "number" && loopCycles >= 1;
+}
+
 /** --- cut-keeps-ending --- When the run's ending lands in the file (s), else null (unknown, past the file, or a loop: no ending to keep). */
 export function endingSecOf(beats: ClipBeats | null | undefined): number | null {
   if (!beats || beats.seamlessLoop || beats.ending !== "resolved" || !known(beats.payoffSec)) return null;
@@ -303,6 +311,21 @@ export function ruleCut(beats: ClipBeats, base: ClipEditSpec): ClipEditSpec {
  */
 export function openingCut(beats: ClipBeats | null | undefined, remembered: ClipEditSpec, isNewClip: boolean): ClipEditSpec {
   return isNewClip && hasCutRule(beats) ? ruleCut(beats, remembered) : remembered;
+}
+
+/** Which of the cut's start and length on screen are the rule's (the rule's cut, Suggest a cut, Keep the ending), not the user's. */
+export interface RuleCutParts {
+  startSec: boolean;
+  lengthSec: boolean;
+}
+
+/**
+ * --- cut-keeps-ending --- (review fix) The spec an edit makes the remembered one. A start or a length the rule put on screen is
+ * never remembered: the edit keeps the start and the length remembered before (`saved`) in their place, so the rule's late
+ * start on a long run never becomes the next clip's cut. A start or a length the user set is remembered as shown.
+ */
+export function rememberedEdit(saved: ClipEditSpec, shown: ClipEditSpec, fromRule: RuleCutParts): ClipEditSpec {
+  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec };
 }
 
 /** --- cut-keeps-ending --- Where the ending is against a cut: inside it, after its end, before its start; null: no ending known. */

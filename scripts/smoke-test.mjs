@@ -12625,6 +12625,8 @@ await smokeBlock("clip-editor", async () => {
       suggestCut: !!q('[data-testid="clip-edit-suggest-cut"]'),
       lastCut: !!q('[data-testid="clip-edit-last-cut"]'),
       focus: document.activeElement?.getAttribute("data-testid") ?? null,
+      // --- cut-keeps-ending --- (review fix) the hook field's distance below Suggest a cut (px): the same in every state of the slot
+      gap: q('[data-testid="clip-edit-hook"]') && q('[data-testid="clip-edit-suggest-cut"]') ? Math.round((q('[data-testid="clip-edit-hook"]').getBoundingClientRect().top - q('[data-testid="clip-edit-suggest-cut"]').getBoundingClientRect().top) * 10) / 10 : null,
     };
   };
   /** The Publish block's clip on show and how many clips it holds (runs in the page). */
@@ -12775,8 +12777,39 @@ await smokeBlock("clip-editor", async () => {
     await p.getByTestId("clip-edit-suggest-cut").click({ timeout: 10000 });
     await p.waitForTimeout(300);
     k.again = await p.evaluate(editorState);
-    await p.keyboard.press("Escape");
-    await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    // --- review fix --- (e) a hook typed on the rule's cut is remembered with the cut remembered before (start 2 s, and the
+    // length of 10 s typed above), never the rule's late start: a second Edit of the clip opens on that cut
+    // (its own try: a step that fails here leaves the checks above to report as they are)
+    try {
+      k.hookTyped = "Who gets out first?";
+      await p.getByTestId("clip-edit-hook").fill(k.hookTyped, { timeout: 10000 });
+      await p.waitForTimeout(300);
+      await p.keyboard.press("Escape");
+      await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+      await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+      await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+      await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 }).catch(() => {});
+      await p.waitForTimeout(300);
+      k.reopen = await p.evaluate(editorState);
+      // (f) the same dialog on a 390 px screen: a length of 10 s (the warning), Keep the ending, Suggest a cut and 10 s again,
+      // the hook field the same distance below Suggest a cut in each
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.waitForTimeout(600);
+      k.narrow = [await p.evaluate(editorState)];
+      for (const step of ["length", "clip-edit-keep-ending", "clip-edit-suggest-cut", "length"]) {
+        if (step === "length") {
+          await p.getByTestId("clip-edit-lengthSec-value").fill("10", { timeout: 10000 });
+          await p.getByTestId("clip-edit-lengthSec-value").press("Enter");
+        } else await p.getByTestId(step).click({ timeout: 10000 });
+        await p.waitForTimeout(300);
+        k.narrow.push(await p.evaluate(editorState));
+      }
+      await p.screenshot({ path: path.join(outDir, "clip-editor-narrow-short.png") });
+      await p.keyboard.press("Escape");
+      await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    } catch (err) {
+      k.error = String(err).split("\n")[0].slice(0, 200);
+    }
     // --- end cut-keeps-ending ---
   } catch (err) {
     seen.error = String(err).split("\n")[0].slice(0, 200);
@@ -12856,6 +12889,21 @@ await smokeBlock("clip-editor", async () => {
     "clip editor: My last cut brings back the cut typed before (start 2 s, length 4 s, its hook), which stops before the ending and says so, and Suggest a cut sets the opening cut again",
     !seen.error && !!kl && Number(kl.start) === 2 && Number(kl.length) === 4 && kl.hook === seen.hookTyped && kl.warning === E.endsBefore.replace("{end}", ko?.mark?.sec.toFixed(1)) && !!ka && ka.start === ko?.start && ka.length === ko.length && ka.line === ko.line && ka.warning === null,
     `(${JSON.stringify({ last: kl && { start: kl.start, length: kl.length, hook: kl.hook, warning: kl.warning }, again: ka && { start: ka.start, length: ka.length, line: ka.line } })})`,
+  );
+  // --- review fix --- the rule's start and length are never remembered; the slot never moves the fields under it
+  const kr = k.reopen;
+  check(
+    "clip editor: a hook typed on the rule's cut is remembered with the cut set before (start 2 s, the 10 s typed), so a second Edit opens there and warns, never on the rule's 21.9 s",
+    !seen.error && !k.error && !!kr && Number(kr.start) === 2 && Number(kr.length) === 10 && kr.hook === k.hookTyped && kr.warning === E.endsBefore.replace("{end}", ko?.mark?.sec.toFixed(1)) && kr.keep && kr.lastCut,
+    `(${JSON.stringify({ error: k.error, reopen: kr && { start: kr.start, length: kr.length, hook: kr.hook, warning: kr.warning, keep: kr.keep, lastCut: kr.lastCut } })})`,
+  );
+  const wide = [ko, ks, kk, kl, ka];
+  const narrow = k.narrow ?? [];
+  const sameGap = (states) => states.length > 0 && states.every((st) => typeof st?.gap === "number" && Math.abs(st.gap - states[0].gap) <= 0.5);
+  check(
+    "clip editor: the hook field stays the same distance below Suggest a cut whether the slot shows the line or the warning with Keep the ending, at 1280 px and at 390 px",
+    !seen.error && !k.error && sameGap(wide) && narrow.length === 5 && sameGap(narrow) && !!narrow[1]?.warning && !narrow[2]?.warning && !!narrow[2]?.line && !!narrow[3]?.line && !!narrow[4]?.warning,
+    `(${JSON.stringify({ error: k.error, wide: wide.map((st) => st?.gap ?? null), narrow: narrow.map((st) => st && { gap: st.gap, warning: !!st.warning, line: !!st.line }) })})`,
   );
   // --- end cut-keeps-ending ---
   check("clip editor: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");

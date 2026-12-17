@@ -139,6 +139,15 @@ export function loadClipEdit(storage: StorageLike | null = defaultStorage(), fal
   }
 }
 
+/** --- cut-keeps-ending --- (review fix) Whether a spec is stored at all: with none, the editor has no cut of the user's to bring back. */
+export function hasStoredClipEdit(storage: StorageLike | null = defaultStorage()): boolean {
+  try {
+    return !!storage?.getItem(CLIP_EDIT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+}
+
 export function saveClipEdit(spec: ClipEditSpec, storage: StorageLike | null = defaultStorage()): void {
   try {
     storage?.setItem(CLIP_EDIT_STORAGE_KEY, JSON.stringify(spec));

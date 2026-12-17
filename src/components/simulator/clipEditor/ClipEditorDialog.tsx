@@ -12,11 +12,11 @@ import type { LoopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-
 import { sealWatermark, type WatermarkSeal } from "@/lib/watermark/seal";
 import { drawEditFrame, fanMadeLine } from "@/lib/clipEdit/draw";
 import { composeCutSpec, cutFileTrim, editCutJobId } from "@/lib/clipEdit/propose"; // --- cut-reedit ---
-import { endingPlace, endingSecOf, hasCutRule, keepEnding, openingCut, ruleCut, type ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
+import { endingPlace, endingSecOf, hasCutRule, keepEnding, openingCut, rememberedEdit, ruleCut, type ClipBeats, type RuleCutParts } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
 import { clipEditErrorKey, liveProgress, openSourceVideo, renderClipEdit, seekVideo, type ClipEditProgress, type ClipEditResult } from "@/lib/clipEdit/render";
 import { genesOfEditorCut } from "@/lib/insights/genes"; // --- insights ---
 import { shownHookOf } from "@/lib/insights/score"; // --- insights --- (review fix) the hook the clip shows: its cut is told apart from that
-import { CLIP_EDIT_OUTPUT, CLIP_EDIT_RANGES, CLIP_EDIT_TEXT_MAX, DEFAULT_CLIP_EDIT, clipEditTrack, clipTimeline, editFileName, fitClipEdit, loadClipEdit, localClipEdit, parseClipEdit, saveClipEdit, sourceTimeAt, type ClipEditNumberKey, type ClipEditSpec } from "@/lib/clipEdit/spec";
+import { CLIP_EDIT_OUTPUT, CLIP_EDIT_RANGES, CLIP_EDIT_TEXT_MAX, DEFAULT_CLIP_EDIT, clipEditTrack, clipTimeline, editFileName, fitClipEdit, hasStoredClipEdit, loadClipEdit, localClipEdit, parseClipEdit, saveClipEdit, sourceTimeAt, type ClipEditNumberKey, type ClipEditSpec } from "@/lib/clipEdit/spec";
 import { SliderTrack } from "@/components/simulator/ControlPrimitives"; // --- review fix (unlimited-sizes) --- (the wide tracks)
 import NumberField from "@/components/simulator/NumberField"; // --- review fix (unlimited-sizes) --- (any start, length, crop-in or card)
 
@@ -44,8 +44,10 @@ import NumberField from "@/components/simulator/NumberField"; // --- review fix 
  * Opened for the first time, it opens on the rule's cut (lib/clipEdit/propose.ts openingCut: 8 to 15 s ending just after the
  * run's end, or a loop's whole file), and a line says what the cut keeps. A mark on the scrub bar shows the ending; a cut
  * that leaves it out says so, with Keep the ending. Suggest a cut sets the rule's cut again and My last cut brings back the
- * cut remembered before the dialog opened. None of it is remembered until the user edits, as with the AI's proposal. The
- * Windows app's AI (`desktop.suggest`) keeps its own opening and its own button: the rule stays out of its way.
+ * cut remembered before the dialog opened (when one was). The rule's start and length are never remembered: an edit of the
+ * look on the rule's cut is remembered on the cut remembered before (rememberedEdit), and a start or a length the user sets
+ * is theirs. The Windows app's AI (`desktop.suggest`) keeps its own opening, its own button and its own line: the rule
+ * stays out of its way.
  */
 
 /** --- cut-keeps-ending --- The clips (their beats) the editor has opened this session: only a clip's first opening gets the rule's cut. */
@@ -111,6 +113,12 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const [spec, setSpec] = useState<ClipEditSpec>(() => openingCut(ruleOn && !initialSpec ? beats : null, remembered, !!beats && !openedBeats.has(beats)));
   const specRef = useRef(spec);
   specRef.current = spec;
+  // --- cut-keeps-ending --- (review fix) which of the start and the length on screen are the rule's (it opened on the rule's cut,
+  // Suggest a cut, Keep the ending), the spec last remembered, and whether one was stored before (My last cut has one to bring back)
+  const [openedOnRule] = useState(() => ruleOn && !initialSpec && !!beats && !openedBeats.has(beats) && hasCutRule(beats));
+  const fromRuleRef = useRef<RuleCutParts>({ startSec: openedOnRule, lengthSec: openedOnRule });
+  const savedRef = useRef(remembered);
+  const [hadStored] = useState(() => hasStoredClipEdit());
   const [suggestion, setSuggestion] = useState<SuggestState>({ status: "idle" });
   // --- clip-a11y --- which of the two answers came last (the render's or the AI's): the one the live region says
   const [latest, setLatest] = useState<"render" | "suggest">("render");
@@ -150,6 +158,10 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const loopWhole = ruleShown && beats?.seamlessLoop === true && durationSec !== null && fitted.startSec === 0 && fitted.lengthSec >= durationSec - 0.05;
   const markAt = endingSec !== null && place === "in" && timeline.totalSec > 0 ? Math.min(1, (endingSec - fitted.startSec) / timeline.totalSec) : null;
   const ruleText = place === "in" && endingSec !== null ? t("cutSuggested", { seconds: fitted.lengthSec.toFixed(1), end: endingSec.toFixed(1) }) : loopWhole ? t("loopWhole") : "";
+  // a cut that leaves the ending out ("after": a start past it, which a run's ending in the file's last half second never
+  // allows, but a whole-loop export cut before its first seam, whose run ended earlier, does)
+  const warn = endingSec !== null && (place === "before" || place === "after");
+  const warnText = (at: "before" | "after", end: number) => t(at === "before" ? "endsBefore" : "startsAfter", { end: end.toFixed(1) });
 
   // --- cut-keeps-ending --- the clip counts as opened once the dialog is on screen (a second opening starts from the remembered cut)
   useEffect(() => {
@@ -198,10 +210,25 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   // --- ai-cut --- the user's own edits are what is remembered (not the cut the dialog opened on, not the AI's proposal;
   // --- cut-reedit --- nor a trim of a cut file, made on its neutral spec)
   const set = <K extends keyof ClipEditSpec>(key: K, value: ClipEditSpec[K]) => {
-    const next = { ...specRef.current, [key]: value };
-    specRef.current = next;
+    const shown = { ...specRef.current, [key]: value };
+    specRef.current = shown;
+    // --- cut-keeps-ending --- (review fix) a start or a length the user sets is theirs; the rule's start and length stay out of
+    // what is remembered, so a hook typed on the rule's cut keeps the cut remembered before
+    if (key === "startSec" || key === "lengthSec") fromRuleRef.current = { ...fromRuleRef.current, [key]: false };
+    const next = rememberedEdit(savedRef.current, shown, fromRuleRef.current);
+    savedRef.current = next;
     if (!source.cutFile) saveClipEdit(next);
+    if (next.startSec !== shown.startSec || next.lengthSec !== shown.lengthSec) return setSpec(shown); // (the rule's start or length stays on screen)
     setSpec(next);
+  };
+
+  // --- cut-keeps-ending --- the rule's tools: each sets the cut on screen, marks whose its start and length are, and has the
+  // line it leaves said through the live region (--- review fix --- a screen reader hears what the cut keeps now)
+  const ruleTool = (next: ClipEditSpec, fromRule: RuleCutParts) => {
+    fromRuleRef.current = fromRule;
+    specRef.current = next;
+    setSpec(next);
+    setLatest("suggest");
   };
 
   // --- ai-cut --- the app's AI proposes a cut of the open source; it lands in the sliders and the preview, unsaved until edited
@@ -354,36 +381,48 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
             {!cutFile && number("zoom", t("zoom"), (v) => `${Math.round((v - 1) * 100)} %`)}
             {!cutFile && number("cardSec", t("card"), sec)}
           </div>
-          {/* --- cut-keeps-ending --- the rule's cut on demand and the cut remembered before, then what the cut keeps (or the
-              AI's answer in the Windows app), and a cut that leaves the ending out, with the way back */}
+          {/* --- cut-keeps-ending --- the rule's cut on demand and the cut remembered before (when there is one), then one slot for
+              what the cut keeps, or for a cut that leaves the ending out with the way back */}
           {ruleShown && (
             <div className="flex flex-wrap gap-1.5">
-              <button ref={suggestCutRef} type="button" disabled={busy} onClick={() => fileBeats && setSpec(ruleCut(fileBeats, specRef.current))} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-suggest-cut">
+              <button ref={suggestCutRef} type="button" disabled={busy} onClick={() => fileBeats && ruleTool(ruleCut(fileBeats, specRef.current), { startSec: true, lengthSec: true })} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-suggest-cut">
                 {t("suggestCut")}
               </button>
-              <button type="button" disabled={busy} onClick={() => setSpec(remembered)} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-last-cut">
-                {t("lastCut")}
-              </button>
+              {hadStored && (
+                <button type="button" disabled={busy} onClick={() => ruleTool({ ...specRef.current, startSec: remembered.startSec, lengthSec: remembered.lengthSec }, { startSec: false, lengthSec: false })} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-last-cut">
+                  {t("lastCut")}
+                </button>
+              )}
             </div>
           )}
-          {/* (one slot of a button's height for the line and the warning, so the fields below stay put when one turns into the other) */}
-          {(ruleShown || suggestedText) && (
-            <div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs ${ruleShown ? "min-h-8" : ""}`}>
+          {/* (--- review fix --- the slot's layers share one grid cell, so it is as tall as its tallest state at every width, on a
+              touch screen and in every language: the warning with Keep the ending is there unseen while the line shows, and
+              nothing below moves when one turns into the other) */}
+          {ruleShown && (
+            <div className="grid text-xs" data-testid="clip-edit-cut-slot">
+              {endingSec !== null && (
+                <div aria-hidden="true" className="invisible [grid-area:1/1] flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <p>{[warnText("before", endingSec), warnText("after", endingSec)].reduce((a, b) => (b.length > a.length ? b : a))}</p>
+                  <button type="button" tabIndex={-1} className={`${btn} border border-line`}>
+                    {t("keepEnding")}
+                  </button>
+                </div>
+              )}
               {suggestedText && (
-                <p className="text-xs text-ink-2" data-testid="clip-edit-suggested">
+                <p className="[grid-area:1/1] self-center text-xs text-ink-2" data-testid="clip-edit-suggested">
                   {suggestedText}
                 </p>
               )}
-              {endingSec !== null && (place === "before" || place === "after") && (
-                <>
-                  <p className="text-warn" data-testid="clip-edit-ending-warning">
-                    {t(place === "before" ? "endsBefore" : "startsAfter", { end: endingSec.toFixed(1) })}
+              {warn && (
+                <div className="[grid-area:1/1] flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <p className="text-warn" role="alert" data-testid="clip-edit-ending-warning">
+                    {warnText(place === "after" ? "after" : "before", endingSec)}
                   </p>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      setSpec(keepEnding(specRef.current, fileBeats, durationSec ?? 0));
+                      ruleTool(keepEnding(specRef.current, fileBeats, durationSec ?? 0), { ...fromRuleRef.current, startSec: true });
                       suggestCutRef.current?.focus(); // (the warning and this button go: the focus stays in the cut's tools)
                     }}
                     className={`${btn} bg-surface-2 text-ink hover:text-ink border border-line`}
@@ -391,7 +430,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
                   >
                     {t("keepEnding")}
                   </button>
-                </>
+                </div>
               )}
             </div>
           )}
@@ -431,6 +470,12 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
           {render.status === "done" && (
             <p className="text-xs text-ink-2" data-testid="clip-edit-done">
               {doneText}
+            </p>
+          )}
+          {/* --- ai-cut --- the AI's answer, under its button's row as before (--- cut-keeps-ending --- the rule, never beside the AI, has its slot above) */}
+          {!ruleShown && suggestion.status === "done" && (
+            <p className="text-xs text-ink-2" data-testid="clip-edit-suggested">
+              {suggestedText}
             </p>
           )}
           {errorMessage && (

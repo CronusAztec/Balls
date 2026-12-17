@@ -7707,8 +7707,8 @@
     "suggestCut": "Zaproponuj cięcie",
     "cutSuggested": "Przycięto do {seconds} s, z finałem w {end} s.",
     "lastCut": "Moje ostatnie cięcie",
-    "endsBefore": "To cięcie urywa się przed finałem w {end} s.",
-    "startsAfter": "To cięcie zaczyna się po finale w {end} s.",
+    "endsBefore": "To cięcie kończy się przed finałem ({end} s).",
+    "startsAfter": "To cięcie zaczyna się po finale ({end} s).",
     "keepEnding": "Zachowaj finał",
     "endingMark": "Finał",
     "loopWhole": "Ten klip się zapętla, więc zostaje cały plik."
