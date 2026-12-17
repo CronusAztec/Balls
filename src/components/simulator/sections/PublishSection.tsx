@@ -581,10 +581,11 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
   const botPlan = bot?.plan ?? null;
   // --- words-from-clip --- The plan's words of a clip made with Make me a clip, for the publish clip that is that run (its
   // mode on its seed). Kept per publish clip, so Suggest writes them again after Another clip has made the next one
+  // (closing fix: the clip carries them from its offer, so a clip offered before Publish opened, or before a remount, keeps them)
   const madeWords = useRef<Record<string, ClipWords>>({});
   const makeDraft = (x: PublishClip): PublishDraft => {
     const botClip = x.botClipId ? (botPlan?.clips.find((b) => b.id === x.botClipId) ?? null) : null;
-    const made = madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);
+    const made = x.words ?? madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);
     if (made) madeWords.current[x.id] = made;
     return defaultDraft({ copy: (messages.ViralBot ?? {}) as BotCopy, strings: { title: String(p.raw("defaultTitle")), caption: String(p.raw("defaultCaption")) }, modeName: clipLabel(t, games, x) /* --- lab-stage-name --- */, mode: x.mode, modeDescription: clipDescription(modes, games, x), site: SITE_NAME, botClip: botClip ?? made });
   };

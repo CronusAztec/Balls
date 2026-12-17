@@ -9,6 +9,7 @@ import type { LoopCaptionContext } from "./loopCaption"; // --- low-findings ---
 import type { LibraryMeta } from "@/lib/desktop/contract"; // --- cut-reedit --- (a type only)
 import type { ClipGenes } from "@/lib/insights/genes"; // --- insights --- (a type only)
 import type { ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a type only)
+import type { ClipWords } from "./copy"; // --- words-from-clip --- (a type only)
 
 export const CLIP_SOURCES = ["recording", "fast", "batch", "bot", "file", "edit" /* --- clip-editor --- */] as const;
 export type ClipSource = (typeof CLIP_SOURCES)[number];
@@ -75,6 +76,11 @@ export interface PublishClip {
    * the Clip editor opens it on a cut that keeps the ending. Absent: not known (a recording, a picked file, a cut).
    */
   beats?: ClipBeats;
+  /**
+   * --- words-from-clip --- (closing fix) The plan's words of the run, when Make me a clip made it (useViralBot.ts MadeClip),
+   * taken when the clip was offered: the clip keeps them after Another clip has made the next one. Absent: none.
+   */
+  words?: ClipWords;
   createdAt: number;
 }
 
@@ -99,6 +105,8 @@ export interface OfferClipInput {
   fanMadeBurned?: boolean;
   /** --- cut-keeps-ending --- The export's beats (lib/clipEdit/propose.ts beatsOfExport); absent: none known. */
   beats?: ClipBeats | null;
+  /** --- words-from-clip --- (closing fix) The plan's words of the made clip this run is (lib/publish/copy.ts madeClipWords); absent: none. */
+  words?: ClipWords | null;
 }
 
 /** Clips kept (each can be tens of MB). */
@@ -157,6 +165,7 @@ export function offerPublishClip(input: OfferClipInput): PublishClip {
     library: input.library ?? null, // --- cut-reedit ---
     fanMadeBurned: input.fanMadeBurned ?? input.source !== "file", // --- badge-safe ---
     ...(input.beats ? { beats: input.beats } : {}), // --- cut-keeps-ending ---
+    ...(input.words ? { words: input.words } : {}), // --- words-from-clip --- (closing fix)
     createdAt: Date.now(),
   };
   clips = [clip, ...clips].slice(0, MAX_CLIPS);

@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
-import { useViralBot } from "./useViralBot"; // --- viral-bot ---
+import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
 import { useHeroStill } from "./useHeroStill"; // --- mode-thumbnails ---
 import { offerPublishClip } from "@/lib/publish/clips"; // --- social-publish --- finished clips go to the Publish block
 import { beatsOfExport, wholeLoopExport } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending --- (a fast export's beats travel with its clip)
 import { measuredFirstImpactSec } from "@/lib/crew/clip"; // --- cut-keeps-ending ---
 import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- low-findings --- (a clip keeps the loop-style words of its run)
+import { madeClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (closing fix: a made clip's words travel with its clip)
 import { isBotLocale, type BotCopy } from "@/lib/bot/copy"; // --- viral-bot ---
 import { botModeNames } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25)
 import { parseSeed } from "@/lib/recording/batch"; // --- viral-bot ---
@@ -353,6 +354,9 @@ export default function Simulator() {
   // --- clip-run --- (round four follow-ups) the run a Find put aside while a clip was recording it (lib/recordTap.ts): noted by
   // the finder before it sets the found seed, read and cleared by Stop, cleared as a recording starts
   const clipRunRef = useRef<ClipRun | null>(null);
+  // --- words-from-clip --- (closing fix) the last clip Make me a clip made (the viral bot's, set below): a clip of that run is
+  // offered to Publish with its plan's words
+  const lastMadeRef = useRef<MadeClip | null>(null);
   // (group 1 review, R4) ...and noted by the frame loop while a run plays under the recorder: the look and the seed it noted last
   const clipSeenRef = useRef<{ look: SimulatorSettings | null; seed: number | null }>({ look: null, seed: null });
   const finderAbortRef = useRef<AbortController | null>(null);
@@ -2958,7 +2962,7 @@ export default function Simulator() {
       if (blob && !clip && !quietIfEmpty) setRecordingError(true);
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
-      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */ }); // --- social-publish ---
+      if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */ }); // --- social-publish ---
       if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
@@ -3306,7 +3310,7 @@ export default function Simulator() {
       else {
         if (!batchJob) downloadExport(result.blob, result.format.extension); // --- batch-render --- (not for a batch job)
         if (!batchJob) trackClipExport({ kind: "fast", mode: s.mode, res: s.recordingResolution, secs: result.durationSec, watermark: result.watermarked ? "free" : "pro" }); // --- analytics --- (a batch counts its ZIP instead)
-        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
+        if (!batchJob) offerPublishClip({ blob: result.blob, name: `${EXPORT_BASE_NAME}.${result.format.extension}`, source: "fast", durationSec: result.durationSec, mode: s.mode, seed, words: madeClipWords({ mode: s.mode, seed }, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */, loopCaption: loopCaptionContext(s) /* --- low-findings --- */, game: labGameOf(s) /* --- lab-stage-name --- (round four follow-ups) */, beats: beatsOfExport({ durationSec: result.durationSec, mode: s.mode, firstImpactSec: result.features ? measuredFirstImpactSec(result.features) : null, runEndSec: result.runEndSec ?? null, seamlessLoop: wholeLoopExport(result.loopCycles) }) /* --- cut-keeps-ending --- (review fix: a whole cycle at least, as the export line counts loops) */ }); // --- social-publish --- (a batch job's clip is offered by the batch, under its name)
         const done: Extract<FastExportState, { status: "done" }> = { status: "done", durationSec: result.durationSec, wallMs: result.wallMs, extension: result.format.extension, bytes: result.blob.size, digest: result.digest, loopCycles: result.loopCycles, loopCycleSec: result.loopCycleSec, loudnessGainDb: result.loudnessGainDb /* --- loop-foundation --- */, laggedFrames: result.laggedFrames /* --- slow-motion --- */ };
         setFastExport(done);
         setExportResult((last) => exportResultReducer(last, { type: "fast", batch: !!batchJob, done, blob: result.blob, seed, linkKey: settingsToSearchParams(s).toString(), watermarked: result.watermarked })); // --- export-result --- (a batch's clip sets none)
@@ -3870,6 +3874,7 @@ export default function Simulator() {
     disabled: isRecording || isSearching || fastRunning || !engineReady || projectFiles.panel.busy === "import" || batchRender.running || settings.arenaCount > 1, // --- split-screen --- (its renders go through the batch, which is off during a race)
     splitRace: settings.arenaCount > 1, // --- split-screen ---
   });
+  lastMadeRef.current = viralBot.lastMade; // --- words-from-clip --- (closing fix)
   // The link's seed is read in the first render: the URL mirror (settingsToSearchParams, which has no seed) replaces the
   // address before the engine is ready, and useSearchParams follows it.
   const [urlSeed] = useState(() => parseSeed(searchParams.get("seed")));

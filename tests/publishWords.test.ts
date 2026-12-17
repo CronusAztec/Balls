@@ -12,6 +12,7 @@ import { MODE_IDS } from "@/lib/physics/types";
 import { composePost, copyPartsFor, editDraft, emptyDraft, parseHashtagInput, withoutPlatformTags, type PublishDraft } from "@/lib/publish/caption";
 import { DRAFT_HASHTAGS, defaultDraft, madeClipWords, modeHashtags, recipeForMode, tidyDraft } from "@/lib/publish/copy";
 import { PUBLISH_PLATFORMS } from "@/lib/publish/platforms";
+import { offerPublishClip } from "@/lib/publish/clips";
 import { copyText, shareText } from "@/lib/publish/share";
 
 /*
@@ -305,11 +306,26 @@ describe("the first draft of a clip made with Make me a clip (words-from-clip)",
     expect(hook).toContain('const made: MadeClip = { kind: "template", mode: clip.settings.mode, seed: clip.seed, words: { hook: clip.hook, post: clip.post } };');
     expect(hook.match(/\bwords: /g)).toHaveLength(1);
     const section = strip(read("src/components/simulator/sections/PublishSection.tsx").replace(/accept="video\/\*"/, ""));
-    expect(section).toContain("const made = madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);");
+    // (closing fix: the words the clip carries from its offer come first)
+    expect(section).toContain("const made = x.words ?? madeWords.current[x.id] ?? madeClipWords(x, bot?.lastMade ?? null);");
     // (kept per publish clip: Suggest finds them again after Another clip has made the next one)
     expect(section).toContain("if (made) madeWords.current[x.id] = made;");
     expect(section).toContain("botClip: botClip ?? made });");
     expect(section).toMatch(/modeName: clipLabel\(t, games, x\)\s*, mode: x\.mode, modeDescription: clipDescription\(/);
+  });
+
+  // --- words-from-clip --- (closing fix) a clip made, exported, then followed by Another clip before Publish first opens
+  it("travels with the publish clip from its offer, so the next made clip does not take them away", () => {
+    const words = { hook: "Can it escape in 24 seconds?", post: { caption: "", question: "How many walls?", hashtags: ["#ringescape"], keywords: "A bouncing ball escape.", note: "", time: "" } };
+    const blob = new Blob(["x"], { type: "video/mp4" });
+    expect(offerPublishClip({ blob, name: "a", source: "fast", mode: "classic", seed: 5, words }).words).toBe(words);
+    expect(offerPublishClip({ blob, name: "b", source: "fast", mode: "classic", seed: 6, words: null })).not.toHaveProperty("words");
+    expect(offerPublishClip({ blob, name: "c", source: "fast", mode: "classic", seed: 7 })).not.toHaveProperty("words");
+    // the page offers a fast export and a recording with the words of the made clip that is that very run
+    const sim = strip(read("src/components/simulator/Simulator.tsx"));
+    expect(sim).toMatch(/source: "fast", durationSec: result\.durationSec, mode: s\.mode, seed, words: madeClipWords\(\{ mode: s\.mode, seed \}, lastMadeRef\.current\)/);
+    expect(sim).toMatch(/source: "recording", mode: made\.mode, seed: made\.seed,[^\n]*words: madeClipWords\(made, lastMadeRef\.current\)/);
+    expect(sim).toMatch(/\n\s*lastMadeRef\.current = viralBot\.lastMade;/);
   });
 });
 
