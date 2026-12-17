@@ -11,6 +11,9 @@
  *     "settings": { … }, "extras": { "ballEmoji": null, "melody": "fur-elise" },
  *     "assets": { "musicBed": { "name": "bed.mp3", "type": "audio/mpeg", "size": 123456, "data": "<base64>" } } }
  *
+ * --- kept-run --- (round five S3.1) A project exported while a run is pinned also carries `"seed": <number>` in its
+ * extras, and the import pins that run again. The version stays 1: the key is optional and an older site ignores it.
+ *
  * `parseProject()` validates a file the way presets and links are validated – unknown settings are dropped, values of
  * the wrong type fall back to the defaults, numbers are clamped to their slider ranges, every other check is
  * `presetToSettings()`'s – and refuses files of a newer format version. Older versions go through `MIGRATIONS`.
@@ -21,6 +24,7 @@ import { base64ToBytes, bytesToBase64 } from "@/lib/base64";
 import { SONGS, WALL_BREAK_SOUNDS, normalizeWallBreakSound } from "@/lib/audio/songs";
 import { CUSTOM_HIT_SAMPLE_ID } from "@/lib/audio/sampler";
 import { RANGES, defaultSettings, presetToSettings, type SimulatorSettings } from "@/lib/settings";
+import { isLinkSeed } from "@/lib/recording/batch"; // --- kept-run --- (a seed a link carries: the run a project keeps)
 import { SIGNED_KEYS, atLeastFloor, memoryCeiling } from "@/lib/uncap"; // --- uncap-all --- (--- unlimited-sizes --- memoryCeiling: the Sound Vortex waves' limit; atLeastFloor: the meaningful floors)
 import { BLUEPRINT_SPEC_MAX_CHARS } from "@/lib/physics/modes/blueprint"; // --- review fix (blueprint) ---
 // --- unlimited-sizes --- the list settings' own limits (LONG_TEXT_SETTINGS)
@@ -119,6 +123,12 @@ export interface ProjectExtras {
   ballEmoji: string | null;
   /** Id of the built-in melody the bounces play (lib/audio/songs.ts), or null; a custom MIDI travels as the `midi` asset. */
   melody: string | null;
+  /**
+   * --- kept-run --- (round five S3.1) The seed of the run pinned on the page when the project was exported (a found run, a
+   * link's seed, a planned clip's), so the import plays that run again. Absent when none was pinned, in every file written
+   * before, and when a file's value is no seed: the key is then left out, never null.
+   */
+  seed?: number;
 }
 
 export const DEFAULT_PROJECT_EXTRAS: ProjectExtras = { ballEmoji: null, melody: null };
@@ -363,12 +373,27 @@ export function resolveProjectSettings(raw: unknown, assets: ProjectAssets = {})
   return settings;
 }
 
-/** The extras of a file: an emoji of at most a few characters, a melody id the site knows. */
+/**
+ * The extras of a file: an emoji of at most a few characters, a melody id the site knows and (--- kept-run ---) the pinned
+ * run's seed when the file has one a link could carry (a whole number in the engine's signed 32-bit range, as Find hands
+ * them out); any other value leaves the key out, as a file without one does.
+ */
 export function resolveExtras(raw: unknown): ProjectExtras {
   const source = isPlainObject(raw) ? raw : {};
   const emoji = typeof source.ballEmoji === "string" ? source.ballEmoji.trim() : "";
   const melody = typeof source.melody === "string" && SONGS.some((song) => song.id === source.melody) ? source.melody : null;
-  return { ballEmoji: emoji && Array.from(emoji).length <= 8 ? emoji : null, melody };
+  const extras: ProjectExtras = { ballEmoji: emoji && Array.from(emoji).length <= 8 ? emoji : null, melody };
+  if (isLinkSeed(source.seed)) extras.seed = source.seed + 0; // (+ 0: "-0" is the seed 0)
+  return extras;
+}
+
+/**
+ * --- kept-run --- (round five S3.1) The seed an imported project pins, or null: a project without one, and one whose
+ * settings are a split-screen race (its arenas keep their seeds in the settings, so a race's link carries no seed either).
+ */
+export function projectRunSeed(project: Pick<LoadedProject, "settings" | "extras">): number | null {
+  const seed = project.extras.seed;
+  return seed === undefined || project.settings.arenaCount > 1 ? null : seed;
 }
 
 const MIME_RE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;

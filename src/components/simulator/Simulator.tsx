@@ -69,6 +69,8 @@ import { effectiveBallCount, teamCarryOver, teamRenderOptions } from "@/lib/team
 import { uncapConfigOf } from "@/lib/physics/limits"; // --- unlimited --- (--- uncap-all --- engaged by the values, not a switch)
 import { findSimulationBudgeted } from "@/lib/simulation/unlimitedFinder"; // --- unlimited ---
 import { pageFinderRequest, pageFinderSearch } from "@/lib/simulation/pageFinderRequest"; // --- page-finder-request --- (--- page-finder-search --- round two Z1a)
+import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipLengthMovesRun, wordsOnClip, type ClipCheckPage } from "@/lib/insights/clipCheck"; // --- clip-check ---
+import type { ClipCheckPanelProps, ClipCheckResult } from "./studio/ClipCheck"; // --- clip-check ---
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest"; // --- page-finder-request --- (A-g1 review: whether Find shows)
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
 import { visualValue } from "@/lib/unlimited"; // --- unlimited ---
@@ -221,6 +223,7 @@ import {
   type PresetStore,
   type SimulatorSettings,
 } from "@/lib/settings";
+import { dropPresetRun, loadPresetRuns, presetRunOf, savePresetRun, type PresetRuns } from "@/lib/presetRuns"; // --- kept-run --- (round five S3.1) the run a saved preset keeps
 import { scrollBehavior } from "@/lib/reducedMotion"; // --- review fix (ui-i18n) --- no smooth scrolling under reduced motion
 // --- paywall-gate --- the Unlock dialog ("Remove the watermark"; Publish is a Pro feature)
 import { UnlockDialogHost } from "@/components/billing/UnlockDialog";
@@ -412,6 +415,7 @@ export default function Simulator() {
   // --- themes: the background picture uploaded in this session (a data: URL kept in memory, never in links or presets)
   const [backgroundImage, setBackgroundImage] = useState<ThemeImageInfo | null>(null);
   const [presets, setPresets] = useState<PresetStore>({});
+  const [presetRuns, setPresetRuns] = useState<PresetRuns>({}); // --- kept-run --- (the seeds beside them: lib/presetRuns.ts)
   const [findDuration, setFindDuration] = useState(() => clipPacingFindSec(settings)); // --- finder-target --- (review fix B6) a paced mode at its page pace: its own run length
   // --- find-target-follows --- (round two A2b) the target follows the run on the page: while it is the page's own (the visitor
   // typed none), every change that makes another run sets that run's own target (lib/clipPacing.ts nextFindTarget) – a share
@@ -599,6 +603,7 @@ export default function Simulator() {
     audioRef.current.setHitSampleStatusListener(setHitSampleStatus);
     audioRef.current.getMusicBed().setPlayingListener(setMusicPlaying);
     setPresets(loadPresets());
+    setPresetRuns(loadPresetRuns()); // --- kept-run ---
     setEngineReady(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -3617,11 +3622,27 @@ export default function Simulator() {
 
   /* ------------------------------------------------------------ presets */
 
+  // --- kept-run --- (round five S3.1) A saved preset and a project file keep the run pinned on the page. What they keep is
+  // the seed the page's links carry right now (currentLinkSeed, declared below with the address's seed and read here through
+  // a ref: a found run, a link's or a planned clip's seed, never one of a split-screen race or a daily challenge). What they
+  // give back is pinned once the preset's or the project's settings are on the page: about sixty effects let a pinned seed go
+  // when a setting makes another run, so the seed waits in a ref for the effect after pinBotSeed, as a picker card's does.
+  const keptRunSeedRef = useRef<() => number | null>(() => null);
+  const keptRunPinRef = useRef<number | null>(null);
+  const [keptRunTick, setKeptRunTick] = useState(0);
+  const pinKeptRun = useCallback((seed: number) => {
+    keptRunPinRef.current = seed;
+    setKeptRunTick((n) => n + 1); // (the effect runs even when the loaded settings are the page's own)
+  }, []);
+  // --- end kept-run ---
+
   const onSavePreset = useCallback(
     (name: string) => {
       const next = { ...presets, [name]: { ...settings } };
       setPresets(next);
       savePresets(next);
+      // --- kept-run --- its run beside it; a save with no run pinned drops the run an older preset of this name kept
+      setPresetRuns(savePresetRun(name, keptRunSeedRef.current()));
     },
     [presets, settings],
   );
@@ -3671,9 +3692,14 @@ export default function Simulator() {
     (name: string) => {
       if (batchActiveRef.current) return; // --- review fix (recording-export) --- (the Load buttons are off meanwhile)
       const preset = presets[name];
-      if (preset) loadPresetSettings(preset);
+      if (!preset) return;
+      loadPresetSettings(preset);
+      // --- kept-run --- the run it was saved on, pinned after its settings (here, not in loadPresetSettings: a share code, an
+      // imported project and a batch job load through that function too); a preset saved with no run loads as it always did
+      const seed = presetRunOf(presetRuns, name);
+      if (seed !== null) pinKeptRun(seed);
     },
-    [presets, loadPresetSettings],
+    [presets, presetRuns, loadPresetSettings, pinKeptRun],
   );
 
   const onDeletePreset = useCallback(
@@ -3682,6 +3708,7 @@ export default function Simulator() {
       delete next[name];
       setPresets(next);
       savePresets(next);
+      setPresetRuns(dropPresetRun(name)); // --- kept-run ---
     },
     [presets],
   );
@@ -3730,7 +3757,9 @@ export default function Simulator() {
       onCustomMidiUpload,
       onCustomSoundSelect,
       onBeatMediaUpload: videoBeats.onImport, // --- video-beats ---
+      pinSeed: pinKeptRun, // --- kept-run --- (the project's run, once its settings and media are on the page)
     },
+    runSeed: () => keptRunSeedRef.current(), // --- kept-run --- (the run an exported project keeps)
     locked: batchActive || fastRunning, // --- review fix (recording-export) --- (refused with a status line meanwhile)
   });
   // --- review fix (recording-export) --- (a share code decoded while a batch runs is not put over the batch's settings)
@@ -3889,6 +3918,16 @@ export default function Simulator() {
     pinBotSeed(seed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings, engineReady]);
+  // --- kept-run --- (round five S3.1) the run of a loaded preset or an imported project, pinned once its settings are on the
+  // page (after the effects above, like a card's seed). A split-screen race keeps its arenas' seeds in its settings, so a
+  // seed that comes with one (a file written by hand) is not pinned.
+  useEffect(() => {
+    const seed = keptRunPinRef.current;
+    if (seed === null || !engineReady) return;
+    keptRunPinRef.current = null;
+    if (themeLookRef.current.arenaCount < 2) pinBotSeed(seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keptRunTick, settings, engineReady]);
   // --- end viral-bot ---
   // --- daily-gallery --- the daily challenge on the page (after the page's seed effects: its seed is pinned last)
   const daily = useDailyChallenge({
@@ -3918,6 +3957,13 @@ export default function Simulator() {
     () => (urlSeedPinned.current ? linkSeedOf({ pinned: engineRef.current?.getPinnedSeed() ?? null, arenaCount: settings.arenaCount, daily: dailyOn }) : urlSeed),
     [settings.arenaCount, dailyOn, urlSeed],
   );
+  // --- kept-run --- (round five S3.1) what a saved preset and an exported project keep (above, at the presets), and what the
+  // Saved Presets block says: the presets that keep a run, and whether Save would keep one now (the pinned seed as the page
+  // last read it, by the rule of the page's links)
+  keptRunSeedRef.current = currentLinkSeed;
+  const presetsWithRun = useMemo(() => Object.keys(presets).filter((name) => presetRunOf(presetRuns, name) !== null), [presets, presetRuns]);
+  const presetKeepsRun = linkSeedOf({ pinned: pinnedSeed, arenaCount: settings.arenaCount, daily: dailyOn }) !== null;
+  // --- end kept-run ---
   useEffect(() => {
     if (!onStudioAddress()) return; // --- card-looks --- (the studio's own address only)
     const now = window.location.search.replace(/^\?/, "");
@@ -4236,6 +4282,43 @@ export default function Simulator() {
     }
   };
   // --- end make-clip-start ---
+
+  // --- clip-check --- (round five S4.1) the Clip check's run (studio/ClipCheck.tsx): the run on the stage (its pinned seed, else the
+  // one it plays), played ahead off screen in the page's own world with its song, melody and On beat (the request the page's Find
+  // builds: lib/insights/clipCheck.ts clipCheckRequest) to its own end, in slices that Stop ends. The run checked is pinned, as
+  // Find pins a found run, so Start, Record and Export play what the lines describe. (S4 review) It is pinned at the press, so the
+  // stage goes back to the run's start on the visitor's own tap: a Start, a recording or an export begun while the check plays
+  // already plays that run, and nothing resets under them when the check ends. Stop unpins it again (unpinning moves nothing on
+  // the stage), unless the page has pinned another run since. A change of the settings or of the pinned run after the press
+  // makes the lines read "check again": the stamp names the settings and the run the lines are for.
+  const settingsStamp = useMemo(() => JSON.stringify(settings), [settings]);
+  const checkClip = useCallback(
+    async (signal: AbortSignal, onProgress: (share: number) => void): Promise<ClipCheckResult | null> => {
+      const engine = engineRef.current;
+      if (!engine) return null;
+      const own = settings;
+      const page: ClipCheckPage = { physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture };
+      const pinnedBefore = engine.getPinnedSeed();
+      const seed = pinnedBefore ?? engine.getSeed();
+      const pinned = pinnedBefore === null && themeLookRef.current === own;
+      if (pinned) pinBotSeed(seed);
+      const request = clipCheckRequest(own, page);
+      const facts = await clipCheckRun(request, seed, { signal, onProgress });
+      if (!facts || signal.aborted) {
+        if (pinned && engineRef.current === engine && engine.getPinnedSeed() === seed) {
+          engine.setSeed(null);
+          setPinnedSeed(null);
+        }
+        return null;
+      }
+      const look = clipCheckLook(request, seed);
+      const lengthMovesRun = facts.endSec !== null && clipLengthMovesRun(own, page, clipCheckFixSec(facts.endSec));
+      const lines = clipCheckOf({ facts, clipSec: own.recordingDuration, ...look, wordsOn: wordsOnClip(own), lengthMovesRun });
+      return { lines, stamp: `${JSON.stringify(own)}|${seed}`, pinned };
+    },
+    [settings, paintPicture, pinBotSeed],
+  );
+  // --- end clip-check ---
 
   // --- fl-overhaul --- (Stage 6) Make a clip: the Fight League block asks (a bucket and a story); the page measures the matchup's
   // pace (FL_CLIP_PACE_SEEDS headless runs), plans the clip, paces the HP to it when needed (a restart: the search waits for the
@@ -4990,6 +5073,10 @@ export default function Simulator() {
   // goes between the rail and the panel (Controls.tsx lays the three zones out); the overlays stay on the canvas.
   const fastExportPanel = { state: fastExport, supported: fastSupported, disabled: isRecording || isSearching || !engineReady || projectFiles.panel.busy === "import" || batchRender.running || splitRender !== null, handPlay: handPlayed, onStart: startFastExport, onCancel: cancelFastExport }; // --- fast-render --- (not while a project is being opened: its settings and media arrive over several renders) --- jdm-rhythm-runner --- (nor for a run played by hand) --- split-screen --- (nor during a race: it renders one arena)
   const finderShown = showFinder || finderOutcome !== null; // --- rigged --- (the outcomes)
+  // --- clip-check --- (round five S4.1) the Clip check row is offered where the page offers Find, for one arena outside the daily
+  // challenge, and not for a run played by hand (a headless run cannot replay it)
+  const clipCheckPanel: ClipCheckPanelProps | undefined =
+    finderShown && settings.arenaCount < 2 && !dailyOn && !handPlayed ? { run: checkClip, stamp: `${settingsStamp}|${pinnedSeed}`, disabled: isRecording || isSearching || fastRunning || batchRender.running || !engineReady } : undefined;
   // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
   const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
@@ -5156,7 +5243,8 @@ export default function Simulator() {
               <div className={`flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left" : ""}${stageMakeShown && !searchResult?.found ? " [@container_(min-height:177px)]:mb-2.5" : ""}`}>
                 <div className={`contents${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col" : ""}`}>
                   <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
-                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-warn">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+                  {/* --- steady-desk --- (round five S3.2) quiet text (it was the warning colour: nothing is wrong, the found run holds while the settings stay) */}
+                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
                 </div>
                 {/* --- make-clip --- (stageMakeShown: not over a found run, nor where no clip can be made) */}
                 {stageMakeShown && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
@@ -5217,6 +5305,18 @@ export default function Simulator() {
                 <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
                   {t("Simulator.startSimulator")}
                 </Button>
+              )}
+              {/* --- steady-desk --- (round five S3.2) while Find searches before a run, Start's room stays, unseen: a
+                  phone's bar lost its first row with Start (123 px to 71 px at 390 × 844) and took Find, now Cancel
+                  Search, 55 px up from under the finger, and a phone held sideways gave the freed room to the other
+                  buttons' words, which moved it 95 to 140 px sideways. Start's own icon and words in Start's own box, so
+                  the room is Start's in every language. A span, never a button: nothing takes a press, the focus or a
+                  key for Start while a search runs, and every lookup of the bar's buttons finds the ones it found */}
+              {!isStarted && isSearching && (
+                <span aria-hidden="true" data-start-room="" className={buttonClass({ variant: "primary", size: "sm", className: "invisible" })}>
+                  <IconPlay size={16} />
+                  {t("Simulator.startSimulator")}
+                </span>
               )}
               {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
               {isStarted && finished && !isRecording && (
@@ -5353,8 +5453,9 @@ export default function Simulator() {
               {t("Unlimited.finderLimited", { count: searchResult.limitedSeeds })}
             </p>
           )}
+          {/* --- steady-desk --- (round five S3.2) the Found box fades in (globals.css: studio-finder-found), and has a name for the checks */}
           {!isSearching && searchResult && searchResult.found && (
-            <div className="flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2">
+            <div className="studio-finder-found flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2" data-testid="find-found">
               <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-ok">{outcomeFoundText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? t("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : t("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>
@@ -5471,6 +5572,8 @@ export default function Simulator() {
           onPaintPictureRemove={onPaintPictureRemove}
           paintBeat={paintBeat}
           savedPresetNames={Object.keys(presets)}
+          presetsWithRun={presetsWithRun} // --- kept-run ---
+          presetKeepsRun={presetKeepsRun} // --- kept-run ---
           onSavePreset={onSavePreset}
           onLoadPreset={onLoadPreset}
           onDeletePreset={onDeletePreset}
@@ -5481,6 +5584,7 @@ export default function Simulator() {
           videoBeats={videoBeats.panel} // --- video-beats ---
           loopClips={loopClipsPanel} // --- loop-foundation ---
           bot={viralBot} // --- viral-bot ---
+          clipCheck={clipCheckPanel} // --- clip-check ---
           bounceMath={bounceMathPanel} // --- bounce-math ---
           batchRunning={batchActive} // --- review fix (recording-export) --- (no preset loads while a batch runs)
           stage={stage} // --- site-redesign ---

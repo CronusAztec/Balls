@@ -3413,6 +3413,166 @@ check("find simulation completes", found, `(${resultText})`);
   }
 }
 // --- end find-answers ---
+// --- steady-desk --- (round five S3.2) Find leaves the bar under the stage where it was. Before, a search took Start out of
+// the bar: on a phone (390 × 844) the bar lost its first row (123 px to 71 px) and Find, by then Cancel Search, went 55 px up
+// from under the finger; on a phone held sideways the freed room went to the other buttons' words, which moved it 95 to
+// 140 px to the left. Start's room now stays, unseen: a span, never a button, so there is nothing to press, to focus or to
+// start with a key while a search runs. At 1280 px the bar did not move, and does not now. (The search that lasts: a target
+// between two steps with a tolerance of 0.1 ms, cancelled once measured. The found run: Ball Drop's 14.5 s.)
+{
+  const views = [
+    ["phone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["sideways", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }],
+    ["laptop", { viewport: { width: 1280, height: 720 } }],
+  ];
+  const rows = {};
+  for (const [name, options] of views) {
+    const row = (rows[name] = {});
+    const context = await browser.newContext(options);
+    try {
+      const pp = await context.newPage();
+      const press = (locator) => (options.hasTouch ? locator.tap() : locator.click());
+      const findButton = pp.locator(".studio-transport > .ml-auto button").first();
+      const hydrated = () => pp.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+      /** The bar as it stands: its top and height, the first button of its right half (Find) and where every button there starts, what its first half shows and Start's room. */
+      const bar = () =>
+        pp.evaluate(() => {
+          const el = document.querySelector(".studio-transport");
+          const box = el.getBoundingClientRect();
+          const seen = (b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility === "visible";
+          const right = [...el.querySelectorAll(":scope > .ml-auto button")].filter(seen);
+          const find = right[0].getBoundingClientRect();
+          const room = el.querySelector("[data-start-room]");
+          return {
+            bar: [Math.round(box.top), Math.round(box.height)],
+            find: [Math.round(find.top), Math.round(find.left)],
+            right: right.map((b) => Math.round(b.getBoundingClientRect().left)),
+            first: [...el.querySelectorAll(":scope > :first-child button")].filter(seen).map((b) => (b.textContent ?? "").trim()),
+            room: room ? `${room.tagName} ${room.getAttribute("aria-hidden")} ${getComputedStyle(room).visibility} ${room.tabIndex} ${room.querySelectorAll("button, a, input, [tabindex], [role]").length}` : null,
+            starts: [...el.querySelectorAll("button")].filter((b) => (b.textContent ?? "").trim() === "Start Simulator").length,
+            y: Math.round(scrollY),
+            wide: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+      await pp.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated();
+      await pp.locator('input[data-number-field="findDuration"]').fill("30.01");
+      await pp.locator('input[data-number-field="findDuration"]').press("Enter");
+      await pp.locator("#find-tolerance").fill("0.0001");
+      await pp.locator("#find-tolerance").press("Enter");
+      await pp.evaluate(() => { window.scrollTo({ top: 0, behavior: "instant" }); document.activeElement?.blur?.(); });
+      await pp.waitForTimeout(400);
+      row.before = await bar();
+      await press(findButton);
+      await pp.locator("[data-search-arena]").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await pp.waitForTimeout(400);
+      row.during = await bar();
+      // Space and Enter with the focus on the page, as after a press beside the buttons: no run starts, the search goes on
+      await pp.evaluate(() => document.activeElement?.blur?.());
+      await pp.keyboard.press("Space");
+      await pp.keyboard.press("Enter");
+      await pp.waitForTimeout(300);
+      row.keys = await pp.evaluate(() => ({
+        searching: !!document.querySelector("[data-search-arena]"),
+        clock: (document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim(),
+        runs: [...document.querySelectorAll(".studio-transport button")].filter((b) => /^(Pause|Resume)$/.test((b.textContent ?? "").trim())).length,
+      }));
+      await press(findButton);
+      await pp.waitForFunction(() => !document.querySelector("[data-search-arena]"), null, { timeout: 20000 }).catch(() => {});
+      await pp.waitForTimeout(400);
+      row.cancelled = await bar();
+      await pp.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+      await hydrated();
+      await pp.waitForTimeout(400);
+      row.dropBefore = await bar();
+      await press(findButton);
+      row.foundShown = await pp.getByTestId("find-found").waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await pp.waitForTimeout(600);
+      row.found = await bar();
+    } catch (e) {
+      row.error = String(e).slice(0, 300);
+    } finally {
+      await context.close();
+    }
+  }
+  const same = (a, b) => !!a && !!b && JSON.stringify([a.bar, a.find, a.right, a.y]) === JSON.stringify([b.bar, b.find, b.right, b.y]);
+  for (const [name, size] of [["phone", "a phone (390 × 844, touch)"], ["sideways", "a phone held sideways (844 × 390)"], ["laptop", "1280 px"]]) {
+    const r = rows[name];
+    check(
+      `find simulation at ${size}: the bar under the stage keeps its height and Find its place before a search, while it runs, after Cancel Search and at Found (Start's room stays, unseen)`,
+      !r.error && same(r.before, r.during) && same(r.before, r.cancelled) && r.foundShown && same(r.dropBefore, r.found) && [r.before, r.during, r.cancelled, r.dropBefore, r.found].every((s) => s.wide <= 0) && r.before.first.join() === "Start Simulator" && r.cancelled.first.join() === "Start Simulator" && r.found.first.join() === "Start Simulator" && r.before.room === null && r.cancelled.room === null && r.found.room === null,
+      `(${JSON.stringify(r)})`,
+    );
+    check(
+      `find simulation at ${size}: while a search runs Start's room is a span no one can press, focus or read (no Start button in the bar), and Space and Enter start no run`,
+      !r.error && r.during.room === "SPAN true hidden -1 0" && r.during.first.length === 0 && r.during.starts === 0 && r.before.starts === 1 && r.keys.searching && r.keys.clock === "0.0s" && r.keys.runs === 0,
+      `(${JSON.stringify({ during: r.during, keys: r.keys, error: r.error })})`,
+    );
+  }
+}
+// --- steady-desk --- (round five S3.2) a pinned seed's dot has its own place in the strip. Before, the dot came and went
+// with the pin and pushed TIME, FORMAT and the frame guide 14 px along the strip (a found run's seed, then the same seed let
+// go with the Found box's Clear). The Found box carries data-testid="find-found" and fades in over 180 ms (opacity alone),
+// and the note over the canvas of a found run is quiet text (it was the warning's amber; the words are the same)
+{
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+  const strip = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-testid="stage-strip"]');
+      const left = (sel) => { const item = el.querySelector(sel); return item && item.getClientRects().length ? Math.round(item.getBoundingClientRect().left * 10) / 10 : null; };
+      const seed = el.querySelector('[data-strip="seed"]');
+      // (S3 review) where the readout ends, where its number ends, and the dot's box and colour
+      const right = (node) => (node && node.getClientRects().length ? Math.round(node.getBoundingClientRect().right * 10) / 10 : null);
+      const dot = seed?.lastElementChild;
+      const dotBox = dot && dot.getClientRects().length ? (({ left, right: r, top, bottom }) => ({ left: Math.round(left * 10) / 10, right: Math.round(r * 10) / 10, top: Math.round(top), bottom: Math.round(bottom) }))(dot.getBoundingClientRect()) : null;
+      const timeBox = el.querySelector('[data-testid="stage-time"]')?.getBoundingClientRect();
+      const seedBox = seed?.getBoundingClientRect();
+      return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]'), end: right(seed), numEnd: right(seed?.querySelector(".num")), dot: dotBox, dotColour: dot ? getComputedStyle(dot).backgroundColor : null, timeLeft: timeBox ? Math.round(timeBox.left * 10) / 10 : null, rows: seedBox && timeBox ? [Math.round(seedBox.top), Math.round(seedBox.bottom), Math.round(timeBox.top), Math.round(timeBox.bottom)] : null };
+    });
+  await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
+  const box = page.getByTestId("find-found");
+  // the fade, read as the box arrives (the animation is over 180 ms later)
+  const fade = await box.waitFor({ timeout: 120000 }).then(() => box.evaluate((el) => { const cs = getComputedStyle(el); return { name: cs.animationName, sec: cs.animationDuration, fill: cs.animationFillMode }; })).catch(() => null);
+  await page.waitForTimeout(700);
+  const pinned = await strip();
+  const look = await page.evaluate(() => {
+    const note = [...document.querySelectorAll("p")].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+    const probe = document.createElement("span");
+    probe.className = "text-ink-3";
+    document.body.append(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.className = "text-warn";
+    const warn = getComputedStyle(probe).color;
+    probe.remove();
+    const found = document.querySelector('[data-testid="find-found"]');
+    return { note: note ? getComputedStyle(note).color : null, quiet, warn, boxes: document.querySelectorAll('[data-testid="find-found"]').length, opacity: found ? getComputedStyle(found).opacity : null, frames: found ? found.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") : null };
+  });
+  await box.getByRole("button", { name: "Clear", exact: true }).click().catch(() => {});
+  await box.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  const let_go = await strip();
+  check(
+    "find simulation at 1280 px: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
+    pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && pinned.parts === let_go.parts && pinned.fit === let_go.fit && pinned.time !== null && pinned.time === let_go.time && pinned.format === let_go.format && pinned.guide === let_go.guide,
+    `(${JSON.stringify({ pinned, let_go })})`,
+  );
+  // (S3 review) and the dot takes no room in the row: the seed's readout ends where its number ends, pinned or not, so the
+  // strip's fit is measured as before the dot had a place (a 14 px slot cost the seed its place on some strips: Fight
+  // League's at 768 px in Spanish). The pinned dot is drawn in the gap after the number, clear of TIME, inside the strip's row
+  const roomless = (r) => r.end !== null && r.numEnd !== null && Math.abs(r.end - r.numEnd) <= 0.5;
+  check(
+    "find simulation at 1280 px: the pin dot takes no room in the strip (the seed's readout ends at its number, pinned and let go), and a pinned seed's dot is drawn after the number, clear of TIME",
+    roomless(pinned) && roomless(let_go) && !!pinned.dot && pinned.dot.left >= pinned.numEnd + 2 && pinned.dot.right <= pinned.timeLeft && pinned.dot.right - pinned.dot.left === 6 && !!pinned.rows && pinned.dot.top >= pinned.rows[0] && pinned.dot.bottom <= pinned.rows[1] && pinned.dotColour !== "rgba(0, 0, 0, 0)" && let_go.dotColour === "rgba(0, 0, 0, 0)",
+    `(${JSON.stringify({ pinned, let_go })})`,
+  );
+  check(
+    "find simulation: the Found box fades in over 180 ms, its opacity alone, and ends fully shown; the note over the found run's canvas is quiet text, not the warning's amber",
+    !!fade && fade.name === "appear" && fade.sec === "0.18s" && look.boxes === 1 && look.opacity === "1" && look.frames === "opacity|opacity" && look.note !== null && look.note === look.quiet && look.note !== look.warn,
+    `(${JSON.stringify({ fade, look })})`,
+  );
+  await page.setViewportSize({ width: 1400, height: 900 });
+}
 });
 await smokeBlock("finder-depth", async () => {
 // --- finder-depth --- A 30 s Classic search whose first 1000 seeds all miss goes on – the same seeds, in order – for up to 25 s
@@ -6877,6 +7037,15 @@ await smokeBlock("fast-render", async () => {
       }
       return { progress, state, file, ms };
     };
+    // --- steady-desk --- (round five S3.2) where the stage stands before the export, to compare once its result shows
+    const stageBox = () =>
+      page.evaluate(() => {
+        const r = document.querySelector(".stage-frame")?.getBoundingClientRect();
+        return r ? [r.left, r.top, r.width, r.height, scrollY].map((n) => Math.round(n * 10) / 10) : null;
+      });
+    await page.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const stageBefore = await stageBox();
     const first = await exportOnce("a");
     const f = first.file;
     const doneLine = await page.getByText(/Exported a .* s (MP4|WEBM) in/).first().innerText().catch(() => "");
@@ -6885,6 +7054,31 @@ await smokeBlock("fast-render", async () => {
       first.progress && first.state.status === "done" && !!f && f.bytes > 10000 && f.video && f.audio && f.duration > 2 && f.duration <= 10.05 && /\.(mp4|webm)$/.test(f.name) && !!doneLine,
       `(${f ? `${f.name}, ${f.container}, ${f.duration.toFixed(2)} s, ${f.bytes} bytes, video=${f.video}, audio=${f.audio}` : "no download"}, progress bar=${first.progress}, ${first.ms} ms, "${doneLine}")`,
     );
+    // --- steady-desk --- (round five S3.2) the result and its done line fade in over the stage's foot (180 ms, the opacity
+    // alone: they came in one frame), and the stage is where it was before the export, to a tenth of a pixel
+    {
+      await page.getByTestId("fast-export-result").waitFor({ timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      const stageAfter = await stageBox();
+      const arrived = await page.evaluate(() => {
+        const result = document.querySelector('[data-testid="fast-export-result"]');
+        if (!result) return null;
+        const cs = getComputedStyle(result);
+        const line = result.querySelector(".export-result-line");
+        return {
+          name: cs.animationName,
+          sec: cs.animationDuration,
+          opacity: cs.opacity,
+          frames: result.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|"),
+          line: line ? { inside: true, name: getComputedStyle(line).animationName, text: (line.textContent ?? "").slice(0, 24) } : null,
+        };
+      });
+      check(
+        "fast export: the stage's rectangle is the same before the export and once its result and done line show, and the result fades in with its line (180 ms, the opacity alone)",
+        !!stageBefore && JSON.stringify(stageBefore) === JSON.stringify(stageAfter) && !!arrived && arrived.name === "appear" && arrived.sec === "0.18s" && arrived.opacity === "1" && arrived.frames === "opacity|opacity" && !!arrived.line && arrived.line.name === "none" && /^Exported a /.test(arrived.line.text),
+        `(${JSON.stringify({ stageBefore, stageAfter, arrived })})`,
+      );
+    }
     const second = await exportOnce("b");
     check(
       "fast export is reproducible: the same seed renders the same frames",
@@ -11138,6 +11332,41 @@ await smokeBlock("pwa", async () => {
     await new Promise((r) => proxy.close(() => r()));
   }
   check("pwa: no page errors while offline or across the update", offErrors.length === 0, offErrors.length ? `\n   ${offErrors.slice(0, 5).join("\n   ")}` : "");
+  // --- first-screen --- (round five S4.2) Install app is a full-size target on a touch screen: once the browser offers the install
+  // (a beforeinstallprompt event, the same one Chrome fires), the footer's button is at least 44 px high on a 390 × 844 phone, and
+  // keeps its 32 px under a mouse at 1280 × 800, so nothing moves on a laptop.
+  const install = [];
+  for (const [width, height, touch] of [[390, 844, true], [1280, 800, false]]) {
+    const run = { size: `${width}x${height}`, touch };
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      run.before = await p.getByTestId("pwa-install").count();
+      await p.evaluate(() => {
+        const event = new Event("beforeinstallprompt", { cancelable: true });
+        Object.assign(event, { platforms: ["web"], prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: "dismissed", platform: "web" }) });
+        window.dispatchEvent(event);
+      });
+      const button = p.getByTestId("pwa-install");
+      await button.waitFor({ state: "attached", timeout: 10000 });
+      await button.scrollIntoViewIfNeeded();
+      run.box = await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), text: el.textContent?.trim() ?? "", sideways: document.documentElement.scrollWidth - window.innerWidth };
+      });
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    install.push(run);
+  }
+  check(
+    "pwa: after the browser offers the install, Install app shows in the footer, 44 px high or more on a 390 × 844 touch phone and 32 px under a mouse at 1280 × 800, the page no wider than the screen",
+    install.every((r) => !r.error && r.before === 0 && r.box?.text === "Install app" && r.box.sideways <= 0 && (r.touch ? r.box.h >= 44 : r.box.h === 32)),
+    `(${JSON.stringify(install)})`,
+  );
 }
 // --- end pwa ---
 });
@@ -14547,6 +14776,19 @@ await smokeBlock("studio-fit", async () => {
     const canvasSize = () => p.evaluate(() => { const c = document.querySelector("main canvas"); return `${c?.width}x${c?.height}`; });
     const sizeBefore = await canvasSize();
     const tabs = p.getByRole("toolbar").getByRole("button");
+    // --- steady-desk --- (round five S3.2) the sheet as its first frame shows it: its opacity, its animation and its top
+    // (one frame, read further down; nothing here touches the page)
+    await p.evaluate(() => {
+      const until = performance.now() + 5000;
+      const look = () => {
+        const panel = document.getElementById("studio-panel");
+        if (panel && !panel.hidden && panel.getClientRects().length) {
+          const cs = getComputedStyle(panel);
+          window.__sheetFirst = { opacity: Number(cs.opacity), name: cs.animationName, sec: cs.animationDuration, top: Math.round(panel.getBoundingClientRect().top * 10) / 10 };
+        } else if (performance.now() < until) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await tabs.filter({ hasText: "Ball & Physics" }).tap();
     await p.waitForTimeout(700);
     const fit = await p.evaluate(() => {
@@ -14580,6 +14822,21 @@ await smokeBlock("studio-fit", async () => {
       fit.open && fit.frame[0] >= fit.header && fit.frame[1] <= fit.transport[0] + 1 && fit.transport[1] <= fit.deskTop + 1 && fit.frame[2] >= 150 && fit.pauseReachable && fit.canvasOnTop && !fit.scrim && t2 > t1 && sizeAfter === sizeBefore,
       `(${JSON.stringify(fit)}, time ${t1} → ${t2}, canvas ${sizeBefore} → ${sizeAfter})`,
     );
+    // --- steady-desk --- (round five S3.2) the sheet slides up solid. Before, it also faded in from nothing (opacity 0 on
+    // its first frame, a third by the fourth), so the stage's foot, the bar and the page's notes showed through it while it
+    // came. It still slides its 16 px in 200 ms (sheet-in), and ends where it ended
+    {
+      const sheet = await p.evaluate(() => {
+        const panel = document.getElementById("studio-panel");
+        const cs = getComputedStyle(panel);
+        return { first: window.__sheetFirst ?? null, rest: { opacity: Number(cs.opacity), top: Math.round(panel.getBoundingClientRect().top * 10) / 10 }, frames: panel.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") };
+      });
+      check(
+        "phone: the sheet slides up solid: its opacity is 1 on its first frame (it faded in from 0, the stage showing through it), it still slides up (sheet-in, 200 ms, the transform alone) and rests fully shown",
+        !!sheet.first && sheet.first.opacity === 1 && sheet.first.name === "sheet-in" && sheet.first.sec === "0.2s" && sheet.first.top > sheet.rest.top && sheet.first.top <= sheet.rest.top + 16.5 && sheet.rest.opacity === 1 && sheet.frames === "transform|transform",
+        `(${JSON.stringify(sheet)})`,
+      );
+    }
     // --- review fix (studio-fit) --- a window resize while the sheet is open (a phone's address bar coming and going) leaves
     // the canvas' bitmap at its full size, and the stage fitted above the sheet again
     await p.setViewportSize({ width: 390, height: 788 });
@@ -15006,6 +15263,51 @@ await smokeBlock("studio-fit", async () => {
   } finally {
     await desk.close().catch(() => {});
   }
+  // --- steady-desk --- (round five S3.2) the strip's FORMAT opens the resolution among Recording's settings (the panel's
+  // search shows it: its label there reads Recording Resolution, so the jump finds it by its name, Resolution): the select
+  // has the focus and is on the screen, inside the panel, and neither the page nor the stage frame moves for it (a
+  // 1280 × 720 window, whose page scrolls: a focus that scrolled it would show)
+  {
+    const formatDesk = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    let jump = { error: "not run" };
+    try {
+      const p = await formatDesk.newPage();
+      watchFit(p);
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      const where = () =>
+        p.evaluate(() => {
+          const frame = document.querySelector(".stage-frame").getBoundingClientRect();
+          const a = document.activeElement;
+          const r = a?.getBoundingClientRect();
+          const body = document.getElementById("studio-panel-body")?.getBoundingClientRect();
+          return {
+            y: scrollY,
+            page: document.documentElement.scrollHeight - innerHeight,
+            frame: [frame.left, frame.top, frame.width, frame.height].map((n) => Math.round(n * 10) / 10),
+            focus: a?.id || a?.tagName || null,
+            among: a?.closest("#studio-block-recording, #studio-results-recording")?.id ?? null,
+            inView: !!r && !!body && r.top >= Math.max(0, body.top) && r.bottom <= Math.min(innerHeight, body.bottom) && r.left >= 0 && r.right <= innerWidth,
+            search: document.querySelector(".studio-panel-search input")?.value ?? null,
+          };
+        });
+      const before = await where();
+      await p.getByTestId("stage-format").click();
+      await p.waitForFunction(() => document.activeElement?.id === "resolution-select", null, { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      jump = { before, after: await where() };
+    } catch (err) {
+      jump = { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await formatDesk.close().catch(() => {});
+    }
+    check(
+      "1280 px: a press on the strip's FORMAT opens the resolution among Recording's settings with its select in focus and on the screen, the page and the stage frame unmoved",
+      !jump.error && jump.before.page > 0 && jump.before.focus !== "resolution-select" && jump.before.among === null && jump.after.focus === "resolution-select" && (jump.after.among === "studio-block-recording" || (jump.after.among === "studio-results-recording" && jump.after.search === "Resolution")) && jump.after.inView && jump.after.y === jump.before.y && JSON.stringify(jump.after.frame) === JSON.stringify(jump.before.frame),
+      `(${JSON.stringify(jump)})`,
+    );
+  }
   // --- transport-words --- (round two Z1d) on a phone (390 × 844) and a phone held sideways (844 × 390) the transport bar of
   // the studio's skeleton is as tall, in every frame it is drawn (the studio's scripts held back 300 ms, so it is), as the
   // studio's that takes over from it, in en, pl and es, for a mode with Find and one without (Wave Tank holds Find's room),
@@ -15238,7 +15540,7 @@ await smokeBlock("panel-basics", async () => {
 // (the theme cards, the ball's colour, size and speed, the clip length, the top text), gone once a group opens; Ball &
 // Physics starts with speed and size, shows Gravity with Show Advanced Options off and ends with a row that says how many
 // controls the switch adds and turns it on; a search result carries its group's name, and "colour", "length" and "hook"
-// find their settings; Recording shows Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
+// find their settings; Recording shows the Clip check, Batch Render, the Clip planner and Publish as closed rows a press opens; Undo (the
 // button, and Ctrl+Z outside a text field) takes a change back; a bare studio address offers to continue the last visit.
 // (--- mode-order --- round four S4.2, owner decision D3: the three steps in a row of their own, then the mode's own
 // controls, then the starter block, the Make It Yours fold, last.)
@@ -15314,15 +15616,15 @@ await smokeBlock("panel-basics", async () => {
       colour.groups.includes("Ball & Physics") && colour.keys.includes("ballColor") && colour.keys.includes("wallColor") && length.groups.includes("Recording") && length.keys.includes("videoDuration") && hook.groups.join() === "Recording" && hook.keys.join() === "topText",
       `(colour ${JSON.stringify(colour)}, length ${JSON.stringify(length)}, hook ${JSON.stringify(hook)})`,
     );
-    // 4. Recording: the three named rows, closed, a press opens one
+    // 4. Recording: the four named rows, closed, a press opens one (--- clip-check --- round five S4.1: the Clip check row first)
     await rail("Recording").click();
     await p.waitForTimeout(300);
     const rows = await p.evaluate(() => ({ rows: [...document.querySelectorAll("#studio-block-recording [data-recording-row]")].map((b) => `${b.getAttribute("data-recording-row")}:${b.getAttribute("aria-expanded")}`), batch: !!document.querySelector("[data-batch]"), top: !!document.querySelector("#topText-input") }));
     await p.locator('[data-recording-row="batch"]').click();
     const opened = await p.locator("[data-batch]").waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
     check(
-      "panel basics: Recording shows Batch Render, the Clip planner and Publish as closed rows (a press opens one), and the top text with the switch off",
-      rows.rows.join() === "batch:false,bot:false,publish:false" && !rows.batch && rows.top && opened,
+      "panel basics: Recording shows the Clip check, Batch Render, the Clip planner and Publish as closed rows (a press opens one), and the top text with the switch off",
+      rows.rows.join() === "check:false,batch:false,bot:false,publish:false" && !rows.batch && rows.top && opened,
       `(${JSON.stringify(rows)}, opened ${opened})`,
     );
     // 5. Undo: the button, then Ctrl+Z outside a text field
@@ -15525,6 +15827,99 @@ await smokeBlock("panel-basics", async () => {
       "panel basics, dead controls: Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme",
       !dead.error && !!dead.drawingStarter && !dead.drawingStarter.theme && !!dead.fightStarter && !dead.fightStarter.theme && !!dead.fightThemeStarter && dead.fightThemeStarter.theme,
       `(${JSON.stringify({ drawing: dead.drawingStarter, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
+    );
+  }
+  // --- panel-foot --- (round five S3.3) the panel's foot keeps one height in every group: Reset Category stands in it on
+  // the Mode block too, off, with a title that says what turns it on. Before, it came and went with the group, so the foot
+  // was 49 px on Mode and 93 px in a group at 1280 px in English (61 and 117 px in the 272 px high panel of a phone held
+  // sideways) and the panel's end moved with every change of group. In a group it resets that group and no other, as it did.
+  {
+    const feet = {};
+    const titles = Object.fromEntries(["en", "pl", "es"].map((lang) => [lang, JSON.parse(fs.readFileSync(new URL(`../messages/${lang}.json`, import.meta.url), "utf8")).Controls.resetSectionNone]));
+    const views = [
+      ["1280", { viewport: { width: 1280, height: 720 } }],
+      ["sideways", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }],
+    ];
+    for (const [name, options] of views) {
+      for (const lang of ["en", "pl", "es"]) {
+        const row = (feet[`${name}-${lang}`] = {});
+        const c = await browser.newContext(options);
+        try {
+          const p = await c.newPage();
+          p.on("pageerror", (e) => pbErrors.push(`pageerror (panel-foot ${name} ${lang}): ${e.message}`));
+          p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (panel-foot ${name} ${lang}): ${m.text()}`));
+          const press = (l) => (options.hasTouch ? l.tap() : l.click());
+          const footNow = () =>
+            p.evaluate(() => {
+              const foot = document.querySelector(".studio-panel-foot");
+              const reset = foot?.querySelector('[data-testid="studio-reset-section"]');
+              return {
+                h: foot ? Math.round(foot.getBoundingClientRect().height * 10) / 10 : -1,
+                panel: Math.round(document.getElementById("studio-panel")?.getBoundingClientRect().height ?? -1), // (the panel's height: 272 px on a phone held sideways)
+                group: document.querySelector(".studio")?.getAttribute("data-studio-active") ?? null,
+                reset: reset ? { off: reset.disabled, title: reset.getAttribute("title"), shown: reset.getClientRects().length > 0 } : null,
+                resetAll: !!foot?.querySelector('[data-testid="studio-reset-all"]'),
+              };
+            });
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic`, { waitUntil: "networkidle" });
+          await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+          await p.waitForTimeout(400);
+          row.mode = await footNow();
+          for (const group of ["ball", "recording"]) {
+            await press(p.locator(`.studio-rail-item[data-section="${group}"]`));
+            await p.waitForFunction((g) => document.querySelector(".studio")?.getAttribute("data-studio-active") === g, group, { timeout: 5000 }).catch(() => {});
+            await p.waitForTimeout(300);
+            row[group] = await footNow();
+          }
+        } catch (err) {
+          row.error = String(err).split("\n")[0].slice(0, 200);
+        } finally {
+          await c.close().catch(() => {});
+        }
+      }
+    }
+    check(
+      "panel basics: the panel's foot is as tall on the Mode block as in Ball & Physics and in Recording, at 1280 px and in the 272 px high panel of a phone held sideways (844 × 390), in en, pl and es",
+      Object.keys(feet).length === 6 && Object.values(feet).every((r) => !r.error && r.mode.h > 0 && r.mode.h === r.ball.h && r.mode.h === r.recording.h && r.mode.group === "mode" && r.ball.group === "ball" && r.recording.group === "recording") && ["en", "pl", "es"].every((lang) => feet[`sideways-${lang}`].mode.panel === 272),
+      `(${JSON.stringify(Object.fromEntries(Object.entries(feet).map(([k, r]) => [k, r.error ?? [r.mode.h, r.ball.h, r.recording.h, r.mode.panel]])))})`,
+    );
+    check(
+      "panel basics: on the Mode block Reset Category is shown, off, with a title in the page's language that says to open a group; in a group it is on, with no title, beside Reset All",
+      Object.entries(feet).every(([key, r]) => !r.error && !!r.mode.reset && r.mode.reset.shown && r.mode.reset.off && r.mode.reset.title === titles[key.split("-")[1]] && !!r.ball.reset && r.ball.reset.shown && !r.ball.reset.off && r.ball.reset.title === null && !!r.recording.reset && !r.recording.reset.off && r.mode.resetAll && r.ball.resetAll) && titles.en === "Open a group to reset its settings." && new Set(Object.values(titles)).size === 3,
+      `(${JSON.stringify({ titles, feet: Object.fromEntries(Object.entries(feet).map(([k, r]) => [k, r.error ?? { mode: r.mode.reset, ball: r.ball.reset }])) })})`,
+    );
+    // off, it takes no press: nothing of the link changes. In Ball & Physics it resets that group (the ball's speed goes back
+    // to its default and leaves the link) and no other (the wall count of 3 stays)
+    const reset = {};
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    try {
+      const p = await c.newPage();
+      p.on("pageerror", (e) => pbErrors.push(`pageerror (panel-foot reset): ${e.message}`));
+      p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && pbErrors.push(`console (panel-foot reset): ${m.text()}`));
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(400);
+      const link = () => { const q = new URL(p.url()).searchParams; return { s: q.get("s"), wc: q.get("wc") }; };
+      const button = p.getByTestId("studio-reset-section");
+      reset.before = link();
+      await button.click({ force: true, timeout: 3000 }).catch(() => {});
+      await p.waitForTimeout(600);
+      reset.pressedOff = { ...link(), off: await button.isDisabled() };
+      await p.locator('.studio-rail-item[data-section="ball"]').click();
+      await p.waitForFunction(() => document.querySelector(".studio")?.getAttribute("data-studio-active") === "ball", null, { timeout: 5000 }).catch(() => {});
+      reset.speed = await p.locator('#studio-panel input[data-number-field="ballSpeed"]').first().inputValue().catch(() => null);
+      await button.click({ timeout: 5000 });
+      await p.waitForFunction(() => !new URL(location.href).searchParams.has("s"), null, { timeout: 5000 }).catch(() => {});
+      reset.after = { ...link(), speed: await p.locator('#studio-panel input[data-number-field="ballSpeed"]').first().inputValue().catch(() => null), off: await button.isDisabled() };
+    } catch (err) {
+      reset.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    check(
+      "panel basics: a press on the Reset Category of the Mode block changes nothing, and in Ball & Physics it resets that group alone (the ball's speed of 900 goes back to 400, the wall count of 3 stays)",
+      !reset.error && reset.before.s === "900" && reset.before.wc === "3" && reset.pressedOff.off && reset.pressedOff.s === "900" && reset.pressedOff.wc === "3" && reset.speed === "900" && reset.after.s === null && reset.after.wc === "3" && reset.after.speed === "400" && !reset.after.off,
+      `(${JSON.stringify(reset)})`,
     );
   }
   check("panel-basics: no page errors", pbErrors.length === 0, pbErrors.length ? `\n   ${pbErrors.slice(0, 5).join("\n   ")}` : "");
@@ -25433,7 +25828,7 @@ await smokeBlock("export-result", async () => {
       },
     };
   };
-  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, shot }) => {
+  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, toggle = false, shot }) => {
     const seen = {};
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, ...(free ? { license: null } : {}) });
     try {
@@ -25485,6 +25880,19 @@ await smokeBlock("export-result", async () => {
       await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(1200);
       seen.after = await p.evaluate(geometry);
+      // --- steady-desk --- (round five S3.2) how the result came: the fade of the card, or, in the dock's place on a phone
+      // (the row's surface is there at once), of its words and its buttons
+      seen.fade = await p.evaluate(() => {
+        const result = document.querySelector('[data-testid="fast-export-result"]');
+        if (!result) return null;
+        const read = (el) => {
+          const cs = getComputedStyle(el);
+          const frames = el.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []);
+          return { name: cs.animationName, sec: cs.animationDuration, opacity: cs.opacity, frames: frames.map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") };
+        };
+        // (the parts that are drawn: a phone's row leaves its tick out, and what is not drawn runs no animation)
+        return { fixed: getComputedStyle(result).position === "fixed", row: read(result), parts: [...result.children].filter((el) => el.getClientRects().length > 0).map(read) };
+      });
       if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
       if (expand) {
         // (S2 review) a tap on the words shows the done line whole, and another cuts it short again
@@ -25506,6 +25914,33 @@ await smokeBlock("export-result", async () => {
       const again = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
       await press(p.getByTestId("export-result-save"));
       seen.again = await saved(await again);
+      if (toggle) {
+        // --- steady-desk --- (S3 review) the settings sheet opened and closed over the shown result: its animations (the card's
+        // and its parts') are the very ones it came with, finished, and it is fully shown 40 ms after each (a change of an
+        // animation's name made new ones, and the result faded in again each time)
+        const look = () =>
+          p.evaluate(() => {
+            const result = document.querySelector('[data-testid="fast-export-result"]');
+            if (!result) return null;
+            // (its CSS animations: a button's colour easing as the hover leaves it is a transition, and no fade)
+            const anims = result.getAnimations({ subtree: true }).filter((a) => typeof a.animationName === "string");
+            const same = !!window.__resultAnims && anims.length === window.__resultAnims.length && anims.every((a) => window.__resultAnims.includes(a));
+            const shown = (el) => getComputedStyle(el).opacity;
+            return { open: !!document.querySelector(".studio-sheet-open"), anims: anims.length, same, states: anims.map((a) => a.playState).join(), opacity: [result, ...[...result.children].filter((el) => el.getClientRects().length > 0)].map(shown).join() };
+          });
+        await p.evaluate(() => {
+          window.__resultAnims = document.querySelector('[data-testid="fast-export-result"]')?.getAnimations({ subtree: true }).filter((a) => typeof a.animationName === "string") ?? null;
+        });
+        seen.settled = await look();
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(40);
+        seen.opened = await look();
+        await p.waitForTimeout(700);
+        await press(p.getByRole("button", { name: "Close the settings", exact: true }));
+        await p.waitForTimeout(40);
+        seen.shut = await look();
+        await p.waitForTimeout(500);
+      }
       if (keys) {
         // (S2 review) Close from the keyboard hands the focus back to the bar, not to the page's body
         await p.getByTestId("export-result-close").focus();
@@ -25529,12 +25964,36 @@ await smokeBlock("export-result", async () => {
   const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
   const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
   const tablet = await clip({ width: 820, height: 1180, shot: "820x1180" });
-  const phone = await clip({ width: 390, height: 844, free: true, expand: true, shot: "390x844-free" });
+  const phone = await clip({ width: 390, height: 844, free: true, expand: true, toggle: true, shot: "390x844-free" });
   const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
   check(
     "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
     [laptop, tablet, phone, open].every(fastShown),
     `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
+  );
+  // --- steady-desk --- (round five S3.2) the result fades in over 180 ms, its opacity alone, and its done line with it (it
+  // came in one frame). Nothing else moves for it: the stage frame's rectangle is the one it was before the export, to the
+  // pixel. In the run-end dock's place on a phone the row's surface comes at once and its words and buttons fade (the sticky
+  // bar lies under that row: a row that faded in whole would show the bar's buttons through it)
+  const sameFrame = (s) => !!s.before?.frame && JSON.stringify(s.before.frame) === JSON.stringify(s.after?.frame) && s.before.y === s.after.y;
+  const one = (f) => f.name === "appear" && f.sec === "0.18s" && f.opacity === "1" && f.frames === "opacity|opacity";
+  // (S3 review) what does not fade carries the same animation at no length (never a name of none: a new name plays it
+  // again), and is fully shown
+  const none = (f) => f.name === "appear" && f.sec === "0s" && f.opacity === "1" && f.frames === "opacity|opacity";
+  const fadedIn = (s) => !!s.fade && s.fade.parts.length >= 2 && (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none));
+  check(
+    "export-result: the result fades in over 180 ms, its opacity alone (the card on a laptop and with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
+    [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
+    `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
+  );
+  // --- steady-desk --- (S3 review) on a phone the result fades in once: opening and closing the settings sheet over it plays
+  // nothing again (it faded in a second and a third time: the card faded in whole as the sheet opened, its words and buttons
+  // as it closed)
+  const kept = (g) => !!g && g.anims >= 3 && g.same && g.states.split(",").every((x) => x === "finished") && g.opacity.split(",").every((o) => o === "1");
+  check(
+    "export-result: on a phone the settings sheet opened and closed over the result plays its fade no more: 40 ms after each, its animations are the ones it came with, finished, and it is fully shown",
+    !phone.error && kept(phone.settled) && kept(phone.opened) && kept(phone.shut) && phone.settled.open === false && phone.opened.open === true && phone.shut.open === false,
+    `(${JSON.stringify({ error: phone.error, settled: phone.settled, opened: phone.opened, shut: phone.shut })})`,
   );
   const r = laptop.after?.result;
   check(
@@ -26253,6 +26712,8 @@ await smokeBlock("landing-continue", async () => {
 // the frame) and held sideways (844 × 390, es, scrolled) its target is 44 px high, it is named in the page's language and a tap
 // pauses the frame.
 await smokeBlock("preview-pause", async () => {
+  // --- first-screen --- (round five S4.2) the badge of a running preview reads the page's own word (SiteRedesign.hero.live: Running)
+  const heroWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).SiteRedesign.hero]));
   const frameOf = (p) => p.evaluate(() => document.querySelector('[data-testid="live-preview"] canvas')?.toDataURL() ?? null);
   const stateOf = (p) =>
     p.evaluate(() => {
@@ -26312,8 +26773,8 @@ await smokeBlock("preview-pause", async () => {
     }
   }
   check(
-    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Live badge",
-    !desk.error && desk.live && desk.before?.badge === "Live" && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === "Live",
+    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Running badge",
+    !desk.error && desk.live && heroWords.en.live === "Running" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
     `(${JSON.stringify(desk)})`,
   );
 
@@ -26349,6 +26810,7 @@ await smokeBlock("preview-pause", async () => {
       await p.getByTestId("live-preview").scrollIntoViewIfNeeded();
       run.live = await drawn(p);
       await p.waitForTimeout(500);
+      run.running = (await stateOf(p))?.badge ?? null; // --- first-screen --- (the badge while the preview runs)
       const button = p.getByRole("button", { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       run.scrollY = await p.evaluate(() => Math.round(window.scrollY));
@@ -26358,7 +26820,7 @@ await smokeBlock("preview-pause", async () => {
       await p.waitForTimeout(1500);
       run.still = !!a && a === (await frameOf(p));
       run.state = await stateOf(p);
-      run.ok = run.live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
+      run.ok = run.live && run.running === heroWords[locale].live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
     } catch (err) {
       run.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -26367,7 +26829,7 @@ await smokeBlock("preview-pause", async () => {
     touch.push(run);
   }
   check(
-    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
+    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, the running preview's badge reads the page's word for Running, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
     touch.every((r) => !r.error && r.ok),
     `(${JSON.stringify(touch)})`,
   );
@@ -27722,6 +28184,554 @@ await smokeBlock("studio-keyboard", async () => {
     phones.length === 3 && phones[0].sheetBefore === true && phones[1].sheetBefore === true && phones.every((r) => !r.error && !r.dialog && (r.skipped || (r.running && r.onCancel === words.en.cancel && r.cancelled && r.sheetAfter === r.sheetBefore && r.escapes === 0 && r.afterInBar && r.after.startsWith(words.en.fast) && r.sideways <= 0))),
     `(${JSON.stringify(phones)})`,
   );
+});
+
+await smokeBlock("kept-run", async () => {
+  // --- kept-run --- (round five S3.1) A saved preset and a project file keep the run pinned on the page. On a link whose
+  // seed-7 run ends at a second other seeds do not (one ring, a 10 s clip): a preset saved there says so before the save and
+  // in its row, and its seed is stored beside the presets; Load after a mode change, and in a later visit, pins seed 7 again
+  // (the strip, the address) and the run ends on the link's second; a preset saved with no run loads unpinned, a save with
+  // no run under a kept name drops the old seed, and Delete drops the preset's run; the list keeps its place whether the
+  // note shows or not. A project exported on the pinned run carries the seed and its import pins it and says so; one
+  // exported with no run has no seed and opens as before. On a 390 × 844 phone (en, pl, es) Saved Presets opens on the name
+  // field, above the Bouncing Orbs presets. (The plan's bare ?mode=classic&seed=7 never ends inside a minute, so it has no
+  // end second to compare: the run here is the suite's own short seed-7 run.)
+  const LINK = "mode=classic&wc=1&gap=1&dur=10&seed=7";
+  const LOOSE = "mode=classic&wc=1&gap=1&dur=10";
+  const RUNS_KEY = "jumpingballslive_preset_runs";
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => {
+    const m = JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"));
+    return [l, { note: m.Controls.presetSavesRun, withRun: m.Controls.presetWithRun, name: m.Controls.presetPlaceholder }];
+  }));
+  const krErrors = [];
+  const watch = (p, tag) => {
+    p.on("pageerror", (e) => krErrors.push(`pageerror (${tag}): ${e.message}`));
+    p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && krErrors.push(`console (${tag}): ${m.text()}`));
+  };
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+    await p.waitForTimeout(600);
+  };
+  /** The run on the stage: the canvas's seed, the strip's seed and its pin mark, the address's seed and mode. */
+  const runOf = (p) =>
+    p.evaluate(() => {
+      const strip = document.querySelector('[data-testid="stage-strip"] [data-strip="seed"]');
+      const q = new URLSearchParams(location.search);
+      return { seed: document.querySelector("main canvas")?.getAttribute("data-seed") ?? null, strip: strip?.querySelector(".num")?.textContent ?? null, pinned: !!strip?.querySelector('[role="img"]'), link: q.get("seed"), mode: q.get("mode") };
+    });
+  /** Waits until the page plays `mode` with `seed` in its address (null: no seed there), then reads the run. */
+  const settled = async (p, mode, seed) => {
+    await p.waitForFunction(({ mode, seed }) => { const q = new URLSearchParams(location.search); return q.get("mode") === mode && q.get("seed") === seed; }, { mode, seed }, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(900); // (the strip reads the engine twice a second)
+    return runOf(p);
+  };
+  const isSeven = (r) => !!r && r.seed === "7" && r.strip === "7" && r.pinned && r.link === "7" && r.mode === "classic";
+  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  /** Start pressed and the run played out: the second its run-end card names. */
+  const playToEnd = async (p) => {
+    await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
+    return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 60000 }).catch(() => ""));
+  };
+  const nameField = (p, locale = "en") => p.getByPlaceholder(words[locale].name);
+  const openPresets = async (p) => {
+    if (!(await nameField(p).isVisible().catch(() => false))) await p.getByRole("toolbar").getByRole("button", { name: "Saved Presets", exact: true }).click();
+    await nameField(p).waitFor({ timeout: 10000 });
+  };
+  const savePreset = async (p, name) => {
+    await nameField(p).fill(name);
+    await p.getByRole("button", { name: "Save", exact: true }).click();
+    await p.waitForTimeout(250);
+  };
+  const row = (p, name) => p.locator("#studio-block-presets li", { hasText: new RegExp(`^${name}`) }).first();
+  /** What the Saved Presets block shows: the note, each row's name and whether it says "with its run", the stored runs, and how far the list sits under the name field. */
+  const presetsOf = (p) =>
+    p.evaluate((key) => {
+      const block = document.querySelector("#studio-block-presets");
+      const input = block?.querySelector("input[maxlength='30']");
+      const list = block?.querySelector("ul");
+      return {
+        note: (block?.querySelector('[data-testid="preset-run-note"]')?.textContent ?? "").trim(),
+        rows: [...(block?.querySelectorAll("li") ?? [])].map((li) => ({ name: li.querySelector("span > span")?.textContent ?? "", run: (li.querySelector('[data-testid="preset-with-run"]')?.textContent ?? "").trim() })),
+        stored: localStorage.getItem(key),
+        gap: input && list ? Math.round(list.getBoundingClientRect().top - input.getBoundingClientRect().bottom) : null,
+      };
+    }, RUNS_KEY);
+  const openProject = async (p) => {
+    if (!(await p.getByTestId("project-section").isVisible().catch(() => false))) await p.getByRole("button", { name: /Project file/ }).click();
+    await p.getByTestId("project-section").waitFor({ timeout: 5000 });
+  };
+  const exportProject = async (p, name) => {
+    await openProject(p);
+    await p.locator("#project-name").fill(name);
+    const [download] = await Promise.all([p.waitForEvent("download", { timeout: 20000 }), p.getByRole("button", { name: /Export project/ }).click()]);
+    const file = path.join(outDir, `kept-run-${download.suggestedFilename()}`);
+    await download.saveAs(file);
+    return { file, json: JSON.parse(fs.readFileSync(file, "utf8")) };
+  };
+  const importProject = async (p, file) => {
+    await openProject(p);
+    await p.locator("#project-file-input").setInputFiles(file);
+    return p.getByTestId("project-status").innerText({ timeout: 20000 }).catch(() => "");
+  };
+
+  // (a) presets and (b) project files, at 1280 × 720 in one browser (its storage is the visitor's)
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      watch(p, "desk");
+      // the link's own run: the second every later run has to end on
+      await studio(p, LINK);
+      desk.link = await runOf(p);
+      desk.linkEnd = await playToEnd(p);
+      // a preset saved on the pinned run
+      await studio(p, LINK);
+      await openPresets(p);
+      desk.before = await presetsOf(p);
+      await savePreset(p, "Seven");
+      desk.saved = await presetsOf(p);
+      desk.storedPresets = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("jumpingballslive_saved_settings") ?? "{}")));
+      await p.screenshot({ path: path.join(outDir, "kept-run-saved.png") });
+      // another mode (the strip's arrow), then Load: seed 7 again, and the link's end
+      await p.getByTestId("stage-mode-next").click();
+      await p.waitForFunction(() => new URLSearchParams(location.search).get("mode") !== "classic", null, { timeout: 10000 }).catch(() => {});
+      await p.waitForTimeout(900);
+      desk.away = await runOf(p);
+      await openPresets(p);
+      await row(p, "Seven").getByRole("button", { name: "Load", exact: true }).click();
+      desk.loaded = await settled(p, "classic", "7");
+      await p.screenshot({ path: path.join(outDir, "kept-run-loaded.png") });
+      desk.loadedEnd = await playToEnd(p);
+      // a later visit: another address, the same browser
+      await studio(p, "mode=box");
+      await openPresets(p);
+      desk.later = await presetsOf(p);
+      await row(p, "Seven").getByRole("button", { name: "Load", exact: true }).click();
+      desk.laterLoaded = await settled(p, "classic", "7");
+      desk.laterEnd = await playToEnd(p);
+      // a preset saved with no run pinned
+      await studio(p, LOOSE);
+      await openPresets(p);
+      desk.looseBefore = await presetsOf(p);
+      await savePreset(p, "Loose");
+      desk.looseSaved = await presetsOf(p);
+      await studio(p, "mode=box&seed=9");
+      await openPresets(p);
+      await row(p, "Loose").getByRole("button", { name: "Load", exact: true }).click();
+      desk.looseLoaded = await settled(p, "classic", null);
+      // no run pinned now: a save under the kept name drops its old seed
+      await openPresets(p);
+      await savePreset(p, "Seven");
+      desk.resaved = await presetsOf(p);
+      // Delete drops the run of a preset that keeps one
+      await studio(p, LINK);
+      await openPresets(p);
+      await savePreset(p, "Gone");
+      desk.gone = await presetsOf(p);
+      await row(p, "Gone").getByRole("button", { name: "Delete preset" }).click();
+      await p.waitForTimeout(250);
+      desk.deleted = await presetsOf(p);
+      // (b) a project exported on the pinned run, opened on another mode
+      const kept = await exportProject(p, "Kept run");
+      desk.keptFile = { extras: kept.json.extras, version: kept.json.version, mode: kept.json.settings?.mode };
+      await studio(p, "mode=box");
+      desk.keptStatus = await importProject(p, kept.file);
+      desk.keptRun = await settled(p, "classic", "7");
+      await p.screenshot({ path: path.join(outDir, "kept-run-project.png") });
+      desk.keptEnd = await playToEnd(p);
+      // and one exported with no run pinned: no seed in the file, and it opens as before
+      await studio(p, LOOSE);
+      const plain = await exportProject(p, "Plain");
+      desk.plainFile = { extras: plain.json.extras, hasSeed: "seed" in (plain.json.extras ?? {}) };
+      await studio(p, "mode=box&seed=9");
+      desk.plainStatus = await importProject(p, plain.file);
+      desk.plainRun = await settled(p, "classic", null);
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const rowNamed = (seen, name) => seen?.rows?.find((r) => r.name === name);
+  const endsOnLink = (sec) => Number.isFinite(desk.linkEnd) && sec === desk.linkEnd;
+  check(
+    "kept-run: a preset saved on a pinned run says so under the name field and in its row, and its seed is stored beside the presets",
+    !desk.error && isSeven(desk.link) && desk.before?.note === words.en.note && rowNamed(desk.saved, "Seven")?.run === words.en.withRun && desk.saved?.stored === '{"Seven":7}' && desk.storedPresets?.includes("Seven"),
+    `(${JSON.stringify({ error: desk.error, link: desk.link, before: desk.before, saved: desk.saved, presets: desk.storedPresets })})`,
+  );
+  check(
+    "kept-run: Load after a mode change pins the preset's seed again (the stage, the strip, the address), and the run ends on the link's second",
+    !desk.error && !!desk.away && desk.away.mode !== "classic" && !desk.away.pinned && isSeven(desk.loaded) && endsOnLink(desk.loadedEnd),
+    `(link's run ends at ${desk.linkEnd} s, loaded at ${desk.loadedEnd} s, ${JSON.stringify({ away: desk.away, loaded: desk.loaded })})`,
+  );
+  check(
+    "kept-run: in a later visit the preset still says it keeps its run, and Load plays the same run",
+    !desk.error && rowNamed(desk.later, "Seven")?.run === words.en.withRun && desk.later?.note === "" && isSeven(desk.laterLoaded) && endsOnLink(desk.laterEnd),
+    `(ends at ${desk.laterEnd} s, ${JSON.stringify({ later: desk.later, loaded: desk.laterLoaded })})`,
+  );
+  check(
+    "kept-run: a preset saved with no run pinned says nothing of one and loads unpinned, as before",
+    !desk.error && desk.looseBefore?.note === "" && rowNamed(desk.looseSaved, "Loose")?.run === "" && desk.looseSaved?.stored === '{"Seven":7}' && !!desk.looseLoaded && desk.looseLoaded.mode === "classic" && !desk.looseLoaded.pinned && desk.looseLoaded.link === null,
+    `(${JSON.stringify({ before: desk.looseBefore, saved: desk.looseSaved, loaded: desk.looseLoaded })})`,
+  );
+  check(
+    "kept-run: a save with no run under a name that kept one drops the old seed, and Delete drops the run of the preset it removes",
+    !desk.error && rowNamed(desk.resaved, "Seven")?.run === "" && desk.resaved?.stored === "{}" && rowNamed(desk.gone, "Gone")?.run === words.en.withRun && desk.gone?.stored === '{"Gone":7}' && !rowNamed(desk.deleted, "Gone") && desk.deleted?.stored === "{}",
+    `(${JSON.stringify({ resaved: desk.resaved, gone: desk.gone, deleted: desk.deleted })})`,
+  );
+  check(
+    "kept-run: the list of presets sits as far under the name field with the note as without it",
+    !desk.error && desk.saved?.gap !== null && desk.saved?.gap !== undefined && desk.saved.gap === desk.looseSaved?.gap && desk.saved.gap === desk.later?.gap,
+    `(gap with the note ${desk.saved?.gap} px, without ${desk.looseSaved?.gap} px and ${desk.later?.gap} px)`,
+  );
+  check(
+    "kept-run: a project exported on a pinned run carries its seed (the file's version stays 1), and its import pins the seed, says so and plays the link's run",
+    !desk.error && desk.keptFile?.extras?.seed === 7 && desk.keptFile.version === 1 && desk.keptFile.mode === "classic" && desk.keptStatus === "Opened “Kept run” with its run." && isSeven(desk.keptRun) && endsOnLink(desk.keptEnd),
+    `(status "${desk.keptStatus}", ends at ${desk.keptEnd} s, ${JSON.stringify({ file: desk.keptFile, run: desk.keptRun })})`,
+  );
+  check(
+    "kept-run: a project exported with no run pinned has no seed in its file and opens unpinned with the words it had",
+    !desk.error && !!desk.plainFile && !desk.plainFile.hasSeed && desk.plainStatus === "Opened “Plain”." && !!desk.plainRun && desk.plainRun.mode === "classic" && !desk.plainRun.pinned && desk.plainRun.link === null,
+    `(status "${desk.plainStatus}", ${JSON.stringify({ file: desk.plainFile, run: desk.plainRun })})`,
+  );
+
+  // (c) a 390 × 844 phone, in en, pl and es: the sheet opens on the visitor's own presets
+  const phones = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      watch(p, `phone ${locale}`);
+      await studio(p, "mode=classic&seed=7", locale);
+      await p.locator('.studio-rail [data-section="presets"]').first().click();
+      await nameField(p, locale).waitFor({ timeout: 10000 });
+      await p.waitForTimeout(900); // (the sheet has opened and scrolled to the group)
+      const seen = await p.evaluate(() => {
+        const block = document.querySelector("#studio-block-presets");
+        const input = block?.querySelector("input[maxlength='30']");
+        const orbs = block?.querySelector('[data-testid="orb-grid-presets"]');
+        const note = block?.querySelector('[data-testid="preset-run-note"]');
+        const rail = document.querySelector(".studio-rail")?.getBoundingClientRect().top ?? window.innerHeight;
+        const box = (el) => (el ? el.getBoundingClientRect() : null);
+        const i = box(input);
+        const o = box(orbs);
+        const n = box(note);
+        return {
+          input: i && [Math.round(i.top), Math.round(i.bottom)],
+          orbs: o && Math.round(o.top),
+          chips: orbs?.querySelectorAll("button").length ?? 0,
+          inView: !!i && i.top >= 0 && i.bottom <= rail,
+          note: (note?.textContent ?? "").trim(),
+          noteFits: !!note && !!n && note.scrollWidth <= note.clientWidth + 1 && n.height <= 20 && n.bottom <= rail,
+          sideways: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      phones.push({ locale, ...seen, wants: words[locale].note });
+      if (locale !== "es") await p.screenshot({ path: path.join(outDir, `kept-run-phone-${locale}.png`) });
+    } catch (err) {
+      phones.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "kept-run: on a 390 × 844 phone (en, pl, es) Saved Presets opens on the name field, in view and above the Bouncing Orbs presets, which stay in the group, and the note under it fits on one line",
+    phones.length === 3 && phones.every((r) => !r.error && !!r.input && r.orbs !== null && r.input[1] <= r.orbs && r.inView && r.chips >= 9 && r.note === r.wants && r.noteFits && r.sideways <= 0),
+    `(${JSON.stringify(phones)})`,
+  );
+  check("kept-run: no page errors", krErrors.length === 0, krErrors.length ? `\n   ${krErrors.slice(0, 5).join("\n   ")}` : "");
+});
+
+await smokeBlock("clip-check", async () => {
+  // --- clip-check --- (round five S4.1) Recording's Clip check plays the page's own run ahead and names three facts. On the
+  // plan's Classic link with a 15 s clip the Ending line names the run's own end and offers the one fix; played at 8x, the
+  // run-end card names the same second; the fix sets the length and the next check reads "inside the clip"; the strip shows
+  // the seed pinned, and a check on an unpinned link pins the run it checked. A heavy 60 s clip checked at 4x CPU throttle
+  // keeps the stage drawing, and Stop mid check leaves the rows empty and the page answering; Focus Shot gives the loop note; the panel's scroll height is the same
+  // before and after a result; nothing runs until asked; a split screen offers no row; on a 390 × 844 phone (en, pl, es)
+  // the footer is there, the targets are 44 px and nothing scrolls sideways.
+  // (S4 review) The heavy case plays a pinned seed, so it checks the same run every time; a double tap on Check starts one check;
+  // Bouncing Orbs' Ending line names the second its run-end card names; the lines are a live list named after the row; the fix
+  // gives the focus back to Check; and a check on an unpinned link pins the run at the press, so a recording started while it
+  // plays never jumps back to 0 s when the check ends.
+  const LINK = "mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&res=500x500";
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).ClipCheck]));
+  const rowName = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8")).Controls.clipCheck;
+  const ccErrors = [];
+  const watch = (p, tag) => {
+    p.on("pageerror", (e) => ccErrors.push(`pageerror (${tag}): ${e.message}`));
+    p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && ccErrors.push(`console (${tag}): ${m.text()}`));
+  };
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+    await p.waitForTimeout(800);
+  };
+  /** Opens Recording and its Clip check row (desk: the toolbar; phone: the rail). */
+  const openCheck = async (p, phone = false) => {
+    if (phone) await p.locator('.studio-rail [data-section="recording"]').first().click();
+    else await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click();
+    const row = p.locator('[data-recording-row="check"]');
+    await row.waitFor({ timeout: 10000 });
+    if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+    await p.getByTestId("clip-check").waitFor({ timeout: 10000 });
+    await p.getByTestId("clip-check").scrollIntoViewIfNeeded();
+  };
+  /** What the row shows: its state, the status words, each line's id, words and text, the fix's length and the footer. */
+  const readCheck = (p) =>
+    p.evaluate(() => {
+      const root = document.querySelector('[data-testid="clip-check"]');
+      return {
+        state: root?.getAttribute("data-state") ?? null,
+        status: root?.querySelector("[data-clip-check-status] [role=status]")?.textContent ?? "",
+        lines: [...(root?.querySelectorAll("[data-clip-check-line]") ?? [])].map((li) => ({ id: li.getAttribute("data-clip-check-line"), words: li.getAttribute("data-words"), state: li.getAttribute("data-state"), text: li.querySelector(":scope > span:not([aria-hidden])")?.textContent ?? "" })),
+        fix: root?.querySelector("[data-clip-check-fix]")?.getAttribute("data-clip-check-fix") ?? null,
+        footer: root?.querySelector(":scope > p:last-child")?.textContent ?? "",
+      };
+    });
+  const runCheck = async (p) => {
+    await p.locator("[data-clip-check-run]").click();
+    await p.waitForSelector('[data-testid="clip-check"][data-state="done"]', { timeout: 120000 });
+    return readCheck(p);
+  };
+  const lineOf = (r, id) => r?.lines?.find((l) => l.id === id) ?? null;
+  const secOf = (text) => Number(/(\d+\.\d) s/.exec(text ?? "")?.[1] ?? NaN);
+  const stripOf = (p) =>
+    p.evaluate(() => {
+      const s = document.querySelector('[data-testid="stage-strip"] [data-strip="seed"]');
+      return { seed: s?.querySelector(".num")?.textContent ?? null, pinned: !!s?.querySelector('[role="img"]'), link: new URLSearchParams(location.search).get("seed"), dur: new URLSearchParams(location.search).get("dur") };
+    });
+  const panelHeight = (p) => p.evaluate(() => document.getElementById("studio-panel-body")?.scrollHeight ?? -1);
+  /** Start pressed at 8x and the run played out: the second its run-end card names. */
+  const playToEnd = async (p) => {
+    await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
+    await p.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+    return Number(/(\d+\.\d)s/.exec(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 90000 }).catch(() => ""))?.[1] ?? NaN);
+  };
+
+  // (a) 1280 × 720, en: the plan's link with seed 21 and a 15 s clip
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      watch(p, "desk");
+      await studio(p, `${LINK}&seed=21&dur=15`);
+      await openCheck(p);
+      desk.idle = await readCheck(p);
+      desk.before = await panelHeight(p);
+      desk.first = await runCheck(p);
+      desk.after = await panelHeight(p);
+      desk.list = await p.evaluate(() => { const ul = document.querySelector('[data-testid="clip-check"] ul'); return { label: ul?.getAttribute("aria-label") ?? null, live: ul?.getAttribute("aria-live") ?? null }; });
+      desk.strip = await stripOf(p);
+      await p.screenshot({ path: path.join(outDir, "clip-check-desk.png") });
+      desk.card = await playToEnd(p);
+      await p.locator("[data-clip-check-fix]").click({ timeout: 10000 });
+      await p.waitForTimeout(600);
+      desk.fixed = { ...(await readCheck(p)), ...(await stripOf(p)) };
+      desk.focus = await p.evaluate(() => (document.activeElement?.hasAttribute("data-clip-check-run") ? "check" : (document.activeElement?.tagName ?? null)));
+      desk.again = await runCheck(p);
+      desk.againStrip = await stripOf(p);
+      // the same link unpinned: the check pins the run it checked, and the card names its second
+      await studio(p, `${LINK}&dur=15`);
+      await openCheck(p);
+      desk.loose = await runCheck(p);
+      await p.waitForTimeout(900); // (the strip reads the engine twice a second)
+      desk.looseStrip = await stripOf(p);
+      desk.looseCard = await playToEnd(p);
+      // Focus Shot loops
+      await studio(p, "mode=ellipseFoci");
+      await openCheck(p);
+      desk.loop = await runCheck(p);
+      // Bouncing Orbs: the stage ends its run at the clip at the latest; the line names the second the card names
+      await studio(p, "mode=orbGrid&seed=3");
+      await openCheck(p);
+      desk.orbs = await runCheck(p);
+      desk.orbsCard = await playToEnd(p);
+      // a split screen offers no row
+      await studio(p, "mode=classic&ac=2");
+      await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click();
+      await p.waitForTimeout(500);
+      desk.splitRow = await p.locator('[data-recording-row="check"]').count();
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const endFirst = lineOf(desk.first, "ending");
+  check(
+    "clip-check: nothing runs until asked: the row opens with Check this run and three empty lines",
+    !desk.error && desk.idle?.state === "idle" && desk.idle.status === "" && desk.idle.lines.length === 3 && desk.idle.lines.every((l) => l.words === "" && l.text === ""),
+    `(${JSON.stringify(desk.idle ?? desk.error)})`,
+  );
+  check(
+    "clip-check: on the plan's link with a 15 s clip the Ending line names 36.4 s and 15 s and offers Set Clip Length to 38 s, with the footer and three lines",
+    !desk.error && endFirst?.words === "ending.outside" && secOf(endFirst.text) === 36.4 && endFirst.text.includes("15 s") && desk.first.fix === "38" && desk.first.lines.every((l) => l.words !== "") && desk.first.footer === words.en.footer,
+    `(${JSON.stringify(desk.first ?? desk.error)})`,
+  );
+  check("clip-check: the panel's scroll height is the same before and after a result", !desk.error && desk.before > 0 && desk.before === desk.after, `(${desk.before} → ${desk.after})`);
+  check("clip-check: the strip shows the checked seed pinned", !desk.error && desk.strip?.seed === "21" && desk.strip.pinned && desk.strip.link === "21", `(${JSON.stringify(desk.strip)})`);
+  check("clip-check: played at 8x, the run-end card names the Ending line's second", !desk.error && desk.card === secOf(endFirst?.text), `(card ${desk.card} s, line "${endFirst?.text}")`);
+  const endAgain = lineOf(desk.again, "ending");
+  check(
+    "clip-check: the fix sets Clip Length to 38 s and says the check is out of date; the next check reads inside the clip, on the same pinned seed",
+    !desk.error && desk.fixed?.dur === "38" && desk.fixed.state === "stale" && desk.fixed.status === words.en.stale && endAgain?.words === "ending.ok" && secOf(endAgain.text) === 36.4 && desk.again.fix === null && desk.againStrip?.seed === "21" && desk.againStrip.pinned,
+    `(${JSON.stringify({ fixed: desk.fixed, again: desk.again, strip: desk.againStrip })})`,
+  );
+  const endLoose = lineOf(desk.loose, "ending");
+  check(
+    "clip-check: on an unpinned link the check pins the run it checked (strip, address, status) and the run-end card names its Ending second",
+    !desk.error && desk.loose?.status === words.en.pinned && !!desk.looseStrip?.link && desk.looseStrip.seed === desk.looseStrip.link && desk.looseStrip.pinned && Number.isFinite(secOf(endLoose?.text)) && desk.looseCard === secOf(endLoose.text),
+    `(${JSON.stringify({ loose: desk.loose, strip: desk.looseStrip, card: desk.looseCard })})`,
+  );
+  check("clip-check: Focus Shot gives the loop note and no fix", !desk.error && lineOf(desk.loop, "ending")?.words === "ending.loop" && desk.loop.fix === null, `(${JSON.stringify(desk.loop)})`);
+  const endOrbs = lineOf(desk.orbs, "ending");
+  check(
+    "clip-check: Bouncing Orbs' Ending line says the run ends inside the clip, offers no fix, and names the second its run-end card names at 8x",
+    !desk.error && endOrbs?.words === "ending.ok" && desk.orbs.fix === null && Number.isFinite(desk.orbsCard) && desk.orbsCard === secOf(endOrbs.text),
+    `(${JSON.stringify({ orbs: desk.orbs, card: desk.orbsCard })})`,
+  );
+  check(
+    "clip-check: the lines are a polite live list named after the row, and the fix gives the focus back to Check this run",
+    !desk.error && desk.list?.label === rowName && desk.list.live === "polite" && desk.focus === "check",
+    `(${JSON.stringify({ list: desk.list, focus: desk.focus })})`,
+  );
+  check("clip-check: a split screen offers no Clip check row", !desk.error && desk.splitRow === 0, `(${desk.splitRow})`);
+
+  // (b) a heavy run (Multiply's start look: no end within 90 s) with a 60 s clip at 4x CPU throttle: the stage keeps
+  // drawing while the check plays, and Stop in mid check leaves the rows empty and the page answering
+  const slow = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let cdp = null;
+    try {
+      const p = await c.newPage();
+      watch(p, "stop");
+      await studio(p, "mode=multiply&dur=60&seed=7");
+      await openCheck(p);
+      cdp = await c.newCDPSession(p);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.locator("[data-clip-check-run]").dblclick();
+      await p.waitForTimeout(600);
+      slow.doubled = await readCheck(p);
+      await p.evaluate(() => {
+        window.__ccGaps = [];
+        let last = performance.now();
+        const tick = (t) => { window.__ccGaps.push(t - last); last = t; if (!window.__ccStop) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      });
+      await p.waitForTimeout(3000);
+      slow.mid = await readCheck(p);
+      slow.gaps = await p.evaluate(() => { const g = window.__ccGaps.slice(1); return { frames: g.length, max: Math.round(Math.max(0, ...g)) }; });
+      const t0 = Date.now();
+      await p.locator("[data-clip-check-run]").click();
+      await p.waitForSelector('[data-testid="clip-check"][data-state="idle"]', { timeout: 5000 });
+      slow.stopMs = Date.now() - t0;
+      slow.stopped = await readCheck(p);
+      const t1 = Date.now();
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(true))));
+      slow.frameMs = Date.now() - t1;
+      await p.evaluate(() => { window.__ccStop = true; });
+    } catch (err) {
+      slow.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+      await c.close().catch(() => {});
+    }
+  }
+  check("clip-check: a double tap on Check starts one check: it still runs 0.6 s later", !slow.error && slow.doubled?.state === "running", `(${JSON.stringify({ doubled: slow.doubled?.state, error: slow.error })})`);
+  check(
+    "clip-check: while a heavy 60 s clip is checked at 4x CPU the stage keeps drawing (no frame gap of 250 ms in 3 s)",
+    !slow.error && slow.mid?.state === "running" && slow.gaps?.frames >= 12 && slow.gaps.max < 250,
+    `(${JSON.stringify({ mid: slow.mid?.state, gaps: slow.gaps, error: slow.error })})`,
+  );
+  check(
+    "clip-check: Stop in mid check leaves the rows empty and the page answering",
+    !slow.error && slow.mid?.state === "running" && slow.mid.status === words.en.checking && slow.stopped?.state === "idle" && slow.stopped.lines.every((l) => l.words === "" && l.text === "") && slow.stopMs < 1500 && slow.frameMs < 1000,
+    `(${JSON.stringify({ mid: slow.mid?.state, stopped: slow.stopped?.state, stopMs: slow.stopMs, frameMs: slow.frameMs, error: slow.error })})`,
+  );
+
+  // (b2) an unpinned heavy link at 2x CPU: Check pins the run at the press (the strip and the address name it while the check
+  // plays), and Record Video pressed while it plays records that run: the stage's clock never goes back until the check is done
+  const rec = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let cdp = null;
+    try {
+      const p = await c.newPage();
+      watch(p, "record");
+      await studio(p, "mode=multiply&dur=60");
+      await openCheck(p);
+      cdp = await c.newCDPSession(p);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 2 });
+      await p.locator("[data-clip-check-run]").click();
+      await p.waitForTimeout(700); // (the strip reads the engine twice a second)
+      rec.press = { ...(await readCheck(p)), ...(await stripOf(p)) };
+      await p.getByRole("button", { name: /Record Video/ }).first().click({ timeout: 10000 });
+      await p.waitForTimeout(500);
+      const clock = () => p.evaluate(() => parseFloat(document.querySelector('[data-testid="stage-time"] .tabular-nums')?.textContent ?? "NaN"));
+      const recording = () => p.getByRole("button", { name: /Stop & Export/ }).count();
+      rec.samples = [];
+      let doneAt = -1;
+      // (until the check is done and 1.5 s after it, and for 3 s of the recording at least: an unpinned seed's check can end at once)
+      for (let i = 0; i < 160 && (doneAt < 0 || i < doneAt + 6 || i < 12); i++) {
+        const state = (await readCheck(p)).state;
+        rec.samples.push({ t: await clock(), on: (await recording()) > 0, state });
+        if (state !== "running" && doneAt < 0) doneAt = i;
+        await p.waitForTimeout(250);
+      }
+      rec.end = await stripOf(p);
+    } catch (err) {
+      rec.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+      await c.close().catch(() => {});
+    }
+  }
+  const recOn = (rec.samples ?? []).filter((x) => x.on && Number.isFinite(x.t));
+  const recBack = recOn.reduce((worst, x, i) => (i === 0 ? worst : Math.max(worst, recOn[i - 1].t - x.t)), 0);
+  check(
+    "clip-check: on an unpinned link Check pins the run at the press, and a recording started while the check plays never jumps back (its clock only moves on)",
+    !rec.error && rec.press?.pinned && !!rec.press.link && rec.press.seed === rec.press.link && recOn.length >= 8 && recBack <= 0.25 && rec.end?.seed === rec.press.seed && rec.end.pinned,
+    `(${JSON.stringify({ press: rec.press && { state: rec.press.state, seed: rec.press.seed, pinned: rec.press.pinned, link: rec.press.link }, recorded: recOn.length, back: recBack, checkDone: (rec.samples ?? []).findIndex((x) => x.state !== "running"), end: rec.end, error: rec.error, first: recOn.slice(0, 3), last: recOn.slice(-3) })})`,
+  );
+
+  // (c) a 390 × 844 phone, in en, pl and es
+  const phones = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      watch(p, `phone ${locale}`);
+      await studio(p, `${LINK}&seed=21&dur=15`, locale);
+      await openCheck(p, true);
+      const before = await panelHeight(p);
+      const r = await runCheck(p);
+      const seen = await p.evaluate(() => {
+        const h = (sel) => document.querySelector(sel)?.getBoundingClientRect().height ?? 0;
+        return { run: Math.round(h("[data-clip-check-run]")), fix: Math.round(h("[data-clip-check-fix]")), sideways: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      phones.push({ locale, footer: r.footer === words[locale].footer, ending: lineOf(r, "ending")?.words, before, after: await panelHeight(p), ...seen });
+      if (locale !== "es") await p.getByTestId("clip-check").screenshot({ path: path.join(outDir, `clip-check-phone-${locale}.png`) });
+    } catch (err) {
+      phones.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "clip-check: on a 390 × 844 phone (en, pl, es) the footer is there, Check and the fix are 44 px tall, the panel keeps its height and nothing scrolls sideways",
+    phones.length === 3 && phones.every((r) => !r.error && r.footer && r.ending === "ending.outside" && r.run >= 44 && r.fix >= 44 && r.before === r.after && r.sideways <= 0),
+    `(${JSON.stringify(phones)})`,
+  );
+  check("clip-check: no page errors", ccErrors.length === 0, ccErrors.length ? `\n   ${ccErrors.slice(0, 5).join("\n   ")}` : "");
 });
 
 await smokeBlock("merge-ring", async () => {

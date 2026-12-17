@@ -10,6 +10,7 @@ import { BALL_INTERACTION_KEYS } from "./sections/BallInteractionSection";
 import { BATCH_KEYS } from "./sections/BatchSection";
 import { BEAT_DROP_KEYS } from "./sections/BeatDropSection";
 import { BOT_KEYS } from "./sections/BotSection";
+import { CLIP_CHECK_KEYS } from "./studio/ClipCheck"; // --- clip-check ---
 import { BOX_ARENA_KEYS } from "./sections/BoxArenaSection";
 import { BULLSEYE_KEYS } from "./sections/BullseyeSection";
 import { MERGE_RING_KEYS } from "./sections/MergeRingSection"; // --- merge-ring ---
@@ -219,6 +220,8 @@ export interface PanelShown {
   videoBeats: boolean;
   batch: boolean;
   bot: boolean;
+  /** --- clip-check --- (round five S4.1) the Clip check row (offered where the page offers Find; absent: not offered). */
+  clipCheck?: boolean;
 }
 
 const MULTIPLIER_GROUP_SET: ReadonlySet<string> = new Set(MULTIPLIER_KEYS);
@@ -230,6 +233,7 @@ const RING_ESCAPE_SET: ReadonlySet<string> = new Set(RING_ESCAPE_KEYS); // --- r
 const VIDEO_BEATS_SET: ReadonlySet<string> = new Set(VIDEO_BEATS_KEYS);
 const BATCH_SET: ReadonlySet<string> = new Set(BATCH_KEYS);
 const BOT_SET: ReadonlySet<string> = new Set(BOT_KEYS);
+const CLIP_CHECK_SET: ReadonlySet<string> = new Set(CLIP_CHECK_KEYS); // --- clip-check ---
 /** The Split screen section's per-arena editor (ArenasSection's EDITOR_KEYS: everything after the count, layout and sound). */
 const SPLIT_EDITOR_SET: ReadonlySet<string> = new Set(SPLIT_SCREEN_KEYS.slice(3));
 /** A caption's form (everything but the section's heading and the Add buttons). */
@@ -266,6 +270,7 @@ export function sectionKeyShown(key: string, p: PanelShown, multipliers: boolean
   if (VIDEO_BEATS_SET.has(key)) return p.videoBeats;
   if (BATCH_SET.has(key)) return p.batch;
   if (BOT_SET.has(key)) return p.bot;
+  if (CLIP_CHECK_SET.has(key)) return !!p.clipCheck; // --- clip-check ---
   if (SPLIT_EDITOR_SET.has(key)) return p.arenas;
   if (CAPTION_FORM_SET.has(key)) return p.captions;
   if (key === "teamAdd") return p.teams;

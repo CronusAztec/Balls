@@ -37,8 +37,12 @@ import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
  * its Blueprints messages on the server): Continue names a remembered game "Bar Jump", where it said "Mode Lab".
  */
 
-/** --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine. */
-export const HERO_MODES: readonly ModeId[] = ["classic", "fightLeague", "maze", "songRing"];
+/**
+ * --- studio-first-open --- The modes of the phone's picture row: an escape, a battle, a maze and a rhythm machine.
+ * --- first-screen --- (round five S4.2) The battle is Square Battle Royale, the site's own squares, not Fight League's league of
+ * other people's characters (tests/heroRow.test.ts).
+ */
+export const HERO_MODES: readonly ModeId[] = ["classic", "battle", "maze", "songRing"];
 
 export default function Hero({ games = {} }: { games?: Readonly<Record<string, string>> }) {
   const t = useTranslations("SiteRedesign");

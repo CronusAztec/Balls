@@ -4,8 +4,9 @@
  * --- project-files --- The page's side of the project files (lib/project.ts): it gathers the settings and the media
  * uploaded in this session into `<name>.jumpingballslive.json` for "Export project", and loads such a file back – settings
  * first (like a preset), then every medium through the page's own upload handlers, then the project's own switches
- * over whatever those handlers turned on. The panel block (sections/ProjectSection.tsx) and the drop zone around
- * the panel (ProjectDropZone.tsx) only call `onExport()` / `onImport(file)`.
+ * over whatever those handlers turned on, then (--- kept-run ---) the run that was pinned when it was exported. The
+ * panel block (sections/ProjectSection.tsx) and the drop zone around the panel (ProjectDropZone.tsx) only call
+ * `onExport()` / `onImport(file)`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
@@ -25,6 +26,7 @@ import {
   projectFileName,
   projectMediaPatch,
   projectNameFromFileName,
+  projectRunSeed,
   projectSizeCheck,
   sanitizeProjectName,
   serializeProject,
@@ -96,6 +98,8 @@ export interface ProjectMediaActions {
   onCustomSoundSelect: (id: string | null) => Promise<void>;
   /** --- video-beats --- Imports a video / audio file for its beats (it becomes the music bed). */
   onBeatMediaUpload?: (file: File) => Promise<void>;
+  /** --- kept-run --- (round five S3.1) Pins the project's run once its settings and media are on the page. */
+  pinSeed?: (seed: number) => void;
 }
 
 export interface ProjectFilesOptions {
@@ -103,6 +107,11 @@ export interface ProjectFilesOptions {
   uploads: MutableRefObject<ProjectUploads>;
   media: ProjectMediaState;
   actions: ProjectMediaActions;
+  /**
+   * --- kept-run --- (round five S3.1) The seed of the run pinned on the page, as the page's links carry it (null: none, a
+   * split-screen race, a daily challenge): an exported project keeps it, and its import pins it again.
+   */
+  runSeed?: () => number | null;
   /**
    * --- review fix (recording-export) --- A batch render or a fast export is running: an import is refused with a status line
    * (the batch would put its own settings back over the project's, the export renders the settings it started with).
@@ -258,7 +267,8 @@ export function useProjectFiles(options: ProjectFilesOptions): { panel: ProjectP
       }
       const melody = o.media.customSoundId && SONGS.some((song) => song.id === o.media.customSoundId) ? o.media.customSoundId : null;
       const projectName = sanitizeProjectName(name) || `${SITE_SLUG}-${o.settings.mode}`;
-      const text = serializeProject(buildProject({ name: projectName, settings: o.settings, extras: { ballEmoji: o.media.ballEmoji, melody }, assets }));
+      const seed = o.runSeed?.() ?? undefined; // --- kept-run --- (the pinned run; with none the file has no seed key)
+      const text = serializeProject(buildProject({ name: projectName, settings: o.settings, extras: { ballEmoji: o.media.ballEmoji, melody, seed }, assets }));
       const blob = new Blob([text], { type: "application/json" });
       const file = projectFileName(projectName);
       download(blob, file);
@@ -308,6 +318,9 @@ export function useProjectFiles(options: ProjectFilesOptions): { panel: ProjectP
     else loads.push(actions.onCustomSoundSelect(project.extras.melody));
     await Promise.all(loads);
     actions.update(projectMediaPatch(project));
+    // --- kept-run --- the project's run, pinned last: every settings change above lets a pinned seed go
+    const seed = projectRunSeed(project);
+    if (seed !== null) actions.pinSeed?.(seed);
     return failed;
   }, []);
 
@@ -339,7 +352,8 @@ export function useProjectFiles(options: ProjectFilesOptions): { panel: ProjectP
         const projectName = result.project.name || projectNameFromFileName(file.name);
         setName(projectName);
         const skipped = result.project.skipped.length + failed.length; // --- review fix (security-robustness) --- (and the media that did not load)
-        setStatus(skipped ? { tone: "warn", key: "projectImportedSkipped", values: { name: projectName, count: skipped } } : { tone: "ok", key: "projectImported", values: { name: projectName } });
+        const withRun = projectRunSeed(result.project) !== null && !!latest.current.actions.pinSeed; // --- kept-run --- (said only when the run was pinned)
+        setStatus(skipped ? { tone: "warn", key: "projectImportedSkipped", values: { name: projectName, count: skipped } } : { tone: "ok", key: withRun ? "projectRunLoaded" : "projectImported", values: { name: projectName } });
       } catch (err) {
         console.error("Project import failed:", err);
         setStatus({ tone: "error", key: "projectErrorRead" });

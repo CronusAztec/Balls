@@ -480,6 +480,8 @@
     "loadBtn": "Wczytaj",
     "presetLoadLocked": "Dokończ lub zatrzymaj renderowanie partii, zanim wczytasz preset.",
     "deletePreset": "Usuń preset",
+    "presetWithRun": "z przebiegiem",
+    "presetSavesRun": "Preset zachowa ten przebieg.",
     "ballPhysicsTab": "Piłka i fizyka",
     "wallSettingsTab": "Ustawienia ścian",
     "visualEffectsTab": "Efekty wizualne",
@@ -638,6 +640,7 @@
     "resetSection": "Resetuj kategorię",
     "resetAll": "Resetuj wszystko",
     "resetAllTip": "Każde ustawienie tego trybu wraca do domyślnego. Cofnij przywraca poprzednie.",
+    "resetSectionNone": "Otwórz grupę, aby zresetować jej ustawienia.",
     "topTextTip": "Własny tekst wyświetlany nad areną.",
     "bottomTextTip": "Własny tekst wyświetlany pod areną.",
     "textSizeTip": "Dostosuj rozmiar czcionki nakładek tekstowych.",
@@ -1235,6 +1238,7 @@
     "projectErrorNotFile": "„{file}” nie jest plikiem projektu – wybierz plik .jumpingballslive.json.",
     "projectErrorRead": "Nie udało się otworzyć projektu.",
     "projectExportError": "Nie udało się zapisać projektu.",
+    "projectRunLoaded": "Otwarto „{name}” razem z przebiegiem.",
     "modeRace": "Wyścig kwadratów Grand Prix",
     "rcTitle": "Wyścig",
     "rcDesc": "Zawodnicy pędzą w dół toru z kołkami, lejkami, obrotowymi belkami, odbijaczami, dopalaczami i strefami zamiany. Każde uderzenie w przeszkodę to nuta, każde wyprzedzenie to dzwonek. Zwycięzca staje na podium.",
@@ -2561,7 +2565,9 @@
     "sbHintTouchStrings": "Nici są laserami. Dotknięcie jednej kosztuje twoją najstarszą nić.",
     "sbHintCollideStrings": "Każde zderzenie kosztuje wolniejszą kulkę jej najstarszą nić.",
     "sbDuel": "Finałowy pojedynek",
-    "sbDuelTip": "Gdy zostaną dwie kulki, polują na siebie, każde cięcie zwalnia czas, a bicie serca narasta aż do końca."
+    "sbDuelTip": "Gdy zostaną dwie kulki, polują na siebie, każde cięcie zwalnia czas, a bicie serca narasta aż do końca.",
+    "clipCheck": "Sprawdzenie klipu",
+    "clipCheckTip": "Odtwarza ten przebieg z wyprzedzeniem i przed eksportem podaje trzy fakty na jego temat."
   },
   "Modes": {
     "previewAlt": "Podgląd trybu {name}",
@@ -6146,7 +6152,7 @@
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
       "shelvesLabel": "Przejdź do rodziny",
-      "live": "Na żywo",
+      "live": "Odtwarzanie",
       "preview": "Podgląd",
       "previewLabel": "Podgląd na żywo: {mode}",
       "previewOpen": "Otwórz tryb {mode} w studiu",
@@ -7725,5 +7731,31 @@
       "hookOk": "Hook widać przez pierwsze sekundy, z dala od przycisków platformy.",
       "seriesOk": "Część serii, z nazwą na ekranie i stałą obsadą."
     }
+  },
+  "ClipCheck": {
+    "run": "Sprawdź ten przebieg",
+    "stop": "Zatrzymaj",
+    "checking": "Odtwarzam przebieg z wyprzedzeniem",
+    "stale": "Od sprawdzenia coś się zmieniło. Sprawdź jeszcze raz.",
+    "firstHit": {
+      "ok": "Pierwszy dźwięk po {sec} s.",
+      "late": "Pierwszy dźwięk po {sec} s. Klip zaczyna się od czekania.",
+      "none": "W tym klipie przebieg nie wydaje żadnego dźwięku."
+    },
+    "ending": {
+      "ok": "Przebieg kończy się po {sec} s i mieści się w klipie.",
+      "outside": "Przebieg kończy się po {sec} s. Klip urywa się po {clip} s.",
+      "loop": "Ten przebieg się zapętla, więc nie ma zakończenia. Opcja „Eksportuj całe pętle” ukrywa szew.",
+      "none": "Ten przebieg nie kończy się w ciągu {sec} s."
+    },
+    "words": {
+      "on": "Tekst jest w klipie od początku.",
+      "off": "Na początku nie ma tekstu. Dodaj Tekst u góry albo tekst w aplikacji, w której publikujesz."
+    },
+    "fix": {
+      "length": "Ustaw długość klipu na {sec} s"
+    },
+    "pinned": "Ten przebieg jest teraz przypięty.",
+    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
   }
 }

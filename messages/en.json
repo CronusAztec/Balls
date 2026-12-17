@@ -480,6 +480,8 @@
     "loadBtn": "Load",
     "presetLoadLocked": "Finish or stop the batch render before loading a preset.",
     "deletePreset": "Delete preset",
+    "presetWithRun": "with its run",
+    "presetSavesRun": "Saving keeps this run.",
     "ballPhysicsTab": "Ball & Physics",
     "wallSettingsTab": "Wall Settings",
     "visualEffectsTab": "Visual Effects",
@@ -638,6 +640,7 @@
     "resetSection": "Reset Category",
     "resetAll": "Reset All",
     "resetAllTip": "Every setting of this mode goes back to its default. Undo takes it back.",
+    "resetSectionNone": "Open a group to reset its settings.",
     "topTextTip": "Custom text overlay displayed above the physics arena.",
     "bottomTextTip": "Custom text overlay displayed below the physics arena.",
     "textSizeTip": "Adjust the font size of the text overlays.",
@@ -1235,6 +1238,7 @@
     "projectErrorNotFile": "“{file}” is not a project file – choose a .jumpingballslive.json file.",
     "projectErrorRead": "The project could not be opened.",
     "projectExportError": "The project could not be saved.",
+    "projectRunLoaded": "Opened “{name}” with its run.",
     "modeRace": "Square Racing Grand Prix",
     "rcTitle": "Race",
     "rcDesc": "Racers drop down a track of pegs, funnels, spinners, bumpers, turbo pads and swap zones. Every obstacle hit is a note, every overtake a chime. The winner gets a podium.",
@@ -2561,7 +2565,9 @@
     "sbHintTouchStrings": "The threads are lasers. Touching one costs you your oldest thread.",
     "sbHintCollideStrings": "Every crash costs the slower ball its oldest thread.",
     "sbDuel": "Final Duel",
-    "sbDuelTip": "When two balls are left they hunt each other, every cut slows time, and a heartbeat builds to the end."
+    "sbDuelTip": "When two balls are left they hunt each other, every cut slows time, and a heartbeat builds to the end.",
+    "clipCheck": "Clip check",
+    "clipCheckTip": "Plays this run ahead and reports three facts about it before you export."
   },
   "Modes": {
     "previewAlt": "{name} mode preview",
@@ -6146,7 +6152,7 @@
       "sub": "Pick one of {count} modes, tune the physics and press play. Free, in your browser, no account. Export a vertical clip ready to post. Pro removes the watermark.",
       "seeModes": "See the modes",
       "shelvesLabel": "Jump to a family",
-      "live": "Live",
+      "live": "Running",
       "preview": "Preview",
       "previewLabel": "Live preview: {mode}",
       "previewOpen": "Open {mode} in the studio",
@@ -7725,5 +7731,31 @@
       "hookOk": "The hook is on screen for the first seconds, clear of the platform's buttons.",
       "seriesOk": "Part of a series, with its label on screen and a recurring cast."
     }
+  },
+  "ClipCheck": {
+    "run": "Check this run",
+    "stop": "Stop",
+    "checking": "Playing the run ahead",
+    "stale": "Changed since this check. Check again.",
+    "firstHit": {
+      "ok": "First sound at {sec} s.",
+      "late": "First sound at {sec} s. The clip opens on a wait.",
+      "none": "The run makes no sound in this clip."
+    },
+    "ending": {
+      "ok": "The run ends at {sec} s, inside the clip.",
+      "outside": "The run ends at {sec} s. The clip stops at {clip} s.",
+      "loop": "This look loops. It has no ending to keep. Export whole loops keeps the seam clean.",
+      "none": "This run has no ending within {sec} s."
+    },
+    "words": {
+      "on": "Words are on the clip from the start.",
+      "off": "No words at the start. Add Top Text, or add text in the app you post from."
+    },
+    "fix": {
+      "length": "Set Clip Length to {sec} s"
+    },
+    "pinned": "This run is now pinned.",
+    "footer": "These are this site's own rules. They do not predict views."
   }
 }

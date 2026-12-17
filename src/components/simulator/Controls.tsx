@@ -62,6 +62,7 @@ import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- loop-foun
 import LoopClipsSection, { LOOP_CLIP_KEYS, type LoopClipsPanelProps } from "./sections/LoopClipsSection"; // --- loop-foundation ---
 import BotSection, { BOT_KEYS, type BotPanelProps } from "./sections/BotSection"; // --- viral-bot ---
 import PublishSection, { PUBLISH_KEYS } from "./sections/PublishSection"; // --- social-publish ---
+import ClipCheck, { CLIP_CHECK_KEYS, type ClipCheckPanelProps } from "./studio/ClipCheck"; // --- clip-check ---
 import AccountRow from "@/components/billing/AccountRow"; // --- paywall-gate --- Free or Pro, at the top of the Recording group
 // --- project-files --- the "Project file" block (Export / Import project) under Saved Presets
 import ProjectSection, { PROJECT_KEYS } from "./sections/ProjectSection";
@@ -196,6 +197,10 @@ export interface ControlsProps {
   onPaintPictureRemove: () => void;
   paintBeat: PaintBeatInfo;
   savedPresetNames: string[];
+  // --- kept-run --- (round five S3.1) the saved presets that keep a run (their row says so), and whether Save would keep one now
+  presetsWithRun?: string[];
+  presetKeepsRun?: boolean;
+  // --- end kept-run ---
   onSavePreset: (name: string) => void;
   onLoadPreset: (name: string) => void;
   onDeletePreset: (name: string) => void;
@@ -214,6 +219,8 @@ export interface ControlsProps {
   videoBeats?: VideoBeatsPanelProps;
   /** --- viral-bot --- the Viral video bot block after it: plans, scores and renders clips (left out without it). */
   bot?: BotPanelProps;
+  /** --- clip-check --- (round five S4.1) the Clip check row: the page plays its run ahead (left out where the page offers no Find). */
+  clipCheck?: ClipCheckPanelProps;
   /** --- bounce-math --- the engine's readout for the Bounce math block (its live values; the block works without it). */
   bounceMath?: BounceMathPanelProps;
   /** --- site-redesign --- the stage (strip, canvas, transport), laid out between the rail and the panel. */
@@ -343,6 +350,7 @@ SECTION_KEYS.ball.push(...BOUNCE_MATH_KEYS);
 // --- social-publish --- the Publish block (TikTok, Instagram, YouTube) closes the Recording section, after the Viral video bot block.
 SECTION_KEYS.recording.push(...PUBLISH_KEYS);
 SECTION_KEYS.recording.push(...LOOP_KEYS); // --- loop-foundation --- Export whole loops and the loop HUD
+SECTION_KEYS.recording.push(...CLIP_CHECK_KEYS); // --- clip-check --- (round five S4.1) the Clip check row, after the loops
 SECTION_KEYS.sound.push(...LOOP_CLIP_KEYS); // --- loop-foundation --- the loop families' clip slots
 
 // --- panel-basics --- Show Advanced Options: what each group shows only with the switch on, and how many of them a group
@@ -390,7 +398,7 @@ export function advancedCount(group: ControlSection, p: PanelShown, x: AdvancedS
 }
 
 /** --- panel-basics --- The Recording group's blocks that open from a named row, and their keys (the palette opens them). */
-const FOLD_ROWS = { batch: BATCH_KEYS, bot: BOT_KEYS, publish: PUBLISH_KEYS } as const;
+const FOLD_ROWS = { check: CLIP_CHECK_KEYS /* --- clip-check --- */, batch: BATCH_KEYS, bot: BOT_KEYS, publish: PUBLISH_KEYS } as const;
 type FoldRowId = keyof typeof FOLD_ROWS;
 const foldRowOf = (key: string): FoldRowId | null => (Object.keys(FOLD_ROWS) as FoldRowId[]).find((id) => (FOLD_ROWS[id] as readonly string[]).includes(key)) ?? null;
 
@@ -476,7 +484,7 @@ export default function Controls(props: ControlsProps) {
   // --- panel-basics --- the starter block (open unless the visitor closed it, or Show Advanced Options is on), the open
   // named rows of the Recording group, and the address of the last visit on offer (a bare studio address only)
   const [starterPref, setStarterPref] = useState<boolean | null>(null);
-  const [rows, setRows] = useState<Record<FoldRowId, boolean>>({ batch: false, bot: false, publish: false });
+  const [rows, setRows] = useState<Record<FoldRowId, boolean>>({ check: false /* --- clip-check --- */, batch: false, bot: false, publish: false });
   const [lastVisit, setLastVisit] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1431,6 +1439,7 @@ export default function Controls(props: ControlsProps) {
       {/* --- fast-render --- the fast export's frame rate */}
       <FastExportFpsControl t={t} search={search} matches={matches} settings={s} update={update} disabled={props.fastExport?.state.status === "running"} />
       <LoopSection t={t} search={search} matches={matches} settings={s} update={update} /> {/* --- loop-foundation --- */}
+      {props.clipCheck && foldRow("check", "clipCheck", <ClipCheck search={search} matches={matches} check={props.clipCheck} onFix={(sec) => update({ recordingDuration: sec })} />) /* --- clip-check --- (round five S4.1) */}
       {props.batch && foldRow("batch", "batchRender", <BatchSection t={t} search={search} matches={matches} batch={props.batch} />) /* --- batch-render --- */}
       {props.bot && foldRow("bot", "viralBot", <BotSection t={t} search={search} matches={matches} bot={props.bot} />) /* --- viral-bot --- */}
       {foldRow("publish", "publish", <PublishSection t={t} search={search} matches={matches} bot={props.bot} loopCaptionOf={loopCaptionContext(s) /* --- loop-foundation --- */} />) /* --- social-publish --- */}
@@ -1826,6 +1835,7 @@ export default function Controls(props: ControlsProps) {
     videoBeats: !!props.videoBeats,
     batch: !!props.batch,
     bot: !!props.bot,
+    clipCheck: !!props.clipCheck, // --- clip-check ---
   };
   const paletteState = JSON.stringify(paletteShown);
   const paletteEntries = useMemo<PaletteEntry[]>(() => {
@@ -2078,40 +2088,48 @@ export default function Controls(props: ControlsProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openPalette]);
 
+  // --- kept-run --- (round five S3.1) Saved Presets opens on the visitor's own presets: the name, Save and the list. A preset
+  // saved while a run is pinned keeps it (lib/presetRuns.ts): the line under the name says so before the save, in a room
+  // that is always held, so the list never moves when a run is pinned or let go, and the preset's row says so after it.
+  // The Bouncing Orbs presets follow under their own heading (they were first: on a phone the sheet showed only them).
   const presetsPanel = () => (
     <div className="space-y-4">
-      {/* --- orb-grid --- the Bouncing Orbs presets (after the account's clips) above the saved ones */}
-      {props.onOrbGridPreset && <OrbGridPresets t={t} settings={s} onPick={props.onOrbGridPreset} />}
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={presetName}
-          onChange={(e) => setPresetName(e.target.value)}
-          placeholder={t("presetPlaceholder")}
-          maxLength={30}
-          aria-label={t("presetPlaceholder")}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && presetName.trim()) {
-              props.onSavePreset(presetName.trim());
-              setPresetName("");
-            }
-          }}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-accent-dim"
-        />
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-9"
-          onClick={() => {
-            if (presetName.trim()) {
-              props.onSavePreset(presetName.trim());
-              setPresetName("");
-            }
-          }}
-          disabled={!presetName.trim()}
-        >
-          {t("saveBtn")}
-        </Button>
+      <div className="space-y-1.5">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={presetName}
+            onChange={(e) => setPresetName(e.target.value)}
+            placeholder={t("presetPlaceholder")}
+            maxLength={30}
+            aria-label={t("presetPlaceholder")}
+            aria-describedby="studio-preset-run-note"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && presetName.trim()) {
+                props.onSavePreset(presetName.trim());
+                setPresetName("");
+              }
+            }}
+            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-accent-dim"
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9"
+            onClick={() => {
+              if (presetName.trim()) {
+                props.onSavePreset(presetName.trim());
+                setPresetName("");
+              }
+            }}
+            disabled={!presetName.trim()}
+          >
+            {t("saveBtn")}
+          </Button>
+        </div>
+        <p id="studio-preset-run-note" className="min-h-4 text-xs leading-4 text-ink-3" data-testid="preset-run-note">
+          {props.presetKeepsRun ? t("presetSavesRun") : null}
+        </p>
       </div>
       {props.savedPresetNames.length === 0 ? (
         <p className="py-2 text-center text-sm text-ink-3">{t("noSavedPresets")}</p>
@@ -2119,7 +2137,14 @@ export default function Controls(props: ControlsProps) {
         <ul className="divide-y divide-line rounded-lg border border-line">
           {props.savedPresetNames.map((name) => (
             <li key={name} className="group flex items-center gap-2 px-3 py-2">
-              <span className="min-w-0 flex-1 truncate text-sm text-ink">{name}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-ink">{name}</span>
+                {props.presetsWithRun?.includes(name) && (
+                  <span className="block truncate text-xs leading-4 text-ink-3" data-testid="preset-with-run">
+                    {t("presetWithRun")}
+                  </span>
+                )}
+              </span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -2142,8 +2167,11 @@ export default function Controls(props: ControlsProps) {
           ))}
         </ul>
       )}
+      {/* --- orb-grid --- the Bouncing Orbs presets (after the account's clips), --- kept-run --- below the saved ones */}
+      {props.onOrbGridPreset && <OrbGridPresets t={t} settings={s} onPick={props.onOrbGridPreset} />}
     </div>
   );
+  // --- end kept-run ---
 
   // --- make-clip --- the one press to a finished clip, with the line that says what the press does. --- phone-studio ---
   // (round three S1.2) It is the first thing under the mode card while no other group is open, ahead of the Looks row and
@@ -2388,15 +2416,22 @@ export default function Controls(props: ControlsProps) {
     <div className="studio-panel-foot flex-wrap">
       {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
       <div className="-ml-2 flex flex-wrap items-center gap-x-1">
-        {resettable && !search && (
+        {/* --- panel-foot --- (round five S3.3) Reset Category stands in the foot on the Mode block too, off, with a title that
+            says what turns it on: it came and went with the group, so the foot was 49 px on the Mode block and 93 px in a
+            group (1280 px, en) and the panel's end moved with every change of group. In a group it resets that group alone */}
+        {!search && (
           <Button
             variant="ghost"
             size="sm"
             icon={<IconReset size={16} />}
+            disabled={!resettable}
+            title={resettable ? undefined : t("resetSectionNone")}
             onClick={() => {
+              if (!resettable) return;
               props.onResetSection(resettable);
               setResetFlash(true); // --- panel-basics --- (Undo, at the top of the panel, stands out for a moment)
             }}
+            data-testid="studio-reset-section"
           >
             {t("resetSection")}
           </Button>

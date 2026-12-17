@@ -480,6 +480,8 @@
     "loadBtn": "Cargar",
     "presetLoadLocked": "Termina o detén el renderizado por lotes antes de cargar un preajuste.",
     "deletePreset": "Eliminar preset",
+    "presetWithRun": "con su partida",
+    "presetSavesRun": "Al guardar se conserva esta partida.",
     "ballPhysicsTab": "Pelota y física",
     "wallSettingsTab": "Ajustes de paredes",
     "visualEffectsTab": "Efectos visuales",
@@ -638,6 +640,7 @@
     "resetSection": "Restablecer categoría",
     "resetAll": "Restablecer todo",
     "resetAllTip": "Cada ajuste de este modo vuelve a su valor inicial. Deshacer lo revierte.",
+    "resetSectionNone": "Abre un grupo para restablecer sus ajustes.",
     "topTextTip": "Texto personalizado que se muestra sobre la arena.",
     "bottomTextTip": "Texto personalizado que se muestra bajo la arena.",
     "textSizeTip": "Ajusta el tamaño de fuente de los textos superpuestos.",
@@ -1235,6 +1238,7 @@
     "projectErrorNotFile": "«{file}» no es un archivo de proyecto: elige un archivo .jumpingballslive.json.",
     "projectErrorRead": "No se pudo abrir el proyecto.",
     "projectExportError": "No se pudo guardar el proyecto.",
+    "projectRunLoaded": "Abierto «{name}» con su partida.",
     "modeRace": "Gran Premio de Cuadrados",
     "rcTitle": "Carrera",
     "rcDesc": "Los corredores bajan por una pista con clavijas, embudos, aspas, rebotadores, turbos y zonas de intercambio. Cada golpe contra un obstáculo es una nota y cada adelantamiento, un timbre. El ganador sube al podio.",
@@ -2561,7 +2565,9 @@
     "sbHintTouchStrings": "Los hilos son láseres. Tocar uno te cuesta tu hilo más antiguo.",
     "sbHintCollideStrings": "Cada choque le cuesta a la bola más lenta su hilo más antiguo.",
     "sbDuel": "Duelo final",
-    "sbDuelTip": "Cuando quedan dos bolas se persiguen, cada corte frena el tiempo y un latido crece hasta el final."
+    "sbDuelTip": "Cuando quedan dos bolas se persiguen, cada corte frena el tiempo y un latido crece hasta el final.",
+    "clipCheck": "Revisión del clip",
+    "clipCheckTip": "Reproduce esta partida por adelantado y te da tres datos sobre ella antes de exportar."
   },
   "Modes": {
     "previewAlt": "Vista previa del modo {name}",
@@ -6146,7 +6152,7 @@
       "sub": "Elige uno de los {count} modos, ajusta la física y dale al play. Gratis, en tu navegador y sin cuenta. Exporta un clip vertical listo para publicar. Pro quita la marca de agua.",
       "seeModes": "Ver los modos",
       "shelvesLabel": "Ir a una familia",
-      "live": "En vivo",
+      "live": "En marcha",
       "preview": "Vista previa",
       "previewLabel": "Vista previa en vivo: {mode}",
       "previewOpen": "Abrir {mode} en el estudio",
@@ -7725,5 +7731,31 @@
       "hookOk": "El gancho se ve en los primeros segundos, lejos de los botones de la plataforma.",
       "seriesOk": "Parte de una serie, con su nombre en pantalla y reparto fijo."
     }
+  },
+  "ClipCheck": {
+    "run": "Revisar esta partida",
+    "stop": "Detener",
+    "checking": "Reproduciendo la partida por adelantado",
+    "stale": "Algo cambió desde la revisión. Vuelve a revisar la partida.",
+    "firstHit": {
+      "ok": "Primer sonido a los {sec} s.",
+      "late": "Primer sonido a los {sec} s. El clip empieza con una espera.",
+      "none": "En este clip la partida no emite ningún sonido."
+    },
+    "ending": {
+      "ok": "La partida termina a los {sec} s, dentro del clip.",
+      "outside": "La partida termina a los {sec} s. El clip se corta a los {clip} s.",
+      "loop": "Esta partida se repite en bucle y no tiene un final que conservar. Exportar bucles completos oculta la costura.",
+      "none": "La partida no termina en los primeros {sec} s."
+    },
+    "words": {
+      "on": "Hay texto en el clip desde el principio.",
+      "off": "No hay texto al principio. Añade un Texto superior o pon texto en la app donde publicas."
+    },
+    "fix": {
+      "length": "Fijar la duración del clip en {sec} s"
+    },
+    "pinned": "Esta partida queda fijada.",
+    "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
   }
 }
