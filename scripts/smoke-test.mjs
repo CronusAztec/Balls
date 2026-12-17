@@ -3413,6 +3413,151 @@ check("find simulation completes", found, `(${resultText})`);
   }
 }
 // --- end find-answers ---
+// --- steady-desk --- (round five S3.2) Find leaves the bar under the stage where it was. Before, a search took Start out of
+// the bar: on a phone (390 × 844) the bar lost its first row (123 px to 71 px) and Find, by then Cancel Search, went 55 px up
+// from under the finger; on a phone held sideways the freed room went to the other buttons' words, which moved it 95 to
+// 140 px to the left. Start's room now stays, unseen: a span, never a button, so there is nothing to press, to focus or to
+// start with a key while a search runs. At 1280 px the bar did not move, and does not now. (The search that lasts: a target
+// between two steps with a tolerance of 0.1 ms, cancelled once measured. The found run: Ball Drop's 14.5 s.)
+{
+  const views = [
+    ["phone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+    ["sideways", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }],
+    ["laptop", { viewport: { width: 1280, height: 720 } }],
+  ];
+  const rows = {};
+  for (const [name, options] of views) {
+    const row = (rows[name] = {});
+    const context = await browser.newContext(options);
+    try {
+      const pp = await context.newPage();
+      const press = (locator) => (options.hasTouch ? locator.tap() : locator.click());
+      const findButton = pp.locator(".studio-transport > .ml-auto button").first();
+      const hydrated = () => pp.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+      /** The bar as it stands: its top and height, the first button of its right half (Find) and where every button there starts, what its first half shows and Start's room. */
+      const bar = () =>
+        pp.evaluate(() => {
+          const el = document.querySelector(".studio-transport");
+          const box = el.getBoundingClientRect();
+          const seen = (b) => b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility === "visible";
+          const right = [...el.querySelectorAll(":scope > .ml-auto button")].filter(seen);
+          const find = right[0].getBoundingClientRect();
+          const room = el.querySelector("[data-start-room]");
+          return {
+            bar: [Math.round(box.top), Math.round(box.height)],
+            find: [Math.round(find.top), Math.round(find.left)],
+            right: right.map((b) => Math.round(b.getBoundingClientRect().left)),
+            first: [...el.querySelectorAll(":scope > :first-child button")].filter(seen).map((b) => (b.textContent ?? "").trim()),
+            room: room ? `${room.tagName} ${room.getAttribute("aria-hidden")} ${getComputedStyle(room).visibility} ${room.tabIndex} ${room.querySelectorAll("button, a, input, [tabindex], [role]").length}` : null,
+            starts: [...el.querySelectorAll("button")].filter((b) => (b.textContent ?? "").trim() === "Start Simulator").length,
+            y: Math.round(scrollY),
+            wide: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+      await pp.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated();
+      await pp.locator('input[data-number-field="findDuration"]').fill("30.01");
+      await pp.locator('input[data-number-field="findDuration"]').press("Enter");
+      await pp.locator("#find-tolerance").fill("0.0001");
+      await pp.locator("#find-tolerance").press("Enter");
+      await pp.evaluate(() => { window.scrollTo({ top: 0, behavior: "instant" }); document.activeElement?.blur?.(); });
+      await pp.waitForTimeout(400);
+      row.before = await bar();
+      await press(findButton);
+      await pp.locator("[data-search-arena]").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await pp.waitForTimeout(400);
+      row.during = await bar();
+      // Space and Enter with the focus on the page, as after a press beside the buttons: no run starts, the search goes on
+      await pp.evaluate(() => document.activeElement?.blur?.());
+      await pp.keyboard.press("Space");
+      await pp.keyboard.press("Enter");
+      await pp.waitForTimeout(300);
+      row.keys = await pp.evaluate(() => ({
+        searching: !!document.querySelector("[data-search-arena]"),
+        clock: (document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim(),
+        runs: [...document.querySelectorAll(".studio-transport button")].filter((b) => /^(Pause|Resume)$/.test((b.textContent ?? "").trim())).length,
+      }));
+      await press(findButton);
+      await pp.waitForFunction(() => !document.querySelector("[data-search-arena]"), null, { timeout: 20000 }).catch(() => {});
+      await pp.waitForTimeout(400);
+      row.cancelled = await bar();
+      await pp.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+      await hydrated();
+      await pp.waitForTimeout(400);
+      row.dropBefore = await bar();
+      await press(findButton);
+      row.foundShown = await pp.getByTestId("find-found").waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      await pp.waitForTimeout(600);
+      row.found = await bar();
+    } catch (e) {
+      row.error = String(e).slice(0, 300);
+    } finally {
+      await context.close();
+    }
+  }
+  const same = (a, b) => !!a && !!b && JSON.stringify([a.bar, a.find, a.right, a.y]) === JSON.stringify([b.bar, b.find, b.right, b.y]);
+  for (const [name, size] of [["phone", "a phone (390 × 844, touch)"], ["sideways", "a phone held sideways (844 × 390)"], ["laptop", "1280 px"]]) {
+    const r = rows[name];
+    check(
+      `find simulation at ${size}: the bar under the stage keeps its height and Find its place before a search, while it runs, after Cancel Search and at Found (Start's room stays, unseen)`,
+      !r.error && same(r.before, r.during) && same(r.before, r.cancelled) && r.foundShown && same(r.dropBefore, r.found) && [r.before, r.during, r.cancelled, r.dropBefore, r.found].every((s) => s.wide <= 0) && r.before.first.join() === "Start Simulator" && r.cancelled.first.join() === "Start Simulator" && r.found.first.join() === "Start Simulator" && r.before.room === null && r.cancelled.room === null && r.found.room === null,
+      `(${JSON.stringify(r)})`,
+    );
+    check(
+      `find simulation at ${size}: while a search runs Start's room is a span no one can press, focus or read (no Start button in the bar), and Space and Enter start no run`,
+      !r.error && r.during.room === "SPAN true hidden -1 0" && r.during.first.length === 0 && r.during.starts === 0 && r.before.starts === 1 && r.keys.searching && r.keys.clock === "0.0s" && r.keys.runs === 0,
+      `(${JSON.stringify({ during: r.during, keys: r.keys, error: r.error })})`,
+    );
+  }
+}
+// --- steady-desk --- (round five S3.2) a pinned seed's dot has its own place in the strip. Before, the dot came and went
+// with the pin and pushed TIME, FORMAT and the frame guide 14 px along the strip (a found run's seed, then the same seed let
+// go with the Found box's Clear). The Found box carries data-testid="find-found" and fades in over 180 ms (opacity alone),
+// and the note over the canvas of a found run is quiet text (it was the warning's amber; the words are the same)
+{
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+  const strip = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('[data-testid="stage-strip"]');
+      const left = (sel) => { const item = el.querySelector(sel); return item && item.getClientRects().length ? Math.round(item.getBoundingClientRect().left * 10) / 10 : null; };
+      const seed = el.querySelector('[data-strip="seed"]');
+      return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]') };
+    });
+  await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
+  const box = page.getByTestId("find-found");
+  // the fade, read as the box arrives (the animation is over 180 ms later)
+  const fade = await box.waitFor({ timeout: 120000 }).then(() => box.evaluate((el) => { const cs = getComputedStyle(el); return { name: cs.animationName, sec: cs.animationDuration, fill: cs.animationFillMode }; })).catch(() => null);
+  await page.waitForTimeout(700);
+  const pinned = await strip();
+  const look = await page.evaluate(() => {
+    const note = [...document.querySelectorAll("p")].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+    const probe = document.createElement("span");
+    probe.className = "text-ink-3";
+    document.body.append(probe);
+    const quiet = getComputedStyle(probe).color;
+    probe.className = "text-warn";
+    const warn = getComputedStyle(probe).color;
+    probe.remove();
+    const found = document.querySelector('[data-testid="find-found"]');
+    return { note: note ? getComputedStyle(note).color : null, quiet, warn, boxes: document.querySelectorAll('[data-testid="find-found"]').length, opacity: found ? getComputedStyle(found).opacity : null, frames: found ? found.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") : null };
+  });
+  await box.getByRole("button", { name: "Clear", exact: true }).click().catch(() => {});
+  await box.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  const let_go = await strip();
+  check(
+    "find simulation at 1280 px: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
+    pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && pinned.parts === let_go.parts && pinned.fit === let_go.fit && pinned.time !== null && pinned.time === let_go.time && pinned.format === let_go.format && pinned.guide === let_go.guide,
+    `(${JSON.stringify({ pinned, let_go })})`,
+  );
+  check(
+    "find simulation: the Found box fades in over 180 ms, its opacity alone, and ends fully shown; the note over the found run's canvas is quiet text, not the warning's amber",
+    !!fade && fade.name === "appear" && fade.sec === "0.18s" && look.boxes === 1 && look.opacity === "1" && look.frames === "opacity|opacity" && look.note !== null && look.note === look.quiet && look.note !== look.warn,
+    `(${JSON.stringify({ fade, look })})`,
+  );
+  await page.setViewportSize({ width: 1400, height: 900 });
+}
 });
 await smokeBlock("finder-depth", async () => {
 // --- finder-depth --- A 30 s Classic search whose first 1000 seeds all miss goes on – the same seeds, in order – for up to 25 s
@@ -6770,6 +6915,15 @@ await smokeBlock("fast-render", async () => {
       }
       return { progress, state, file, ms };
     };
+    // --- steady-desk --- (round five S3.2) where the stage stands before the export, to compare once its result shows
+    const stageBox = () =>
+      page.evaluate(() => {
+        const r = document.querySelector(".stage-frame")?.getBoundingClientRect();
+        return r ? [r.left, r.top, r.width, r.height, scrollY].map((n) => Math.round(n * 10) / 10) : null;
+      });
+    await page.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const stageBefore = await stageBox();
     const first = await exportOnce("a");
     const f = first.file;
     const doneLine = await page.getByText(/Exported a .* s (MP4|WEBM) in/).first().innerText().catch(() => "");
@@ -6778,6 +6932,31 @@ await smokeBlock("fast-render", async () => {
       first.progress && first.state.status === "done" && !!f && f.bytes > 10000 && f.video && f.audio && f.duration > 2 && f.duration <= 10.05 && /\.(mp4|webm)$/.test(f.name) && !!doneLine,
       `(${f ? `${f.name}, ${f.container}, ${f.duration.toFixed(2)} s, ${f.bytes} bytes, video=${f.video}, audio=${f.audio}` : "no download"}, progress bar=${first.progress}, ${first.ms} ms, "${doneLine}")`,
     );
+    // --- steady-desk --- (round five S3.2) the result and its done line fade in over the stage's foot (180 ms, the opacity
+    // alone: they came in one frame), and the stage is where it was before the export, to a tenth of a pixel
+    {
+      await page.getByTestId("fast-export-result").waitFor({ timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      const stageAfter = await stageBox();
+      const arrived = await page.evaluate(() => {
+        const result = document.querySelector('[data-testid="fast-export-result"]');
+        if (!result) return null;
+        const cs = getComputedStyle(result);
+        const line = result.querySelector(".export-result-line");
+        return {
+          name: cs.animationName,
+          sec: cs.animationDuration,
+          opacity: cs.opacity,
+          frames: result.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|"),
+          line: line ? { inside: true, name: getComputedStyle(line).animationName, text: (line.textContent ?? "").slice(0, 24) } : null,
+        };
+      });
+      check(
+        "fast export: the stage's rectangle is the same before the export and once its result and done line show, and the result fades in with its line (180 ms, the opacity alone)",
+        !!stageBefore && JSON.stringify(stageBefore) === JSON.stringify(stageAfter) && !!arrived && arrived.name === "appear" && arrived.sec === "0.18s" && arrived.opacity === "1" && arrived.frames === "opacity|opacity" && !!arrived.line && arrived.line.name === "none" && /^Exported a /.test(arrived.line.text),
+        `(${JSON.stringify({ stageBefore, stageAfter, arrived })})`,
+      );
+    }
     const second = await exportOnce("b");
     check(
       "fast export is reproducible: the same seed renders the same frames",
@@ -13631,6 +13810,19 @@ await smokeBlock("studio-fit", async () => {
     const canvasSize = () => p.evaluate(() => { const c = document.querySelector("main canvas"); return `${c?.width}x${c?.height}`; });
     const sizeBefore = await canvasSize();
     const tabs = p.getByRole("toolbar").getByRole("button");
+    // --- steady-desk --- (round five S3.2) the sheet as its first frame shows it: its opacity, its animation and its top
+    // (one frame, read further down; nothing here touches the page)
+    await p.evaluate(() => {
+      const until = performance.now() + 5000;
+      const look = () => {
+        const panel = document.getElementById("studio-panel");
+        if (panel && !panel.hidden && panel.getClientRects().length) {
+          const cs = getComputedStyle(panel);
+          window.__sheetFirst = { opacity: Number(cs.opacity), name: cs.animationName, sec: cs.animationDuration, top: Math.round(panel.getBoundingClientRect().top * 10) / 10 };
+        } else if (performance.now() < until) requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await tabs.filter({ hasText: "Ball & Physics" }).tap();
     await p.waitForTimeout(700);
     const fit = await p.evaluate(() => {
@@ -13664,6 +13856,21 @@ await smokeBlock("studio-fit", async () => {
       fit.open && fit.frame[0] >= fit.header && fit.frame[1] <= fit.transport[0] + 1 && fit.transport[1] <= fit.deskTop + 1 && fit.frame[2] >= 150 && fit.pauseReachable && fit.canvasOnTop && !fit.scrim && t2 > t1 && sizeAfter === sizeBefore,
       `(${JSON.stringify(fit)}, time ${t1} → ${t2}, canvas ${sizeBefore} → ${sizeAfter})`,
     );
+    // --- steady-desk --- (round five S3.2) the sheet slides up solid. Before, it also faded in from nothing (opacity 0 on
+    // its first frame, a third by the fourth), so the stage's foot, the bar and the page's notes showed through it while it
+    // came. It still slides its 16 px in 200 ms (sheet-in), and ends where it ended
+    {
+      const sheet = await p.evaluate(() => {
+        const panel = document.getElementById("studio-panel");
+        const cs = getComputedStyle(panel);
+        return { first: window.__sheetFirst ?? null, rest: { opacity: Number(cs.opacity), top: Math.round(panel.getBoundingClientRect().top * 10) / 10 }, frames: panel.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []).map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") };
+      });
+      check(
+        "phone: the sheet slides up solid: its opacity is 1 on its first frame (it faded in from 0, the stage showing through it), it still slides up (sheet-in, 200 ms, the transform alone) and rests fully shown",
+        !!sheet.first && sheet.first.opacity === 1 && sheet.first.name === "sheet-in" && sheet.first.sec === "0.2s" && sheet.first.top > sheet.rest.top && sheet.first.top <= sheet.rest.top + 16.5 && sheet.rest.opacity === 1 && sheet.frames === "transform|transform",
+        `(${JSON.stringify(sheet)})`,
+      );
+    }
     // --- review fix (studio-fit) --- a window resize while the sheet is open (a phone's address bar coming and going) leaves
     // the canvas' bitmap at its full size, and the stage fitted above the sheet again
     await p.setViewportSize({ width: 390, height: 788 });
@@ -14089,6 +14296,51 @@ await smokeBlock("studio-fit", async () => {
     check("studio-fit desktop checks ran to the end", false, `(${String(err).split("\n")[0].slice(0, 200)})`);
   } finally {
     await desk.close().catch(() => {});
+  }
+  // --- steady-desk --- (round five S3.2) the strip's FORMAT opens the resolution among Recording's settings (the panel's
+  // search shows it: its label there reads Recording Resolution, so the jump finds it by its name, Resolution): the select
+  // has the focus and is on the screen, inside the panel, and neither the page nor the stage frame moves for it (a
+  // 1280 × 720 window, whose page scrolls: a focus that scrolled it would show)
+  {
+    const formatDesk = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    let jump = { error: "not run" };
+    try {
+      const p = await formatDesk.newPage();
+      watchFit(p);
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      await p.waitForTimeout(300);
+      const where = () =>
+        p.evaluate(() => {
+          const frame = document.querySelector(".stage-frame").getBoundingClientRect();
+          const a = document.activeElement;
+          const r = a?.getBoundingClientRect();
+          const body = document.getElementById("studio-panel-body")?.getBoundingClientRect();
+          return {
+            y: scrollY,
+            page: document.documentElement.scrollHeight - innerHeight,
+            frame: [frame.left, frame.top, frame.width, frame.height].map((n) => Math.round(n * 10) / 10),
+            focus: a?.id || a?.tagName || null,
+            among: a?.closest("#studio-block-recording, #studio-results-recording")?.id ?? null,
+            inView: !!r && !!body && r.top >= Math.max(0, body.top) && r.bottom <= Math.min(innerHeight, body.bottom) && r.left >= 0 && r.right <= innerWidth,
+            search: document.querySelector(".studio-panel-search input")?.value ?? null,
+          };
+        });
+      const before = await where();
+      await p.getByTestId("stage-format").click();
+      await p.waitForFunction(() => document.activeElement?.id === "resolution-select", null, { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      jump = { before, after: await where() };
+    } catch (err) {
+      jump = { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await formatDesk.close().catch(() => {});
+    }
+    check(
+      "1280 px: a press on the strip's FORMAT opens the resolution among Recording's settings with its select in focus and on the screen, the page and the stage frame unmoved",
+      !jump.error && jump.before.page > 0 && jump.before.focus !== "resolution-select" && jump.before.among === null && jump.after.focus === "resolution-select" && (jump.after.among === "studio-block-recording" || (jump.after.among === "studio-results-recording" && jump.after.search === "Resolution")) && jump.after.inView && jump.after.y === jump.before.y && JSON.stringify(jump.after.frame) === JSON.stringify(jump.before.frame),
+      `(${JSON.stringify(jump)})`,
+    );
   }
   // --- transport-words --- (round two Z1d) on a phone (390 × 844) and a phone held sideways (844 × 390) the transport bar of
   // the studio's skeleton is as tall, in every frame it is drawn (the studio's scripts held back 300 ms, so it is), as the
@@ -24569,6 +24821,19 @@ await smokeBlock("export-result", async () => {
       await p.getByTestId("fast-export-result").waitFor({ timeout: 30000 }).catch(() => {});
       await p.waitForTimeout(1200);
       seen.after = await p.evaluate(geometry);
+      // --- steady-desk --- (round five S3.2) how the result came: the fade of the card, or, in the dock's place on a phone
+      // (the row's surface is there at once), of its words and its buttons
+      seen.fade = await p.evaluate(() => {
+        const result = document.querySelector('[data-testid="fast-export-result"]');
+        if (!result) return null;
+        const read = (el) => {
+          const cs = getComputedStyle(el);
+          const frames = el.getAnimations().flatMap((a) => a.effect?.getKeyframes?.() ?? []);
+          return { name: cs.animationName, sec: cs.animationDuration, opacity: cs.opacity, frames: frames.map((k) => Object.keys(k).filter((key) => !["offset", "easing", "composite", "computedOffset"].includes(key)).join()).join("|") };
+        };
+        // (the parts that are drawn: a phone's row leaves its tick out, and what is not drawn runs no animation)
+        return { fixed: getComputedStyle(result).position === "fixed", row: read(result), parts: [...result.children].filter((el) => el.getClientRects().length > 0).map(read) };
+      });
       if (shot) await p.screenshot({ path: path.join(outDir, `export-result-${shot}.png`) });
       if (expand) {
         // (S2 review) a tap on the words shows the done line whole, and another cuts it short again
@@ -24619,6 +24884,19 @@ await smokeBlock("export-result", async () => {
     "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
     [laptop, tablet, phone, open].every(fastShown),
     `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
+  );
+  // --- steady-desk --- (round five S3.2) the result fades in over 180 ms, its opacity alone, and its done line with it (it
+  // came in one frame). Nothing else moves for it: the stage frame's rectangle is the one it was before the export, to the
+  // pixel. In the run-end dock's place on a phone the row's surface comes at once and its words and buttons fade (the sticky
+  // bar lies under that row: a row that faded in whole would show the bar's buttons through it)
+  const sameFrame = (s) => !!s.before?.frame && JSON.stringify(s.before.frame) === JSON.stringify(s.after?.frame) && s.before.y === s.after.y;
+  const one = (f) => f.name === "appear" && f.sec === "0.18s" && f.opacity === "1" && f.frames === "opacity|opacity";
+  const none = (f) => f.name === "none" && f.opacity === "1" && f.frames === "";
+  const fadedIn = (s) => !!s.fade && s.fade.parts.length >= 2 && (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none));
+  check(
+    "export-result: the result fades in over 180 ms, its opacity alone (the card on a laptop and with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
+    [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
+    `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
   );
   const r = laptop.after?.result;
   check(

@@ -5196,7 +5196,8 @@ export default function Simulator() {
               <div className={`flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left" : ""}${stageMakeShown && !searchResult?.found ? " [@container_(min-height:177px)]:mb-2.5" : ""}`}>
                 <div className={`contents${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col" : ""}`}>
                   <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
-                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-warn">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+                  {/* --- steady-desk --- (round five S3.2) quiet text (it was the warning colour: nothing is wrong, the found run holds while the settings stay) */}
+                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
                 </div>
                 {/* --- make-clip --- (stageMakeShown: not over a found run, nor where no clip can be made) */}
                 {stageMakeShown && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
@@ -5257,6 +5258,18 @@ export default function Simulator() {
                 <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
                   {t("Simulator.startSimulator")}
                 </Button>
+              )}
+              {/* --- steady-desk --- (round five S3.2) while Find searches before a run, Start's room stays, unseen: a
+                  phone's bar lost its first row with Start (123 px to 71 px at 390 × 844) and took Find, now Cancel
+                  Search, 55 px up from under the finger, and a phone held sideways gave the freed room to the other
+                  buttons' words, which moved it 95 to 140 px sideways. Start's own icon and words in Start's own box, so
+                  the room is Start's in every language. A span, never a button: nothing takes a press, the focus or a
+                  key for Start while a search runs, and every lookup of the bar's buttons finds the ones it found */}
+              {!isStarted && isSearching && (
+                <span aria-hidden="true" data-start-room="" className={buttonClass({ variant: "primary", size: "sm", className: "invisible" })}>
+                  <IconPlay size={16} />
+                  {t("Simulator.startSimulator")}
+                </span>
               )}
               {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
               {isStarted && finished && !isRecording && (
@@ -5393,8 +5406,9 @@ export default function Simulator() {
               {t("Unlimited.finderLimited", { count: searchResult.limitedSeeds })}
             </p>
           )}
+          {/* --- steady-desk --- (round five S3.2) the Found box fades in (globals.css: studio-finder-found), and has a name for the checks */}
           {!isSearching && searchResult && searchResult.found && (
-            <div className="flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2">
+            <div className="studio-finder-found flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2" data-testid="find-found">
               <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-ok">{outcomeFoundText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? t("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : t("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>

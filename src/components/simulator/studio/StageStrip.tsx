@@ -288,7 +288,10 @@ export default function StageStrip({
       <span className={fitReadout} data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
         <span className="eyebrow text-ink-3">{t("studio.seed")}</span>
         <span className="num text-sm text-ink-2">{seed ? seed.seed : "—"}</span>
-        {seed?.pinned && <span role="img" className="h-1.5 w-1.5 rounded-full bg-accent" aria-label={t("studio.seedPinned")} />}
+        {/* --- steady-desk --- (round five S3.2) the pin's dot has its slot whether the seed is pinned or not: a dot that
+            came and went with the pin (Find, a found run closed, a preset with its run) moved the time and the format
+            14 px. Only a pinned seed's dot is drawn and named */}
+        <span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />
       </span>
       <button type="button" onClick={() => openSetting("videoDuration")} title={controls("videoDuration")} className={`${readoutButton} flex`} data-testid="stage-time">
         <span className={readout}>

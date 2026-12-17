@@ -87,19 +87,31 @@
 
   /* Motion: 150–200 ms ease-out for panels, sheets and dialogs; a gentle pulse on the recording dot. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* --- steady-desk --- (round five S3.2) every transition-* utility eases on that curve too (about 190 of them eased on
+     Tailwind's own, cubic-bezier(0.4, 0, 0.2, 1), beside the hand-written rules on the site's); their 150 ms stay */
+  --default-transition-timing-function: var(--ease-out);
   --animate-fade-in: fade-in 180ms var(--ease-out) both;
   --animate-sheet-in: sheet-in 200ms var(--ease-out) both;
   --animate-dialog-in: dialog-in 180ms var(--ease-out) both;
   --animate-rec: rec-pulse 1.6s ease-in-out infinite;
   --animate-accordion-in: fade-in 180ms var(--ease-out) both;
+  /* --- steady-desk --- what arrives over or under the stage (the export result, Find's Found box): opacity only, so
+     nothing moves while it comes (fade-in also travels 4 px) */
+  --animate-appear: appear 180ms var(--ease-out) both;
 
   @keyframes fade-in {
     from { opacity: 0; transform: translateY(4px); }
     to { opacity: 1; transform: none; }
   }
+  /* --- steady-desk --- (round five S3.2) a phone's sheet slides up solid: with its fade (opacity 0 to 1) the stage and
+     the page's notes showed through it for its first frames */
   @keyframes sheet-in {
-    from { transform: translateY(16px); opacity: 0; }
-    to { transform: none; opacity: 1; }
+    from { transform: translateY(16px); }
+    to { transform: none; }
+  }
+  @keyframes appear {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes dialog-in {
     from { opacity: 0; transform: translateY(8px) scale(0.99); }
@@ -384,6 +396,11 @@ dialog.ui-dialog[open] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* --- steady-desk --- (round five S3.2) a phone's sheet does not slide at all: a slide cut to 0.01 ms still draws its
+     first frame, 16 px low, and that frame is solid now (it was see-through, so nothing of it showed) */
+  .studio-panel {
+    animation: none !important;
+  }
 }
 
 /*
@@ -491,6 +508,11 @@ dialog.ui-dialog[open] {
      utility this layer cannot override */
   .studio-finder-go {
     display: none;
+  }
+  /* --- steady-desk --- (round five S3.2) Find's Found box (Simulator.tsx) fades in under the bar: opacity only, in its own
+     place from its first frame */
+  .studio-finder-found {
+    animation: var(--animate-appear);
   }
   .studio-notes {
     display: flex;
@@ -832,6 +854,9 @@ dialog.ui-dialog[open] {
     background: var(--color-surface-1);
     padding: 8px 8px 8px 12px;
     box-shadow: var(--shadow-float);
+    /* --- steady-desk --- (round five S3.2) the card fades in over the stage's foot, its done line with it (it came in one
+       frame, where the chip above it, the menus and the dialogs fade); opacity only: the stage and the page keep still */
+    animation: var(--animate-appear);
   }
   .export-result-tick {
     flex: none;
@@ -961,6 +986,13 @@ dialog.ui-dialog[open] {
       bottom: var(--studio-rail-h);
       z-index: 25;
       margin: 0;
+      /* --- steady-desk --- (round five S3.2) in the run-end dock's place the row's surface comes at once: the dock's stood
+         there a frame before, and the sticky bar lies under it, so a row that faded in whole showed the bar's buttons
+         through it for a moment. Its words and its buttons fade in instead */
+      animation: none;
+    }
+    .studio:not(.studio-sheet-open) .export-result > * {
+      animation: var(--animate-appear);
     }
     /* (S2 review) the done line whole on a tap: the row as tall as its words */
     .studio .export-result[data-whole] {

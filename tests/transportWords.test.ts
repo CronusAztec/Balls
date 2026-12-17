@@ -291,6 +291,56 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(bar).toMatch(/\) : \(\s*<div className="grid items-center">/);
   });
 
+  // --- steady-desk --- (round five S3.2) While Find searches before a run, Start left the bar: a phone's bar lost its first row
+  // (123 px to 71 px at 390 × 844, Find 55 px higher, in en, pl and es), and a phone held sideways gave the freed room to the
+  // other buttons' words (Find 95 to 140 px to the left at 844 × 390). Start's room now stays, unseen: a span in Start's cell
+  // with Start's own box, icon and words, so the bar a search shows is the bar that stood there before it
+  it("while Find searches before a run the idle block holds Start's room unseen (a span with Start's box, icon and words, never a button), so the bar keeps its lines and its words", () => {
+    const sim = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
+    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{/* --- run-end --- what to do next once the run is over"));
+    const idleBlock = bar.slice(bar.indexOf(") : ("), bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
+    // Start itself: before a run, outside a search; its room: before a run, during one. One or the other, never both
+    const start = /\{!isStarted && !isSearching && \(\s*<Button variant="primary" size="sm" onClick=\{start\} icon=\{<IconPlay size=\{16\} \/>\}>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/Button>\s*\)\}/;
+    const room = /\{!isStarted && isSearching && \(\s*<span aria-hidden="true" data-start-room="" className=\{buttonClass\(\{ variant: "primary", size: "sm", className: "invisible" \}\)\}>\s*<IconPlay size=\{16\} \/>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/span>\s*\)\}/;
+    expect(idleBlock).toMatch(start);
+    expect(idleBlock).toMatch(room);
+    // in Start's cell (the grid's first), after Start and before Restart Simulation, the run's room and Find's room
+    const at = (needle: string | RegExp) => (typeof needle === "string" ? bar.indexOf(needle) : (bar.match(needle)?.index ?? -1));
+    const order = [at('<div className="col-start-1 row-start-1 flex items-center gap-1.5">'), at(start), at(room), at("{isStarted && finished && !isRecording && ("), at('<div data-run-room=""'), at('data-find-room=""')];
+    expect(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), JSON.stringify(order)).toBe(true);
+    // never a button, and the one room of its kind: no press, no focus and no key reaches it
+    expect(sim.match(/data-start-room/g)?.length).toBe(1);
+    expect(sim).not.toMatch(/<(Button|button)\b[^>]*data-start-room/);
+    // the room is Start's box: the primary sm button's classes, plus invisible (visibility, so it keeps its room)
+    const tokens = (cls: string) => cls.split(/\s+/).filter(Boolean);
+    const held = tokens(buttonClass({ variant: "primary", size: "sm", className: "invisible" }));
+    for (const c of tokens(buttonClass({ variant: "primary", size: "sm" }))) expect(held, c).toContain(c);
+    expect(held).toContain("invisible");
+    // the space bar starts nothing while a search runs (the page's own key handler: as the Start button would)
+    expect(sim).toContain("else if (!isSearching && !isRecording) start().catch(() => undefined);");
+    // The model: a searching bar with Start's room is the idle bar (the same box and words), at every width and in every
+    // language. Without it (the first group empty) the bar had fewer lines on a phone and other words on a wider bar
+    const searching = (l: Lang): ModelButton[][] => idle(l);
+    const startGone = (l: Lang): ModelButton[][] => [[], right(l)];
+    const moved = { lines: 0, words: 0 };
+    for (const l of LANGS) {
+      for (let content = 300; content <= 1400; content += 2) {
+        const before = modelBar(content, idle(l));
+        const during = modelBar(content, searching(l));
+        const was = modelBar(content, startGone(l));
+        const words = fitTransportWords(before.bar);
+        expect(fitTransportWords(during.bar), `${l} ${content}`).toEqual(words);
+        expect(during.lines(), `${l} ${content}`).toBe(before.lines());
+        expect(during.rightGroupWidth(), `${l} ${content}`).toBe(before.rightGroupWidth());
+        const wasWords = fitTransportWords(was.bar);
+        if (was.lines() !== before.lines()) moved.lines++;
+        else if (wasWords.join() !== words.join()) moved.words++;
+      }
+    }
+    expect(moved.lines).toBeGreaterThan(50);
+    expect(moved.words).toBeGreaterThan(50);
+  });
+
   it("Link copied! is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {
     for (const l of ["en", "pl", "es"]) {
       const m = JSON.parse(fs.readFileSync(path.join(process.cwd(), `messages/${l}.json`), "utf8"));
