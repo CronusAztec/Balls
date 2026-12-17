@@ -9909,18 +9909,27 @@ await smokeBlock("viral-bot", async () => {
   // --- plain-planned-words --- (round five, M2.1 review) a planned clip draws plain words: in en, pl and es the page's own planner
   // (the CLI's handle, on the page's copy) plans escape clips of both endings, whose hook, payoff, captions and post hold no emoji;
   // the first clip of each ending that draws its verdict or its question is opened by its link and played at 8x to its end, and every caption the canvas draws on the
-  // way (data-caption-texts, sampled) is plain text, its verdict or closing question and its counter among them
+  // way (data-caption-texts, sampled) is plain text, its verdict or closing question and its counter among them.
+  // --- review fix (round five, CI) --- The plans are made for one fixed day, PLAIN_DAY, not the run's calendar day: the day's
+  // rotation picks the recipes, so on another day other recipes came up. The clip played is the first of its ending whose run
+  // ends on its own: a fill clip (payoff "fill": Clone Loop, Grow's fill) is cut at its length while its run goes on – the
+  // planner gives it no end of its own (planner.ts runEndSec) and its swarm bounces on for good – so it has no end to play to.
+  // Which clips carry their payoff or question depends on the canvas the page plans for (its world): one CI runner planned
+  // for another world than 800 × 450, and its first clip with a payoff was a Clone Loop that could never end. With both
+  // fixed, every world from 450 × 450 to 1000 × 450 and 450 × 1000 picks the same recipes (Power Layers, Gerald's escape).
   {
+    const PLAIN_DAY = "2026-12-17";
     const EMOJI = /\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3/u;
     const START = /^(Start Simulator|Uruchom symulator|Iniciar simulador)$/;
     const plainRows = [];
     for (const locale of ["en", "pl", "es"]) {
       for (const ending of ["resolved", "cliffhanger"]) {
         await page.goto(`${BASE}/${locale}/simulator/`, { waitUntil: "networkidle" });
-        const plans = await page.evaluate((e) => window.__jumpingBallsBot?.plan({ count: 4, family: "escape", ending: e, platform: "shorts", maxSeeds: 2 }), ending).catch(() => null);
-        // (the first clip whose own words close it: a clip whose mode draws its own verdict banner draws no payoff words)
+        const plans = await page.evaluate(([e, date]) => window.__jumpingBallsBot?.plan({ date, count: 4, family: "escape", ending: e, platform: "shorts", maxSeeds: 2 }), [ending, PLAIN_DAY]).catch(() => null);
+        // (the first clip whose own words close it and whose run ends: a clip whose mode draws its own verdict banner draws no
+        // payoff words, and a fill clip's run never ends)
         const role = ending === "resolved" ? "payoff" : "question";
-        const clip = plans?.find((p) => p.captionRoles.includes(role));
+        const clip = plans?.find((p) => p.captionRoles.includes(role) && p.payoff?.type !== "fill");
         const words = (plans ?? []).flatMap((p) => [p.hook, p.payoff?.text ?? "", p.post?.caption ?? "", p.post?.question ?? "", p.post?.note ?? "", ...p.settings.captions.flatMap((c) => [c.text, c.answer ?? ""])]);
         const planned = words.filter((t) => EMOJI.test(t));
         const closing = clip ? clip.settings.captions.filter((_, i) => clip.captionRoles[i] === role).map((c) => c.text) : [];
@@ -9944,7 +9953,7 @@ await smokeBlock("viral-bot", async () => {
         const texts = [...drawn];
         const hasClosing = closing.length > 0 && closing.every((line) => texts.some((t) => t.includes(line)));
         const hasCounter = !clip?.captionRoles.includes("countdown") || texts.some((t) => /\d+\s*\/\s*\d+|\d+:\d\d|\d+%/.test(t));
-        plainRows.push({ locale, ending, recipe: clip?.recipe, planned, ended, closing, hasClosing, hasCounter, emoji: texts.filter((t) => EMOJI.test(t)), drawn: texts.slice(0, 12) });
+        plainRows.push({ locale, ending, recipe: clip?.recipe, world: clip?.world ? `${clip.world.width}x${clip.world.height}` : null, planned, ended, closing, hasClosing, hasCounter, emoji: texts.filter((t) => EMOJI.test(t)), drawn: texts.slice(0, 12) });
       }
     }
     check(
