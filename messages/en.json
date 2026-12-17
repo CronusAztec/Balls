@@ -481,7 +481,7 @@
     "presetLoadLocked": "Finish or stop the batch render before loading a preset.",
     "deletePreset": "Delete preset",
     "presetWithRun": "with its run",
-    "presetSavesRun": "Saving keeps the run you found.",
+    "presetSavesRun": "Saving keeps this run.",
     "ballPhysicsTab": "Ball & Physics",
     "wallSettingsTab": "Wall Settings",
     "visualEffectsTab": "Visual Effects",

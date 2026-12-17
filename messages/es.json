@@ -481,7 +481,7 @@
     "presetLoadLocked": "Termina o detén el renderizado por lotes antes de cargar un preajuste.",
     "deletePreset": "Eliminar preset",
     "presetWithRun": "con su partida",
-    "presetSavesRun": "Al guardar se conserva la partida que encontraste.",
+    "presetSavesRun": "Al guardar se conserva esta partida.",
     "ballPhysicsTab": "Pelota y física",
     "wallSettingsTab": "Ajustes de paredes",
     "visualEffectsTab": "Efectos visuales",

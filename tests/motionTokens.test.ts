@@ -9,7 +9,7 @@
  *    first frames (the sheet's opacity ran 0, 0, 0.33, 0.60, 0.77 …).
  *  - Reduced motion still ends every animation and transition at once, and the stage frame still re-measures without a
  *    transition.
- *  - The strip keeps a slot for a pinned seed's dot, and the note over a found run is quiet text.
+ *  - The strip's dot for a pinned seed takes no room in the row, and the note over a found run is quiet text.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -73,10 +73,16 @@ describe("the motion tokens (--- steady-desk ---)", () => {
     expect(block(css, "  .export-result")).toContain("animation: var(--animate-appear);");
     // a phone's result stands in the run-end dock's place: its surface comes at once (the dock's stood there, and the bar
     // lies under it), its words and buttons fade in
-    expect(css).toMatch(/\.studio:not\(\.studio-sheet-open\) \.export-result \{[^}]*animation: none;/);
+    // (S3 review) by a length of none, never a name of none: a new animation-name plays the fade again, and a phone's result
+    // faded in anew each time its sheet opened or closed. So the card and its parts carry appear everywhere, and a state
+    // changes only which of them lasts 180 ms
+    expect(css).toMatch(/\.studio:not\(\.studio-sheet-open\) \.export-result \{[^}]*animation-duration: 0s;/);
+    expect(css).not.toMatch(/\.export-result[^{]*\{[^}]*animation: none/);
+    expect(css).not.toMatch(/\.export-result[^{]*\{[^}]*animation-name/);
+    expect(block(css, "  .export-result > *").trim()).toBe("animation: var(--animate-appear);\n    animation-duration: 0s;");
     expect(css).toMatch(/\.studio:not\(\.studio-sheet-open\) \.export-result > \* \{\s*animation: var\(--animate-appear\);/);
     expect(block(css, "  .studio-finder-found")).toMatch(/^\s*animation: var\(--animate-appear\);\s*$/);
-    expect(css.match(/var\(--animate-appear\)/g)?.length).toBe(3);
+    expect(css.match(/var\(--animate-appear\)/g)?.length).toBe(4);
     // (the result's markup is tests/exportResult.test.ts's: the animation is the stylesheet's, no class of the component's)
     expect(read("src/components/simulator/studio/ExportResult.tsx")).not.toMatch(/animate-|appear/);
   });
@@ -115,9 +121,12 @@ describe("the desk holds still (--- steady-desk ---)", () => {
 
   it("the strip keeps a slot for the pinned seed's dot: the dot shows and is named only while the seed is pinned", () => {
     const strip = read("src/components/simulator/studio/StageStrip.tsx");
-    const seed = strip.slice(strip.indexOf('<span className={fitReadout} data-strip="seed"'), strip.indexOf('data-testid="stage-time">'));
+    const seed = strip.slice(strip.indexOf('<span className={`${fitReadout} relative`} data-strip="seed"'), strip.indexOf('data-testid="stage-time">'));
     expect(seed.length).toBeGreaterThan(200);
-    expect(seed).toContain('<span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />');
+    // (S3 review) and takes no room in the row: placed in the gap after the number (absolute, from the readout's right edge),
+    // so the readout is as wide as its words and the strip's fit is measured as before the dot had a place
+    expect(seed).toContain('<span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`absolute top-1/2 left-full ml-1.5 h-1.5 w-1.5 -translate-y-1/2 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />');
+    expect(seed.match(/<span /g)?.length).toBe(4);
     // (no dot that comes and goes with the pin: it moved the time and the format 14 px)
     expect(seed).not.toMatch(/\{seed\?\.pinned && </);
   });

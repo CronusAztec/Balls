@@ -481,7 +481,7 @@
     "presetLoadLocked": "Dokończ lub zatrzymaj renderowanie partii, zanim wczytasz preset.",
     "deletePreset": "Usuń preset",
     "presetWithRun": "z przebiegiem",
-    "presetSavesRun": "Zapis zachowa znaleziony przebieg.",
+    "presetSavesRun": "Preset zachowa ten przebieg.",
     "ballPhysicsTab": "Piłka i fizyka",
     "wallSettingsTab": "Ustawienia ścian",
     "visualEffectsTab": "Efekty wizualne",

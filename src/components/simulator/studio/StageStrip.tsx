@@ -285,13 +285,15 @@ export default function StageStrip({
           rate from 62rem (was 50rem), the format's long form from 68rem (was 60rem); the time and the format's ratio stay */}
       {/* --- strip-fit --- (C-g4 review) or from their earlier widths, where the name the strip shows leaves room for them:
           globals.css shows each data-strip readout by the strip's data-fit (fitStrip above) */}
-      <span className={fitReadout} data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
+      <span className={`${fitReadout} relative`} data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
         <span className="eyebrow text-ink-3">{t("studio.seed")}</span>
         <span className="num text-sm text-ink-2">{seed ? seed.seed : "—"}</span>
-        {/* --- steady-desk --- (round five S3.2) the pin's dot has its slot whether the seed is pinned or not: a dot that
-            came and went with the pin (Find, a found run closed, a preset with its run) moved the time and the format
-            14 px. Only a pinned seed's dot is drawn and named */}
-        <span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />
+        {/* --- steady-desk --- (round five S3.2) the pin's dot is there whether the seed is pinned or not: a dot that came
+            and went with the pin (Find, a found run closed, a preset with its run) moved the time and the format 14 px. Only
+            a pinned seed's dot is drawn and named. (S3 review) It takes no room: it stands in the gap after the number
+            (absolute), so the readout is as wide as its words and fitStrip measures the strip as before the dot had a
+            place (a slot in the row cost the seed its place on some strips, Fight League's at 768 px in Spanish) */}
+        <span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`absolute top-1/2 left-full ml-1.5 h-1.5 w-1.5 -translate-y-1/2 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />
       </span>
       <button type="button" onClick={() => openSetting("videoDuration")} title={controls("videoDuration")} className={`${readoutButton} flex`} data-testid="stage-time">
         <span className={readout}>

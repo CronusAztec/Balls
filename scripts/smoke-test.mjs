@@ -3522,7 +3522,13 @@ check("find simulation completes", found, `(${resultText})`);
       const el = document.querySelector('[data-testid="stage-strip"]');
       const left = (sel) => { const item = el.querySelector(sel); return item && item.getClientRects().length ? Math.round(item.getBoundingClientRect().left * 10) / 10 : null; };
       const seed = el.querySelector('[data-strip="seed"]');
-      return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]') };
+      // (S3 review) where the readout ends, where its number ends, and the dot's box and colour
+      const right = (node) => (node && node.getClientRects().length ? Math.round(node.getBoundingClientRect().right * 10) / 10 : null);
+      const dot = seed?.lastElementChild;
+      const dotBox = dot && dot.getClientRects().length ? (({ left, right: r, top, bottom }) => ({ left: Math.round(left * 10) / 10, right: Math.round(r * 10) / 10, top: Math.round(top), bottom: Math.round(bottom) }))(dot.getBoundingClientRect()) : null;
+      const timeBox = el.querySelector('[data-testid="stage-time"]')?.getBoundingClientRect();
+      const seedBox = seed?.getBoundingClientRect();
+      return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]'), end: right(seed), numEnd: right(seed?.querySelector(".num")), dot: dotBox, dotColour: dot ? getComputedStyle(dot).backgroundColor : null, timeLeft: timeBox ? Math.round(timeBox.left * 10) / 10 : null, rows: seedBox && timeBox ? [Math.round(seedBox.top), Math.round(seedBox.bottom), Math.round(timeBox.top), Math.round(timeBox.bottom)] : null };
     });
   await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
   const box = page.getByTestId("find-found");
@@ -3549,6 +3555,15 @@ check("find simulation completes", found, `(${resultText})`);
   check(
     "find simulation at 1280 px: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
     pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && pinned.parts === let_go.parts && pinned.fit === let_go.fit && pinned.time !== null && pinned.time === let_go.time && pinned.format === let_go.format && pinned.guide === let_go.guide,
+    `(${JSON.stringify({ pinned, let_go })})`,
+  );
+  // (S3 review) and the dot takes no room in the row: the seed's readout ends where its number ends, pinned or not, so the
+  // strip's fit is measured as before the dot had a place (a 14 px slot cost the seed its place on some strips: Fight
+  // League's at 768 px in Spanish). The pinned dot is drawn in the gap after the number, clear of TIME, inside the strip's row
+  const roomless = (r) => r.end !== null && r.numEnd !== null && Math.abs(r.end - r.numEnd) <= 0.5;
+  check(
+    "find simulation at 1280 px: the pin dot takes no room in the strip (the seed's readout ends at its number, pinned and let go), and a pinned seed's dot is drawn after the number, clear of TIME",
+    roomless(pinned) && roomless(let_go) && !!pinned.dot && pinned.dot.left >= pinned.numEnd + 2 && pinned.dot.right <= pinned.timeLeft && pinned.dot.right - pinned.dot.left === 6 && !!pinned.rows && pinned.dot.top >= pinned.rows[0] && pinned.dot.bottom <= pinned.rows[1] && pinned.dotColour !== "rgba(0, 0, 0, 0)" && let_go.dotColour === "rgba(0, 0, 0, 0)",
     `(${JSON.stringify({ pinned, let_go })})`,
   );
   check(
@@ -24862,7 +24877,7 @@ await smokeBlock("export-result", async () => {
       },
     };
   };
-  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, shot }) => {
+  const clip = async ({ width, height, touch = true, sheet = false, free = false, how = "fast", copy = false, scroll = 0, expand = false, keys = false, toggle = false, shot }) => {
     const seen = {};
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch, serviceWorkers: "block", acceptDownloads: true, ...(free ? { license: null } : {}) });
     try {
@@ -24948,6 +24963,33 @@ await smokeBlock("export-result", async () => {
       const again = p.waitForEvent("download", { timeout: 15000 }).catch(() => null);
       await press(p.getByTestId("export-result-save"));
       seen.again = await saved(await again);
+      if (toggle) {
+        // --- steady-desk --- (S3 review) the settings sheet opened and closed over the shown result: its animations (the card's
+        // and its parts') are the very ones it came with, finished, and it is fully shown 40 ms after each (a change of an
+        // animation's name made new ones, and the result faded in again each time)
+        const look = () =>
+          p.evaluate(() => {
+            const result = document.querySelector('[data-testid="fast-export-result"]');
+            if (!result) return null;
+            // (its CSS animations: a button's colour easing as the hover leaves it is a transition, and no fade)
+            const anims = result.getAnimations({ subtree: true }).filter((a) => typeof a.animationName === "string");
+            const same = !!window.__resultAnims && anims.length === window.__resultAnims.length && anims.every((a) => window.__resultAnims.includes(a));
+            const shown = (el) => getComputedStyle(el).opacity;
+            return { open: !!document.querySelector(".studio-sheet-open"), anims: anims.length, same, states: anims.map((a) => a.playState).join(), opacity: [result, ...[...result.children].filter((el) => el.getClientRects().length > 0)].map(shown).join() };
+          });
+        await p.evaluate(() => {
+          window.__resultAnims = document.querySelector('[data-testid="fast-export-result"]')?.getAnimations({ subtree: true }).filter((a) => typeof a.animationName === "string") ?? null;
+        });
+        seen.settled = await look();
+        await press(p.locator(".studio-rail-item").nth(2));
+        await p.waitForTimeout(40);
+        seen.opened = await look();
+        await p.waitForTimeout(700);
+        await press(p.getByRole("button", { name: "Close the settings", exact: true }));
+        await p.waitForTimeout(40);
+        seen.shut = await look();
+        await p.waitForTimeout(500);
+      }
       if (keys) {
         // (S2 review) Close from the keyboard hands the focus back to the bar, not to the page's body
         await p.getByTestId("export-result-close").focus();
@@ -24971,7 +25013,7 @@ await smokeBlock("export-result", async () => {
   const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
   const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
   const tablet = await clip({ width: 820, height: 1180, shot: "820x1180" });
-  const phone = await clip({ width: 390, height: 844, free: true, expand: true, shot: "390x844-free" });
+  const phone = await clip({ width: 390, height: 844, free: true, expand: true, toggle: true, shot: "390x844-free" });
   const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
   check(
     "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
@@ -24984,12 +25026,23 @@ await smokeBlock("export-result", async () => {
   // bar lies under that row: a row that faded in whole would show the bar's buttons through it)
   const sameFrame = (s) => !!s.before?.frame && JSON.stringify(s.before.frame) === JSON.stringify(s.after?.frame) && s.before.y === s.after.y;
   const one = (f) => f.name === "appear" && f.sec === "0.18s" && f.opacity === "1" && f.frames === "opacity|opacity";
-  const none = (f) => f.name === "none" && f.opacity === "1" && f.frames === "";
+  // (S3 review) what does not fade carries the same animation at no length (never a name of none: a new name plays it
+  // again), and is fully shown
+  const none = (f) => f.name === "appear" && f.sec === "0s" && f.opacity === "1" && f.frames === "opacity|opacity";
   const fadedIn = (s) => !!s.fade && s.fade.parts.length >= 2 && (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none));
   check(
     "export-result: the result fades in over 180 ms, its opacity alone (the card on a laptop and with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
     [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
     `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
+  );
+  // --- steady-desk --- (S3 review) on a phone the result fades in once: opening and closing the settings sheet over it plays
+  // nothing again (it faded in a second and a third time: the card faded in whole as the sheet opened, its words and buttons
+  // as it closed)
+  const kept = (g) => !!g && g.anims >= 3 && g.same && g.states.split(",").every((x) => x === "finished") && g.opacity.split(",").every((o) => o === "1");
+  check(
+    "export-result: on a phone the settings sheet opened and closed over the result plays its fade no more: 40 ms after each, its animations are the ones it came with, finished, and it is fully shown",
+    !phone.error && kept(phone.settled) && kept(phone.opened) && kept(phone.shut) && phone.settled.open === false && phone.opened.open === true && phone.shut.open === false,
+    `(${JSON.stringify({ error: phone.error, settled: phone.settled, opened: phone.opened, shut: phone.shut })})`,
   );
   const r = laptop.after?.result;
   check(

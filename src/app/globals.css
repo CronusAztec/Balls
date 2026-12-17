@@ -858,6 +858,13 @@ dialog.ui-dialog[open] {
        frame, where the chip above it, the menus and the dialogs fade); opacity only: the stage and the page keep still */
     animation: var(--animate-appear);
   }
+  /* --- steady-desk --- (S3 review) its words and buttons carry the same fade, at no length here (the card fades whole).
+     Where the result stands decides only which of the two lasts 180 ms, never an animation's name: a new name plays an
+     animation again, and a phone's result faded in anew each time its settings sheet opened or closed */
+  .export-result > * {
+    animation: var(--animate-appear);
+    animation-duration: 0s;
+  }
   .export-result-tick {
     flex: none;
   }
@@ -988,8 +995,9 @@ dialog.ui-dialog[open] {
       margin: 0;
       /* --- steady-desk --- (round five S3.2) in the run-end dock's place the row's surface comes at once: the dock's stood
          there a frame before, and the sticky bar lies under it, so a row that faded in whole showed the bar's buttons
-         through it for a moment. Its words and its buttons fade in instead */
-      animation: none;
+         through it for a moment. Its words and its buttons fade in instead. (S3 review) A length of none, not the
+         animation's name: the name stays, so the sheet opening or closing plays nothing again */
+      animation-duration: 0s;
     }
     .studio:not(.studio-sheet-open) .export-result > * {
       animation: var(--animate-appear);
