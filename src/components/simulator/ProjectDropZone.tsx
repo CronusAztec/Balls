@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { looksLikeProjectFile } from "@/lib/project";
+import { scrollBehavior } from "@/lib/reducedMotion";
 
 /**
  * --- project-files --- Wraps the controls panel so a `.jumpingballslive.json` file dropped anywhere on it is imported.
@@ -32,12 +33,39 @@ export default function ProjectDropZone({
 }) {
   const [active, setActive] = useState(false);
   const depth = useRef(0);
+  const zoneRef = useRef<HTMLDivElement>(null);
+  /**
+   * --- project-drop-status --- (round five sweep) What became of a dropped file is said in the Project block, far down the
+   * panel (1927 px at 1280 × 720, 2432 px on a phone): once its line is there, new or with new words, it is scrolled into
+   * view when it refuses or warns, so "This file is not a JumpingBallsLive project." is seen where the visitor looks, not
+   * only read out.
+   */
+  const revealStatus = () => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    const find = () => zone.querySelector<HTMLElement>('[data-testid="project-status"]');
+    const before = find();
+    const beforeText = before?.textContent ?? null;
+    let tries = 0;
+    const look = () => {
+      const line = find();
+      const fresh = !!line && (line !== before || line.textContent !== beforeText);
+      if (line && (fresh || tries >= 40)) {
+        // (a refusal or a warning: a file that opened shows itself, the page's settings and run change under the visitor)
+        if (line.dataset.tone === "error" || line.dataset.tone === "warn") line.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+        return;
+      }
+      if (++tries <= 40) window.setTimeout(look, 50);
+    };
+    window.setTimeout(look, 50);
+  };
 
   /** A drag that carries a JSON file (browsers expose the item types, not the names, while dragging). */
   const carriesJson = (e: DragEvent) => Array.from(e.dataTransfer?.items ?? []).some((item) => item.kind === "file" && item.type === "application/json");
 
   return (
     <div
+      ref={zoneRef /* --- project-drop-status --- */}
       className={`relative ${className ?? ""}`}
       data-testid="project-drop-zone"
       onDragEnter={(e) => {
@@ -66,6 +94,7 @@ export default function ProjectDropZone({
         depth.current = 0;
         setActive(false);
         onFile(file);
+        revealStatus(); // --- project-drop-status ---
       }}
       onDrop={() => {
         // Another file, dropped on an inner zone (which took it) or on the panel: the drag is over.
