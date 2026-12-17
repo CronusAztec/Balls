@@ -317,15 +317,23 @@ export function openingCut(beats: ClipBeats | null | undefined, remembered: Clip
 export interface RuleCutParts {
   startSec: boolean;
   lengthSec: boolean;
+  /** (closing fix) whether the End card on screen is the rule's: its cut of whole loops has none */
+  cardSec?: boolean;
+}
+
+/** --- cut-keeps-ending --- (closing fix) The parts the rule's cut of these beats puts on screen: its start, its length, and for whole loops its card. */
+export function ruleCutParts(beats: ClipBeats): RuleCutParts {
+  return { startSec: true, lengthSec: true, cardSec: beats.seamlessLoop };
 }
 
 /**
  * --- cut-keeps-ending --- (review fix) The spec an edit makes the remembered one. A start or a length the rule put on screen is
  * never remembered: the edit keeps the start and the length remembered before (`saved`) in their place, so the rule's late
  * start on a long run never becomes the next clip's cut. A start or a length the user set is remembered as shown.
+ * (closing fix) The same for the card: a loop's cut with no card never takes the End card off the next clip's cut.
  */
 export function rememberedEdit(saved: ClipEditSpec, shown: ClipEditSpec, fromRule: RuleCutParts): ClipEditSpec {
-  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec };
+  return { ...shown, startSec: fromRule.startSec ? saved.startSec : shown.startSec, lengthSec: fromRule.lengthSec ? saved.lengthSec : shown.lengthSec, cardSec: fromRule.cardSec ? saved.cardSec : shown.cardSec };
 }
 
 /** --- cut-keeps-ending --- Where the ending is against a cut: inside it, after its end, before its start; null: no ending known. */

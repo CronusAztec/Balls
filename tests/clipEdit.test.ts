@@ -12,7 +12,7 @@ import { burnedBadgeBox, burnedBadgeShows, drawEditFrame, fanMadeLine, fanMadeMo
 import { BADGE_HEIGHT, BADGE_INSET, safeZone } from "@/lib/watermark/layout";
 import { ClipEditOpenError, ClipEditSeekError, clipEditErrorKey, cutAudio, liveProgress, openSourceVideo, seekVideo } from "@/lib/clipEdit/render";
 import { composeCutSpec, cutFileSpec, cutFileTrim, editCutJobId, isCutJob, libraryEditOpen, refitClipEdit, type LibraryEditItem } from "@/lib/clipEdit/propose";
-import { beatsOfExport, cutProblems, endingPlace, endingSecOf, hasCutRule, keepEnding, openingCut, rememberedEdit, ruleCut, wholeLoopExport, type ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
+import { beatsOfExport, cutProblems, endingPlace, endingSecOf, hasCutRule, keepEnding, openingCut, rememberedEdit, ruleCut, ruleCutParts, wholeLoopExport, type ClipBeats } from "@/lib/clipEdit/propose"; // --- cut-keeps-ending ---
 import { hasStoredClipEdit } from "@/lib/clipEdit/spec"; // --- cut-keeps-ending --- (review fix)
 import { offerPublishClip, publishLibraryOf, resetPublishClips } from "@/lib/publish/clips";
 import { FastRenderUnsupportedError, pickExportFormat } from "@/lib/recording/fastRender";
@@ -1383,13 +1383,34 @@ describe("Clip editor: the cut keeps the ending", () => {
     expect(rememberedEdit(saved, own, { startSec: false, lengthSec: false })).toEqual(own);
     // the dialog saves what rememberedEdit gives, marks a start or length the user sets as theirs, and the rule's tools as the rule's
     const dialog = read("src/components/simulator/clipEditor/ClipEditorDialog.tsx");
-    expect(dialog).toMatch(/const fromRuleRef = useRef<RuleCutParts>\(\{ startSec: openedOnRule, lengthSec: openedOnRule \}\);/);
-    expect(dialog).toMatch(/if \(key === "startSec" \|\| key === "lengthSec"\) fromRuleRef\.current = \{ \.\.\.fromRuleRef\.current, \[key\]: false \};\s+const next = rememberedEdit\(savedRef\.current, shown, fromRuleRef\.current\);\s+savedRef\.current = next;\s+if \(!source\.cutFile\) saveClipEdit\(next\);/);
-    expect(dialog).toMatch(/ruleTool\(ruleCut\(fileBeats, specRef\.current\), \{ startSec: true, lengthSec: true \}\)/);
+    // (closing fix: the rule's parts are ruleCutParts, the start, the length and a loop's card, and a card the user sets is theirs)
+    expect(dialog).toMatch(/const fromRuleRef = useRef<RuleCutParts>\(openedOnRule && beats \? ruleCutParts\(beats\) : \{ startSec: false, lengthSec: false \}\);/);
+    expect(dialog).toMatch(/if \(key === "startSec" \|\| key === "lengthSec" \|\| key === "cardSec"\) fromRuleRef\.current = \{ \.\.\.fromRuleRef\.current, \[key\]: false \};\s+const next = rememberedEdit\(savedRef\.current, shown, fromRuleRef\.current\);\s+savedRef\.current = next;\s+if \(!source\.cutFile\) saveClipEdit\(next\);/);
+    expect(dialog).toMatch(/if \(next\.startSec !== shown\.startSec \|\| next\.lengthSec !== shown\.lengthSec \|\| next\.cardSec !== shown\.cardSec\) return setSpec\(shown\);/);
+    expect(dialog).toMatch(/ruleTool\(ruleCut\(fileBeats, specRef\.current\), ruleCutParts\(fileBeats\)\)/);
     expect(dialog).toMatch(/ruleTool\(keepEnding\(specRef\.current, fileBeats, durationSec \?\? 0\), \{ \.\.\.fromRuleRef\.current, startSec: true \}\)/);
     // My last cut brings back the remembered start and length only: a hook typed in this dialog stays
-    expect(dialog).toMatch(/ruleTool\(\{ \.\.\.specRef\.current, startSec: remembered\.startSec, lengthSec: remembered\.lengthSec \}, \{ startSec: false, lengthSec: false \}\)/);
+    expect(dialog).toMatch(/ruleTool\(\{ \.\.\.specRef\.current, startSec: remembered\.startSec, lengthSec: remembered\.lengthSec \}, \{ \.\.\.fromRuleRef\.current, startSec: false, lengthSec: false \}\)/);
     expect(dialog).not.toMatch(/setSpec\(remembered\)/);
+  });
+
+  // --- cut-keeps-ending --- (closing fix) a loop's cut has no End card: that card is the rule's, never remembered
+  it("keeps the End card remembered before when a look is edited on a loop's cut, and a card the user sets as shown", () => {
+    const saved: ClipEditSpec = { ...remembered, startSec: 3, lengthSec: 11, cardSec: 1.5 };
+    const loop = run({ durationSec: 12, runEndSec: null, seamlessLoop: true });
+    const opened = openingCut(loop, saved, true);
+    expect([opened.startSec, opened.lengthSec, opened.cardSec]).toEqual([0, 12, 0]);
+    expect(ruleCutParts(loop)).toEqual({ startSec: true, lengthSec: true, cardSec: true });
+    expect(ruleCutParts(run())).toEqual({ startSec: true, lengthSec: true, cardSec: false });
+    // a hook typed on the loop's cut: the hook is remembered, the start, the length and the card stay the remembered ones
+    const hooked = rememberedEdit(saved, { ...opened, hook: "typed" }, ruleCutParts(loop));
+    expect(hooked).toEqual({ ...saved, hook: "typed" });
+    // so the next clip with an ending opens with the End card of 1.5 s, not with none
+    expect(openingCut(run({ durationSec: 36.9, runEndSec: 36.4 }), hooked, true).cardSec).toBe(1.5);
+    // a card the user sets on the loop's cut is theirs
+    expect(rememberedEdit(saved, { ...opened, cardSec: 0.5 }, { ...ruleCutParts(loop), cardSec: false })).toMatchObject({ startSec: 3, lengthSec: 11, cardSec: 0.5 });
+    // a cut with an ending keeps the card on screen, and an edit on it remembers that card as it is
+    expect(rememberedEdit(saved, { ...openingCut(run(), saved, true), hook: "typed" }, ruleCutParts(run())).cardSec).toBe(1.5);
   });
 
   it("treats only an export of one whole cycle or more as a loop, and knows when a cut was stored", () => {
