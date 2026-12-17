@@ -5442,6 +5442,9 @@ await smokeBlock("text-on-frame", async () => {
   await page.goto(`${BASE}/en/simulator/?mode=classic&seed=7`, { waitUntil: "networkidle" });
   if (!(await page.locator("#topText-input").isVisible())) await page.getByRole("button", { name: /Recording/ }).first().click();
   await page.getByLabel("Show Advanced Options").check();
+  // (S1 review) Show Advanced Options is saved in the browser: a throw below unchecks it too, so no later block finds it on
+  let done = false;
+  try {
   const fill = async (top, bottom, mark) => {
     await page.locator("#topText-input").fill(top);
     await page.locator("#bottomText-input").fill(bottom);
@@ -5519,6 +5522,10 @@ await smokeBlock("text-on-frame", async () => {
     check(`text-on-frame: with the field emptied ${label}'s band is background at all three points`, empty.bands[name].every((v) => v <= 0.005), `(ink ${shares(empty.bands[name])})`);
   }
   await page.getByLabel("Show Advanced Options").uncheck();
+  done = true;
+  } finally {
+    if (!done) await page.getByLabel("Show Advanced Options").uncheck({ timeout: 5000 }).catch(() => {});
+  }
 }
 // --- end text-on-frame ---
 });
@@ -12119,7 +12126,8 @@ await smokeBlock("publish-words", async () => {
 // screen and Copy description the caption over #Shorts and the hashtags, and on the All tab the caption over the hashtags
 // with no platform's tag. No press opens the Unlock dialog (copying is free), the line under the buttons says what was
 // copied, an edit of the words takes the line away, every Copy button is at least 44 px high, and nothing under the row
-// moves when the line appears. On a laptop (1280 × 720) Enter on a focused Copy button copies too.
+// moves when the line appears. On a laptop (1280 × 720) Enter on a focused Copy button copies too, and a clipboard the browser
+// refuses gets the line that says so on one line of the narrower panel, in all three languages (S1 review).
 // --- quick-share-pro --- (round five S1.2) (b) The same free visitor's quick share row: each of the three Send to buttons
 // holds one Pro lock under its label, inside the button, the three locks on one line and the buttons equal in height, on
 // the phone and in the laptop's narrower panel. The line under the row and the list of ways to post say that quick share
@@ -12332,6 +12340,33 @@ await smokeBlock("publish-words", async () => {
       desk.after = await p.evaluate(editorState);
       desk.text = await clipboard(p);
       await p.screenshot({ path: path.join(outDir, "publish-words-laptop.png") });
+      // (S1 review) a browser that refuses the clipboard: the line says so in the laptop's narrower panel, on one line, so
+      // nothing under the row moves; the Polish and Spanish lines are measured in a copy of that line, beside it
+      await p.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
+      });
+      desk.beforeBlocked = await p.evaluate(editorState);
+      await p.getByTestId("publish-copy-all").click();
+      await p.waitForFunction((want) => document.querySelector('[data-testid="publish-copy-status"]')?.textContent === want, words.copyFailed, { timeout: 5000 }).catch(() => {});
+      desk.blocked = await p.evaluate(editorState);
+      await p.screenshot({ path: path.join(outDir, "publish-words-laptop-blocked.png") });
+      const failed = Object.fromEntries(["pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).Publish.copyFailed]));
+      desk.blockedLines = await p.evaluate((texts) => {
+        const line = document.querySelector('[data-testid="publish-copy-status"]');
+        const height = (text) => {
+          const twin = line.cloneNode(false);
+          for (const a of ["role", "aria-live", "data-testid", "data-copied"]) twin.removeAttribute(a);
+          twin.textContent = text;
+          line.after(twin);
+          const h = twin.getBoundingClientRect().height;
+          twin.remove();
+          return h;
+        };
+        return { width: Math.round(line.getBoundingClientRect().width), one: height("Copied."), ...Object.fromEntries(Object.entries(texts).map(([l, t]) => [l, height(t)])) };
+      }, failed);
+      await p.evaluate(() => {
+        delete navigator.clipboard.writeText; // the browser's own again
+      });
       // (b) --- quick-share-pro --- the row in the laptop's narrower panel
       await p.getByTestId("publish-share-tiktok").scrollIntoViewIfNeeded({ timeout: 10000 });
       await p.waitForTimeout(200);
@@ -12344,6 +12379,11 @@ await smokeBlock("publish-words", async () => {
       "publish words (a): on a laptop (1280 × 720) Enter on the focused Copy caption and hashtags button copies the shared words, with no Unlock dialog",
       !desk.error && desk.ready && desk.focused === "publish-copy-all" && desk.text === `${(desk.words.caption ?? "").trim()}\n\n${desk.words.hashtags}` && desk.after.status?.text === words.copiedPart && desk.after.dialogs === 0 && desk.after.sw <= desk.after.iw,
       `(${JSON.stringify({ error: desk.error, ready: desk.ready, focused: desk.focused, text: ends(desk.text), status: desk.after?.status, dialogs: desk.after?.dialogs })})`,
+    );
+    check(
+      `publish words (a): on a laptop a clipboard the browser refuses gets "${words.copyFailed}" on one line, in English, Polish and Spanish, and nothing under the row moves`,
+      !desk.error && desk.blocked?.status?.text === words.copyFailed && desk.blocked.status.copied === "" && desk.blocked.dialogs === 0 && desk.beforeBlocked?.below !== null && desk.blocked.below === desk.beforeBlocked.below && !!desk.blockedLines && desk.blockedLines.one > 0 && desk.blockedLines.pl === desk.blockedLines.one && desk.blockedLines.es === desk.blockedLines.one,
+      `(${JSON.stringify({ error: desk.error, status: desk.blocked?.status, below: [desk.beforeBlocked?.below, desk.blocked?.below], lines: desk.blockedLines })})`,
     );
     // (b) --- quick-share-pro --- the quick share says it is Pro
     // a Pro licence (the suite's own): the Publish block with no clip, where the row's buttons are drawn the same and are off

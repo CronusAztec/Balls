@@ -133,7 +133,7 @@ describe("the Copy row of the Publish block (copy-words)", () => {
     expect(en.Publish.copyDescription).toBe("Copy description");
     expect(en.Publish.copied).toBe("Copied the words for {platform}.");
     expect(en.Publish.copiedPart).toBe("Copied.");
-    expect(en.Publish.copyFailed).toBe("Copying is blocked here. Select the text and copy it yourself.");
+    expect(en.Publish.copyFailed).toBe("Copying is blocked. Select the text and copy it.");
     for (const [locale, messages] of Object.entries({ en, pl, es })) {
       const words = messages.Publish as Record<string, unknown>;
       for (const key of ["copyFor", "copied"]) expect(String(words[key]).match(/\{\w+\}/g), `${locale} ${key}`).toEqual(["{platform}"]);
@@ -143,6 +143,9 @@ describe("the Copy row of the Publish block (copy-words)", () => {
       }
       // a button's label is short enough for a phone's row, and no line is left in English
       for (const key of ["copyFor", "copyAll", "copyTitle", "copyDescription"]) expect(String(words[key]).length, `${locale} ${key}`).toBeLessThanOrEqual(32);
+      // (S1 review) the line under the buttons keeps one line's height, so each of its lines fits one line of a laptop's panel
+      // (307 px at 1280 × 720, measured by the smoke block publish-words)
+      for (const key of ["copied", "copiedPart", "copyFailed"]) expect(String(words[key]).length, `${locale} ${key}`).toBeLessThanOrEqual(54);
       if (locale !== "en") for (const key of ["copyFor", "copyAll", "copyTitle", "copyDescription", "copied", "copiedPart", "copyFailed"]) expect(words[key], `${locale} ${key}`).not.toBe((en.Publish as Record<string, unknown>)[key]);
     }
   });

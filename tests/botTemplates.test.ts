@@ -548,7 +548,7 @@ const BOT_DIGESTS: readonly (readonly [string, number, number])[] = [
   ["pendulum-wave", 3496796328, 2513376003],
   ["polyrhythm", 2825778873, 904885007],
   ["drop-symphony", 1321345401, 1949178032],
-  ["glass-smash", 2497111475, 1931926176], // --- words-from-clip --- (round five S1.3) its post carries no rhythm tags: GLASS_WITH_SERIES_TAGS
+  ["glass-smash", 2497111475, 1931926176], // --- words-from-clip --- (round five S1.3) its post carries no rhythm tags: see the test after this one
   ["string-battle", 1277820912, 4028239604],
   ["territory", 2718466655, 3666361527],
   ["battle-royale", 1330852376, 1619894476],
@@ -566,12 +566,6 @@ const BOT_SEARCH_DIGESTS: readonly (readonly [string, number])[] = [
   ["square-race", 2188407354],
 ];
 const BOT_DAY_DIGEST = 4171265516;
-/**
- * --- words-from-clip --- (round five S1.3) Glass Smash's two digests as recorded before the templates. Its post has dropped
- * the rhythm series' tags since (playbook.ts `tagFamily: null`: a pane of glass breaking is no #polyrhythm), so its row above
- * holds the plan as it is now. Planned without that field, the recipe still gives the recorded plan, byte for byte.
- */
-const GLASS_WITH_SERIES_TAGS = [3393907217, 512740862] as const;
 
 describe("the bot's own look", () => {
   /**
@@ -627,15 +621,17 @@ describe("the bot's own look", () => {
     expect(digest(day)).toBe(BOT_DAY_DIGEST);
   });
 
-  // --- words-from-clip --- (round five S1.3)
-  it("plans Glass Smash as recorded but for its post's tags: with the rhythm series' tags back it is the recorded plan, byte for byte", { timeout: 120_000 }, () => {
+  // --- words-from-clip --- (round five S1.3) Glass Smash's post has dropped the rhythm series' tags (playbook.ts `tagFamily: null`:
+  // a pane of glass breaking is no #polyrhythm), so its row above holds the plan as it is now. Planned without that field, the
+  // recipe gives a plan that differs from it in the post's tags and the caption's tag line alone. (S1 review: no digest of that
+  // other plan is pinned here. Every row moves with the copy's common tags, and that plan's digest could only follow by a re-record.)
+  it("plans Glass Smash as it would with the rhythm series' tags but for its post's tags", { timeout: 120_000 }, () => {
     const { tagFamily, ...asRecorded } = recipeById("glass-smash")!;
     expect([tagFamily, asRecorded.family]).toEqual([null, "rhythm"]);
     const recorded = [
       planClip(asRecorded, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }),
       planClip(asRecorded, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }),
     ];
-    expect(recorded.map(digest)).toEqual([...GLASS_WITH_SERIES_TAGS]);
     const [, ...now] = planRecipes().recipes.find(([id]) => id === "glass-smash")!;
     for (const [i, plan] of now.entries()) {
       // the plan as it is now is that one with other tags in its post, and nothing else: the settings, the seed, the hook, the words

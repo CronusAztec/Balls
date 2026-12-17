@@ -5532,7 +5532,7 @@
     "copyDescription": "Copiar descripción",
     "copied": "Texto para {platform} copiado.",
     "copiedPart": "Copiado.",
-    "copyFailed": "Aquí no se puede copiar. Selecciona el texto y cópialo a mano.",
+    "copyFailed": "No se puede copiar. Selecciona y copia el texto.",
     "hashtagsPlaceholder": "#bouncingball #simulacion",
     "wordsFromClip": "Texto del plan de este clip.",
     "wordsFromMode": "Texto para {mode}. Adáptalo a tu clip."

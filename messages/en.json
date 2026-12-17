@@ -5532,7 +5532,7 @@
     "copyDescription": "Copy description",
     "copied": "Copied the words for {platform}.",
     "copiedPart": "Copied.",
-    "copyFailed": "Copying is blocked here. Select the text and copy it yourself.",
+    "copyFailed": "Copying is blocked. Select the text and copy it.",
     "hashtagsPlaceholder": "#bouncingball #simulation",
     "wordsFromClip": "Words from this clip's plan.",
     "wordsFromMode": "Words for {mode}. Edit them to fit your clip."
