@@ -12576,6 +12576,207 @@ await smokeBlock("publish-words", async () => {
 // --- end copy-words ---
 });
 
+await smokeBlock("clip-editor", async () => {
+// --- clip-editor-proof --- (round five S2.1) The Clip editor makes the file a creator posts, and until now one step of the
+// lab-stage-name block was all that touched it. A free visitor on a laptop (1280 × 720) runs a fast export of Classic
+// (seed 7, 10 s, 500 × 500), presses Publish on the result and Edit for TikTok on the clip. The editor's intro shows; the
+// scrub bar moves the preview time to the cut's end; a start (2 s) and a length (4 s) are typed into their fields and
+// shown; a hook and an address are typed. Render and download runs through the progress bar to the done line: the file
+// downloads (its bytes an MP4 or a WebM container, as its name says) and the cut is the Publish block's new clip, of the
+// length set plus the end card (within 0.2 s), its megabytes shown, beside the export. Edit on that cut offers the trim
+// only: its line says it is a cut already, the start and length are there, and the crop-in, end card, hook and address
+// are not. A second render, of the cut, stopped with Cancel once its frames have started, goes back to the Render button
+// with no done line, no error, no download and no new clip. Watermark badges are not counted here: the double badge on a
+// free visitor's cut waits on the owner's decision.
+{
+  const W = JSON.parse(fs.readFileSync(new URL("../messages/en.json", import.meta.url), "utf8"));
+  const E = W.ClipEditor;
+  const pageErrors = [];
+  let c = null;
+  const seen = {};
+  /** The open editor as a visitor sees it (runs in the page). */
+  const editorState = () => {
+    const q = (s) => document.querySelector(s);
+    const val = (id) => q(`[data-testid="${id}"]`)?.value ?? null;
+    const scrub = q('[data-testid="clip-edit-scrub"]');
+    const time = scrub?.nextElementSibling?.textContent ?? "";
+    const nums = [...time.matchAll(/(\d+(?:\.\d+)?) s/g)].map((m) => Number(m[1]));
+    return {
+      state: q('[data-testid="clip-editor"]')?.getAttribute("data-clip-editor") ?? null,
+      intro: q('[data-testid="clip-edit-intro"]')?.textContent.trim() ?? null,
+      start: val("clip-edit-startSec-value"),
+      length: val("clip-edit-lengthSec-value"),
+      zoom: val("clip-edit-zoom-value"),
+      card: val("clip-edit-cardSec-value"),
+      hook: val("clip-edit-hook"),
+      url: val("clip-edit-url"),
+      scrub: scrub ? { value: Number(scrub.value), max: Number(scrub.max), said: scrub.getAttribute("aria-valuetext") } : null,
+      time: { text: time.trim(), at: nums[0] ?? null, total: nums[1] ?? null },
+      renderOff: q('[data-testid="clip-edit-render"]')?.disabled ?? null,
+      cancel: !!q('[data-testid="clip-edit-cancel"]'),
+      progress: q('[data-testid="clip-edit-progress"]')?.getAttribute("aria-valuenow") ?? null,
+      done: q('[data-testid="clip-edit-done"]')?.textContent.trim() ?? null,
+      error: q('[data-testid="clip-edit-error"]')?.textContent.trim() ?? null,
+    };
+  };
+  /** The Publish block's clip on show and how many clips it holds (runs in the page). */
+  const publishState = (pickLabel) => {
+    const card = document.querySelector("[data-publish-clip-source]");
+    const spans = card ? [...card.querySelectorAll("span")].map((s) => s.textContent.trim()) : [];
+    const pick = [...document.querySelectorAll("select")].find((el) => el.getAttribute("aria-label") === pickLabel);
+    const num = (re) => {
+      const m = spans.map((s) => re.exec(s)).find(Boolean);
+      return m ? Number(m[1]) : null;
+    };
+    return {
+      source: card?.getAttribute("data-publish-clip-source") ?? null,
+      name: card?.getAttribute("data-publish-clip-name") ?? null,
+      sec: num(/^· (\d+(?:\.\d+)?) s$/),
+      mb: num(/^· (\d+(?:\.\d+)?) MB$/),
+      clips: pick ? pick.options.length : card ? 1 : 0,
+    };
+  };
+  /** What a downloaded file is: its name, its size and the container its first bytes say. */
+  const fileOf = async (download) => {
+    if (!download) return null;
+    const at = await download.path().catch(() => null);
+    const bytes = at ? fs.readFileSync(at) : Buffer.alloc(0);
+    const kind = bytes.length >= 12 && bytes.subarray(4, 8).toString("latin1") === "ftyp" ? "mp4" : bytes.length >= 4 && bytes.readUInt32BE(0) === 0x1a45dfa3 ? "webm" : null;
+    return { name: download.suggestedFilename(), bytes: bytes.length, kind };
+  };
+  try {
+    c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true, license: null });
+    const p = await c.newPage();
+    p.on("pageerror", (e) => pageErrors.push(`pageerror: ${e.message} (page ${p.url()})`));
+    p.on("console", (m) => {
+      if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) pageErrors.push(`console: ${m.text()} (page ${p.url()})`);
+    });
+    await p.goto(`${BASE}/en/simulator/?mode=classic&seed=7&dur=10&res=500x500`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForTimeout(800);
+    seen.webCodecs = await p.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined");
+    // the fast export, and its result's Publish: the block holds the export
+    const exported = p.waitForEvent("download", { timeout: 240000 }).catch(() => null);
+    await p.getByRole("button", { name: /Fast export/ }).first().click({ timeout: 10000 });
+    seen.export = await fileOf(await exported);
+    await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+    await p.waitForTimeout(600);
+    await p.getByTestId("fast-export-publish").click({ timeout: 10000 });
+    await p.locator("[data-publish-clip-source]").waitFor({ timeout: 15000 });
+    seen.offered = await p.evaluate(publishState, W.Publish.pickClip);
+    // Edit for TikTok: the editor opens on the export, ready to render once the file is open
+    await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+    await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+    seen.ready = await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 }).then(() => true).catch(() => false);
+    seen.opened = await p.evaluate(editorState);
+    // a start and a length typed into their fields, then the scrub bar to the cut's end
+    for (const [id, value] of [["clip-edit-startSec-value", "2"], ["clip-edit-lengthSec-value", "4"]]) {
+      await p.getByTestId(id).fill(value, { timeout: 10000 });
+      await p.getByTestId(id).press("Enter");
+      await p.waitForTimeout(200);
+    }
+    await p.getByTestId("clip-edit-scrub").press("End");
+    await p.waitForTimeout(300);
+    // a hook and an address typed
+    seen.hookTyped = "Which ball stops last?";
+    seen.urlTyped = "smoke.example";
+    await p.getByTestId("clip-edit-hook").fill(seen.hookTyped, { timeout: 10000 });
+    await p.getByTestId("clip-edit-url").fill(seen.urlTyped, { timeout: 10000 });
+    await p.waitForTimeout(300);
+    seen.set = await p.evaluate(editorState);
+    await p.screenshot({ path: path.join(outDir, "clip-editor-set.png") });
+    // Render and download: through the progress bar to the done line, the file downloaded
+    const cutDownload = p.waitForEvent("download", { timeout: 180000 }).catch(() => null);
+    await p.getByTestId("clip-edit-render").click({ timeout: 10000 });
+    seen.progress = await p.getByTestId("clip-edit-progress").waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+    seen.state = await p
+      .waitForFunction(() => ["done", "error"].includes(document.querySelector('[data-testid="clip-editor"]')?.getAttribute("data-clip-editor") ?? ""), null, { timeout: 180000 })
+      .then(() => p.getByTestId("clip-editor").getAttribute("data-clip-editor"))
+      .catch(() => "timeout");
+    seen.cut = await fileOf(await Promise.race([cutDownload, p.waitForTimeout(15000).then(() => null)]));
+    seen.rendered = await p.evaluate(editorState);
+    await p.keyboard.press("Escape");
+    seen.closed = await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).then(() => true).catch(() => false);
+    await p.waitForFunction(() => document.querySelector("[data-publish-clip-source]")?.getAttribute("data-publish-clip-source") === "edit", null, { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(300);
+    seen.published = await p.evaluate(publishState, W.Publish.pickClip);
+    await p.locator("[data-publish-clip-source]").scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+    await p.screenshot({ path: path.join(outDir, "clip-editor-publish-cut.png") });
+    // Edit on the cut: the trim only
+    await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+    await p.getByTestId("clip-editor").waitFor({ timeout: 15000 });
+    seen.trimReady = await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 }).then(() => true).catch(() => false);
+    seen.trim = await p.evaluate(editorState);
+    await p.waitForTimeout(800); // (the dialog's fade and the preview's first frame, for the picture)
+    await p.screenshot({ path: path.join(outDir, "clip-editor-trim.png") });
+    // a second render, stopped with Cancel once its frames have started: no file, no clip
+    let lateDownloads = 0;
+    p.on("download", () => lateDownloads++);
+    await p.getByTestId("clip-edit-render").click({ timeout: 10000 });
+    seen.secondFrames = await p.waitForFunction(() => Number(document.querySelector('[data-testid="clip-edit-progress"]')?.getAttribute("aria-valuenow") ?? 0) >= 1, null, { timeout: 60000 }).then(() => true).catch(() => false);
+    seen.secondMid = await p.evaluate(editorState);
+    await p.getByTestId("clip-edit-cancel").click({ timeout: 10000 });
+    seen.stopped = await p.waitForFunction(() => document.querySelector('[data-testid="clip-editor"]')?.getAttribute("data-clip-editor") === "idle", null, { timeout: 20000 }).then(() => true).catch(() => false);
+    await p.waitForTimeout(3000); // (a file the cancel let through would download and join the block by now)
+    seen.cancelled = await p.evaluate(editorState);
+    seen.lateDownloads = lateDownloads;
+    await p.keyboard.press("Escape");
+    await p.getByTestId("clip-editor").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    seen.after = await p.evaluate(publishState, W.Publish.pickClip);
+  } catch (err) {
+    seen.error = String(err).split("\n")[0].slice(0, 200);
+  } finally {
+    await c?.close().catch(() => {});
+  }
+  const o = seen.opened;
+  const s = seen.set;
+  const r = seen.rendered;
+  const t = seen.trim;
+  const cardSec = Number(s?.card);
+  const setTotal = 4 + cardSec;
+  check(
+    "clip editor: a free visitor's fast export of Classic (seed 7, 10 s) is the Publish block's clip, and Edit for TikTok opens the Clip editor on it with its intro, ready to render",
+    !seen.error && seen.webCodecs === true && !!seen.export?.kind && seen.offered?.source === "fast" && seen.offered.name === seen.export.name && seen.ready && o?.state === "idle" && o.intro === E.intro && o.hook !== null && o.url !== null && o.card !== null,
+    `(${JSON.stringify({ error: seen.error, webCodecs: seen.webCodecs, export: seen.export, offered: seen.offered, ready: seen.ready, opened: o })})`,
+  );
+  check(
+    "clip editor: a start of 2 s and a length of 4 s typed into their fields are shown, and the scrub bar moved to its end shows the preview at the cut's end (the length plus the end card)",
+    !seen.error && !!s && Number(s.start) === 2 && Number(s.length) === 4 && Number.isFinite(cardSec) && !!s.scrub && Math.abs(s.scrub.max - setTotal) < 0.05 && Math.abs(s.scrub.value - setTotal) < 0.05 && s.scrub.said === E.seconds.replace("{sec}", setTotal.toFixed(1)) && s.time.at === Number(setTotal.toFixed(1)) && s.time.total === Number(setTotal.toFixed(1)) && (o?.time.at ?? -1) === 0,
+    `(${JSON.stringify({ before: o && { start: o.start, length: o.length, time: o.time }, set: s && { start: s.start, length: s.length, card: s.card, scrub: s.scrub, time: s.time } })})`,
+  );
+  check(
+    "clip editor: a hook and an address typed are what their fields hold",
+    !seen.error && s?.hook === seen.hookTyped && s.url === seen.urlTyped,
+    `(${JSON.stringify({ hook: s?.hook, url: s?.url })})`,
+  );
+  const doneLine = r && typeof seen.published?.sec === "number" ? E.downloaded.replace("{sec}", seen.published.sec.toFixed(1)) : null;
+  check(
+    "clip editor: Render and download runs through the progress bar to the done line, and the cut downloads as an MP4 or WebM file whose bytes are that container",
+    !seen.error && seen.progress && seen.state === "done" && !!r?.done && !r.error && !!seen.cut && seen.cut.bytes > 10000 && !!seen.cut.kind && seen.cut.name.endsWith(`.${seen.cut.kind}`) && /\.(mp4|webm)$/.test(seen.cut.name) && !!doneLine && r.done.startsWith(doneLine.split("{mb}")[0]),
+    `(${JSON.stringify({ progress: seen.progress, state: seen.state, done: r?.done, error: r?.error, cut: seen.cut })})`,
+  );
+  const pub = seen.published;
+  check(
+    `clip editor: the cut is the Publish block's new clip beside the export (source "edit", the downloaded file's name), its length the 4 s set plus the end card within 0.2 s, its megabytes shown`,
+    !seen.error && seen.closed && pub?.source === "edit" && !!seen.cut && pub.name === seen.cut.name && pub.clips === 2 && pub.sec !== null && Math.abs(pub.sec - setTotal) <= 0.2 && pub.mb !== null && pub.mb > 0,
+    `(${JSON.stringify({ closed: seen.closed, published: pub, setTotal })})`,
+  );
+  check(
+    "clip editor: Edit on the cut offers the trim only: its line says it is a cut already, the start and length are there (the whole cut), and the crop-in, end card, hook and address are not",
+    !seen.error && seen.trimReady && t?.intro === E.cutFileNote && Number(t.start) === 0 && typeof pub?.sec === "number" && Math.abs(Number(t.length) - pub.sec) <= 0.1 && t.zoom === null && t.card === null && t.hook === null && t.url === null,
+    `(${JSON.stringify({ trimReady: seen.trimReady, trim: t && { intro: t.intro, start: t.start, length: t.length, zoom: t.zoom, card: t.card, hook: t.hook, url: t.url } })})`,
+  );
+  const x = seen.cancelled;
+  check(
+    "clip editor: a second render stopped with Cancel once its frames have started goes back to the Render button with no done line, no error, no download and no new clip",
+    !seen.error && seen.secondFrames && seen.secondMid?.state === "rendering" && seen.secondMid.cancel && seen.stopped && x?.state === "idle" && x.renderOff === false && !x.cancel && x.done === null && x.error === null && seen.lateDownloads === 0 && seen.after?.clips === 2 && seen.after.source === "edit" && seen.after.name === pub?.name,
+    `(${JSON.stringify({ frames: seen.secondFrames, mid: seen.secondMid && { state: seen.secondMid.state, progress: seen.secondMid.progress, cancel: seen.secondMid.cancel }, stopped: seen.stopped, after: x && { state: x.state, renderOff: x.renderOff, done: x.done, error: x.error }, downloads: seen.lateDownloads, publish: seen.after })})`,
+  );
+  check("clip editor: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
+}
+// --- end clip-editor-proof ---
+});
+
 await smokeBlock("desktop-exe", async () => {
 // --- desktop-exe --- the Windows app on the website: the download page and its links, the landing button, the navbar /
 // footer / sitemap entries; the Desktop group absent on the website and working with a stand-in window.desktop (the bridge
