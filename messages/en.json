@@ -3501,7 +3501,7 @@
     "runEndExport": "Export",
     "buttonTip": "Builds the clip frame by frame from the start of the current run instead of recording the screen – usually faster than real time, never drops a frame, and the same seed always gives the same video. Uses the resolution, duration and frame rate of the Recording section; the run pauses meanwhile.",
     "preparing": "Preparing the export…",
-    "rendering": "Frame {frame} of {frames}",
+    "rendering": "Frame {frame}/{frames}",
     "mixing": "Mixing and encoding the sound…",
     "finishing": "Writing the file…",
     "progressLabel": "Fast export progress",

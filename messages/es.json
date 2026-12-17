@@ -3501,7 +3501,7 @@
     "runEndExport": "Exportar",
     "buttonTip": "Genera el clip fotograma a fotograma desde el inicio de la partida actual en lugar de grabar la pantalla: normalmente más rápido que en tiempo real, sin perder fotogramas, y la misma semilla siempre da el mismo vídeo. Usa la resolución, la duración y los fotogramas de la sección Grabación; mientras tanto la simulación se pausa.",
     "preparing": "Preparando la exportación…",
-    "rendering": "Fotograma {frame} de {frames}",
+    "rendering": "Fotograma {frame}/{frames}",
     "mixing": "Mezclando y codificando el sonido…",
     "finishing": "Escribiendo el archivo…",
     "progressLabel": "Progreso de la exportación rápida",
