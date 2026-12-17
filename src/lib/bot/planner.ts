@@ -889,8 +889,10 @@ export const FACTS_SLICE_STEPS = 60;
 /**
  * simulateFacts() as a generator: the same run and the same facts, with a pause (it yields the playback ms so far) every
  * FACTS_SLICE_STEPS steps, so the page can follow a heavy run in slices (lib/insights/score.ts) – drain() takes none.
+ * --- clip-check --- (round five S4.1) `sliceSteps` sets that cadence: the clip check pauses between single steps, as one
+ * second of a heavy run (Multiply's crowd) is half a second of work on a slow phone.
  */
-export function* simulateFactsSteps(request: FinderRequest, seed: number, recipe: FactsRecipe, horizonSec: number): Generator<number, RunFacts> {
+export function* simulateFactsSteps(request: FinderRequest, seed: number, recipe: FactsRecipe, horizonSec: number, sliceSteps = FACTS_SLICE_STEPS): Generator<number, RunFacts> {
   const engine = createEngineForSettings(request.physicsConfig, request.mode, request.modeSettings, seed);
   const step = 1000 / 60;
   const horizonMs = horizonSec * 1000;
@@ -971,7 +973,7 @@ export function* simulateFactsSteps(request: FinderRequest, seed: number, recipe
     }
     // An escape settles the escape payoffs; follow it a few seconds to learn when the run ends.
     if ((recipe.strategy === "escape" || (recipe.strategy === "winner" && request.mode !== "stringBattle" && request.mode !== "fightLeague" /* --- fl-overhaul --- (Stage 6) */)) && facts.firstEscapeSec >= 0 && sec > facts.firstEscapeSec + Math.max(6, 0.25 * facts.firstEscapeSec)) break;
-    if (++steps % FACTS_SLICE_STEPS === 0) yield elapsed; // --- insights --- (a pause between whole steps: the run is the same)
+    if (++steps % sliceSteps === 0) yield elapsed; // --- insights --- (a pause between whole steps: the run is the same)
   }
   facts.summary = recipe.strategy === "winner" && request.mode !== "stringBattle" && request.mode !== "fightLeague" && atEscape ? atEscape : snapshot(elapsed, facts.finishSec >= 0);
   // --- fl-overhaul --- (Stage 6) a fight's story (RunSummary.fl, the cliffhanger's moment) and its double KO, as the finder sees them

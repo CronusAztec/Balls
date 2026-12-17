@@ -28095,6 +28095,223 @@ await smokeBlock("kept-run", async () => {
   check("kept-run: no page errors", krErrors.length === 0, krErrors.length ? `\n   ${krErrors.slice(0, 5).join("\n   ")}` : "");
 });
 
+await smokeBlock("clip-check", async () => {
+  // --- clip-check --- (round five S4.1) Recording's Clip check plays the page's own run ahead and names three facts. On the
+  // plan's Classic link with a 15 s clip the Ending line names the run's own end and offers the one fix; played at 8x, the
+  // run-end card names the same second; the fix sets the length and the next check reads "inside the clip"; the strip shows
+  // the seed pinned, and a check on an unpinned link pins the run it checked. A heavy 60 s clip checked at 4x CPU throttle
+  // keeps the stage drawing, and Stop mid check leaves the rows empty and the page answering; Focus Shot gives the loop note; the panel's scroll height is the same
+  // before and after a result; nothing runs until asked; a split screen offers no row; on a 390 × 844 phone (en, pl, es)
+  // the footer is there, the targets are 44 px and nothing scrolls sideways.
+  const LINK = "mode=classic&s=500&gap=1&shake=0.3&glow=1&wbreak=all&resn=1&res=500x500";
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).ClipCheck]));
+  const ccErrors = [];
+  const watch = (p, tag) => {
+    p.on("pageerror", (e) => ccErrors.push(`pageerror (${tag}): ${e.message}`));
+    p.on("console", (m) => m.type() === "error" && !IGNORED_CONSOLE.test(m.text()) && ccErrors.push(`console (${tag}): ${m.text()}`));
+  };
+  const open = (viewport, phone = false) => browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: "block", ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+  const studio = async (p, query, locale = "en") => {
+    await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+    await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 15000 });
+    await p.waitForTimeout(800);
+  };
+  /** Opens Recording and its Clip check row (desk: the toolbar; phone: the rail). */
+  const openCheck = async (p, phone = false) => {
+    if (phone) await p.locator('.studio-rail [data-section="recording"]').first().click();
+    else await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click();
+    const row = p.locator('[data-recording-row="check"]');
+    await row.waitFor({ timeout: 10000 });
+    if ((await row.getAttribute("aria-expanded")) === "false") await row.click();
+    await p.getByTestId("clip-check").waitFor({ timeout: 10000 });
+    await p.getByTestId("clip-check").scrollIntoViewIfNeeded();
+  };
+  /** What the row shows: its state, the status words, each line's id, words and text, the fix's length and the footer. */
+  const readCheck = (p) =>
+    p.evaluate(() => {
+      const root = document.querySelector('[data-testid="clip-check"]');
+      return {
+        state: root?.getAttribute("data-state") ?? null,
+        status: root?.querySelector("[data-clip-check-status] [role=status]")?.textContent ?? "",
+        lines: [...(root?.querySelectorAll("[data-clip-check-line]") ?? [])].map((li) => ({ id: li.getAttribute("data-clip-check-line"), words: li.getAttribute("data-words"), state: li.getAttribute("data-state"), text: li.querySelector(":scope > span:not([aria-hidden])")?.textContent ?? "" })),
+        fix: root?.querySelector("[data-clip-check-fix]")?.getAttribute("data-clip-check-fix") ?? null,
+        footer: root?.querySelector(":scope > p:last-child")?.textContent ?? "",
+      };
+    });
+  const runCheck = async (p) => {
+    await p.locator("[data-clip-check-run]").click();
+    await p.waitForSelector('[data-testid="clip-check"][data-state="done"]', { timeout: 120000 });
+    return readCheck(p);
+  };
+  const lineOf = (r, id) => r?.lines?.find((l) => l.id === id) ?? null;
+  const secOf = (text) => Number(/(\d+\.\d) s/.exec(text ?? "")?.[1] ?? NaN);
+  const stripOf = (p) =>
+    p.evaluate(() => {
+      const s = document.querySelector('[data-testid="stage-strip"] [data-strip="seed"]');
+      return { seed: s?.querySelector(".num")?.textContent ?? null, pinned: !!s?.querySelector('[role="img"]'), link: new URLSearchParams(location.search).get("seed"), dur: new URLSearchParams(location.search).get("dur") };
+    });
+  const panelHeight = (p) => p.evaluate(() => document.getElementById("studio-panel-body")?.scrollHeight ?? -1);
+  /** Start pressed at 8x and the run played out: the second its run-end card names. */
+  const playToEnd = async (p) => {
+    await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
+    await p.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
+    return Number(/(\d+\.\d)s/.exec(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 90000 }).catch(() => ""))?.[1] ?? NaN);
+  };
+
+  // (a) 1280 × 720, en: the plan's link with seed 21 and a 15 s clip
+  const desk = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    try {
+      const p = await c.newPage();
+      watch(p, "desk");
+      await studio(p, `${LINK}&seed=21&dur=15`);
+      await openCheck(p);
+      desk.idle = await readCheck(p);
+      desk.before = await panelHeight(p);
+      desk.first = await runCheck(p);
+      desk.after = await panelHeight(p);
+      desk.strip = await stripOf(p);
+      await p.screenshot({ path: path.join(outDir, "clip-check-desk.png") });
+      desk.card = await playToEnd(p);
+      await p.locator("[data-clip-check-fix]").click({ timeout: 10000 });
+      await p.waitForTimeout(600);
+      desk.fixed = { ...(await readCheck(p)), ...(await stripOf(p)) };
+      desk.again = await runCheck(p);
+      desk.againStrip = await stripOf(p);
+      // the same link unpinned: the check pins the run it checked, and the card names its second
+      await studio(p, `${LINK}&dur=15`);
+      await openCheck(p);
+      desk.loose = await runCheck(p);
+      await p.waitForTimeout(900); // (the strip reads the engine twice a second)
+      desk.looseStrip = await stripOf(p);
+      desk.looseCard = await playToEnd(p);
+      // Focus Shot loops
+      await studio(p, "mode=ellipseFoci");
+      await openCheck(p);
+      desk.loop = await runCheck(p);
+      // a split screen offers no row
+      await studio(p, "mode=classic&ac=2");
+      await p.getByRole("toolbar").getByRole("button", { name: "Recording", exact: true }).click();
+      await p.waitForTimeout(500);
+      desk.splitRow = await p.locator('[data-recording-row="check"]').count();
+    } catch (err) {
+      desk.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  const endFirst = lineOf(desk.first, "ending");
+  check(
+    "clip-check: nothing runs until asked: the row opens with Check this run and three empty lines",
+    !desk.error && desk.idle?.state === "idle" && desk.idle.status === "" && desk.idle.lines.length === 3 && desk.idle.lines.every((l) => l.words === "" && l.text === ""),
+    `(${JSON.stringify(desk.idle ?? desk.error)})`,
+  );
+  check(
+    "clip-check: on the plan's link with a 15 s clip the Ending line names 36.4 s and 15 s and offers Set Clip Length to 38 s, with the footer and three lines",
+    !desk.error && endFirst?.words === "ending.outside" && secOf(endFirst.text) === 36.4 && endFirst.text.includes("15 s") && desk.first.fix === "38" && desk.first.lines.every((l) => l.words !== "") && desk.first.footer === words.en.footer,
+    `(${JSON.stringify(desk.first ?? desk.error)})`,
+  );
+  check("clip-check: the panel's scroll height is the same before and after a result", !desk.error && desk.before > 0 && desk.before === desk.after, `(${desk.before} → ${desk.after})`);
+  check("clip-check: the strip shows the checked seed pinned", !desk.error && desk.strip?.seed === "21" && desk.strip.pinned && desk.strip.link === "21", `(${JSON.stringify(desk.strip)})`);
+  check("clip-check: played at 8x, the run-end card names the Ending line's second", !desk.error && desk.card === secOf(endFirst?.text), `(card ${desk.card} s, line "${endFirst?.text}")`);
+  const endAgain = lineOf(desk.again, "ending");
+  check(
+    "clip-check: the fix sets Clip Length to 38 s and says the check is out of date; the next check reads inside the clip, on the same pinned seed",
+    !desk.error && desk.fixed?.dur === "38" && desk.fixed.state === "stale" && desk.fixed.status === words.en.stale && endAgain?.words === "ending.ok" && secOf(endAgain.text) === 36.4 && desk.again.fix === null && desk.againStrip?.seed === "21" && desk.againStrip.pinned,
+    `(${JSON.stringify({ fixed: desk.fixed, again: desk.again, strip: desk.againStrip })})`,
+  );
+  const endLoose = lineOf(desk.loose, "ending");
+  check(
+    "clip-check: on an unpinned link the check pins the run it checked (strip, address, status) and the run-end card names its Ending second",
+    !desk.error && desk.loose?.status === words.en.pinned && !!desk.looseStrip?.link && desk.looseStrip.seed === desk.looseStrip.link && desk.looseStrip.pinned && Number.isFinite(secOf(endLoose?.text)) && desk.looseCard === secOf(endLoose.text),
+    `(${JSON.stringify({ loose: desk.loose, strip: desk.looseStrip, card: desk.looseCard })})`,
+  );
+  check("clip-check: Focus Shot gives the loop note and no fix", !desk.error && lineOf(desk.loop, "ending")?.words === "ending.loop" && desk.loop.fix === null, `(${JSON.stringify(desk.loop)})`);
+  check("clip-check: a split screen offers no Clip check row", !desk.error && desk.splitRow === 0, `(${desk.splitRow})`);
+
+  // (b) a heavy run (Multiply's start look: no end within 90 s) with a 60 s clip at 4x CPU throttle: the stage keeps
+  // drawing while the check plays, and Stop in mid check leaves the rows empty and the page answering
+  const slow = {};
+  {
+    const c = await open({ width: 1280, height: 720 });
+    let cdp = null;
+    try {
+      const p = await c.newPage();
+      watch(p, "stop");
+      await studio(p, "mode=multiply&dur=60");
+      await openCheck(p);
+      cdp = await c.newCDPSession(p);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.locator("[data-clip-check-run]").click();
+      await p.evaluate(() => {
+        window.__ccGaps = [];
+        let last = performance.now();
+        const tick = (t) => { window.__ccGaps.push(t - last); last = t; if (!window.__ccStop) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      });
+      await p.waitForTimeout(3000);
+      slow.mid = await readCheck(p);
+      slow.gaps = await p.evaluate(() => { const g = window.__ccGaps.slice(1); return { frames: g.length, max: Math.round(Math.max(0, ...g)) }; });
+      const t0 = Date.now();
+      await p.locator("[data-clip-check-run]").click();
+      await p.waitForSelector('[data-testid="clip-check"][data-state="idle"]', { timeout: 5000 });
+      slow.stopMs = Date.now() - t0;
+      slow.stopped = await readCheck(p);
+      const t1 = Date.now();
+      await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(true))));
+      slow.frameMs = Date.now() - t1;
+      await p.evaluate(() => { window.__ccStop = true; });
+    } catch (err) {
+      slow.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await cdp?.send("Emulation.setCPUThrottlingRate", { rate: 1 }).catch(() => {});
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "clip-check: while a heavy 60 s clip is checked at 4x CPU the stage keeps drawing (no frame gap of 250 ms in 3 s)",
+    !slow.error && slow.mid?.state === "running" && slow.gaps?.frames >= 12 && slow.gaps.max < 250,
+    `(${JSON.stringify({ mid: slow.mid?.state, gaps: slow.gaps, error: slow.error })})`,
+  );
+  check(
+    "clip-check: Stop in mid check leaves the rows empty and the page answering",
+    !slow.error && slow.mid?.state === "running" && slow.mid.status === words.en.checking && slow.stopped?.state === "idle" && slow.stopped.lines.every((l) => l.words === "" && l.text === "") && slow.stopMs < 1500 && slow.frameMs < 1000,
+    `(${JSON.stringify({ mid: slow.mid?.state, stopped: slow.stopped?.state, stopMs: slow.stopMs, frameMs: slow.frameMs, error: slow.error })})`,
+  );
+
+  // (c) a 390 × 844 phone, in en, pl and es
+  const phones = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await open({ width: 390, height: 844 }, true);
+    try {
+      const p = await c.newPage();
+      watch(p, `phone ${locale}`);
+      await studio(p, `${LINK}&seed=21&dur=15`, locale);
+      await openCheck(p, true);
+      const before = await panelHeight(p);
+      const r = await runCheck(p);
+      const seen = await p.evaluate(() => {
+        const h = (sel) => document.querySelector(sel)?.getBoundingClientRect().height ?? 0;
+        return { run: Math.round(h("[data-clip-check-run]")), fix: Math.round(h("[data-clip-check-fix]")), sideways: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      phones.push({ locale, footer: r.footer === words[locale].footer, ending: lineOf(r, "ending")?.words, before, after: await panelHeight(p), ...seen });
+      if (locale !== "es") await p.getByTestId("clip-check").screenshot({ path: path.join(outDir, `clip-check-phone-${locale}.png`) });
+    } catch (err) {
+      phones.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "clip-check: on a 390 × 844 phone (en, pl, es) the footer is there, Check and the fix are 44 px tall, the panel keeps its height and nothing scrolls sideways",
+    phones.length === 3 && phones.every((r) => !r.error && r.footer && r.ending === "ending.outside" && r.run >= 44 && r.fix >= 44 && r.before === r.after && r.sideways <= 0),
+    `(${JSON.stringify(phones)})`,
+  );
+  check("clip-check: no page errors", ccErrors.length === 0, ccErrors.length ? `\n   ${ccErrors.slice(0, 5).join("\n   ")}` : "");
+});
+
 await smokeBlock("merge-ring", async () => {
 // --- merge-ring ---
 // 49. Merge Ring (the "will the ball merge into its final form?" reels): the preview image and the card under the rhythm

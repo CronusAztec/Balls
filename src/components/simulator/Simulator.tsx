@@ -67,6 +67,8 @@ import { effectiveBallCount, teamCarryOver, teamRenderOptions } from "@/lib/team
 import { uncapConfigOf } from "@/lib/physics/limits"; // --- unlimited --- (--- uncap-all --- engaged by the values, not a switch)
 import { findSimulationBudgeted } from "@/lib/simulation/unlimitedFinder"; // --- unlimited ---
 import { pageFinderRequest, pageFinderSearch } from "@/lib/simulation/pageFinderRequest"; // --- page-finder-request --- (--- page-finder-search --- round two Z1a)
+import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipLengthMovesRun, wordsOnClip, type ClipCheckPage } from "@/lib/insights/clipCheck"; // --- clip-check ---
+import type { ClipCheckPanelProps, ClipCheckResult } from "./studio/ClipCheck"; // --- clip-check ---
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest"; // --- page-finder-request --- (A-g1 review: whether Find shows)
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
 import { visualValue } from "@/lib/unlimited"; // --- unlimited ---
@@ -4279,6 +4281,35 @@ export default function Simulator() {
   };
   // --- end make-clip-start ---
 
+  // --- clip-check --- (round five S4.1) the Clip check's run (studio/ClipCheck.tsx): the run on the stage (its pinned seed, else the
+  // one it plays), played ahead off screen in the page's own world with its song, melody and On beat (the request the page's Find
+  // builds: lib/insights/clipCheck.ts clipCheckRequest) to its own end, in slices that Stop ends. The run checked is then pinned, as
+  // Find pins a found run, so Start, Record and Export play what the lines describe; not when the page moved on meanwhile (another
+  // setting, another pinned run), whose lines then read "check again". The stamp names the settings and the run the lines are for.
+  const settingsStamp = useMemo(() => JSON.stringify(settings), [settings]);
+  const checkClip = useCallback(
+    async (signal: AbortSignal, onProgress: (share: number) => void): Promise<ClipCheckResult | null> => {
+      const engine = engineRef.current;
+      if (!engine) return null;
+      const own = settings;
+      const page: ClipCheckPage = { physicsConfig: { ...engine.config }, rhythmBeat: rhythmBeatRef.current, melody: audioRef.current?.getCustomNotes() ?? [], onBeat: videoBeatsRef.current.onBeatConfig, paintPicture: !!paintPicture };
+      const pinnedBefore = engine.getPinnedSeed();
+      const seed = pinnedBefore ?? engine.getSeed();
+      const request = clipCheckRequest(own, page);
+      const facts = await clipCheckRun(request, seed, { signal, onProgress });
+      if (!facts || signal.aborted) return null;
+      const look = clipCheckLook(request, seed);
+      const lengthMovesRun = facts.endSec !== null && clipLengthMovesRun(own, page, clipCheckFixSec(facts.endSec));
+      const lines = clipCheckOf({ facts, clipSec: own.recordingDuration, ...look, wordsOn: wordsOnClip(own), lengthMovesRun });
+      const steady = engineRef.current === engine && themeLookRef.current === own && engine.getPinnedSeed() === pinnedBefore;
+      const pinned = steady && pinnedBefore !== seed;
+      if (pinned) pinBotSeed(seed);
+      return { lines, stamp: `${JSON.stringify(own)}|${seed}`, pinned };
+    },
+    [settings, paintPicture, pinBotSeed],
+  );
+  // --- end clip-check ---
+
   // --- fl-overhaul --- (Stage 6) Make a clip: the Fight League block asks (a bucket and a story); the page measures the matchup's
   // pace (FL_CLIP_PACE_SEEDS headless runs), plans the clip, paces the HP to it when needed (a restart: the search waits for the
   // new settings) and searches it with runFinderWith()
@@ -5032,6 +5063,10 @@ export default function Simulator() {
   // goes between the rail and the panel (Controls.tsx lays the three zones out); the overlays stay on the canvas.
   const fastExportPanel = { state: fastExport, supported: fastSupported, disabled: isRecording || isSearching || !engineReady || projectFiles.panel.busy === "import" || batchRender.running || splitRender !== null, handPlay: handPlayed, onStart: startFastExport, onCancel: cancelFastExport }; // --- fast-render --- (not while a project is being opened: its settings and media arrive over several renders) --- jdm-rhythm-runner --- (nor for a run played by hand) --- split-screen --- (nor during a race: it renders one arena)
   const finderShown = showFinder || finderOutcome !== null; // --- rigged --- (the outcomes)
+  // --- clip-check --- (round five S4.1) the Clip check row is offered where the page offers Find, for one arena outside the daily
+  // challenge, and not for a run played by hand (a headless run cannot replay it)
+  const clipCheckPanel: ClipCheckPanelProps | undefined =
+    finderShown && settings.arenaCount < 2 && !dailyOn && !handPlayed ? { run: checkClip, stamp: `${settingsStamp}|${pinnedSeed}`, disabled: isRecording || isSearching || fastRunning || batchRender.running || !engineReady } : undefined;
   // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
   const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
@@ -5539,6 +5574,7 @@ export default function Simulator() {
           videoBeats={videoBeats.panel} // --- video-beats ---
           loopClips={loopClipsPanel} // --- loop-foundation ---
           bot={viralBot} // --- viral-bot ---
+          clipCheck={clipCheckPanel} // --- clip-check ---
           bounceMath={bounceMathPanel} // --- bounce-math ---
           batchRunning={batchActive} // --- review fix (recording-export) --- (no preset loads while a batch runs)
           stage={stage} // --- site-redesign ---

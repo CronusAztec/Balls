@@ -2565,7 +2565,9 @@
     "sbHintTouchStrings": "Nici są laserami. Dotknięcie jednej kosztuje twoją najstarszą nić.",
     "sbHintCollideStrings": "Każde zderzenie kosztuje wolniejszą kulkę jej najstarszą nić.",
     "sbDuel": "Finałowy pojedynek",
-    "sbDuelTip": "Gdy zostaną dwie kulki, polują na siebie, każde cięcie zwalnia czas, a bicie serca narasta aż do końca."
+    "sbDuelTip": "Gdy zostaną dwie kulki, polują na siebie, każde cięcie zwalnia czas, a bicie serca narasta aż do końca.",
+    "clipCheck": "Sprawdzenie klipu",
+    "clipCheckTip": "Odtwarza ten przebieg z wyprzedzeniem i przed eksportem podaje trzy fakty na jego temat."
   },
   "Modes": {
     "previewAlt": "Podgląd trybu {name}",
@@ -7720,5 +7722,31 @@
       "hookOk": "Hook widać przez pierwsze sekundy, z dala od przycisków platformy.",
       "seriesOk": "Część serii, z nazwą na ekranie i stałą obsadą."
     }
+  },
+  "ClipCheck": {
+    "run": "Sprawdź ten przebieg",
+    "stop": "Zatrzymaj",
+    "checking": "Odtwarzam przebieg z wyprzedzeniem",
+    "stale": "Od sprawdzenia coś się zmieniło. Sprawdź jeszcze raz.",
+    "firstHit": {
+      "ok": "Pierwsze uderzenie po {sec} s.",
+      "late": "Pierwsze uderzenie po {sec} s. Klip zaczyna się od czekania.",
+      "none": "W tym klipie nie ma żadnego uderzenia."
+    },
+    "ending": {
+      "ok": "Przebieg kończy się po {sec} s i mieści się w klipie.",
+      "outside": "Przebieg kończy się po {sec} s. Klip urywa się po {clip} s.",
+      "loop": "Ten przebieg się zapętla i nie ma końca do zachowania. Eksportuj całe pętle ukrywa szew.",
+      "none": "Ten przebieg nie kończy się w ciągu {sec} s."
+    },
+    "words": {
+      "on": "Tekst jest w klipie od początku.",
+      "off": "Na początku nie ma tekstu. Dodaj Tekst u góry albo tekst w aplikacji, w której publikujesz."
+    },
+    "fix": {
+      "length": "Ustaw długość klipu na {sec} s"
+    },
+    "pinned": "Ten przebieg jest teraz przypięty.",
+    "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
   }
 }

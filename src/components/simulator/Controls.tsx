@@ -62,6 +62,7 @@ import { loopCaptionContext } from "@/lib/publish/loopCaption"; // --- loop-foun
 import LoopClipsSection, { LOOP_CLIP_KEYS, type LoopClipsPanelProps } from "./sections/LoopClipsSection"; // --- loop-foundation ---
 import BotSection, { BOT_KEYS, type BotPanelProps } from "./sections/BotSection"; // --- viral-bot ---
 import PublishSection, { PUBLISH_KEYS } from "./sections/PublishSection"; // --- social-publish ---
+import ClipCheck, { CLIP_CHECK_KEYS, type ClipCheckPanelProps } from "./studio/ClipCheck"; // --- clip-check ---
 import AccountRow from "@/components/billing/AccountRow"; // --- paywall-gate --- Free or Pro, at the top of the Recording group
 // --- project-files --- the "Project file" block (Export / Import project) under Saved Presets
 import ProjectSection, { PROJECT_KEYS } from "./sections/ProjectSection";
@@ -218,6 +219,8 @@ export interface ControlsProps {
   videoBeats?: VideoBeatsPanelProps;
   /** --- viral-bot --- the Viral video bot block after it: plans, scores and renders clips (left out without it). */
   bot?: BotPanelProps;
+  /** --- clip-check --- (round five S4.1) the Clip check row: the page plays its run ahead (left out where the page offers no Find). */
+  clipCheck?: ClipCheckPanelProps;
   /** --- bounce-math --- the engine's readout for the Bounce math block (its live values; the block works without it). */
   bounceMath?: BounceMathPanelProps;
   /** --- site-redesign --- the stage (strip, canvas, transport), laid out between the rail and the panel. */
@@ -347,6 +350,7 @@ SECTION_KEYS.ball.push(...BOUNCE_MATH_KEYS);
 // --- social-publish --- the Publish block (TikTok, Instagram, YouTube) closes the Recording section, after the Viral video bot block.
 SECTION_KEYS.recording.push(...PUBLISH_KEYS);
 SECTION_KEYS.recording.push(...LOOP_KEYS); // --- loop-foundation --- Export whole loops and the loop HUD
+SECTION_KEYS.recording.push(...CLIP_CHECK_KEYS); // --- clip-check --- (round five S4.1) the Clip check row, after the loops
 SECTION_KEYS.sound.push(...LOOP_CLIP_KEYS); // --- loop-foundation --- the loop families' clip slots
 
 // --- panel-basics --- Show Advanced Options: what each group shows only with the switch on, and how many of them a group
@@ -394,7 +398,7 @@ export function advancedCount(group: ControlSection, p: PanelShown, x: AdvancedS
 }
 
 /** --- panel-basics --- The Recording group's blocks that open from a named row, and their keys (the palette opens them). */
-const FOLD_ROWS = { batch: BATCH_KEYS, bot: BOT_KEYS, publish: PUBLISH_KEYS } as const;
+const FOLD_ROWS = { check: CLIP_CHECK_KEYS /* --- clip-check --- */, batch: BATCH_KEYS, bot: BOT_KEYS, publish: PUBLISH_KEYS } as const;
 type FoldRowId = keyof typeof FOLD_ROWS;
 const foldRowOf = (key: string): FoldRowId | null => (Object.keys(FOLD_ROWS) as FoldRowId[]).find((id) => (FOLD_ROWS[id] as readonly string[]).includes(key)) ?? null;
 
@@ -480,7 +484,7 @@ export default function Controls(props: ControlsProps) {
   // --- panel-basics --- the starter block (open unless the visitor closed it, or Show Advanced Options is on), the open
   // named rows of the Recording group, and the address of the last visit on offer (a bare studio address only)
   const [starterPref, setStarterPref] = useState<boolean | null>(null);
-  const [rows, setRows] = useState<Record<FoldRowId, boolean>>({ batch: false, bot: false, publish: false });
+  const [rows, setRows] = useState<Record<FoldRowId, boolean>>({ check: false /* --- clip-check --- */, batch: false, bot: false, publish: false });
   const [lastVisit, setLastVisit] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1435,6 +1439,7 @@ export default function Controls(props: ControlsProps) {
       {/* --- fast-render --- the fast export's frame rate */}
       <FastExportFpsControl t={t} search={search} matches={matches} settings={s} update={update} disabled={props.fastExport?.state.status === "running"} />
       <LoopSection t={t} search={search} matches={matches} settings={s} update={update} /> {/* --- loop-foundation --- */}
+      {props.clipCheck && foldRow("check", "clipCheck", <ClipCheck search={search} matches={matches} check={props.clipCheck} onFix={(sec) => update({ recordingDuration: sec })} />) /* --- clip-check --- (round five S4.1) */}
       {props.batch && foldRow("batch", "batchRender", <BatchSection t={t} search={search} matches={matches} batch={props.batch} />) /* --- batch-render --- */}
       {props.bot && foldRow("bot", "viralBot", <BotSection t={t} search={search} matches={matches} bot={props.bot} />) /* --- viral-bot --- */}
       {foldRow("publish", "publish", <PublishSection t={t} search={search} matches={matches} bot={props.bot} loopCaptionOf={loopCaptionContext(s) /* --- loop-foundation --- */} />) /* --- social-publish --- */}
@@ -1830,6 +1835,7 @@ export default function Controls(props: ControlsProps) {
     videoBeats: !!props.videoBeats,
     batch: !!props.batch,
     bot: !!props.bot,
+    clipCheck: !!props.clipCheck, // --- clip-check ---
   };
   const paletteState = JSON.stringify(paletteShown);
   const paletteEntries = useMemo<PaletteEntry[]>(() => {

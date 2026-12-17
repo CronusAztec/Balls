@@ -2565,7 +2565,9 @@
     "sbHintTouchStrings": "The threads are lasers. Touching one costs you your oldest thread.",
     "sbHintCollideStrings": "Every crash costs the slower ball its oldest thread.",
     "sbDuel": "Final Duel",
-    "sbDuelTip": "When two balls are left they hunt each other, every cut slows time, and a heartbeat builds to the end."
+    "sbDuelTip": "When two balls are left they hunt each other, every cut slows time, and a heartbeat builds to the end.",
+    "clipCheck": "Clip check",
+    "clipCheckTip": "Plays this run ahead and reports three facts about it before you export."
   },
   "Modes": {
     "previewAlt": "{name} mode preview",
@@ -7720,5 +7722,31 @@
       "hookOk": "The hook is on screen for the first seconds, clear of the platform's buttons.",
       "seriesOk": "Part of a series, with its label on screen and a recurring cast."
     }
+  },
+  "ClipCheck": {
+    "run": "Check this run",
+    "stop": "Stop",
+    "checking": "Playing the run ahead",
+    "stale": "Changed since this check. Check again.",
+    "firstHit": {
+      "ok": "First hit at {sec} s.",
+      "late": "First hit at {sec} s. The clip opens on a wait.",
+      "none": "Nothing is hit in this clip."
+    },
+    "ending": {
+      "ok": "The run ends at {sec} s, inside the clip.",
+      "outside": "The run ends at {sec} s. The clip stops at {clip} s.",
+      "loop": "This look loops. It has no ending to keep. Export whole loops keeps the seam clean.",
+      "none": "This run has no ending within {sec} s."
+    },
+    "words": {
+      "on": "Words are on the clip from the start.",
+      "off": "No words at the start. Add Top Text, or add text in the app you post from."
+    },
+    "fix": {
+      "length": "Set Clip Length to {sec} s"
+    },
+    "pinned": "This run is now pinned.",
+    "footer": "These are this site's own rules. They do not predict views."
   }
 }

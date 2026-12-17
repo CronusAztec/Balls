@@ -2565,7 +2565,9 @@
     "sbHintTouchStrings": "Los hilos son láseres. Tocar uno te cuesta tu hilo más antiguo.",
     "sbHintCollideStrings": "Cada choque le cuesta a la bola más lenta su hilo más antiguo.",
     "sbDuel": "Duelo final",
-    "sbDuelTip": "Cuando quedan dos bolas se persiguen, cada corte frena el tiempo y un latido crece hasta el final."
+    "sbDuelTip": "Cuando quedan dos bolas se persiguen, cada corte frena el tiempo y un latido crece hasta el final.",
+    "clipCheck": "Revisión del clip",
+    "clipCheckTip": "Reproduce esta partida por adelantado y te da tres datos sobre ella antes de exportar."
   },
   "Modes": {
     "previewAlt": "Vista previa del modo {name}",
@@ -7720,5 +7722,31 @@
       "hookOk": "El gancho se ve en los primeros segundos, lejos de los botones de la plataforma.",
       "seriesOk": "Parte de una serie, con su nombre en pantalla y reparto fijo."
     }
+  },
+  "ClipCheck": {
+    "run": "Revisar esta partida",
+    "stop": "Detener",
+    "checking": "Reproduciendo la partida por adelantado",
+    "stale": "Algo cambió desde la revisión. Vuelve a revisarla.",
+    "firstHit": {
+      "ok": "Primer impacto a los {sec} s.",
+      "late": "Primer impacto a los {sec} s. El clip empieza con una espera.",
+      "none": "En este clip no hay ningún impacto."
+    },
+    "ending": {
+      "ok": "La partida termina a los {sec} s, dentro del clip.",
+      "outside": "La partida termina a los {sec} s. El clip se corta a los {clip} s.",
+      "loop": "Esta partida se repite en bucle y no tiene un final que conservar. Exportar bucles completos oculta la costura.",
+      "none": "La partida no termina en los primeros {sec} s."
+    },
+    "words": {
+      "on": "Hay texto en el clip desde el principio.",
+      "off": "No hay texto al principio. Añade un Texto superior o pon texto en la app donde publicas."
+    },
+    "fix": {
+      "length": "Fijar la duración del clip en {sec} s"
+    },
+    "pinned": "Esta partida queda fijada.",
+    "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
   }
 }
