@@ -289,7 +289,7 @@ export default function LivePreview() {
   const live = shown && !paused; // --- preview-pause --- (a paused frame is a preview, not Live)
   const picture = shown && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
   return (
-    <figure className="mx-auto w-[min(270px,72vw)] lg:mx-0" aria-label={t("hero.previewLabel", { mode: name })}>
+    <figure className="mx-auto w-[min(270px,72vw)] lg:mx-0" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the badge's own word */}>
       {/* --- perf-pass --- the "Live" / "9:16" badges sit over the frame but outside the link: a link whose accessible name does not contain its
           visible text fails WCAG 2.5.3 (label in name), and the badges are decoration, so the link carries no text and is named by its label */}
       <div className="relative">
