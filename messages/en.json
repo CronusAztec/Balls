@@ -5382,7 +5382,7 @@
     "wordsTitle": "Words per platform",
     "tabAll": "All platforms",
     "regenerate": "Suggest",
-    "regenerateTip": "Write the title, caption and hashtags again from the clip planner's copy (your edits are replaced)",
+    "regenerateTip": "Write the title, caption and hashtags again from this clip's plan, or from its mode when it has none. Your edits are replaced.",
     "fieldTitle": "Title (YouTube)",
     "fieldCaption": "Caption / description",
     "fieldHashtags": "Hashtags",
@@ -5462,8 +5462,8 @@
       "opened": "upload page opened"
     },
     "clearRecent": "Clear",
-    "defaultTitle": "{mode} · oddly satisfying ball physics",
-    "defaultCaption": "Every bounce is a note. Made with {site}.",
+    "defaultTitle": "{mode} · ball physics simulation",
+    "defaultCaption": "Made with {site}.",
     "shareTo": "Send to {platform}",
     "shareDesktop": "The clip downloaded, the caption is on the clipboard and the {platform} upload page opened – drop the file there and paste.",
     "shareDesktopNoCopy": "The clip downloaded and the {platform} upload page opened – drop the file there and copy the caption from above.",
@@ -5472,11 +5472,11 @@
       "cancelled": "Sharing cancelled.",
       "failed": "This browser could not share the file – try again on a computer, where it downloads."
     },
-    "quickHint": "No accounts needed: on a phone the share sheet offers the TikTok, Instagram and YouTube apps; on a computer the clip downloads, the caption is copied and the upload page opens.",
+    "quickHint": "Quick share is part of Pro. On a phone it opens the share sheet. On a computer it downloads the clip, copies the caption and opens the upload page. Copying the words is free.",
     "pathDirect": "YouTube, direct: add a Google OAuth client ID under “YouTube app setup” and connect your channels – uploads go straight from this browser.",
     "appYouTube": "In the app, YouTube channels connect through your relay (Google's sign-in does not accept the app as a website) – or use the quick share.",
     "pathRelay": "TikTok and Instagram go through a relay, and YouTube can too. Add its URL and your key under “Relay”.",
-    "pathShare": "Or just use the quick share above – nothing to set up.",
+    "pathShare": "Or use quick share above. It needs Pro and nothing else to set up.",
     "visibility": "Visibility",
     "visibilities": {
       "public": "Public",
@@ -5529,7 +5529,17 @@
     "accountSignedIn": "Signed in as {name}. Your channels are below.",
     "accountLink": "Account",
     "editClip": "Edit for TikTok",
-    "editClipTip": "Cut in on the action, add a hook and an end card, and render a vertical file"
+    "editClipTip": "Cut in on the action, add a hook and an end card, and render a vertical file",
+    "copyFor": "Copy for {platform}",
+    "copyAll": "Copy caption and hashtags",
+    "copyTitle": "Copy title",
+    "copyDescription": "Copy description",
+    "copied": "Copied the words for {platform}.",
+    "copiedPart": "Copied.",
+    "copyFailed": "Copying is blocked. Select the text and copy it.",
+    "hashtagsPlaceholder": "#bouncingball #simulation",
+    "wordsFromClip": "Words from this clip's plan.",
+    "wordsFromMode": "Words for {mode}. Edit them to fit your clip."
   },
   "Unlimited": {
     "label": "Wide sliders",

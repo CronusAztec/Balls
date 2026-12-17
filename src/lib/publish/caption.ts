@@ -13,7 +13,15 @@ export interface PublishDraft {
   /** Free text: "#a #b, c" – normalised when composed. */
   hashtags: string;
   overrides: Partial<Record<PublishPlatform, Partial<DraftFields>>>;
+  /**
+   * --- words-from-clip --- Where a first draft's words came from (copy.ts defaultDraft), for the line under the editor. It
+   * stays through an edit of a field. A draft written elsewhere (Loop style, a Library clip's own copy) has none.
+   */
+  source?: DraftSource;
 }
+
+/** --- words-from-clip --- The clip's own plan, its mode's words, or the page's plain ones (a file with no mode). */
+export type DraftSource = "clip" | "mode" | "default";
 
 export interface DraftFields {
   title: string;
@@ -148,6 +156,28 @@ export function composePost(draft: PublishDraft, platform: PublishPlatform): Com
 /** Every platform's post. */
 export function composeAll(draft: PublishDraft): Record<PublishPlatform, ComposedPost> {
   return Object.fromEntries(PUBLISH_PLATFORMS.map((p) => [p, composePost(draft, p)])) as Record<PublishPlatform, ComposedPost>;
+}
+
+/*
+ * --- copy-words --- What the caption editor's Copy buttons put on the clipboard for a platform: exactly the words Send
+ * posts there (composePost). TikTok and Instagram take one text, the caption ending in the hashtags. YouTube takes two, its
+ * title and its description, which ends in the hashtags. With no platform (the editor's All tab) it is the shared caption
+ * over the shared hashtags as they are sent, with no platform's own tag. A part is listed even when it is empty, so the
+ * editor's row of buttons never changes.
+ */
+
+/** One text a Copy button copies: a platform's whole post ("all"), or YouTube's title or description. */
+export interface CopyPart {
+  part: "all" | "title" | "description";
+  text: string;
+}
+
+/** The texts to copy for a platform, or for the shared words (`platform` null). */
+export function copyPartsFor(draft: PublishDraft, platform: PublishPlatform | null): CopyPart[] {
+  if (!platform) return [{ part: "all", text: joinBlocks(draft.caption, parseHashtagInput(draft.hashtags).join(" ")) }];
+  const post = composePost(draft, platform);
+  if (platform === "youtube") return [{ part: "title", text: post.title }, { part: "description", text: post.text }];
+  return [{ part: "all", text: post.text }];
 }
 
 /**
