@@ -1,6 +1,203 @@
 {
   "releases": [
     {
+      "id": "site-1-21-0",
+      "product": "site",
+      "version": "1.21.0",
+      "date": "2026-12-17",
+      "headline": {
+        "en": "Words to post, a cut that keeps the ending and a clip check",
+        "pl": "Tekst do publikacji, cięcie z finałem i sprawdzenie klipu",
+        "es": "Texto para publicar, un corte con final y revisión del clip"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "Publish now has a Copy button on each platform's tab. It copies the caption and hashtags the way that platform takes them, and on YouTube the title and the description apart. Copying is free.",
+            "pl": "Publikuj ma teraz przycisk Kopiuj na karcie każdej platformy. Kopiuje opis i hashtagi tak, jak przyjmuje je dana platforma, a na YouTube osobno tytuł i opis. Kopiowanie jest darmowe.",
+            "es": "Publicar tiene ahora un botón Copiar en la pestaña de cada plataforma. Copia la descripción y los hashtags como los recibe esa plataforma, y en YouTube el título y la descripción por separado. Copiar es gratis."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "A clip from Make me a clip now opens Publish with its own hook, its question and up to five hashtags. A clip made by hand opens with its mode's own description.",
+            "pl": "Klip z przycisku Zrób mi klip otwiera teraz Publikuj z własnym haczykiem, pytaniem i najwyżej pięcioma hashtagami. Klip zrobiony ręcznie zaczyna się od opisu swojego trybu.",
+            "es": "Un clip de Hazme un clip abre ahora Publicar con su propio gancho, su pregunta y hasta cinco hashtags. Un clip hecho a mano empieza con la descripción de su modo."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "The Clip editor now opens a finished run's export on a cut of 8 to 15 s that keeps the ending, marked on the scrub bar. A cut that stops short says so. Suggest a cut and My last cut switch between it and yours.",
+            "pl": "Edytor klipów otwiera teraz eksport skończonego przebiegu na cięciu od 8 do 15 s z finałem, zaznaczonym na pasku. Za wczesne cięcie mówi o tym. Zaproponuj cięcie i Moje ostatnie cięcie przełączają między nim a twoim.",
+            "es": "El Editor de clips abre ahora la exportación de una partida acabada en un corte de 8 a 15 s con el final, marcado en la barra. Si el corte acaba antes, lo avisa. Sugerir un corte y Mi último corte alternan con el tuyo."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "A saved preset and a project file now keep the run you found. Load one and the same run plays again.",
+            "pl": "Zapisany preset i plik projektu zachowują teraz znaleziony przebieg. Wczytaj jeden z nich, a zagra ten sam przebieg.",
+            "es": "Un preset guardado y un archivo de proyecto conservan ahora la partida que encontraste. Carga uno y se repite la misma partida."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Recording has a new Clip check. It plays your run ahead and says when the first sound comes, whether the run ends inside the clip and whether words open it. Its rules are this site's own, and it says so.",
+            "pl": "Nagrywanie ma nowe Sprawdzenie klipu. Odtwarza przebieg z wyprzedzeniem i mówi, kiedy pada pierwszy dźwięk, czy przebieg kończy się w klipie i czy klip otwiera tekst. To zasady tej strony i sprawdzenie to mówi.",
+            "es": "Grabación tiene una nueva Revisión del clip. Reproduce antes tu partida y dice cuándo llega el primer sonido, si acaba dentro del clip y si hay texto al empezar. Sus reglas son de este sitio, y lo dice."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The quick share buttons now carry the Pro tag, and the line under them says what is free and what is Pro.",
+            "pl": "Przyciski szybkiego udostępniania mają teraz znaczek Pro, a napis pod nimi mówi, co jest darmowe, a co należy do Pro.",
+            "es": "Los botones de envío rápido llevan ahora la etiqueta Pro, y la línea de debajo dice qué es gratis y qué es Pro."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Saved Presets now opens on your own presets. The Bouncing Orbs presets sit below them.",
+            "pl": "Zapisane presety otwierają się teraz na twoich własnych presetach. Ustawienia Skaczących kul są pod nimi.",
+            "es": "Presets guardados se abre ahora con tus propios presets. Los ajustes de Esferas saltarinas quedan debajo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone, pressing Find no longer moves the bar under the stage, and the settings sheet slides up solid. A found run and a finished export now fade in instead of jumping in.",
+            "pl": "Na telefonie naciśnięcie Znajdź nie przesuwa już paska pod sceną, a arkusz ustawień wysuwa się od razu pełny. Znaleziony przebieg i gotowy eksport pojawiają się teraz płynnie, bez skoku.",
+            "es": "En el móvil, pulsar Buscar ya no mueve la barra bajo el escenario, y la hoja de ajustes sube opaca. Una partida encontrada y una exportación terminada aparecen ahora con un fundido, sin saltos."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The foot of the settings panel keeps one height in every group, and slider tracks use the site's own colours.",
+            "pl": "Stopka panelu ustawień ma teraz tę samą wysokość w każdej grupie, a ścieżki suwaków mają kolory strony.",
+            "es": "El pie del panel de ajustes mantiene ahora la misma altura en cada grupo, y las pistas de los deslizadores usan los colores del sitio."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone the home page's row of four now shows Square Battle Royale in place of Fight League. The preview's badge reads Running, and Install app is a full-size button.",
+            "pl": "Na telefonie rząd czterech kart na stronie głównej pokazuje teraz Battle Royale kwadratów zamiast Ligi walk. Plakietka podglądu mówi Odtwarzanie, a Zainstaluj aplikację to pełnowymiarowy przycisk.",
+            "es": "En el móvil, la fila de cuatro de la página de inicio muestra ahora Battle Royale de cuadrados en vez de Liga de combate. La vista previa dice En marcha, e Instalar la aplicación es un botón de tamaño completo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Words drawn on a clip are plainer. Sound Vortex counts balls IN, String Battle carries its own name, and Maze Escape states its rule when a ball gets out.",
+            "pl": "Napisy rysowane na klipie są prostsze. Dźwiękowy wir liczy kulki W ŚRODKU, Bitwa na nici nosi własną nazwę, a Ucieczka z labiryntu podaje zasadę, gdy kulka się wydostanie.",
+            "es": "El texto dibujado en un clip es más sencillo. Vórtice sonoro cuenta las bolas DENTRO, Batalla de hilos lleva su propio nombre y Escape del laberinto dice su regla cuando sale una bola."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A planned clip's verdict, counters and closing question are now plain text with no emoji.",
+            "pl": "Werdykt, liczniki i pytanie na końcu zaplanowanego klipu to teraz zwykły tekst bez emoji.",
+            "es": "El veredicto, los contadores y la pregunta final de un clip planificado son ahora texto simple, sin emojis."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A planned post's common hashtags drop #asmr and the extra spellings of satisfying, and its note calls the posting time the planner's own slot. Above the planned clips, a line says the score is this site's own checklist.",
+            "pl": "Wspólne hashtagi zaplanowanego posta tracą #asmr i #oddlysatisfying, a notka nazywa porę publikacji terminem planera. Nad zaplanowanymi klipami napis mówi, że ocena pochodzi z własnej listy kontrolnej strony.",
+            "es": "Los hashtags comunes de una publicación planificada pierden #asmr y #oddlysatisfying, y su nota dice que la hora es una franja del planificador. Sobre los clips, una línea dice que la puntuación es la lista del sitio."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The site's pages and tips now say what the tool or a setting does, with no promise about views.",
+            "pl": "Strony i wskazówki mówią teraz, co robi narzędzie lub ustawienie, bez obietnic co do wyświetleń.",
+            "es": "Las páginas y los consejos dicen ahora qué hace la herramienta o un ajuste, sin prometer visualizaciones."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Some gallery looks, such as Neon Web, show less on screen so the run reads, and their pictures show what they now play. An old shared link to one of them plays as before but no longer lights its chip in the Looks row.",
+            "pl": "Niektóre style z galerii, na przykład Neonowa sieć, pokazują mniej na ekranie, a ich obrazki pokazują nową grę. Stary link do takiego stylu gra jak dawniej, ale nie podświetla już jego chipa w rzędzie Style.",
+            "es": "Algunos estilos de la galería, como Red de neón, muestran menos en pantalla, y sus imágenes muestran cómo juegan ahora. Un enlace antiguo a uno de ellos juega igual, pero ya no ilumina su chip en Estilos."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The search in the settings panel now finds each word you type on its own, in any order.",
+            "pl": "Wyszukiwanie w panelu ustawień znajduje teraz każde wpisane słowo osobno, w dowolnej kolejności.",
+            "es": "La búsqueda del panel de ajustes encuentra ahora cada palabra que escribes por separado, en cualquier orden."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A Glass Smash post no longer carries rhythm hashtags.",
+            "pl": "Post z Rozbijania szkła nie ma już hashtagów rytmicznych.",
+            "es": "Una publicación de Rompecristales ya no lleva hashtags de ritmo."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "On a phone the pricing table now shows its Free and Pro columns, not the feature names alone.",
+            "pl": "Na telefonie tabela cennika pokazuje teraz kolumny Darmowy i Pro, a nie same nazwy funkcji.",
+            "es": "En el móvil, la tabla de precios muestra ahora sus columnas Gratis y Pro, no solo los nombres de las funciones."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The seed over the stage keeps one width, so Time and Format no longer shift when the run changes.",
+            "pl": "Ziarno nad sceną ma stałą szerokość, więc Czas i Format nie przesuwają się już przy zmianie przebiegu.",
+            "es": "La semilla sobre el escenario mantiene un ancho fijo, así que Tiempo y Formato ya no se mueven al cambiar de partida."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The fast export's progress now shows its frame count in full instead of cutting it off.",
+            "pl": "Postęp szybkiego eksportu pokazuje teraz pełną liczbę klatek, zamiast ją ucinać.",
+            "es": "El progreso de la exportación rápida muestra ahora el número de fotogramas completo, sin cortarlo."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The clip planner's Series, Length and Ending lists now show the chosen words whole.",
+            "pl": "Listy Seria, Długość i Zakończenie w planerze klipów pokazują teraz wybrane słowa w całości.",
+            "es": "Las listas Serie, Duración y Final del planificador de clips muestran ahora las palabras elegidas enteras."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A file dropped on the panel that cannot be opened now says so in view, not far down the panel.",
+            "pl": "Plik upuszczony na panel, którego nie da się otworzyć, mówi o tym teraz na widoku, a nie daleko w dole panelu.",
+            "es": "Un archivo soltado en el panel que no se puede abrir lo avisa ahora a la vista, no muy abajo en el panel."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Export this run, pressed from the keyboard, now hands the focus to the export's Cancel instead of losing it.",
+            "pl": "Eksportuj ten przebieg, naciśnięty z klawiatury, przekazuje teraz fokus do przycisku Anuluj eksportu, zamiast go gubić.",
+            "es": "Exportar esta partida, pulsado con el teclado, pasa ahora el foco al botón Cancelar de la exportación en vez de perderlo."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-20-0",
       "product": "site",
       "version": "1.20.0",

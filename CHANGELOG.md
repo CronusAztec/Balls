@@ -7,6 +7,42 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.21.0 · 2026-12-17
+
+Words to post, a cut that keeps the ending and a clip check
+
+### New
+
+- Publish now has a Copy button on each platform's tab. It copies the caption and hashtags the way that platform takes them, and on YouTube the title and the description apart. Copying is free.
+- A clip from Make me a clip now opens Publish with its own hook, its question and up to five hashtags. A clip made by hand opens with its mode's own description.
+- The Clip editor now opens a finished run's export on a cut of 8 to 15 s that keeps the ending, marked on the scrub bar. A cut that stops short says so. Suggest a cut and My last cut switch between it and yours.
+- A saved preset and a project file now keep the run you found. Load one and the same run plays again.
+- Recording has a new Clip check. It plays your run ahead and says when the first sound comes, whether the run ends inside the clip and whether words open it. Its rules are this site's own, and it says so.
+
+### Improved
+
+- The quick share buttons now carry the Pro tag, and the line under them says what is free and what is Pro.
+- Saved Presets now opens on your own presets. The Bouncing Orbs presets sit below them.
+- On a phone, pressing Find no longer moves the bar under the stage, and the settings sheet slides up solid. A found run and a finished export now fade in instead of jumping in.
+- The foot of the settings panel keeps one height in every group, and slider tracks use the site's own colours.
+- On a phone the home page's row of four now shows Square Battle Royale in place of Fight League. The preview's badge reads Running, and Install app is a full-size button.
+- Words drawn on a clip are plainer. Sound Vortex counts balls IN, String Battle carries its own name, and Maze Escape states its rule when a ball gets out.
+- A planned clip's verdict, counters and closing question are now plain text with no emoji.
+- A planned post's common hashtags drop #asmr and the extra spellings of satisfying, and its note calls the posting time the planner's own slot. Above the planned clips, a line says the score is this site's own checklist.
+- The site's pages and tips now say what the tool or a setting does, with no promise about views.
+- Some gallery looks, such as Neon Web, show less on screen so the run reads, and their pictures show what they now play. An old shared link to one of them plays as before but no longer lights its chip in the Looks row.
+- The search in the settings panel now finds each word you type on its own, in any order.
+
+### Fixed
+
+- A Glass Smash post no longer carries rhythm hashtags.
+- On a phone the pricing table now shows its Free and Pro columns, not the feature names alone.
+- The seed over the stage keeps one width, so Time and Format no longer shift when the run changes.
+- The fast export's progress now shows its frame count in full instead of cutting it off.
+- The clip planner's Series, Length and Ending lists now show the chosen words whole.
+- A file dropped on the panel that cannot be opened now says so in view, not far down the panel.
+- Export this run, pressed from the keyboard, now hands the focus to the export's Cancel instead of losing it.
+
 ## Website 1.20.0 · 2026-12-14
 
 Two new games in Mode Lab and a studio that keeps your run
