@@ -7745,7 +7745,7 @@
     "ending": {
       "ok": "The run ends at {sec} s, inside the clip.",
       "outside": "The run ends at {sec} s. The clip stops at {clip} s.",
-      "loop": "This look loops. It has no ending to keep. Export whole loops keeps the seam clean.",
+      "loop": "This run loops. It has no ending to keep. Export whole loops keeps the seam clean.",
       "none": "This run has no ending within {sec} s."
     },
     "words": {
