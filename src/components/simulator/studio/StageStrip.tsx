@@ -100,14 +100,14 @@ const STRIP_FITS = ["wide", "seed"] as const;
 /**
  * --- strip-fit --- Marks `strip` with the roomiest look (STRIP_FITS) in which its mode name stays whole and the strip does not
  * scroll, measured with the readouts at their widest while a run plays: the clock at six characters ("9:59.9"), the seed at
- * ten (4294967295), the frame rate at three. All in one task, before the browser paints: the looks it tries are never seen.
+ * eleven (-2147483648, the room it always keeps), the frame rate at three. All in one task, before the browser paints: the looks it tries are never seen.
  */
 function fitStrip(strip: HTMLElement, clock: HTMLElement | null): void {
   const name = strip.querySelector<HTMLElement>('[data-testid="stage-mode-name"]');
   if (!name) return;
   const widest: [HTMLElement | null, string][] = [
     [clock, "6ch"],
-    [strip.querySelector<HTMLElement>('[data-strip="seed"] > .num'), "10ch"],
+    [strip.querySelector<HTMLElement>('[data-strip="seed"] > .num'), "11ch"], // (the number's own lasting room, as drawn)
     [strip.querySelector<HTMLElement>('[data-strip="fps"] > :first-child'), "3ch"],
   ];
   for (const [el, width] of widest) {
@@ -287,7 +287,10 @@ export default function StageStrip({
           globals.css shows each data-strip readout by the strip's data-fit (fitStrip above) */}
       <span className={`${fitReadout} relative`} data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
         <span className="eyebrow text-ink-3">{t("studio.seed")}</span>
-        <span className="num text-sm text-ink-2">{seed ? seed.seed : "—"}</span>
+        {/* --- steady-desk --- (round five sweep) the number keeps the widest seed's room, right-aligned in it: eleven
+            characters, a link's -2147483648 too (parseSeed takes a sign and ten digits). A found or a new run's seed of
+            another length moved TIME, FORMAT and the frame guide 8 px along the strip */}
+        <span className="num inline-block min-w-[11ch] text-right text-sm text-ink-2">{seed ? seed.seed : "—"}</span>
         {/* --- steady-desk --- (round five S3.2) the pin's dot is there whether the seed is pinned or not: a dot that came
             and went with the pin (Find, a found run closed, a preset with its run) moved the time and the format 14 px. Only
             a pinned seed's dot is drawn and named. (S3 review) It takes no room: it stands in the gap after the number
