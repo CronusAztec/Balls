@@ -1,5 +1,9 @@
 {
-  "about": "--- plain-planned-words --- The planner's lines under ViralBot as they read before round five took their emoji out (messages/*.json at 4c5ac48e): every line that changed, by its key under ViralBot. tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; the copy as it is plans the same clips in plain words. Not read by the site or the toolbox.",
+  "about": "--- plain-planned-words --- --- tone-sweep --- The planner's lines under ViralBot as they read before round five (messages/*.json at 4c5ac48e), by their key under ViralBot: every line that took its emoji out (round five M2.1), and the two lines the tone sweep rewrote (round five M1.1: the post's common hashtags and its posting-time line, listed in toneSweep). tests/botTemplates.test.ts puts them back to plan the clips its digests were recorded on, so a digest still proves the planner plans byte for byte as before; its tests then hold the copy as it is to the same clips: in plain words with the tone sweep's lines put back, and with the copy as it is but for the post's hashtags, caption and note. Not read by the site or the toolbox.",
+  "toneSweep": [
+    "hashtags.common",
+    "post.noteTime"
+  ],
   "en": {
     "countdown.walls": "🧱 [n]/[total]",
     "countdown.timer": "⏱ [time]",
@@ -81,7 +85,9 @@
     "formats.reveal.cliffQuestion": "What is it? 👇",
     "formats.labGame.payoff": "Game over! 🏁",
     "formats.labGame.cliffQuestion": "How does it end? 👇",
-    "ownPayoffs.journey": "Home! 🏠"
+    "ownPayoffs.journey": "Home! 🏠",
+    "hashtags.common": "#bouncingball #physicssimulation #satisfying #oddlysatisfying #simulation #asmr #satisfyingvideos",
+    "post.noteTime": "Post at {time} on {platform}, when your audience is online."
   },
   "pl": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -165,7 +171,9 @@
     "formats.reveal.cliffQuestion": "Co to jest? 👇",
     "formats.labGame.payoff": "Koniec gry! 🏁",
     "formats.labGame.cliffQuestion": "Jak się skończy? 👇",
-    "ownPayoffs.journey": "W domu! 🏠"
+    "ownPayoffs.journey": "W domu! 🏠",
+    "hashtags.common": "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation",
+    "post.noteTime": "Opublikuj o {time} na {platform}, gdy twoi widzowie są online."
   },
   "es": {
     "countdown.walls": "🧱 [n]/[total]",
@@ -248,6 +256,8 @@
     "formats.reveal.cliffQuestion": "¿Qué es? 👇",
     "formats.labGame.payoff": "¡Fin del juego! 🏁",
     "formats.labGame.cliffQuestion": "¿Cómo acaba? 👇",
-    "ownPayoffs.journey": "¡En casa! 🏠"
+    "ownPayoffs.journey": "¡En casa! 🏠",
+    "hashtags.common": "#bouncingball #simulacion #fisica #satisfactorio #oddlysatisfying #asmr #physicssimulation",
+    "post.noteTime": "Publica a las {time} en {platform}, cuando tu público está conectado."
   }
 }

@@ -572,9 +572,17 @@ const BOT_DAY_DIGEST = 4171265516;
 // the clips they digest are planned on that copy, its changed lines put back from tests/fixtures/plannerRecordedCopy.json, so a
 // digest still proves the planner plans byte for byte as before. The test after them plans the same clips on the copy as it
 // is and holds them to the same clip in plain words.
-function recordedCopy(locale: "en" | "pl"): BotCopy {
+// --- tone-sweep --- (round five M1.1, merged into this one recorded copy) The tone sweep rewrote two more lines the digests
+// read: the post's common hashtags and its posting-time line (`toneSweep` in the fixture). The copy is held to the recorded
+// one in two steps, each by its own test: the recorded copy with only the tone sweep's lines put back is the plain words'
+// copy (BEFORE_SWEEP_COPY: the plain-words test, against the digests' plans), and the copy as it is differs from that one
+// in the post's hashtags, caption and note alone (the tone-sweep test).
+const TONE_SWEEP_LINES: readonly string[] = (RECORDED_COPY_LINES as unknown as { toneSweep: string[] }).toneSweep;
+/** The copy as it is with the recorded lines put back: all of them (the copy the digests were recorded on), or those named. */
+function recordedCopy(locale: "en" | "pl", only?: readonly string[]): BotCopy {
   const out = structuredClone(COPY[locale]) as Record<string, unknown>;
   for (const [key, text] of Object.entries((RECORDED_COPY_LINES as unknown as Record<string, Record<string, string>>)[locale])) {
+    if (only && !only.includes(key)) continue;
     const path = key.split(".");
     let node = out;
     for (const part of path.slice(0, -1)) node = node[part] as Record<string, unknown>;
@@ -583,6 +591,7 @@ function recordedCopy(locale: "en" | "pl"): BotCopy {
   return out;
 }
 const RECORDED_COPY = { en: recordedCopy("en"), pl: recordedCopy("pl") };
+const BEFORE_SWEEP_COPY = { en: recordedCopy("en", TONE_SWEEP_LINES), pl: recordedCopy("pl", TONE_SWEEP_LINES) }; // --- tone-sweep ---
 // --- end plain-planned-words ---
 
 describe("the bot's own look", () => {
@@ -609,17 +618,8 @@ describe("the bot's own look", () => {
   const overlaysShown = (plans: readonly ClipPlan[]) => plans.map((p) => [p.recipe, p.settings.journeyHud, p.settings.sgHud]);
   const digest = (value: unknown) => hashString(JSON.stringify(withoutOverlayDefaults(value)));
   // --- tone-sweep --- (round five M1.1) The digests were recorded with the post's common hashtags and its posting-time line as
-  // they read before the tone sweep: the recipes are planned for them with those two strings of the copy put back, so a digest
-  // still proves the planner byte for byte, and the test after them plans with the copy as it is and finds nothing else changed.
-  const BEFORE_SWEEP: Readonly<Record<"en" | "pl", { common: string; noteTime: string }>> = {
-    en: { common: "#bouncingball #physicssimulation #satisfying #oddlysatisfying #simulation #asmr #satisfyingvideos", noteTime: "Post at {time} on {platform}, when your audience is online." },
-    pl: { common: "#bouncingball #symulacja #fizyka #satysfakcjonujace #oddlysatisfying #asmr #physicssimulation", noteTime: "Opublikuj o {time} na {platform}, gdy twoi widzowie są online." },
-  };
-  const recordedCopy = (locale: "en" | "pl"): BotCopy => ({
-    ...COPY[locale],
-    hashtags: { ...(COPY[locale].hashtags as Record<string, string>), common: BEFORE_SWEEP[locale].common },
-    post: { ...(COPY[locale].post as Record<string, string>), noteTime: BEFORE_SWEEP[locale].noteTime },
-  });
+  // they read before the tone sweep: the recipes are planned for them on the recorded copy above, those two lines put back with
+  // the plain words' (one mechanism, tests/fixtures/plannerRecordedCopy.json), so a digest still proves the planner byte for byte.
 
   // (--- finales-in-clip --- review fix: the recipes are planned once, for the digests and for the fields the digest leaves out,
   // which are checked in a test of their own, so a digest that moved does not hide them)
@@ -628,12 +628,12 @@ describe("the bot's own look", () => {
     (plannedOnce ??= {
       recipes: BOT_DIGESTS.map(([id]) => {
         const r = recipeById(id)!;
-        const first = planClip(r, 7, "reels", { copy: recordedCopy("en"), search: false, siteUrl: SITE, episode: 4, index: 2 });
-        const second = planClip(r, 11, "tiktok", { copy: recordedCopy("pl"), locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
+        const first = planClip(r, 7, "reels", { copy: RECORDED_COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 });
+        const second = planClip(r, 11, "tiktok", { copy: RECORDED_COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" });
         return [id, first, second] as const;
       }),
-      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy: recordedCopy("en"), siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
-      day: planDay("2026-10-20", "reels", 3, { copy: recordedCopy("en"), siteUrl: SITE, search: false, family: "all" }),
+      searched: BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy: RECORDED_COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const),
+      day: planDay("2026-10-20", "reels", 3, { copy: RECORDED_COPY.en, siteUrl: SITE, search: false, family: "all" }),
     });
 
   it("plans every recipe byte for byte as before the templates (no search, a search, a day)", { timeout: 120_000 }, () => {
@@ -654,8 +654,16 @@ describe("the bot's own look", () => {
   // --- tone-sweep --- (round five M1.1) The copy as it is changes only the post's words of the plans above: its hashtags, its
   // caption (which carries them) and its note (the posting-time line), and each post still carries 5 to 10 tags, one word once.
   // (M1 review: the searched plans too, which the digests pin as well)
+  // (merge of lanes M and E: "the recorded one" is the copy as it is with the tone sweep's two lines put back, BEFORE_SWEEP_COPY,
+  // which the plain-words test below holds to the digests' plans; so the two tests chain the copy as it is to the digests)
   it("plans every recipe with the swept copy exactly as with the recorded one, but for the post's hashtags, caption and note", { timeout: 120_000 }, () => {
-    const { recipes, searched, day } = planRecipes();
+    const recipes = BOT_DIGESTS.map(([id]) => {
+      const r = recipeById(id)!;
+      return [id, planClip(r, 7, "reels", { copy: BEFORE_SWEEP_COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }), planClip(r, 11, "tiktok", { copy: BEFORE_SWEEP_COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" })] as const;
+    });
+    const searched = BOT_SEARCH_DIGESTS.map(([id]) => [id, planClip(recipeById(id)!, 3, "shorts", { copy: BEFORE_SWEEP_COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 })] as const);
+    const day = planDay("2026-10-20", "reels", 3, { copy: BEFORE_SWEEP_COPY.en, siteUrl: SITE, search: false, family: "all" });
+    expect(recipes.map(([id]) => id)).toEqual(RECIPES.map((r) => r.id));
     const now = RECIPES.map((r) => [planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }), planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" })] as const);
     const nowSearched = BOT_SEARCH_DIGESTS.map(([id]) => planClip(recipeById(id)!, 3, "shorts", { copy, siteUrl: SITE, maxSeeds: 6, episode: 2 }));
     const nowDay = planDay("2026-10-20", "reels", 3, { copy, siteUrl: SITE, search: false, family: "all" });
@@ -710,6 +718,8 @@ describe("the bot's own look", () => {
   // recorded words less their emoji (a line that held an emoji alone is gone); the same post less its emoji. What reads otherwise
   // is listed below, line by line: Power Layers' verdict closes as its banner does, Polish String Battle's hook names each ball's
   // lives in words, and the post questions whose emoji stood for their end mark (or for a promise: Ring Escape's) close with one.
+  // (merge of lanes M and E: "the copy as it is" with the tone sweep's two lines put back, BEFORE_SWEEP_COPY; the tone-sweep test
+  // above holds the copy as it is to that one in everything but the post's hashtags, caption and note)
   it("plans the same clips on the copy as it is, in plain words", { timeout: 240_000 }, () => {
     const EMOJI_RUN = /\s*(?:\p{Extended_Pictographic}|\uFE0F|\u200D|\u20E3)+/gu;
     const plainOf = (text: string) => text.replace(EMOJI_RUN, "").trim();
@@ -777,11 +787,11 @@ describe("the bot's own look", () => {
     const { recipes, searched, day } = planRecipes();
     for (const [id, recordedFirst, recordedSecond] of recipes) {
       const r = recipeById(id)!;
-      compare(`${id} en`, recordedFirst, planClip(r, 7, "reels", { copy: COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }));
-      compare(`${id} pl`, recordedSecond, planClip(r, 11, "tiktok", { copy: COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }));
+      compare(`${id} en`, recordedFirst, planClip(r, 7, "reels", { copy: BEFORE_SWEEP_COPY.en, search: false, siteUrl: SITE, episode: 4, index: 2 }));
+      compare(`${id} pl`, recordedSecond, planClip(r, 11, "tiktok", { copy: BEFORE_SWEEP_COPY.pl, locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }));
     }
-    for (const [id, recorded] of searched) compare(`${id} search`, recorded, planClip(recipeById(id)!, 3, "shorts", { copy: COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 }));
-    const today = planDay("2026-10-20", "reels", 3, { copy: COPY.en, siteUrl: SITE, search: false, family: "all" });
+    for (const [id, recorded] of searched) compare(`${id} search`, recorded, planClip(recipeById(id)!, 3, "shorts", { copy: BEFORE_SWEEP_COPY.en, siteUrl: SITE, maxSeeds: 6, episode: 2 }));
+    const today = planDay("2026-10-20", "reels", 3, { copy: BEFORE_SWEEP_COPY.en, siteUrl: SITE, search: false, family: "all" });
     expect({ ...today, clips: today.clips.length }).toEqual({ ...day, clips: day.clips.length });
     day.clips.forEach((recorded, i) => compare(`day ${i} ${recorded.recipe}`, recorded, today.clips[i]));
     // (every listed question was met, and the plans read did drop the lines that held an emoji alone)
