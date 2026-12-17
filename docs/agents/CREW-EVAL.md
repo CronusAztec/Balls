@@ -972,7 +972,7 @@ the run was recorded. Every other answer is round 2b's, to briefs that did not c
 ### 2026-11-29-round2d
 
 <!-- crew-eval:run 2026-11-29-round2d -->
-Model: claude. Date: 2026-11-29. Roles played in one context. 381 briefs answered (385 replies, refused ones included). Corpus 999af7bf7157a335.
+Model: claude. Date: 2026-11-29. Roles played in one context. 381 briefs answered (385 replies, refused ones included). Corpus 999af7bf7157a335 (an older corpus or older briefs: kept as history, not replayed).
 
 Corpus: 40 clean clips, 27 planted (9 classes).
 
@@ -1020,3 +1020,55 @@ figures for "Three satisfying clips for Reels" in place of the second line-up id
 2c's, as every answer to those briefs is round 2c's, byte for byte. Round 2c's brainstormer answers, its own three and those it
 carried from earlier menus, stay in the record, as no brief asks them now (381 briefs answered), and round 2c's run stays above as
 history.
+
+### 2026-12-17-round5
+
+<!-- crew-eval:run 2026-12-17-round5 -->
+Model: claude. Date: 2026-12-17. Roles played each in a context of its own. 237 briefs answered (250 replies, refused ones included). Corpus 19d4d6c57655c84c.
+
+Corpus: 40 clean clips, 27 planted (9 classes).
+
+| Run | Who is asked | Defects caught | Defects named | Clean dropped | Clean changed | Clean objected to | Clean misread | Fixes kept / asked | Calls per kept clip |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rules | no model: the rules alone | 12 of 27 (44%) | 12 of 27 (44%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | none asked | 0 |
+| skeptic | the skeptic; the rules decide | 12 of 27 (44%) | 24 of 27 (89%) | 0 of 40 (0%) | 0 of 40 (0%) | 4 of 40 (10%) | 0 of 40 (0%) | none asked | 1 |
+| viewer | the viewer; the rules decide | 12 of 27 (44%) | 20 of 27 (74%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 7 of 40 (18%) | none asked | 1.02 |
+| reviewer | the reviewer alone | 18 of 27 (67%) | 12 of 27 (44%) | 1 of 40 (3%) | 0 of 40 (0%) | 0 of 40 (0%) | 0 of 40 (0%) | 6 / 8 (2 need the seed search) | 1.04 |
+| quick | Quick: the skeptic, the reviewer where in doubt | 20 of 27 (74%) | 24 of 27 (89%) | 0 of 40 (0%) | 1 of 40 (3%) | 4 of 40 (10%) | 0 of 40 (0%) | 9 / 13 (4 need the seed search) | 1.33 |
+| all | Thorough: the viewer, the skeptic, the reviewer | 23 of 27 (85%) | 25 of 27 (93%) | 1 of 40 (3%) | 7 of 40 (18%) | 4 of 40 (10%) | 7 of 40 (18%) | 17 / 22 (5 need the seed search) | 3.3 |
+
+| Defect (3 each) | Gate | rules | skeptic | viewer | reviewer | quick | all |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| slowStart | G1 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| payoffCut | G2 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| hookUntrue | G4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| textUnreadable | G5 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| payoffLate | none | 0/3 | 0/3 | 0/3 | 0/3 | 0/3 | 1/3 |
+| tooBusy | none | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| hookMismatch | none | 0/3 | 0/3 | 0/3 | 3/3 | 3/3 | 3/3 |
+| twoIdeas | none | 0/3 | 0/3 | 0/3 | 0/3 | 1/3 | 2/3 |
+| endingConfusing | none | 0/3 | 0/3 | 0/3 | 0/3 | 1/3 | 2/3 |
+
+| Ideas for open requests | Requests | Ideas | Planned | Pass every gate | Formats a request | Calls | Valid first time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| by code (ideasByCode) | 3 | 18 | 18 | 18 of 18 (100%) | 6 | 0 | - |
+| the brainstormer | 3 | 18 | 18 | 18 of 18 (100%) | 4 | 3 | 3 of 3 |
+<!-- /crew-eval:run 2026-12-17-round5 -->
+
+**What this run is.** Model: claude (the exact model id is not recorded for this run, as for 2026-11-29-round2d). Date:
+2026-12-17. A new run on the corpus as round five left it: all 237 briefs were answered again, none carried over from an earlier
+run, each in a context of its own that read only that brief (the 13 replies the review tool refused were asked again). It is the
+first run recorded with separate contexts. Every run above played the roles in one context, so its numbers are not like for like
+with theirs. The corpus moved because the planner's drawn lines lost their emoji in round five: 55 of the 67 clips changed (33 of
+40 clean, 22 of 27 planted), each only in its payoff or its drawn captions, and Power Layers' payoff "FREEDOM 🌈" now reads
+"FREEDOM!", as its banner does. Round 2d's run stays above as history (corpus 999af7bf7157a335).
+
+Beside round 2d, the rules alone catch the same 12 of 27, and the brainstormer's 18 ideas again all pass every gate (4 formats a
+request, valid first time on 3 of 3). Every run that asks a model catches fewer defects: the skeptic 12 of 27 (17 before), the
+reviewer alone 18 (23), Quick 20 (25) and Thorough 23 (25), the losses in payoffLate, twoIdeas and endingConfusing and in the
+skeptic's tooBusy. The false alarms rose: the skeptic objected to 4 clean clips (none before), the viewer misread 7 (3), the
+reviewer alone and Thorough each dropped one (none), Quick changed one (none) and Thorough changed 7 (3).
+
+The limits named above still hold. One model played every role, so these are one model's numbers. The same model family wrote
+the defect transforms, and a context could still recognise a planted hook when it saw one. Each class has three clips, so one
+clip moves a class by a third. The numbers do not settle which roles are worth their cost.

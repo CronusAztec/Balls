@@ -358,7 +358,7 @@ describe("each gate's other problems", () => {
     const at = clean.payoff.atSec!;
     const counter = clean.captionRoles.indexOf("countdown");
     expect(clean.captions[counter].type).toBe("wallCounter");
-    const as = (type: Caption["type"], end: number): CrewClip => setCaptions(clean, clean.captions.map((c, i) => (i === counter ? { ...c, type, text: type === "progress" ? "[pct]" : type === "countdown" ? "⏱ [time]" : c.text, end } : c)));
+    const as = (type: Caption["type"], end: number): CrewClip => setCaptions(clean, clean.captions.map((c, i) => (i === counter ? { ...c, type, text: type === "progress" ? "[pct]" : type === "countdown" ? "[time]" : c.text, end } : c)));
     // the wall counter cut at the payoff, as the Simple look draws it: a count of walls, true when it leaves
     expect(gateOf(as("wallCounter", Math.floor(at)), "G4").ok).toBe(true);
     // a bar and a timer cut at the payoff

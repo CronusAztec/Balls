@@ -276,6 +276,17 @@ export interface PostCopy {
   series: string;
 }
 
+// --- plain-planned-words --- (round five, M2.1 review)
+/**
+ * The note's line with the answer to pin ("Answer to pin later: ESCAPED!"): an answer that closes with its own mark takes no
+ * full stop after it, which read "ESCAPED!." once the emoji between the two had left the planner's words.
+ */
+function answerNote(copy: BotCopy, answer: string): string {
+  const note = fillTemplate(copyString(copy, "post.noteAnswer"), { answer });
+  return /[.!?…]$/u.test(answer.trim()) ? note.replace(/([.!?…])\.$/u, "$1") : note;
+}
+// --- end plain-planned-words ---
+
 /** The post: caption (§3.10), hashtags and the posting note (§3.12), in the copy's language. */
 export function postCopy(copy: BotCopy, input: PostCopyInput): PostCopy {
   const { recipe, platform, ending, hook, episode, vars } = input;
@@ -287,7 +298,7 @@ export function postCopy(copy: BotCopy, input: PostCopyInput): PostCopy {
   const noteParts = [
     fillTemplate(copyString(copy, "post.noteTime"), { time: input.postingTime, platform: copyString(copy, `platforms.${platform}`) || platform }),
     copyString(copy, ending === "cliffhanger" ? "post.noteCliff" : "post.noteResolved"),
-    ending === "cliffhanger" && input.answer ? fillTemplate(copyString(copy, "post.noteAnswer"), { answer: input.answer }) : "",
+    ending === "cliffhanger" && input.answer ? answerNote(copy, input.answer) : "", // --- plain-planned-words ---
     copyString(copy, "post.noteReplies"),
     fillTemplate(copyString(copy, "post.noteLength"), { bucket: input.bucketLabel }),
     copyString(copy, "post.noteTrial"),

@@ -29,7 +29,7 @@
      "atSec": 21,
      "position": 1.029,
      "cutGapSec": null,
-     "text": "Back in line. 🎼",
+     "text": "Back in line.",
      "winner": null
     },
     "timing": {
@@ -305,7 +305,7 @@
       },
       {
        "type": "text",
-       "text": "Back in line. 🎼",
+       "text": "Back in line.",
        "answer": "",
        "position": "bottom",
        "start": 21,
@@ -348,7 +348,7 @@
      "atSec": 9.316666666666686,
      "position": 0.800859598853873,
      "cutGapSec": null,
-     "text": "HOME! 🏠",
+     "text": "HOME!",
      "winner": null
     },
     "timing": {
@@ -694,7 +694,7 @@
       },
       {
        "type": "text",
-       "text": "HOME! 🏠",
+       "text": "HOME!",
        "answer": "",
        "position": "top",
        "start": 9.5,
@@ -737,7 +737,7 @@
      "atSec": 16,
      "position": 1.0666666666666667,
      "cutGapSec": 1,
-     "text": "FREEDOM 🌈",
+     "text": "FREEDOM!",
      "winner": null
     },
     "timing": {
@@ -983,7 +983,7 @@
       },
       {
        "type": "question",
-       "text": "One more hit? 👇",
+       "text": "One more hit?",
        "answer": "",
        "position": "top",
        "start": 13,
@@ -1265,7 +1265,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -1322,7 +1322,7 @@
      "atSec": 18,
      "position": 0.8571428571428571,
      "cutGapSec": null,
-     "text": "Back in line. 🎼",
+     "text": "Back in line.",
      "winner": null
     },
     "timing": {
@@ -1589,7 +1589,7 @@
       },
       {
        "type": "text",
-       "text": "Back in line. 🎼",
+       "text": "Back in line.",
        "answer": "",
        "position": "top",
        "start": 18,
@@ -1632,7 +1632,7 @@
      "atSec": 12,
      "position": 0.8571428571428571,
      "cutGapSec": null,
-     "text": "All together. 🔔",
+     "text": "All together.",
      "winner": null
     },
     "timing": {
@@ -1871,7 +1871,7 @@
       },
       {
        "type": "text",
-       "text": "All together. 🔔",
+       "text": "All together.",
        "answer": "",
        "position": "top",
        "start": 12,
@@ -1913,7 +1913,7 @@
      "atSec": 10.09999999999999,
      "position": 1.11,
      "cutGapSec": null,
-     "text": "FULL. 😮",
+     "text": "FULL.",
      "winner": null
     },
     "timing": {
@@ -2129,7 +2129,7 @@
       },
       {
        "type": "text",
-       "text": "FULL. 😮",
+       "text": "FULL.",
        "answer": "",
        "position": "top",
        "start": 10,
@@ -2172,7 +2172,7 @@
      "atSec": 27.66666666666725,
      "position": 1.024691358024713,
      "cutGapSec": 0.6666666666672505,
-     "text": "ESCAPED! 🔓",
+     "text": "ESCAPED!",
      "winner": null
     },
     "timing": {
@@ -2417,7 +2417,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -2431,7 +2431,7 @@
       },
       {
        "type": "question",
-       "text": "Did it make it? 👇",
+       "text": "Did it make it?",
        "answer": "",
        "position": "top",
        "start": 25,
@@ -2474,7 +2474,7 @@
      "atSec": 23.133333333333585,
      "position": 0.94,
      "cutGapSec": null,
-     "text": "It never stops. 🤯",
+     "text": "It never stops.",
      "winner": null
     },
     "timing": {
@@ -2734,7 +2734,7 @@
       },
       {
        "type": "text",
-       "text": "It never stops. 🤯",
+       "text": "It never stops.",
        "answer": "",
        "position": "top",
        "start": 23,
@@ -3026,7 +3026,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -3040,7 +3040,7 @@
       },
       {
        "type": "question",
-       "text": "Will Gerald make it? 👇",
+       "text": "Will Gerald make it?",
        "answer": "",
        "position": "top",
        "start": 18,
@@ -3478,7 +3478,7 @@
      "atSec": 14.533333333333163,
      "position": 1.038095238095226,
      "cutGapSec": 0.5333333333331627,
-     "text": "ESCAPED! 🔓",
+     "text": "ESCAPED!",
      "winner": null
     },
     "timing": {
@@ -3709,7 +3709,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -3723,7 +3723,7 @@
       },
       {
        "type": "question",
-       "text": "Did it make it? 👇",
+       "text": "Did it make it?",
        "answer": "",
        "position": "top",
        "start": 12,
@@ -4031,7 +4031,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -4045,7 +4045,7 @@
       },
       {
        "type": "question",
-       "text": "Will Gerald make it? 👇",
+       "text": "Will Gerald make it?",
        "answer": "",
        "position": "top",
        "start": 26,
@@ -4359,7 +4359,7 @@
      "atSec": 15.59999999999979,
      "position": 1.039999999999986,
      "cutGapSec": 0.59999999999979,
-     "text": "ESCAPED! 🔓",
+     "text": "ESCAPED!",
      "winner": null
     },
     "timing": {
@@ -4592,7 +4592,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -4606,7 +4606,7 @@
       },
       {
        "type": "question",
-       "text": "Did it make it? 👇",
+       "text": "Did it make it?",
        "answer": "",
        "position": "top",
        "start": 13,
@@ -4649,7 +4649,7 @@
      "atSec": 16,
      "position": 0.8421052631578947,
      "cutGapSec": null,
-     "text": "All together. 🔔",
+     "text": "All together.",
      "winner": null
     },
     "timing": {
@@ -4900,7 +4900,7 @@
       },
       {
        "type": "text",
-       "text": "All together. 🔔",
+       "text": "All together.",
        "answer": "",
        "position": "top",
        "start": 16,
@@ -4943,7 +4943,7 @@
      "atSec": 24.016666666666985,
      "position": 0.8577380952381066,
      "cutGapSec": null,
-     "text": "It never stops. 🤯",
+     "text": "It never stops.",
      "winner": null
     },
     "timing": {
@@ -5206,7 +5206,7 @@
       },
       {
        "type": "text",
-       "text": "It never stops. 🤯",
+       "text": "It never stops.",
        "answer": "",
        "position": "top",
        "start": 24,
@@ -5634,7 +5634,7 @@
      "atSec": 10.06666666666666,
      "position": 1.161,
      "cutGapSec": null,
-     "text": "FULL. 😮",
+     "text": "FULL.",
      "winner": null
     },
     "timing": {
@@ -5850,7 +5850,7 @@
       },
       {
        "type": "text",
-       "text": "FULL. 😮",
+       "text": "FULL.",
        "answer": "",
        "position": "top",
        "start": 10,
@@ -6290,7 +6290,7 @@
      "atSec": 15.81666666666645,
      "position": 1.05444444444443,
      "cutGapSec": 0.8166666666664497,
-     "text": "Moss wins! 🏆",
+     "text": "Moss wins!",
      "winner": "Moss"
     },
     "timing": {
@@ -6547,7 +6547,7 @@
       },
       {
        "type": "question",
-       "text": "Who survives? 👇",
+       "text": "Who survives?",
        "answer": "",
        "position": "top",
        "start": 13,
@@ -6593,7 +6593,7 @@
      "atSec": 10,
      "position": 0.8333333333333334,
      "cutGapSec": null,
-     "text": "Back in line. 🎼",
+     "text": "Back in line.",
      "winner": null
     },
     "timing": {
@@ -6835,7 +6835,7 @@
       },
       {
        "type": "text",
-       "text": "Back in line. 🎼",
+       "text": "Back in line.",
        "answer": "",
        "position": "bottom",
        "start": 10,
@@ -6877,7 +6877,7 @@
      "atSec": 15.666666666666455,
      "position": 1.0444444444444303,
      "cutGapSec": 0.6666666666664547,
-     "text": "Last one standing! 👑",
+     "text": "Last one standing!",
      "winner": "#8"
     },
     "timing": {
@@ -7224,7 +7224,7 @@
       },
       {
        "type": "question",
-       "text": "Who's left? 👇",
+       "text": "Who's left?",
        "answer": "",
        "position": "top",
        "start": 13,
@@ -7509,7 +7509,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -7822,7 +7822,7 @@
      "atSec": 17.516666666666513,
      "position": 1.030392156862736,
      "cutGapSec": 0.516666666666513,
-     "text": "ESCAPED! 🔓",
+     "text": "ESCAPED!",
      "winner": null
     },
     "timing": {
@@ -8063,7 +8063,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -8077,7 +8077,7 @@
       },
       {
        "type": "question",
-       "text": "Did it make it? 👇",
+       "text": "Did it make it?",
        "answer": "",
        "position": "top",
        "start": 15,
@@ -8121,7 +8121,7 @@
      "atSec": 19.80000000000001,
      "position": 1.0421052631578953,
      "cutGapSec": 0.8000000000000114,
-     "text": "ESCAPED! 🔓",
+     "text": "ESCAPED!",
      "winner": null
     },
     "timing": {
@@ -8364,7 +8364,7 @@
       },
       {
        "type": "wallCounter",
-       "text": "🧱 [n]/[total]",
+       "text": "[n]/[total]",
        "answer": "",
        "position": "top",
        "start": 2.5,
@@ -8378,7 +8378,7 @@
       },
       {
        "type": "question",
-       "text": "Did it make it? 👇",
+       "text": "Did it make it?",
        "answer": "",
        "position": "top",
        "start": 17,
