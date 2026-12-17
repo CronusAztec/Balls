@@ -742,6 +742,10 @@ describe("the bot's own look", () => {
       "glass-smash pl": "Czy Gerald dotrze do domu? Tak czy nie?",
       "battle-royale pl": "Kto to weźmie? Napisz swój typ.",
       "fight-duel pl": "Jon Snow czy Night King? Napisz, kogo wybierasz.",
+      // (closing fix: a colon where the recorded question had a spaced dash, docs/COPY-STYLE.md)
+      "multipliers-board pl": "Wynik końcowy: więcej czy mniej niż 500?",
+      "maze-race pl": "Blaze, Wave, Volt czy Moss: kto pierwszy na zewnątrz?",
+      "string-battle pl": "Kto wygra: Blaze, Wave, Volt czy Moss?",
       "ring-escape search": "Escape or not?",
       "power-layers search": "How many hits to break through? Guess.",
     };
