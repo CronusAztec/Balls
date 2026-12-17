@@ -80,6 +80,25 @@ export default function RunEndCard({
   const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");
   const dock = sheet && !sideways;
   const [copied, setCopied] = useState(false);
+  // --- run-end-focus --- (round five sweep) Export this run is off while its export runs, so a press from the keyboard left
+  // the focus on the page: it goes on to the export's Cancel in the transport bar, as the bar's own Fast export does, and
+  // from there back to the bar's Fast export once the clip is out (FastExportSection.tsx, fast-export-focus). A press whose
+  // button did not hold the focus, or an export that does not start (Record Video instead), changes nothing.
+  const exportRun = (e: { currentTarget: HTMLElement }) => {
+    const held = document.activeElement === e.currentTarget;
+    onExport();
+    if (!held) return;
+    let frames = 0;
+    const pass = () => {
+      const cancel = document.querySelector<HTMLButtonElement>('.studio-transport [data-fast-export="running"] button');
+      if (cancel) {
+        if (!document.activeElement || document.activeElement === document.body || document.activeElement === e.currentTarget) cancel.focus({ preventScroll: true });
+        return;
+      }
+      if (++frames < 30) requestAnimationFrame(pass);
+    };
+    requestAnimationFrame(pass);
+  };
   useEffect(() => {
     if (!copied) return;
     const timer = window.setTimeout(() => setCopied(false), 2000);
@@ -121,7 +140,7 @@ export default function RunEndCard({
       <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
         {verdict("flex min-w-0 items-center gap-2 text-sm font-medium text-ink")}
         <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:ml-auto">
-          <Button variant="primary" size="sm" onClick={onExport} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
+          <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
             {t("exportThisRun")}
             <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (the clip carries the watermark on Free; the filled button's own ink) */ />
           </Button>
@@ -146,7 +165,7 @@ export default function RunEndCard({
   return (
     <div className="run-dock" data-testid="run-end">
       {verdict("run-dock-verdict")}
-      <Button variant="primary" size="sm" onClick={onExport} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
+      <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
         <span className="sr-only">{t("exportThisRun")}</span>
         <span aria-hidden="true" data-dock-word="">
           {fast("runEndExport")}
