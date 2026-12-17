@@ -50,7 +50,7 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
           aria-checked={on}
           aria-labelledby={wideLabelId}
           data-testid="unlimited-toggle"
-          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${on ? "bg-warn text-accent-ink" : offBtn}`}
+          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer [@media(pointer:coarse)]:min-w-11 ${on ? "bg-warn text-accent-ink" : offBtn}`} /* --- touch-targets --- (round five sweep: ON was 41 px wide on a phone) */
         >
           <span aria-hidden="true">{on ? u("on") : u("off")}</span>
         </button>
@@ -73,7 +73,7 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
         aria-checked={slow}
         aria-labelledby={slowLabelId}
         data-testid="slow-motion-toggle"
-        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${slow ? "bg-accent text-accent-ink" : offBtn}`}
+        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer [@media(pointer:coarse)]:min-w-11 ${slow ? "bg-accent text-accent-ink" : offBtn}`} /* --- touch-targets --- (round five sweep) */
       >
         <span aria-hidden="true">{slow ? u("on") : u("off")}</span>
       </button>
