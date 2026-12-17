@@ -567,6 +567,12 @@ const BOT_SEARCH_DIGESTS: readonly (readonly [string, number])[] = [
   ["square-race", 2188407354],
 ];
 const BOT_DAY_DIGEST = 4171265516;
+/**
+ * --- words-from-clip --- (round five S1.3) Glass Smash's recorded row, as cc1fd72 pinned it: the recipe has dropped the rhythm
+ * series' tags since (playbook.ts `tagFamily: null`: a pane of glass breaking is no #polyrhythm), so its row above holds the plan
+ * as it is now. Planned without that field on the recorded copy, the recipe still gives the recorded plan, byte for byte.
+ */
+const GLASS_WITH_SERIES_TAGS = [3393907217, 512740862] as const;
 
 // --- plain-planned-words --- (round five, M2.1) The digests were recorded on the copy as it read then, its emoji included:
 // the clips they digest are planned on that copy, its changed lines put back from tests/fixtures/plannerRecordedCopy.json, so a
@@ -686,9 +692,8 @@ describe("the bot's own look", () => {
 
   // --- words-from-clip --- (round five S1.3) Glass Smash's post has dropped the rhythm series' tags (playbook.ts `tagFamily: null`:
   // a pane of glass breaking is no #polyrhythm), so its row above holds the plan as it is now. Planned without that field, the
-  // recipe gives a plan that differs from it in the post's tags and the caption's tag line alone. (S1 review: no digest of that
-  // other plan is pinned here. Every row moves with the copy's common tags, and that plan's digest could only follow by a re-record.)
-  // (merge of lanes P and M: planned on the recorded copy, as the rows it is compared with are)
+  // recipe gives a plan that differs from it in the post's tags and the caption's tag line alone. (merge of lanes P and M: planned on
+  // the recorded copy, as the rows it is compared with are; on it that plan digests to cc1fd72's own row, GLASS_WITH_SERIES_TAGS)
   it("plans Glass Smash as it would with the rhythm series' tags but for its post's tags", { timeout: 120_000 }, () => {
     const { tagFamily, ...asRecorded } = recipeById("glass-smash")!;
     expect([tagFamily, asRecorded.family]).toEqual([null, "rhythm"]);
@@ -696,6 +701,7 @@ describe("the bot's own look", () => {
       planClip(asRecorded, 7, "reels", { copy: recordedCopy("en"), search: false, siteUrl: SITE, episode: 4, index: 2 }),
       planClip(asRecorded, 11, "tiktok", { copy: recordedCopy("pl"), locale: "pl", search: false, siteUrl: SITE, episode: 9, index: 1, ending: "cliffhanger" }),
     ];
+    expect(recorded.map(digest)).toEqual([...GLASS_WITH_SERIES_TAGS]);
     const [, ...now] = planRecipes().recipes.find(([id]) => id === "glass-smash")!;
     for (const [i, plan] of now.entries()) {
       // the plan as it is now is that one with other tags in its post, and nothing else: the settings, the seed, the hook, the words
