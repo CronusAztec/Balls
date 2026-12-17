@@ -1064,9 +1064,9 @@ with theirs. The corpus moved because the planner's drawn lines lost their emoji
 "FREEDOM!", as its banner does. Round 2d's run stays above as history (corpus 999af7bf7157a335).
 
 Beside round 2d, the rules alone catch the same 12 of 27, and the brainstormer's 18 ideas again all pass every gate (4 formats a
-request, valid first time on 3 of 3). Every run that asks a model catches fewer defects: the skeptic 12 of 27 (17 before), the
-reviewer alone 18 (23), Quick 20 (25) and Thorough 23 (25), the losses in payoffLate, twoIdeas and endingConfusing and in the
-skeptic's tooBusy. The false alarms rose: the skeptic objected to 4 clean clips (none before), the viewer misread 7 (3), the
+request, valid first time on 3 of 3). Of the runs that ask a model, the viewer's catches the same 12 of 27 as before and every
+other catches fewer: the skeptic 12 of 27 (17 before), the reviewer alone 18 (23), Quick 20 (25) and Thorough 23 (25), the
+losses in payoffLate, twoIdeas and endingConfusing and in the skeptic's tooBusy. The false alarms rose: the skeptic objected to 4 clean clips (none before), the viewer misread 7 (3), the
 reviewer alone and Thorough each dropped one (none), Quick changed one (none) and Thorough changed 7 (3).
 
 The limits named above still hold. One model played every role, so these are one model's numbers. The same model family wrote
