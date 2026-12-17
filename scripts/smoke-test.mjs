@@ -11316,6 +11316,41 @@ await smokeBlock("pwa", async () => {
     await new Promise((r) => proxy.close(() => r()));
   }
   check("pwa: no page errors while offline or across the update", offErrors.length === 0, offErrors.length ? `\n   ${offErrors.slice(0, 5).join("\n   ")}` : "");
+  // --- first-screen --- (round five S4.2) Install app is a full-size target on a touch screen: once the browser offers the install
+  // (a beforeinstallprompt event, the same one Chrome fires), the footer's button is at least 44 px high on a 390 × 844 phone, and
+  // keeps its 32 px under a mouse at 1280 × 800, so nothing moves on a laptop.
+  const install = [];
+  for (const [width, height, touch] of [[390, 844, true], [1280, 800, false]]) {
+    const run = { size: `${width}x${height}`, touch };
+    const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      run.before = await p.getByTestId("pwa-install").count();
+      await p.evaluate(() => {
+        const event = new Event("beforeinstallprompt", { cancelable: true });
+        Object.assign(event, { platforms: ["web"], prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: "dismissed", platform: "web" }) });
+        window.dispatchEvent(event);
+      });
+      const button = p.getByTestId("pwa-install");
+      await button.waitFor({ state: "attached", timeout: 10000 });
+      await button.scrollIntoViewIfNeeded();
+      run.box = await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height), text: el.textContent?.trim() ?? "", sideways: document.documentElement.scrollWidth - window.innerWidth };
+      });
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    install.push(run);
+  }
+  check(
+    "pwa: after the browser offers the install, Install app shows in the footer, 44 px high or more on a 390 × 844 touch phone and 32 px under a mouse at 1280 × 800, the page no wider than the screen",
+    install.every((r) => !r.error && r.before === 0 && r.box?.text === "Install app" && r.box.sideways <= 0 && (r.touch ? r.box.h >= 44 : r.box.h === 32)),
+    `(${JSON.stringify(install)})`,
+  );
 }
 // --- end pwa ---
 });
@@ -26326,6 +26361,8 @@ await smokeBlock("landing-continue", async () => {
 // the frame) and held sideways (844 × 390, es, scrolled) its target is 44 px high, it is named in the page's language and a tap
 // pauses the frame.
 await smokeBlock("preview-pause", async () => {
+  // --- first-screen --- (round five S4.2) the badge of a running preview reads the page's own word (SiteRedesign.hero.live: Running)
+  const heroWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).SiteRedesign.hero]));
   const frameOf = (p) => p.evaluate(() => document.querySelector('[data-testid="live-preview"] canvas')?.toDataURL() ?? null);
   const stateOf = (p) =>
     p.evaluate(() => {
@@ -26385,8 +26422,8 @@ await smokeBlock("preview-pause", async () => {
     }
   }
   check(
-    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Live badge",
-    !desk.error && desk.live && desk.before?.badge === "Live" && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === "Live",
+    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Running badge",
+    !desk.error && desk.live && heroWords.en.live === "Running" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
     `(${JSON.stringify(desk)})`,
   );
 
@@ -26422,6 +26459,7 @@ await smokeBlock("preview-pause", async () => {
       await p.getByTestId("live-preview").scrollIntoViewIfNeeded();
       run.live = await drawn(p);
       await p.waitForTimeout(500);
+      run.running = (await stateOf(p))?.badge ?? null; // --- first-screen --- (the badge while the preview runs)
       const button = p.getByRole("button", { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       run.scrollY = await p.evaluate(() => Math.round(window.scrollY));
@@ -26431,7 +26469,7 @@ await smokeBlock("preview-pause", async () => {
       await p.waitForTimeout(1500);
       run.still = !!a && a === (await frameOf(p));
       run.state = await stateOf(p);
-      run.ok = run.live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
+      run.ok = run.live && run.running === heroWords[locale].live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
     } catch (err) {
       run.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -26440,7 +26478,7 @@ await smokeBlock("preview-pause", async () => {
     touch.push(run);
   }
   check(
-    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
+    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, the running preview's badge reads the page's word for Running, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
     touch.every((r) => !r.error && r.ok),
     `(${JSON.stringify(touch)})`,
   );
