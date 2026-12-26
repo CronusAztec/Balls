@@ -140,7 +140,7 @@ import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type Co
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
-import { drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
+import { LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
 import { EndBannerLayer, accumulationBannerAt, endBannerMarkY, placeEndBanner } from "./endBanner"; // --- end-banner --- (--- mark-clear ---)
 import { SHATTER_INSET, collapseDone, drawShatterDamage, drawShatterShards, ringFallStartMs, shatterBand } from "./shatterRenderer"; // --- shatter-demolition ---
@@ -3507,12 +3507,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (hudSpec && measureHud) {
         const ring = pfView ? perfectFitExtentPx(pfView) /* --- perfect-fit --- (the square: the tray, the box and its words) */ : brView ? brickRebuildExtentPx(brView) /* --- brick-rebuild --- (the box and its counters, or the circle) */ : waveView ? waveTankExtentPx(waveView) /* --- wave-tank --- (the tank, its crests and its bells) */ : drawingView ? drawingMachineExtentPx(drawingView) /* --- drawing-machine --- (the paper and its rollers, or the outer orbit) */ : machineView ? beatMachineExtentPx(machineView) /* --- beat-machine --- (the machine's box) */ : efView ? ellipseFociExtentPx(efView) /* --- ellipse-foci --- (the pool and its rim) */ : vortexView && vortexView.funnel.view === "perspective" ? funnelExtentPx(vortexView) /* --- funnel-spin --- (the perspective's whole funnel) */ : hoopsView ? hoopsExtentPx(hoopsView) /* --- bead-hoops --- (the hoops, the axis' tip and the pivot) */ : (outerWallRadius(engine.getCircularWalls()) /* --- low-findings-2 --- (the outermost ring: Classic's rings run inner to outer) */ ?? (starView ? starView.field.radius /* --- chord-stars --- (its own circle) */ : arena));
         // --- hud-room --- the share of the square the picture takes, for a square export's title and counter around it: all of it under
-        // a mode's or the teams' band, a Top / Bottom Text or a caption at the edges, Land Claim's isometric pyramid and the
-        // vortex, whose own title stands in the square's corner
+        // a mode's or the teams' band, a Top / Bottom Text or a caption at the edges, and in every mode that may write at the
+        // square's edges itself (Portal's teleports, the vortex's title)
         {
           const side = Math.min(size.width, size.height);
           const edgeCaption = captionsRef.current?.captions.some((c) => c.position !== "center") ?? false;
-          const whole = modeTopHud > 0 || !!lcView?.pyramid || !!vortexView || teamLayer.isActive() || !!arenaView?.field || !!p.topText || !!p.bottomText || edgeCaption;
+          const ownField = LOOP_HUD_MARGIN_MODES.includes(engine.getCurrentModeName()) && (!isPoly || engine.getPolyrhythmView().geometry?.layout === "rings") && (!isDp || !!engine.getDoublePendulumView().fan);
+          const whole = !ownField || modeTopHud > 0 || teamLayer.isActive() || !!arenaView?.field || !!p.topText || !!p.bottomText || edgeCaption;
           loopHudPictureRef.current = whole ? 1 : Math.min(1, (2 * ring) / side + 0.03); // (0.03: the ring's own line and glow)
         }
         if (!recordingRef.current) {

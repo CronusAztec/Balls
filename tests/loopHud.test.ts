@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOOP_HUD_AMBER, LOOP_HUD_COUNTER_Y, LOOP_HUD_GREY_LIGHT, LOOP_HUD_MODE_TEXT, LOOP_HUD_TITLE_Y, LIVE_HUD_MIN_SIZE, drawLoopHud, hudCounterText, hudText, isLightColor, loopHudRoom, subtitleLines, withHudPicture, loopHudBands, loopHudCount, loopHudFrame, loopHudLayout, loopHudLiveLayout, loopHudRects } from "@/lib/loop/hud";
+import { LOOP_HUD_MARGIN_MODES, LOOP_HUD_AMBER, LOOP_HUD_COUNTER_Y, LOOP_HUD_GREY_LIGHT, LOOP_HUD_MODE_TEXT, LOOP_HUD_TITLE_Y, LIVE_HUD_MIN_SIZE, drawLoopHud, hudCounterText, hudText, isLightColor, loopHudRoom, subtitleLines, withHudPicture, loopHudBands, loopHudCount, loopHudFrame, loopHudLayout, loopHudLiveLayout, loopHudRects } from "@/lib/loop/hud";
 import { badgeMetrics, badgeRect, exportSquare, intersect } from "@/lib/watermark/layout";
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
 import { LiveHud, liveBadgeBox, placeLiveBadge, type LivePlacement } from "@/lib/watermark/liveLayout";
+import { MODE_IDS } from "@/lib/physics/types";
 import { RESOLUTIONS, resolutionToSize } from "@/lib/settings";
 import { drawRecordingFrame, recordingTextLayout } from "@/lib/recording/recorder";
 import { fakeCanvas, fakeDocument } from "./fakeCanvas";
@@ -279,6 +280,12 @@ describe("--- hud-room --- the loop HUD beside the picture in a square or landsc
     expect(loopHudRoom(500, 500, { title: "", subtitle: "", counter: "", light: false, picture: 1 })).toBeNull();
     expect(withHudPicture(null, 0.8)).toBeNull();
     expect(withHudPicture({ ...lines }, undefined)!.picture).toBe(1); // (not measured: all of the square)
+  });
+
+  it("uses the picture's own margins only in the modes that write nothing there themselves", () => {
+    for (const mode of LOOP_HUD_MARGIN_MODES) expect(MODE_IDS, mode).toContain(mode);
+    // (a counter at the square's top edge, a title in its corner, a pyramid drawn past the ring)
+    for (const mode of ["portal", "vortex", "landClaim", "classic"] as const) expect(LOOP_HUD_MARGIN_MODES, mode).not.toContain(mode);
   });
 
   it("the compositor draws the smaller picture between the lines, its Top Text with it", () => {

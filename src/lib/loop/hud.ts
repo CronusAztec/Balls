@@ -242,6 +242,9 @@ export interface LoopHudRoom {
   layout: LoopHudLayout;
 }
 
+/** The modes whose picture is one round or square field and nothing beside it (no counter or title of their own at the square's edges): the HUD's lines may use the margins around it. */
+export const LOOP_HUD_MARGIN_MODES: readonly ModeId[] = ["grow", "starChords", "hoops", "polyrhythm", "ellipseFoci", "beatMachine", "waveTank", "brickRebuild", "perfectFit", "drawingMachine", "colourSort", "doublePendulum"];
+
 /** The gap between the frame's edges, the HUD's lines and the picture, as a share of the frame's shorter side. */
 const HUD_ROOM_GAP = 0.012;
 
