@@ -4697,8 +4697,9 @@ await smokeBlock("camera", async () => {
     const rows = await page.evaluate(() => window.__edgeRows);
     check("a 9:16 export of a zoomed run fades its rings out at the square's top and bottom instead of cutting them", !!file && rows.frames >= 5 && rows.inside > 120 && rows.edge < 60, `(${JSON.stringify(rows)})`);
     // --- stage-fill --- a Beat Machine clip's bars hold its stage: the fade there is into the stage, not into the page's background (a dark
-    // frame lay round the picture). A spot of plain stage just inside the square's left edge against the bar over it
-    await page.goto(`${BASE}/en/simulator/?mode=beatMachine&cz=0.3&res=1080x1920&dur=4&xfps=30`, { waitUntil: "networkidle" });
+    // frame lay round the picture). A spot of plain stage just inside the square's left edge against the bar over it. (seed 2: the camera's way in
+    // some other runs carries the stage's light through the spot)
+    await page.goto(`${BASE}/en/simulator/?mode=beatMachine&cz=0.3&res=1080x1920&dur=4&xfps=30&seed=2`, { waitUntil: "networkidle" });
     await page.evaluate(() => {
       const seen = (window.__stageEdge = { frames: 0, off: 0, bar: null, edge: null });
       const drawImage = CanvasRenderingContext2D.prototype.drawImage;
