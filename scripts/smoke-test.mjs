@@ -11044,7 +11044,25 @@ await smokeBlock("daily-gallery", async () => {
   await page.getByRole("button", { name: "8x", exact: true }).click();
   const panel = await page.getByTestId("daily-result").waitFor({ timeout: 150000 }).then(() => true).catch(() => false);
   const panelText = panel ? await page.getByTestId("daily-result").innerText() : "";
+  const viewportBefore = page.viewportSize();
+  const panelBox = (p) =>
+    p.evaluate(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const [stage, end] = [box(".stage-frame"), box("[data-testid=daily-result]")];
+      return stage && end ? { stageBottom: Math.round(stage.bottom), panelTop: Math.round(end.top), panelRight: Math.round(end.right), width: window.innerWidth } : null;
+    });
   await page.screenshot({ path: path.join(outDir, "daily-result.png") });
+  // --- daily-panel --- it lies under the stage and the bar, on a phone too: over the stage it covered the run's own verdict
+  const panelPlace = (await panelBox(page)) ?? null;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  const phonePlace = (await panelBox(page)) ?? null;
+  await page.setViewportSize(viewportBefore);
+  check(
+    "daily: the end-of-run panel covers nothing on the stage, at desktop width and on a 390 px phone",
+    [panelPlace, phonePlace].every((b) => b && b.panelTop >= b.stageBottom && b.panelRight <= b.width),
+    `(${JSON.stringify({ desktop: panelPlace, phone: phonePlace })})`,
+  );
   let copied = "";
   if (panel) {
     await page.getByRole("button", { name: /Copy challenge link/ }).click();

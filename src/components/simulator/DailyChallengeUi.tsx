@@ -7,8 +7,8 @@ import type { DailyResult } from "./useDailyChallenge";
 
 /*
  * --- daily-gallery --- The simulator's daily-challenge UI: the bar under the canvas (the challenge on the page and the
- * "Play today's seed" button) and the end-of-run panel on the canvas that invites to share the run (it copies the
- * challenge's link). Nothing here is drawn on the canvas itself, so a recording never shows it.
+ * "Play today's seed" button) and the end-of-run panel under the transport bar that invites to share the run (it copies the
+ * challenge's link). Nothing here is drawn on or over the canvas, so a recording never shows it and it covers no verdict.
  */
 
 /** The bar under the canvas: which challenge is on the page, and the button that loads today's. */
@@ -53,28 +53,29 @@ export function DailyResultPanel({ result }: { result: DailyResult }) {
     }
   }, [challenge]);
   return (
-    <div className="absolute inset-x-0 top-3 sm:top-5 z-10 flex justify-center px-3 pointer-events-none">
-      <div
-        className="pointer-events-auto w-full max-w-sm rounded-2xl border border-accent/30 bg-bg/85 px-4 py-3 text-center animate-fade-in"
-        data-testid="daily-result"
-        data-daily-date={challenge.date}
-        data-daily-ms={Math.round(ms)}
-        role="status"
-      >
+    // --- daily-panel --- under the bar, as the run-end card is: over the stage it covered the run's own verdict (a phone's COMPLETE!)
+    <div
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-accent/30 bg-surface-1 px-3 py-2.5 animate-fade-in sm:px-4"
+      data-testid="daily-result"
+      data-daily-date={challenge.date}
+      data-daily-ms={Math.round(ms)}
+      role="status"
+    >
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent">{t("resultTitle", { number: challenge.number })}</p>
-        <p className="mt-1 text-sm text-ink">
+        <p className="mt-0.5 text-sm text-ink">
           <span className="font-semibold">{modes(`${challenge.mode}.name`)}</span> · <span className="font-mono tabular-nums">{t("resultTime", { seconds: formatRunSeconds(ms) })}</span>
           {streak > 0 && <span className="text-warn"> · {t("streak", { days: streak })}</span>}
         </p>
-        <p className="mt-1 text-xs text-ink-2 leading-snug">{t("resultInvite")}</p>
-        <button
-          type="button"
-          onClick={copy}
-          className="mt-2 px-3.5 py-1.5 rounded-lg bg-accent-dim hover:bg-accent text-accent-ink text-xs font-bold transition-all cursor-pointer"
-        >
-          {copied ? `${t("copied")}` : `${t("copyResult")}`}
-        </button>
+        <p className="mt-0.5 text-xs leading-snug text-ink-2">{t("resultInvite")}</p>
       </div>
+      <button
+        type="button"
+        onClick={copy}
+        className="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg bg-accent-dim px-3.5 py-1.5 text-xs font-bold text-accent-ink transition-all hover:bg-accent [@media(pointer:coarse)]:min-h-11"
+      >
+        {copied ? `${t("copied")}` : `${t("copyResult")}`}
+      </button>
     </div>
   );
 }

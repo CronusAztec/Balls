@@ -5196,8 +5196,6 @@ export default function Simulator() {
           )}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
-          {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (never on the canvas, so never recorded) */}
-          {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
           {isSearching && (
             <div className={`${scrim} z-20`}>
               <div className="w-full max-w-xs space-y-4 px-4 text-center">
@@ -5380,6 +5378,8 @@ export default function Simulator() {
           </Button>
         </div>
       </div>
+      {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
+      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
       {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
       {isStarted && finished && !isRecording && runEnd && (
         <RunEndCard
