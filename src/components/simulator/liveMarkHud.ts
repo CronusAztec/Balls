@@ -237,11 +237,17 @@ export function noteRhythmBand(hud: LiveHud, sq: HudSquare, inset: number, kind:
   hud.topBand(kind === "runner" ? sq.y0 + inset + 0.05 * sq.side + 0.018 * sq.side + 2.2 * Math.max(11, 0.032 * sq.side) : sq.y0 + PD_CEILING * sq.side);
 }
 
+/** --- hud-room --- Half a text line's width (a share of the square's side) from which it reaches the badge in a corner (inset 2.5 %, about 24 % wide). */
+const EDGE_TEXT_CORNER = 0.2;
+
 /**
  * The Top / Bottom Text lines (centred on `cx`, `fontSize` tall – the canvas' own, or while recording the recorder's lines
  * mapped onto the canvas): blocks as wide as their text is about to be.
+ * --- hud-room --- `roomSide` (the square's side; 0: no such room) while a square or landscape clip lays the loop HUD's lines around its
+ * smaller picture: the picture's own corners are all the badge has there, and two long lines held all four, so it fell back over
+ * the Bottom Text's first word. A Bottom Text long enough to reach a corner is a band there: the badge stands on the line.
  */
-export function noteEdgeText(hud: LiveHud, cx: number, lines: { topY: number; bottomY: number; fontSize: number }, top: string, bottom: string): void {
+export function noteEdgeText(hud: LiveHud, cx: number, lines: { topY: number; bottomY: number; fontSize: number }, top: string, bottom: string, roomSide = 0): void {
   const fs = lines.fontSize;
   if (!(fs > 0)) return;
   if (top) {
@@ -250,6 +256,7 @@ export function noteEdgeText(hud: LiveHud, cx: number, lines: { topY: number; bo
   }
   if (bottom) {
     const half = 0.31 * fs * bottom.length + fs;
-    hud.block(cx - half, lines.bottomY - 0.8 * fs, 2 * half, 1.6 * fs);
+    if (roomSide > 0 && half > EDGE_TEXT_CORNER * roomSide) hud.bottomBand(lines.bottomY - 0.8 * fs);
+    else hud.block(cx - half, lines.bottomY - 0.8 * fs, 2 * half, 1.6 * fs);
   }
 }

@@ -526,7 +526,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
           if (recExport) {
             recordingTextLayout(recExport.width, recExport.height, p.textSize ?? 1, liveText);
             exportEdgeTextLines(liveText, recExport.width, recExport.height, side, oy, hasTop, hasBottom, liveEdge);
-            noteEdgeText(liveHud, W / 2, liveEdge, p.topText ?? "", p.bottomText ?? "");
+            noteEdgeText(liveHud, W / 2, liveEdge, p.topText ?? "", p.bottomText ?? "", p.loopHud && recExport.height <= recExport.width ? side : 0 /* --- hud-room --- */);
           } else noteEdgeText(liveHud, W / 2, edgeLines, p.topText ?? "", p.bottomText ?? "");
         }
         if (captionLayer.usesTop) liveHud.topBand(captionLayer.stackEdges.top);

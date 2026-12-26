@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOOP_HUD_MARGIN_MODES, LOOP_HUD_AMBER, LOOP_HUD_COUNTER_Y, LOOP_HUD_GREY_LIGHT, LOOP_HUD_MODE_TEXT, LOOP_HUD_TITLE_Y, LIVE_HUD_MIN_SIZE, drawLoopHud, hudCounterText, hudText, isLightColor, loopHudRoom, subtitleLines, withHudPicture, loopHudBands, loopHudCount, loopHudFrame, loopHudLayout, loopHudLiveLayout, loopHudRects } from "@/lib/loop/hud";
 import { badgeMetrics, badgeRect, exportSquare, intersect } from "@/lib/watermark/layout";
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
-import { LiveHud, liveBadgeBox, placeLiveBadge, type LivePlacement } from "@/lib/watermark/liveLayout";
+import { LiveHud, liveBadgeBox, mapLiveHud, placeLiveBadge, placeVideoBadge, type LivePlacement } from "@/lib/watermark/liveLayout";
+import { emptyEdgeTextLines, exportEdgeTextLines } from "@/lib/captions";
+import { noteEdgeText } from "@/components/simulator/liveMarkHud";
 import { MODE_IDS } from "@/lib/physics/types";
 import { RESOLUTIONS, resolutionToSize } from "@/lib/settings";
 import { drawRecordingFrame, recordingTextLayout } from "@/lib/recording/recorder";
@@ -301,5 +303,39 @@ describe("--- hud-room --- the loop HUD beside the picture in a square or landsc
     expect(text(lines.subtitle)).toBeLessThan(dy);
     expect(text(lines.counter)).toBeGreaterThan(dy + dh);
     expect(text("Top")).toBeGreaterThan(dy);
+  });
+
+  // (1.21.1) the picture's corners are all the badge has there: a long Top and Bottom Text held all four, and it lay on the Bottom Text's first word
+  it("keeps the watermark's badge off a long Bottom Text under the smaller picture, and beside a short one", () => {
+    const SIDE = 450; // (the canvas' square)
+    const [top, bottom] = ["Mira como crece con cada rebote", "Which marble wins the race?"];
+    const placed = (w: number, h: number, textSize: number, words: string, clipMs: number, roomSide = SIDE) => {
+      const room = loopHudRoom(w, h, { ...lines, picture: 1 })!;
+      const side = room.scale * h;
+      const square = { x: (w - side) / 2, y: room.centerY - side / 2, width: side, height: side };
+      const edge = exportEdgeTextLines(recordingTextLayout(w, h, textSize), w, h, SIDE, 0, true, true, emptyEdgeTextLines());
+      const hud = new LiveHud().reset(1);
+      noteEdgeText(hud, SIDE / 2, edge, top, words, roomSide);
+      const m = badgeMetrics(side);
+      const badge = placeVideoBadge(w, h, square, { width: Math.round(4.4 * m.height), height: m.height, inset: m.inset }, clipMs, mapLiveHud(hud, { x: 0, y: 0, side: SIDE }, square, new LiveHud()), { x: 0, y: 0, width: 0, height: 0, corner: "bottom-left", free: true });
+      const k = side / SIDE;
+      const half = 0.31 * edge.fontSize * words.length * k;
+      const line = { x: w / 2 - half, y: square.y + (edge.bottomY - 0.5 * edge.fontSize) * k, width: 2 * half, height: edge.fontSize * k };
+      const over = intersect(badge, line);
+      return { badge, over: over.width * over.height, line };
+    };
+    for (const [w, h] of SIZES)
+      for (const textSize of [1, 1.2, 1.4, 1.8])
+        for (const clipMs of [1000, 7000]) {
+          const at = `${w}x${h} ts ${textSize} ${clipMs}`;
+          const long = placed(w, h, textSize, bottom, clipMs);
+          expect(long.badge.free, at).toBe(true);
+          expect(long.over, at).toBe(0);
+          expect(long.badge.corner, at).toBe(clipMs < 6000 ? "bottom-left" : "bottom-right");
+        }
+    expect(placed(500, 500, 1.2, bottom, 1000, 0).over).toBeGreaterThan(0); // (without the room's rule: on the first word)
+    const short = placed(500, 500, 1.2, "Watch it", 1000);
+    expect(short.over).toBe(0);
+    expect(short.badge.y + short.badge.height).toBeGreaterThan(short.line.y); // (beside it, as before)
   });
 });

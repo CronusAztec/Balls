@@ -4213,7 +4213,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           if (exportSize) {
             recordingTextLayout(exportSize.width, exportSize.height, p.textSize, liveText);
             exportEdgeTextLines(liveText, exportSize.width, exportSize.height, sq, liveSquare.y0, !!p.topText, !!p.bottomText, liveEdge);
-            noteEdgeText(hud, cx, liveEdge, p.topText, p.bottomText);
+            noteEdgeText(hud, cx, liveEdge, p.topText, p.bottomText, loopHudRef.current && exportSize.height <= exportSize.width ? sq : 0 /* --- hud-room --- */);
           } else noteEdgeText(hud, cx, edgeLines, p.topText, p.bottomText);
         }
         if (!offline) {
