@@ -25943,14 +25943,14 @@ await smokeBlock("export-result", async () => {
         const file = await d.path().catch(() => null);
         return { name: d.suggestedFilename(), bytes: file ? fs.statSync(file).size : -1 };
       };
-      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=${how === "record" ? 3 : 4}&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=${/^record/.test(how) ? 3 : 4}&res=500x500&xfps=30`, { waitUntil: "networkidle" });
       await p.waitForSelector(".studio-transport button", { timeout: 30000 });
       await p.waitForTimeout(800);
       if (sheet) {
         await press(p.locator(".studio-rail-item").nth(2));
         await p.waitForTimeout(700);
       }
-      if (how === "runend") {
+      if (how === "runend" || how === "record8") {
         await press(p.locator(".studio-transport button").first());
         await p.waitForTimeout(300);
         await press(p.locator(".studio-transport button", { hasText: /^8x$/ }).first()).catch(() => {});
@@ -25976,7 +25976,7 @@ await smokeBlock("export-result", async () => {
       if (scroll) await p.waitForTimeout(400);
       seen.before = await p.evaluate(geometry);
       const download = p.waitForEvent("download", { timeout: 120000 }).catch(() => null);
-      if (how === "record") await press(p.getByRole("button", { name: /^Record Video/ }).first());
+      if (/^record/.test(how)) await press(p.getByRole("button", { name: /^Record Video/ }).first());
       else if (how === "runend") await press(p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ }));
       else await press(p.locator(".studio-transport [data-fast-export] button").first());
       seen.download = await saved(await download);
@@ -26131,6 +26131,13 @@ await smokeBlock("export-result", async () => {
     "export-result: after Record Video stops the same result shows the recording without a length (the recorder does not know it) and with no done line, and saves it again",
     recorded.every((s) => !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "recording" && inView(s.after) && /^\d+(\.\d)? (B|KB|MB)$/.test(s.after.result.length ?? "") && s.after.result.line === null && s.after.result.name === s.download.name && savedAgain(s)),
     `(${JSON.stringify(recorded.map(brief))})`,
+  );
+  // (1.21.1) Record Video on a run that ended at 8x records at 8x, on purpose, while the bar shows no speeds: the result says it
+  const fast8 = [await clip({ width: 1280, height: 720, touch: false, how: "record8", shot: "1280x720-record-8x" }), await clip({ width: 390, height: 844, how: "record8", free: true, expand: true, shot: "390x844-record-8x" })];
+  check(
+    "export-result: a recording of a run that was played at 8x says so in its result, before the size and in its line, and a phone's row shows the line whole on a tap",
+    fast8.every((s) => !s.error && s.after?.results === 1 && s.after.result.source === "recording" && inView(s.after) && /^8x · \d+(\.\d)? (B|KB|MB)$/.test(s.after.result.length ?? "") && s.after.result.line === "Recorded at 8x speed.") && fast8[1].whole?.result?.cut === false && inView(fast8[1].whole),
+    `(${JSON.stringify(fast8.map((s) => ({ ...brief(s), whole: s.whole?.result })))})`,
   );
   const ended = await clip({ width: 390, height: 844, how: "runend", shot: "390x844-runend" });
   check(

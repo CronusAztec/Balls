@@ -3511,6 +3511,7 @@
     "doneLoops": "Cut to {count, plural, one {# whole loop} other {# whole loops}} of {cycle} s, so it loops seamlessly.",
     "doneGain": "Sound levelled towards −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# frame plays} other {# frames play}} slower than real time.",
+    "recordedAt": "Recorded at {speeds} speed.",
     "resultSave": "Download again",
     "resultClose": "Close",
     "cancelled": "Fast export cancelled – nothing was saved.",

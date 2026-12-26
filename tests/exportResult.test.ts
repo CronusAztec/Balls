@@ -39,6 +39,16 @@ describe("the export result", () => {
     expect(h264?.durationSec).toBeNull();
   });
 
+  // (1.21.1) Record Video keeps the speed the run was played at: a clip at 8x says so, one at 1x says nothing of it
+  it("keeps the speeds of a recording that was not made at 1x throughout, with a line for them in en, pl and es", () => {
+    const made = (speeds?: number[]) => exportResultReducer(null, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k", speeds });
+    expect(made([8])?.speeds).toEqual([8]);
+    expect(made([1, 4])?.speeds).toEqual([1, 4]);
+    for (const plain of [made([1]), made([]), made()]) expect(plain && "speeds" in plain).toBe(false);
+    const said = [en, pl, es].map((messages, i) => createTranslator({ locale: ["en", "pl", "es"][i], messages: messages as never, namespace: "FastExport" as never })("recordedAt" as never, { speeds: "8x" } as never));
+    expect(said).toEqual(["Recorded at 8x speed.", "Nagrane z prędkością 8x.", "Grabado a velocidad 8x."]);
+  });
+
   it("replaces the last result with the next clip's", () => {
     const fast = exportResultReducer(null, fastClip());
     const recording = exportResultReducer(fast, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k" });

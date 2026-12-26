@@ -2938,6 +2938,12 @@ export default function Simulator() {
   // --- export-result --- (round four S2.2) the last clip's result over the stage (studio/ExportResult.tsx): a recording's, set
   // where it is saved (below), or a fast export's (startFastExport), until it is closed or the next clip starts; never a batch's
   const [exportResult, setExportResult] = useState<ExportResultState | null>(null);
+  // (1.21.1) the speeds the recording has played at, in their order: its result says them when one is not 1x
+  const clipSpeedsRef = useRef<number[]>([]);
+  useEffect(() => {
+    if (!isRecording) clipSpeedsRef.current = [];
+    else if (!clipSpeedsRef.current.includes(simSpeed)) clipSpeedsRef.current = [...clipSpeedsRef.current, simSpeed];
+  }, [isRecording, simSpeed]);
 
   // --- record-tap --- (round three S3.3) `quietIfEmpty`: the recording ends because the page takes other settings (a mode change,
   // a preset, Reset All, an Undo across modes); a clip with nothing in it is then dropped without a word
@@ -2958,6 +2964,7 @@ export default function Simulator() {
       // finder as its find lands, for a run no frame has noted yet (a find in the frame the recording or a changed look began in)
       const made = clipRunOf(clipRunRef.current, readClipRun(), engineRef.current?.getElapsedMs() ?? 0);
       clipRunRef.current = null;
+      const speeds = clipSpeedsRef.current; // --- export-result --- (1.21.1)
       const blob = await recorder.stopRecording();
       // --- record-tap --- a clip of 0 bytes is never downloaded, counted or offered: after a Stop or at the clip's end the page says
       // the recording did not work (a null blob is a recorder that had already stopped: nothing to say)
@@ -2966,7 +2973,7 @@ export default function Simulator() {
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
       if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */ }); // --- social-publish ---
-      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
+      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey, speeds })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
   }, [readClipRun]);

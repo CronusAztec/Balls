@@ -3511,6 +3511,7 @@
     "doneLoops": "Recortado a {count, plural, one {# bucle completo} other {# bucles completos}} de {cycle} s, para que se repita sin cortes.",
     "doneGain": "Sonido nivelado hacia −14 LUFS ({gain} dB).",
     "doneLagged": "{count, plural, one {# fotograma va} other {# fotogramas van}} más lento que en tiempo real.",
+    "recordedAt": "Grabado a velocidad {speeds}.",
     "resultSave": "Descargar de nuevo",
     "resultClose": "Cerrar",
     "cancelled": "Exportación rápida cancelada: no se guardó nada.",

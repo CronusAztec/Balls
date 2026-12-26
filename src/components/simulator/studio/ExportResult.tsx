@@ -52,12 +52,14 @@ export interface ExportResultState {
   linkKey: string;
   /** The fast export sealed the watermark into the clip (null: not known, a recording: the tag follows the licence). */
   watermarked: boolean | null;
+  /** (1.21.1) The speeds a recording played at, in their order, when one was not 1x: the file plays that fast too. */
+  speeds?: readonly number[];
   blob: Blob;
 }
 
 export type ExportResultAction =
   | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean }
-  | { type: "recording"; blob: Blob; seed: number | null; linkKey: string }
+  | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[] }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
   /** --- export-result --- (S2 review) A run begins (Start, Restart Simulation, New run, a mode picked and played): the result goes. */
@@ -77,7 +79,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
       return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, blob: action.blob };
     case "recording": {
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
-      return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, blob: action.blob };
+      return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), blob: action.blob };
     }
     case "ended":
       return state && state.seed === action.seed && state.linkKey === action.linkKey ? state : null;
@@ -102,7 +104,11 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
     const timer = window.setTimeout(() => setCopied(false), 2000);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  const line = result.detail ? fastExportDoneLine(t, result.detail) : null;
+  // (1.21.1) a recording at another speed than 1x says so: after a run that ended at 8x the bar's speeds are gone, Record Video
+  // still records at 8x (on purpose), and a 4 s file held 32 s of play with no word of it. The speed stands before the size too,
+  // where no row cuts it
+  const speeds = result.speeds?.map((speed) => `${speed}x`).join(", ");
+  const line = result.detail ? fastExportDoneLine(t, result.detail) : speeds ? t("recordedAt", { speeds }) : null;
   const dot = result.name.lastIndexOf(".");
   const icon = "min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11";
   // (S2 review) where the row cuts the done line short, a tap on the words shows it whole (globals.css), and another cuts it again
@@ -139,6 +145,7 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
         <p className="export-result-sub" title={line ?? undefined}>
           <span className="export-result-meta num">
             {result.durationSec !== null && `${one(result.durationSec)} s · `}
+            {speeds && `${speeds} · `}
             {formatBytes(result.bytes)}
             {result.watermarked !== false && <WatermarkBadge compact /* --- free-watermark --- (a Free clip carries the watermark) */ />}
           </span>
