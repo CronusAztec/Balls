@@ -1,5 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { WORLD_SIDE, liveWorldOf, snapRatio } from "@/lib/simulation/world";
+import { WORLD_SIDE, forSettledWorld, liveWorldOf, snapRatio } from "@/lib/simulation/world";
 
 describe("the simulation world (lib/simulation/world)", () => {
   it("runs 800 × 450 in a 16:9 frame of any size – the stage's frames included, a px or two off the exact ratio – drawn at the frame's scale", () => {
@@ -55,3 +57,35 @@ describe("the simulation world (lib/simulation/world)", () => {
     }
   });
 });
+
+// --- settled-world --- (1.21.1) a phone turned on its side during a search or while a clip is made
+describe("what is made for the world on the stage (forSettledWorld)", () => {
+  const upright = { width: 450, height: 450 };
+  const wide = { width: 800, height: 450 };
+
+  it("makes it again for the new world when the frame's shape changed meanwhile, and once when it did not", async () => {
+    let world = upright;
+    const madeFor: number[] = [];
+    const make = async () => {
+      madeFor.push(world.width);
+      if (madeFor.length === 1) world = wide; // (turned while the first is made)
+      return madeFor.length;
+    };
+    expect(await forSettledWorld(() => ({ ...world }), make)).toBe(2);
+    expect(madeFor).toEqual([450, 800]);
+    expect(await forSettledWorld(() => ({ ...world }), make)).toBe(3);
+  });
+
+  it("keeps what was made where the world makes no difference or is not there yet, and passes a stop on", async () => {
+    let made = 0;
+    expect(await forSettledWorld(() => null, async () => ++made)).toBe(1);
+    await expect(forSettledWorld(() => upright, () => Promise.reject(new Error("stopped")))).rejects.toThrow("stopped");
+  });
+
+  it("holds Find and Make me a clip to it", () => {
+    const read = (file: string) => fs.readFileSync(path.join(process.cwd(), "src/components/simulator", file), "utf8");
+    expect(read("Simulator.tsx")).toMatch(/await forSettledWorld\(world, \(\) => findArenaSeeds\(/);
+    expect(read("useViralBot.ts")).toMatch(/await forSettledWorld\(\(\) => latest\.current\.getWorld\(\), \(\) => runSliced\(planTemplateSteps\(/);
+  });
+});
+// --- end settled-world ---

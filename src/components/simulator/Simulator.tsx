@@ -73,7 +73,7 @@ import { pageFinderRequest, pageFinderSearch } from "@/lib/simulation/pageFinder
 import { clipCheckFixSec, clipCheckLook, clipCheckOf, clipCheckRequest, clipCheckRun, clipLengthMovesRun, wordsOnClip, type ClipCheckPage } from "@/lib/insights/clipCheck"; // --- clip-check ---
 import type { ClipCheckPanelProps, ClipCheckResult } from "./studio/ClipCheck"; // --- clip-check ---
 import { modeSettingsOfSettings } from "@/lib/bot/finderRequest"; // --- page-finder-request --- (A-g1 review: whether Find shows)
-import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
+import { forSettledWorld, liveWorldOf } from "@/lib/simulation/world"; // --- world --- --- settled-world ---
 import { visualValue } from "@/lib/unlimited"; // --- unlimited ---
 import { pastAnyMemoryCeiling, uncappedEngaged } from "@/lib/settings"; // --- uncap-all ---
 import NumberField from "./NumberField"; // --- uncap-all --- (the Find Simulation length has a number field too)
@@ -4147,7 +4147,11 @@ export default function Simulator() {
     if (flClip) flClipBridge.setStatus({ state: "searching", plan: flClip });
     // --- end fl-overhaul ---
     setSearchOutcome(flClip ? (flClip.outcome?.kind ?? "duration") : made ? (made.outcome ?? "duration") : (finderOutcome ?? "duration"));
-    const result = await findArenaSeeds(
+    // --- settled-world --- (1.21.1) a phone turned on its side during the search changes the world under it: the search starts
+    // again in the new one, or the found seed would play another run than the one it found (not in the games whose seeds replay
+    // on any canvas)
+    const world = () => (seedSurvivesResize(settings.mode) ? null : (splitRunnerRef.current?.canvasSize() ?? { width: engine.config.width, height: engine.config.height }));
+    const result = await forSettledWorld(world, () => findArenaSeeds(
       uncappedEngaged(settings) ? findSimulationBudgeted : findSimulation, // (--- uncap-all --- engaged by the values) --- split-screen --- (in a race, every arena's seed is searched: the first arena's, then the others') --- unlimited --- (No limits: time-sliced by whole steps, fewer seeds when heavy)
       // --- page-finder-request --- (round two A2a) the request the bot, the toolbox and the export build (modeSettingsOfSettings), plus
       // what only the page has: the song's beat grid, the melody, On beat, CTF's widened limit and Paint's picture
@@ -4167,7 +4171,7 @@ export default function Simulator() {
       (p) => setSearchProgress(p),
       controller.signal,
       splitRunnerRef.current?.finderPlan() ?? null, // --- split-screen ---
-    );
+    ));
     // A search cancelled, or superseded by a mode change or a preset load (they abort it and reset the search state
     // themselves – a newer search may even be running by now), applies nothing: the settings it started with may be stale.
     if (finderAbortRef.current === controller) {

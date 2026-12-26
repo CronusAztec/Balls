@@ -10,6 +10,7 @@ import type { BotWorld } from "@/lib/bot/finderRequest";
 import { batchTextFiles, type ModeNames, type RenderedClip } from "@/lib/bot/output";
 import { isBotFamily, isBotPlatform, isEndingChoice, isLengthBucket, type BotPlatform } from "@/lib/bot/playbook";
 import { localIsoDate, parseIsoDate, planDaySteps, planTemplateSteps, rerollClipSteps, type ClipPlan, type PlanOptions } from "@/lib/bot/planner";
+import { forSettledWorld } from "@/lib/simulation/world"; // --- settled-world ---
 import { MAKE_CLIP_ENDING, makeClipPick, type MakeClipFind, type MakeClipKind, type MakeClipPick } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kinds and a start clip's Find)
 import { labGameOf } from "@/lib/labGame"; // --- make-clip-lab --- (round four M3.3: the Mode Lab game a press keeps)
 import type { ClipWords } from "@/lib/publish/copy"; // --- words-from-clip --- (a type only: the words a made clip keeps of its plan)
@@ -433,7 +434,8 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
           if (made) setLastMade(made);
           return made;
         }
-        const clip = await runSliced(planTemplateSteps(pick.template, pick.planSeed, platform, { ...baseOptions(), ending: MAKE_CLIP_ENDING }), () => {}, controller.signal);
+        // (--- settled-world --- 1.21.1: a phone turned on its side while the clip is made gets a clip planned for the frame it shows)
+        const clip = await forSettledWorld(() => latest.current.getWorld(), () => runSliced(planTemplateSteps(pick.template, pick.planSeed, platform, { ...baseOptions(), ending: MAKE_CLIP_ENDING }), () => {}, controller.signal));
         latest.current.applySettings(clip.settings);
         latest.current.onClipOnPage?.(clip); // --- find-target-follows ---
         await nextCommit();

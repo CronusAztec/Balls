@@ -49,3 +49,16 @@ export function liveWorldOf(rect: { width: number; height: number }): LiveWorld 
   const height = Math.max(1, Math.round(ratio >= 1 ? WORLD_SIDE : WORLD_SIDE / ratio));
   return { width, height, scale: Math.min(w, h) / WORLD_SIDE };
 }
+
+// --- settled-world --- (1.21.1)
+/** What `make` finds (a found run, a planned clip) for the world the page has: when the frame's shape changed while it worked
+ *  (a phone turned on its side during a search), its seed plays another run in the new world, so it is made again for that one. */
+export async function forSettledWorld<T>(world: () => { width: number; height: number } | null, make: () => Promise<T>): Promise<T> {
+  for (;;) {
+    const before = world();
+    const made = await make();
+    const after = world();
+    if (before?.width === after?.width && before?.height === after?.height) return made;
+  }
+}
+// --- end settled-world ---

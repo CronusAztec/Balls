@@ -6807,6 +6807,53 @@ await smokeBlock("world", async () => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForTimeout(300);
   check("a found seed survives a window resize (the world is the same, the drawing rescaled)", foundReady && stillReady && !!foundSeed && seedAfter === foundSeed && worldAfter === "800x450", `(found ${foundReady} seed ${foundSeed}, after the resize ready ${stillReady} seed ${seedAfter}, world ${worldAfter})`);
+  // --- settled-world --- (1.21.1) a phone turned on its side while Find searches: the found run was searched for in the upright
+  // frame's world and played another length in the wide one. It now lasts what the page says it does. (A narrow tolerance and a
+  // slowed CPU keep the search going past the turn; a search that ends before it gets another try.)
+  const turned = [];
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  try {
+    const p = await c.newPage();
+    const cpu = await c.newCDPSession(p);
+    const worldOf = () => p.locator("main canvas").first().getAttribute("data-world");
+    for (let run = 0; run < 6 && turned.filter((r) => r.said).length < 2; run++) {
+      const r = {};
+      turned.push(r);
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(400);
+      await p.locator("#find-tolerance").fill("0.1");
+      await p.locator("#find-tolerance").press("Enter");
+      const upright = await worldOf();
+      await cpu.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await p.getByRole("button", { name: /^Find 30s Simulation/ }).first().click();
+      await p.setViewportSize({ width: 844, height: 390 });
+      await p.waitForFunction((was) => document.querySelector("main canvas")?.dataset.world !== was, upright, { timeout: 15000 });
+      r.turnedMidSearch = await p.getByText(/Ready to start simulation for/).count().then((n) => n === 0) && (await p.getByRole("button", { name: /^Find 30s Simulation/ }).count()) === 0;
+      await cpu.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      if (!r.turnedMidSearch) continue;
+      await p.waitForFunction(() => /Ready to start simulation for|Try Again|Search Again/i.test(document.body.innerText), null, { timeout: 90000 }); // (found, or no seed as near as that)
+      const said = await p.getByText(/Ready to start simulation for/).first().textContent({ timeout: 1000 }).catch(() => null);
+      if (!said) continue;
+      r.said = Number(/for (\d+(?:\.\d+)?)/.exec(said)?.[1] ?? NaN);
+      r.world = await worldOf();
+      await p.locator(".studio-transport button").first().click();
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 60000 });
+      r.ran = Number(/(\d+\.\d)s/.exec((await p.locator('[data-testid="run-end"] .num').first().textContent()) ?? "")?.[1] ?? NaN);
+    }
+  } catch (err) {
+    turned.push({ error: String(err).split("\n")[0].slice(0, 200) });
+  } finally {
+    await c.close().catch(() => {});
+  }
+  const played = turned.filter((r) => r.said);
+  check(
+    "a run found while a phone was turned on its side lasts as long as the page says",
+    turned.every((r) => !r.error) && played.length >= 1 && played.every((r) => r.world === "800x450" && Math.abs(r.ran - r.said) <= 0.15),
+    `(${JSON.stringify(turned)})`,
+  );
+  // --- end settled-world ---
 }
 // --- end world ---
 });
