@@ -7,6 +7,24 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.21.1 · 2026-12-26
+
+Square, landscape and zoomed clips, tidied up
+
+### Fixed
+
+- The Loop HUD's title and counter now stand above and below the picture in a square or landscape clip, not on it.
+- In a vertical clip with Camera Zoom, the rings now fade out above and below the picture. Before, they ended in a straight cut.
+- A long Top Text or Bottom Text at a big Text Size now shrinks to fit the frame. Before, its first and last letters were cut off.
+- Neon Web now paints its web on smooth pages and in the fast export too, and its gallery picture shows it.
+- After Make me a clip, Find Simulation now looks for a run as long as the clip. Before, it could pick a run longer than the seconds the clip names.
+- The finished daily challenge no longer covers the run's verdict. On a phone, the row above the tabs says it is done and copies its link.
+- A video recorded at a speed other than 1x now says so in its result, for example 8x.
+- The Clip editor no longer shows an old cut's length while a video opens, or beside a video it cannot open.
+- On a phone held sideways, a finished export now shows its length, size and watermark tag in full.
+- After Export this run from the keyboard, the finished clip's buttons are now the next Tabs. Publish is three Tabs away.
+- Turning a phone while Find Simulation searches or a clip is made now gives a run for the new frame, with the length the page says.
+
 ## Website 1.21.0 · 2026-12-17
 
 Words to post, a cut that keeps the ending and a clip check

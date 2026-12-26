@@ -1,6 +1,107 @@
 {
   "releases": [
     {
+      "id": "site-1-21-1",
+      "product": "site",
+      "version": "1.21.1",
+      "date": "2026-12-26",
+      "headline": {
+        "en": "Square, landscape and zoomed clips, tidied up",
+        "pl": "Porządki w klipach kwadratowych, poziomych i z zoomem",
+        "es": "Clips cuadrados, horizontales y con zoom, corregidos"
+      },
+      "items": [
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The Loop HUD's title and counter now stand above and below the picture in a square or landscape clip, not on it.",
+            "pl": "Tytuł i licznik HUD pętli stoją teraz nad obrazem i pod nim w klipie kwadratowym lub poziomym, a nie na nim.",
+            "es": "El título y el contador del HUD de bucle van ahora encima y debajo de la imagen en un clip cuadrado u horizontal, no sobre ella."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "In a vertical clip with Camera Zoom, the rings now fade out above and below the picture. Before, they ended in a straight cut.",
+            "pl": "W pionowym klipie z Zoomem kamery pierścienie znikają teraz łagodnie nad obrazem i pod nim. Wcześniej kończyły się prostym cięciem.",
+            "es": "En un clip vertical con Zoom de cámara, los anillos se desvanecen ahora por encima y por debajo de la imagen. Antes acababan en un corte recto."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A long Top Text or Bottom Text at a big Text Size now shrinks to fit the frame. Before, its first and last letters were cut off.",
+            "pl": "Długi Tekst u góry lub Tekst u dołu przy dużym Rozmiarze tekstu zmniejsza się teraz do szerokości kadru. Wcześniej tracił pierwsze i ostatnie litery.",
+            "es": "Un Texto superior o Texto inferior largo con un Tamaño del texto grande se reduce ahora para caber en el cuadro. Antes perdía la primera y la última letra."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Neon Web now paints its web on smooth pages and in the fast export too, and its gallery picture shows it.",
+            "pl": "Neonowa sieć maluje teraz swoją sieć także na płynnie działającej stronie i w szybkim eksporcie, a jej obrazek w galerii to pokazuje.",
+            "es": "Red de neón pinta ahora su red también en páginas fluidas y en la exportación rápida, y su imagen de la galería la muestra."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "After Make me a clip, Find Simulation now looks for a run as long as the clip. Before, it could pick a run longer than the seconds the clip names.",
+            "pl": "Po Zrób mi klip Znajdź symulację szuka teraz przebiegu o długości klipu. Wcześniej mogło wybrać przebieg dłuższy niż sekundy podane w klipie.",
+            "es": "Tras Hazme un clip, Buscar simulación busca ahora una partida tan larga como el clip. Antes podía elegir una más larga que los segundos que nombra el clip."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The finished daily challenge no longer covers the run's verdict. On a phone, the row above the tabs says it is done and copies its link.",
+            "pl": "Ukończone wyzwanie dnia nie zasłania już werdyktu przebiegu. Na telefonie wiersz nad zakładkami mówi, że jest ukończone, i kopiuje jego link.",
+            "es": "El reto diario completado ya no tapa el veredicto de la partida. En el móvil, la fila sobre las pestañas dice que está completado y copia su enlace."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A video recorded at a speed other than 1x now says so in its result, for example 8x.",
+            "pl": "Wideo nagrane z inną prędkością niż 1x mówi o tym teraz w swoim wyniku, na przykład 8x.",
+            "es": "Un vídeo grabado a una velocidad distinta de 1x lo dice ahora en su resultado, por ejemplo 8x."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The Clip editor no longer shows an old cut's length while a video opens, or beside a video it cannot open.",
+            "pl": "Edytor klipów nie pokazuje już długości starego cięcia, gdy wideo się otwiera ani gdy nie da się go otworzyć.",
+            "es": "El Editor de clips ya no muestra la duración de un corte antiguo mientras se abre un vídeo, ni junto a uno que no puede abrir."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "On a phone held sideways, a finished export now shows its length, size and watermark tag in full.",
+            "pl": "Na telefonie trzymanym poziomo gotowy eksport pokazuje teraz w całości długość, rozmiar i oznaczenie znaku wodnego.",
+            "es": "En un móvil en horizontal, una exportación terminada muestra ahora completos su duración, su tamaño y la etiqueta de marca de agua."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "After Export this run from the keyboard, the finished clip's buttons are now the next Tabs. Publish is three Tabs away.",
+            "pl": "Po naciśnięciu Eksportuj ten przebieg z klawiatury klawisz Tab prowadzi teraz od razu do przycisków gotowego klipu. Publikuj jest trzy naciśnięcia dalej.",
+            "es": "Tras Exportar esta partida con el teclado, la tecla Tab lleva ahora directamente a los botones del clip terminado. Publicar está a tres pulsaciones."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Turning a phone while Find Simulation searches or a clip is made now gives a run for the new frame, with the length the page says.",
+            "pl": "Obrócenie telefonu, gdy Znajdź symulację szuka lub powstaje klip, daje teraz przebieg dla nowego kadru, o długości podanej na stronie.",
+            "es": "Girar el móvil mientras Buscar simulación busca o se crea un clip da ahora una partida para el nuevo cuadro, con la duración que dice la página."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-21-0",
       "product": "site",
       "version": "1.21.0",
