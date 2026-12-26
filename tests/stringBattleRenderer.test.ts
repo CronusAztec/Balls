@@ -221,3 +221,35 @@ describe("--- string-circle-strip --- String Circle's standings strip", () => {
   });
 });
 // --- end string-battle-first-look ---
+
+// --- neon-web-paint --- the neon style's painted web: at 60 fps each line's alpha was rounded to nothing, so the page and the
+// fast export of Neon Web showed bare threads, and only a page slower than 60 fps painted the web its gallery words describe
+describe("--- neon-web-paint --- String Battle's neon web builds at every frame rate", () => {
+  /** The light (alpha × lines' strokes) each battle paints into the layer from 1 s to 3 s, drawing every `everySteps` steps. */
+  function paintedLight(everySteps: number) {
+    const settings = settingsFromSearchParams(new URLSearchParams("mode=stringBattle&sbv=1&sbd=25&sbst=neon&sbb=0"));
+    const { engine, view } = played(settings, 101, 1000);
+    const { ctx } = recordingCtx();
+    let light = 0;
+    ctx.stroke = () => {
+      if (ctx.globalCompositeOperation !== "lighter" || ctx.lineWidth !== 1) return;
+      const alpha = Number(/^rgba\([^)]*,\s*([\d.]+)\)$/.exec(String(ctx.strokeStyle))?.[1] ?? 1);
+      light += alpha * (ctx.globalAlpha ?? 1);
+    };
+    const layer = new StringBattleLayer();
+    const o: StringBattleRenderOptions = { dpr: 1, roster: [], showNames: false, wallThickness: 2, labels: DEFAULT_STRING_BATTLE_LABELS, nowMs: 0, simDtMs: 0, contacts: null, width: PHONE.width, height: PHONE.height };
+    for (let step = 1; step <= 120; step++) {
+      engine.update(STEP, 0);
+      if (step % everySteps) continue;
+      layer.drawStage(ctx, view, engine.getBalls(), { ...o, nowMs: engine.getElapsedMs(), simDtMs: everySteps * STEP });
+    }
+    return light;
+  }
+
+  it("paints as much in two seconds at 60, 30 and 20 frames a second", () => {
+    const at60 = paintedLight(1);
+    expect(at60).toBeGreaterThan(5); // (four balls' lines at 0.018 a frame: 120 × 4 × 0.018 = 8.6)
+    expect(paintedLight(2) / at60).toBeCloseTo(1, 1);
+    expect(paintedLight(3) / at60).toBeCloseTo(1, 1);
+  });
+});
