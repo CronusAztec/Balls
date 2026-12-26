@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
@@ -27,6 +27,7 @@ import {
   countdownSeconds,
   countdownText,
   defaultCaption,
+  EDGE_TEXT_WIDTH,
   edgeTextBounds,
   edgeTextDistance,
   edgeTextFontSize,
@@ -54,8 +55,9 @@ import {
 } from "@/lib/captions";
 import { PhysicsEngine } from "@/lib/physics/engine";
 import type { PhysicsConfig } from "@/lib/physics/types";
-import { recordingTextLayout } from "@/lib/recording/recorder";
+import { drawRecordingFrame, recordingTextLayout } from "@/lib/recording/recorder";
 import { RANGES, RESOLUTIONS, defaultSettings, presetToSettings, resolutionToSize, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
+import { fakeCanvas, fakeDocument } from "./fakeCanvas"; // --- edge-text-fit ---
 import { createEngineForSettings, type ModeSettings } from "@/lib/simulation/finder";
 
 /**
@@ -626,5 +628,37 @@ describe("caption label tokens (review fix: security-robustness)", () => {
     expect(wallCounterText({ text: "[__proto__] [toString]" }, 2, 7, "")).toBe("[__proto__] [toString] 2/7");
     expect(fillLabel("[valueOf] [hasOwnProperty]", { time: "0:10" }, "0:10")).toBe("[valueOf] [hasOwnProperty] 0:10");
     expect(fillLabel("Time [time] [constructor]", { time: "0:10" }, "0:10")).toBe("Time 0:10 [constructor]");
+  });
+});
+
+// --- edge-text-fit --- a long Top / Bottom Text at a big Text Size ran off both sides of the frame
+describe("--- edge-text-fit --- the Top / Bottom Text fits the frame's width", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The font size and the width each line is drawn with into an export frame of `w` × `h`. */
+  function drawnLines(w: number, h: number, textSize: number, topText: string, bottomText: string) {
+    vi.stubGlobal("document", fakeDocument());
+    const frame = fakeCanvas(w, h);
+    const lines = new Map<string, { size: number; width: number }>();
+    const fillText = frame.ctx.fillText as (...args: unknown[]) => void;
+    frame.ctx.fillText = (text: string, ...rest: unknown[]) => {
+      lines.set(text, { size: Number(/([\d.]+)px/.exec(frame.ctx.font)![1]), width: (frame.ctx.measureText as (t: string) => { width: number })(text).width });
+      fillText(text, ...rest);
+    };
+    drawRecordingFrame(frame.ctx as unknown as CanvasRenderingContext2D, fakeCanvas(600, 600) as unknown as HTMLCanvasElement, w, h, "#000", { textOverlay: { topText, bottomText } }, recordingTextLayout(w, h, textSize), { seal: null, clipMs: 0 });
+    return [lines.get(topText)!, lines.get(bottomText)!];
+  }
+
+  it("draws a line that is too wide smaller, each line on its own, and a line that fits at its size", () => {
+    const long = "Which marble wins the race this time?";
+    for (const [w, h] of [[1080, 1920], [500, 500], [1280, 720]]) {
+      const full = recordingTextLayout(w, h, 1.8).fontSize;
+      const [top, bottom] = drawnLines(w, h, 1.8, long, "Short");
+      expect(top.width, `${w}x${h}`).toBeLessThanOrEqual(EDGE_TEXT_WIDTH * w + 0.5);
+      expect(top.size).toBeLessThanOrEqual(full);
+      expect(bottom.size).toBeCloseTo(full, 6);
+    }
+    expect(drawnLines(1080, 1920, 1.8, long, "Short")[0].size).toBeLessThan(0.7 * recordingTextLayout(1080, 1920, 1.8).fontSize);
+    expect(drawnLines(1080, 1920, 1, "Which marble wins?", "Short")[0].size).toBeCloseTo(recordingTextLayout(1080, 1920, 1).fontSize, 6); // (the usual title keeps its look)
   });
 });

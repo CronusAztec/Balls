@@ -17,6 +17,7 @@
  * the canvas the stream is captured from, which never enters the document – so nothing on the page can take it off.
  */
 import { SITE_SLUG } from "@/lib/site";
+import { drawEdgeText } from "@/lib/captions"; // --- edge-text-fit ---
 import { prepareStamp, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
 import { liveMarkCovers } from "@/lib/watermark/live"; // --- watermark-everywhere --- (the page's canvas carries the mark itself)
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
@@ -154,7 +155,6 @@ export function drawRecordingFrame(
     ctx.save();
     // --- hud-room --- (the lines stay where they lie against the picture)
     const lineAt = (y: number) => (room ? room.centerY + (y - height / 2) * k : y);
-    ctx.font = `bold ${textLayout.fontSize * k}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#ffffff";
@@ -162,8 +162,8 @@ export function drawRecordingFrame(
     ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
     ctx.shadowBlur = 8;
     const centerX = width / 2;
-    if (overlay.topText) ctx.fillText(overlay.topText, centerX, lineAt(textLayout.topY));
-    if (overlay.bottomText) ctx.fillText(overlay.bottomText, centerX, lineAt(textLayout.bottomY));
+    if (overlay.topText) drawEdgeText(ctx, overlay.topText, centerX, lineAt(textLayout.topY), textLayout.fontSize * k, width);
+    if (overlay.bottomText) drawEdgeText(ctx, overlay.bottomText, centerX, lineAt(textLayout.bottomY), textLayout.fontSize * k, width);
     ctx.restore();
   }
   // --- loop-foundation --- the loop HUD at export resolution (the title in the bar above a portrait frame's square, the counter below)

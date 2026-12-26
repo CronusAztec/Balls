@@ -46,7 +46,7 @@ import { ObstacleEditorLayer, isTextEntryTarget, type ObstacleRenderOptions } fr
 import { ExitSplatLayer } from "./exitSplatRenderer"; // --- gerald-exit-splat ---
 import type { EditorObstacle } from "@/lib/physics/obstacleEditor";
 import { CaptionLayer, type CanvasCaptionOptions, type CaptionView } from "./captionsRenderer"; // --- captions ---
-import { edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
+import { drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
 import { writeRigDataset } from "./riggedRenderer"; // --- rigged ---
 // --- jdm-double-pendulum ---
 import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "./doublePendulumRenderer";
@@ -398,6 +398,8 @@ export interface CanvasProps {
   topText?: string;
   bottomText?: string;
   textSize?: number;
+  /** --- edge-text-fit --- The clip's frame width as a multiple of its exported square (1 in 9:16 and 1:1, 16/9 in landscape): the live Top / Bottom Text fits it, as the clip's does. */
+  textFrame?: number;
   trailThickness?: number;
   reactiveBackground?: boolean;
   colorTrail?: boolean;
@@ -624,6 +626,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText = "",
     bottomText = "",
     textSize = 1,
+    textFrame = 1,
     trailThickness = 0.8,
     reactiveBackground = false,
     colorTrail = false,
@@ -801,6 +804,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText,
     bottomText,
     textSize,
+    textFrame,
     trailThickness,
     reactiveBackground,
     colorTrail,
@@ -829,6 +833,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       topText,
       bottomText,
       textSize,
+      textFrame,
       trailThickness,
       reactiveBackground,
       colorTrail,
@@ -856,6 +861,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText,
     bottomText,
     textSize,
+    textFrame,
     trailThickness,
     reactiveBackground,
     colorTrail,
@@ -3500,15 +3506,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       liveEdgeTextLines(Math.min(size.width, size.height), cy, arena, p.textSize, !!p.topText, !!p.bottomText, edgeLines);
       if ((p.topText || p.bottomText) && !recordingRef.current) {
         ctx.save();
-        ctx.font = `bold ${edgeLines.fontSize}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffffff";
         ctx.globalAlpha = 0.95;
         ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
         ctx.shadowBlur = 8;
-        if (p.topText) ctx.fillText(p.topText, cx, edgeLines.topY);
-        if (p.bottomText) ctx.fillText(p.bottomText, cx, edgeLines.bottomY);
+        const textWidth = Math.min(size.width, Math.min(size.width, size.height) * p.textFrame); // --- edge-text-fit ---
+        if (p.topText) drawEdgeText(ctx, p.topText, cx, edgeLines.topY, edgeLines.fontSize, textWidth);
+        if (p.bottomText) drawEdgeText(ctx, p.bottomText, cx, edgeLines.bottomY, edgeLines.fontSize, textWidth);
         ctx.restore();
       }
       // --- loop-foundation --- the loop HUD, previewed live around the ring (the recorder draws it into the export frame itself)

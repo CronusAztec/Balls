@@ -308,6 +308,11 @@ function fastExportEndHolds(engine: PhysicsEngine, teamsPlay: boolean): EndHolds
 
 /** How often (ms) the fast export's progress re-renders the page. */
 const FAST_PROGRESS_MS = 120;
+/** --- edge-text-fit --- A clip's frame width as a multiple of the square it shows (`resolution`: "1080x1920" → 1, "1280x720" → 16/9). */
+const frameWidthOf = (resolution: string) => {
+  const { width, height } = resolutionToSize(resolution);
+  return width / Math.min(width, height);
+};
 // --- end fast-render ---
 
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
@@ -5140,6 +5145,7 @@ export default function Simulator() {
               topText={s.topText}
               bottomText={s.bottomText}
               textSize={s.textSize}
+              textFrame={frameWidthOf(s.recordingResolution) /* --- edge-text-fit --- */}
               reactiveBackground={s.reactiveBackground}
               colorTrail={s.colorTrail}
               cameraFollow={s.cameraFollow}
