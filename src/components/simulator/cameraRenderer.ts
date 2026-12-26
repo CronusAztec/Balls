@@ -65,13 +65,15 @@ const FULL_BLEED_FADE = 0.07;
 
 /**
  * The fades [along the sides, along the top and bottom] (px) of a frame exported at `frame`: only where the frame goes on beyond
- * the square – the bars, or all round it with `room` (the loop HUD's lines around the picture) – and only where the world runs past
+ * the square – the bars, or all round a square or landscape one's with `room` (the loop HUD's lines around the picture; a portrait
+ * frame has them in its bars, and ends at the square's sides) – and only where the world runs past
  * it: a moved camera's (`view`, `edgeFadeLength()`), or a picture without an edge of its own (`fullBleed`).
  */
 export function exportEdgeFades(frame: { width: number; height: number }, room: boolean, view: { scale: number; offsetX: number; offsetY: number }, arena: number, side: number, fullBleed: boolean): [number, number] {
   const moved = view.scale > 1.001 || Math.abs(view.offsetX) > 0.5 || Math.abs(view.offsetY) > 0.5;
   const length = (offset: number) => Math.max(fullBleed ? FULL_BLEED_FADE * side : 0, moved ? edgeFadeLength(arena, side, view.scale, offset) : 0);
-  return [room || frame.width > frame.height ? length(view.offsetX) : 0, room || frame.height > frame.width ? length(view.offsetY) : 0];
+  const around = room && frame.height <= frame.width; // (as loopHudRoom() in lib/loop/hud.ts)
+  return [around || frame.width > frame.height ? length(view.offsetX) : 0, around || frame.height > frame.width ? length(view.offsetY) : 0];
 }
 
 /**

@@ -1236,6 +1236,8 @@ describe("--- edge-fade --- the world at the edges of the exported square", () =
     for (const frame of [portrait, square, landscape]) expect(fades(frame, still)).toEqual([0, 0]);
     expect([fades(portrait, zoomed), fades(square, zoomed), fades(landscape, zoomed)]).toEqual([[0, 100], [0, 0], [100, 0]]);
     expect(fades(square, zoomed, true)).toEqual([100, 100]); // (the loop HUD's room around the picture)
+    expect(fades(landscape, zoomed, true)).toEqual([100, 100]);
+    expect([fades(portrait, zoomed, true), fades(portrait, still, true, true)]).toEqual([[0, 100], [0, 70]]); // (a portrait frame has no such room: it ends at the square's sides)
     // String Battle's neon web: at rest too, and never into the ring (425 of 500 px from the centre)
     expect([fades(portrait, still, false, true), fades(square, still, false, true), fades(landscape, still, false, true)]).toEqual([[0, 70], [0, 0], [70, 0]]);
   });
