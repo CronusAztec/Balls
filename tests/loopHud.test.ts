@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LOOP_HUD_AMBER, LOOP_HUD_COUNTER_Y, LOOP_HUD_GREY_LIGHT, LOOP_HUD_MODE_TEXT, LOOP_HUD_TITLE_Y, LIVE_HUD_MIN_SIZE, drawLoopHud, hudCounterText, hudText, isLightColor, loopHudBands, loopHudCount, loopHudFrame, loopHudLayout, loopHudLiveLayout, loopHudRects } from "@/lib/loop/hud";
+import { LOOP_HUD_AMBER, LOOP_HUD_COUNTER_Y, LOOP_HUD_GREY_LIGHT, LOOP_HUD_MODE_TEXT, LOOP_HUD_TITLE_Y, LIVE_HUD_MIN_SIZE, drawLoopHud, hudCounterText, hudText, isLightColor, loopHudRoom, subtitleLines, withHudPicture, loopHudBands, loopHudCount, loopHudFrame, loopHudLayout, loopHudLiveLayout, loopHudRects } from "@/lib/loop/hud";
 import { badgeMetrics, badgeRect, exportSquare, intersect } from "@/lib/watermark/layout";
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
 import { LiveHud, liveBadgeBox, placeLiveBadge, type LivePlacement } from "@/lib/watermark/liveLayout";
@@ -237,5 +237,62 @@ describe("--- low-findings --- the live loop HUD in a margin too thin for a line
     const exported = recordingContext();
     drawLoopHud(exported.ctx, 1080, frame, loopHudLayout(1080, 1080));
     expect(exported.texts.map((t) => t.text)).toEqual([frame.title, frame.subtitle, frame.counter]);
+  });
+});
+
+// --- hud-room --- a square or landscape export has no bars for the HUD's lines: the picture makes room for them (they lay on the arena)
+describe("--- hud-room --- the loop HUD beside the picture in a square or landscape export", () => {
+  const lines = { title: "it grows with every bounce", subtitle: "how many bounces to fill the circle?", counter: "12 bounces", light: false };
+  const SIZES = [[500, 500], [1280, 720], [1920, 1080]] as const;
+  it("keeps every line off the picture, inside the frame and off the badge, whatever share of the square the picture takes", () => {
+    for (const [w, h] of SIZES)
+      for (const picture of [0.5, 0.75, 0.78, 0.88, 0.96, 1])
+        for (const subtitle of ["", lines.subtitle, "line one / line two"]) {
+          const at = `${w}x${h} picture ${picture} "${subtitle}"`;
+          const room = loopHudRoom(w, h, { ...lines, subtitle, picture })!;
+          const half = (room.scale * picture * h) / 2;
+          expect(room.scale, at).toBeGreaterThan(0.7);
+          expect(room.scale, at).toBeLessThanOrEqual(1);
+          const rects = loopHudRects(room.layout, w, !!subtitle, subtitleLines(subtitle).length);
+          expect(rects).toHaveLength(2 + subtitleLines(subtitle).length);
+          const side = room.scale * h;
+          const square = { x: (w - side) / 2, y: room.centerY - side / 2, width: side, height: side };
+          const m = badgeMetrics(side);
+          for (const r of rects) {
+            expect(r.y, at).toBeGreaterThanOrEqual(0);
+            expect(r.y + r.height, at).toBeLessThanOrEqual(h);
+            expect(r.y + r.height <= room.centerY - half + 1e-6 || r.y >= room.centerY + half - 1e-6, `${at}: ${r.y}`).toBe(true);
+            for (const corner of ["bottom-left", "bottom-right"] as const) {
+              const o = intersect(r, badgeRect(w, h, { width: Math.round(0.42 * side), height: m.height, inset: m.inset }, corner, square));
+              expect(o.width * o.height, `${at} ${corner}`).toBe(0);
+            }
+          }
+          // a run whose counter has nothing to show for a while does not move the picture
+          expect(loopHudRoom(w, h, { ...lines, subtitle, picture, counter: "" })).toEqual(room);
+        }
+    expect(loopHudRoom(500, 500, { ...lines, picture: 0.5 })!.scale).toBe(1); // (room enough: the picture keeps its size)
+  });
+
+  it("leaves a portrait frame, and a frame without the HUD's words or the picture's share, as they were", () => {
+    expect(loopHudRoom(1080, 1920, { ...lines, picture: 1 })).toBeNull();
+    expect(loopHudRoom(500, 500, { ...lines })).toBeNull();
+    expect(loopHudRoom(500, 500, { title: "", subtitle: "", counter: "", light: false, picture: 1 })).toBeNull();
+    expect(withHudPicture(null, 0.8)).toBeNull();
+    expect(withHudPicture({ ...lines }, undefined)!.picture).toBe(1); // (not measured: all of the square)
+  });
+
+  it("the compositor draws the smaller picture between the lines, its Top Text with it", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const frame = fakeCanvas(500, 500);
+    const source = fakeCanvas(600, 600);
+    drawRecordingFrame(frame.ctx as unknown as CanvasRenderingContext2D, source as unknown as HTMLCanvasElement, 500, 500, "#000", { loopHud: () => ({ ...lines, picture: 1 }), textOverlay: { topText: "Top" } }, recordingTextLayout(500, 500), { seal: null, clipMs: 0 });
+    const room = loopHudRoom(500, 500, { ...lines, picture: 1 })!;
+    const image = frame.ctx.calls.find((c) => c.name === "drawImage" && c.args[0] === source)!;
+    const [dy, dh] = [image.args[6], image.args[8]] as number[];
+    expect(dh).toBeCloseTo(500 * room.scale, 6);
+    const text = (name: string) => frame.ctx.calls.find((c) => c.name === "fillText" && c.args[0] === name)!.args[2] as number;
+    expect(text(lines.subtitle)).toBeLessThan(dy);
+    expect(text(lines.counter)).toBeGreaterThan(dy + dh);
+    expect(text("Top")).toBeGreaterThan(dy);
   });
 });

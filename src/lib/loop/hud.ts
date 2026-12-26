@@ -9,7 +9,8 @@ import { waveTankTitleAlpha, type WaveTankTitleView } from "@/lib/physics/waveTa
  * at about 85 %. The recording compositor draws it into every export frame (`drawRecordingFrame()` in lib/recording/recorder.ts:
  * the page recorder, the fast export and through it the batch render), at export resolution, so the clips carry it in their
  * pixels; the live canvas previews it around the ring (`loopHudLiveLayout()`). In a portrait export the title and the counter
- * sit in the bars above and below the arena's square, clear of the watermark's badge (which stays inside the square).
+ * sit in the bars above and below the arena's square, clear of the watermark's badge (which stays inside the square); a square or
+ * landscape export has no such bars, so its picture makes room for them (`loopHudRoom()`).
  *
  * The words: the settings' own title and subtitle, else the mode's (`LOOP_HUD_MODE_TEXT`, translated under `LoopHud`; any other
  * mode's title is its name). The counter is the mode's (`loopHudCount()`: Grow's bounces in the current cycle).
@@ -46,6 +47,8 @@ export interface LoopHudFrame {
   topBand?: number;
   /** --- wave-chapters --- (round two, B8) The title's light (0–1; missing: full): Wave Tank's title dims away from its chapter. */
   titleAlpha?: number;
+  /** --- hud-room --- How much of the exported square the picture takes (`loopHudRoom()`; missing: the lines lie over the square, as `loopHudLayout()` places them). */
+  picture?: number;
 }
 
 /** The HUD's static words for a page: the title, the subtitle and the counter's template ("{count} bounces"). */
@@ -230,6 +233,67 @@ export function loopHudStackShare(spec: Pick<LoopHudSpec, "title" | "subtitle">)
   return (HUD_STACK_GAP + HUD_LINE_HALF + 0.66) * title + (0.95 + (lines - 1) * HUD_SUBTITLE_LEADING + HUD_LINE_HALF) * subtitle;
 }
 // --- end low-findings-2 ---
+
+// --- hud-room ---
+/** Where a square or landscape export frame puts the picture's square (its scale and the y of its centre) and the HUD's lines around it. */
+export interface LoopHudRoom {
+  scale: number;
+  centerY: number;
+  layout: LoopHudLayout;
+}
+
+/** The gap between the frame's edges, the HUD's lines and the picture, as a share of the frame's shorter side. */
+const HUD_ROOM_GAP = 0.012;
+
+/**
+ * The room for the loop HUD in a frame without bars above and below the square (a square or landscape export; null for a portrait
+ * one, whose lines sit in its bars): the title block above the picture and the counter's line below it, the picture moved and, where
+ * its own margins are too thin, made as much smaller as the lines need – they lay over the arena. `frame.picture` is the picture's
+ * height as a share of the square's side, about the square's centre (1: all of it; missing: null, not measured). The counter's line keeps its room while the frame has no counter, so the picture never moves in a clip.
+ */
+export function loopHudRoom(width: number, height: number, frame: LoopHudFrame): LoopHudRoom | null {
+  const picture = frame.picture ?? 0;
+  if (!(picture > 0) || !(width > 0) || !(height > 0) || height > width || (!frame.title && !frame.subtitle && !frame.counter)) return null;
+  const unit = height;
+  const gap = HUD_ROOM_GAP * unit;
+  const titleSize = 0.06 * unit;
+  const subtitleSize = 0.032 * unit;
+  const counterSize = 0.046 * unit;
+  const lines = subtitleLines(frame.subtitle).length;
+  // the title block from its line's top edge: the title's line, the rule and the subtitle's lines
+  const ruleAt = (HUD_LINE_HALF + 0.66) * titleSize;
+  const block = lines === 0 ? 2 * HUD_LINE_HALF * titleSize : ruleAt + (0.95 + (lines - 1) * HUD_SUBTITLE_LEADING + HUD_LINE_HALF) * subtitleSize;
+  const above = 2 * gap + block;
+  const below = 2.5 * gap + 2 * HUD_LINE_HALF * counterSize;
+  const size = Math.min(1, picture) * unit;
+  const scale = Math.min(1, (height - above - below) / size);
+  const half = 0.5 * scale * size;
+  const centerY = Math.max(above + half, Math.min(height - below - half, height / 2));
+  const titleY = Math.max(gap, 0.5 * (centerY - half - block)) + HUD_LINE_HALF * titleSize; // (centred in a taller margin)
+  const ruleY = titleY + 0.66 * titleSize;
+  return {
+    scale,
+    centerY,
+    layout: {
+      titleY,
+      titleSize,
+      ruleY,
+      ruleWidth: Math.min(0.42 * width, 5 * titleSize),
+      subtitleY: ruleY + 0.95 * subtitleSize,
+      subtitleSize,
+      counterY: height - 0.7 * gap - HUD_LINE_HALF * counterSize, // (under the row of the watermark's badge)
+      counterSize,
+      maxWidth: 0.86 * width,
+    },
+  };
+}
+
+/** A frame of the HUD with the picture's share of the square the canvas measured (all of it when it measured none). */
+export function withHudPicture(frame: LoopHudFrame | null, picture: number | undefined): LoopHudFrame | null {
+  if (frame) frame.picture = picture ?? 1;
+  return frame;
+}
+// --- end hud-room ---
 
 /** Half a HUD line's height, in font sizes (the band a line covers around its centre). */
 export const HUD_LINE_HALF = 0.6;

@@ -106,7 +106,7 @@ import { endBannerHoldMs } from "@/lib/endHold"; // --- end-hold --- (a found ru
 // --- loop-foundation --- Grow's fill and loop, the loop contract (whole loops) and the loop HUD
 import { growFillSettingsOf } from "@/lib/physics/growFill";
 import { growLookOf } from "./growRenderer";
-import { isLightColor, loopHudCount, loopHudFrame, loopHudModeText, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
+import { isLightColor, loopHudCount, loopHudFrame, withHudPicture /* --- hud-room --- */, loopHudModeText, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
 import { EF_RESTART_FIELDS, ellipseFociSettingsOf } from "@/lib/physics/ellipseFoci"; // --- ellipse-foci ---
 import { BM_RESTART_FIELDS, beatMachineHudKeys, beatMachineSettingsOf } from "@/lib/physics/beatMachine"; // --- beat-machine ---
@@ -3052,7 +3052,7 @@ export default function Simulator() {
       audioStream: audioRef.current?.getAudioStream() || null,
       textOverlay: { topText: settings.topText, bottomText: settings.bottomText, textSize: settings.textSize, watermarkText: settings.watermarkText },
       sourceFrames: () => canvasRef.current?.framesDrawn() ?? -1, // --- review fix (performance) --- each frame the canvas drew, copied once
-      loopHud: () => loopHudFrameOf(engineRef.current), // --- loop-foundation --- (drawn into every frame at export resolution)
+      loopHud: () => withHudPicture(loopHudFrameOf(engineRef.current), canvasRef.current?.loopHudPicture?.()) /* --- hud-room --- */, // --- loop-foundation --- (drawn into every frame at export resolution)
       // --- low-findings --- each frame copied before the canvas' live watermark pass: the video's badge at export resolution, clear
       // of the frame's HUD, and the tiles over the letterbox bars too (the studio's canvas and a split-screen race's stage both tap)
       registerSourceTap: (tap) => canvasRef.current?.setRecordingTap?.(tap),

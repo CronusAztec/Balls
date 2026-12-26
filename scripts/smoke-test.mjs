@@ -21365,6 +21365,22 @@ await smokeBlock("loop-foundation", async () => {
         if (texts.length < 20000 && this.canvas.width === 500 && this.canvas.height === 500) texts.push(String(text));
         return fillText.call(this, text, ...rest);
       };
+      // --- hud-room --- where each square frame puts the picture and the HUD's lines (the last of each)
+      const room = (window.__loopHudRoom = {});
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+        if (args.length === 9 && this.canvas.width === 500 && this.canvas.height === 500 && args[7] > 300) room.picture = [args[6], args[8]];
+        return drawImage.apply(this, args);
+      };
+      const place = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+        if (this.canvas.width === 500 && this.canvas.height === 500 && this.globalAlpha === 1) {
+          const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1]);
+          if (text === "fill and loop") room.title = [y, size];
+          else if (/^\d+ bounces?$/.test(text)) room.counter = [y, size];
+        }
+        return place.call(this, text, x, y, ...rest);
+      };
     });
     const panel = page.locator("[data-fast-export]");
     const downloadWait = page.waitForEvent("download", { timeout: 240_000 }).catch(() => null);
@@ -21388,6 +21404,19 @@ await smokeBlock("loop-foundation", async () => {
       "a Fill and loop fast export lasts a whole number of cycles (within one frame), carries the HUD and plucks through its own audio",
       status === "done" && bytes > 10000 && loops >= 1 && Math.round(seconds / cycle) === loops && off <= 1 / 30 + 0.002 && seconds <= 40 + 2 / 30 && heard.hud >= 10 && heard.osc >= 20 && gain !== null && Number.isFinite(Number(gain)),
       `(${JSON.stringify({ status, bytes, seconds, cycle, loops, off: Math.round(off * 1e4) / 1e4, gain, heard })})`,
+    );
+    // --- hud-room --- a square clip has no bars: its title and counter lay over the ring; the picture makes room for them now
+    const hudRoom = await page.evaluate(() => {
+      const c = document.querySelector("main canvas");
+      const [ringTop, ringBottom] = (c?.dataset.loopHudLive ?? "").split(",").map(Number);
+      const [w, h] = (c?.dataset.world ?? "").split("x").map(Number);
+      return { ...window.__loopHudRoom, ring: (ringBottom - ringTop) / Math.min(w, h) };
+    });
+    const ringEdge = (sign) => hudRoom.picture[0] + hudRoom.picture[1] / 2 + (sign * hudRoom.ring * hudRoom.picture[1]) / 2;
+    check(
+      "a square whole-loop export draws the loop HUD's title above the ring and its counter below it",
+      !!hudRoom.picture && !!hudRoom.title && !!hudRoom.counter && hudRoom.ring > 0.5 && hudRoom.title[0] + hudRoom.title[1] / 2 <= ringEdge(-1) && hudRoom.counter[0] - hudRoom.counter[1] / 2 >= ringEdge(1),
+      `(${JSON.stringify(hudRoom)})`,
     );
     // --- low-findings --- the done line under the transport bar says why the clip is shorter than asked (whole loops) and how
     // much its sound was levelled (the −14 LUFS normaliser) – a gain that rounds to nothing is left out
