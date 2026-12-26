@@ -39,7 +39,8 @@ import {
 import { ExportEndTracker, NO_END_HOLDS, SIM_FRAME_MS, maxSimFrames, simFrameTimeMs } from "@/lib/recording/fastRenderPlan";
 import { REPLAY_MAX_BALLS, REPLAY_TRAIL, ReplayBuffer } from "@/lib/simulation/replay";
 import { INTERP_MAX_BALLS, INTERP_SNAP_PX, StepInterpolator } from "@/lib/simulation/stepInterpolation";
-import { CinematicCamera } from "@/components/simulator/cameraRenderer";
+import { CinematicCamera, EdgeFade, edgeFadeLength } from "@/components/simulator/cameraRenderer";
+import { fakeCanvas as loggedCanvas, fakeDocument } from "./fakeCanvas"; // --- edge-fade ---
 import { CinematicDirector } from "@/lib/physics/director";
 import { PhysicsEngine } from "@/lib/physics/engine";
 import { MODE_IDS, type Ball, type CircularWall, type ModeId, type PhysicsConfig } from "@/lib/physics/types";
@@ -1214,5 +1215,35 @@ describe("the camera with the Slow motion switch off (--- slow-motion ---)", () 
     expect(last - first).toBeGreaterThan(REPLAY_WINDOW_MS - 2 * STEP);
     expect(last - first).toBeLessThanOrEqual(REPLAY_WINDOW_MS);
     expect(playFrames * 16.666).toBeGreaterThan(replayDurationMs(last - first, 1) - 60);
+  });
+});
+
+// --- edge-fade --- a zoomed or following camera pushes the rings past the exported square; they fade out before its edge
+describe("--- edge-fade --- the world at the edges of the exported square", () => {
+  it("fades nothing while the arena stays inside the square, and grows from there without a jump", () => {
+    expect(edgeFadeLength(425, 1000, 1, 0)).toBe(0); // (the plain view: the ring's 85 %)
+    expect(edgeFadeLength(425, 1000, 1, 75)).toBe(0); // (followed, just touching the edge)
+    expect(edgeFadeLength(425, 1000, 1, 76)).toBeCloseTo(2, 9);
+    expect(edgeFadeLength(425, 1000, 1, -100)).toBeCloseTo(50, 9); // (either side)
+    expect(edgeFadeLength(425, 1000, 1.3, 0)).toBeCloseTo(100, 9);
+    expect(edgeFadeLength(425, 1000, 2.2, 300)).toBe(100); // (never longer)
+  });
+
+  it("lays the background over the strips along the edges it is asked for, and draws nothing without a length", () => {
+    const doc = fakeDocument();
+    vi.stubGlobal("document", doc);
+    const view = { width: 800, height: 450, dpr: 2 };
+    const strips = (fadeX: number, fadeY: number) => {
+      const canvas = loggedCanvas(1600, 900);
+      let painted = 0;
+      new EdgeFade().draw(canvas.ctx as unknown as CanvasRenderingContext2D, view, fadeX, fadeY, () => painted++);
+      const drawn = canvas.ctx.calls.filter((c) => c.name === "drawImage").map((c) => c.args.slice(5));
+      expect(painted).toBe(drawn.length);
+      return drawn;
+    };
+    expect(strips(0, 0)).toEqual([]);
+    expect(strips(0, 45)).toEqual([[175, -1, 450, 46], [175, 405, 450, 46]]);
+    expect(strips(45, 0)).toEqual([[174, 0, 46, 450], [580, 0, 46, 450]]);
+    vi.unstubAllGlobals();
   });
 });

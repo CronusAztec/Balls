@@ -47,6 +47,73 @@ const REAL_TIME_SPEED_LABEL = "1×";
  */
 const REPLAY_REAL_TIME_ENTRY_MS = 1000 / 60 - 1e-6;
 
+// --- edge-fade ---
+/** The fade's length at an edge of the exported square the world runs past, as a share of the square's side. */
+const EDGE_FADE = 0.1;
+
+/**
+ * How far (px) the world fades out before an edge of the exported square of `side` px: 0 while the view keeps the arena (radius
+ * `arena`, seen at `scale` with its centre `offset` world px off) inside the square, growing to `EDGE_FADE` as it runs past it.
+ */
+export function edgeFadeLength(arena: number, side: number, scale: number, offset: number): number {
+  const over = scale * (arena + Math.abs(offset)) - side / 2;
+  return EDGE_FADE * side * Math.max(0, Math.min(1, over / (0.05 * side)));
+}
+
+/**
+ * A zoomed or following camera pushes the rings past the exported square. Where the frame goes on beyond the square – the bars of a
+ * 9:16 export – they ended there in a hard cut; this lays the page's background over the world with a gradient, so they fade out
+ * before the edge. Drawn after the world and before the counters and texts, only while a recording or an export needs it.
+ */
+export class EdgeFade {
+  private strip: HTMLCanvasElement | null = null;
+
+  /** Fades one strip of the view (px): opaque background along its outer edge (`from`), none along the opposite one (`to`). */
+  private fade(ctx: CanvasRenderingContext2D, dpr: number, x: number, y: number, w: number, h: number, from: readonly [number, number], to: readonly [number, number], paint: (g: CanvasRenderingContext2D) => void) {
+    const strip = (this.strip ??= document.createElement("canvas"));
+    const [pw, ph] = [Math.ceil(w * dpr), Math.ceil(h * dpr)];
+    if (strip.width < pw) strip.width = pw;
+    if (strip.height < ph) strip.height = ph;
+    const g = strip.getContext("2d");
+    if (!g || !(pw > 0 && ph > 0)) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-over";
+    g.clearRect(0, 0, strip.width, strip.height);
+    g.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
+    paint(g);
+    const ramp = g.createLinearGradient(from[0], from[1], to[0], to[1]);
+    ramp.addColorStop(0, "rgba(0, 0, 0, 1)");
+    ramp.addColorStop(1, "rgba(0, 0, 0, 0)");
+    g.globalCompositeOperation = "destination-in";
+    g.fillStyle = ramp;
+    g.fillRect(x, y, w, h);
+    ctx.drawImage(strip, 0, 0, pw, ph, x, y, pw / dpr, ph / dpr);
+  }
+
+  /** Fades the world along the square's top and bottom by `fadeY` px and along its sides by `fadeX` (0: not there). `paint` draws the page's background over the whole view. */
+  draw(ctx: CanvasRenderingContext2D, view: { width: number; height: number; dpr: number }, fadeX: number, fadeY: number, paint: (g: CanvasRenderingContext2D) => void) {
+    if (!(fadeX > 0) && !(fadeY > 0)) return;
+    const { width, height, dpr } = view;
+    const side = Math.min(width, height);
+    const left = (width - side) / 2;
+    const top = (height - side) / 2;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    // (each strip starts 1 px outside the square: the export's crop is whole device px, so a hair beyond the edge can be in it)
+    if (fadeY > 0) {
+      this.fade(ctx, dpr, left, top - 1, side, fadeY + 1, [0, top], [0, top + fadeY], paint);
+      this.fade(ctx, dpr, left, top + side - fadeY, side, fadeY + 1, [0, top + side], [0, top + side - fadeY], paint);
+    }
+    if (fadeX > 0) {
+      this.fade(ctx, dpr, left - 1, top, fadeX + 1, side, [left, 0], [left + fadeX, 0], paint);
+      this.fade(ctx, dpr, left + side - fadeX, top, fadeX + 1, side, [left + side, 0], [left + side - fadeX, 0], paint);
+    }
+    ctx.restore();
+  }
+}
+// --- end edge-fade ---
+
 /**
  * The canvas side of the cinematic camera (the maths lives in lib/simulation/camera.ts and replay.ts).
  * Canvas.tsx owns one per draw loop and calls it at fixed points of its frame:

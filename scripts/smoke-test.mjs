@@ -4667,6 +4667,37 @@ await smokeBlock("camera", async () => {
   check("search finds the camera controls", (await page.locator('input[aria-label="Screen Shake"]').isVisible()) && !(await page.locator('input[aria-label="Ball Speed"]').isVisible()));
   await page.getByPlaceholder("Search settings...").fill("");
 
+  // --- edge-fade --- a 9:16 export of a zoomed Classic run: its rings run past the exported square and ended at its top and bottom
+  // edge in a hard cut; they fade out before it (the brightest pixel of the square's outermost rows is hardly lighter than the bars')
+  await page.goto(`${BASE}/en/simulator/?mode=classic&wc=4&gap=0.5&seed=7&cz=0.25&res=1080x1920&dur=4&xfps=30`, { waitUntil: "networkidle" });
+  if (await page.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined")) {
+    await page.evaluate(() => {
+      const seen = (window.__edgeRows = { frames: 0, edge: 0, inside: 0 });
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...rest) {
+        // (each sampled export frame is drawn into the 16 × 16 thumbnail of the clip's digest)
+        if (this.canvas.width === 16 && source?.width === 1080 && source.height === 1920) {
+          const g = source.getContext("2d");
+          const peak = (y) => {
+            const d = g.getImageData(0, y, 1080, 1).data;
+            let m = 0;
+            for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]);
+            return m;
+          };
+          seen.frames++;
+          seen.edge = Math.max(seen.edge, peak(421), peak(1498));
+          seen.inside = Math.max(seen.inside, peak(540));
+        }
+        return drawImage.call(this, source, ...rest);
+      };
+    });
+    const saved = page.waitForEvent("download", { timeout: 120_000 }).catch(() => null);
+    await page.getByRole("button", { name: /Fast export/ }).click();
+    const file = await saved;
+    const rows = await page.evaluate(() => window.__edgeRows);
+    check("a 9:16 export of a zoomed run fades its rings out at the square's top and bottom instead of cutting them", !!file && rows.frames >= 5 && rows.inside > 120 && rows.edge < 60, `(${JSON.stringify(rows)})`);
+  } else check("without WebCodecs the zoomed 9:16 export's edges are not checked", true);
+
   await page.goto(`${BASE}/en/simulator/?mode=classic&cz=1&shake=1&slow=1&slowf=0.2&slowms=1200`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Start Simulator/ }).click();
   await page.getByRole("button", { name: "2x", exact: true }).click();

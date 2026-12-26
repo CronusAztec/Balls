@@ -39,7 +39,7 @@ import { TeamLayer, type CanvasTeamOptions } from "./teamsRenderer"; // --- team
 import type { RainbowWallMode } from "@/lib/settings";
 import { ACCENT } from "@/lib/site";
 // --- camera --- zoom, screen shake, slow motion on near misses and the escape replay (lib/simulation/camera.ts)
-import { CinematicCamera } from "./cameraRenderer";
+import { CinematicCamera, EdgeFade, edgeFadeLength /* --- edge-fade --- */ } from "./cameraRenderer";
 import { DEFAULT_CAMERA_SETTINGS, cameraTransform, type CameraSettings } from "@/lib/simulation/camera";
 // --- obstacle-editor --- the creator's pegs, bumpers, blockers and spinners: drawing and pointer / Backspace editing
 import { ObstacleEditorLayer, isTextEntryTarget, type ObstacleRenderOptions } from "./obstacleEditorRenderer";
@@ -1043,6 +1043,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const faces = new FaceLayer();
     facesRef.current = faces;
     const teamLayer = new TeamLayer(); // --- teams ---
+    const edgeFade = new EdgeFade(); // --- edge-fade ---
     const scoreboardBox = { x: 0, y: 0, w: 0, h: 0 }; // --- gerald-multipliers --- where the scoreboard goes this frame (the HUD keeps clear)
     let multHudTop = -1;
     // --- review fix (modes-gerald-odd) --- screen y of the lowest top overlay a mode drew in the square this frame (Power Layers' pills,
@@ -2993,6 +2994,21 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       ctx.globalAlpha = 1;
       if (swarmView) swarmLayer.drawCount(ctx, swarmView, cx, cy, walls[0]?.radius ?? 0, engine.config.ballColor || "#ffffff", engine.getBalls().length); // --- review fix (B5) --- Multiply's count over the escapes' confetti
       ctx.restore(); // camera
+      // --- edge-fade --- a zoomed or following camera pushes the rings past the exported square: where the export goes on beyond it (the
+      // bars of a 9:16 or landscape clip, or the loop HUD's room around the picture) they fade out before the edge, not cut by it
+      const fadeExport = recordingRef.current ? exportSizeRef.current : null;
+      if (fadeExport) {
+        const side = Math.min(size.width, size.height);
+        const { scale: zoomed, offsetX, offsetY } = cam.view;
+        const moved = zoomed > 1.001 || Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5;
+        const beside = moved && (fadeExport.width > fadeExport.height || !!loopHudRef.current);
+        const above = moved && (fadeExport.height > fadeExport.width || !!loopHudRef.current);
+        edgeFade.draw(ctx, { width: size.width, height: size.height, dpr: scale }, beside ? edgeFadeLength(arena, side, zoomed, offsetX) : 0, above ? edgeFadeLength(arena, side, zoomed, offsetY) : 0, (g) => {
+          g.fillStyle = p.backgroundColor;
+          g.fillRect(0, 0, size.width, size.height);
+          if (themeLookRef.current.backgroundType !== "solid") bgPainter().paint(g, size.width, size.height, backgroundLook(), scale);
+        });
+      }
 
       // Bouncing Shapes: a DVD logo in a corner lights up the whole frame (screen space, part of the recording).
       if (isBox) drawBoxCornerFlash(ctx, size.width, size.height, engine.getBoxView());
