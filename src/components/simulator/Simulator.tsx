@@ -2978,7 +2978,7 @@ export default function Simulator() {
       if (clip) recorder.downloadBlob(clip, EXPORT_BASE_NAME);
       if (clip) trackClipExport({ kind: "record", mode: made.mode, res: made.res, secs: made.secs }); // --- analytics --- (README "Analytics events")
       if (clip) offerPublishClip({ blob: clip, name: EXPORT_BASE_NAME, source: "recording", mode: made.mode, seed: made.seed, loopCaption: made.loopCaption /* --- low-findings --- (the clip's own loop-style words) */, game: made.game /* --- lab-stage-name --- */, words: madeClipWords(made, lastMadeRef.current) /* --- words-from-clip --- (closing fix) */ }); // --- social-publish ---
-      if (clip) setExportResult((last) => exportResultReducer(last, { type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey, speeds })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
+      if (clip) setExportResult((last) => exportResultReducer(last, { speeds, type: "recording", blob: clip, seed: made.split ? null : made.seed, linkKey: made.linkKey })); // --- export-result --- (a race's link carries no seed, as the run-end card's)
     }
     setIsRecording(false);
   }, [readClipRun]);
