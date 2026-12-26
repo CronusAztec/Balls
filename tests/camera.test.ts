@@ -39,7 +39,7 @@ import {
 import { ExportEndTracker, NO_END_HOLDS, SIM_FRAME_MS, maxSimFrames, simFrameTimeMs } from "@/lib/recording/fastRenderPlan";
 import { REPLAY_MAX_BALLS, REPLAY_TRAIL, ReplayBuffer } from "@/lib/simulation/replay";
 import { INTERP_MAX_BALLS, INTERP_SNAP_PX, StepInterpolator } from "@/lib/simulation/stepInterpolation";
-import { CinematicCamera, EdgeFade, edgeFadeLength } from "@/components/simulator/cameraRenderer";
+import { CinematicCamera, EdgeFade, edgeFadeLength, exportEdgeFades } from "@/components/simulator/cameraRenderer";
 import { fakeCanvas as loggedCanvas, fakeDocument } from "./fakeCanvas"; // --- edge-fade ---
 import { CinematicDirector } from "@/lib/physics/director";
 import { PhysicsEngine } from "@/lib/physics/engine";
@@ -1227,6 +1227,17 @@ describe("--- edge-fade --- the world at the edges of the exported square", () =
     expect(edgeFadeLength(425, 1000, 1, -100)).toBeCloseTo(50, 9); // (either side)
     expect(edgeFadeLength(425, 1000, 1.3, 0)).toBeCloseTo(100, 9);
     expect(edgeFadeLength(425, 1000, 2.2, 300)).toBe(100); // (never longer)
+  });
+
+  it("fades only where the frame goes on beyond the square, under a moved camera or a picture that fills the canvas", () => {
+    const [still, zoomed] = [{ scale: 1, offsetX: 0, offsetY: 0 }, { scale: 1.3, offsetX: 0, offsetY: 0 }];
+    const [portrait, square, landscape] = [{ width: 1080, height: 1920 }, { width: 500, height: 500 }, { width: 1280, height: 720 }];
+    const fades = (frame: typeof square, view: typeof still, room = false, fullBleed = false) => exportEdgeFades(frame, room, view, 425, 1000, fullBleed).map((v) => Math.round(v));
+    for (const frame of [portrait, square, landscape]) expect(fades(frame, still)).toEqual([0, 0]);
+    expect([fades(portrait, zoomed), fades(square, zoomed), fades(landscape, zoomed)]).toEqual([[0, 100], [0, 0], [100, 0]]);
+    expect(fades(square, zoomed, true)).toEqual([100, 100]); // (the loop HUD's room around the picture)
+    // String Battle's neon web: at rest too, and never into the ring (425 of 500 px from the centre)
+    expect([fades(portrait, still, false, true), fades(square, still, false, true), fades(landscape, still, false, true)]).toEqual([[0, 70], [0, 0], [70, 0]]);
   });
 
   it("lays the background over the strips along the edges it is asked for, and draws nothing without a length", () => {

@@ -60,6 +60,20 @@ export function edgeFadeLength(arena: number, side: number, scale: number, offse
   return EDGE_FADE * side * Math.max(0, Math.min(1, over / (0.05 * side)));
 }
 
+/** The fade under a picture that fills the whole canvas (String Battle's neon web), as a share of the square's side: it ends just outside the ring. */
+const FULL_BLEED_FADE = 0.07;
+
+/**
+ * The fades [along the sides, along the top and bottom] (px) of a frame exported at `frame`: only where the frame goes on beyond
+ * the square – the bars, or all round it with `room` (the loop HUD's lines around the picture) – and only where the world runs past
+ * it: a moved camera's (`view`, `edgeFadeLength()`), or a picture without an edge of its own (`fullBleed`).
+ */
+export function exportEdgeFades(frame: { width: number; height: number }, room: boolean, view: { scale: number; offsetX: number; offsetY: number }, arena: number, side: number, fullBleed: boolean): [number, number] {
+  const moved = view.scale > 1.001 || Math.abs(view.offsetX) > 0.5 || Math.abs(view.offsetY) > 0.5;
+  const length = (offset: number) => Math.max(fullBleed ? FULL_BLEED_FADE * side : 0, moved ? edgeFadeLength(arena, side, view.scale, offset) : 0);
+  return [room || frame.width > frame.height ? length(view.offsetX) : 0, room || frame.height > frame.width ? length(view.offsetY) : 0];
+}
+
 /**
  * A zoomed or following camera pushes the rings past the exported square. Where the frame goes on beyond the square – the bars of a
  * 9:16 export – they ended there in a hard cut; this lays the page's background over the world with a gradient, so they fade out

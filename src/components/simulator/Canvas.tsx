@@ -39,7 +39,7 @@ import { TeamLayer, type CanvasTeamOptions } from "./teamsRenderer"; // --- team
 import type { RainbowWallMode } from "@/lib/settings";
 import { ACCENT } from "@/lib/site";
 // --- camera --- zoom, screen shake, slow motion on near misses and the escape replay (lib/simulation/camera.ts)
-import { CinematicCamera, EdgeFade, edgeFadeLength /* --- edge-fade --- */ } from "./cameraRenderer";
+import { CinematicCamera, EdgeFade, exportEdgeFades /* --- edge-fade --- */ } from "./cameraRenderer";
 import { DEFAULT_CAMERA_SETTINGS, cameraTransform, type CameraSettings } from "@/lib/simulation/camera";
 // --- obstacle-editor --- the creator's pegs, bumpers, blockers and spinners: drawing and pointer / Backspace editing
 import { ObstacleEditorLayer, isTextEntryTarget, type ObstacleRenderOptions } from "./obstacleEditorRenderer";
@@ -3005,11 +3005,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const fadeExport = recordingRef.current ? exportSizeRef.current : null;
       if (fadeExport) {
         const side = Math.min(size.width, size.height);
-        const { scale: zoomed, offsetX, offsetY } = cam.view;
-        const moved = zoomed > 1.001 || Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5;
-        const beside = moved && (fadeExport.width > fadeExport.height || !!loopHudRef.current);
-        const above = moved && (fadeExport.height > fadeExport.width || !!loopHudRef.current);
-        edgeFade.draw(ctx, { width: size.width, height: size.height, dpr: scale }, beside ? edgeFadeLength(arena, side, zoomed, offsetX) : 0, above ? edgeFadeLength(arena, side, zoomed, offsetY) : 0, (g) => {
+        // --- neon-web-paint --- (String Battle's neon web fills the whole canvas: its painted lines ended at the bars in the same cut)
+        const [fadeX, fadeY] = exportEdgeFades(fadeExport, !!loopHudRef.current, cam.view, arena, side, !!sbView && !sbView.circle && sbView.settings.style === "neon");
+        edgeFade.draw(ctx, { width: size.width, height: size.height, dpr: scale }, fadeX, fadeY, (g) => {
           g.fillStyle = p.backgroundColor;
           g.fillRect(0, 0, size.width, size.height);
           if (themeLookRef.current.backgroundType !== "solid") bgPainter().paint(g, size.width, size.height, backgroundLook(), scale);
