@@ -211,6 +211,13 @@
 :where(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea):focus-visible {
   outline-offset: 0;
 }
+/* (1.21.1) A phone's export result runs from edge to edge above the category bar: its ring (after Export this run from the
+   keyboard, ExportResult.tsx) lies inside the row, or only its top edge would be on screen. */
+@media (width < 768px), (width < 900px) and (orientation: portrait) {
+  .studio .export-result:focus-visible {
+    outline-offset: -2px;
+  }
+}
 
 /* Range inputs: a 4 px track inside a 20 px hit area, the fill drawn by sliderStyle(), a plain thumb – no transition. */
 input[type="range"] {
@@ -965,7 +972,6 @@ dialog.ui-dialog[open] {
       border-radius: 0;
       padding: 0 12px;
       box-shadow: none;
-      outline-offset: -2px; /* (1.21.1) from edge to edge: its focus ring, after Export this run from the keyboard, lies inside the row */
     }
     .studio .export-result-text {
       display: block;
