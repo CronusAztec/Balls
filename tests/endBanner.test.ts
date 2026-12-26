@@ -655,7 +655,7 @@ describe("the verdict's hold", () => {
     const at = simulator.indexOf('{t("Simulator.restartSimulation")}');
     expect(at).toBeGreaterThan(0);
     // --- run-end --- nothing over the square once a run is over: the stage frame holds no Restart button and no overlay for
-    // a finished run but the daily challenge's own result panel; Restart Simulation is in the transport bar under it (no
+    // a finished run at all (--- daily-panel --- the daily challenge's result panel lay over the verdict too: it is under the bar now); Restart Simulation is in the transport bar under it (no
     // scrim, nothing positioned over anything), and what to do next (RunEndCard) under the bar
     const frameAt = simulator.indexOf('className="stage-frame');
     const barAt = simulator.indexOf('className="studio-transport');
@@ -663,8 +663,8 @@ describe("the verdict's hold", () => {
     expect(barAt).toBeGreaterThan(frameAt);
     const frame = simulator.slice(frameAt, barAt);
     expect(frame).not.toMatch(/restartSimulation|RunEndCard/);
-    expect(frame.match(/finished && !isRecording/g) ?? []).toHaveLength(1);
-    expect(frame).toMatch(/\{isStarted && finished && !isRecording && daily\.result && <DailyResultPanel/);
+    expect(frame).not.toMatch(/finished && !isRecording|DailyResultPanel/);
+    expect(simulator.slice(at)).toMatch(/\{isStarted && finished && !isRecording && daily\.result && <DailyResultPanel/);
     expect(at).toBeGreaterThan(barAt);
     const overlay = simulator.slice(simulator.lastIndexOf("{isStarted && finished && !isRecording && (", at), at);
     expect(overlay).toMatch(/<Button ref=\{restartButtonRef\} variant="primary" size="sm" onClick=\{restart\}/); // (a run that ends hands the keyboard focus to it)

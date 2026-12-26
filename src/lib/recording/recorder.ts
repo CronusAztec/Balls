@@ -17,10 +17,11 @@
  * the canvas the stream is captured from, which never enters the document – so nothing on the page can take it off.
  */
 import { SITE_SLUG } from "@/lib/site";
+import { drawEdgeText } from "@/lib/captions"; // --- edge-text-fit ---
 import { prepareStamp, sealWatermark, stampFrame, type FrameMark } from "@/lib/watermark/seal"; // --- free-watermark ---
 import { liveMarkCovers } from "@/lib/watermark/live"; // --- watermark-everywhere --- (the page's canvas carries the mark itself)
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
-import { drawLoopHud, loopHudLayout, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
+import { drawLoopHud, loopHudLayout, loopHudRoom /* --- hud-room --- */, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
 
 /** --- review fix (docs-consistency) --- The stem of a downloaded clip (`jumpingballslive-export.mp4`), from the site's name. */
 export const EXPORT_BASE_NAME = `${SITE_SLUG}-export`;
@@ -138,18 +139,22 @@ export function drawRecordingFrame(
   const side = Math.min(sw, sh);
   const sx = (sw - side) / 2;
   const sy = (sh - side) / 2;
-  const scale = Math.min(width / side, height / side);
+  const hud = options.loopHud?.(); // --- loop-foundation ---
+  const room = hud ? loopHudRoom(width, height, hud) : null; // --- hud-room --- (a square or landscape frame: the picture makes room for the loop HUD's lines)
+  const k = room ? room.scale : 1;
+  const scale = Math.min(width / side, height / side) * k;
   const dw = side * scale;
   const dh = side * scale;
   const dx = (width - dw) / 2;
-  const dy = (height - dh) / 2;
+  const dy = room ? room.centerY - dh / 2 : (height - dh) / 2;
   options.drawBackground?.(ctx, width, height, { sx, sy, side, dx, dy, dw, dh, sourceWidth: sw, sourceHeight: sh }); // --- themes
   ctx.drawImage(source, sx, sy, side, side, dx, dy, dw, dh);
 
   const overlay = options.textOverlay;
   if (overlay && (overlay.topText || overlay.bottomText)) {
     ctx.save();
-    ctx.font = `bold ${textLayout.fontSize}px sans-serif`;
+    // --- hud-room --- (the lines stay where they lie against the picture)
+    const lineAt = (y: number) => (room ? room.centerY + (y - height / 2) * k : y);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#ffffff";
@@ -157,13 +162,12 @@ export function drawRecordingFrame(
     ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
     ctx.shadowBlur = 8;
     const centerX = width / 2;
-    if (overlay.topText) ctx.fillText(overlay.topText, centerX, textLayout.topY);
-    if (overlay.bottomText) ctx.fillText(overlay.bottomText, centerX, textLayout.bottomY);
+    if (overlay.topText) drawEdgeText(ctx, overlay.topText, centerX, lineAt(textLayout.topY), textLayout.fontSize * k, width);
+    if (overlay.bottomText) drawEdgeText(ctx, overlay.bottomText, centerX, lineAt(textLayout.bottomY), textLayout.fontSize * k, width);
     ctx.restore();
   }
   // --- loop-foundation --- the loop HUD at export resolution (the title in the bar above a portrait frame's square, the counter below)
-  const hud = options.loopHud?.();
-  if (hud) drawLoopHud(ctx, width, hud, loopHudLayout(width, height, hud.topBand /* --- low-findings-2 --- (stacked under a mode's band) */));
+  if (hud) drawLoopHud(ctx, width, hud, room ? room.layout /* --- hud-room --- (above and below the picture) */ : loopHudLayout(width, height, hud.topBand /* --- low-findings-2 --- (stacked under a mode's band) */));
   // --- free-watermark --- the frame's pixels get the mark here, in the compositor's own canvas
   // --- watermark-everywhere --- unless the copied source is the page's live canvas and its frame already carries the live
   // mark (lib/watermark/live.ts places it where the video layout does while it is recorded): one badge per frame, never two.

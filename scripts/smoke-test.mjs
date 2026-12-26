@@ -4667,6 +4667,37 @@ await smokeBlock("camera", async () => {
   check("search finds the camera controls", (await page.locator('input[aria-label="Screen Shake"]').isVisible()) && !(await page.locator('input[aria-label="Ball Speed"]').isVisible()));
   await page.getByPlaceholder("Search settings...").fill("");
 
+  // --- edge-fade --- a 9:16 export of a zoomed Classic run: its rings run past the exported square and ended at its top and bottom
+  // edge in a hard cut; they fade out before it (the brightest pixel of the square's outermost rows is hardly lighter than the bars')
+  await page.goto(`${BASE}/en/simulator/?mode=classic&wc=4&gap=0.5&seed=7&cz=0.25&res=1080x1920&dur=4&xfps=30`, { waitUntil: "networkidle" });
+  if (await page.evaluate(() => typeof VideoEncoder !== "undefined" && typeof AudioEncoder !== "undefined" && typeof OfflineAudioContext !== "undefined")) {
+    await page.evaluate(() => {
+      const seen = (window.__edgeRows = { frames: 0, edge: 0, inside: 0 });
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...rest) {
+        // (each sampled export frame is drawn into the 16 × 16 thumbnail of the clip's digest)
+        if (this.canvas.width === 16 && source?.width === 1080 && source.height === 1920) {
+          const g = source.getContext("2d");
+          const peak = (y) => {
+            const d = g.getImageData(0, y, 1080, 1).data;
+            let m = 0;
+            for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]);
+            return m;
+          };
+          seen.frames++;
+          seen.edge = Math.max(seen.edge, peak(421), peak(1498));
+          seen.inside = Math.max(seen.inside, peak(540));
+        }
+        return drawImage.call(this, source, ...rest);
+      };
+    });
+    const saved = page.waitForEvent("download", { timeout: 120_000 }).catch(() => null);
+    await page.getByRole("button", { name: /Fast export/ }).click();
+    const file = await saved;
+    const rows = await page.evaluate(() => window.__edgeRows);
+    check("a 9:16 export of a zoomed run fades its rings out at the square's top and bottom instead of cutting them", !!file && rows.frames >= 5 && rows.inside > 120 && rows.edge < 60, `(${JSON.stringify(rows)})`);
+  } else check("without WebCodecs the zoomed 9:16 export's edges are not checked", true);
+
   await page.goto(`${BASE}/en/simulator/?mode=classic&cz=1&shake=1&slow=1&slowf=0.2&slowms=1200`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Start Simulator/ }).click();
   await page.getByRole("button", { name: "2x", exact: true }).click();
@@ -11060,7 +11091,25 @@ await smokeBlock("daily-gallery", async () => {
   await page.getByRole("button", { name: "8x", exact: true }).click();
   const panel = await page.getByTestId("daily-result").waitFor({ timeout: 150000 }).then(() => true).catch(() => false);
   const panelText = panel ? await page.getByTestId("daily-result").innerText() : "";
+  const viewportBefore = page.viewportSize();
+  const panelBox = (p) =>
+    p.evaluate(() => {
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const [stage, end] = [box(".stage-frame"), box("[data-testid=daily-result]")];
+      return stage && end ? { stageBottom: Math.round(stage.bottom), panelTop: Math.round(end.top), panelRight: Math.round(end.right), width: window.innerWidth } : null;
+    });
   await page.screenshot({ path: path.join(outDir, "daily-result.png") });
+  // --- daily-panel --- it lies under the stage and the bar, on a phone too: over the stage it covered the run's own verdict
+  const panelPlace = (await panelBox(page)) ?? null;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(500);
+  const phonePlace = (await panelBox(page)) ?? null;
+  await page.setViewportSize(viewportBefore);
+  check(
+    "daily: the end-of-run panel covers nothing on the stage, at desktop width and on a 390 px phone",
+    [panelPlace, phonePlace].every((b) => b && b.panelTop >= b.stageBottom && b.panelRight <= b.width),
+    `(${JSON.stringify({ desktop: panelPlace, phone: phonePlace })})`,
+  );
   let copied = "";
   if (panel) {
     await page.getByRole("button", { name: /Copy challenge link/ }).click();
@@ -21495,6 +21544,22 @@ await smokeBlock("loop-foundation", async () => {
         if (texts.length < 20000 && this.canvas.width === 500 && this.canvas.height === 500) texts.push(String(text));
         return fillText.call(this, text, ...rest);
       };
+      // --- hud-room --- where each square frame puts the picture and the HUD's lines (the last of each)
+      const room = (window.__loopHudRoom = {});
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+        if (args.length === 9 && this.canvas.width === 500 && this.canvas.height === 500 && args[7] > 300) room.picture = [args[6], args[8]];
+        return drawImage.apply(this, args);
+      };
+      const place = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+        if (this.canvas.width === 500 && this.canvas.height === 500 && this.globalAlpha === 1) {
+          const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1]);
+          if (text === "fill and loop") room.title = [y, size];
+          else if (/^\d+ bounces?$/.test(text)) room.counter = [y, size];
+        }
+        return place.call(this, text, x, y, ...rest);
+      };
     });
     const panel = page.locator("[data-fast-export]");
     const downloadWait = page.waitForEvent("download", { timeout: 240_000 }).catch(() => null);
@@ -21518,6 +21583,19 @@ await smokeBlock("loop-foundation", async () => {
       "a Fill and loop fast export lasts a whole number of cycles (within one frame), carries the HUD and plucks through its own audio",
       status === "done" && bytes > 10000 && loops >= 1 && Math.round(seconds / cycle) === loops && off <= 1 / 30 + 0.002 && seconds <= 40 + 2 / 30 && heard.hud >= 10 && heard.osc >= 20 && gain !== null && Number.isFinite(Number(gain)),
       `(${JSON.stringify({ status, bytes, seconds, cycle, loops, off: Math.round(off * 1e4) / 1e4, gain, heard })})`,
+    );
+    // --- hud-room --- a square clip has no bars: its title and counter lay over the ring; the picture makes room for them now
+    const hudRoom = await page.evaluate(() => {
+      const c = document.querySelector("main canvas");
+      const [ringTop, ringBottom] = (c?.dataset.loopHudLive ?? "").split(",").map(Number);
+      const [w, h] = (c?.dataset.world ?? "").split("x").map(Number);
+      return { ...window.__loopHudRoom, ring: (ringBottom - ringTop) / Math.min(w, h) };
+    });
+    const ringEdge = (sign) => hudRoom.picture[0] + hudRoom.picture[1] / 2 + (sign * hudRoom.ring * hudRoom.picture[1]) / 2;
+    check(
+      "a square whole-loop export draws the loop HUD's title above the ring and its counter below it",
+      !!hudRoom.picture && !!hudRoom.title && !!hudRoom.counter && hudRoom.ring > 0.5 && hudRoom.title[0] + hudRoom.title[1] / 2 <= ringEdge(-1) && hudRoom.counter[0] - hudRoom.counter[1] / 2 >= ringEdge(1),
+      `(${JSON.stringify(hudRoom)})`,
     );
     // --- low-findings --- the done line under the transport bar says why the clip is shorter than asked (whole loops) and how
     // much its sound was levelled (the −14 LUFS normaliser) – a gain that rounds to nothing is left out

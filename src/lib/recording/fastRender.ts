@@ -8,7 +8,7 @@ import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { loopPlayOptions, ringVoiceEvent } from "@/lib/audio/loopEvents"; // --- loop-foundation --- --- ring-voices --- (review fix B2)
 import { normaliseExportMix } from "@/lib/audio/loudness"; // --- loop-foundation ---
 import { WholeLoopCut } from "@/lib/loop/loopContract"; // --- loop-foundation ---
-import type { LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
+import { withHudPicture, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
 import { EXPORT_BASE_NAME, drawRecordingFrame, recordingTextLayout, type RecordingCrop, type RecordingTextOverlay } from "./recorder";
 import {
   AUDIO_BITRATE,
@@ -95,6 +95,8 @@ export interface OfflineFrameRenderer {
    * to its watermark: the export's badge keeps clear of it (a String Circle strip, Fight League's ability boxes, the captions…).
    */
   hud?(): LiveHud | null;
+  /** --- hud-room --- How much of the exported square the picture takes (CanvasHandle.loopHudPicture), for the loop HUD's room in a square or landscape frame. */
+  loopHudPicture?(): number;
   /**
    * --- slow-motion --- Runs one whole step of the run (`engine.update()` and the camera's after-step, as the page's loop does)
    * and returns its time scale (`PhysicsEngine.getStepTimeScale()`). With the Slow motion switch off a driver that paces the
@@ -615,7 +617,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
     if (!frameCtx || !thumbCtx) throw new Error("Canvas 2D is not available");
     const textLayout = recordingTextLayout(width, height, options.textOverlay.textSize ?? 1);
     const loopHudOf = options.loopHud; // --- loop-foundation ---
-    const composeOptions = { textOverlay: options.textOverlay, drawBackground: (c: CanvasRenderingContext2D, w: number, h: number, crop: RecordingCrop) => frameRenderer.paintBackground(c, w, h, crop), loopHud: loopHudOf ? () => loopHudOf(engine) : undefined /* --- loop-foundation --- */ };
+    const composeOptions = { textOverlay: options.textOverlay, drawBackground: (c: CanvasRenderingContext2D, w: number, h: number, crop: RecordingCrop) => frameRenderer.paintBackground(c, w, h, crop), loopHud: loopHudOf ? () => withHudPicture(loopHudOf(engine), frameRenderer.loopHudPicture?.()) /* --- hud-room --- */ : undefined /* --- loop-foundation --- */ };
     prepareStamp(seal, { width, height }); // --- free-watermark --- (a mark that cannot be drawn stops the export before its first frame)
     let digest = 0x811c9dc5;
     const features = new ClipFeaturesCollector(fps / DIGEST_EVERY); // --- insights --- (the digest's samples: fps / DIGEST_EVERY a second)

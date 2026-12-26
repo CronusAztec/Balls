@@ -491,15 +491,18 @@ export class StringBattleLayer {
     if (!a) return;
     if (o.simDtMs > 0 && !view.finished) {
       // Alpha per frame scaled by the simulation time it covers, so the art builds at the same pace at any frame rate.
+      // --- neon-web-paint --- as the context's alpha: rgba()'s cached strings go in steps of 0.05, so the 0.018 of a 60 fps frame was
+      // rounded to nothing and only a page too slow for 60 fps (or an export below it) painted the web at all
       const alpha = Math.min(0.25, 0.018 * (o.simDtMs / (1000 / 60)));
       a.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
       a.globalCompositeOperation = "lighter";
+      a.globalAlpha = alpha;
       a.lineWidth = 1;
       for (const f of view.fighters) {
         if (!f.alive || f.strings.length === 0) continue;
         const B = this.at(f.slot);
         if (!B) continue;
-        a.strokeStyle = this.rgba(f.slot, alpha);
+        a.strokeStyle = this.rgba(f.slot, 1);
         a.beginPath();
         for (const s of f.strings) {
           if (!lineThroughRect(s.ax, s.ay, B.x, B.y, 0, 0, o.width, o.height, this.seg)) continue;

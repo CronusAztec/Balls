@@ -106,7 +106,7 @@ import { endBannerHoldMs } from "@/lib/endHold"; // --- end-hold --- (a found ru
 // --- loop-foundation --- Grow's fill and loop, the loop contract (whole loops) and the loop HUD
 import { growFillSettingsOf } from "@/lib/physics/growFill";
 import { growLookOf } from "./growRenderer";
-import { isLightColor, loopHudCount, loopHudFrame, loopHudModeText, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
+import { isLightColor, loopHudCount, loopHudFrame, withHudPicture /* --- hud-room --- */, loopHudModeText, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
 import { EF_RESTART_FIELDS, ellipseFociSettingsOf } from "@/lib/physics/ellipseFoci"; // --- ellipse-foci ---
 import { BM_RESTART_FIELDS, beatMachineHudKeys, beatMachineSettingsOf } from "@/lib/physics/beatMachine"; // --- beat-machine ---
@@ -308,6 +308,11 @@ function fastExportEndHolds(engine: PhysicsEngine, teamsPlay: boolean): EndHolds
 
 /** How often (ms) the fast export's progress re-renders the page. */
 const FAST_PROGRESS_MS = 120;
+/** --- edge-text-fit --- A clip's frame width as a multiple of the square it shows (`resolution`: "1080x1920" → 1, "1280x720" → 16/9). */
+const frameWidthOf = (resolution: string) => {
+  const { width, height } = resolutionToSize(resolution);
+  return width / Math.min(width, height);
+};
 // --- end fast-render ---
 
 /** --- site-redesign --- a store that never changes (useSyncExternalStore for values only the browser knows). */
@@ -3062,7 +3067,7 @@ export default function Simulator() {
       audioStream: audioRef.current?.getAudioStream() || null,
       textOverlay: { topText: settings.topText, bottomText: settings.bottomText, textSize: settings.textSize, watermarkText: settings.watermarkText },
       sourceFrames: () => canvasRef.current?.framesDrawn() ?? -1, // --- review fix (performance) --- each frame the canvas drew, copied once
-      loopHud: () => loopHudFrameOf(engineRef.current), // --- loop-foundation --- (drawn into every frame at export resolution)
+      loopHud: () => withHudPicture(loopHudFrameOf(engineRef.current), canvasRef.current?.loopHudPicture?.()) /* --- hud-room --- */, // --- loop-foundation --- (drawn into every frame at export resolution)
       // --- low-findings --- each frame copied before the canvas' live watermark pass: the video's badge at export resolution, clear
       // of the frame's HUD, and the tiles over the letterbox bars too (the studio's canvas and a split-screen race's stage both tap)
       registerSourceTap: (tap) => canvasRef.current?.setRecordingTap?.(tap),
@@ -5155,6 +5160,7 @@ export default function Simulator() {
               topText={s.topText}
               bottomText={s.bottomText}
               textSize={s.textSize}
+              textFrame={frameWidthOf(s.recordingResolution) /* --- edge-text-fit --- */}
               reactiveBackground={s.reactiveBackground}
               colorTrail={s.colorTrail}
               cameraFollow={s.cameraFollow}
@@ -5205,8 +5211,6 @@ export default function Simulator() {
           )}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
-          {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (never on the canvas, so never recorded) */}
-          {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
           {isSearching && (
             <div className={`${scrim} z-20`}>
               <div className="w-full max-w-xs space-y-4 px-4 text-center">
@@ -5389,6 +5393,8 @@ export default function Simulator() {
           </Button>
         </div>
       </div>
+      {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
+      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
       {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
       {isStarted && finished && !isRecording && runEnd && (
         <RunEndCard

@@ -7,7 +7,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { MultiArenaRunner } from "@/lib/simulation/multi";
 import { SPLIT_FINISH_HOLD_MS, arenaViewports, bannerAnchor, formatRaceSeconds, type ArenaLayout, type ArenaViewport } from "@/lib/splitScreen";
 import { CaptionLayer, type CaptionView } from "./captionsRenderer";
-import { edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions";
+import { drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions";
 import { recordingTextLayout, type RecordingCrop } from "@/lib/recording/recorder";
 import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
@@ -482,15 +482,15 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       liveEdgeTextLines(side, cy, 0.85 * (side / 2), p.textSize ?? 1, hasTop, hasBottom, edgeLines);
       if ((hasTop || hasBottom) && !recordingRef.current) {
         ctx.save();
-        ctx.font = `bold ${edgeLines.fontSize}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffffff";
         ctx.globalAlpha = 0.95;
         ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
         ctx.shadowBlur = 8;
-        if (p.topText) ctx.fillText(p.topText, W / 2, edgeLines.topY);
-        if (p.bottomText) ctx.fillText(p.bottomText, W / 2, edgeLines.bottomY);
+        const textWidth = Math.min(W, side * (p.textFrame ?? 1)); // --- edge-text-fit ---
+        if (p.topText) drawEdgeText(ctx, p.topText, W / 2, edgeLines.topY, edgeLines.fontSize, textWidth);
+        if (p.bottomText) drawEdgeText(ctx, p.bottomText, W / 2, edgeLines.bottomY, edgeLines.fontSize, textWidth);
         ctx.restore();
       }
 

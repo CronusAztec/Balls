@@ -39,14 +39,14 @@ import { TeamLayer, type CanvasTeamOptions } from "./teamsRenderer"; // --- team
 import type { RainbowWallMode } from "@/lib/settings";
 import { ACCENT } from "@/lib/site";
 // --- camera --- zoom, screen shake, slow motion on near misses and the escape replay (lib/simulation/camera.ts)
-import { CinematicCamera } from "./cameraRenderer";
+import { CinematicCamera, EdgeFade, exportEdgeFades /* --- edge-fade --- */ } from "./cameraRenderer";
 import { DEFAULT_CAMERA_SETTINGS, cameraTransform, type CameraSettings } from "@/lib/simulation/camera";
 // --- obstacle-editor --- the creator's pegs, bumpers, blockers and spinners: drawing and pointer / Backspace editing
 import { ObstacleEditorLayer, isTextEntryTarget, type ObstacleRenderOptions } from "./obstacleEditorRenderer";
 import { ExitSplatLayer } from "./exitSplatRenderer"; // --- gerald-exit-splat ---
 import type { EditorObstacle } from "@/lib/physics/obstacleEditor";
 import { CaptionLayer, type CanvasCaptionOptions, type CaptionView } from "./captionsRenderer"; // --- captions ---
-import { edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
+import { drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
 import { writeRigDataset } from "./riggedRenderer"; // --- rigged ---
 // --- jdm-double-pendulum ---
 import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "./doublePendulumRenderer";
@@ -140,7 +140,7 @@ import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type Co
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
-import { drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
+import { LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
 import { EndBannerLayer, accumulationBannerAt, endBannerMarkY, placeEndBanner } from "./endBanner"; // --- end-banner --- (--- mark-clear ---)
 import { SHATTER_INSET, collapseDone, drawShatterDamage, drawShatterShards, ringFallStartMs, shatterBand } from "./shatterRenderer"; // --- shatter-demolition ---
@@ -346,6 +346,12 @@ export interface CanvasHandle {
    * any arena). A recording measures its clip on the run's pace: it is extended by what this grows while it records.
    */
   getSlowLagMs: () => number;
+  /**
+   * --- hud-room --- How much of the exported square the picture takes (a share of its side, about its centre; 1: all of it), as the
+   * frame before a recording showed it: a square or landscape export lays the loop HUD's lines around the picture (`loopHudRoom()`
+   * in lib/loop/hud.ts).
+   */
+  loopHudPicture?: () => number;
   /** --- review fix (performance) --- Frames drawn so far (the recorder copies each drawn frame once, not every animation frame). */
   framesDrawn: () => number;
   /**
@@ -392,6 +398,8 @@ export interface CanvasProps {
   topText?: string;
   bottomText?: string;
   textSize?: number;
+  /** --- edge-text-fit --- The clip's frame width as a multiple of its exported square (1 in 9:16 and 1:1, 16/9 in landscape): the live Top / Bottom Text fits it, as the clip's does. */
+  textFrame?: number;
   trailThickness?: number;
   reactiveBackground?: boolean;
   colorTrail?: boolean;
@@ -618,6 +626,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText = "",
     bottomText = "",
     textSize = 1,
+    textFrame = 1,
     trailThickness = 0.8,
     reactiveBackground = false,
     colorTrail = false,
@@ -694,6 +703,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   growLookRef.current = growLook;
   const loopHudRef = useRef<LoopHudSpec | null>(loopHud);
   loopHudRef.current = loopHud;
+  const loopHudPictureRef = useRef(-1); // --- hud-room --- (−1: not measured yet)
   const ringEscapeRef = useRef<RingEscapeLook | null>(ringEscape); // --- ring-escape --- (read by the draw loop)
   ringEscapeRef.current = ringEscape;
   // --- gerald-faces --- the characters' options and chirp callback, read by the draw loop; the face layer lives with the loop
@@ -794,6 +804,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText,
     bottomText,
     textSize,
+    textFrame,
     trailThickness,
     reactiveBackground,
     colorTrail,
@@ -822,6 +833,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       topText,
       bottomText,
       textSize,
+      textFrame,
       trailThickness,
       reactiveBackground,
       colorTrail,
@@ -849,6 +861,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     topText,
     bottomText,
     textSize,
+    textFrame,
     trailThickness,
     reactiveBackground,
     colorTrail,
@@ -898,6 +911,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // --- end themes
     holdsEndScreen: () => (cinematicRef.current?.holdsEndScreen() ?? false) || (captionLayerRef.current?.holdsEndScreen() ?? false) || endBannerHoldRef.current, // --- camera --- (--- captions --- and the question's answer; --- end-banner --- and a verdict not read yet)
     getSlowLagMs: () => cinematicRef.current?.getSlowLagMs() ?? 0, // --- review fix (modes-gerald-odd) ---
+    loopHudPicture: () => Math.abs(loopHudPictureRef.current), // --- hud-room ---
     getVerdict: () => verdictRef.current, // --- run-verdict --- (round four M3.3)
   }));
 
@@ -1035,6 +1049,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const faces = new FaceLayer();
     facesRef.current = faces;
     const teamLayer = new TeamLayer(); // --- teams ---
+    const edgeFade = new EdgeFade(); // --- edge-fade ---
     const scoreboardBox = { x: 0, y: 0, w: 0, h: 0 }; // --- gerald-multipliers --- where the scoreboard goes this frame (the HUD keeps clear)
     let multHudTop = -1;
     // --- review fix (modes-gerald-odd) --- screen y of the lowest top overlay a mode drew in the square this frame (Power Layers' pills,
@@ -2143,7 +2158,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         lcRender.labels = (labelsRef.current ?? DEFAULT_LABELS).landClaim ?? DEFAULT_LAND_CLAIM_LABELS;
         lcRender.nowMs = engine.getElapsedMs();
         // --- low-findings-2 --- the loop HUD stacked under Land Claim's band: the pyramid leaves its title block the room
-        lcRender.loopHudStack = loopHudRef.current?.topBand ? loopHudStackShare(loopHudRef.current) : 0;
+        // (--- hud-room --- but not in a square or landscape export, whose title and counter lie outside the picture)
+        const lcExport = recordingRef.current ? exportSizeRef.current : null;
+        lcRender.loopHudStack = loopHudRef.current?.topBand && !(lcExport && lcExport.height <= lcExport.width) ? loopHudStackShare(loopHudRef.current) : 0;
         lcLayer.drawStage(ctx, lcView, lcRender);
       }
       // --- colour-sort --- Colour Sort: the band tints, the neon rings with their pins, the outer wall and the refusal flashes
@@ -2983,6 +3000,19 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       ctx.globalAlpha = 1;
       if (swarmView) swarmLayer.drawCount(ctx, swarmView, cx, cy, walls[0]?.radius ?? 0, engine.config.ballColor || "#ffffff", engine.getBalls().length); // --- review fix (B5) --- Multiply's count over the escapes' confetti
       ctx.restore(); // camera
+      // --- edge-fade --- a zoomed or following camera pushes the rings past the exported square: where the export goes on beyond it (the
+      // bars of a 9:16 or landscape clip, or the loop HUD's room around the picture) they fade out before the edge, not cut by it
+      const fadeExport = recordingRef.current ? exportSizeRef.current : null;
+      if (fadeExport) {
+        const side = Math.min(size.width, size.height);
+        // --- neon-web-paint --- (String Battle's neon web fills the whole canvas: its painted lines ended at the bars in the same cut)
+        const [fadeX, fadeY] = exportEdgeFades(fadeExport, !!loopHudRef.current, cam.view, arena, side, !!sbView && !sbView.circle && sbView.settings.style === "neon");
+        edgeFade.draw(ctx, { width: size.width, height: size.height, dpr: scale }, fadeX, fadeY, (g) => {
+          g.fillStyle = p.backgroundColor;
+          g.fillRect(0, 0, size.width, size.height);
+          if (themeLookRef.current.backgroundType !== "solid") bgPainter().paint(g, size.width, size.height, backgroundLook(), scale);
+        });
+      }
 
       // Bouncing Shapes: a DVD logo in a corner lights up the whole frame (screen space, part of the recording).
       if (isBox) drawBoxCornerFlash(ctx, size.width, size.height, engine.getBoxView());
@@ -3474,15 +3504,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       liveEdgeTextLines(Math.min(size.width, size.height), cy, arena, p.textSize, !!p.topText, !!p.bottomText, edgeLines);
       if ((p.topText || p.bottomText) && !recordingRef.current) {
         ctx.save();
-        ctx.font = `bold ${edgeLines.fontSize}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffffff";
         ctx.globalAlpha = 0.95;
         ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
         ctx.shadowBlur = 8;
-        if (p.topText) ctx.fillText(p.topText, cx, edgeLines.topY);
-        if (p.bottomText) ctx.fillText(p.bottomText, cx, edgeLines.bottomY);
+        const textWidth = Math.min(size.width, Math.min(size.width, size.height) * p.textFrame); // --- edge-text-fit ---
+        if (p.topText) drawEdgeText(ctx, p.topText, cx, edgeLines.topY, edgeLines.fontSize, textWidth);
+        if (p.bottomText) drawEdgeText(ctx, p.bottomText, cx, edgeLines.bottomY, edgeLines.fontSize, textWidth);
         ctx.restore();
       }
       // --- loop-foundation --- the loop HUD, previewed live around the ring (the recorder draws it into the export frame itself)
@@ -3493,21 +3523,34 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       loopHudLive.top = -Infinity;
       loopHudLive.bottom = Infinity;
       loopHudLiveText = "";
-      if (hudSpec && !recordingRef.current) {
+      const measureHud = !!hudSpec && (!recordingRef.current || loopHudPictureRef.current < 0); // --- hud-room --- (a recording keeps the share it started with)
+      if (hudSpec && measureHud) {
         const ring = pfView ? perfectFitExtentPx(pfView) /* --- perfect-fit --- (the square: the tray, the box and its words) */ : brView ? brickRebuildExtentPx(brView) /* --- brick-rebuild --- (the box and its counters, or the circle) */ : waveView ? waveTankExtentPx(waveView) /* --- wave-tank --- (the tank, its crests and its bells) */ : drawingView ? drawingMachineExtentPx(drawingView) /* --- drawing-machine --- (the paper and its rollers, or the outer orbit) */ : machineView ? beatMachineExtentPx(machineView) /* --- beat-machine --- (the machine's box) */ : efView ? ellipseFociExtentPx(efView) /* --- ellipse-foci --- (the pool and its rim) */ : vortexView && vortexView.funnel.view === "perspective" ? funnelExtentPx(vortexView) /* --- funnel-spin --- (the perspective's whole funnel) */ : hoopsView ? hoopsExtentPx(hoopsView) /* --- bead-hoops --- (the hoops, the axis' tip and the pivot) */ : (outerWallRadius(engine.getCircularWalls()) /* --- low-findings-2 --- (the outermost ring: Classic's rings run inner to outer) */ ?? (starView ? starView.field.radius /* --- chord-stars --- (its own circle) */ : arena));
-        const liveTop = (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0;
-        const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
-        const hudLayout = loopHudLiveLayout(size.width, size.height, cy, Math.min(ring, Math.min(size.width, size.height) / 2), liveTop);
-        if (hudFrame.topBand && modeTopHud > 0) stackLoopHudBelow(hudLayout, modeTopHud); // --- low-findings-2 --- (under Land Claim's band, never over it)
-        drawLoopHud(ctx, size.width, hudFrame, hudLayout);
-        loopHudBands(hudLayout, hudFrame, loopHudLive);
-        if (hudSpec.ringTimer) {
-          hudRingText = hudFrame.counter;
-          hudRingY = hudFrame.counter ? hudLayout.counterY : -1;
+        // --- hud-room --- the share of the square the picture takes, for a square export's title and counter around it: all of it under
+        // a mode's or the teams' band, a Top / Bottom Text or a caption at the edges, and in every mode that may write at the
+        // square's edges itself (Portal's teleports, the vortex's title)
+        {
+          const side = Math.min(size.width, size.height);
+          const edgeCaption = captionsRef.current?.captions.some((c) => c.position !== "center") ?? false;
+          const ownField = LOOP_HUD_MARGIN_MODES.includes(engine.getCurrentModeName()) && (!isPoly || engine.getPolyrhythmView().geometry?.layout === "rings") && (!isDp || !!engine.getDoublePendulumView().fan);
+          const whole = !ownField || modeTopHud > 0 || teamLayer.isActive() || !!arenaView?.field || !!p.topText || !!p.bottomText || edgeCaption;
+          loopHudPictureRef.current = whole ? 1 : Math.min(1, (2 * ring) / side + 0.03); // (0.03: the ring's own line and glow)
         }
-        // --- low-findings --- the ring's top and bottom, then each line's centre and font size (−1: left out – no room in its margin)
-        const hudRing = Math.min(ring, Math.min(size.width, size.height) / 2);
-        loopHudLiveText = [cy - hudRing, cy + hudRing, hudFrame.title ? hudLayout.titleY : -1, hudLayout.titleSize, hudFrame.counter ? hudLayout.counterY : -1, hudLayout.counterSize].map((v) => v.toFixed(1)).join(",");
+        if (!recordingRef.current) {
+          const liveTop = (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0;
+          const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
+          const hudLayout = loopHudLiveLayout(size.width, size.height, cy, Math.min(ring, Math.min(size.width, size.height) / 2), liveTop);
+          if (hudFrame.topBand && modeTopHud > 0) stackLoopHudBelow(hudLayout, modeTopHud); // --- low-findings-2 --- (under Land Claim's band, never over it)
+          drawLoopHud(ctx, size.width, hudFrame, hudLayout);
+          loopHudBands(hudLayout, hudFrame, loopHudLive);
+          if (hudSpec.ringTimer) {
+            hudRingText = hudFrame.counter;
+            hudRingY = hudFrame.counter ? hudLayout.counterY : -1;
+          }
+          // --- low-findings --- the ring's top and bottom, then each line's centre and font size (−1: left out – no room in its margin)
+          const hudRing = Math.min(ring, Math.min(size.width, size.height) / 2);
+          loopHudLiveText = [cy - hudRing, cy + hudRing, hudFrame.title ? hudLayout.titleY : -1, hudLayout.titleSize, hudFrame.counter ? hudLayout.counterY : -1, hudLayout.counterSize].map((v) => v.toFixed(1)).join(",");
+        }
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside
       // the recorded square, so the clips carry it), "out in t s" once the ball is out; data-ring-* for tools and the smoke test
@@ -4211,6 +4254,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         },
         holdsEndScreen: () => cam.holdsEndScreen() || captionLayer.holdsEndScreen() || endBannerHoldRef.current, // (--- end-banner --- a verdict not read yet)
         slowLagMs: () => cam.getSlowLagMs(), // --- review fix (modes-gerald-odd) ---
+        loopHudPicture: () => Math.abs(loopHudPictureRef.current), // --- hud-room ---
         hud: () => liveHud, // --- low-findings --- (the HUD the last frame reported, in canvas px)
         stepOnce: realTimeStepper.step, // --- slow-motion --- (a driver that paces the steps with the switch off: one whole step, its time scale)
         paintBackground: (c, width, height, crop) => {

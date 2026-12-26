@@ -507,6 +507,23 @@ export function edgeTextFontSize(side: number, textSize: number): number {
   return Math.max(14, 0.045 * side) * textSize;
 }
 
+// --- edge-text-fit ---
+/** The widest a Top / Bottom Text line may be, as a share of the view's or the frame's width. */
+export const EDGE_TEXT_WIDTH = 0.92;
+
+/**
+ * Writes one Top / Bottom Text line centred at `x`, `y`: at `fontSize`, or smaller where it would run past the sides of a view (or
+ * an export frame) `width` px wide – a long line at a big Text Size lost its first and last letters. The caller sets the colour,
+ * the shadow and the alignment.
+ */
+export function drawEdgeText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fontSize: number, width: number): void {
+  ctx.font = `bold ${fontSize}px sans-serif`;
+  const w = ctx.measureText(text).width;
+  if (w > EDGE_TEXT_WIDTH * width) ctx.font = `bold ${(fontSize * EDGE_TEXT_WIDTH * width) / w}px sans-serif`;
+  ctx.fillText(text, x, y);
+}
+// --- end edge-text-fit ---
+
 /** Distance (px) from the arena centre to the centre of the live Top / Bottom Text line: the ring's radius `arena` plus 0.6 font sizes. */
 export function edgeTextDistance(arena: number, fontSize: number): number {
   return arena + 0.6 * fontSize;
