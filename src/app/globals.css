@@ -935,6 +935,8 @@ dialog.ui-dialog[open] {
     .export-result-sub {
       display: block;
       overflow: hidden;
+      font-size: var(--text-xs);
+      line-height: 16px; /* (1.21.1) as in the phone's row: the done line stood 4 px under the size */
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -1123,8 +1125,11 @@ dialog.ui-dialog[open] {
       flex: none;
       max-width: 100cqw;
     }
+    /* (1.21.1) ...but up to 26rem of the column where the frame is narrower than that: at 780 × 360 the card was 276 px, its four
+       44 px buttons left 52 px for the words, and the size and the Free clip's watermark tag were cut off (at 844 × 390 the
+       tag). The frame's sides are empty there, so the card reaches over them, and no higher */
     .export-result {
-      width: min(40rem, calc(min(100cqw - 24px, max(240px, (var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)) - 24px));
+      width: max(min(26rem, 100cqw - 24px), min(40rem, calc(min(100cqw - 24px, max(240px, (var(--studio-h) - var(--studio-short-chrome)) * 16 / 9)) - 24px)));
     }
     /* --- sideways-desk-foot --- (round four follow-ups, I) the panel's foot (Reset Category, Reset All, Show Advanced Options)
        is the last thing in the panel's scroll here too (Controls.tsx puts it there, with this block's query), from edge to

@@ -25924,6 +25924,12 @@ await smokeBlock("export-result", async () => {
           return !!line && !!button && line.top < button.bottom;
         })(),
         tag: !!result.querySelector("[data-watermark-tag]"),
+        // (1.21.1) how far the length, the size and the tag reach past the words' own box (0: all of it shows)
+        metaOver: (() => {
+          const words = result.querySelector(".export-result-text")?.getBoundingClientRect();
+          const m = meta?.getBoundingClientRect();
+          return words && m && words.width > 0 ? Math.max(0, Math.round(m.right - words.right)) : 0;
+        })(),
         buttons: [...result.querySelectorAll("button")].map((b) => {
           const r = b.getBoundingClientRect();
           return { name: b.getAttribute("aria-label") ?? "", w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
@@ -26171,6 +26177,14 @@ await smokeBlock("export-result", async () => {
     "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled until the stage frame meets the header) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
     [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.bottom <= r.after.frame.bottom) && short.before.y > 0,
     `(${JSON.stringify([short, narrow].map(brief))})`,
+  );
+  // (1.21.1) a phone held sideways beside the desk: the card was no wider than its small stage frame (276 px at 780 × 360), and
+  // its four buttons left 52 px of the 128 px the length, the size and a Free clip's watermark tag take
+  const small = [await clip({ width: 780, height: 360, free: true, scroll: "bar", shot: "780x360-free" }), await clip({ width: 844, height: 390, free: true, shot: "844x390-free" })];
+  check(
+    "export-result: on a phone held sideways beside the desk (780 × 360, 844 × 390) the result shows the clip's length, its size and the Free clip's watermark tag whole, inside the stage's column",
+    small.every((r) => fastShown(r) && r.after.result.tag && r.after.result.metaOver === 0 && r.after.result.left >= 0 && r.after.result.right <= r.after.transport.right && r.after.result.bottom <= r.after.frame.bottom && r.after.result.buttons.every((b) => b.w >= 44 && b.h >= 44)),
+    `(${JSON.stringify(small.map((r) => ({ error: r.error, y: [r.before?.y, r.after?.y], frame: r.after?.frame, transport: r.after?.transport, result: r.after?.result })))})`,
   );
   // a run that begins takes the last clip's result away: on a phone it hid the run's end (the dock yields to it), on a laptop
   // it lay over the new run's canvas
