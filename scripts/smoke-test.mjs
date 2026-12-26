@@ -13407,6 +13407,16 @@ await smokeBlock("clip-editor", async () => {
     await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 });
     await p.waitForTimeout(400);
     seen.states = await p.evaluate(() => window.__editorStates);
+    // ...and a video that cannot be opened has no length at all: its line says so, and no start, length or total stands beside it
+    await p.keyboard.press("Escape");
+    await p.evaluate(() => {
+      const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+      Object.defineProperty(HTMLMediaElement.prototype, "src", { ...src, set(v) { src.set.call(this, String(v).startsWith("blob:") ? "blob:none" : v); } });
+    });
+    await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+    await p.getByText("This video cannot be opened here.", { exact: false }).waitFor({ timeout: 15000 });
+    await p.waitForTimeout(300);
+    seen.broken = await p.evaluate(() => window.__editorStates.at(-1));
   } catch (err) {
     seen.error = String(err).split("\n")[0].slice(0, 200);
   } finally {
@@ -13414,6 +13424,11 @@ await smokeBlock("clip-editor", async () => {
   }
   const before = (seen.states ?? []).filter((r) => !r.open);
   const after = (seen.states ?? []).filter((r) => r.open);
+  check(
+    "clip editor: a video that cannot be opened shows no start, no length and no total beside the line that says so",
+    !seen.error && !!seen.broken && !seen.broken.open && seen.broken.time === "" && seen.broken.start === null && seen.broken.length === null,
+    `(${JSON.stringify(seen.broken ?? seen.error)})`,
+  );
   check(
     "clip editor: while the source opens the time line says so and no start, length or total is shown, then the cut fitted to the 8 s file comes with nothing moved",
     !seen.error && before.length > 0 && before.every((r) => r.time === "Opening the video…" && r.start === null && r.length === null) && after.length === 1 && /^0\.0 s \/ \d+\.\d s · source 8\.0 s$/.test(after[0].time) && Number(after[0].start) + Number(after[0].length) <= 8 && after[0].hookTop === before[before.length - 1].hookTop,

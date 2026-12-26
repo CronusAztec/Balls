@@ -140,10 +140,15 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   // --- cut-reedit --- a cut file is only trimmed, whatever the spec holds: its look is in its frames already
   const own = cutFile ? cutFileTrim(spec) : spec;
   const fitted = durationSec ? fitClipEdit(own, durationSec) : own;
+  // (1.21.1) before the file is open, the cut as it fits the length its export is known to have: the rule's line and the ending mark
+  // are right at once
+  const fileSec = durationSec ?? (beats && beats.durationSec > 0 ? beats.durationSec : null);
+  const placed = durationSec === null && fileSec ? fitClipEdit(own, fileSec) : fitted;
   // (1.21.1) until the source is open its length is not known, and the remembered cut's own numbers were on screen ("0.0 s /
   // 12.5 s", a Length of 11 s over an 8 s file): the time line says the video is opening, and the start and the length wait
-  const opening = durationSec === null && !openError;
-  const timeline = clipTimeline(fitted, CLIP_EDIT_OUTPUT.fps);
+  // (a video that cannot be opened has no length either: the line under the preview says so, and no number stands beside it)
+  const unread = durationSec === null;
+  const timeline = clipTimeline(placed, CLIP_EDIT_OUTPUT.fps);
   const card = useMemo(() => ({ title: t("cardTitle"), note: t("cardNote") }), [t]);
   // --- legal-audit --- a Fight League source's cut carries the fan-made badge again, in the preview and in the file, where the
   // source's own is cut away or covered (--- badge-once --- draw.ts decides frame by frame; a cut file's own counts only uncropped;
@@ -158,10 +163,10 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const fileBeats = beats && durationSec ? { ...beats, durationSec } : (beats ?? null);
   const ruleShown = ruleOn && hasCutRule(beats);
   const endingSec = ruleShown ? endingSecOf(fileBeats) : null;
-  const place = endingPlace(fitted, ruleShown && durationSec !== null ? fileBeats : null); // (1.21.1: said once the cut is fitted to the file)
+  const place = endingPlace(placed, ruleShown && fileSec !== null && !openError ? fileBeats : null); // (1.21.1: never of a file that cannot be opened)
   const loopWhole = ruleShown && beats?.seamlessLoop === true && durationSec !== null && fitted.startSec === 0 && fitted.lengthSec >= durationSec - 0.05;
-  const markAt = endingSec !== null && place === "in" && timeline.totalSec > 0 ? Math.min(1, (endingSec - fitted.startSec) / timeline.totalSec) : null;
-  const ruleText = place === "in" && endingSec !== null ? t("cutSuggested", { seconds: fitted.lengthSec.toFixed(1), end: endingSec.toFixed(1) }) : loopWhole ? t("loopWhole") : "";
+  const markAt = endingSec !== null && place === "in" && timeline.totalSec > 0 ? Math.min(1, (endingSec - placed.startSec) / timeline.totalSec) : null;
+  const ruleText = place === "in" && endingSec !== null ? t("cutSuggested", { seconds: placed.lengthSec.toFixed(1), end: endingSec.toFixed(1) }) : loopWhole ? t("loopWhole") : "";
   // a cut that leaves the ending out ("after": a start past it, which a run's ending in the file's last half second never
   // allows, but a whole-loop export cut before its first seam, whose run ended earlier, does)
   const warn = endingSec !== null && (place === "before" || place === "after");
@@ -310,12 +315,12 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     // length (the track only: a typed length past the file is cut at its end), to a cut's longest file for the card, on for the
     // crop-in; the number field takes any value from the spec's floor up (parseClipEdit())
     const { range, top } = clipEditTrack(key, sourceTop);
-    const waits = opening && (key === "startSec" || key === "lengthSec"); // (1.21.1) their room stays, so nothing moves as they come
+    const waits = unread && (key === "startSec" || key === "lengthSec"); // (1.21.1) their room stays, so nothing moves as they come
     return (
       <div className="block text-xs text-ink-2 space-y-1">
-        <span className="flex justify-between">
+        <span className={`flex justify-between${waits ? " [&>:last-child]:invisible" : ""}`}>
           <span>{label}</span>
-          <span className={`tabular-nums text-ink${waits ? " invisible" : ""}`}>{format(fitted[key])}</span>
+          <span className="tabular-nums text-ink">{format(fitted[key])}</span>
         </span>
         <div className={`flex items-center gap-2${waits ? " invisible" : ""}`}>
           {/* --- clip-a11y --- the name is the label alone (it does not change on every step) and the value is said as it is shown */}
@@ -364,7 +369,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
             </div>
           </div>
           <p className="text-xs text-ink-3 text-center tabular-nums" data-testid="clip-edit-time">
-            {opening ? t("phase.prepare") : `${sec(Math.min(scrub, timeline.totalSec))} / ${sec(timeline.totalSec)}`}
+            {unread ? (openError ? "\u00a0" : t("phase.prepare")) : `${sec(Math.min(scrub, timeline.totalSec))} / ${sec(timeline.totalSec)}`}
             {durationSec !== null && <span> · {t("sourceLength", { sec: durationSec.toFixed(1) })}</span>}
           </p>
         </div>
