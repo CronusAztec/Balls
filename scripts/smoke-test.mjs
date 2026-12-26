@@ -11137,6 +11137,33 @@ await smokeBlock("daily-gallery", async () => {
     [panelPlace, phonePlace].every((b) => b && b.panelTop >= b.stageBottom && b.panelRight <= b.width),
     `(${JSON.stringify({ desktop: panelPlace, phone: phonePlace })})`,
   );
+  // (1.21.1) most phones show less than 844 px: there the panel lies behind the fixed run-end dock, so the dock says the challenge is
+  // done, with the run's length, whole inside the row, and its link button copies the challenge's link
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.waitForTimeout(500);
+  const dockDaily = await page.evaluate(() => {
+    const dock = document.querySelector(".run-dock");
+    const line = dock?.querySelector('[data-testid="run-dock-daily"]');
+    const button = dock?.querySelector('button[aria-label="Copy challenge link"]');
+    if (!dock || !line || !button) return null;
+    const [d, l, b] = [dock, line, button].map((el) => el.getBoundingClientRect());
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { text: line.textContent, whole: line.scrollHeight <= line.clientHeight + 1 && l.top >= d.top && l.bottom <= d.bottom && l.width > 60, onTop: button.contains(hit), inside: b.bottom <= window.innerHeight && [...dock.querySelectorAll("button")].every((x) => x.getBoundingClientRect().right <= window.innerWidth), stageClear: d.top >= document.querySelector(".stage-frame").getBoundingClientRect().bottom, y: window.scrollY };
+  });
+  let dockCopied = "";
+  if (dockDaily) {
+    await page.locator('.run-dock button[aria-label="Copy challenge link"]').click();
+    await page.waitForTimeout(300);
+    dockCopied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  }
+  await page.setViewportSize(viewportBefore);
+  await page.waitForTimeout(300);
+  check(
+    "daily: on a 390 x 664 phone the run-end dock says the challenge is done and copies its link, clear of the stage",
+    !!dockDaily && /^Daily challenge #\d+ done · \d+\.\ds$/.test(dockDaily.text) && dockDaily.whole && dockDaily.onTop && dockDaily.inside && dockDaily.stageClear && dockDaily.y === 0 && dockCopied.endsWith(`/en/simulator/?daily=${daily.date}`),
+    `(${JSON.stringify({ dockDaily, dockCopied })})`,
+  );
   let copied = "";
   if (panel) {
     await page.getByRole("button", { name: /Copy challenge link/ }).click();

@@ -5404,6 +5404,7 @@ export default function Simulator() {
           onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport(runEnd.seconds)) /* --- whole-run-export --- (the file lasts the whole run; Record Video still stops at the Clip Length) */}
           onCopyLink={() => void copyShareLink(runEnd.seed)}
           onNewRun={newRun}
+          daily={daily.result /* --- daily-panel --- (a phone's dock says it: the panel under the bar lies behind it) */}
         />
       )}
 

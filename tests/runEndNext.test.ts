@@ -95,10 +95,10 @@ describe("the run-end card", () => {
     expect(card).toContain('const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";');
     expect(card).toMatch(/\{next && mode && \(\s*<Button variant="ghost" size="sm" onClick=\{\(\) => stepToMode\(next, mode\)\}/);
     expect(card).toContain('data-testid="run-end-next"');
-    // the page's call hands the card what it did before: no mode, no next
+    // the page's call hands the card what it did before: no mode, no next (--- daily-panel --- and, 1.21.1, the daily challenge it ended)
     const sim = read("src/components/simulator/Simulator.tsx");
     const call = sim.slice(sim.indexOf("<RunEndCard"), sim.indexOf("/>", sim.indexOf("<RunEndCard")));
-    expect(call.match(/\b(\w+)=\{/g)).toEqual(["seconds={", "pinned={", "exportDisabled={", "onExport={", "onCopyLink={", "onNewRun={"]);
+    expect(call.match(/\b(\w+)=\{/g)).toEqual(["seconds={", "pinned={", "exportDisabled={", "onExport={", "onCopyLink={", "onNewRun={", "daily={"]);
   });
 
   it("never widens the page: the button asks for no more than the card's width and its words end in an ellipsis, whole in its title", () => {

@@ -9,6 +9,9 @@ import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
 import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next ---
+import { formatRunSeconds } from "@/lib/daily"; // --- daily-panel ---
+import { copyDailyLink } from "../DailyChallengeUi";
+import type { DailyResult } from "../useDailyChallenge";
 
 /*
  * --- run-end --- What to do next once a run is over, under the stage's transport bar: in the page, never on the canvas, so
@@ -47,6 +50,9 @@ import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next
  * them. The card's end scroll (at most the room above the stage frame) leaves the banner and the bar in view, the card a
  * swipe away. In the dock the verdict's tick and words are one piece, shown whole or not at all (a lone tick was left on a
  * 390 px phone), and New run is a shuffle, not Restart Simulation's arrow (another run, not this one again).
+ * --- daily-panel --- (1.21.1) A finished daily challenge's panel stands under the bar, which on most phones (390 × 664) is behind
+ * the dock: nothing on the screen said the challenge was done. Its dock says so in the verdict's place, with the run's length,
+ * and its link button copies the challenge's link; Export and Next mode keep only their icons there under 30rem of row.
  */
 export default function RunEndCard({
   seconds,
@@ -55,6 +61,7 @@ export default function RunEndCard({
   onExport,
   onCopyLink,
   onNewRun,
+  daily = null,
 }: {
   /** The run's length (s). */
   seconds: number;
@@ -65,6 +72,8 @@ export default function RunEndCard({
   onExport: () => void;
   onCopyLink: () => void;
   onNewRun: () => void;
+  /** --- daily-panel --- The daily challenge this run finished (null: none). */
+  daily?: DailyResult | null;
 }) {
   const t = useTranslations("Simulator");
   // --- run-end-next ---
@@ -124,7 +133,9 @@ export default function RunEndCard({
     const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
     window.scrollBy({ top: Math.min(over, room), behavior });
   }, [dock]);
+  const dailyWords = useTranslations("Daily"); // --- daily-panel ---
   const copy = () => {
+    if (daily) return void copyDailyLink(daily.challenge).then(() => setCopied(true), () => {});
     onCopyLink();
     setCopied(true);
   };
@@ -163,10 +174,16 @@ export default function RunEndCard({
         </div>
       </div>
     );
+  const copyName = daily ? dailyWords("copyResult") : t("copyRunLink"); // --- daily-panel ---
   // --- run-end-dock --- (round four S2.1) the sheet's layout: one row fixed above the tab rail (globals.css), the page unmoved
   return (
     <div className="run-dock" data-testid="run-end">
-      {verdict("run-dock-verdict")}
+      {daily && (
+        <p className="run-dock-daily" data-testid="run-dock-daily">
+          {dailyWords("resultTitle", { number: daily.challenge.number })} · <span className="num whitespace-nowrap">{dailyWords("resultTime", { seconds: formatRunSeconds(daily.ms) })}</span>
+        </p>
+      )}
+      {!daily && <>{verdict("run-dock-verdict")}</>}
       <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
         <span className="sr-only">{t("exportThisRun")}</span>
         <span aria-hidden="true" data-dock-word="">
@@ -174,8 +191,8 @@ export default function RunEndCard({
         </span>
         <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (its words stay in the button's name) */ />
       </Button>
-      <Button variant="secondary" size="sm" onClick={copy} aria-label={t("copyRunLink")} title={t("copyRunLink")} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
-      {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />}
+      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
+      {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className={cx("min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11", daily && "@max-[20rem]:hidden")} />}
       {next && mode && (
         <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">
           <span className="min-w-0 truncate">{modes(`${next}.name`)}</span>

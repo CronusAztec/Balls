@@ -818,6 +818,27 @@ dialog.ui-dialog[open] {
     min-width: 3rem;
     flex: 0 1 auto;
   }
+  /* --- daily-panel --- (1.21.1) a finished daily challenge in the verdict's place: up to three short lines, whole on a 360 px phone
+     in every language, with Export and Next mode down to their icons (their names stay) and, on the
+     narrowest phones, no New run (RunEndCard.tsx) */
+  .run-dock-daily {
+    display: -webkit-box;
+    min-width: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    color: var(--color-ink);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: 14px;
+  }
+  @container run-dock (width < 30rem) {
+    .run-dock-daily ~ button [data-dock-word],
+    .run-dock-daily ~ .run-dock-next span {
+      display: none;
+    }
+  }
   @container run-dock (width < 20rem) {
     .run-dock [data-dock-word] {
       display: none;

@@ -8,7 +8,8 @@ import type { DailyResult } from "./useDailyChallenge";
 /*
  * --- daily-gallery --- The simulator's daily-challenge UI: the bar under the canvas (the challenge on the page and the
  * "Play today's seed" button) and the end-of-run panel under the transport bar that invites to share the run (it copies the
- * challenge's link). Nothing here is drawn on or over the canvas, so a recording never shows it and it covers no verdict.
+ * challenge's link); on a phone, where that place is under the fixed run-end dock, the dock says the result and copies the
+ * link too (studio/RunEndCard.tsx). Nothing here is drawn on or over the canvas, so a recording never shows it and it covers no verdict.
  */
 
 /** The bar under the canvas: which challenge is on the page, and the button that loads today's. */
@@ -32,6 +33,9 @@ export function DailyBar({ active, busy, disabled, onPlay }: { active: DailyChal
   );
 }
 
+/** Copies the challenge's link (`daily=<date>`, which stays the same challenge whenever it is opened); throws where the clipboard is off. */
+export const copyDailyLink = (challenge: DailyChallenge): Promise<void> => navigator.clipboard.writeText(dailyLink(`${window.location.origin}${window.location.pathname}`, challenge));
+
 /** The end-of-run panel of a finished daily run: its number, mode and run length, the streak, and the share button. */
 export function DailyResultPanel({ result }: { result: DailyResult }) {
   const t = useTranslations("Daily");
@@ -44,7 +48,7 @@ export function DailyResultPanel({ result }: { result: DailyResult }) {
   const { challenge, ms, streak } = result;
   const copy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(dailyLink(`${window.location.origin}${window.location.pathname}`, challenge));
+      await copyDailyLink(challenge);
       setCopied(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2500);
