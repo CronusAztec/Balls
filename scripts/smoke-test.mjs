@@ -16227,6 +16227,41 @@ await smokeBlock("studio-looks", async () => {
       linesNote === "Finds a run of this mode that ends on time and sets the length, in one press." && linesReady === 0 && linesTip === "Makes a clip of this mode and opens it, ready to record." && ownNotes.note.startsWith("Plans a run that ends on time") && ownNotes.ready === 0,
       `("${linesNote}", ready-screen notes ${linesReady}, "${linesTip}", pendulum ${JSON.stringify(ownNotes)})`,
     );
+    // (1.21.1) the made clip's words name its own seconds ("Can it escape in 25 seconds?"): Find's length is the clip's, never the
+    // look's 30 s, and the run it finds ends inside the clip. A length the visitor typed stays through a made clip
+    {
+      const seen = {};
+      const findLength = () => p.locator("#find-duration").inputValue().then(Number).catch(() => null);
+      const clipLength = async () => Number(query().get("dur") ?? 30);
+      const pressMake = async () => {
+        const seed = query().get("seed");
+        await p.getByTestId("make-clip").click();
+        await p.waitForFunction((old) => { const el = document.querySelector('[data-testid="make-clip"]'); const now = new URL(location.href).searchParams.get("seed"); return el?.getAttribute("data-make-state") === "made" && !!now && now !== old; }, seed, { timeout: 45000 });
+        await p.waitForTimeout(400);
+      };
+      try {
+        await p.goto(`${BASE}/en/simulator/?mode=glass`, { waitUntil: "networkidle" });
+        await ready();
+        seen.before = await findLength();
+        await pressMake();
+        seen.clip = await clipLength();
+        seen.find = await findLength();
+        await p.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).first().click();
+        seen.found = await p.waitForFunction(() => /Ready to start simulation for ([\d.]+)/.exec(document.querySelector(".stage-frame")?.textContent ?? "")?.[1], null, { timeout: 60000 }).then((h) => h.jsonValue()).then(Number).catch(() => null);
+        seen.after = await findLength();
+        await p.locator("#find-duration").press("ArrowRight");
+        seen.typed = await findLength();
+        await pressMake();
+        seen.kept = await findLength();
+      } catch (err) {
+        seen.error = String(err).split("\n")[0].slice(0, 200);
+      }
+      check(
+        "make a clip: Find's length is the made clip's own (within a second of the clip length), the run it finds is that long, and a length the visitor sets stays",
+        !seen.error && seen.before === 30 && seen.find <= seen.clip && seen.find > seen.clip - 1.5 && Math.abs(seen.found - seen.find) <= 0.55 && seen.after === seen.find && seen.typed > seen.find && seen.kept === seen.typed,
+        `(${JSON.stringify(seen)})`,
+      );
+    }
     // 5. ?make=1: a mode without a template gets its own start look on a found run, set up as the page opens; a daily challenge
     // offers none
     await p.goto(`${BASE}/en/simulator/?mode=lines&make=1`, { waitUntil: "networkidle" });

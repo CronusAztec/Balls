@@ -4,7 +4,7 @@ import { FINGERPRINT_CONFIG, FINGERPRINT_MODE_SETTINGS } from "@/lib/agentKit/fi
 import { finderRequestOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest"; // --- find-target-follows --- (physicsConfigOfSettings: the page's world)
 import { RECIPES, SERIES_ROSTER } from "@/lib/bot/playbook";
 import { DEFAULT_RING_ESCAPE_FIELDS } from "@/lib/physics/ringEscape";
-import { clipPacingDefaults, clipPacingFindSec, clipStartSettings, nextFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- find-target-follows --- (round two A2b: the target, the lookup)
+import { clipFindTarget, clipPacingDefaults, clipPacingFindSec, clipStartSettings, nextFindTarget, pageFindSec, type FindTargetAuto } from "@/lib/clipPacing"; // --- find-target-follows --- (round two A2b: the target, the lookup)
 import { COLOR_MATCH_SEGMENT_CHOICES, DEFAULT_COLOR_MATCH_SEGMENTS, isColorMatchSegments } from "@/lib/physics/modes/colorMatch";
 import { DEFAULT_MERGE_RING_SETTINGS } from "@/lib/physics/modes/mergeRing";
 import { DEFAULT_PENDULUM_SETTINGS } from "@/lib/physics/modes/pendulum";
@@ -378,6 +378,29 @@ describe("--- find-target-follows --- Find's target follows the run on the page"
     // nothing changed
     expect(nextFindTarget(auto("runner", 22), 22, auto("runner", 22), false)).toBe(22);
     expect(nextFindTarget(auto("runner", 22), 25, auto("runner", 22), true)).toBe(25);
+  });
+
+  // (1.21.1) a planned clip (Make me a clip, the Clip planner's Open) draws words that name its own seconds: Find's target is
+  // that clip's length, where the look's 30 s found a 30 s run under "Can it escape in 25 seconds?"
+  it("searches a planned clip on the page at the clip's own length, until another run's words are on the page", () => {
+    const caption = (text: string) => ({ ...startSettings("classic").captions[0], text }) as SimulatorSettings["captions"][number];
+    const planned: SimulatorSettings = { ...defaultSettings("classic"), recordingDuration: 25, captions: [caption("Can it escape"), caption("in 25 seconds?")] };
+    const clip = clipFindTarget(planned, 24.1);
+    expect(clip.sec).toBe(24); // (down to the slider's 0.5 s: a run found at it is out within the 25 s)
+    expect(pageFindSec(planned, null)).toBe(30); // the look's own, what the page searched for before
+    expect(pageFindSec(planned, clip)).toBe(24);
+    // the run Find then finds sets the clip length, and a colour is no other run: the target stays
+    expect(pageFindSec({ ...planned, recordingDuration: 26, ballColor: "#123456" }, clip)).toBe(24);
+    // Reset, a look, a share code, another clip or another mode: that run's own
+    expect(pageFindSec(defaultSettings("classic"), clip)).toBe(30);
+    expect(pageFindSec({ ...planned, captions: [caption("Day 1.")] }, clip)).toBe(30);
+    expect(pageFindSec(startSettings("runner"), clip)).toBe(clipPacingFindSec(startSettings("runner")));
+    // a clip without words claims no run (every plain look has none)
+    expect(pageFindSec(defaultSettings("classic"), clipFindTarget(defaultSettings("classic"), 12))).toBe(30);
+    // never under the slider's own start
+    expect(clipFindTarget(planned, 8.2).sec).toBe(RANGES.findDuration.min);
+    // a typed target still stays while the mode does
+    expect(nextFindTarget(auto("classic", 30), 12, auto("classic", pageFindSec(planned, clip)), true)).toBe(12);
   });
 
   // before: a share code (?c=) starts the page on Classic's link base, and only a mode picked on the page set the target, so

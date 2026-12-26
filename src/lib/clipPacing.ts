@@ -566,6 +566,34 @@ export function nextFindTarget(prevAuto: FindTargetAuto, current: number, next: 
   if (next.mode !== prevAuto.mode) return next.sec;
   return typed ? current : next.sec;
 }
+
+/** (1.21.1) A planned clip put on the page (Make me a clip, the Clip planner's Open): the words it draws, and its own length. */
+export interface ClipFindTarget {
+  mode: ModeId;
+  /** The clip's captions, their texts alone. */
+  words: string;
+  sec: number;
+}
+
+const clipWords = (settings: SimulatorSettings): string => settings.captions.map((caption) => caption.text).join("\n");
+
+/**
+ * (1.21.1) The Find target of a planned clip: the seconds its file lasts (`clipSec`, the run's end and its hold), down to
+ * the Find slider's 0.5 s and never under its 10 s. A run found at it still ends inside the seconds the clip's own words name
+ * ("Can it escape in 25 seconds?" beside a 24.1 s clip: a run of about 24 s, where the look's 30 found one of 30 s).
+ */
+export function clipFindTarget(settings: SimulatorSettings, clipSec: number): ClipFindTarget {
+  return { mode: settings.mode, words: clipWords(settings), sec: Math.max(10, Math.floor(clipSec * 2) / 2) };
+}
+
+/**
+ * (1.21.1) The page's own Find target for the run on it: the planned clip's while its words are on the page (`clip`,
+ * the last one put there; a found run, a changed colour keep them), else the look's (`clipPacingFindSec()`).
+ */
+export function pageFindSec(settings: SimulatorSettings, clip: ClipFindTarget | null): number {
+  const own = !!clip && clip.words !== "" && clip.mode === settings.mode && clip.words === clipWords(settings);
+  return own ? clip.sec : clipPacingFindSec(settings);
+}
 // --- end find-target-follows ---
 
 // --- clip-start --- (review fix B2)

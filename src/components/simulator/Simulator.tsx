@@ -161,7 +161,7 @@ import { MultiArenaRunner, arenaPhysicsConfig, findArenaSeeds, playArenaSound, t
 import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { flClipStore } from "@/lib/audio/flClips"; // --- fl-overhaul --- (Stage 4) the custom clips, on this device only
 import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOver, withArenaSeeds } from "@/lib/splitScreen";
-import { clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
+import { clipFindTarget, clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
@@ -427,7 +427,10 @@ export default function Simulator() {
   // look, the Looks row and Reset. Before, only a mode picked on the page set it (changeMode, below), so a paced mode loaded
   // from a share code searched for the 30 s of the page it replaced (Beat Runner, Paddle Keep-Up, Journey, the Maze, Spiral
   // Glass: no seed in 1,000). A typed target stays until the mode changes.
-  const autoFindSec = clipPacingFindSec(settings);
+  // (1.21.1) a planned clip on the page (Make me a clip, the Clip planner's Open) searches at its own length: its words name
+  // those seconds, and the look's 30 s found a run longer than the clip said
+  const [clipFind, setClipFind] = useState<ClipFindTarget | null>(null);
+  const autoFindSec = pageFindSec(settings, clipFind);
   const autoFindRef = useRef<FindTargetAuto>({ mode: settings.mode, sec: autoFindSec });
   // (A-g1 review) the visitor moved the target (the slider, the number field): theirs until the mode changes, whatever its value
   const findTypedRef = useRef(false);
@@ -3851,6 +3854,7 @@ export default function Simulator() {
     // --- split-screen --- during a race the page's engine has the first arena's world: the bot's clips play in the single view's
     getWorld: () => splitRunnerRef.current?.canvasSize() ?? (engineRef.current ? { width: engineRef.current.config.width, height: engineRef.current.config.height } : null),
     applySettings: loadPresetSettings,
+    onClipOnPage: (clip) => setClipFind(clipFindTarget(clip.settings, clip.timing.clipSec)), // --- find-target-follows --- (1.21.1)
     selectMelody: onCustomSoundSelect,
     currentMelody: customSoundId,
     pinSeed: pinBotSeed,

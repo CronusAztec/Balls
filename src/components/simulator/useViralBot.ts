@@ -108,6 +108,8 @@ export interface UseViralBotOptions {
   getWorld: () => BotWorld | null;
   /** Puts a whole settings object on the page (the preset loader). */
   applySettings: (settings: SimulatorSettings) => void;
+  /** --- find-target-follows --- (1.21.1) A planned clip goes on the page (Make me a clip, Open): Find's target is its length. */
+  onClipOnPage?: (clip: ClipPlan) => void;
   /** Loads a built-in melody (a songs.ts id) or clears it (null). */
   selectMelody: (id: string | null) => Promise<void> | void;
   /** The melody loaded now (restored after a render). */
@@ -357,6 +359,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       if (!clip) return;
       const l = latest.current;
       l.applySettings(clip.settings);
+      l.onClipOnPage?.(clip); // --- find-target-follows ---
       await nextCommit();
       await l.selectMelody(clip.melodyId);
       await nextCommit();
@@ -432,6 +435,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
         }
         const clip = await runSliced(planTemplateSteps(pick.template, pick.planSeed, platform, { ...baseOptions(), ending: MAKE_CLIP_ENDING }), () => {}, controller.signal);
         latest.current.applySettings(clip.settings);
+        latest.current.onClipOnPage?.(clip); // --- find-target-follows ---
         await nextCommit();
         await latest.current.selectMelody(clip.melodyId);
         await nextCommit();
