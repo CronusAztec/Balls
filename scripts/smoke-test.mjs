@@ -26186,6 +26186,56 @@ await smokeBlock("export-result", async () => {
     small.every((r) => fastShown(r) && r.after.result.tag && r.after.result.metaOver === 0 && r.after.result.left >= 0 && r.after.result.right <= r.after.transport.right && r.after.result.bottom <= r.after.frame.bottom && r.after.result.buttons.every((b) => b.w >= 44 && b.h >= 44)),
     `(${JSON.stringify(small.map((r) => ({ error: r.error, y: [r.before?.y, r.after?.y], frame: r.after?.frame, transport: r.after?.transport, result: r.after?.result })))})`,
   );
+  // (1.21.1) Export this run from the keyboard: the focus goes on to the result as it arrives, Publish three Tabs on (it stayed on
+  // the bar's Fast export, 107 Tabs before it), and Close hands it back to the bar. A focus moved elsewhere during the export stays,
+  // and so does the one a mouse press leaves on the bar
+  const byKeys = async (how) => {
+    const seen = {};
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+    try {
+      const p = await c.newPage();
+      const at = () => p.evaluate(() => { const a = document.activeElement; return a?.getAttribute("data-testid") || a?.id || (a?.closest("[data-fast-export]") ? "fast-export" : (a?.tagName ?? null)); });
+      await p.goto(`${BASE}/en/simulator/?mode=classic&wc=3&s=900&dur=4&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(500);
+      await p.locator(".studio-transport button").first().click();
+      await p.waitForTimeout(300);
+      await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
+      await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 90000 });
+      const exportIt = p.getByTestId("run-end").getByRole("button", { name: /^Export this run/ });
+      if (how === "mouse") await exportIt.click();
+      else {
+        await exportIt.focus();
+        await p.keyboard.press("Enter");
+      }
+      await p.locator('.studio-transport [data-fast-export="running"]').waitFor({ timeout: 15000 });
+      if (how === "moved") await p.locator("#find-tolerance").focus();
+      await p.getByTestId("fast-export-result").waitFor({ timeout: 120000 });
+      await p.waitForTimeout(500);
+      seen.arrived = await at();
+      seen.y = await p.evaluate(() => scrollY);
+      if (how === "keys") {
+        seen.tabs = [];
+        for (let i = 0; i < 4; i++) {
+          await p.keyboard.press("Tab");
+          seen.tabs.push(await at());
+        }
+        await p.keyboard.press("Enter"); // (Close)
+        await p.waitForTimeout(400);
+        seen.closed = [await p.getByTestId("fast-export-result").count(), await at()];
+      }
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    return seen;
+  };
+  const focus = { keys: await byKeys("keys"), moved: await byKeys("moved"), mouse: await byKeys("mouse") };
+  check(
+    "export-result: after Export this run from the keyboard the focus is on the result, Publish three Tabs on and Close back to the bar, the page unmoved; a focus moved during the export and a mouse press's stay where they are",
+    !focus.keys.error && focus.keys.arrived === "fast-export-result" && focus.keys.y === 0 && focus.keys.tabs.join() === "export-result-save,export-result-copy,fast-export-publish,export-result-close" && focus.keys.closed.join() === "0,fast-export" && focus.moved.arrived === "find-tolerance" && focus.mouse.arrived === "fast-export",
+    `(${JSON.stringify(focus)})`,
+  );
   // a run that begins takes the last clip's result away: on a phone it hid the run's end (the dock yields to it), on a laptop
   // it lay over the new run's canvas
   const fresh = async ({ width, height, touch = true, shot }) => {

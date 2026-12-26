@@ -54,11 +54,13 @@ export interface ExportResultState {
   watermarked: boolean | null;
   /** (1.21.1) The speeds a recording played at, in their order, when one was not 1x: the file plays that fast too. */
   speeds?: readonly number[];
+  /** (1.21.1) The run-end card's Export this run made it: a press from the keyboard goes on to the result (below). */
+  runEnd?: boolean;
   blob: Blob;
 }
 
 export type ExportResultAction =
-  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean }
+  | { type: "fast"; batch: boolean; done: FastDone; blob: Blob; seed: number | null; linkKey: string; watermarked: boolean; runEnd?: boolean }
   | { type: "recording"; blob: Blob; seed: number | null; linkKey: string; speeds?: readonly number[] }
   /** A new clip is being made (a fast export, a recording, a batch's job): the last one's result goes. */
   | { type: "start" }
@@ -76,7 +78,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
   switch (action.type) {
     case "fast":
       if (action.batch) return state;
-      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, blob: action.blob };
+      return { source: "fast", name: `${EXPORT_BASE_NAME}.${action.done.extension}`, durationSec: action.done.durationSec, bytes: action.done.bytes, extension: action.done.extension, detail: action.done, seed: action.seed, linkKey: action.linkKey, watermarked: action.watermarked, ...(action.runEnd ? { runEnd: true } : {}), blob: action.blob };
     case "recording": {
       const extension = recordingExtension(action.blob.type); // (the recorder's own download name: never .mp4 for VP9 in MP4)
       return { source: "recording", name: `${EXPORT_BASE_NAME}.${extension}`, durationSec: null, bytes: action.blob.size, extension, detail: null, seed: action.seed, linkKey: action.linkKey, watermarked: null, ...(action.speeds?.some((speed) => speed !== 1) ? { speeds: action.speeds } : {}), blob: action.blob };
@@ -121,6 +123,11 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
   useEffect(() => {
     const at = document.activeElement;
     maker.current = at instanceof HTMLElement && at.closest(".studio-transport") ? at : null;
+    // (1.21.1) Export this run pressed from the keyboard: its focus waits on the export's Cancel, then on the bar's Fast export
+    // (RunEndCard.tsx, FastExportSection.tsx), and the result stands before the bar in the page, so Publish was 107 Tabs on. The
+    // focus goes on to the result, whose buttons are the next Tabs. Only from there: a visitor who has moved the focus since,
+    // or pressed with a mouse or a finger (no focus ring), keeps it, and the bar's own Fast export keeps its own
+    if (result.runEnd && maker.current?.closest("[data-fast-export]") && maker.current.matches(":focus-visible")) root.current?.focus({ preventScroll: true });
   }, [result]);
   const close = () => {
     const held = !!root.current?.contains(document.activeElement);
@@ -134,7 +141,7 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
     });
   };
   return (
-    <div ref={root} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
+    <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
       <div className="export-result-text" onClick={line ? () => setWhole((w) => !w) : undefined}>
         <p className="export-result-name" data-testid="fast-export-file" title={result.name}>

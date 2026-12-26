@@ -965,6 +965,7 @@ dialog.ui-dialog[open] {
       border-radius: 0;
       padding: 0 12px;
       box-shadow: none;
+      outline-offset: -2px; /* (1.21.1) from edge to edge: its focus ring, after Export this run from the keyboard, lies inside the row */
     }
     .studio .export-result-text {
       display: block;

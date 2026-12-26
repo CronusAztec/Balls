@@ -49,6 +49,13 @@ describe("the export result", () => {
     expect(said).toEqual(["Recorded at 8x speed.", "Nagrane z prędkością 8x.", "Grabado a velocidad 8x."]);
   });
 
+  // (1.21.1) only Export this run's clip takes a keyboard press's focus on to its result; the bar's own Fast export keeps its focus
+  it("marks the clip Export this run made", () => {
+    expect(exportResultReducer(null, { ...fastClip(), runEnd: true })?.runEnd).toBe(true);
+    const bar = exportResultReducer(null, { ...fastClip(), runEnd: false });
+    expect(bar && "runEnd" in bar).toBe(false);
+  });
+
   it("replaces the last result with the next clip's", () => {
     const fast = exportResultReducer(null, fastClip());
     const recording = exportResultReducer(fast, { type: "recording", blob: new Blob(["clip"], { type: "video/webm" }), seed: 3, linkKey: "k" });
