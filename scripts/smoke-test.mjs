@@ -13222,6 +13222,54 @@ await smokeBlock("clip-editor", async () => {
   check("clip editor: no page errors", pageErrors.length === 0, pageErrors.length ? `\n   ${pageErrors.slice(0, 5).join("\n   ")}` : "");
 }
 // --- end clip-editor-proof ---
+// (1.21.1) The source's length is known only once the file is open: until then the editor showed the remembered cut's own numbers
+// over an 8 s file ("0.0 s / 12.5 s", a Length of 11.0 s). The source is held back for 1.2 s here, as a slow machine does, and
+// every frame's words are read: while it opens the time line says so, with no start and no length on screen, then the cut
+// fitted to the file, and nothing under them moves
+{
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, serviceWorkers: "block", acceptDownloads: true });
+  const seen = {};
+  try {
+    const p = await c.newPage();
+    await p.addInitScript(() => {
+      const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+      Object.defineProperty(HTMLMediaElement.prototype, "src", { ...src, set(v) { if (String(v).startsWith("blob:")) setTimeout(() => src.set.call(this, v), 1200); else src.set.call(this, v); } });
+      const states = (window.__editorStates = []);
+      const read = () => {
+        const editor = document.querySelector('[data-testid="clip-editor"]');
+        if (editor) {
+          const q = (id) => editor.querySelector(`[data-testid="${id}"]`);
+          const shown = (el) => (el && getComputedStyle(el).visibility === "visible" ? el.value : null);
+          const now = { open: q("clip-edit-render")?.disabled === false, time: (q("clip-edit-time")?.textContent ?? "").trim(), start: shown(q("clip-edit-startSec-value")), length: shown(q("clip-edit-lengthSec-value")), hookTop: Math.round((q("clip-edit-hook")?.getBoundingClientRect().top ?? 0) - editor.getBoundingClientRect().top) };
+          const last = states[states.length - 1];
+          if (!last || last.open !== now.open || last.time !== now.time || last.start !== now.start || last.length !== now.length) states.push(now);
+          else last.hookTop = now.hookTop; // (as it stands once the dialog's own entrance is over)
+        }
+        requestAnimationFrame(read);
+      };
+      requestAnimationFrame(read);
+    });
+    await p.goto(`${BASE}/en/simulator/?mode=classic&wc=5&s=500&seed=7&dur=8&res=500x500&xfps=30`, { waitUntil: "networkidle" });
+    await p.waitForTimeout(600);
+    await p.locator(".studio-transport [data-fast-export] button").first().click();
+    await p.getByTestId("fast-export-publish").click({ timeout: 60000 });
+    await p.getByTestId("publish-edit-clip").first().click({ timeout: 10000 });
+    await p.waitForFunction(() => document.querySelector('[data-testid="clip-edit-render"]')?.disabled === false, null, { timeout: 30000 });
+    await p.waitForTimeout(400);
+    seen.states = await p.evaluate(() => window.__editorStates);
+  } catch (err) {
+    seen.error = String(err).split("\n")[0].slice(0, 200);
+  } finally {
+    await c.close().catch(() => {});
+  }
+  const before = (seen.states ?? []).filter((r) => !r.open);
+  const after = (seen.states ?? []).filter((r) => r.open);
+  check(
+    "clip editor: while the source opens the time line says so and no start, length or total is shown, then the cut fitted to the 8 s file comes with nothing moved",
+    !seen.error && before.length > 0 && before.every((r) => r.time === "Opening the video…" && r.start === null && r.length === null) && after.length === 1 && /^0\.0 s \/ \d+\.\d s · source 8\.0 s$/.test(after[0].time) && Number(after[0].start) + Number(after[0].length) <= 8 && after[0].hookTop === before[before.length - 1].hookTop,
+    `(${JSON.stringify(seen)})`,
+  );
+}
 });
 
 await smokeBlock("desktop-exe", async () => {

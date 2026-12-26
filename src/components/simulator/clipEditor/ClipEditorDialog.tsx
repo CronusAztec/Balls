@@ -140,6 +140,9 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   // --- cut-reedit --- a cut file is only trimmed, whatever the spec holds: its look is in its frames already
   const own = cutFile ? cutFileTrim(spec) : spec;
   const fitted = durationSec ? fitClipEdit(own, durationSec) : own;
+  // (1.21.1) until the source is open its length is not known, and the remembered cut's own numbers were on screen ("0.0 s /
+  // 12.5 s", a Length of 11 s over an 8 s file): the time line says the video is opening, and the start and the length wait
+  const opening = durationSec === null && !openError;
   const timeline = clipTimeline(fitted, CLIP_EDIT_OUTPUT.fps);
   const card = useMemo(() => ({ title: t("cardTitle"), note: t("cardNote") }), [t]);
   // --- legal-audit --- a Fight League source's cut carries the fan-made badge again, in the preview and in the file, where the
@@ -155,7 +158,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const fileBeats = beats && durationSec ? { ...beats, durationSec } : (beats ?? null);
   const ruleShown = ruleOn && hasCutRule(beats);
   const endingSec = ruleShown ? endingSecOf(fileBeats) : null;
-  const place = endingPlace(fitted, ruleShown ? fileBeats : null);
+  const place = endingPlace(fitted, ruleShown && durationSec !== null ? fileBeats : null); // (1.21.1: said once the cut is fitted to the file)
   const loopWhole = ruleShown && beats?.seamlessLoop === true && durationSec !== null && fitted.startSec === 0 && fitted.lengthSec >= durationSec - 0.05;
   const markAt = endingSec !== null && place === "in" && timeline.totalSec > 0 ? Math.min(1, (endingSec - fitted.startSec) / timeline.totalSec) : null;
   const ruleText = place === "in" && endingSec !== null ? t("cutSuggested", { seconds: fitted.lengthSec.toFixed(1), end: endingSec.toFixed(1) }) : loopWhole ? t("loopWhole") : "";
@@ -307,13 +310,14 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     // length (the track only: a typed length past the file is cut at its end), to a cut's longest file for the card, on for the
     // crop-in; the number field takes any value from the spec's floor up (parseClipEdit())
     const { range, top } = clipEditTrack(key, sourceTop);
+    const waits = opening && (key === "startSec" || key === "lengthSec"); // (1.21.1) their room stays, so nothing moves as they come
     return (
       <div className="block text-xs text-ink-2 space-y-1">
         <span className="flex justify-between">
           <span>{label}</span>
-          <span className="tabular-nums text-ink">{format(fitted[key])}</span>
+          <span className={`tabular-nums text-ink${waits ? " invisible" : ""}`}>{format(fitted[key])}</span>
         </span>
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center gap-2${waits ? " invisible" : ""}`}>
           {/* --- clip-a11y --- the name is the label alone (it does not change on every step) and the value is said as it is shown */}
           <SliderTrack settingKey={`clipEdit:${key}`} label={label} value={fitted[key]} range={range} top={top} onChange={(v) => set(key, v)} disabled={busy} valueText={format(fitted[key])} className="flex-1 min-w-0 accent-accent" testId={`clip-edit-${key}`} />
           <NumberField value={fitted[key]} onCommit={(v) => set(key, v)} label={label} range={range} rules={{ min: CLIP_EDIT_RANGES[key].min }} disabled={busy} settingKey={`clipEdit:${key}`} className="w-16" testId={`clip-edit-${key}-value`} />
@@ -360,7 +364,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
             </div>
           </div>
           <p className="text-xs text-ink-3 text-center tabular-nums" data-testid="clip-edit-time">
-            {sec(Math.min(scrub, timeline.totalSec))} / {sec(timeline.totalSec)}
+            {opening ? t("phase.prepare") : `${sec(Math.min(scrub, timeline.totalSec))} / ${sec(timeline.totalSec)}`}
             {durationSec !== null && <span> · {t("sourceLength", { sec: durationSec.toFixed(1) })}</span>}
           </p>
         </div>
