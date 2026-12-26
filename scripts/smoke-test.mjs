@@ -4696,6 +4696,33 @@ await smokeBlock("camera", async () => {
     const file = await saved;
     const rows = await page.evaluate(() => window.__edgeRows);
     check("a 9:16 export of a zoomed run fades its rings out at the square's top and bottom instead of cutting them", !!file && rows.frames >= 5 && rows.inside > 120 && rows.edge < 60, `(${JSON.stringify(rows)})`);
+    // --- stage-fill --- a Beat Machine clip's bars hold its stage: the fade there is into the stage, not into the page's background (a dark
+    // frame lay round the picture). A spot of plain stage just inside the square's left edge against the bar over it
+    await page.goto(`${BASE}/en/simulator/?mode=beatMachine&cz=0.3&res=1080x1920&dur=4&xfps=30`, { waitUntil: "networkidle" });
+    await page.evaluate(() => {
+      const seen = (window.__stageEdge = { frames: 0, off: 0, bar: null, edge: null });
+      const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...rest) {
+        if (this.canvas.width === 16 && source?.width === 1080 && source.height === 1920) {
+          const g = source.getContext("2d");
+          // (the middle value of 60 pixels: the faint watermark tiles cross both spots)
+          const mid = (x, y) => {
+            const d = g.getImageData(x, y, 1, 60).data;
+            return [0, 1, 2].map((c) => Array.from({ length: 60 }, (_, i) => d[4 * i + c]).sort((a, b) => a - b)[30]);
+          };
+          seen.frames++;
+          seen.bar = mid(4, 330);
+          seen.edge = mid(4, 440);
+          seen.off = Math.max(seen.off, ...seen.edge.map((v, c) => Math.abs(v - seen.bar[c])));
+        }
+        return drawImage.call(this, source, ...rest);
+      };
+    });
+    const machineSaved = page.waitForEvent("download", { timeout: 120_000 }).catch(() => null);
+    await page.getByRole("button", { name: /Fast export/ }).click();
+    const machineFile = await machineSaved;
+    const stage = await page.evaluate(() => window.__stageEdge);
+    check("a 9:16 export of a zoomed Beat Machine keeps its stage's colour from the picture into the bars", !!machineFile && stage.frames >= 5 && Math.max(...stage.bar) > 40 && stage.off <= 6, `(${JSON.stringify(stage)})`);
   } else check("without WebCodecs the zoomed 9:16 export's edges are not checked", true);
 
   await page.goto(`${BASE}/en/simulator/?mode=classic&cz=1&shake=1&slow=1&slowf=0.2&slowms=1200`, { waitUntil: "networkidle" });

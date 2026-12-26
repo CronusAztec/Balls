@@ -3011,6 +3011,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           g.fillStyle = p.backgroundColor;
           g.fillRect(0, 0, size.width, size.height);
           if (themeLookRef.current.backgroundType !== "solid") bgPainter().paint(g, size.width, size.height, backgroundLook(), scale);
+          machineLayerRef.current?.paintExportBackdrop(g, size.width, size.height); // --- stage-fill --- (the bars of a Beat Machine clip hold its stage: a fade into the page's background was a dark frame round the picture)
         });
       }
 
