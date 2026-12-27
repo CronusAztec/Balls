@@ -218,15 +218,15 @@
   },
   "HowItWorks": {
     "step1": {
-      "title": "Pick a Mode",
+      "title": "Pick a mode",
       "description": "Choose one of {count} modes. Rings to escape, rhythm machines, duels and journeys."
     },
     "step2": {
-      "title": "Make It Yours",
+      "title": "Make it yours",
       "description": "Change the physics, colours, effects and text until the clip feels like yours."
     },
     "step3": {
-      "title": "Export and Share",
+      "title": "Export and share",
       "description": "Record the run as an MP4, vertical for TikTok, and post it anywhere."
     },
     "intro": "One run of {mode}, start to verdict.",
@@ -2841,7 +2841,7 @@
   "Footer": {
     "navLabel": "Footer",
     "about": "About",
-    "tiktok": "TikTok Videos",
+    "tiktok": "TikTok videos",
     "disclaimer": "Disclaimer",
     "licences": "Third-party licences",
     "privacy": "Privacy Policy",
@@ -4951,18 +4951,11 @@
     }
   },
   "Daily": {
-    "cardBadge": "Daily challenge",
-    "cardTitle": "Today: {mode}",
-    "cardLoading": "Today's challenge",
-    "cardText": "One mode and one seed a day, the same for everyone. Press play, watch today's run, then send the challenge to a friend.",
-    "cardSeed": "Seed {seed}",
     "cardPlayed": "Played today · {seconds}s",
-    "cardImageAlt": "{mode}, today’s challenge mode",
     "homeLabel": "Today's run.",
     "homeText": "One mode and one seed a day, the same for everyone.",
     "homeRun": "{mode}, seed {seed}",
     "play": "Play today's seed",
-    "nextIn": "Next challenge in {time}",
     "streak": "{days, plural, one {# day} other {# days}} in a row",
     "barActive": "Daily challenge #{number} · {mode} · seed {seed}",
     "barIdle": "Daily challenge: one mode, one seed, the same for everyone today",
@@ -6157,7 +6150,6 @@
       "smash": "Smash"
     },
     "hero": {
-      "eyebrow": "Ball physics studio",
       "title": "Set a ball loose. Post what happens.",
       "sub": "Pick one of {count} modes, tune the physics and press play. Free, in your browser, no account. Export a vertical clip ready to post. Pro removes the watermark.",
       "seeModes": "See the modes",
@@ -6171,11 +6163,7 @@
       "previewPlay": "Play preview",
       "pause": "Pause",
       "play": "Play",
-      "next": "Next",
-      "statModes": "Modes",
-      "statExport": "Export",
-      "statPrice": "Playing",
-      "statPriceValue": "Free"
+      "next": "Next"
     },
     "modesWall": {
       "intro": "{count} modes. Rings to escape, rhythm machines, duels and journeys. Pick one and it opens in the studio.",

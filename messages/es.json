@@ -4951,18 +4951,11 @@
     }
   },
   "Daily": {
-    "cardBadge": "Reto diario",
-    "cardTitle": "Hoy: {mode}",
-    "cardLoading": "El reto de hoy",
-    "cardText": "Un modo y una semilla al día, los mismos para todos. Dale al play, mira la partida de hoy y envía el reto a un amigo.",
-    "cardSeed": "Semilla {seed}",
     "cardPlayed": "Jugado hoy · {seconds}s",
-    "cardImageAlt": "{mode}, el modo del reto de hoy",
     "homeLabel": "La partida de hoy.",
     "homeText": "Un modo y una semilla al día, iguales para todos.",
     "homeRun": "{mode}, semilla {seed}",
     "play": "Jugar la semilla de hoy",
-    "nextIn": "Próximo reto en {time}",
     "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
     "barActive": "Reto diario n.º {number} · {mode} · semilla {seed}",
     "barIdle": "Reto diario: un modo, una semilla, hoy los mismos para todos",
@@ -6157,7 +6150,6 @@
       "smash": "Romper"
     },
     "hero": {
-      "eyebrow": "Estudio de física de pelotas",
       "title": "Suelta una pelota. Publica lo que pase.",
       "sub": "Elige uno de los {count} modos, ajusta la física y dale al play. Gratis, en tu navegador y sin cuenta. Exporta un clip vertical listo para publicar. Pro quita la marca de agua.",
       "seeModes": "Ver los modos",
@@ -6171,11 +6163,7 @@
       "previewPlay": "Reproducir vista previa",
       "pause": "Pausar",
       "play": "Reproducir",
-      "next": "Siguiente",
-      "statModes": "Modos",
-      "statExport": "Exportación",
-      "statPrice": "Jugar",
-      "statPriceValue": "Gratis"
+      "next": "Siguiente"
     },
     "modesWall": {
       "intro": "{count} modos. Anillos de escape, máquinas de ritmo, duelos y viajes. Elige uno y se abre en el estudio.",

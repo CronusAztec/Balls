@@ -15886,7 +15886,7 @@ await smokeBlock("panel-basics", async () => {
     });
     check(
       "panel basics: the Mode group opens with the three steps in their own row, then Accumulation's own controls, then the starter block last (theme cards, ball colour, size and speed, clip length, top text)",
-      !!starter && starter.steps.join() === "Pick a Mode,Make It Yours,Export and Share" && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
+      !!starter && starter.steps.join() === "Pick a mode,Make it yours,Export and share" /* --- plate-redesign --- (the English titles in sentence case, as in pl and es: they were in Title Case) */ && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
       `(${JSON.stringify(starter)})`,
     );
     // 2. Ball & Physics: the basics first, Gravity with the switch off, the row of what the switch adds

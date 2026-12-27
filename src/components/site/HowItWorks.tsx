@@ -13,6 +13,8 @@ import { assetPath } from "@/lib/site";
 /**
  * The three frames: public/home/classic-<file>.webp, 540 × 960, frames of one watermarked export of Classic's card look
  * (lib/thumbnails/heroMoments.ts, seed 1) made with the agent toolbox's `render`, at these seconds of the clip.
+ * They are pictures of a look, like the mode cards: when the look a card opens changes, render them again with the cards
+ * (the words a frame carries are the canvas's, in the language it was rendered in).
  */
 const HOW_FRAMES = [
   { step: "step1", file: "start", at: "0:00" },

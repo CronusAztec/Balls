@@ -4951,18 +4951,11 @@
     }
   },
   "Daily": {
-    "cardBadge": "Wyzwanie dnia",
-    "cardTitle": "Dziś: {mode}",
-    "cardLoading": "Dzisiejsze wyzwanie",
-    "cardText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich. Naciśnij start, obejrzyj dzisiejszy przebieg i wyślij wyzwanie znajomemu.",
-    "cardSeed": "Ziarno {seed}",
     "cardPlayed": "Zagrane dziś · {seconds}s",
-    "cardImageAlt": "{mode}, tryb dzisiejszego wyzwania",
     "homeLabel": "Dzisiejszy przebieg.",
     "homeText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich.",
     "homeRun": "{mode}, ziarno {seed}",
     "play": "Zagraj dzisiejsze ziarno",
-    "nextIn": "Następne wyzwanie za {time}",
     "streak": "{days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} z rzędu",
     "barActive": "Wyzwanie dnia #{number} · {mode} · ziarno {seed}",
     "barIdle": "Wyzwanie dnia: jeden tryb, jedno ziarno, dziś takie same dla wszystkich",
@@ -6157,7 +6150,6 @@
       "smash": "Rozbijanie"
     },
     "hero": {
-      "eyebrow": "Studio fizyki piłek",
       "title": "Wypuść piłkę. Opublikuj to, co się stanie.",
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
@@ -6171,11 +6163,7 @@
       "previewPlay": "Odtwórz podgląd",
       "pause": "Wstrzymaj",
       "play": "Odtwórz",
-      "next": "Następny",
-      "statModes": "Tryby",
-      "statExport": "Eksport",
-      "statPrice": "Zabawa",
-      "statPriceValue": "Za darmo"
+      "next": "Następny"
     },
     "modesWall": {
       "intro": "{count, plural, one {# tryb} few {# tryby} many {# trybów} other {# trybu}}. Pierścienie do ucieczki, rytmiczne maszyny, pojedynki i podróże. Wybierz jeden, a otworzy się w studiu.",
