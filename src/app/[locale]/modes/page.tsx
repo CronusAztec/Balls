@@ -96,9 +96,8 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
                           <img src={assetPath(`/modes/${mode}.webp`)} alt="" width={96} height={96} loading="lazy" decoding="async" className="modes-thumb" />
                           <div className="min-w-0 flex-1">
                             <h3 className="modes-name">{modes(`${mode}.name`)}</h3>
-                            <p className="mt-1 text-[0.9375rem] leading-[1.47] text-ink-2">{modes(`${mode}.description`)}</p>
+                            <p className="modes-text">{modes(`${mode}.description`)}</p>
                           </div>
-                          <IconArrowRight size={16} className="mt-1 hidden shrink-0 text-ink-3 transition-colors duration-150 group-hover:text-ink sm:block" />
                         </Link>
                       </li>
                     ))}

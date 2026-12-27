@@ -1928,8 +1928,21 @@ dialog.ui-dialog[open] {
   .modes-row {
     @apply flex min-w-0 flex-1 items-start gap-4 py-3 sm:gap-5;
   }
+  /* (the row's arrow, from 640 px: the 16 px arrow of ui/icons.tsx as a mask, so fifty rows spell no fifty drawings in the
+     page's HTML and again in its payload) */
+  .modes-row::after {
+    content: "";
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 10h11M11 5.5l4.5 4.5-4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    @apply mt-1 hidden h-4 w-4 shrink-0 bg-ink-3 transition-colors duration-150 sm:block;
+  }
+  .modes-row:hover::after {
+    @apply bg-ink;
+  }
   .modes-thumb {
     @apply h-24 w-24 shrink-0 bg-plate object-cover;
+  }
+  .modes-text {
+    @apply mt-1 text-[0.9375rem] leading-[1.47] text-ink-2;
   }
   .modes-name {
     @apply pt-0.5 break-words font-sans text-[1.0625rem] font-semibold leading-[1.3] tracking-normal text-ink decoration-2 underline-offset-4 group-hover:underline sm:text-[1.1875rem];
