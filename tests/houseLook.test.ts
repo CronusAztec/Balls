@@ -48,11 +48,11 @@ describe("the theme of the house look", () => {
     expect([look.backgroundType, look.backgroundColors]).toEqual(["solid", [CLIP.ground, CLIP.ground]]);
   });
 
-  it("is named Plate in en, pl and es, and the look without a theme is shown as Spectrum", () => {
+  it("is named Plate, in the words of each language, and the look without a theme is shown as Spectrum", () => {
     const names = (m: { Controls: Record<string, unknown> }) => [m.Controls.themePlate, m.Controls.themeDefault];
     expect(names(en as never)).toEqual(["Plate", "Spectrum"]);
-    expect(names(pl as never)).toEqual(["Plate", "Spektrum"]);
-    expect(names(es as never)).toEqual(["Plate", "Espectro"]);
+    expect(names(pl as never)).toEqual(["Plansza", "Spektrum"]);
+    expect(names(es as never)).toEqual(["Lámina", "Espectro"]);
   });
 });
 
