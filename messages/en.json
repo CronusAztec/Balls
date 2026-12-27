@@ -7657,10 +7657,17 @@
       "fileCard": "Social card, PNG 1200 × 630",
       "filesNote": "The PNG logos have a transparent background.",
       "coloursTitle": "Colours",
-      "colourAccent": "Accent",
-      "colourAccentLight": "Accent, light",
-      "colourBackground": "Background",
-      "colourText": "Text"
+      "colourPaper": "Paper",
+      "colourInk": "Ink",
+      "colourPlate": "Plate",
+      "colourVermilion": "Vermilion",
+      "colourCobalt": "Cobalt",
+      "colourAmber": "Amber",
+      "colourViridian": "Viridian",
+      "colourBone": "Bone",
+      "colourViolet": "Violet",
+      "colourRose": "Rose",
+      "colourTeal": "Teal"
     },
     "usage": {
       "title": "Using the name and the logo",

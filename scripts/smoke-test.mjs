@@ -741,7 +741,7 @@ for (const locale of ["en", "pl", "es"]) {
       statuses.push(`${new URL(href).pathname.split("/").slice(-2).join("/")} ${res.status()} ${res.headers()["content-type"] ?? ""}`);
     }
     check("press: the logo (SVG, two PNGs) and the social card are listed for download and every file answers with an image", en.downloads.length === 4 && statuses.every((s) => / 200 image\//.test(s)), `(${statuses.join("; ")})`);
-    check("press: the brand colours are shown with their hex values", ["#93d119", "#b0f02a", "#f2f2ed", "#121214"].every((hex) => en.colours.includes(hex)) /* --- plate-redesign --- (the paper and the ink on it; it was the dark page and its light text) */, `(${en.colours})`);
+    check("press: the brand colours are shown with their hex values", ["#f2f2ed", "#121214", "#0b0b0d", "#ff5a36", "#6b93ff", "#ffb224", "#3fb68b", "#e9e7e0", "#a68ae0", "#e87a9c", "#4fb3c8"].every((hex) => en.colours.includes(hex)) && !/#93d119|#b0f02a/i.test(en.colours) /* --- plate-redesign --- (the paper, the ink, the plate and the clip's set of eight; the two limes of the old look are gone) */, `(${en.colours})`);
   }
   check(
     "press: the Fight League note says its names and footage are not part of the kit, in every language",

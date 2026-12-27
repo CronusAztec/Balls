@@ -7657,10 +7657,17 @@
       "fileCard": "Karta do udostępniania, PNG 1200 × 630",
       "filesNote": "Logo w PNG ma przezroczyste tło.",
       "coloursTitle": "Kolory",
-      "colourAccent": "Akcent",
-      "colourAccentLight": "Akcent, jasny",
-      "colourBackground": "Tło",
-      "colourText": "Tekst"
+      "colourPaper": "Papier",
+      "colourInk": "Tusz",
+      "colourPlate": "Plansza",
+      "colourVermilion": "Cynober",
+      "colourCobalt": "Kobalt",
+      "colourAmber": "Bursztyn",
+      "colourViridian": "Wirydian",
+      "colourBone": "Kość",
+      "colourViolet": "Fiolet",
+      "colourRose": "Róż",
+      "colourTeal": "Morski"
     },
     "usage": {
       "title": "Jak używać nazwy i logo",

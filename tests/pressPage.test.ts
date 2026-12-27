@@ -7,6 +7,7 @@ import { PLANS, yearlySavingPercent } from "@/lib/billing/config";
 import { faqPrices } from "@/lib/faqValues";
 import { ACCENT, ACCENT_LIGHT, SITE_NAME } from "@/lib/site";
 import { PWA_THEME_COLOR } from "@/lib/pwa";
+import { CLIP, CLIP_SET } from "@/lib/clipLook";
 import { OG_CARD_PAGES } from "@/lib/seo";
 import { FL_ROSTER } from "@/lib/physics/modes/fightLeagueRoster";
 import en from "../messages/en.json";
@@ -155,7 +156,7 @@ describe("the press page reads the code, not typed numbers", () => {
     expect(PAGE.split("\n")[0]).not.toContain("use client");
     expect(PAGE).not.toMatch(/["'`]use client["'`]/);
     expect(PAGE).not.toMatch(/\$\s?6\.99|\$\s?49\b|\b45\b|\b1\.\d+\.\d+\b/);
-    for (const read of ["MODE_CARD_ORDER.length", "faqPrices(locale)", "yearlySavingPercent(PLANS)", "DESKTOP_VERSION", "buildLabel()", "SUPPORT_EMAIL", "LEGAL_NAME", "CHANGELOG", "formatChangelogDate", "ACCENT", "ACCENT_LIGHT", "PWA_THEME_COLOR"]) expect(PAGE, read).toContain(read);
+    for (const read of ["MODE_CARD_ORDER.length", "faqPrices(locale)", "yearlySavingPercent(PLANS)", "DESKTOP_VERSION", "buildLabel()", "SUPPORT_EMAIL", "LEGAL_NAME", "CHANGELOG", "formatChangelogDate", "CLIP.ground", "CLIP.vermilion", "PWA_THEME_COLOR"]) expect(PAGE, read).toContain(read);
     expect(PAGE).toContain("mailto:${SUPPORT_EMAIL}");
     expect(PAGE).toContain('href="/feedback"');
     expect(PAGE).toContain('link("/changelog")');
@@ -165,17 +166,28 @@ describe("the press page reads the code, not typed numbers", () => {
     expect(PAGE).toContain('path: "/press"');
   });
 
-  it("uses the colours of the site: the accent constants, the page background and the ink of globals.css", () => {
+  it("uses the colours of the site: the paper and the ink of globals.css, the plate and the clip's set of eight, and no lime", () => {
     const css = read("src/app/globals.css");
     expect(PAGE).toMatch(/const INK = "(#[0-9a-f]{6})"/);
     const ink = /const INK = "(#[0-9a-f]{6})"/.exec(PAGE)![1];
     expect(css).toContain(`--color-ink: ${ink};`);
     expect(css).toContain(`--color-bg: ${PWA_THEME_COLOR};`);
     // --- plate-redesign --- the site has no accent colour any more: its accent tokens are the ink, and the two lime constants
-    // the page still shows as swatches (the clip renderers' colour until the page's lane redraws them) are in no stylesheet
+    // of the old look are in no stylesheet and no longer on the page
     expect(css).toContain("--color-accent-dim: var(--color-ink-2);");
     expect(css).toContain("--color-accent: var(--color-ink);");
     for (const lime of [ACCENT, ACCENT_LIGHT]) expect(css.toLowerCase()).not.toContain(lime);
+    expect(PAGE).not.toMatch(/\bACCENT(_LIGHT)?\b/);
+    expect(PAGE).not.toMatch(/#(93d119|b0f02a)/i);
+    // the swatches: the paper, the ink, the plate (the clip's ground, the stylesheet's plate), then the set of eight in its order
+    expect(css).toContain(`--color-plate: ${CLIP.ground};`);
+    const swatches = [...PAGE.matchAll(/\{ label: t\("brand\.colour(\w+)"\), hex: ([\w.]+) \}/g)].map((m) => [m[1], m[2]]);
+    expect(swatches.map((sw) => sw[1])).toEqual(["PWA_THEME_COLOR", "INK", "CLIP.ground", "CLIP.vermilion", "CLIP.cobalt", "CLIP.amber", "CLIP.viridian", "CLIP.bone", "CLIP.violet", "CLIP.rose", "CLIP.teal"]);
+    const clip = CLIP as Record<string, string>;
+    expect(swatches.slice(3).map((sw) => clip[sw[1].slice("CLIP.".length)])).toEqual([...CLIP_SET]);
+    // each is named after what it is, in every language
+    expect(swatches.map((sw) => sw[0])).toEqual(["Paper", "Ink", "Plate", "Vermilion", "Cobalt", "Amber", "Viridian", "Bone", "Violet", "Rose", "Teal"]);
+    for (const locale of LOCALES) for (const sw of swatches) expect(press(locale)[`brand.colour${sw[0]}`], `${locale} ${sw[0]}`).toMatch(/\S/);
   });
 
   it("links logo files that already ship, at the sizes it names, and a social card in every language", () => {

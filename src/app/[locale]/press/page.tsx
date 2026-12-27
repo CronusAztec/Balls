@@ -4,8 +4,9 @@ import ProseLayout from "@/components/site/ProseLayout";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { ACCENT, ACCENT_LIGHT, SITE_NAME, assetPath } from "@/lib/site";
+import { SITE_NAME, assetPath } from "@/lib/site";
 import { PWA_THEME_COLOR } from "@/lib/pwa";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign --- the clip's colours, as the renderers read them
 import { MODE_CARD_ORDER } from "@/lib/modes";
 import { PLANS, yearlySavingPercent } from "@/lib/billing/config";
 import { faqPrices } from "@/lib/faqValues";
@@ -13,7 +14,6 @@ import { DESKTOP_VERSION } from "@/lib/desktop/release";
 import { buildLabel } from "@/lib/buildInfo";
 import { LEGAL_NAME, SUPPORT_EMAIL } from "@/lib/operator";
 import { CHANGELOG, formatChangelogDate } from "@/content/changelog";
-import { IconDownload } from "@/components/ui/icons";
 
 /*
  * --- press --- The press page (/press): what a writer needs in one place, as a static server page with no client component. The
@@ -24,12 +24,27 @@ import { IconDownload } from "@/components/ui/icons";
  * using the name, a note that Fight League names and footage are not part of the kit, and the contact: the operator's e-mail
  * when NEXT_PUBLIC_SUPPORT_EMAIL is set, else the feedback page. The text is the Press namespace; every number and name is read
  * from the code (tests/pressPage.test.ts). docs/ADS.md and docs/ads/copy.json hold the ad kit.
+ * --- plate-redesign --- A prose page: ruled lists and tables in the reading column, no cards. The fact sheet and the three
+ * descriptions are ruled rows with their label beside them, a logo file is a square plate with its name under it (the name
+ * is the download), and the colours are a ruled table of a square, a name and a value: the paper, the ink and the plate,
+ * then the clip's set of eight in its order. The two limes are gone with the old look.
  */
 
 /** The text colour of the site (`--color-ink` in globals.css, tests/pressPage.test.ts compares the two): the only swatch that is not a code constant. */
 const INK = "#121214"; // --- plate-redesign --- the ink on paper (it was the old dark look's)
 
 const LENGTHS = ["short", "medium", "long"] as const;
+
+// --- plate-redesign --- a section's head (the row-title step), the reading text, a ruled row (its name beside its text from
+// 640 px), a text link, and a logo file's square plate with the file's name under it
+const h2 = "type-h3 text-ink";
+const body = "text-[1.0625rem] leading-[1.53] text-ink-2";
+const ruledRow = "grid gap-x-6 gap-y-1 border-b border-line py-3.5 sm:grid-cols-[10.5rem_minmax(0,1fr)] sm:items-baseline";
+const rowName = "min-w-0 break-words text-[0.9375rem] font-semibold leading-[1.47] text-ink";
+const rowText = "min-w-0 text-base leading-[1.5] text-ink-2";
+const textLink = "text-link font-medium";
+const plate = "flex aspect-square items-center justify-center overflow-hidden bg-surface-1";
+const plateName = "mt-2.5 block text-[0.9375rem] font-semibold leading-[1.35] text-ink decoration-2 underline-offset-4 group-hover:underline";
 
 /** The logo files, in the order they are shown: the file under public/, the label key, the picture's box. */
 const FILES = [
@@ -60,7 +75,7 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
   const link = (href: string) =>
     function RichLink(chunks: React.ReactNode) {
       return (
-        <Link href={href} className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent">
+        <Link href={href} className={textLink}>
           {chunks}
         </Link>
       );
@@ -68,17 +83,17 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
   const anchor = (href: string) =>
     function RichAnchor(chunks: React.ReactNode) {
       return (
-        <a href={href} className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent">
+        <a href={href} className={textLink}>
           {chunks}
         </a>
       );
     };
   const contactLink = SUPPORT_EMAIL ? (
-    <a href={`mailto:${SUPPORT_EMAIL}`} className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent" data-testid="press-contact-email">
+    <a href={`mailto:${SUPPORT_EMAIL}`} className={textLink} data-testid="press-contact-email">
       {SUPPORT_EMAIL}
     </a>
   ) : (
-    <Link href="/feedback" className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent" data-testid="press-contact-feedback">
+    <Link href="/feedback" className={textLink} data-testid="press-contact-feedback">
       {t("facts.contactFeedback")}
     </Link>
   );
@@ -96,11 +111,19 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
     ...(LEGAL_NAME ? ([[t("facts.operatorLabel"), LEGAL_NAME]] as [string, React.ReactNode][]) : []),
     [t("facts.contactLabel"), contactLink],
   ];
+  // the pages' two colours and the plate, then the clip's set of eight in its order (lib/clipLook.ts CLIP_SET)
   const swatches = [
-    { label: t("brand.colourAccent"), hex: ACCENT },
-    { label: t("brand.colourAccentLight"), hex: ACCENT_LIGHT },
-    { label: t("brand.colourBackground"), hex: PWA_THEME_COLOR },
-    { label: t("brand.colourText"), hex: INK },
+    { label: t("brand.colourPaper"), hex: PWA_THEME_COLOR },
+    { label: t("brand.colourInk"), hex: INK },
+    { label: t("brand.colourPlate"), hex: CLIP.ground },
+    { label: t("brand.colourVermilion"), hex: CLIP.vermilion },
+    { label: t("brand.colourCobalt"), hex: CLIP.cobalt },
+    { label: t("brand.colourAmber"), hex: CLIP.amber },
+    { label: t("brand.colourViridian"), hex: CLIP.viridian },
+    { label: t("brand.colourBone"), hex: CLIP.bone },
+    { label: t("brand.colourViolet"), hex: CLIP.violet },
+    { label: t("brand.colourRose"), hex: CLIP.rose },
+    { label: t("brand.colourTeal"), hex: CLIP.teal },
   ];
   const sections = [
     { id: "facts", label: t("facts.title") },
@@ -111,8 +134,6 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
     { id: "contact", label: t("contact.title") },
   ];
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/press" }]); // --- seo --- Home > Press
-  const h2 = "text-xl font-bold text-ink";
-  const sectionClass = "scroll-mt-24 border-t border-line pt-10";
   return (
     <>
       <JsonLd data={breadcrumbs} />
@@ -135,119 +156,107 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
             <h2 id="press-facts" className={h2}>
               {t("facts.title")}
             </h2>
-            <dl className="mt-5 border-t border-line" data-testid="press-facts">
+            <dl className="mt-4 border-t border-ink" data-testid="press-facts">
               {facts.map(([label, value]) => (
-                <div key={label} className="grid gap-1 border-b border-line py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-4">
-                  <dt className="eyebrow text-ink-3">{label}</dt>
-                  <dd className="text-md text-ink-2">{value}</dd>
+                <div key={label} className={ruledRow}>
+                  <dt className={rowName}>{label}</dt>
+                  <dd className={rowText}>{value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-4 text-md text-ink-2">{t.rich("facts.note", { changelog: link("/changelog"), download: link("/download") })}</p>
+            <p className={`${body} mt-5`}>{t.rich("facts.note", { changelog: link("/changelog"), download: link("/download") })}</p>
           </section>
 
-          <section id="about" aria-labelledby="press-about" className={sectionClass}>
+          <section id="about" aria-labelledby="press-about" className="scroll-mt-24">
             <h2 id="press-about" className={h2}>
               {t("about.title")}
             </h2>
-            <p className="mt-3 text-md text-ink-2">{t("about.intro")}</p>
-            <ul className="mt-5 space-y-4" data-testid="press-boilerplate">
+            <p className={`${body} mt-3`}>{t("about.intro")}</p>
+            <ul className="mt-4 border-t border-ink" data-testid="press-boilerplate">
               {LENGTHS.map((length) => {
                 const text = t(`about.${length}`, values);
                 return (
-                  <li key={length} className="rounded-xl border border-line bg-surface-1 p-5" data-testid={`press-boilerplate-${length}`}>
-                    <p className="eyebrow text-ink-3">{t(`about.${length}Label`, { words: countWords(text) })}</p>
-                    <p className="mt-3 select-all text-md leading-relaxed text-ink">{text}</p>
+                  <li key={length} className={ruledRow} data-testid={`press-boilerplate-${length}`}>
+                    <p className={rowName}>{t(`about.${length}Label`, { words: countWords(text) })}</p>
+                    <p className={`${rowText} select-all`}>{text}</p>
                   </li>
                 );
               })}
             </ul>
           </section>
 
-          <section id="brand" aria-labelledby="press-brand" className={sectionClass}>
+          <section id="brand" aria-labelledby="press-brand" className="scroll-mt-24">
             <h2 id="press-brand" className={h2}>
               {t("brand.title")}
             </h2>
-            <p className="mt-3 text-md text-ink-2">{t("brand.intro")}</p>
-            <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="press-downloads">
+            <p className={`${body} mt-3`}>{t("brand.intro")}</p>
+            <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4" data-testid="press-downloads">
               {FILES.map((file) => (
                 <li key={file.path}>
-                  <a
-                    href={assetPath(file.path)}
-                    download
-                    className="flex h-full flex-col gap-3 rounded-xl border border-line bg-surface-1 p-3 transition-colors duration-150 hover:border-line-strong"
-                  >
-                    <span className="flex h-24 items-center justify-center rounded-md bg-bg">
+                  <a href={assetPath(file.path)} download className="group block">
+                    <span className={plate}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={assetPath(file.path)} alt={t("brand.logoAlt", v)} width={64} height={64} className="h-16 w-16" />
                     </span>
-                    <span className="flex items-start gap-2 text-sm font-medium text-ink">
-                      <IconDownload size={16} className="mt-0.5 shrink-0 text-ink-3" />
-                      {t(`brand.${file.label}`)}
-                    </span>
+                    <span className={plateName}>{t(`brand.${file.label}`)}</span>
                   </a>
                 </li>
               ))}
               <li>
-                <a
-                  href={assetPath(`/og/${locale}/home.png`)}
-                  download
-                  className="flex h-full flex-col gap-3 rounded-xl border border-line bg-surface-1 p-3 transition-colors duration-150 hover:border-line-strong"
-                >
-                  <span className="flex h-24 items-center justify-center overflow-hidden rounded-md bg-bg">
+                <a href={assetPath(`/og/${locale}/home.png`)} download className="group block">
+                  <span className={plate}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={assetPath(`/og/${locale}/home.png`)} alt={t("brand.cardAlt", v)} width={1200} height={630} loading="lazy" className="h-full w-auto object-contain" />
+                    <img src={assetPath(`/og/${locale}/home.png`)} alt={t("brand.cardAlt", v)} width={1200} height={630} loading="lazy" className="h-auto w-full" />
                   </span>
-                  <span className="flex items-start gap-2 text-sm font-medium text-ink">
-                    <IconDownload size={16} className="mt-0.5 shrink-0 text-ink-3" />
-                    {t("brand.fileCard")}
-                  </span>
+                  <span className={plateName}>{t("brand.fileCard")}</span>
                 </a>
               </li>
             </ul>
-            <p className="mt-3 text-sm text-ink-3">{t("brand.filesNote")}</p>
-            <h3 className="mt-8 text-base font-medium text-ink">{t("brand.coloursTitle")}</h3>
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="press-colours">
+            <p className="type-small mt-4 text-ink-2">{t("brand.filesNote")}</p>
+            <h3 className="type-h3 mt-10 text-ink">{t("brand.coloursTitle")}</h3>
+            <ul className="mt-3 border-t border-ink" data-testid="press-colours">
               {swatches.map((swatch) => (
-                <li key={swatch.hex}>
-                  <span className="block h-14 rounded-md border border-line" style={{ backgroundColor: swatch.hex }} />
-                  <p className="mt-2 text-md text-ink">{swatch.label}</p>
-                  <p className="num text-xs text-ink-3">{swatch.hex}</p>
+                <li key={swatch.hex} className="grid grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)] items-center gap-x-6 border-b border-line py-2.5">
+                  <span className="flex min-w-0 items-center gap-3 text-[0.9375rem] font-semibold text-ink">
+                    <span className="h-6 w-6 shrink-0 outline outline-1 -outline-offset-1 outline-line-strong" style={{ backgroundColor: swatch.hex }} />
+                    {swatch.label}
+                  </span>
+                  <span className="num text-base text-ink-2">{swatch.hex}</span>
                 </li>
               ))}
             </ul>
           </section>
 
-          <section id="usage" aria-labelledby="press-usage" className={sectionClass}>
+          <section id="usage" aria-labelledby="press-usage" className="scroll-mt-24">
             <h2 id="press-usage" className={h2}>
               {t("usage.title")}
             </h2>
-            <ul className="mt-5 border-t border-line" data-testid="press-usage">
+            <ul className="mt-4 border-t border-ink" data-testid="press-usage">
               {(t.raw("usage.items") as string[]).map((_, i) => (
-                <li key={i} className="border-b border-line py-3 text-md text-ink-2">
+                <li key={i} className={`${rowText} border-b border-line py-3.5`}>
                   {t(`usage.items.${i}`, v)}
                 </li>
               ))}
             </ul>
           </section>
 
-          <section id="not-included" aria-labelledby="press-not-included" className="scroll-mt-24 rounded-xl border border-line-strong bg-surface-1 p-6" data-testid="press-not-included">
-            <h2 id="press-not-included" className="font-sans text-lg font-medium tracking-normal text-ink">
+          <section id="not-included" aria-labelledby="press-not-included" className="scroll-mt-24" data-testid="press-not-included">
+            <h2 id="press-not-included" className={h2}>
               {t("notIncluded.title")}
             </h2>
-            <p className="mt-3 text-md text-ink-2">{t.rich("notIncluded.body", { contact: anchor("#contact") })}</p>
+            <p className={`${body} mt-3`}>{t.rich("notIncluded.body", { contact: anchor("#contact") })}</p>
           </section>
 
-          <section id="contact" aria-labelledby="press-contact" className={sectionClass} data-testid="press-contact">
+          <section id="contact" aria-labelledby="press-contact" className="scroll-mt-24" data-testid="press-contact">
             <h2 id="press-contact" className={h2}>
               {t("contact.title")}
             </h2>
-            <p className="mt-3 text-md text-ink-2">
+            <p className={`${body} mt-3`}>
               {SUPPORT_EMAIL
-                ? t.rich("contact.withEmail", { email: SUPPORT_EMAIL, mail: (chunks) => <a href={`mailto:${SUPPORT_EMAIL}`} className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent">{chunks}</a> })
+                ? t.rich("contact.withEmail", { email: SUPPORT_EMAIL, mail: (chunks) => <a href={`mailto:${SUPPORT_EMAIL}`} className={textLink}>{chunks}</a> })
                 : t.rich("contact.withoutEmail", { ...v, feedback: link("/feedback") })}
             </p>
-            {LEGAL_NAME && <p className="mt-2 text-md text-ink-2">{t("contact.operator", { ...v, name: LEGAL_NAME })}</p>}
+            {LEGAL_NAME && <p className={`${body} mt-2`}>{t("contact.operator", { ...v, name: LEGAL_NAME })}</p>}
           </section>
         </div>
       </ProseLayout>

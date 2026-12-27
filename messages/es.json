@@ -7657,10 +7657,17 @@
       "fileCard": "Tarjeta para compartir, PNG 1200 × 630",
       "filesNote": "Los logotipos en PNG tienen el fondo transparente.",
       "coloursTitle": "Colores",
-      "colourAccent": "Acento",
-      "colourAccentLight": "Acento, claro",
-      "colourBackground": "Fondo",
-      "colourText": "Texto"
+      "colourPaper": "Papel",
+      "colourInk": "Tinta",
+      "colourPlate": "Lámina",
+      "colourVermilion": "Bermellón",
+      "colourCobalt": "Cobalto",
+      "colourAmber": "Ámbar",
+      "colourViridian": "Viridián",
+      "colourBone": "Hueso",
+      "colourViolet": "Violeta",
+      "colourRose": "Rosa",
+      "colourTeal": "Turquesa"
     },
     "usage": {
       "title": "Cómo usar el nombre y el logotipo",
