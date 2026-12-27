@@ -129,7 +129,8 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
 import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
-import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
+import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
+import { HOUSE_LAUNCH, HOUSE_TAIL_REACH, HouseTail, drawHouseLaunch, drawHouseTail } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 // --- end fl-overhaul ---
@@ -1407,6 +1408,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     let housePathRadius = 0; // (and its radius: the disc the line ends in once the ball has left the picture)
     let houseStandRot = NaN; // (Accumulation's ring as it stood when the ball got out: the last frame's ring, the gap on the last line)
     const houseBreaks = new HouseBreakLog(); // (the ring family: the rings that just broke, each one's event)
+    const houseTail = new HouseTail(); // (a lone ball's longer tail and its launch: houseFeed.ts)
     const houseCamera = { ...cam.settings }; // (the ring family: the camera's settings without the screen shake)
     // --- end watermark-everywhere ---
 
@@ -1576,7 +1578,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         houseProps.wallThickness = clipLine(Math.min(sizeRef.current.width, sizeRef.current.height));
         p = houseProps;
         const look = themeLookRef.current;
-        beginHead(head, clipInk(look.backgroundType === "image" ? null : (look.backgroundColors[0] ?? p.backgroundColor)), labelsRef.current?.locale);
+        beginHead(head, clipInk(look.backgroundType === "image" ? null : (look.backgroundColors[0] ?? p.backgroundColor)), labelsRef.current?.locale, engine.getElapsedMs());
       } else endHead();
       publishHead(canvas, house ? head : null);
       // --- plate-redesign --- the ring family (Classic, Accumulation, Multiply, Countdown, Shatter, Color Match) in the house
@@ -2023,7 +2025,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (houseRing && houseLook && !replay && !isShatter) {
         houseBreaks.note(broken, simMs);
         houseBreaks.draw(ctx, walls, cx, cy, simMs, houseLook);
-        if (!engine.isCountdownMode() && !engine.isColorMatchMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
+        // (Countdown's tiles flash on their own; Color Match's segments swell like a ring, but not one the hit has matched)
+        if (engine.isColorMatchMode()) {
+          const segments = engine.getColorMatchSegments();
+          drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)));
+        } else if (!engine.isCountdownMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
       } else houseBreaks.clear();
 
       // Obstacles (pegs, bars and straight walls – Ball Drop) in the wall colour; recent hits glow like the walls.
@@ -2738,6 +2744,17 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
         if (houseVerdict && houseLook && housePath.x.length > 1) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
+        // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
+        const tailMs = engine.getElapsedMs();
+        const tailSide = Math.min(size.width, size.height);
+        if (balls.length === 1 && !replay) houseTail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, tailMs, 0.25 * tailSide, HOUSE_TAIL_REACH * tailSide);
+        else houseTail.rest(tailMs, balls.length > 1);
+        const launch = houseTail.launch;
+        if (launch && houseLook) {
+          const sq = Math.min(size.width, size.height);
+          drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, houseRingReach(launch.x, launch.y, launch.radius, HOUSE_LAUNCH.reach * sq, cx, cy, houseLook), houseLook);
+        }
       }
       const isColorMatch = engine.isColorMatchMode();
       const matchColor = isColorMatch ? engine.getColorMatchBallColor() : null;
@@ -2829,20 +2846,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const themedTrail = p.colorTrail && !house ? trailColorTable(themeLookRef.current.trailColors) : null; // --- themes: a theme's trail colours replace the rainbow hues
           if (house) {
             // --- plate-redesign --- the house look's tail: flat, in the ball's colour, tapering to nothing at its old end
-            ctx.save();
-            ctx.strokeStyle = color;
-            ctx.lineCap = "round";
-            const from = swarmView ? houseSwarmTailFrom(len, balls.length) : 1; // (Multiply: the more balls, the shorter each tail)
-            for (let i = from; i < len; i++) {
-              const a = at(i - 1);
-              const b = at(i);
-              ctx.lineWidth = Math.max(0.5, 1.7 * ball.radius * Math.min(1, p.trailThickness / 0.8) * ((i - from + 1) / (len - from + 1)));
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.stroke();
-            }
-            ctx.restore();
+            // (houseFeed.ts: as broad as the ball at its head; a lone ball's is longer than the engine's twenty points)
+            if (balls.length === 1 && houseTail.count > 1) houseTail.draw(ctx, ball.radius, color, p.trailThickness);
+            else drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, swarmView ? houseSwarmTailFrom(len, balls.length) : 1); // (Multiply: the more balls, the shorter each tail)
           } else if (themedTrail) drawThemedTrail(ctx, ball, themedTrail, p.trailThickness, time, index, intensity); // --- themes
           else if (mrScale > 0 && mergeRingView!.tierOf.has(ball.id) && trailUnderBody(ball, p.trailThickness, mrScale)) { /* --- merge-ring --- hidden under the dark body */ }
           else if (p.colorTrail) {

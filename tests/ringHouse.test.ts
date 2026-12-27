@@ -33,12 +33,14 @@ import {
   houseHitCalm,
   houseHitShape,
   houseMatchColor,
+  houseMatchGone,
   houseMatchPigment,
   housePathAlpha,
   houseShatterColor,
   houseSwarmTailFrom,
   isHouseRingMode,
 } from "@/components/simulator/ringHouseRenderer";
+import { drawHouseTail, houseTailWidth } from "@/components/simulator/houseFeed";
 import { drawAccumulationField, drawAccumulationTimerRing, drawClassicFloor, drawColorMatchHalo, drawColorMatchRing, drawCountdownRing, drawEndGhost, drawRingFloor, type CountdownRingView } from "@/components/simulator/ringModesRenderer";
 import { drawShatterDamage, drawShatterShards, shatterBand } from "@/components/simulator/shatterRenderer";
 import { CLIP, CLIP_SET, clipHair, clipLine, clipRamp, clipWaiting, emptyClipPath, houseLookDraws } from "@/lib/clipLook";
@@ -128,10 +130,10 @@ describe("the frame's look", () => {
 describe("a hit", () => {
   const h = () => beginHouse(1080);
 
-  it("swells the struck stretch to more than twice the line and settles to it, then is gone", () => {
+  it("swells the struck stretch to more than three times the line and settles to it, then is gone", () => {
     const at = (ms: number) => houseHitShape(ms, h());
-    expect(at(0)!.width).toBeGreaterThan(2 * 8);
-    expect(at(0)!.half).toBeCloseTo(0.06 * 1080, 6);
+    expect(at(0)!.width).toBeGreaterThan(3 * 8);
+    expect(at(0)!.half).toBeCloseTo(0.085 * 1080, 6);
     expect(at(120)!.width).toBeLessThan(at(0)!.width);
     expect(at(HOUSE_HIT_MS - 1)!.width).toBeCloseTo(8, 0);
     expect(at(HOUSE_HIT_MS)).toBeNull();
@@ -172,8 +174,8 @@ describe("a hit", () => {
     const alone = houseHitShape(0, h())!;
     expect(houseHitShape(0, h(), 1)).toEqual(alone);
     const crowded = houseHitShape(0, h(), houseHitCalm(24))!;
-    expect(alone.width).toBeCloseTo(8 * 2.6, 9);
-    expect(crowded.width).toBeCloseTo(8 * 1.4, 9);
+    expect(alone.width).toBeCloseTo(8 * 3.2, 9);
+    expect(crowded.width).toBeCloseTo(8 * 1.55, 9);
     expect(crowded.half).toBe(alone.half);
     // a few hits keep the full swell; a swarm's are drawn calmer, still thicker than the line
     const few = recorder();
@@ -214,7 +216,9 @@ describe("a ring that breaks", () => {
     expect(first.r).toBe(300);
     expect(mid.r).toBeGreaterThan(first.r);
     expect(last.r).toBeGreaterThan(mid.r);
-    expect(last.r).toBeLessThanOrEqual(300 + 0.1 * 1080);
+    expect(last.r).toBeLessThanOrEqual(540 - 3); // (as far as the picture's square lets it: the frame's edge cuts no ring)
+    expect(houseBreakRing(100, HOUSE_BREAK_MS - 1, 1080)!.r).toBeLessThanOrEqual(100 + 0.26 * 1080);
+    expect(houseBreakRing(100, HOUSE_BREAK_MS - 1, 1080)!.r).toBeGreaterThan(100 + 0.25 * 1080); // (a small ring's reaches far)
     expect(first.alpha).toBeGreaterThan(mid.alpha);
     expect(last.alpha).toBeLessThan(0.01);
     expect(houseBreakRing(300, HOUSE_BREAK_MS, 1080)).toBeNull();
@@ -226,7 +230,7 @@ describe("a ring that breaks", () => {
     const { ctx, g, drawn } = recorder();
     drawHouseRingBreak(g, 540, 540, 300, HOUSE_BREAK_FLASH_MS / 2, 2, beginHouse(1080));
     expect(drawn.length).toBe(2);
-    expect([drawn[0].stroke, drawn[0].alpha, drawn[0].width]).toEqual([CLIP.bone, 1, 12]);
+    expect([drawn[0].stroke, drawn[0].alpha, drawn[0].width]).toEqual([CLIP.bone, 1, 16]);
     expect(arcsOf(ctx)[0]).toEqual([540, 540, 300, 0, Math.PI * 2]);
     expect(drawn[1].width).toBe(3); // the one ring
     expect(flat(ctx, drawn)).toBe(true);
@@ -248,7 +252,7 @@ describe("a ring that breaks", () => {
     const radii = arcsOf(ctx).slice(0, HOUSE_BREAK_PIECES).map((a) => a[2]);
     for (const r of radii) {
       expect(r).toBeGreaterThan(300);
-      expect(r).toBeLessThan(300 + 0.08 * 1080);
+      expect(r).toBeLessThan(300 + 0.15 * 1080);
     }
     expect(new Set(radii.map((r) => r.toFixed(3))).size).toBeGreaterThan(HOUSE_BREAK_PIECES / 2); // (not one dashed ring)
     expect(drawn[HOUSE_BREAK_PIECES].width).toBe(3);
@@ -437,6 +441,28 @@ describe("Color Match in the house look", () => {
       const c = colorMatchColorOf(colorIndex, colours);
       return { index: i, startAngle: (i * 2 * Math.PI) / count, endAngle: ((i + 1) * 2 * Math.PI) / count, color: c.color, hue: c.hue, colorIndex, broken: broken.includes(i), brokenMs: broken.includes(i) ? 0 : -1 };
     });
+
+  it("a hit swells a segment that stands and none the hit has matched (the ring's own angle: the picture's minus its rotation)", () => {
+    const segs = segments(6, 3, [1]);
+    const width = (2 * Math.PI) / 6;
+    expect(houseMatchGone(segs, 0.5 * width)).toBe(false);
+    expect(houseMatchGone(segs, 1.5 * width)).toBe(true);
+    expect(houseMatchGone(segs, 1.5 * width - 2 * Math.PI)).toBe(true); // (an angle from atan2)
+    expect(houseMatchGone(segs, 1.5 * width + 4 * Math.PI)).toBe(true);
+    expect(houseMatchGone(segs, 2.5 * width)).toBe(false);
+    expect(houseMatchGone(segs, Number.NaN)).toBe(false);
+    expect(houseMatchGone([], 1)).toBe(false);
+    const { g, drawn } = recorder();
+    const log = new WallContactLog();
+    const rotation = 0.3;
+    log.record(0, 0.5 * width + rotation, 1, 1000); // a segment that stands
+    log.record(0, 1.5 * width + rotation, 1, 1000); // the one the hit matched
+    const h = beginHouse(1080);
+    expect(drawHouseHits(g, log, 1010, [{ radius: 400 }], new Set(), 540, 540, h, (w, angle) => w !== 0 || houseMatchGone(segs, angle - rotation))).toBe(1);
+    expect(drawn.length).toBe(1);
+    expect(drawn[0].stroke).toBe(CLIP.bone);
+    expect(drawn[0].width).toBeGreaterThan(3 * 8 - 1);
+  });
 
   it("gives every colour of the run its pigment of the ordered set, in the set's order", () => {
     expect([0, 1, 2, 3].map(houseMatchPigment)).toEqual(CLIP_SET.slice(0, 4));
@@ -657,8 +683,19 @@ describe("Multiply in the house look", () => {
       last = from;
     }
     // the canvas asks only for Multiply's swarm: every other mode's tail is whole, and its taper is the same formula
-    expect(canvasSource).toContain("const from = swarmView ? houseSwarmTailFrom(len, balls.length) : 1;");
-    expect(canvasSource).toContain("* ((i - from + 1) / (len - from + 1)));");
+    // (houseFeed.ts `drawHouseTail()`: from nothing at the first point drawn to the ball's width at the ball)
+    expect(canvasSource).toContain("else drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, swarmView ? houseSwarmTailFrom(len, balls.length) : 1);");
+    const widths = (from: number) => {
+      const tail = recorder();
+      drawHouseTail(tail.g, 20, (i) => ({ x: 10 * i, y: 0 }), 20, CLIP.vermilion, 0.8, from);
+      return tail.drawn.map((d) => d.width);
+    };
+    for (const from of [1, 10, 18]) {
+      const w = widths(from);
+      expect(w.length).toBe(20 - from);
+      expect(w[w.length - 1]).toBeCloseTo(houseTailWidth((20 - from) / (20 - from + 1), 20), 9);
+      for (let i = 1; i < w.length; i++) expect(w[i]).toBeGreaterThan(w[i - 1]);
+    }
   });
 
   it("widens the one ring once and lets it go", () => {
@@ -778,7 +815,9 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
   it("plays a break as the house event, not as the engine's flash ring and specks", () => {
     expect(canvasSource).toContain("houseBreaks.note(broken, simMs);");
     expect(canvasSource).toContain("houseBreaks.draw(ctx, walls, cx, cy, simMs, houseLook);");
-    expect(canvasSource).toContain("if (!engine.isCountdownMode() && !engine.isColorMatchMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
+    expect(canvasSource).toContain("} else if (!engine.isCountdownMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
+    // (Color Match's segments swell like a ring, but not one the hit has matched)
+    expect(canvasSource).toContain("drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook, (w, angle) => w !== 0 || houseMatchGone(segments, angle - (rotations[0] || 0)));");
     expect(canvasSource).toContain("if (houseRing) continue; // --- plate-redesign --- (the ring family's break is ringHouseRenderer.ts' event, on the simulation clock)");
     expect(canvasSource).toContain("if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)");
   });
