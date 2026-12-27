@@ -2,7 +2,7 @@ import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexVi
 import { funnelDepthKey, funnelDrawOrder, funnelZ, projectFunnel, type FunnelFrame } from "@/lib/physics/funnelSpin";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
-import { drawHouseDisc, houseNoteColor, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { drawHouseDisc, houseNoteColor, houseSettle, houseShare, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
@@ -185,6 +185,16 @@ export class FunnelLayer {
     ctx.beginPath();
     this.ellipseAt(ctx, frame, frame.hole);
     ctx.fill();
+    // --- plate-redesign --- (the marbles in stay in the picture: the hole fills from its middle, by area their share of
+    // all of them, in the colour a marble has at the hole; with the loop on they come back out and nothing fills)
+    const filled = house && !view.settings.loop ? houseShare(view.swallowed, view.slotCount) : 0;
+    if (filled > 0) {
+      const k = Math.sqrt(filled);
+      ctx.fillStyle = houseNoteColor(1);
+      ctx.beginPath();
+      ctx.ellipse(frame.cx, frame.cy0 - frame.scale * funnelZ(frame, frame.hole) * frame.cosE, Math.max(0.01, frame.scale * frame.hole * k), Math.max(0.01, frame.scale * frame.hole * k * Math.abs(frame.sinE)), 0, 0, TWO_PI);
+      ctx.fill();
+    }
     const since = view.timeMs - view.lastSwallowMs;
     const pulse = since >= 0 && since < 500 ? 1 - since / 500 : 0;
     ctx.lineWidth = house ? house.hair + (house.line - house.hair) * pulse : 1.5 + 1.5 * pulse;

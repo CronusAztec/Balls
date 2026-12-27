@@ -2,7 +2,7 @@ import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexVi
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { FunnelLayer } from "./funnelRenderer"; // --- funnel-spin --- the perspective view and the ring release's overlay
-import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseNoteColor, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseNoteColor, houseSettle, houseShare, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
@@ -91,7 +91,9 @@ function splashTurn(n: number) {
  * line of the look's weight; the spiral arms and the sound rings are 3 px guides. A marble is a flat disc in the colour of
  * the note it is at: the ramp by its depth, vermilion at the rim (the lowest ring), through amber, to bone by the hole
  * (the highest). The event is the note: a ring a marble sinks past lights in its note's colour at the look's full weight,
- * swells and settles back to a guide. A swallowed marble throws one 3 px ring out of the hole and a few flat pieces.
+ * swells and settles back to a guide. A swallowed marble throws one 3 px ring out of the hole and a few flat pieces, and
+ * stays in the picture: the hole fills in bone from its middle, by area the share of the marbles in, so the last frame is
+ * the funnel with its hole full and not an empty one.
  */
 /** How long (ms of simulation time) a struck ring takes to settle, and how much thicker than the look's line it is at the strike. */
 export const VORTEX_HOUSE_NOTE_MS = 600;
@@ -191,6 +193,10 @@ export class VortexLayer {
     ctx.beginPath();
     ctx.arc(cx, cy, hole, 0, TWO_PI);
     ctx.fill();
+    // (the marbles in: the hole fills from its middle, in the colour a marble has at the hole; with the loop on they come
+    // back out and nothing fills)
+    const fill = view.settings.loop ? 0 : houseShare(view.swallowed, view.slotCount);
+    if (fill > 0) drawHouseDisc(ctx, cx, cy, hole * Math.sqrt(fill), houseNoteColor(1));
     ctx.lineWidth = h.hair + (h.line - h.hair) * Math.max(0.35, pulse);
     ctx.strokeStyle = h.color;
     ctx.beginPath();

@@ -1,16 +1,16 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
+import { BD_HOUSE_END_SEC, BD_HOUSE_END_ZOOM, BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BD_HOUSE_ZOOM, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, beatDropHouseZoom, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
 import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
 import { DROP_HOUSE_NOTE_MS, DropHouseNotes, drawDropHouse, drawDropHouseFinale, drawDropLit, dropHouseBallColor, dropPitchShare } from "@/components/simulator/dropRenderer";
-import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor } from "@/components/simulator/houseEvents";
+import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor, houseShare } from "@/components/simulator/houseEvents";
 import { beginHouse, endHouse, houseFrame } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SONG_RING_LABELS, SongRingLayer, songHouseColor } from "@/components/simulator/songRingRenderer";
 import { DEFAULT_VORTEX_LABELS, VortexLayer, vortexHouseColor, vortexRingShare } from "@/components/simulator/vortexRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, houseLookDraws } from "@/lib/clipLook";
-import { BEAT_DROP_KINDS } from "@/lib/simulation/beatDropPlan";
+import { BEAT_DROP_KINDS, PAD_GEOMETRY, X_SAFE } from "@/lib/simulation/beatDropPlan";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { verdictWords } from "@/lib/recording/clipText";
 import { counterOfText } from "@/lib/recording/headBlock";
@@ -245,6 +245,38 @@ describe("Sound Vortex in the house look", () => {
     });
   }
 
+  it("fills the hole by the share of the marbles in, so the last frame is no empty funnel", () => {
+    expect(houseShare(0, 12)).toBe(0);
+    expect(houseShare(3, 12)).toBe(0.25);
+    expect(houseShare(12, 12)).toBe(1);
+    expect(houseShare(40, 12)).toBe(1);
+    expect(houseShare(3, 0)).toBe(0);
+    // (the start look from above, the same in perspective, and the stagger release)
+    for (const query of ["mode=vortex&vxrl=rings", "mode=vortex&vxrl=rings&vxv=perspective", "mode=vortex"]) {
+      const engine = engineOf(query);
+      beginHouse(SIDE);
+      const layer = new VortexLayer();
+      // the bone fills of the frame under the marbles: none before a marble is in, one (the hole, whole) once all are
+      const bone = () => {
+        const r = recorder();
+        layer.drawWorld(r.g, engine.getVortexView(), opts);
+        expectFlat(r.ctx, r.drawn, query);
+        return r.drawn.filter((d) => d.name === "fill" && d.fill === houseNoteColor(1)).length;
+      };
+      expect(engine.getVortexView().swallowed, query).toBe(0);
+      expect(bone(), query).toBe(0);
+      const all = () => engine.getVortexView().swallowed >= engine.getVortexView().slotCount;
+      for (let i = 0; i < 60 * 60 && !all(); i++) run(engine, 1 / 60);
+      expect(all(), query).toBe(true);
+      expect(bone(), query).toBe(1);
+      endHouse();
+      // every other look draws its hole as it did
+      const own = recorder();
+      layer.drawWorld(own.g, engine.getVortexView(), opts);
+      expect(own.drawn.filter((d) => d.name === "fill" && d.fill === houseNoteColor(1)).length, query).toBe(0);
+    }
+  });
+
   it("says its words in sentence case, the count split for the head block", () => {
     expect([DEFAULT_VORTEX_LABELS.title, DEFAULT_VORTEX_LABELS.done, DEFAULT_VORTEX_LABELS.pews(4)]).toEqual(["Sound vortex", "All in.", "In: 4"]);
     expect(counterOfText(DEFAULT_VORTEX_LABELS.swallowed(3, 12))).toMatchObject({ value: "3" });
@@ -352,7 +384,16 @@ describe("Beat Drop in the house look", () => {
     // the landings to come are marked: a 3 px waiting line where each of the next pads will stand
     expect(houseLayer.marks).toBeGreaterThanOrEqual(BD_HOUSE_MARKS_AHEAD - 1);
     expect(houseLayer.marks).toBeLessThanOrEqual(BD_HOUSE_MARKS_AHEAD);
-    expect(house.drawn.some((d) => d.name === "stroke" && d.stroke === h.waiting && d.width === h.hair)).toBe(true);
+    // (3 px on the screen: the house camera stands closer, and the line's weight is divided by its zoom)
+    expect(houseLayer.zoom()).toBeGreaterThanOrEqual(BD_HOUSE_ZOOM);
+    expect(house.drawn.some((d) => d.name === "stroke" && d.stroke === h.waiting && d.width === h.hair / houseLayer.zoom())).toBe(true);
+    // the landings behind the ball are its staircase: where each struck pad stood, a line in the pad's colour at the look's weight
+    expect(houseLayer.traces).toBeGreaterThan(2);
+    expect(houseLayer.traces).toBeLessThanOrEqual(view.landed);
+    const traced = house.drawn.filter((d) => d.name === "stroke" && d.width === h.line / houseLayer.zoom());
+    expect(traced.length).toBe(houseLayer.traces);
+    for (const d of traced) expect(CLIP_SET as readonly string[]).toContain(d.stroke);
+    expect(new BeatDropLayer().traces).toBe(0);
     expect(words(house.drawn)).toEqual([]);
     // nothing fills the frame: the ground is the page's own
     expect(house.drawn.filter((d) => d.name === "fillRect" && Number(d.args[2]) >= SIDE && Number(d.args[3]) >= SIDE)).toEqual([]);
@@ -361,6 +402,32 @@ describe("Beat Drop in the house look", () => {
     // the pad the ball lands on next is in its kind's full colour
     expect(view.landed).toBeLessThan(view.plan.count);
     expect(fills(house.drawn)).toContain(beatDropHouseColor(BEAT_DROP_KINDS[view.plan.kind[view.landed]]));
+  });
+
+  it("stands closer than the mode's own camera, as close as the pads' reach allows, and pulls back for the last frame", () => {
+    // the widest pad at the plan's outermost place is whole in the square at the zoom the clip runs at
+    const reach = X_SAFE + Math.max(...BEAT_DROP_KINDS.map((kind) => PAD_GEOMETRY[kind].halfWidth));
+    expect(BD_HOUSE_ZOOM).toBeGreaterThan(1);
+    expect(BD_HOUSE_ZOOM * reach).toBeLessThanOrEqual(0.5);
+    expect(beatDropHouseZoom(4, 30)).toBe(BD_HOUSE_ZOOM);
+    expect(beatDropHouseZoom(30 - BD_HOUSE_END_SEC, 30)).toBe(BD_HOUSE_ZOOM);
+    expect(beatDropHouseZoom(30 - BD_HOUSE_END_SEC / 2, 30)).toBeCloseTo((BD_HOUSE_ZOOM + BD_HOUSE_END_ZOOM) / 2, 12);
+    expect(beatDropHouseZoom(30, 30)).toBe(BD_HOUSE_END_ZOOM);
+    expect(beatDropHouseZoom(31, 30)).toBe(BD_HOUSE_END_ZOOM);
+    expect(BD_HOUSE_END_ZOOM).toBeLessThan(1);
+    expect(beatDropHouseZoom(12, -Infinity)).toBe(BD_HOUSE_ZOOM);
+    // the frames between never jump: the pull back is monotonic
+    for (let t = 26; t < 30.5; t += 1 / 60) expect(beatDropHouseZoom(t + 1 / 60, 30)).toBeLessThanOrEqual(beatDropHouseZoom(t, 30) + 1e-12);
+    // every other look keeps its own camera: the phrase's punch alone
+    const engine = engineOf("mode=beatDrop");
+    run(engine, 8.47);
+    const own = new BeatDropLayer();
+    own.beginFrame(engine.getBeatDropView(), engine.getElapsedMs(), 0);
+    expect(own.zoom()).toBeLessThan(1.07);
+    beginHouse(SIDE);
+    const house = new BeatDropLayer();
+    house.beginFrame(engine.getBeatDropView(), engine.getElapsedMs(), 0);
+    expect(house.zoom() / own.zoom()).toBeCloseTo(BD_HOUSE_ZOOM, 12);
   });
 
   it("says its words in sentence case with no note sign, the landings counted for the head block", () => {
