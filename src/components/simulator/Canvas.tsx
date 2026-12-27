@@ -6,7 +6,7 @@ import type { PaintPoint } from "@/lib/physics/modes";
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "./boxRenderer";
 import { PendulumHoldClock /* --- plate-redesign --- */, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, type PendulumRenderOptions } from "./pendulumRenderer";
-import { ELLIPSE_FOCI_DATA_KEYS, EllipseFociLayer, ellipseFociExtentPx, writeEllipseFociDataset, type EllipseFociRenderOptions } from "./ellipseFociRenderer"; // --- ellipse-foci ---
+import { ELLIPSE_FOCI_DATA_KEYS, EllipseFociLayer, ellipseFociExtentPx, ellipseHouseVerdict, writeEllipseFociDataset, type EllipseFociRenderOptions } from "./ellipseFociRenderer"; // --- ellipse-foci ---
 import { BEAT_MACHINE_DATA_KEYS, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineBannerShows, beatMachineExtentPx, writeBeatMachineDataset, type BeatMachineLabels, type BeatMachineRenderOptions } from "./beatMachineRenderer"; // --- beat-machine ---
 import { WAVE_TANK_DATA_KEYS, WaveTankLayer, waveTankExtentPx, writeWaveTankDataset, type WaveTankRenderOptions } from "./waveTankRenderer"; // --- wave-tank ---
 import { BRICK_REBUILD_DATA_KEYS, BrickRebuildLayer, brickRebuildExtentPx, writeBrickRebuildDataset, type BrickRebuildRenderOptions } from "./brickRebuildRenderer"; // --- brick-rebuild ---
@@ -128,8 +128,8 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
-import { houseSeconds } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing)
+import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { DEFAULT_HOUSE_WORDS, houseCount, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -144,7 +144,7 @@ import { GROW_DATA_KEYS, GrowLayer, writeGrowDataset, type GrowLook } from "./gr
 import { SWARM_DATA_KEYS, SwarmLayer, writeSwarmDataset } from "./multiplySwarmRenderer"; // --- multiply-race ---
 import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type ColourSortRenderOptions } from "./colourSortRenderer"; // --- colour-sort ---
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
-import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseCounter, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
+import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseAllUp, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseRate, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
 import { HUD_SUBTITLE_BREAK /* --- plate-redesign --- */, LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
@@ -160,6 +160,8 @@ export interface CanvasLabels {
   ringsOut?: (rings: number, seconds: string) => string;
   /** --- plate-redesign --- The label over the house look's ring counter ("rings left"). */
   ringsLeft?: string;
+  /** --- plate-redesign --- The house look's own labels and verdicts of the music and the loop modes (houseEvents.ts `HouseWords`). */
+  houseWords?: HouseWords;
   /** --- plate-redesign --- The labels over the house look's other counters: Accumulation's frozen balls, Color Match's segments to go, Countdown's number to hit. */
   frozenLabel?: string;
   segmentsLeft?: string;
@@ -3381,6 +3383,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // HUD: mode counters in the centre
       {
         const L = labelsRef.current ?? DEFAULT_LABELS;
+        const HW = L.houseWords ?? DEFAULT_HOUSE_WORDS; // --- plate-redesign --- (the music and the loop modes' labels and verdicts in the house look)
         const minDim = Math.min(size.width, size.height);
         const blocks: { height: number; draw: (y: number) => void; at?: number }[] = [];
         const bannerFs = Math.max(24, 0.08 * minDim); // (the title size of the orb field's own banner; its subline is 0.4 of it)
@@ -3544,8 +3547,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const prog = engine.getDropProgress();
           // --- drop-lights --- (Lane E, E6) the title alone, in the strip above the first row of pegs: the board stays in view
           // --- plate-redesign --- the house look: the balls in place are the counter, and the verdict's result
-          if (prog.finished) resultInParts(prog.total, L.ballsLabel);
-          else if (house) handCounter({ value: String(Math.min(prog.total, engine.getDropView().lockMs.size)), unit: `/ ${prog.total}`, label: L.ballsLabel });
+          // (the counter says what it counts: the balls come to rest, "settled", while the others still bounce)
+          if (prog.finished) resultInParts(prog.total, HW.dropBalls);
+          else if (house) handCounter({ value: String(Math.min(prog.total, engine.getDropView().lockMs.size)), unit: `/ ${prog.total}`, label: HW.dropSettled });
           if (prog.finished) bigBanner(L.settled, "", "#a3e635", dropBannerAt(engine.getDropLayout(), engine.getDropView().wallCount, size.width, size.height));
         }
         if (isBox) {
@@ -3560,9 +3564,37 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter(houseSeconds(engine.getPendulumSecondsToAlignment()));
           if (prog.finished) bigBanner(L.pendulumDone, L.pendulumInLine(prog.count, prog.total), "#a3e635", 0.8); // --- end-banner --- (under the row of bobs back in line: the picture the words are about)
         }
-        // --- plate-redesign --- Spinning Hoops in the house look with no loop HUD: the beads up are the head block's counter
-        // (with the HUD, its line gives the counter its words: below)
-        if (hoopsView && house && !loopHudRef.current) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count));
+        // --- plate-redesign --- Spinning Hoops in the house look: the beads up are the head block's counter under a label of
+        // its own, the spin is the quiet line over the hook (the cause of the climb; a subtitle of the loop HUD takes its
+        // place), and every bead up is the verdict, held while they stay up, with the counter as its result
+        if (hoopsView && house) {
+          const beads = hoopsHouseCounter(hoopsView.upCount, hoopsView.count, HW.hoopsUp);
+          if (hoopsHouseAllUp(hoopsView)) {
+            houseResult = beads;
+            bigBanner(hoopsHouseInnerLast(hoopsView) ? HW.hoopsInner : HW.hoopsDone, "", "#a3e635");
+          } else if (!replay) {
+            handCounter(beads);
+            handHook("", 1, HW.hoopsRate(hoopsHouseRate(hoopsView.omega, L.locale)));
+          }
+        }
+        // --- plate-redesign --- Chord Stars in the house look: the stars on their last chord are the counter, and every star
+        // closed is the verdict, from the closing to the end of the cycle (the stage keeps the closed stars through the fade:
+        // starChordsRenderer.ts), with the stars closed as its result
+        if (starView && house) {
+          if (starView.phase !== "draw") {
+            resultInParts(starView.count, HW.starsClosed);
+            bigBanner(HW.starsDone, "", "#a3e635");
+          } else if (!replay) handCounter({ value: String(starView.closing ?? starView.closed), unit: `/ ${starView.count}`, label: HW.starsClosing });
+        }
+        // --- plate-redesign --- Ellipse Foci in the house look: the volleys that met at the dot are the counter, and the first
+        // meeting is the verdict, which stays with that count under it (ellipseFociRenderer.ts)
+        if (efView && house) {
+          const meetings: HeadCounter = { value: houseCount(efView.convergences, L.locale), label: HW.efMeetings };
+          if (ellipseHouseVerdict(efView)) {
+            houseResult = meetings;
+            bigBanner(HW.efDone, "", "#a3e635");
+          } else if (!replay) handCounter(meetings);
+        }
         // --- jdm-polyrhythm ---
         if (isPoly) {
           const prog = engine.getPolyrhythmProgress();
@@ -3581,14 +3613,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- jdm-double-pendulum --- the finale of the clip: what the harp played (or the sparring hits, or the seconds of chaos).
         if (isDp) {
           const prog = engine.getDoublePendulumProgress();
+          // --- plate-redesign --- the house look: what the finale sums up counts in the head block while the clip runs (the
+          // strings plucked, the sparring hits or the seconds of chaos), the words as the label over the numeral: a count of
+          // four digits beside its words would take the hook's room
+          const dpCount: HeadCounter = prog.spar ? { value: houseCount(prog.hits, L.locale), label: HW.dpHits } : prog.strings > 0 ? { value: houseCount(prog.plucks, L.locale), label: HW.dpPlucks } : { value: String(Math.floor(prog.timeSec)), label: HW.dpChaos };
           if (prog.finale || prog.finished) {
+            if (house) houseResult = dpCount;
             const summary = prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.round(prog.timeSec));
             bigBanner(L.dpDone ?? DEFAULT_LABELS.dpDone!, summary, "#a3e635");
-          } else if (house && !replay) {
-            // --- plate-redesign --- the house look: what the finale will sum up counts in the head block while the clip runs
-            // (the strings plucked, the sparring hits or the seconds of chaos)
-            handCounter(prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.floor(prog.timeSec)));
-          }
+          } else if (house && !replay) handCounter(dpCount);
         }
         // --- jdm-illusions --- lines / rings run for a set number of cycles: the figure is back where it started.
         // (--- end-banner --- over the lower half: the figure starts, and so ends, with its bodies in the upper one)
@@ -3606,14 +3639,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- the house look: the marbles in are the counter
         if (vortexView && house && !vortexView.allSwallowed && vortexView.funnel.doneMs < 0) {
           const VX = L.vortex ?? DEFAULT_VORTEX_LABELS;
-          handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : VX.swallowed(vortexView.swallowed, vortexView.slotCount));
+          handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : { value: String(vortexView.swallowed), unit: `/ ${vortexView.slotCount}`, label: HW.swallowed });
         }
         if (vortexView && vortexView.allSwallowed) {
           const VX = L.vortex ?? DEFAULT_VORTEX_LABELS;
+          resultInParts(vortexView.swallowed, HW.swallowed); // --- plate-redesign --- (the house look's result: the counter as it ended)
           bigBanner(VX.done, VX.doneSub(vortexView.swallowed, vortexView.notes), "#a3e635");
         } else if (vortexView && vortexView.funnel.doneMs >= 0) {
           // --- vortex-finale --- (review fix) the ring release's last marble down the hole: the same card, above the hole's flash
           const VX = L.vortex ?? DEFAULT_VORTEX_LABELS;
+          resultInParts(vortexView.swallowed, HW.swallowed); // --- plate-redesign ---
           bigBanner(VX.done, VX.doneSub(vortexView.swallowed, vortexView.notes), "#a3e635", 0.2);
         }
         // --- gerald-journey --- Journey: Gerald is HOME – the stages, the total time and the score.
@@ -3649,20 +3684,21 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- song-ring --- Song Ring: the tune's name, only now (from the final chord, through the hold), or the TIMEOUT
         if (songRingView && (songRingView.chordMs >= 0 || songRingView.timeoutMs >= 0)) {
           const SR = L.songRing ?? DEFAULT_SONG_RING_LABELS;
-          if (songRingView.chordMs < 0 && house) houseResult = { value: String(songRingView.lit), unit: `/ ${songRingView.total}` }; // --- plate-redesign --- (the timeout's result: the notes found)
+          if (songRingView.chordMs < 0 && house) houseResult = { value: String(songRingView.lit), unit: `/ ${songRingView.total}`, label: HW.notes }; // --- plate-redesign --- (the timeout's result: the notes found)
           if (songRingView.chordMs >= 0) bigBanner(SR.song(songRingView.song), SR.doneSub(songRingView.total, completeSeconds(songRingView)), "#fde68a");
           else bigBanner(SR.timeoutTitle, SR.timeoutSub(songRingView.lit, songRingView.total), "#fb7185");
-        } else if (songRingView && house) handCounter((L.songRing ?? DEFAULT_SONG_RING_LABELS).count(songRingView.lit, songRingView.total)); // --- plate-redesign --- (the notes found: the head block's counter)
+        } else if (songRingView && house) handCounter({ value: String(songRingView.lit), unit: `/ ${songRingView.total}`, label: HW.notes }); // --- plate-redesign --- (the notes found: the head block's counter)
         // --- beat-machine-tunes --- Beat Machines: a known tune's name from its last note's chord to the loop's end, over the tubes
         // (the keys and the marbles stay in sight)
         if (machineView && beatMachineBannerShows(machineView, machineT)) {
           // --- plate-redesign --- (the house look's result: the notes played, under the word the line names them by)
-          resultInParts(machineView.plan.notes.length, (L.beatMachine ?? DEFAULT_BEAT_MACHINE_LABELS).tuneSub(machineView.plan.notes.length).split(",")[0].replace(/[\d\s]+/g, " ").trim());
+          resultInParts(machineView.plan.notes.length, HW.notes);
           bigBanner((L.songRing ?? DEFAULT_SONG_RING_LABELS).song(machineView.plan.tune!.tune), (L.beatMachine ?? DEFAULT_BEAT_MACHINE_LABELS).tuneSub(machineView.plan.notes.length), "#fde68a", 0.2);
-        } else if (machineView && house && !loopHudRef.current) {
-          // --- plate-redesign --- (the notes played of the loop's: the head block's counter where no loop HUD brings its own)
+        } else if (machineView && house) {
+          // --- plate-redesign --- (the notes played of the loop's: the head block's counter, its label a word of its own, with
+          // the loop HUD or without it)
           const played = engine.getBeatMachineHudCount();
-          if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}` });
+          if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}`, label: HW.notes });
         }
         // --- sand-plate --- Sand Plate: from just after the full chord, at the foot of the square over the dots (the plate has risen
         // out of its way, so the final figure stays whole above it: sandPlateBannerShows(), drawnFrame())
@@ -3681,14 +3717,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (orbView && house) {
           // --- plate-redesign --- the house look: the ending (every orb at rest, the clip over) and a rhythm field's IN PHASE
           // moment are the head block's verdict, with the line under them as the result; until then the block counts the
-          // seconds down to the orbs landing together, under the count line, or shows the count line alone
+          // seconds down to the orbs landing together, under the count line, or shows the count under its own label
           const OGL = L.orbGrid ?? DEFAULT_ORB_GRID_LABELS;
+          const grouped = (line: string) => line.replace(String(orbView.count), houseCount(orbView.count, L.locale)); // (the count grouped as every count of the look: "1,089")
           if (orbView.allSettled || orbView.finished || orbInPhaseShown(orbView, orbT)) {
             const OG = orbGridBanner(orbView, OGL);
-            bigBanner(OG.title, OG.sub, "#a3e635");
+            bigBanner(OG.title, grouped(OG.sub), "#a3e635");
           } else if (!replay && orbView.settings.hud) {
             const left = orbCountdownMs(orbView, orbT);
-            handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: OGL.hud(String(orbView.count)) } : OGL.hud(String(orbView.count)));
+            const orbs = grouped(OGL.hud(String(orbView.count)));
+            handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs });
           }
         } else if (orbView && (orbView.allSettled || orbView.finished)) {
           const OG = orbGridBanner(orbView, L.orbGrid ?? DEFAULT_ORB_GRID_LABELS);
@@ -3700,9 +3738,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (bdView && bdLayer.finale(bdView)) {
           const BD = L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS;
           // --- plate-redesign --- (the house look's result: the counter's own last line, "62 / 62 on the beat", under the verdict)
-          if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: BD.landings(bdView.landed, bdView.plannedLandings).replace(/[\d\s/:]+/g, " ").trim() };
+          if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat };
           bigBanner(BD.done, BD.doneSub(bdView.landed, bdView.maxErrorMs), "#a3e635", (height) => bdLayer.bannerAt(bdView, height));
-        } else if (bdView && house) handCounter((L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS).landings(bdView.landed, bdView.plannedLandings)); // --- plate-redesign --- (the landings on the beat: the head block's counter)
+        } else if (bdView && house) handCounter({ value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat }); // --- plate-redesign --- (the landings on the beat: the head block's counter)
         // --- gerald-glass --- Glass Smash: Gerald is HOME.
         if (glassView && glassView.homeReached) {
           const prog = engine.getGlassProgress();
@@ -3856,9 +3894,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
         const asWritten = (line: string, shown: string) => (shown ? capitalFirst((line ?? "").replace(/\s+/g, " ").trim(), hudSpec.locale) : "");
         handHook(asWritten(hudSpec.title, hudFrame.title), hudFrame.titleAlpha ?? 1, asWritten(hudSpec.subtitle, hudFrame.subtitle).split(HUD_SUBTITLE_BREAK).join(", "));
-        // (Spinning Hoops: the HUD's line holds two numbers, the spin and the beads up; the block's counter is the beads up,
-        // under the line's own last words)
-        if (hoopsView && hudFrame.counter) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count, counterOfText(hudFrame.counter)?.unit));
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside

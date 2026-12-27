@@ -2,6 +2,7 @@ import { hoopHue, scheduleTurns, type HoopsView } from "@/lib/physics/modes/hoop
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { drawHouseDisc, drawHouseWiden, houseNoteColor, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { hudFixed } from "@/lib/loop/hud"; // --- plate-redesign --- (the spin in the page's style)
 
 /*
  * --- bead-hoops --- The Spinning Hoops picture (lib/physics/modes/hoops.ts runs the physics): every hoop drawn face-on as an
@@ -116,13 +117,28 @@ export function hoopsHouseLine(view: Pick<HoopsView, "count" | "radiusPx">, line
 }
 
 /**
- * The head block's counter of the beads up, out of the loop HUD's line where one is shown ("0.56 turns a second · 3 of 18
- * beads up": its words after the last number are the label) or bare: the numeral is the beads up, the unit the hoops.
+ * The head block's counter of the beads up: the numeral is the beads up, the unit the hoops, and `label` the word over them
+ * (a message of its own, "beads up": never the tail of the loop HUD's counted line, which is a genitive in Polish).
  */
-export function hoopsHouseCounter(up: number, count: number, hudUnit = ""): { value: string; unit: string; label?: string } {
+export function hoopsHouseCounter(up: number, count: number, label = ""): { value: string; unit: string; label?: string } {
   const counter: { value: string; unit: string; label?: string } = { value: String(up), unit: `/ ${count}` };
-  if (hudUnit.trim()) counter.label = hudUnit.trim();
+  if (label.trim()) counter.label = label.trim();
   return counter;
+}
+
+/** Every bead of the run is up: the house look's verdict, held while they stay up. */
+export function hoopsHouseAllUp(view: Pick<HoopsView, "count" | "upCount">): boolean {
+  return view.count > 0 && view.upCount >= view.count;
+}
+
+/** The bead that lifted last this cycle is the inner hoop's (the hoops run outermost first): what the verdict then says. */
+export function hoopsHouseInnerLast(view: Pick<HoopsView, "count" | "liftOrder">): boolean {
+  return view.count > 1 && view.liftOrder.length >= view.count && view.liftOrder[view.liftOrder.length - 1] === view.count - 1;
+}
+
+/** The spin (turns a second) as the house look writes it over the hook: two decimals, in the page's style ("0.57", "0,57"). */
+export function hoopsHouseRate(omega: number, locale?: string): string {
+  return hudFixed(Number.isFinite(omega) ? Math.max(0, omega) : 0, 2, locale);
 }
 // --- end plate-redesign ---
 

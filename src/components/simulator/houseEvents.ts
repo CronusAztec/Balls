@@ -204,6 +204,89 @@ export function houseSeconds(seconds: number): { value: string; unit: string } {
   return { value: s >= 99.95 ? String(Math.round(s)) : s.toFixed(1), unit: "s" };
 }
 
+/**
+ * The house look's own words of the music and the loop modes: the label over each counter, and the verdicts of the three
+ * modes that had none (Spinning Hoops, Chord Stars, Ellipse Foci). One message each (`Simulator.canvasHouse*` in en, pl and
+ * es), so a label is never cut out of a counted sentence: "koraliki w górze" over "3 / 8", not the genitive "koralików"
+ * that follows a number.
+ */
+export interface HouseWords {
+  /** Ball Drop: the balls in place while the rest still bounce, and the result under "Settled.". */
+  dropSettled: string;
+  dropBalls: string;
+  /** Beat Drop: the landings so far. */
+  onBeat: string;
+  /** Beat Machines and Song Ring: the notes played or found. */
+  notes: string;
+  /** Sound Vortex: the marbles in. */
+  swallowed: string;
+  /** Double Pendulum: the strings plucked, the sparring hits, the seconds of chaos. */
+  dpPlucks: string;
+  dpHits: string;
+  dpChaos: string;
+  /** Chord Stars: the stars on their last chord, the stars closed, and the verdict as they close together. */
+  starsClosing: string;
+  starsClosed: string;
+  starsDone: string;
+  /** Spinning Hoops: the beads up, the spin as the quiet line over the hook, and the verdicts (every bead up; the inner hoop's last). */
+  hoopsUp: string;
+  hoopsRate: (rate: string) => string;
+  hoopsDone: string;
+  hoopsInner: string;
+  /** Ellipse Foci: the volleys that met at the dot, and the verdict. */
+  efMeetings: string;
+  efDone: string;
+  orbs: string;
+}
+
+/** The English words (the messages' own), for a canvas without a page. */
+export const DEFAULT_HOUSE_WORDS: HouseWords = {
+  dropSettled: "settled",
+  dropBalls: "balls",
+  onBeat: "on the beat",
+  notes: "notes",
+  swallowed: "swallowed",
+  dpPlucks: "strings plucked",
+  dpHits: "hits",
+  dpChaos: "seconds of chaos",
+  starsClosing: "stars closing",
+  starsClosed: "stars closed",
+  starsDone: "All at once.",
+  hoopsUp: "beads up",
+  hoopsRate: (rate) => `${rate} turns a second`,
+  hoopsDone: "All up.",
+  hoopsInner: "The inner one.",
+  efMeetings: "meetings",
+  efDone: "On the dot.",
+  orbs: "bouncing orbs",
+};
+
+const countFormats = new Map<string, Intl.NumberFormat | null>();
+
+/**
+ * A whole count as the head block's numeral, grouped as the frame's language groups it ("1,186" in English, "1186" in
+ * Polish and Spanish, which group from five digits on): one formatter for every count of these modes.
+ */
+export function houseCount(count: number, locale?: string): string {
+  const n = Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0;
+  const key = locale ?? "";
+  let format = countFormats.get(key);
+  if (format === undefined) {
+    try {
+      format = new Intl.NumberFormat(locale || "en");
+    } catch {
+      format = null;
+    }
+    countFormats.set(key, format);
+  }
+  return format ? format.format(n) : String(n);
+}
+
+/** The share of a whole that is done, 0 to 1: the marbles in out of all of them (the Sound Vortex's hole fills by it, by area). */
+export function houseShare(done: number, total: number): number {
+  return total > 0 && done > 0 ? Math.min(1, done / total) : 0;
+}
+
 /** The colour a thing rests in once its note has played, where a played thing stays told from one that waits: its note's colour, `share` of the way to the ground. */
 export function housePlayed(note: string, ground: string = CLIP.ground, share = 0.45): string {
   return keptMix(note, ground, Math.round(Math.max(0, Math.min(1, share)) * SETTLE_STEPS));

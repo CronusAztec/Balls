@@ -64,6 +64,15 @@ export const EF_HOUSE_PATHS = 24;
 /** The one ring a convergence throws off its focus: how long it widens (ms) and how far (share of the major semi-axis). */
 export const EF_HOUSE_RING_MS = 560;
 export const EF_HOUSE_RING_SHARE = 0.17;
+
+/**
+ * Whether the house look's verdict is up: the answer to "do they all meet at one dot?" comes with the first meeting and
+ * stays, the count of meetings rising under it at each one after (a verdict that left at the next meeting would take the
+ * answer back just as it is shown again). Never before a volley has met.
+ */
+export function ellipseHouseVerdict(view: Pick<EllipseFociView, "convergences">): boolean {
+  return view.convergences >= 1;
+}
 // --- end plate-redesign ---
 
 export class EllipseFociLayer {

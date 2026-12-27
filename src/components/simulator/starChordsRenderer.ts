@@ -234,7 +234,9 @@ export class StarChordsLayer {
    */
   private drawHouseStage(ctx: CanvasRenderingContext2D, view: StarChordsView, o: StarChordsRenderOptions, h: HouseFrame) {
     const f = view.field;
-    const alpha = view.phase === "fade" ? 1 - ease(view.phaseProgress) : 1;
+    // (the closed stars stay whole through the hold and the fade, to the end of the cycle: the verdict's picture, and a
+    // clip's last frame, is every star closed, not a ring fading back to empty)
+    const alpha = 1;
     const staged = starChordsStaged(view);
     const colors = this.houseColorsOf(view);
     ctx.save();

@@ -3,9 +3,9 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawChaosFan, fanHouseColor } from "@/components/simulator/chaosFanRenderer";
 import { DP_HOUSE_ROD, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
-import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, type EllipseFociRenderOptions } from "@/components/simulator/ellipseFociRenderer";
-import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseColor, hoopsHouseCounter, hoopsHouseLine } from "@/components/simulator/hoopsRenderer";
-import { houseNoteColor, housePlayed, houseSeconds } from "@/components/simulator/houseEvents";
+import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, ellipseHouseVerdict, type EllipseFociRenderOptions } from "@/components/simulator/ellipseFociRenderer";
+import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseAllUp, hoopsHouseColor, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseLine, hoopsHouseRate } from "@/components/simulator/hoopsRenderer";
+import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds } from "@/components/simulator/houseEvents";
 import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown } from "@/components/simulator/orbGridRenderer";
 import { drawMetronomeBar, drawMetronomeDots, houseBeatColor, type BeatState, type MetroBox } from "@/components/simulator/orbRhythmRenderer";
 import { PENDULUM_HOUSE_RING, PENDULUM_HOUSE_RING_MS, PendulumHoldClock, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, pendulumHouseAlignAgeMs, pendulumHouseCloses, pendulumHouseColor, pendulumHouseTailSec, trailWindowSec, type PendulumRenderOptions } from "@/components/simulator/pendulumRenderer";
@@ -22,6 +22,7 @@ import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
 import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
+import { HOOK_LINE_MAX, HOOK_SIZE_MIN, hookFit } from "./houseHookFit";
 
 /*
  * --- plate-redesign --- The seven loop and pattern modes in the house look: Pendulum Wave, Polyrhythm, Double Pendulum
@@ -391,7 +392,11 @@ describe("Double Pendulum in the house look", () => {
   });
 
   it("hands the strings plucked, the hits or the seconds to the head block", () => {
-    expect(canvasSource.includes("handCounter(prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.floor(prog.timeSec)));")).toBe(true);
+    // in parts, the words the label over the numeral: "1,186 strings plucked" on one line took the hook's room
+    expect(canvasSource.includes("const dpCount: HeadCounter = prog.spar ? { value: houseCount(prog.hits, L.locale), label: HW.dpHits } : prog.strings > 0 ? { value: houseCount(prog.plucks, L.locale), label: HW.dpPlucks } : { value: String(Math.floor(prog.timeSec)), label: HW.dpChaos };")).toBe(true);
+    expect(canvasSource.includes("} else if (house && !replay) handCounter(dpCount);")).toBe(true);
+    expect(canvasSource.includes("if (house) houseResult = dpCount;")).toBe(true); // the verdict's result: the same count under the same label
+    expect([DEFAULT_HOUSE_WORDS.dpPlucks, DEFAULT_HOUSE_WORDS.dpHits, DEFAULT_HOUSE_WORDS.dpChaos]).toEqual(["strings plucked", "hits", "seconds of chaos"]);
     expect(canvasSource.includes("if (house && engine.isDoublePendulumMode()) break;")).toBe(true); // the finale throws no confetti in the house look
     expect(counterOfText("1,268 strings plucked")).toMatchObject({ value: "1,268" });
   });
@@ -546,7 +551,15 @@ describe("Bouncing Orbs in the house look", () => {
     expect(orbInPhaseShown({ model: "decay", lastResolveMs: 100, finished: false }, 200)).toBe(false);
     expect(orbInPhaseShown({ model: "rhythm", lastResolveMs: 100, finished: true }, 200)).toBe(false);
     expect(canvasSource.includes("if (orbView.allSettled || orbView.finished || orbInPhaseShown(orbView, orbT)) {")).toBe(true);
-    expect(canvasSource.includes("handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: OGL.hud(String(orbView.count)) } : OGL.hud(String(orbView.count)));")).toBe(true);
+    // the count grouped as every count of the look is ("1,089 bouncing orbs")
+    expect(canvasSource.includes("const grouped = (line: string) => line.replace(String(orbView.count), houseCount(orbView.count, L.locale));")).toBe(true);
+    expect(canvasSource.includes("const orbs = grouped(OGL.hud(String(orbView.count)));")).toBe(true);
+    // (with no landing to count down to, the count stands under a label of its own: the sentence on one row took the hook's room)
+    expect(canvasSource.includes("handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs });")).toBe(true);
+    expect([DEFAULT_HOUSE_WORDS.orbs, pl.Simulator.canvasHouseOrbs, es.Simulator.canvasHouseOrbs]).toEqual(["bouncing orbs", "skaczące kule", "esferas rebotando"]);
+    expect(canvasSource.includes("bigBanner(OG.title, grouped(OG.sub), \"#a3e635\");")).toBe(true);
+    expect(DEFAULT_ORB_GRID_LABELS.hud("1089").replace("1089", houseCount(1089, "en"))).toBe("1,089 bouncing orbs");
+    expect(counterOfText("1,089 bouncing orbs")).toMatchObject({ value: "1,089" });
     expect(counterOfText("1089 bouncing orbs")).toMatchObject({ value: "1089" });
   });
 });
@@ -617,6 +630,33 @@ describe("Chord Stars in the house look", () => {
     expect(later.ctx.calls.filter((c) => c.name === "arc" && (c.args[2] as number) > rim * 1.001).length).toBe(0);
   });
 
+  it("holds the closed stars to the end of the cycle, under the verdict", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.starChords);
+    beginHouse(SIDE);
+    const layer = new StarChordsLayer();
+    const alphas = (drawn: Drawn[]) => drawn.filter((d) => d.name === "drawImage").map((d) => d.alpha);
+    const cycle = engine.getStarChordsView().cycleSec;
+    run(engine, cycle - 1);
+    expect(engine.getStarChordsView().phase).toBe("draw");
+    expect(alphas(frame(engine, layer).drawn)).toEqual([1]);
+    // through the hold and the fade the stars stay whole: the clip's last frame is every star closed
+    let faded = 0;
+    for (let i = 0; i < 12 * 60 && engine.getStarChordsView().phase !== "fade"; i++) run(engine, 1 / 60);
+    for (let i = 0; i < 12 * 60 && engine.getStarChordsView().phase === "fade"; i++) {
+      faded++;
+      const at = frame(engine, layer);
+      expect(alphas(at.drawn)).toEqual([1]);
+      expect(Array.from(at.view.bounces.subarray(0, at.view.count)).every((b, k) => b >= at.view.stars[k].n)).toBe(true);
+      run(engine, 1 / 60);
+    }
+    expect(faded).toBeGreaterThan(10);
+    expect(canvasSource.includes("if (starView.phase !== \"draw\") {")).toBe(true);
+    expect(canvasSource.includes("resultInParts(starView.count, HW.starsClosed);")).toBe(true);
+    expect(canvasSource.includes("bigBanner(HW.starsDone, \"\", \"#a3e635\");")).toBe(true);
+    expect(canvasSource.includes("handCounter({ value: String(starView.closing ?? starView.closed), unit: `/ ${starView.count}`, label: HW.starsClosing });")).toBe(true);
+  });
+
   it("draws today's look in every other theme", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.starChords);
@@ -644,13 +684,42 @@ describe("Hoops in the house look", () => {
     expect(hoopsHouseLine({ count: 1, radiusPx: Float64Array.of(300) }, 8)).toBeCloseTo(HOOPS_HOUSE_LINE * 8, 9);
   });
 
-  it("gives the head block the beads up as the numeral and the hoops as the unit, with the loop HUD's words as the label", () => {
+  it("gives the head block the beads up as the numeral and the hoops as the unit, under a label of its own", () => {
     expect(hoopsHouseCounter(3, 18)).toEqual({ value: "3", unit: "/ 18" });
     expect(hoopsHouseCounter(3, 18, " beads up ")).toEqual({ value: "3", unit: "/ 18", label: "beads up" });
-    expect(canvasSource.includes("if (hoopsView && house && !loopHudRef.current) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count));")).toBe(true);
-    expect(canvasSource.includes("if (hoopsView && hudFrame.counter) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count, counterOfText(hudFrame.counter)?.unit));")).toBe(true);
+    // with the loop HUD or without it: the label is a message of its own, never the tail of the HUD's counted line
+    expect(canvasSource.includes("const beads = hoopsHouseCounter(hoopsView.upCount, hoopsView.count, HW.hoopsUp);")).toBe(true);
+    expect(canvasSource.includes("counterOfText(hudFrame.counter)")).toBe(false);
     // the HUD's line as the core would split it: the numeral is the turns, so the canvas hands the beads itself
     expect(counterOfText("0.57 turns a second · 0 of 8 beads up")?.value).not.toBe("0.57");
+  });
+
+  it("says the spin over the hook, and every bead up as the verdict: the inner hoop's bead the last", () => {
+    expect(hoopsHouseRate(0.5678, "en")).toBe("0.57");
+    expect(hoopsHouseRate(0.5678, "pl")).toBe("0,57");
+    expect(hoopsHouseRate(2, "es")).toBe("2,00");
+    expect(hoopsHouseRate(Number.NaN)).toBe("0.00");
+    expect(DEFAULT_HOUSE_WORDS.hoopsRate(hoopsHouseRate(0.56, "en"))).toBe("0.56 turns a second");
+    expect(hoopsHouseAllUp({ count: 8, upCount: 7 })).toBe(false);
+    expect(hoopsHouseAllUp({ count: 8, upCount: 8 })).toBe(true);
+    expect(hoopsHouseAllUp({ count: 0, upCount: 0 })).toBe(false);
+    expect(hoopsHouseInnerLast({ count: 3, liftOrder: [0, 1, 2] })).toBe(true);
+    expect(hoopsHouseInnerLast({ count: 3, liftOrder: [0, 2, 1] })).toBe(false);
+    expect(hoopsHouseInnerLast({ count: 3, liftOrder: [0, 1] })).toBe(false);
+    expect(hoopsHouseInnerLast({ count: 1, liftOrder: [0] })).toBe(false);
+    // the start look: no bead up at the start, every bead up before the clip's end, the inner hoop's the last to lift
+    const engine = engineOf(START.hoops);
+    expect(hoopsHouseAllUp(engine.getHoopsView())).toBe(false);
+    let at = -1;
+    for (let i = 0; i < 21 * 60 && at < 0; i++) {
+      run(engine, 1 / 60);
+      if (hoopsHouseAllUp(engine.getHoopsView())) at = (i + 1) / 60;
+    }
+    expect(at).toBeGreaterThan(10);
+    expect(at).toBeLessThan(19);
+    expect(hoopsHouseInnerLast(engine.getHoopsView())).toBe(true);
+    expect(canvasSource.includes("bigBanner(hoopsHouseInnerLast(hoopsView) ? HW.hoopsInner : HW.hoopsDone, \"\", \"#a3e635\");")).toBe(true);
+    expect(canvasSource.includes("handHook(\"\", 1, HW.hoopsRate(hoopsHouseRate(hoopsView.omega, L.locale)));")).toBe(true);
   });
 
   it("draws bone hoops and flat beads on the ramp, and a bead's lift as a swell and one ring", () => {
@@ -740,6 +809,23 @@ describe("Focus Shot in the house look", () => {
     expect(balls).toBeGreaterThan(EF_HOUSE_PATHS);
     expect(house.pathPoints).toBe((own.pathPoints / balls) * drawnBalls);
     expect(house.pathPoints).toBeGreaterThan(0);
+  });
+
+  it("counts the meetings, and holds the verdict from the first one on", () => {
+    const engine = engineOf(START.ellipseFoci);
+    expect(ellipseHouseVerdict(engine.getEllipseFociView())).toBe(false);
+    run(engine, 2.9);
+    expect(engine.getEllipseFociView().convergences).toBe(0);
+    expect(ellipseHouseVerdict(engine.getEllipseFociView())).toBe(false);
+    run(engine, 0.2);
+    expect(engine.getEllipseFociView().convergences).toBe(1);
+    expect(ellipseHouseVerdict(engine.getEllipseFociView())).toBe(true);
+    run(engine, 8.8); // 11.9 s: the clip's last frames
+    expect(engine.getEllipseFociView().convergences).toBe(3);
+    expect(ellipseHouseVerdict(engine.getEllipseFociView())).toBe(true);
+    expect(canvasSource.includes("const meetings: HeadCounter = { value: houseCount(efView.convergences, L.locale), label: HW.efMeetings };")).toBe(true);
+    expect(canvasSource.includes("bigBanner(HW.efDone, \"\", \"#a3e635\");")).toBe(true);
+    expect([DEFAULT_HOUSE_WORDS.efMeetings, DEFAULT_HOUSE_WORDS.efDone]).toEqual(["meetings", "On the dot."]);
   });
 
   it("draws today's look in every other theme", () => {
@@ -849,6 +935,45 @@ describe("the words these modes draw", () => {
     expect(en.ClipHooks.pendulum).toBe("When do they line up again?");
     expect(pl.ClipHooks.hoops).toBe("Który koralik wejdzie ostatni?");
     expect(es.ClipHooks.ellipseFoci).toBe("¿Llegan todas al mismo punto?");
+    // each mode asks or says its own thing: the two rows that line up do not share a question, and Hoops says "bolita" as its label does
+    expect([en.ClipHooks.polyrhythm, en.ClipHooks.doublePendulum, en.ClipHooks.orbGrid]).toEqual(["Each one keeps its own beat", "A hair apart at the start", "When do they land as one?"]);
+    expect(es.ClipHooks.hoops).toBe("¿Qué bolita sube la última?");
+    expect(es.Simulator.canvasHouseHoopsUp).toBe("bolitas arriba");
+  });
+
+  it("set each hook whole beside its mode's widest counter: one line, or two at 96 px, with more than half the block", () => {
+    // the widest counter each mode runs with: its numeral and unit at their widest, under its label (a message, or none)
+    const COUNTERS: Record<(typeof LOOP_MODES)[number], { value: string; unit: string; label: (m: (typeof locales)[string]) => string }> = {
+      pendulum: { value: "00.0", unit: "s", label: () => "" },
+      polyrhythm: { value: "00.0", unit: "s", label: () => "" },
+      doublePendulum: { value: "0,000", unit: "", label: (m) => m.Simulator.canvasHouseDpPlucks },
+      // (the count line's longest plural form, the count grouped)
+      orbGrid: { value: "00.0", unit: "s", label: (m) => (m.OrbGrid.canvasHud.match(/\{count\}[^{}]*/g) ?? []).reduce((a, b) => (b.length > a.length ? b : a), "").replace("{count}", "1,089") },
+      starChords: { value: "0", unit: "/ 0", label: (m) => m.Simulator.canvasHouseStarsClosing },
+      hoops: { value: "00", unit: "/ 00", label: (m) => m.Simulator.canvasHouseHoopsUp },
+      ellipseFoci: { value: "000", unit: "", label: (m) => m.Simulator.canvasHouseEfMeetings },
+    };
+    for (const [locale, messages] of Object.entries(locales)) {
+      // Bouncing Orbs has a second counter, with no landing to count down to: the count under its own label
+      const orbs = hookFit(messages.ClipHooks.orbGrid, { value: "00,000", label: messages.Simulator.canvasHouseOrbs });
+      expect(orbs.lines.join(" "), locale).toBe(messages.ClipHooks.orbGrid);
+      expect(orbs.size, locale).toBeGreaterThanOrEqual(HOOK_SIZE_MIN);
+      expect(orbs.share, locale).toBeGreaterThan(0.5);
+      for (const mode of LOOP_MODES) {
+        const hook = messages.ClipHooks[mode];
+        const row = COUNTERS[mode];
+        const fit = hookFit(hook, { value: row.value, unit: row.unit, label: row.label(messages) });
+        const label = `${locale} ${mode}: ${hook} -> ${JSON.stringify(fit.lines)} at ${fit.size}`;
+        expect(fit.lines.join(" "), label).toBe(hook);
+        expect(fit.lines.length, label).toBeLessThanOrEqual(2);
+        expect(fit.size, label).toBeGreaterThanOrEqual(HOOK_SIZE_MIN);
+        for (const line of fit.lines) expect(line.length, label).toBeLessThanOrEqual(HOOK_LINE_MAX);
+        expect(fit.share, label).toBeGreaterThan(0.5);
+      }
+    }
+    // the counted sentence on one line took the hook's room: the strings plucked beside a four-digit count
+    const oneLine = hookFit(en.ClipHooks.doublePendulum, { value: "1,186", unit: "strings plucked" });
+    expect(oneLine.size).toBeLessThan(HOOK_SIZE_MIN);
   });
 
   it("are set in the shared type: no renderer of these modes names a system font or builds a font of its own", () => {

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
 import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
 import { DROP_HOUSE_NOTE_MS, DropHouseNotes, drawDropHouse, drawDropHouseFinale, drawDropLit, dropHouseBallColor, dropPitchShare } from "@/components/simulator/dropRenderer";
-import { HOUSE_NOTE_HOLD, houseNoteColor } from "@/components/simulator/houseEvents";
+import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor } from "@/components/simulator/houseEvents";
 import { beginHouse, endHouse, houseFrame } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SONG_RING_LABELS, SongRingLayer, songHouseColor } from "@/components/simulator/songRingRenderer";
 import { DEFAULT_VORTEX_LABELS, VortexLayer, vortexHouseColor, vortexRingShare } from "@/components/simulator/vortexRenderer";
@@ -20,6 +20,7 @@ import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+import { HOOK_LINE_MAX, HOOK_SIZE_MIN, hookFit } from "./houseHookFit";
 
 /*
  * --- plate-redesign --- The five music modes in the house look: Ball Drop, Beat Drop, Beat Machines, Song Ring and Sound
@@ -247,7 +248,9 @@ describe("Sound Vortex in the house look", () => {
   it("says its words in sentence case, the count split for the head block", () => {
     expect([DEFAULT_VORTEX_LABELS.title, DEFAULT_VORTEX_LABELS.done, DEFAULT_VORTEX_LABELS.pews(4)]).toEqual(["Sound vortex", "All in.", "In: 4"]);
     expect(counterOfText(DEFAULT_VORTEX_LABELS.swallowed(3, 12))).toMatchObject({ value: "3" });
-    expect(canvasSource).toContain("handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : VX.swallowed(vortexView.swallowed, vortexView.slotCount));");
+    // the count in parts, under a label of its own (never the tail of the counted line)
+    expect(canvasSource).toContain("handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : { value: String(vortexView.swallowed), unit: `/ ${vortexView.slotCount}`, label: HW.swallowed });");
+    expect(canvasSource.split("resultInParts(vortexView.swallowed, HW.swallowed);").length).toBe(3); // both endings: the result is the counter as it ended
   });
 });
 
@@ -293,7 +296,8 @@ describe("Song Ring in the house look", () => {
   });
 
   it("hands the count to the head block and names the tune as the verdict, written as a title is", () => {
-    expect(canvasSource).toContain("} else if (songRingView && house) handCounter((L.songRing ?? DEFAULT_SONG_RING_LABELS).count(songRingView.lit, songRingView.total));");
+    expect(canvasSource).toContain("} else if (songRingView && house) handCounter({ value: String(songRingView.lit), unit: `/ ${songRingView.total}`, label: HW.notes });");
+    expect(canvasSource).toContain("houseResult = { value: String(songRingView.lit), unit: `/ ${songRingView.total}`, label: HW.notes };");
     expect(counterOfText(DEFAULT_SONG_RING_LABELS.count(3, 7))).toMatchObject({ value: "3" });
     for (const id of ["twinkle", "ode", "elise", "jacques", "mountain"] as const) {
       const name = DEFAULT_SONG_RING_LABELS.song(id);
@@ -362,7 +366,9 @@ describe("Beat Drop in the house look", () => {
   it("says its words in sentence case with no note sign, the landings counted for the head block", () => {
     expect([DEFAULT_BEAT_DROP_LABELS.title, DEFAULT_BEAT_DROP_LABELS.song, DEFAULT_BEAT_DROP_LABELS.done, DEFAULT_BEAT_DROP_LABELS.bpm(120)]).toEqual(["Beat drop", "Song", "On beat.", "120 BPM"]);
     expect(counterOfText(DEFAULT_BEAT_DROP_LABELS.landings(5, 32))).toMatchObject({ value: "5" });
-    expect(canvasSource).toContain("} else if (bdView && house) handCounter((L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS).landings(bdView.landed, bdView.plannedLandings));");
+    // the landings in parts, "on the beat" the label over the numeral: beside it the words took the hook's room
+    expect(canvasSource).toContain("} else if (bdView && house) handCounter({ value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat });");
+    expect(canvasSource).toContain("if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat };");
   });
 });
 
@@ -480,10 +486,12 @@ describe("Beat Machines in the house look", () => {
     expect(layer.glowing).toBe(oldLayer.glowing);
   });
 
-  it("hands the notes to the head block where no loop HUD brings them, and the tune's name is the verdict", () => {
-    expect(canvasSource).toContain("} else if (machineView && house && !loopHudRef.current) {");
-    expect(canvasSource).toContain("if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}` });");
-    expect(DEFAULT_BEAT_MACHINE_LABELS.tuneSub(15).split(",")[0].replace(/[\d\s]+/g, " ").trim()).toBe("notes");
+  it("hands the notes to the head block in parts, with the loop HUD or without it, and the tune's name is the verdict", () => {
+    expect(canvasSource).toContain("} else if (machineView && house) {");
+    expect(canvasSource).toContain("if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}`, label: HW.notes });");
+    expect(canvasSource).toContain("resultInParts(machineView.plan.notes.length, HW.notes);");
+    expect(DEFAULT_HOUSE_WORDS.notes).toBe("notes");
+    expect(DEFAULT_BEAT_MACHINE_LABELS.tuneSub(15).split(",")[0].replace(/[\d\s]+/g, " ").trim()).toBe(DEFAULT_HOUSE_WORDS.notes);
   });
 });
 
@@ -513,6 +521,99 @@ describe("the words these modes draw", () => {
     expect(en.SongRing.song_elise).toBe("Für Elise");
     expect(pl.SongRing.caption).toBe("Zgadnij melodię");
     expect(es.BeatDrop.canvasDone).toBe("Al pulso.");
+  });
+
+  it("set each hook whole beside its mode's widest counter: one line, or two at 96 px, with more than half the block", () => {
+    // the widest counter each mode runs with: its numeral and unit at their widest, under its label's message
+    const COUNTERS: Record<(typeof MUSIC_MODES)[number], { value: string; unit: string; label: string }> = {
+      drop: { value: "00", unit: "/ 00", label: "canvasHouseDropSettled" },
+      beatDrop: { value: "000", unit: "/ 000", label: "canvasHouseOnBeat" },
+      beatMachine: { value: "000", unit: "/ 000", label: "canvasHouseNotes" },
+      songRing: { value: "00", unit: "/ 00", label: "canvasHouseNotes" },
+      vortex: { value: "000", unit: "/ 000", label: "canvasHouseSwallowed" },
+    };
+    for (const [locale, messages] of Object.entries(locales)) {
+      for (const mode of MUSIC_MODES) {
+        const hook = messages.ClipHooks[mode];
+        const row = COUNTERS[mode];
+        const fit = hookFit(hook, { value: row.value, unit: row.unit, label: messages.Simulator[row.label] });
+        const label = `${locale} ${mode}: ${hook} -> ${JSON.stringify(fit.lines)} at ${fit.size}`;
+        expect(fit.lines.join(" "), label).toBe(hook);
+        expect(fit.lines.length, label).toBeLessThanOrEqual(2);
+        expect(fit.size, label).toBeGreaterThanOrEqual(HOOK_SIZE_MIN);
+        for (const line of fit.lines) expect(line.length, label).toBeLessThanOrEqual(HOOK_LINE_MAX);
+        expect(fit.share, label).toBeGreaterThan(0.5);
+      }
+    }
+    // no two modes of the two families ask the same thing in the same words
+    for (const messages of Object.values(locales)) {
+      const hooks = Object.values(messages.ClipHooks).map((hook) => hook.toLowerCase());
+      expect(new Set(hooks).size).toBe(hooks.length);
+    }
+    expect([en.ClipHooks.beatMachine, en.ClipHooks.songRing]).toEqual(["It plays a tune you know", "Can you name the tune?"]);
+  });
+
+  it("label every counter with a message of its own: lower case, no number in it, never the tail of a counted sentence", () => {
+    const simulatorSource = read("src/components/simulator/Simulator.tsx");
+    const LABELS = ["DropSettled", "DropBalls", "OnBeat", "Notes", "Swallowed", "DpPlucks", "DpHits", "DpChaos", "StarsClosing", "StarsClosed", "HoopsUp", "EfMeetings", "Orbs"];
+    const VERDICTS = ["StarsDone", "HoopsDone", "HoopsInner", "EfDone"];
+    for (const [locale, messages] of Object.entries(locales)) {
+      for (const name of LABELS) {
+        const text = messages.Simulator[`canvasHouse${name}`];
+        const label = `${locale} canvasHouse${name}`;
+        expect(text, label).toBeTruthy();
+        expect(text, label).toBe(text.toLowerCase());
+        expect(text, label).not.toMatch(/[\d[\].!¡?¿;()–—]/);
+        expect(text.length, label).toBeLessThanOrEqual(22);
+      }
+      for (const name of VERDICTS) {
+        const text = messages.Simulator[`canvasHouse${name}`];
+        const label = `${locale} canvasHouse${name}`;
+        expect(text, label).toMatch(/^\p{Lu}[^.!¡?¿;()–—]*\.$/u);
+        expect(text.slice(1), label).toBe(text.slice(1).toLowerCase());
+        expect(text.length, label).toBeLessThanOrEqual(22);
+      }
+      expect(messages.Simulator.canvasHouseHoopsRate, locale).toContain("[rate]");
+      expect(messages.Simulator.canvasHouseHoopsRate, locale).not.toMatch(/[!¡;()–—]/);
+    }
+    // every word reaches the canvas through the page's labels, and the canvas' own defaults are the English messages
+    for (const [key, word] of Object.entries(DEFAULT_HOUSE_WORDS)) {
+      const name = `canvasHouse${key[0].toUpperCase()}${key.slice(1)}`;
+      expect(simulatorSource, name).toContain(`"Simulator.${name}"`);
+      const message = (en.Simulator as unknown as Record<string, string>)[name];
+      expect(typeof word === "function" ? word("0.56") : word, name).toBe(message.replace("[rate]", "0.56"));
+    }
+    // Polish after a number takes the genitive ("3 z 8 koralików"): a label standing alone is in the nominative
+    expect([pl.Simulator.canvasHouseHoopsUp, pl.Simulator.canvasHouseNotes, pl.Simulator.canvasHouseDropBalls]).toEqual(["koraliki w górze", "nuty", "piłki"]);
+    expect([es.Simulator.canvasHouseOnBeat, en.Simulator.canvasHouseDropSettled]).toEqual(["al pulso", "settled"]);
+    // no label is cut out of a counted line any more
+    expect(canvasSource).not.toMatch(/label: [A-Za-z.]+\([^)]*\)\.(replace|split)\(/);
+    expect(canvasSource).not.toContain("counterOfText(hudFrame.counter)");
+  });
+
+  it("groups a count as the frame's language does, with one formatter for every count", () => {
+    expect(houseCount(1186, "en")).toBe("1,186");
+    expect(houseCount(1089, "en")).toBe("1,089");
+    expect(houseCount(1186, "pl")).toBe("1186");
+    expect(houseCount(1186, "es")).toBe("1186");
+    expect(houseCount(12345, "es")).toBe("12.345");
+    expect(houseCount(12345, "pl").replace(/\s/g, " ")).toBe("12 345");
+    expect(houseCount(7)).toBe("7");
+    expect(houseCount(-3, "en")).toBe("0");
+    expect(houseCount(Number.NaN, "en")).toBe("0");
+    expect(houseCount(41.6, "not a locale")).toBe("42");
+  });
+
+  it("break no subtitle on a comma: the loop HUD joins its two lines with one", () => {
+    for (const [locale, messages] of Object.entries(locales)) {
+      for (const [space, keys] of Object.entries(messages)) {
+        for (const [key, text] of Object.entries(keys)) {
+          if (typeof text === "string" && /subtitle/i.test(key)) expect(text, `${locale} ${space}.${key}`).not.toMatch(/[,.:] \/ /);
+        }
+      }
+    }
+    expect(en.Vortex.canvasSubtitleFunnel).toBe("falling in, a marble keeps its spin / so every tighter circle is a faster lap");
+    expect(pl.BeatMachine.canvasSubtitleMarbles).not.toContain(", /");
   });
 
   it("have a hook for each mode in the three locales: a question or a claim of at most two lines of 22 characters", () => {

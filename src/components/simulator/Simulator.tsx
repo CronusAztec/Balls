@@ -4602,6 +4602,28 @@ export default function Simulator() {
       dpPlucks: (n) => t("Simulator.canvasDpPlucks", { count: n }),
       dpHits: (n) => t("Simulator.canvasDpHits", { count: n }),
       dpChaos: (seconds) => fill("Simulator.canvasDpChaos", { seconds }),
+      // --- plate-redesign --- the house look's own labels and verdicts of the music and the loop modes: one message each, so
+      // a label is never cut out of a counted sentence (houseEvents.ts `HouseWords`)
+      houseWords: {
+        dropSettled: t("Simulator.canvasHouseDropSettled"),
+        dropBalls: t("Simulator.canvasHouseDropBalls"),
+        onBeat: t("Simulator.canvasHouseOnBeat"),
+        notes: t("Simulator.canvasHouseNotes"),
+        swallowed: t("Simulator.canvasHouseSwallowed"),
+        dpPlucks: t("Simulator.canvasHouseDpPlucks"),
+        dpHits: t("Simulator.canvasHouseDpHits"),
+        dpChaos: t("Simulator.canvasHouseDpChaos"),
+        starsClosing: t("Simulator.canvasHouseStarsClosing"),
+        starsClosed: t("Simulator.canvasHouseStarsClosed"),
+        starsDone: t("Simulator.canvasHouseStarsDone"),
+        hoopsUp: t("Simulator.canvasHouseHoopsUp"),
+        hoopsRate: (rate) => fill("Simulator.canvasHouseHoopsRate", { rate }),
+        hoopsDone: t("Simulator.canvasHouseHoopsDone"),
+        hoopsInner: t("Simulator.canvasHouseHoopsInner"),
+        efMeetings: t("Simulator.canvasHouseEfMeetings"),
+        efDone: t("Simulator.canvasHouseEfDone"),
+        orbs: t("Simulator.canvasHouseOrbs"),
+      },
       // --- jdm-illusions ---
       illusionRevealed: t("Simulator.canvasIllusionRevealed"),
       illusionCycles: (n) => t("Simulator.canvasIllusionCycles", { count: n }),
