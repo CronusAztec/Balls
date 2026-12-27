@@ -5,9 +5,16 @@
  * scripts/pwa/sw.template.js (see scripts/pwa/build.mjs).
  */
 
-/** Browser UI colour of the installed app and of the address bar: the page background. */
-export const PWA_THEME_COLOR = "#0b0b0d";
-/** Splash-screen background while the installed app starts. */
+/**
+ * Browser UI colour of the installed app and of the address bar: the page background. --- plate-redesign --- The pages are
+ * light paper, and the installed app opens on one (the landing page): the manifest's theme_color and every page's
+ * theme-color meta but the studio's.
+ */
+export const PWA_THEME_COLOR = "#f2f2ed";
+/**
+ * Splash-screen background while the installed app starts: the plate, the near-black tile of the icon it is shown with.
+ * The studio's ground is the same colour, so the simulator route names it as its theme colour.
+ */
 export const PWA_BACKGROUND_COLOR = "#0b0b0d";
 
 /** PNG icons rendered from public/icon.svg by scripts/generate-icons.mjs (committed to public/icons/). */

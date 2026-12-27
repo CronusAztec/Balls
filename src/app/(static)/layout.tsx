@@ -3,10 +3,10 @@ import { SITE_NAME } from "@/lib/site";
 // --- pwa ---
 import PwaRegister from "@/components/site/PwaRegister";
 import { PWA_ICON_FILES, PWA_THEME_COLOR } from "@/lib/pwa";
-import { assetPath } from "@/lib/site";
+import { BASE_PATH, assetPath } from "@/lib/site";
 // --- end pwa ---
 import "../globals.css";
-import { fontVariables } from "../fonts"; // --- site-redesign --- self-hosted type (no font CDN)
+import { preloadSiteFont } from "../fonts"; // --- plate-redesign --- self-hosted type (no font CDN): the faces are in globals.css
 
 // --- review fix (ui-i18n) --- no title here: the language redirect ("/", page.tsx) sets its own and the 404 page renders
 // its localised <title> itself (a layout title would be re-applied by Next over it after hydration)
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   // --- pwa --- the same manifest, icons and iOS home-screen title as the localised pages
   manifest: assetPath("/manifest.webmanifest"),
   icons: { icon: assetPath("/icon.svg"), apple: assetPath(PWA_ICON_FILES.appleTouch) },
-  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" }, // --- plate-redesign --- (dark status text: the pages are light paper)
 };
 
 // --- pwa ---
@@ -29,8 +29,9 @@ export const viewport: Viewport = { themeColor: PWA_THEME_COLOR };
  * Localised pages live under app/[locale] and have their own root layout.
  */
 export default function StaticLayout({ children }: { children: React.ReactNode }) {
+  preloadSiteFont(BASE_PATH); // --- plate-redesign --- the one font file an English page needs, asked for with the stylesheet
   return (
-    <html lang="en" className={`dark ${fontVariables}`} style={{ colorScheme: "dark" }}>
+    <html lang="en">
       <body className="antialiased">
         {children}
         <PwaRegister />

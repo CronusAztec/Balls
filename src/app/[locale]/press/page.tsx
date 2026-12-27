@@ -27,7 +27,7 @@ import { IconDownload } from "@/components/ui/icons";
  */
 
 /** The text colour of the site (`--color-ink` in globals.css, tests/pressPage.test.ts compares the two): the only swatch that is not a code constant. */
-const INK = "#f2f2ed";
+const INK = "#121214"; // --- plate-redesign --- the ink on paper (it was the old dark look's)
 
 const LENGTHS = ["short", "medium", "long"] as const;
 

@@ -11,7 +11,7 @@
  *  - The headline and the line under it come from the `Seo.card.<page>` messages of messages/<locale>.json (the copy rules of
  *    docs/COPY-STYLE.md: at most 42 and 80 characters), with {siteName} filled in. No number of modes or version is drawn: a
  *    committed picture would go stale with the next release.
- *  - The brand mark is public/icon.svg; the type is the site's own (src/fonts, Space Grotesk and Hanken Grotesk, with the latin-ext
+ *  - The brand mark is public/icon.svg; the type is the site's own (src/fonts: Archivo, with the latin-ext
  *    files Polish and Spanish need), embedded in the page because Chromium will not load file:// fonts into a page set from a string.
  *  - The design is flat on purpose (a few solid shapes, one gradient ball): each card stays well under the 150 KB the sharing
  *    sites are happy with. Text stays inside the central 1000x500 pixels that LinkedIn and WhatsApp keep when they crop.
@@ -70,18 +70,20 @@ if ((onlyLocale && !LOCALES.includes(onlyLocale)) || (onlyPage && !PAGES.include
   process.exit(1);
 }
 
-/** The two subset files of a family as @font-face rules with the unicode-range src/app/fonts.ts uses (the browser takes the glyph from the right one). */
-const LATIN = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
-const LATIN_EXT = "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF";
-function fontFaces(family, file, weights) {
-  return [
-    ["latin-ext", LATIN_EXT],
-    ["latin", LATIN],
-  ]
-    .map(([subset, range]) => `@font-face{font-family:"${family}";font-weight:${weights};font-display:block;src:url(data:font/woff2;base64,${read("src", "fonts", `${file}-${subset}.woff2`).toString("base64")}) format("woff2");unicode-range:${range}}`)
-    .join("");
+/**
+ * The site's font files as @font-face rules with the unicode-range src/app/fonts.ts gives each (the browser takes the glyph
+ * from the right one). --- plate-redesign --- The site has one family now, Archivo, with the ampersand of Hanken Grotesk:
+ * both of the card's families are it, so the script still runs; the cards themselves are redrawn with the pictures.
+ */
+const FONT_FILES = [
+  ["archivo-latin-wdth-normal.woff2", "U+000D,U+0020-0025,U+0027-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02BC,U+02C6,U+02DA,U+02DC,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF"],
+  ["archivo-latin-ext-wdth-normal.woff2", "U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+019D,U+01A0-01A1,U+01AF-01B0,U+01C4-01DC,U+01E6-01E7,U+01EA-01EB,U+01FA-021B,U+022A-022D,U+0230-0233,U+0237,U+0259,U+0272,U+02B9-02BA,U+02C7,U+02C9,U+02DD,U+1E24-1E25,U+1E62-1E63,U+1E6C-1E6D,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD,U+20B1-20B2,U+20B5,U+20B9-20BA,U+20BC-20BD,U+2113"],
+  ["ampersand-hanken.woff2", "U+0026"],
+];
+function fontFaces(family) {
+  return FONT_FILES.map(([file, range]) => `@font-face{font-family:"${family}";font-weight:100 900;font-stretch:62% 125%;font-display:block;src:url(data:font/woff2;base64,${read("src", "fonts", file).toString("base64")}) format("woff2");unicode-range:${range}}`).join("");
 }
-const FONTS = fontFaces("OG Display", "space-grotesk", "300 700") + fontFaces("OG UI", "hanken-grotesk", "100 900");
+const FONTS = fontFaces("OG Display") + fontFaces("OG UI");
 
 const iconSvg = read("public", "icon.svg").toString("base64");
 const ICON = `data:image/svg+xml;base64,${iconSvg}`;

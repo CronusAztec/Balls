@@ -28,6 +28,10 @@ import {
   type PaletteEntry,
   type PaletteGroup,
 } from "@/lib/siteDesign";
+import { CLIP_FONT_FAMILY, FALLBACK_FONT_FAMILY, FONT_FACES, FONT_FAMILY, FONT_RANGES } from "@/app/fonts";
+import { FONT_LICENCES } from "@/lib/licences";
+import { PWA_BACKGROUND_COLOR, PWA_THEME_COLOR } from "@/lib/pwa";
+import { INK, PAPER, PLATE } from "@/lib/site";
 import { LAB_GAME_NAMES_EN, MODE_SEARCH_WORDS, SEARCH_LOCALES, SHELF_SEARCH_WORDS, labGameNames, modePaletteWords, modeSearchWords, searchModes, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search ---
 import { RECENT_MODES_KEY, RECENT_MODES_MAX, parseRecentModes, readRecentModes, rememberRecentMode, withRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
 import { BLUEPRINT_CATALOG_IDS } from "@/lib/blueprint/catalog"; // --- mode-search --- (round three S2.3) Mode Lab's games
@@ -715,17 +719,178 @@ describe("SiteRedesign messages", () => {
 });
 
 describe("design rules", () => {
+  const SRC = path.join(__dirname, "..", "src");
+  const css = fs.readFileSync(path.join(SRC, "app", "globals.css"), "utf8");
+  /** The body of the first rule that starts with `head` (to its closing brace at the start of a line or after two spaces). */
+  const rule = (head: string): string => {
+    const at = css.indexOf(head);
+    expect(at, head).toBeGreaterThanOrEqual(0);
+    const open = css.indexOf("{", at);
+    let depth = 0;
+    for (let k = open; k < css.length; k++) {
+      if (css[k] === "{") depth++;
+      else if (css[k] === "}" && --depth === 0) return css.slice(open + 1, k);
+    }
+    throw new Error(`unclosed rule: ${head}`);
+  };
+  const tokens = (body: string): Record<string, string> => Object.fromEntries([...body.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const theme = tokens(rule("@theme {"));
+  const plate = tokens(rule('[data-ground="plate"],\n  :root:has(body > [data-ground="plate"]) {'));
+  const paper = tokens(rule('[data-ground="paper"] {'));
+
+  // --- plate-redesign --- one family, Archivo, in two subset files, and the ampersand of Hanken Grotesk: the files, their two
+  // licence texts and nothing of the three families before them
   it("load the fonts from src/fonts, with their OFL licences next to them", () => {
     const dir = path.join(__dirname, "..", "src", "fonts");
     const files = fs.readdirSync(dir);
-    for (const family of ["space-grotesk", "hanken-grotesk", "jetbrains-mono"]) {
-      expect(files).toContain(`${family}-latin.woff2`);
-      expect(files).toContain(`${family}-latin-ext.woff2`);
+    for (const subset of ["latin", "latin-ext"]) {
+      expect(files).toContain(`archivo-${subset}-wdth-normal.woff2`);
     }
-    expect(files.filter((f) => /^OFL-.*\.txt$/.test(f))).toHaveLength(3);
+    expect(files).toContain("ampersand-hanken.woff2");
+    expect(files.filter((f) => /^OFL-.*\.txt$/.test(f))).toHaveLength(2);
+    expect(files.sort()).toEqual(["OFL-Archivo.txt", "OFL-HankenGrotesk.txt", "ampersand-hanken.woff2", "archivo-latin-ext-wdth-normal.woff2", "archivo-latin-wdth-normal.woff2"]);
+    expect(FONT_LICENCES).toEqual([
+      { name: "Archivo", file: "OFL-Archivo.txt" },
+      { name: "Hanken Grotesk", file: "OFL-HankenGrotesk.txt" },
+    ]);
+    for (const { name, file } of FONT_LICENCES) {
+      const text = fs.readFileSync(path.join(dir, file), "utf8");
+      expect(text).toContain("SIL OPEN FONT LICENSE Version 1.1");
+      expect(text).toMatch(new RegExp(`Copyright .* The ${name} Project Authors`));
+    }
     for (const layout of ["app/[locale]/layout.tsx", "app/(static)/layout.tsx"]) expect(fs.readFileSync(path.join(__dirname, "..", "src", layout), "utf8")).not.toMatch(/fonts\.googleapis/);
   });
+
+  // --- plate-redesign --- the faces are written in globals.css (one hashed file a font, shared by both families) and listed
+  // as data in src/app/fonts.ts: the two say the same, face by face
+  it("declare in globals.css the very faces src/app/fonts.ts lists: Archivo and its narrow alias for a canvas", () => {
+    const declared = [...css.matchAll(/@font-face \{([^}]*)\}/g)]
+      .map((m) => tokensOf(m[1]))
+      .filter((f) => f["font-family"] !== `"${FALLBACK_FONT_FAMILY}"`)
+      .map((f) => ({ family: f["font-family"].replace(/"/g, ""), file: /^url\("\.\.\/fonts\/([^"]+)"\) format\("woff2"\)$/.exec(f.src)?.[1], weight: f["font-weight"], stretch: f["font-stretch"], range: f["unicode-range"], style: f["font-style"], display: f["font-display"] }));
+    expect(declared).toEqual(FONT_FACES.map((f) => ({ ...f, style: "normal", display: "swap" })));
+    expect(FONT_FACES.map((f) => `${f.family}|${f.file}|${f.stretch}`)).toEqual([
+      "Archivo|archivo-latin-wdth-normal.woff2|62% 125%",
+      "Archivo|archivo-latin-ext-wdth-normal.woff2|62% 125%",
+      "Archivo|ampersand-hanken.woff2|62% 125%",
+      "Archivo Clip|archivo-latin-wdth-normal.woff2|62%",
+      "Archivo Clip|archivo-latin-ext-wdth-normal.woff2|62%",
+      "Archivo Clip|ampersand-hanken.woff2|62%",
+    ]);
+    for (const f of FONT_FACES) expect(f.weight).toBe("100 900");
+    // the ampersand face covers the one character, and neither Archivo file is asked for it
+    expect(FONT_RANGES.ampersand).toBe("U+0026");
+    const covers = (range: string, cp: number) => range.split(",").some((part) => { const [a, b = a] = part.replace("U+", "").split("-").map((h) => parseInt(h, 16)); return cp >= a && cp <= b; });
+    expect(covers(FONT_RANGES.latin, 0x26)).toBe(false);
+    expect(covers(FONT_RANGES.latinExt, 0x26)).toBe(false);
+    // an English page never asks for the latin-ext file: no character of the latin file is in its range (the space, the digits, a-z)
+    for (let cp = 0x20; cp <= 0xff; cp++) expect(covers(FONT_RANGES.latinExt, cp), cp.toString(16)).toBe(false);
+    for (const ch of "ąćęłńóśźżĄĆĘŁŃÓŚŹŻáéíñúü¿¡") expect(covers(FONT_RANGES.latin, ch.codePointAt(0)!) || covers(FONT_RANGES.latinExt, ch.codePointAt(0)!), ch).toBe(true);
+    // one family everywhere: the old role names are aliases of it, and the numbers ask for tabular figures
+    expect(theme["--font-sans"]).toBe(`"${FONT_FAMILY}", "${FALLBACK_FONT_FAMILY}", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`);
+    for (const alias of ["--font-display", "--font-heading", "--font-mono"]) expect(theme[alias]).toBe("var(--font-sans)");
+    expect(theme["--font-mono--font-feature-settings"]).toBe('"tnum"');
+    expect(css).toMatch(/@utility num \{\s*font-family: var\(--font-sans\);\s*font-variant-numeric: tabular-nums lining-nums;\s*\}/);
+    expect(CLIP_FONT_FAMILY).toBe("Archivo Clip");
+    expect(css).not.toMatch(/Space Grotesk|JetBrains|next\/font/);
+    expect(fs.readFileSync(path.join(SRC, "app", "fonts.ts"), "utf8")).not.toMatch(/from "next\/font/);
+  });
+
+  // --- plate-redesign --- the two grounds: PAPER is the theme's default, PLATE the scope of the studio, and each gives every
+  // colour name, the old accent names included (a custom property that names another is settled where it is declared)
+  const COLOURS = ["bg", "surface-1", "surface-2", "surface-3", "line", "line-strong", "ink", "ink-2", "ink-3", "ok", "warn", "danger"] as const;
+  const ALIASES = { "--color-accent": "var(--color-ink)", "--color-accent-strong": "var(--color-ink-2)", "--color-accent-dim": "var(--color-ink-2)", "--color-accent-ink": "var(--color-bg)", "--shadow-float": "0 0 0 1px var(--color-line-strong)" };
+  it("give the paper's colours by default and the plate's under data-ground, with every old name still answering", () => {
+    expect(Object.fromEntries(COLOURS.map((c) => [c, theme[`--color-${c}`]]))).toEqual({
+      bg: "#f2f2ed", "surface-1": "#e8e8e2", "surface-2": "#deded7", "surface-3": "#d6d6ce", line: "#d6d6ce", "line-strong": "#74747a",
+      ink: "#121214", "ink-2": "#45454b", "ink-3": "#5c5c63", ok: "#1f6a43", warn: "#7a5200", danger: "#b3261e",
+    });
+    expect(Object.fromEntries(COLOURS.map((c) => [c, plate[`--color-${c}`]]))).toEqual({
+      bg: "#0b0b0d", "surface-1": "#141416", "surface-2": "#1c1c1f", "surface-3": "#28282c", line: "#2a2a2e", "line-strong": "#6c6c74",
+      ink: "#f2f2ed", "ink-2": "#a8a8b0", "ink-3": "#8e8e97", ok: "#7fc79a", warn: "#e9b44c", danger: "#ff5d73",
+    });
+    for (const c of COLOURS) expect(paper[`--color-${c}`], c).toBe(theme[`--color-${c}`]);
+    for (const [name, value] of Object.entries(ALIASES)) for (const scope of [theme, plate, paper]) expect(scope[name], name).toBe(value);
+    expect(theme["--color-plate"]).toBe(plate["--color-bg"]);
+    expect(rule('[data-ground="plate"],\n  :root:has(body > [data-ground="plate"]) {')).toMatch(/color-scheme: dark;/);
+    expect(rule('[data-ground="paper"] {')).toMatch(/color-scheme: light;/);
+    expect(css).toMatch(/:root \{\s*color-scheme: light;/);
+    expect(rule("[data-ground] {")).toMatch(/background-color: var\(--color-bg\);\s*color: var\(--color-ink\);/);
+    // no accent colour and no lime: nothing in the stylesheet is a colour of the old look
+    expect(css).not.toMatch(/#b0f02a|#93d119|#c6ff3d|176 240 42|#f5f5f2/i);
+    // radii 0 and 4, and no shadow or glow: every stock shadow is none, the old float name a 1 px edge
+    for (const [name, value] of Object.entries(theme)) {
+      if (name.startsWith("--radius-")) expect(["0px", "4px"], name).toContain(value);
+      if (name.startsWith("--shadow-") && name !== "--shadow-float") expect(value, name).toBe("0 0 #0000");
+    }
+    expect(theme["--radius-plate"]).toBe("0px");
+    expect(theme["--radius-stage"]).toBe("0px");
+    expect(theme["--radius-control"]).toBe("4px");
+    // the studio's page is the plate: its root and the frame it loads behind
+    expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "page.tsx"), "utf8")).toMatch(/<div data-ground="plate" className="min-h-screen bg-bg text-ink">/);
+    expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "layout.tsx"), "utf8")).toMatch(/<div data-ground="plate" className="min-h-screen bg-bg text-ink"/);
+    for (const layout of ["app/[locale]/layout.tsx", "app/(static)/layout.tsx"]) expect(fs.readFileSync(path.join(SRC, layout), "utf8")).not.toMatch(/colorScheme|className=\{`dark/);
+  });
+
+  it("keep every ink readable on its grounds, and the state colours and the control border visible, on paper and on the plate", () => {
+    const lum = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    for (const [name, scope] of [["paper", theme], ["plate", plate]] as const) {
+      const c = (token: string) => scope[`--color-${token}`];
+      for (const ground of ["bg", "surface-1", "surface-2", "surface-3"]) {
+        expect(ratio(c("ink"), c(ground)), `${name} ink on ${ground}`).toBeGreaterThanOrEqual(11);
+        expect(ratio(c("ink-2"), c(ground)), `${name} ink-2 on ${ground}`).toBeGreaterThanOrEqual(5.9);
+        expect(ratio(c("ink-3"), c(ground)), `${name} ink-3 on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const state of ["ok", "warn", "danger"]) for (const ground of ["bg", "surface-1", "surface-2"]) expect(ratio(c(state), c(ground)), `${name} ${state} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      // the one button: the ground's colour on the ink
+      expect(ratio(c("bg"), c("ink")), `${name} button`).toBeGreaterThanOrEqual(15);
+      // a control's border and the focus ring are seen against the page (WCAG 1.4.11)
+      for (const ground of ["bg", "surface-1", "surface-2"]) expect(ratio(c("line-strong"), c(ground)), `${name} line-strong on ${ground}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("carry the type scale, balanced titles and the 2 px ink focus ring", () => {
+    const step = (name: string) => tokensOf(rule(`@utility type-${name} {`));
+    expect(step("d1")).toEqual({ "font-size": "clamp(3.25rem, 7.4vw, 6.75rem)", "line-height": "0.93", "font-weight": "600", "font-stretch": "62%", "letter-spacing": "0", "text-wrap": "balance" });
+    expect(step("d2")).toEqual({ "font-size": "clamp(2.875rem, 5.6vw, 5rem)", "line-height": "0.95", "font-weight": "600", "font-stretch": "62%", "letter-spacing": "0", "text-wrap": "balance" });
+    expect(step("h2")).toEqual({ "font-size": "1.75rem", "line-height": "1.2", "font-weight": "500", "letter-spacing": "-0.012em" });
+    expect(step("h3")).toEqual({ "font-size": "1.1875rem", "line-height": "1.3", "font-weight": "600", "letter-spacing": "-0.005em" });
+    expect(step("lede")).toEqual({ "font-size": "clamp(1.125rem, 1.5vw, 1.3125rem)", "line-height": "1.45", "font-weight": "400" });
+    expect(step("body")).toEqual({ "font-size": "1.0625rem", "line-height": "1.53", "font-weight": "400" });
+    expect(step("caption")).toEqual({ "font-size": "0.875rem", "line-height": "1.46", "font-weight": "400" });
+    expect(step("ui")).toEqual({ "font-size": "0.875rem", "line-height": "1.25" });
+    expect(step("small")).toEqual({ "font-size": "0.8125rem", "line-height": "1.4" });
+    // nothing under 12 px in the scale, and three weights
+    for (const [name, value] of Object.entries(theme)) if (/^--text-[a-z0-9]+$/.test(name)) expect(parseFloat(value) * 16, name).toBeGreaterThanOrEqual(12);
+    expect([theme["--font-weight-normal"], theme["--font-weight-medium"], theme["--font-weight-semibold"]]).toEqual(["400", "500", "600"]);
+    expect(css).toMatch(/\n  h1 \{\s*text-wrap: balance;\s*\}/);
+    expect(css).toMatch(/:focus-visible \{\s*outline: 2px solid var\(--color-ink\);\s*outline-offset: 2px;\s*\}/);
+  });
+
+  // --- plate-redesign --- the literal copies of the tokens, for what cannot read a stylesheet
+  it("keep the literal copies with the tokens: the site's constants, the installed app's colours and the studio's theme colour", () => {
+    expect(PAPER).toBe(theme["--color-bg"]);
+    expect(INK).toBe(theme["--color-ink"]);
+    expect(PLATE).toBe(plate["--color-bg"]);
+    expect(PWA_THEME_COLOR).toBe(PAPER);
+    expect(PWA_BACKGROUND_COLOR).toBe(PLATE);
+    for (const layout of ["app/[locale]/layout.tsx", "app/(static)/layout.tsx"]) {
+      const text = fs.readFileSync(path.join(SRC, layout), "utf8");
+      expect(text).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_THEME_COLOR \};/);
+      expect(text).toMatch(/preloadSiteFont\(BASE_PATH\);/);
+    }
+    expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "layout.tsx"), "utf8")).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_BACKGROUND_COLOR \};/);
+  });
 });
+
+/** The declarations of one rule's body, by property. */
+function tokensOf(body: string): Record<string, string> {
+  return Object.fromEntries([...body.matchAll(/([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+}
 
 /* --- panel-basics --- the words a visitor types for a setting: the panel's search and the palette find it by them */
 describe("command palette and panel search: the words people type", () => {

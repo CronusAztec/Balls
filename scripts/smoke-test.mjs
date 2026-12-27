@@ -741,7 +741,7 @@ for (const locale of ["en", "pl", "es"]) {
       statuses.push(`${new URL(href).pathname.split("/").slice(-2).join("/")} ${res.status()} ${res.headers()["content-type"] ?? ""}`);
     }
     check("press: the logo (SVG, two PNGs) and the social card are listed for download and every file answers with an image", en.downloads.length === 4 && statuses.every((s) => / 200 image\//.test(s)), `(${statuses.join("; ")})`);
-    check("press: the brand colours are shown with their hex values", ["#93d119", "#b0f02a", "#0b0b0d", "#f2f2ed"].every((hex) => en.colours.includes(hex)), `(${en.colours})`);
+    check("press: the brand colours are shown with their hex values", ["#93d119", "#b0f02a", "#f2f2ed", "#121214"].every((hex) => en.colours.includes(hex)) /* --- plate-redesign --- (the paper and the ink on it; it was the dark page and its light text) */, `(${en.colours})`);
   }
   check(
     "press: the Fight League note says its names and footage are not part of the kit, in every language",
@@ -25849,7 +25849,7 @@ await smokeBlock("tap-feedback", async () => {
   }
   check(
     "tap-feedback: on a phone Pricing in the header's sheet answers too: the sheet closes at the tap and the header shows its accent bar 250 ms after it, before the page arrives, and none once it has",
-    !sheet.error && sheet.before === "none" && sheet.at250.sameUrl && sheet.at250.open === "false" && sheet.at250.marks === 1 && /rgb\(176, 240, 42\)/.test(sheet.at250.shadow) && sheet.at250.footChanged && sheet.arrived.marks === 0 && sheet.arrived.shadow === "none",
+    !sheet.error && sheet.before === "none" && sheet.at250.sameUrl && sheet.at250.open === "false" && sheet.at250.marks === 1 && /rgb\(18, 18, 20\)/.test(sheet.at250.shadow) /* --- plate-redesign --- (the bar is the ink of the paper page; it was the lime accent) */ && sheet.at250.footChanged && sheet.arrived.marks === 0 && sheet.arrived.shadow === "none",
     `(${JSON.stringify(sheet)})`,
   );
 });
@@ -28334,7 +28334,7 @@ await smokeBlock("frame-guide", async () => {
       return { sec: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, past: !!time?.hasAttribute("data-clip-past"), colour: len ? getComputedStyle(len).color : null, text: (len?.textContent ?? "").trim() };
     });
   const pastBy = (p, want, timeout = 20000) => p.waitForFunction((w) => document.querySelector('[data-testid="stage-time"]')?.hasAttribute("data-clip-past") === w, want, { timeout }).then(() => true).catch(() => false);
-  const ACCENT = "rgb(176, 240, 42)";
+  const ACCENT = "rgb(242, 242, 237)"; // --- plate-redesign --- (the studio's ink: the accent token is the ink now; it was the lime)
   const INK3 = "rgb(142, 142, 151)";
   const mark = {};
   {

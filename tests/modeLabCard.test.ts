@@ -5,11 +5,12 @@ import type { Browser, Page } from "playwright";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
+import { FONT_FACES, FONT_FAMILY } from "@/app/fonts";
 
 /*
  * --- review fix (blueprint) --- The Mode Lab card's name reads in full next to its family tag in every language. The poster card
  * (src/components/site/PosterCard.tsx) puts the name in the ui face (500, 14 px) and the tag in the mono face (12 px, upper case,
- * 0.08em tracking). It was one line with the name cut by an ellipsis: "Laboratorium trybów" next to LABORATORIUM, and "Laboratorio
+ * 0.08em tracking). (--- plate-redesign --- Both are the site's one family now, Archivo: the tag at 400, the name at 500.) It was one line with the name cut by an ellipsis: "Laboratorium trybów" next to LABORATORIUM, and "Laboratorio
  * de modos" next to LABORATORIO, took 243 px and read "Laboratorium t…" at every desktop width, so the tag became "Lab" and Spanish
  * says "Lab de modos". (--- mode-shelves --- Since the site lane's shelves the tag sits on a small line of its own above the name,
  * on phones too, and a long name wraps instead of ending in an ellipsis, so neither is cut at any width.) The check keeps the old
@@ -34,13 +35,9 @@ const LOCALES: [string, Messages][] = [
   ["es", es as unknown as Messages],
 ];
 
-/** The site's font files with their unicode ranges, as src/app/fonts.ts declares them (file name → range). */
-function siteFonts(): { file: string; range: string; data: string }[] {
-  const src = fs.readFileSync(path.join(ROOT, "src", "app", "fonts.ts"), "utf8");
-  const out: { file: string; range: string; data: string }[] = [];
-  for (const m of src.matchAll(/src: "\.\.\/fonts\/([a-z-]+\.woff2)"[\s\S]*?prop: "unicode-range", value: "([^"]+)"/g))
-    out.push({ file: m[1], range: m[2], data: fs.readFileSync(path.join(ROOT, "src", "fonts", m[1])).toString("base64") });
-  return out;
+/** The site's font files with their unicode ranges, weights and widths, as src/app/fonts.ts declares the faces of its family. */
+function siteFonts(): { file: string; range: string; weight: string; stretch: string; data: string }[] {
+  return FONT_FACES.filter((f) => f.family === FONT_FAMILY).map((f) => ({ file: f.file, range: f.range, weight: f.weight, stretch: f.stretch, data: fs.readFileSync(path.join(ROOT, "src", "fonts", f.file)).toString("base64") }));
 }
 
 describe("the Mode Lab card, measured in Chromium with the site's fonts", () => {
@@ -50,15 +47,15 @@ describe("the Mode Lab card, measured in Chromium with the site's fonts", () => 
   beforeAll(async () => {
     try {
       const fonts = siteFonts();
-      expect(fonts.map((f) => f.file)).toEqual(expect.arrayContaining(["hanken-grotesk-latin.woff2", "hanken-grotesk-latin-ext.woff2", "jetbrains-mono-latin.woff2", "jetbrains-mono-latin-ext.woff2"]));
+      expect(fonts.map((f) => f.file)).toEqual(["archivo-latin-wdth-normal.woff2", "archivo-latin-ext-wdth-normal.woff2", "ampersand-hanken.woff2"]);
       const { chromium } = await import("playwright");
       browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
       page = await browser.newPage();
       await page.setContent("<!doctype html><html><body></body></html>");
-      // every file as its own face, named after its family (the ext range listed first, as the site's stacks do)
+      // every file as its own face of the one family, with the range, the weights and the widths the site gives it
       await page.evaluate(async (list) => {
         for (const f of list) {
-          const face = new FontFace(f.file.startsWith("hanken") ? "SiteUi" : f.file.startsWith("jetbrains") ? "SiteMono" : "SiteDisplay", `url(data:font/woff2;base64,${f.data})`, { unicodeRange: f.range, weight: "100 900" });
+          const face = new FontFace("SiteUi", `url(data:font/woff2;base64,${f.data})`, { unicodeRange: f.range, weight: f.weight, stretch: f.stretch });
           await face.load();
           document.fonts.add(face);
         }
@@ -89,15 +86,16 @@ describe("the Mode Lab card, measured in Chromium with the site's fonts", () => 
       };
       return list.map((x) => ({
         name: width(x.name, "font-family:SiteUi;font-weight:500;font-size:14px;letter-spacing:normal"),
-        tag: width(x.tag, "font-family:SiteMono;font-weight:400;font-size:12px;letter-spacing:0.08em;text-transform:uppercase"),
-        loaded: document.fonts.check("500 14px SiteUi", x.name) && document.fonts.check("400 12px SiteMono", x.tag.toUpperCase()),
+        tag: width(x.tag, "font-family:SiteUi;font-weight:400;font-size:12px;letter-spacing:0.08em;text-transform:uppercase"),
+        loaded: document.fonts.check("500 14px SiteUi", x.name) && document.fonts.check("400 12px SiteUi", x.tag.toUpperCase()),
       }));
     }, texts);
-    // (the faces loaded – the browser says so – and a mono tag is 0.6 em a letter plus its tracking, so LAB is about 24.5 px.
-    // A Chromium without subpixel text positioning, like the CI runner's, rounds each advance to a whole pixel: 7 px, not
-    // 7.2, so the word may come out up to half a pixel a letter narrower or wider.)
+    // (the faces loaded – the browser says so – and Archivo's L, A and B at weight 400 and its normal width are 0.536, 0.682
+    // and 0.698 em (--- plate-redesign --- the mono face's were 0.6 em each), plus the tracking of each, so LAB is about
+    // 25.9 px. A Chromium without subpixel text positioning, like the CI runner's, rounds each advance to a whole pixel,
+    // so the word may come out up to half a pixel a letter narrower or wider.)
     expect(widths.map((w) => w.loaded)).toEqual(texts.map(() => true));
-    expect(Math.abs(widths[0].tag - 3 * (0.6 * 12 + 0.08 * 12))).toBeLessThanOrEqual(3 * 0.5);
+    expect(Math.abs(widths[0].tag - ((0.536 + 0.682 + 0.698) * 12 + 3 * 0.08 * 12))).toBeLessThanOrEqual(3 * 0.5);
     expect([NARROWEST_CARDS_PX.wall, NARROWEST_CARDS_PX.picker, PHONE_CARD_PX].map((w) => Math.round(w * 10) / 10)).toEqual([186.7, 172, 140]);
     texts.forEach((x, i) => {
       const line = Math.round((widths[i].name + NAME_TAG_GAP_PX + widths[i].tag) * 10) / 10;

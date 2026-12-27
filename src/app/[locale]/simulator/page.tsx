@@ -37,7 +37,9 @@ export default async function SimulatorPage({ params }: { params: Promise<{ loca
   const skeletonLabels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), record: t("Controls.recordVideo") /* --- transport-words --- (round two Z1d) */, failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
   return (
     <NextIntlClientProvider messages={pickMessages(messages, studioClientNamespaces(Object.keys(messages)))}>
-      <div className="min-h-screen bg-bg text-ink">
+      {/* --- plate-redesign --- the studio's page is a plate as a whole: its root is the body's child, so the document, the
+          tooltips' layer and the dialogs read the plate's tokens too (globals.css) */}
+      <div data-ground="plate" className="min-h-screen bg-bg text-ink">
         <JsonLd data={breadcrumbs} />
         <Navbar variant="studio" />
         {/* --- review fix (site-static) --- the page's main heading for search and screen readers, outside the Suspense boundary */}

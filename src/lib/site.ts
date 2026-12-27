@@ -44,6 +44,19 @@ export function pageUrl(locale: string, path = ""): string {
   return `${SITE_URL}/${locale}${clean}/`;
 }
 
-/** Accent colour used across the UI (buttons, sliders, active states). */
+/**
+ * --- plate-redesign --- The site's own colours as literals, for what cannot read a CSS token (the Press page's swatches, a
+ * script): the paper of the pages, the ink on it and the plate of the studio and of every picture. The tokens of
+ * src/app/globals.css are the source; tests/siteRedesign.test.ts holds the copies to them.
+ */
+export const PAPER = "#f2f2ed";
+export const INK = "#121214";
+export const PLATE = "#0b0b0d";
+
+/**
+ * The lime of the old look. The pages and the studio have no accent colour any more (globals.css: the accent tokens are
+ * the ink). These two stay for what still draws with them: the mode renderers on the canvas, the offline page
+ * (scripts/pwa/build.mjs reads them from this file) and the Press page's swatches, until each is redrawn.
+ */
 export const ACCENT = "#93d119";
 export const ACCENT_LIGHT = "#b0f02a";

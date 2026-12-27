@@ -1,9 +1,15 @@
+import type { Viewport } from "next";
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import StudioSkeleton from "@/components/simulator/studio/StudioSkeleton";
 import { SkeletonModeFill, StudioLoadingHeader } from "@/components/simulator/studio/StudioLoading";
 import { BASE_PATH } from "@/lib/site";
 import { MODE_IDS } from "@/lib/physics/types";
+import { PWA_BACKGROUND_COLOR } from "@/lib/pwa";
+
+// --- plate-redesign --- the studio is a plate: the browser's own bar is the plate's colour here (the installed app's splash
+// colour, the same near-black), where every other page says the paper's
+export const viewport: Viewport = { themeColor: PWA_BACKGROUND_COLOR };
 
 /*
  * --- review fix (studio-first-open) --- The studio's layout: a Suspense boundary around the simulator page, whose fallback
@@ -24,7 +30,7 @@ export default async function SimulatorLayout({ children, params }: { children: 
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-bg text-ink">
+        <div data-ground="plate" className="min-h-screen bg-bg text-ink" /* --- plate-redesign --- the plate, as the page it stands in for */>
           <StudioLoadingHeader />
           <div id="content">
             <StudioSkeleton names={names} base={BASE_PATH} labels={labels} fill={<SkeletonModeFill names={names} base={BASE_PATH} />} />

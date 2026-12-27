@@ -171,8 +171,11 @@ describe("the press page reads the code, not typed numbers", () => {
     const ink = /const INK = "(#[0-9a-f]{6})"/.exec(PAGE)![1];
     expect(css).toContain(`--color-ink: ${ink};`);
     expect(css).toContain(`--color-bg: ${PWA_THEME_COLOR};`);
-    expect(css).toContain(`--color-accent-dim: ${ACCENT};`);
-    expect(css).toContain(`--color-accent: ${ACCENT_LIGHT};`);
+    // --- plate-redesign --- the site has no accent colour any more: its accent tokens are the ink, and the two lime constants
+    // the page still shows as swatches (the clip renderers' colour until the page's lane redraws them) are in no stylesheet
+    expect(css).toContain("--color-accent-dim: var(--color-ink-2);");
+    expect(css).toContain("--color-accent: var(--color-ink);");
+    for (const lime of [ACCENT, ACCENT_LIGHT]) expect(css.toLowerCase()).not.toContain(lime);
   });
 
   it("links logo files that already ship, at the sizes it names, and a social card in every language", () => {

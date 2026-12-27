@@ -1,21 +1,98 @@
 @import "tailwindcss";
 
 /*
- * --- site-redesign --- Design tokens: "the stage and the desk".
- * The simulation is the performer; everything around it is a quiet, precise, dark desk. Components select colours,
- * type, radii and motion through these semantic tokens only (bg-surface-2, text-ink-2, border-line, bg-accent …);
- * colours that are content (team colours, ball colours, theme presets, canvas drawing) stay as they are.
- * See README → "Design" for the type roles, layout zones and breakpoints.
+ * --- plate-redesign --- The faces: one family, Archivo (variable: weight 100 to 900, width 62 to 125), from src/fonts (the
+ * bundler serves each file once, under a hashed name in /_next/static/media). src/app/fonts.ts says why they are written
+ * here and holds the same list as data; tests/siteRedesign.test.ts keeps the two together.
+ *  - "Archivo": the latin file, the latin-ext file (only what the latin file lacks, so an English page never asks for it)
+ *    and the ampersand of Hanken Grotesk in place of Archivo's "Et" shape, with the very descriptors of the main faces.
+ *  - "Archivo Clip": the same three files pinned to the narrow width, for a canvas: ctx.font = '600 96px "Archivo Clip"'.
+ *  - "Archivo Fallback": Arial with Archivo's width and line at weight 400, so the text does not move when the file is in.
+ */
+@font-face {
+  font-family: "Archivo";
+  src: url("../fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+000D,U+0020-0025,U+0027-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02BC,U+02C6,U+02DA,U+02DC,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("../fonts/archivo-latin-ext-wdth-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+019D,U+01A0-01A1,U+01AF-01B0,U+01C4-01DC,U+01E6-01E7,U+01EA-01EB,U+01FA-021B,U+022A-022D,U+0230-0233,U+0237,U+0259,U+0272,U+02B9-02BA,U+02C7,U+02C9,U+02DD,U+1E24-1E25,U+1E62-1E63,U+1E6C-1E6D,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD,U+20B1-20B2,U+20B5,U+20B9-20BA,U+20BC-20BD,U+2113;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("../fonts/ampersand-hanken.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0026;
+}
+@font-face {
+  font-family: "Archivo Clip";
+  src: url("../fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+000D,U+0020-0025,U+0027-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02BC,U+02C6,U+02DA,U+02DC,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF;
+}
+@font-face {
+  font-family: "Archivo Clip";
+  src: url("../fonts/archivo-latin-ext-wdth-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-0130,U+0132-0151,U+0154-017F,U+018F,U+0192,U+019D,U+01A0-01A1,U+01AF-01B0,U+01C4-01DC,U+01E6-01E7,U+01EA-01EB,U+01FA-021B,U+022A-022D,U+0230-0233,U+0237,U+0259,U+0272,U+02B9-02BA,U+02C7,U+02C9,U+02DD,U+1E24-1E25,U+1E62-1E63,U+1E6C-1E6D,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD,U+20B1-20B2,U+20B5,U+20B9-20BA,U+20BC-20BD,U+2113;
+}
+@font-face {
+  font-family: "Archivo Clip";
+  src: url("../fonts/ampersand-hanken.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62%;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0026;
+}
+@font-face {
+  font-family: "Archivo Fallback";
+  src: local("Arial");
+  size-adjust: 97.68%;
+  ascent-override: 89.88%;
+  descent-override: 21.5%;
+  line-gap-override: 0%;
+}
+
+/*
+ * --- plate-redesign --- Design tokens: "The Plate". Two grounds, one set of names.
+ *  - PAPER, the default: a page is a sheet of light neutral paper with black type, hairlines and one black button.
+ *  - PLATE, under [data-ground="plate"] (the rule after this block): the studio, every dialog opened from it and the inside
+ *    of a plate, the near-black of the clip itself.
+ * Components select colours, type, radii and motion through these semantic tokens only (bg-surface-2, text-ink-2,
+ * border-line ...). There is no accent colour: colour lives in the pictures. Colours that are content (team colours,
+ * ball colours, theme presets, canvas drawing) stay as they are. Contrast ratios: the tables of the design spec, and
+ * tests/siteRedesign.test.ts computes them from the values written here.
  */
 @theme {
-  /* Type roles – the faces are self-hosted by next/font/local (src/app/fonts.ts). The latin-ext face comes first: it only
-     covers its unicode-range, every other glyph falls through to the latin face and its metric fallback. */
-  --font-sans: var(--font-ui-ext), var(--font-ui-latin), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-display-ext), var(--font-display-latin), var(--font-ui-latin), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono-ext), var(--font-mono-latin), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-heading: var(--font-display);
+  /* Type: one family. The old role names stay as aliases until the chrome has left them: display and heading are the
+     family itself, mono is the family with tabular figures (it was the face of every number that changes or lines up). */
+  --font-sans: "Archivo", "Archivo Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-mono--font-feature-settings: "tnum";
 
-  /* Modular scale: 12 / 13 / 14 / 16 / 20 / 24 / 32 / 48 / 64 – text at 1.5, display at 1.1–1.2. */
+  /* Modular scale: 12 / 13 / 14 / 16 / 20 / 24 / 32 / 48 / 64 – text at 1.5, display at 1.1–1.2. Nothing under 12 px.
+     The design's own steps (d1, d2, h2, h3, lede, body, caption, ui, small) are the type-* utilities below. */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
   --text-sm: 0.8125rem;
@@ -35,55 +112,62 @@
   --text-4xl: 4rem;
   --text-4xl--line-height: 1.1;
 
-  /* Three weights: 400 text, 500 interface, 700 display. */
+  /* Three weights: 400 text, 500 interface, 600 titles and names. Heavier names fold onto 700 until the chrome has left them. */
   --font-weight-normal: 400;
   --font-weight-medium: 500;
-  --font-weight-semibold: 500;
+  --font-weight-semibold: 600;
   --font-weight-bold: 700;
   --font-weight-extrabold: 700;
   --font-weight-black: 700;
 
-  --tracking-display: -0.03em;
+  --tracking-display: -0.012em;
   --tracking-label: 0.08em;
 
-  /* Colour: a near-black stage, surfaces 3–4 % lighter per step, hairlines, three inks, one accent. */
-  --color-bg: #0b0b0d;
-  --color-surface-1: #121215;
-  --color-surface-2: #18181c;
-  --color-surface-3: #202025;
-  --color-line: rgb(242 242 237 / 0.1);
-  --color-line-strong: rgb(242 242 237 / 0.18);
-  --color-ink: #f2f2ed;
-  --color-ink-2: #a8a8b0;
-  --color-ink-3: #8e8e97;
-  --color-accent: #b0f02a;
-  --color-accent-strong: #c6ff3d;
-  --color-accent-dim: #93d119;
-  --color-accent-ink: #0b0b0d;
-  --color-ok: #5ad17a;
-  --color-warn: #f2b84b;
-  --color-danger: #f47272;
+  /* Colour, PAPER: the page, three surface steps, a hairline and a control border, three inks and three state colours. */
+  --color-bg: #f2f2ed;
+  --color-surface-1: #e8e8e2;
+  --color-surface-2: #deded7;
+  --color-surface-3: #d6d6ce;
+  --color-line: #d6d6ce;
+  --color-line-strong: #74747a;
+  --color-ink: #121214;
+  --color-ink-2: #45454b;
+  --color-ink-3: #5c5c63;
+  --color-ok: #1f6a43;
+  --color-warn: #7a5200;
+  --color-danger: #b3261e;
+  /* The ground of a picture, on either ground: a clip sits on the page as a dark, square-cornered plate. */
+  --color-plate: #0b0b0d;
+  /* The old accent names, aliases until the chrome has left them: the accent is the ink, and what stood on it is the ground. */
+  --color-accent: var(--color-ink);
+  --color-accent-strong: var(--color-ink-2);
+  --color-accent-dim: var(--color-ink-2);
+  --color-accent-ink: var(--color-bg);
 
-  /* Radii: 6 px controls, 10 px panels, 16 px for the stage frame only. The stock scale is folded onto these so every
-     section of the panel follows. */
+  /* Radii: 0 for plates, pictures, the stage frame and tables; 4 px for controls, fields, chips, dialogs and toasts. The
+     stock scale and the old panel and stage names are folded onto the two. */
+  --radius-plate: 0px;
+  --radius-control: 4px;
+  --radius-xs: 4px;
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 6px;
-  --radius-xl: 10px;
-  --radius-2xl: 10px;
-  --radius-3xl: 10px;
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-stage: 16px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
+  --radius-panel: 4px;
+  --radius-stage: 0px;
 
-  /* Elevation comes from the surface steps; one soft shadow for floating sheets and dialogs. */
+  /* No shadows and no glows: a floating sheet is told from the page by its surface step and a 1 px edge. The old name
+     for a float's shadow is that edge, until the chrome has left it. */
   --shadow-xs: 0 0 #0000;
   --shadow-sm: 0 0 #0000;
   --shadow-md: 0 0 #0000;
   --shadow-lg: 0 0 #0000;
   --shadow-xl: 0 0 #0000;
   --shadow-2xl: 0 0 #0000;
-  --shadow-float: 0 24px 64px -16px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(242 242 237 / 0.1);
+  --shadow-float: 0 0 0 1px var(--color-line-strong);
 
   /* Motion: 150–200 ms ease-out for panels, sheets and dialogs; a gentle pulse on the recording dot. */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -123,15 +207,147 @@
   }
 }
 
-/* Mono readouts with tabular figures (seeds, timers, slider values, number fields, keyboard hints). */
-@utility num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums slashed-zero;
+/*
+ * --- plate-redesign --- The two grounds as scopes. A root that carries data-ground="plate" (the simulator page, a dialog
+ * the studio opens, the inside of a plate) and everything in it reads the PLATE values under the same names; a
+ * data-ground="paper" inside it reads PAPER again. A page that is a plate as a whole (its root is the body's child) turns
+ * the document to the plate too, so what it draws outside its root (a tooltip's layer, a tab's hover label), the page
+ * behind an overscroll and the scrollbars are the plate's. The aliases are written again in every scope: a custom
+ * property that names another is settled where it is declared, and its settled value is what a child inherits.
+ * In the base layer, so a utility restyles a scope's own ground (a dialog is bg-surface-1).
+ */
+@layer base {
+  [data-ground="plate"],
+  :root:has(body > [data-ground="plate"]) {
+    --color-bg: #0b0b0d;
+    --color-surface-1: #141416;
+    --color-surface-2: #1c1c1f;
+    --color-surface-3: #28282c;
+    --color-line: #2a2a2e;
+    --color-line-strong: #6c6c74;
+    --color-ink: #f2f2ed;
+    --color-ink-2: #a8a8b0;
+    --color-ink-3: #8e8e97;
+    --color-ok: #7fc79a;
+    --color-warn: #e9b44c;
+    --color-danger: #ff5d73;
+    --color-accent: var(--color-ink);
+    --color-accent-strong: var(--color-ink-2);
+    --color-accent-dim: var(--color-ink-2);
+    --color-accent-ink: var(--color-bg);
+    --shadow-float: 0 0 0 1px var(--color-line-strong);
+    color-scheme: dark;
+  }
+  [data-ground="paper"] {
+    --color-bg: #f2f2ed;
+    --color-surface-1: #e8e8e2;
+    --color-surface-2: #deded7;
+    --color-surface-3: #d6d6ce;
+    --color-line: #d6d6ce;
+    --color-line-strong: #74747a;
+    --color-ink: #121214;
+    --color-ink-2: #45454b;
+    --color-ink-3: #5c5c63;
+    --color-ok: #1f6a43;
+    --color-warn: #7a5200;
+    --color-danger: #b3261e;
+    --color-accent: var(--color-ink);
+    --color-accent-strong: var(--color-ink-2);
+    --color-accent-dim: var(--color-ink-2);
+    --color-accent-ink: var(--color-bg);
+    --shadow-float: 0 0 0 1px var(--color-line-strong);
+    color-scheme: light;
+  }
+  [data-ground] {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+  }
 }
 
-/* A label in the hardware style: uppercase, wide tracking, mono. */
+/*
+ * --- plate-redesign --- The type scale. One class a step: size, line, weight and width together.
+ *   type-d1       the home title                                   clamp(52px, 7.4vw, 108px) / 0.93, 600, narrow
+ *   type-d2       every other page title, prices, the time readout  clamp(46px, 5.6vw, 80px) / 0.95, 600, narrow
+ *   type-h2       section heads                                     28 / 1.2, 500
+ *   type-h3       row titles, a question                            19 / 1.3, 600
+ *   type-lede     the paragraph under a title                       18 to 21 / 1.45, 400
+ *   type-body     reading text                                      17 / 1.53, 400
+ *   type-caption  under a plate (the name in 600)                   14 / 1.46, 400
+ *   type-ui       controls, panels (400 to 600: the weight is the caller's)   14 / 1.25
+ *   type-small    group labels, foot lines (400 to 500)             13 / 1.4
+ * The narrow width (font-stretch: 62%) is the clip's voice: the one title of a page, and the words inside a plate. No
+ * step is in capitals, letter-spaced or under 12 px. Titles balance their lines, so a long Polish title breaks evenly.
+ */
+@utility type-d1 {
+  font-size: clamp(3.25rem, 7.4vw, 6.75rem);
+  line-height: 0.93;
+  font-weight: 600;
+  font-stretch: 62%;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+@utility type-d2 {
+  font-size: clamp(2.875rem, 5.6vw, 5rem);
+  line-height: 0.95;
+  font-weight: 600;
+  font-stretch: 62%;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+@utility type-h2 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+@utility type-h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+@utility type-lede {
+  font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
+  line-height: 1.45;
+  font-weight: 400;
+}
+@utility type-body {
+  font-size: 1.0625rem;
+  line-height: 1.53;
+  font-weight: 400;
+}
+@utility type-caption {
+  font-size: 0.875rem;
+  line-height: 1.46;
+  font-weight: 400;
+}
+@utility type-ui {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+@utility type-small {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+/* The narrow width alone, and back: for a price or a readout inside a line of another step. */
+@utility type-narrow {
+  font-stretch: 62%;
+}
+@utility type-normal {
+  font-stretch: 100%;
+}
+
+/* Readouts with tabular figures (seeds, timers, slider values, number fields, keyboard hints): Archivo's figures are
+   proportional until it is asked for the tabular ones, and a number that changes must not move what stands beside it. */
+@utility num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The old label style: uppercase, wide tracking. (--- plate-redesign --- in the one family now; the design has no label
+   in capitals, and the chrome's lanes take it out call by call.) */
 @utility eyebrow {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-xs);
   line-height: 1.5;
   letter-spacing: var(--tracking-label);
@@ -158,8 +374,17 @@
 
 /* Base elements – in the base layer, so the utilities can restyle them. */
 @layer base {
+  /* --- plate-redesign --- paper is light: the browser's own controls and scrollbars follow (a plate scope says dark).
+     The font variables the old loader used to set on <html>, which the Fight League renderer reads for its canvas
+     type (fightLeague/text.ts): all the one family now. Here, not in the theme: nothing in a stylesheet reads them. */
   :root {
-    color-scheme: dark;
+    color-scheme: light;
+    --font-ui-latin: "Archivo";
+    --font-ui-ext: "Archivo";
+    --font-display-latin: "Archivo";
+    --font-display-ext: "Archivo";
+    --font-mono-latin: "Archivo";
+    --font-mono-ext: "Archivo";
   }
 
   html {
@@ -190,9 +415,13 @@
     font-family: var(--font-display);
     letter-spacing: var(--tracking-display);
   }
+  /* --- plate-redesign --- a page's title balances its lines */
+  h1 {
+    text-wrap: balance;
+  }
 
   ::selection {
-    background: rgb(176 240 42 / 0.3);
+    background: color-mix(in srgb, var(--color-ink, #808080) 22%, transparent);
     color: var(--color-ink);
   }
 
@@ -203,9 +432,10 @@
   }
 }
 
-/* Focus: an accent ring on every interactive element (keyboard focus; text fields show it on any focus). */
+/* Focus: a 2 px ink ring, 2 px off the control, on both grounds and on every interactive element (keyboard focus; text
+   fields show it on any focus). */
 :where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [contenteditable="true"]):not([data-no-ring]):focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
 :where(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea):focus-visible {
@@ -267,10 +497,10 @@ input[type="range"]::-moz-range-thumb {
   transition: none;
 }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
-  background: var(--color-accent);
+  background: var(--color-ink);
 }
 input[type="range"]:focus-visible::-moz-range-thumb {
-  background: var(--color-accent);
+  background: var(--color-ink);
 }
 input[type="range"]:disabled {
   cursor: not-allowed;
@@ -279,17 +509,18 @@ input[type="range"]:disabled {
 input[type="range"]:disabled::-webkit-slider-thumb {
   cursor: not-allowed;
 }
-/* --- review fix (ui-i18n) --- a visible keyboard focus ring on the sliders (WCAG 2.4.7): the track gets an accent outline
-   and the thumb a wider halo, only for keyboard focus (:focus-visible), not for a mouse drag. */
+/* --- review fix (ui-i18n) --- a visible keyboard focus ring on the sliders (WCAG 2.4.7): the track gets the ink outline
+   and the thumb a ring of its own (the ground, then the ink: --- plate-redesign --- it was a lime halo), only for keyboard
+   focus (:focus-visible), not for a mouse drag. */
 input[type="range"]:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-ink);
   outline-offset: 3px;
 }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgb(176 240 42 / 0.5);
+  box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-ink);
 }
 input[type="range"]:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px rgb(176 240 42 / 0.5);
+  box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-ink);
 }
 /* --- phone-studio --- (round three S1.1) on a touch screen a slider fits a thumb: a 32 px hit area and a 24 px thumb (it
    was 20 px with a 14 px thumb, as with a mouse). The track is drawn 4 px high as before. Outside every layer, as the
@@ -381,9 +612,10 @@ input[type="checkbox"].switch:checked::after {
   animation: var(--animate-fade-in);
 }
 
-/* Native <dialog> (components/ui/Dialog.tsx): the scrim and the opening motion. */
+/* Native <dialog> (components/ui/Dialog.tsx): the scrim and the opening motion. --- plate-redesign --- The scrim is the
+   dialog's own ground at 60 % (a browser whose backdrop does not inherit the dialog's tokens gets the plate's). */
 dialog.ui-dialog::backdrop {
-  background: rgb(5 5 6 / 0.72);
+  background: color-mix(in srgb, var(--color-bg, #0b0b0d) 60%, transparent);
 }
 dialog.ui-dialog[open] {
   animation: var(--animate-dialog-in);
@@ -664,7 +896,6 @@ dialog.ui-dialog[open] {
       height: calc(var(--studio-sheet-h) - var(--studio-rail-h));
       border-top: 1px solid var(--color-line-strong);
       border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-      box-shadow: var(--shadow-float);
       animation: var(--animate-sheet-in);
     }
     .studio-panel-body {
@@ -881,7 +1112,6 @@ dialog.ui-dialog[open] {
     border-radius: var(--radius-panel);
     background: var(--color-surface-1);
     padding: 8px 8px 8px 12px;
-    box-shadow: var(--shadow-float);
     /* --- steady-desk --- (round five S3.2) the card fades in over the stage's foot, its done line with it (it came in one
        frame, where the chip above it, the menus and the dialogs fade); opacity only: the stage and the page keep still */
     animation: var(--animate-appear);
