@@ -17,7 +17,7 @@ Every string a visitor reads follows this page: messages/*.json (site namespaces
 
 - No dashes as punctuation: no em-dash (—) and no spaced en-dash ( – ). Full stop, comma or a new sentence instead. Ranges inside a number keep an unspaced en-dash (1–2.5 GB). Page titles keep " – {siteName}" as the title separator only.
 - No semicolons.
-- No parentheses in running copy (any string of 80 characters or more). A short UI label may use them ("Card (Stripe)").
+- No parentheses in running copy (any string of 80 characters or more). A short UI label may use them ("Label (optional)").
 - No colon lists in marketing copy. A tooltip that defines the options of one control may use "Option: what it does." lines. A status label may use a label colon ("Pro: {plan} until {date}").
 - Separators in status lines are the middle dot (" · ").
 - British spelling: colour, centre, customise, licence, favourite. Mode names are fixed product names and do not change (Color Match is the recorded exception).

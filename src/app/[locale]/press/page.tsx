@@ -43,6 +43,8 @@ const ruledRow = "grid gap-x-6 gap-y-1 border-b border-line py-3.5 sm:grid-cols-
 const rowName = "min-w-0 break-words text-[0.9375rem] font-semibold leading-[1.47] text-ink";
 const rowText = "min-w-0 text-base leading-[1.5] text-ink-2";
 const textLink = "text-link font-medium";
+// --- plate-redesign --- (pages review) a link that stands by itself is 44 px tall on a touch screen
+const touchLink = "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center";
 const plate = "flex aspect-square items-center justify-center overflow-hidden bg-surface-1";
 const plateName = "mt-2.5 block text-[0.9375rem] font-semibold leading-[1.35] text-ink decoration-2 underline-offset-4 group-hover:underline";
 
@@ -89,11 +91,11 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
       );
     };
   const contactLink = SUPPORT_EMAIL ? (
-    <a href={`mailto:${SUPPORT_EMAIL}`} className={textLink} data-testid="press-contact-email">
+    <a href={`mailto:${SUPPORT_EMAIL}`} className={`${textLink} ${touchLink}`} data-testid="press-contact-email">
       {SUPPORT_EMAIL}
     </a>
   ) : (
-    <Link href="/feedback" className={textLink} data-testid="press-contact-feedback">
+    <Link href="/feedback" className={`${textLink} ${touchLink}`} data-testid="press-contact-feedback">
       {t("facts.contactFeedback")}
     </Link>
   );

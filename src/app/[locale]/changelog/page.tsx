@@ -46,6 +46,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return pageMetadata({ locale, path: "/changelog", title: t("metaTitle", v), description: t("metaDescription", v) });
 }
 
+// --- plate-redesign --- (pages review) a version's link is 44 px tall on a touch screen: the padding is the tap area and
+// the margins take it back, so the line keeps its height
+const touchPad = "[@media(pointer:coarse)]:-my-[13px] [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-[13px]";
+
 export default async function ChangelogPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -89,7 +93,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
               {newest.map((r, i) => (
                 <span key={r.id}>
                   {i > 0 && " · "}
-                  <a href={`#${r.id}`} className="text-link text-ink-2">
+                  <a href={`#${r.id}`} className={`text-link text-ink-2 ${touchPad}`}>
                     {nameOf(r)}
                   </a>
                 </span>
@@ -100,7 +104,10 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
             </span>
           </>
         }
-        toc={CHANGELOG.map((r) => ({ id: r.id, label: nameOf(r) }))}
+        // --- plate-redesign --- (pages review) the contents rail follows the filter: an entry carries its product, and the
+        // page hides the other product's entries by the list's own rule
+        toc={CHANGELOG.map((r) => ({ id: r.id, label: nameOf(r), group: r.product }))}
+        mainClassName="has-[#cl-site:checked]:[&_[data-toc-group=app]]:hidden has-[#cl-app:checked]:[&_[data-toc-group=site]]:hidden"
         tocLabel={site("prose.onThisPage")}
         plain
         width="wide"
@@ -117,8 +124,10 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
           data-testid="changelog-list"
         >
           <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            {/* (floated: a legend that floats is laid out with the radios, on their line) */}
-            <legend className="float-left text-[0.9375rem] font-medium text-ink">{t("filterLabel")}</legend>
+            {/* (floated: a legend that floats is laid out with the radios, on their line)
+                --- plate-redesign --- (pages review) from 640 px; on a phone it is the group's own line over the three radios,
+                which then fit one row in English and Spanish (the Polish third radio is too long for it and still wraps) */}
+            <legend className="text-[0.9375rem] font-medium text-ink sm:float-left">{t("filterLabel")}</legend>
             {FILTERS.map((f) => (
               <span key={f} className="inline-flex items-center gap-2">
                 <input type="radio" name="changelog-filter" id={`cl-${f}`} value={f} defaultChecked={f === "all"} className="h-4 w-4 shrink-0 cursor-pointer" />
@@ -135,7 +144,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                 <section id={r.id} aria-labelledby={`${r.id}-h`} className="grid scroll-mt-24 gap-x-6 gap-y-5 pb-10 pt-6 md:grid-cols-12 md:pb-12">
                   <header className="min-w-0 md:col-span-4 lg:col-span-3">
                     <h2 id={`${r.id}-h`} className="type-h3 text-ink">
-                      <a href={`#${r.id}`} className="decoration-2 underline-offset-4 hover:underline">
+                      <a href={`#${r.id}`} className={`decoration-2 underline-offset-4 hover:underline ${touchPad}`}>
                         {nameOf(r)}
                       </a>
                     </h2>
@@ -185,7 +194,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
               {t("feedback")}
             </Link>
           </span>
-          <Link href="/download" className="text-link font-medium">
+          <Link href="/download" className={`text-link font-medium ${touchPad}`}>
             {t("download")}
           </Link>
         </p>

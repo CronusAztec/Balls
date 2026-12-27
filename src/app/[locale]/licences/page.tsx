@@ -25,7 +25,8 @@ function LicenceBlock({ item }: { item: ThirdPartyLicence }) {
   const label = [item.name, item.version].filter(Boolean).join(" ");
   return (
     <details data-testid="licence" data-licence-name={item.name}>
-      <summary>
+      {/* --- plate-redesign --- (pages review) 44 px tall on a touch screen */}
+      <summary className="[@media(pointer:coarse)]:py-[9px]">
         {label}
         {item.licence ? ` · ${item.licence}` : ""}
       </summary>

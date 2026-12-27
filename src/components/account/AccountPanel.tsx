@@ -36,6 +36,8 @@ const mainClass = (embedded: boolean) => cx("min-w-0", !embedded && "md:col-span
 const h2Class = "type-h3 text-ink";
 const sideText = "mt-2 text-[0.9375rem] leading-[1.47] text-ink-2";
 const textLink = "text-link font-medium";
+// --- plate-redesign --- (pages review) a link that stands by itself is 44 px tall on a touch screen
+const touchLink = "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center";
 const fieldInput = pageInputClass;
 
 /** One plain sentence about a state, in the state's colour. */
@@ -224,7 +226,9 @@ function ChannelRow({ view, s, t }: { view: AccountView; s: PublishSnapshot; t: 
   return (
     <li className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-line py-2.5" data-account-channel={view.id} data-platform={view.platform}>
       <Avatar src={view.avatar} name={view.name} />
-      <span className="min-w-[9rem] flex-1 truncate text-base text-ink" title={view.note ?? label}>
+      {/* --- plate-redesign --- (pages review) the name gives way sooner (5 rem, not 9): on a phone a long "Reconnect" (pl, es)
+          and the remove button stay on the name's line */}
+      <span className="min-w-[5rem] flex-1 truncate text-base text-ink" title={view.note ?? label}>
         {label}
       </span>
       {view.expired && (
@@ -452,10 +456,10 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
         <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
           <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
           <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
-            <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={textLink}>
+            <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={cx(textLink, touchLink)}>
               {t("postiz.link")}
             </a>
-            <SiteLink href="/download" embedded={embedded} className={textLink}>
+            <SiteLink href="/download" embedded={embedded} className={cx(textLink, touchLink)}>
               {t("postiz.download")}
             </SiteLink>
           </p>

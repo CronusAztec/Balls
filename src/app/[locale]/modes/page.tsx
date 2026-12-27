@@ -55,7 +55,7 @@ export default async function ModesIndexPage({ params }: { params: Promise<{ loc
       <JsonLd data={breadcrumbs} />
       <Navbar />
       <main id="content" data-modes-index="">
-        <div className="site-container pb-16 pt-10 sm:pt-12 lg:pb-24 lg:pt-16">
+        <div className="site-container pb-16 pt-10 sm:pt-14 lg:pb-24 lg:pt-16">
           <header>
             <h1 className="type-d2 text-ink">{t("title")}</h1>
             <p className="type-lede mt-5 max-w-[34em] text-ink-2">{t("intro", { count })}</p>

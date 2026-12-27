@@ -15,7 +15,10 @@ import { LEGAL_LAST_UPDATED } from "@/lib/legalDates";
  * 17 px with heads in the h3 step (`.prose-body`). The label over the title is no longer drawn: a page is named by its
  * title (`eyebrow` is still accepted, so the pages that pass one need no change). The contents rail stays in the left
  * margin from 1280 px, as plain words on a hairline. A `wide` page with contents (the changelog: a list, not prose)
- * keeps the page's whole column: the rail takes 200 px at its left and the list the rest.
+ * keeps the page's whole column: the rail takes 212 px at its left and the list the rest.
+ * (pages review) One head for every page: the title starts 40 px under the header on a phone, 56 px from 640 px and 64 px
+ * from 1024 px, as on the pages with their own layout (modes, gallery, pricing, download), and the changelog's list
+ * starts where a reading page's column does (212 px of rail and 48 px of gutter: 380 px at 1440).
  */
 
 // (the constant lives in src/lib/legalDates.ts so the sitemap can read it without this layout; re-exported for the pages)
@@ -29,6 +32,8 @@ export function legalDate(locale: string): string {
 export interface TocEntry {
   id: string;
   label: string;
+  /** --- plate-redesign --- (pages review) what the entry belongs to (the changelog's product), as `data-toc-group`: a page's filter hides by it. */
+  group?: string;
 }
 
 export default function ProseLayout({
@@ -42,6 +47,7 @@ export default function ProseLayout({
   children,
   after,
   testId,
+  mainClassName,
 }: {
   /** --- plate-redesign --- not drawn any more (the design has no label over a title); kept so its callers stand. */
   eyebrow?: ReactNode;
@@ -60,17 +66,19 @@ export default function ProseLayout({
   /** --- guide-looks --- A band under the reading column, inside <main> and as wide as the page (it brings its own container). */
   after?: ReactNode;
   testId?: string;
+  /** --- plate-redesign --- (pages review) classes for <main>: a rule that spans the contents rail and the text (the changelog's filter). */
+  mainClassName?: string;
 }) {
   const hasToc = !!toc && toc.length > 0;
   const column = (
-    <div className={cx(hasToc && (width === "prose" ? "xl:grid xl:grid-cols-[minmax(0,1fr)_680px_minmax(0,1fr)] xl:gap-12" : "xl:grid xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-12"))}>
+    <div className={cx(hasToc && (width === "prose" ? "xl:grid xl:grid-cols-[minmax(0,1fr)_680px_minmax(0,1fr)] xl:gap-12" : "xl:grid xl:grid-cols-[212px_minmax(0,1fr)] xl:gap-12"))}>
       {hasToc && (
         <nav aria-label={tocLabel} className="hidden xl:block">
           <div className="sticky top-28 max-h-[calc(100vh-9rem)] max-w-[220px] overflow-y-auto pb-2">
             <p className="type-small font-medium text-ink-3">{tocLabel}</p>
             <ol className="mt-3 border-l border-line">
               {toc.map((entry) => (
-                <li key={entry.id}>
+                <li key={entry.id} data-toc-group={entry.group}>
                   <a href={`#${entry.id}`} className="-ml-px block border-l border-transparent py-1.5 pl-4 text-md leading-snug text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink">
                     {entry.label}
                   </a>
@@ -94,12 +102,12 @@ export default function ProseLayout({
     <div className="min-h-screen bg-bg text-ink">
       <Navbar />
       {after ? (
-        <main id="content" data-testid={testId}>
-          <div className="site-container py-12 sm:py-16 lg:py-20">{column}</div>
+        <main id="content" className={mainClassName} data-testid={testId}>
+          <div className="site-container pb-12 pt-10 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16">{column}</div>
           {after}
         </main>
       ) : (
-        <main id="content" className="site-container py-12 sm:py-16 lg:py-20" data-testid={testId}>
+        <main id="content" className={cx("site-container pb-12 pt-10 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16", mainClassName)} data-testid={testId}>
           {column}
         </main>
       )}

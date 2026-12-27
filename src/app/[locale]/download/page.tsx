@@ -43,6 +43,8 @@ const rowName = "min-w-0 break-words text-base font-semibold leading-[1.35] text
 const rowText = "min-w-0 text-base leading-[1.5] text-ink-2 max-sm:text-[0.9375rem]";
 const prose = "max-w-[42rem] text-base leading-[1.5] text-ink-2";
 const textLink = "text-link font-medium";
+// --- plate-redesign --- (pages review) a link that stands by itself is 44 px tall on a touch screen
+const touchLink = "[@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -89,7 +91,7 @@ export default async function DownloadPage({ params }: { params: Promise<{ local
                 <span className="num font-medium text-ink" data-testid="download-version">
                   {fix("downloadVersion", { version: DESKTOP_VERSION })}
                 </span>
-                <Link href={`/changelog#${appReleaseId(DESKTOP_VERSION)}`} className={textLink} data-testid="download-whats-new">
+                <Link href={`/changelog#${appReleaseId(DESKTOP_VERSION)}`} className={`${textLink} ${touchLink}`} data-testid="download-whats-new">
                   {whatsNew("title", { version: DESKTOP_VERSION })}
                 </Link>
               </p>

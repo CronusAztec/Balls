@@ -32,7 +32,7 @@ export default async function AccountPage({ params }: { params: Promise<{ locale
     <NextIntlClientProvider messages={clientMessages}>
       <div className="min-h-screen bg-bg text-ink">
         <Navbar />
-        <main id="content" className="site-container py-12 sm:py-16 lg:py-20" data-testid="account-page">
+        <main id="content" className="site-container pb-12 pt-10 sm:pb-16 sm:pt-14 lg:pb-20 lg:pt-16" data-testid="account-page">
           <header className="max-w-[760px]">
             <h1 className="type-d2 text-ink">{t("title")}</h1>
             <p className="type-lede mt-5 text-ink-2">{t("lede")}</p>
