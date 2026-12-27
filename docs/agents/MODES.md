@@ -155,7 +155,7 @@ row 47. A visitor also finds a mode by searching and by sorting on its arrival.
 
 | # | File | Look for | Add | Caught by |
 | --- | --- | --- | --- | --- |
-| 69 | `src/lib/siteDesign.ts` | `MODE_SHELVES` | The shelf the card stands on: `escape`, `battle`, `music`, `loops`, `smash`, `journey` or `lab`. Write the entry on its shelf's line, where the card should stand among its neighbours: the written order is the Featured order. | **typed** |
+| 69 | `src/lib/siteDesign.ts` | `MODE_SHELVES` | The shelf the card stands on: `escape`, `smash`, `battle`, `music`, `loops`, `journey` or `lab`. Write the entry on its shelf's line, where the card should stand among its neighbours: the written order is the Featured order. | **typed** |
 | 70 | `src/lib/siteDesign.ts` | `MODE_SINCE` | The website version the mode ships in, for the Newest sort and the card's "New" badge. | **typed**, and `tests/siteRedesign.test.ts` once a release note names the mode |
 | 71 | `src/lib/modeSearch.ts` | `MODE_SEARCH_WORDS` | A few search words in English, Polish and Spanish: what the mode shows, and the parts of its English name its id does not spell. Never a word that names a setting of the panel. | **typed**, and `tests/siteRedesign.test.ts` |
 

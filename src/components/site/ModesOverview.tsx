@@ -75,6 +75,9 @@ function wallHistory(): { q: string } | null {
  * tallest. A family's height is its rows plus two for its heading and the gap over it.
  * (review fix) The columns were packed for height alone, which put Smash under Escape: the second chip, Battle, led to the
  * third group on a phone.
+ * --- plate-redesign --- (decision 13) The wall's order is Escape, Smash, Battle, Music, Loops, Journey, Lab now
+ * (lib/siteDesign.ts), so the runs are Escape and Smash, Battle and Music, then Loops, Journey and Lab: 18, 18 and 14 modes
+ * under two, two and three headings, with the chips in the same order. Nothing here changed for it: the order did.
  */
 function packColumns<T extends { modes: readonly unknown[] }>(families: readonly T[], count: number): T[][] {
   if (families.length <= count) return families.map((f) => [f]);
@@ -97,7 +100,7 @@ function packColumns<T extends { modes: readonly unknown[] }>(families: readonly
  * page a card links to the studio with that mode; inside the studio's mode picker (`interactive`) a card dispatches the
  * DOM event the simulator listens to, so the mode switches in place, and `onPicked` closes the picker. The section keeps
  * id="modes" either way.
- * --- mode-shelves --- The headings and chips are the shelves of lib/siteDesign.ts (escape, battle, music, loops, smash,
+ * --- mode-shelves --- The headings and chips are the shelves of lib/siteDesign.ts (escape, smash, battle, music, loops,
  * journey and lab modes: what a visitor looks for, not the registry's families of lib/modes.ts). Above them, a bar that
  * stays under the header while the wall is in view: a search field (lib/modeSearch.ts: names, one-liners, shelves and
  * search words, in the page's language and in English), a sort (Featured, Newest, A to Z) and the chips, which scroll

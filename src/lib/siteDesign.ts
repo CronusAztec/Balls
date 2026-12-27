@@ -35,26 +35,30 @@ export function modesForFilter(filter: ModeCategory | "all"): ModeId[] {
  * footer's Modes column and the card tag read. lib/modes.ts files a mode by where its format came from (its "rhythm"
  * family holds every sound-first mode, the fights and the merge games among them), and the toolbox, the bot and each
  * mode's own test keep reading that. A visitor looks for what a mode shows, so the shelves say that: rings to get out of,
- * fights and races, music, loops and patterns, things that smash or merge, the journey and the lab.
+ * things that smash or merge, fights and races, music, loops and patterns, the journey and the lab.
  *
  * MODE_SHELVES is the one table: a Record over every mode id, so the type check stops a mode nobody placed, and the order
  * its entries are written in is the order of the cards on a shelf (the Featured order). A new mode goes on the line of
  * its shelf, where it should stand among its neighbours.
  */
-export const MODE_SHELF_IDS = ["escape", "battle", "music", "loops", "smash", "journey", "lab"] as const;
+// --- plate-redesign --- (decision 13) the one order the site reads the modes in: Escape, Smash, Battle, Music, Loops, Journey,
+// Lab. The home index holds whole families in three columns of near one height in that order (Escape and Smash, Battle and
+// Music, then Loops, Journey and Lab), so the chips over it, the modes index, the gallery's chips, the studio's picker and
+// its Next mode all follow it. It was Escape, Battle, Music, Loops, Smash, Journey, Lab.
+export const MODE_SHELF_IDS = ["escape", "smash", "battle", "music", "loops", "journey", "lab"] as const;
 export type ShelfId = (typeof MODE_SHELF_IDS)[number];
 
 export const MODE_SHELVES: Record<ModeId, ShelfId> = {
   // escape: a ball works its way out
   classic: "escape", accumulation: "escape", multiply: "escape", target: "escape", grow: "escape", shatter: "escape", colorMatch: "escape", portal: "escape", colourSort: "escape", conveyor: "escape", brickRebuild: "escape",
+  // smash: things that merge, fit, score or break
+  mergeRing: "smash", perfectFit: "smash", bullseye: "smash", spiralGlass: "smash", glass: "smash", powerLayers: "smash", multipliers: "smash",
   // battle: fights, team games and races with a winner, Fight League first
   fightLeague: "battle", battle: "battle", stringBattle: "battle", ctf: "battle", territory: "battle", landClaim: "battle", race: "battle", maze: "battle",
   // music: every hit is a note or lands on a beat
   songRing: "music", drop: "music", beatDrop: "music", beatMachine: "music", runner: "music", paddle: "music", doublePendulum: "music", vortex: "music", collide: "music", box: "music",
   // loops: motion that comes back round, and runs that draw a pattern
   pendulum: "loops", polyrhythm: "loops", orbGrid: "loops", hoops: "loops", starChords: "loops", ellipseFoci: "loops", waveTank: "loops", sandPlate: "loops", drawingMachine: "loops", illusion: "loops", lines: "loops", paint: "loops",
-  // smash: things that merge, fit, score or break
-  mergeRing: "smash", perfectFit: "smash", bullseye: "smash", spiralGlass: "smash", glass: "smash", powerLayers: "smash", multipliers: "smash",
   // journey and lab: one card each, sharing the wall's last row
   journey: "journey",
   blueprint: "lab",

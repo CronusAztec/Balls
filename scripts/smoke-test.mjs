@@ -912,7 +912,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
         sideways: document.documentElement.scrollWidth - window.innerWidth,
       };
     });
-    const ids = ["escape", "battle", "music", "loops", "smash", "journey", "lab"];
+    // (--- plate-redesign --- decision 13: the site's one order of the families, lib/siteDesign.ts MODE_SHELF_IDS)
+    const ids = ["escape", "smash", "battle", "music", "loops", "journey", "lab"];
     check(
       "hero shelves (390 px): the wall's shelves as chips right under the hero and before the looks row, within the first scroll, in the wall's order with its words and counts, each a link to its shelf of the wall with a 44 px target, one line that scrolls sideways and no sideways page",
       row.after && row.top !== null && row.top < 2 * row.vh && row.label === "Jump to a family" && row.shelves.join() === ids.map((id) => `${id}>${BASE_PATH}/en/?family=${id}#modes`).join() && row.words.join() === row.wall.join() && row.counts.join() === row.wallCounts.join() && row.targets >= 44 && row.scrolls && row.sideways <= 0,
