@@ -1,6 +1,7 @@
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import type { ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
 import { COUNTDOWN_FLASH_MS, type WrongFlash } from "@/lib/physics/modes/target";
+import { HOUSE_START_MS } from "./houseFeed"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the clip's faces)
 import { drawHouseColorMatch, drawHouseCountdown, drawHouseFrozen, drawHouseTimerRing, houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -126,7 +127,10 @@ export function drawCountdownRing(ctx: CanvasRenderingContext2D, view: Countdown
   // --- plate-redesign --- the house look: waiting tiles in the wall colour, the next one vermilion, hit ones ghosts
   const house = houseFrame();
   if (house) {
-    drawHouseCountdown(ctx, view, cx, cy, radius, numberFs, detail, (right, number) => flashLeft(view.flashes, right, number), arcs, house);
+    // (the ring's whole answer to a hit: the newest flash, unless it began while the run's start was still on the field)
+    const newest = Math.max(flashLeft(view.flashes, false), flashLeft(view.flashes, true));
+    const rung = house.runMs - (1 - newest) * COUNTDOWN_FLASH_MS >= HOUSE_START_MS ? newest : 0;
+    drawHouseCountdown(ctx, view, cx, cy, radius, numberFs, detail, (right, number) => flashLeft(view.flashes, right, number), arcs, house, rung);
     return;
   }
   drawRingFloor(ctx, cx, cy, radius, FLOOR_COLORS.countdown);

@@ -4,17 +4,28 @@ import { describe, expect, it } from "vitest";
 import {
   HOUSE_FEED,
   HOUSE_LAUNCH,
+  HOUSE_CROWD_TAILS,
+  HOUSE_START,
+  HOUSE_START_MS,
   HOUSE_STRIKE,
+  HOUSE_TAIL_BALL,
+  HOUSE_TAIL_HEAD,
   HOUSE_TAIL_MS,
   HOUSE_TAIL_POINTS,
   HOUSE_TAIL_REACH,
+  HOUSE_TAIL_TAPER,
   HouseTail,
   drawHouseLaunch,
   drawHouseStrike,
   drawHouseTail,
   houseFeedReached,
   houseFeedTarget,
+  houseStart,
+  houseStartWeight,
   houseSwell,
+  houseTailFrom,
+  houseTailReach,
+  houseTailShare,
   houseTailWidth,
 } from "@/components/simulator/houseFeed";
 import { HOUSE_HIT_MS, beginHouse, endHouse, houseHitShape } from "@/components/simulator/ringHouseRenderer";
@@ -23,8 +34,9 @@ import { fakeCanvas, type FakeContext } from "./fakeCanvas";
 
 /*
  * --- plate-redesign --- The house look's feed strength (components/simulator/houseFeed.ts): the flat means every mode of
- * the look can call so a clip holds a thumb: the tail as broad as the ball, a lone ball's longer tail and its launch, a
- * struck straight wall, the one curve of a hit, and the numbers the feed is judged by. Nothing glows, nothing is a gradient.
+ * the look can call so a clip holds a thumb: the run's start, the tail as a dart behind a whole disc, a lone ball's longer
+ * tail and its launch, a struck straight wall, the one curve of a hit, and the numbers the feed is judged by. Nothing
+ * glows, nothing is a gradient.
  */
 
 interface Drawn {
@@ -109,18 +121,77 @@ describe("a swell", () => {
   });
 });
 
+describe("the run's start", () => {
+  it("strikes the field once: whole through the hold, settling on the hit's curve, over well inside the first second", () => {
+    expect(HOUSE_START).toEqual({ hold: 240, ms: 460, rest: 300, swell: 3, room: 0.6 });
+    expect(HOUSE_START_MS).toBe(1000);
+    expect([0, 120, 240].map((ms) => houseStart(ms))).toEqual([1, 1, 1]);
+    expect(houseStart(240 + 230)).toBeCloseTo(0.25, 9);
+    expect(houseStart(240 + 115)).toBeGreaterThan(houseStart(240 + 230));
+    for (const ms of [700, 701, 5000, Infinity]) expect(houseStart(ms)).toBe(0);
+    // not before the run starts (the idle stage, a still), and never for a time that is no time
+    expect(houseStart(0, false)).toBe(0);
+    expect(houseStart(-1)).toBe(0);
+    expect(houseStart(Number.NaN)).toBe(0);
+  });
+
+  it("weighs a line by it: three lines heavier at most, and rings that stand close stay apart", () => {
+    expect(houseStartWeight(8, 0)).toBe(8);
+    expect(houseStartWeight(8, 1)).toBe(32);
+    expect(houseStartWeight(8, 0.5)).toBe(20);
+    expect(houseStartWeight(8, 2)).toBe(32);
+    expect(houseStartWeight(8, 1, 40)).toBe(24); // (rings 40 px apart: six tenths of the gap)
+    expect(houseStartWeight(8, 1, 10)).toBe(8); // (never thinner than the line)
+    expect(houseStartWeight(8, 1, 400)).toBe(32);
+    expect(houseStartWeight(8, 1, 0)).toBe(32);
+    expect(houseStartWeight(0, 1)).toBe(0);
+    // the frame of a run carries it on its line, for every renderer that draws with it; a frame of no run does not
+    expect(beginHouse(1080).line).toBe(8);
+    expect([beginHouse(1080).struck, beginHouse(1080).runMs]).toEqual([0, Infinity]);
+    expect(beginHouse(1080, CLIP.bone, CLIP.ground, 0).line).toBe(32);
+    expect(beginHouse(1080, CLIP.bone, CLIP.ground, 0).hair).toBe(3); // (a guide is not struck)
+    expect(beginHouse(1080, CLIP.bone, CLIP.ground, 470).struck).toBeCloseTo(0.25, 9);
+    expect(beginHouse(1080, CLIP.bone, CLIP.ground, 700).line).toBe(8);
+    expect(beginHouse(1080, CLIP.bone, CLIP.ground, 1234).runMs).toBe(1234);
+    endHouse();
+  });
+});
+
 describe("the tail", () => {
-  it("is the ball's own width at the ball and nothing at its old end, broad for most of its length", () => {
-    expect(houseTailWidth(1, 20)).toBe(40);
+  it("is six tenths of the ball's width at the ball and nothing at its old end, a straight dart: the disc stays whole", () => {
+    expect([HOUSE_TAIL_HEAD, HOUSE_TAIL_TAPER]).toEqual([0.6, 1]);
+    expect(houseTailWidth(1, 20)).toBe(24);
     expect(houseTailWidth(0, 20)).toBe(0);
-    expect(houseTailWidth(0.5, 20)).toBeGreaterThan(0.6 * 40); // (broader than a straight taper's half)
+    expect(houseTailWidth(0.5, 20)).toBe(12); // (a straight taper: never as broad as the ball anywhere)
     expect(houseTailWidth(0.5, 20)).toBeLessThan(40);
-    expect(houseTailWidth(2, 20)).toBe(40);
-    expect(houseTailWidth(1, 20, 0.4)).toBe(20); // (a visitor's thinner trail)
-    expect(houseTailWidth(1, 20, 3)).toBe(40); // (never broader than the ball)
+    expect(houseTailWidth(2, 20)).toBe(24);
+    expect(houseTailWidth(1, 20, 0.4)).toBe(12); // (a visitor's thinner trail)
+    expect(houseTailWidth(1, 20, 3)).toBe(24); // (never broader than its head)
     expect(houseTailWidth(1, 20, 0)).toBe(0);
     expect(houseTailWidth(1, 0)).toBe(0);
     expect(houseTailWidth(Number.NaN, 20)).toBe(0);
+  });
+
+  it("shortens with the ball's size: whole for a small ball, none for one a tenth of the field across, never longer than the ring it is in", () => {
+    expect(HOUSE_TAIL_BALL).toEqual({ small: 0.04, big: 0.1 });
+    // 1080: a ball up to 43 px across keeps the whole tail, one of 108 px across has none
+    expect(houseTailShare(20, 1080)).toBe(1);
+    expect(houseTailShare(21.6, 1080)).toBe(1);
+    expect(houseTailShare(37.8, 1080)).toBeCloseTo(0.5, 9);
+    expect(houseTailShare(54, 1080)).toBe(0);
+    expect(houseTailShare(200, 1080)).toBe(0);
+    for (const none of [houseTailShare(0, 1080), houseTailShare(20, 0), houseTailShare(Number.NaN, 1080)]) expect(none).toBe(0);
+    expect(houseTailReach(20, 1080)).toBe(HOUSE_TAIL_REACH * 1080);
+    expect(houseTailReach(37.8, 1080)).toBeCloseTo(0.5 * HOUSE_TAIL_REACH * 1080, 9);
+    expect(houseTailReach(54, 1080)).toBe(0);
+    expect(houseTailReach(20, 1080, 150)).toBe(150); // (the innermost ring's radius: the tail does not wrap round it)
+    expect(houseTailReach(20, 1080, 9000)).toBe(HOUSE_TAIL_REACH * 1080);
+    // the engine's own trail points, for a ball that is not alone: the same share of them
+    expect(houseTailFrom(20, 20, 1080)).toBe(1);
+    expect(houseTailFrom(20, 37.8, 1080)).toBe(10);
+    expect(houseTailFrom(20, 54, 1080)).toBe(20); // (nothing is drawn from the last point on)
+    expect(houseTailFrom(1, 20, 1080)).toBe(1);
+    expect(HOUSE_CROWD_TAILS).toBe(4);
   });
 
   it("draws flat round strokes in one colour that grow towards the ball", () => {
@@ -129,8 +200,8 @@ describe("the tail", () => {
     expect(drawn.length).toBe(19);
     for (const d of drawn) expect([d.name, d.stroke, d.alpha, d.cap]).toEqual(["stroke", CLIP.vermilion, 1, "round"]);
     for (let i = 1; i < drawn.length; i++) expect(drawn[i].width).toBeGreaterThan(drawn[i - 1].width);
-    expect(drawn[18].width).toBeGreaterThan(0.95 * 40);
-    expect(drawn[18].width).toBeLessThanOrEqual(40);
+    expect(drawn[18].width).toBeGreaterThan(0.9 * 24);
+    expect(drawn[18].width).toBeLessThanOrEqual(24);
     expect(flat(ctx, drawn)).toBe(true);
     expect(balanced(ctx)).toBe(true);
     // nothing for a tail of one point, of no ball, or cut to nothing
@@ -164,7 +235,8 @@ describe("the tail", () => {
     expect(tail.pointAt(count - 1)).toEqual({ x: 481, y: 1 });
     const { g, drawn } = recorder();
     expect(tail.draw(g, 20, CLIP.vermilion)).toBe(count - 1);
-    expect(drawn[drawn.length - 1].width).toBeGreaterThan(38);
+    expect(drawn[drawn.length - 1].width).toBeGreaterThan(0.95 * 24);
+    expect(drawn[drawn.length - 1].width).toBeLessThanOrEqual(24);
   });
 
   it("starts over with another ball, a leap or a new run, and has none in a frame without a lone ball", () => {
@@ -253,10 +325,18 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
 
   it("draws a lone ball's tail from its own way and a swarm's from the engine's points, in the house look only", () => {
     expect(canvasSource).toContain("if (balls.length === 1 && houseTail.count > 1) houseTail.draw(ctx, ball.radius, color, p.trailThickness);");
-    expect(canvasSource).toContain("if (balls.length === 1 && !replay) houseTail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, tailMs, 0.25 * tailSide, HOUSE_TAIL_REACH * tailSide);");
+    expect(canvasSource).toContain("if (balls.length === 1 && !replay) houseTail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, tailMs, 0.25 * tailSide, houseTailReach(balls[0].radius, tailSide, tailRoom));");
+    // (the room: the radius of the innermost ring that stands, so the tail does not wrap round the ring the ball is shut in)
+    expect(canvasSource).toContain("const tailRoom = walls.length > 0 && houseNext < walls.length && !broken.has(houseNext) ? walls[houseNext].radius : Infinity;");
     expect(canvasSource).toContain("else houseTail.rest(tailMs, balls.length > 1);");
     const at = canvasSource.indexOf("houseTail.note(");
     expect(canvasSource.lastIndexOf("if (house) {", at)).toBeGreaterThan(canvasSource.lastIndexOf("// Balls", at)); // (inside the house look's block)
+  });
+
+  it("strikes the canvas' own walls with the run's start, close rings less, and never the idle stage", () => {
+    expect(canvasSource).toContain("const houseStruck = houseStart(engine.getElapsedMs(), !!pIn.isStarted);");
+    expect(canvasSource).toContain("for (let i = 1; i < rings.length && i < 64; i++) houseGap = Math.min(houseGap, Math.abs(rings[i].radius - rings[i - 1].radius) || Infinity);");
+    expect(canvasSource).toContain("houseProps.wallThickness = houseStartWeight(clipLine(Math.min(sizeRef.current.width, sizeRef.current.height)), houseStruck, houseGap);");
   });
 
   it("keeps the launch's ring inside the picture and gives the head block the simulation clock for the counter's tick", () => {

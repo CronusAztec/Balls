@@ -13,8 +13,10 @@ import {
   HOUSE_HIT_CAP,
   HOUSE_MATCH_GHOST_GAP,
   HOUSE_HIT_MS,
+  HOUSE_HIT_RING,
   HOUSE_PATH_SIDES,
   HOUSE_SWARM_TAILS,
+  HOUSE_TARGET_RING,
   HOUSE_TARGET_WEIGHT,
   HouseBreakLog,
   beginHouse,
@@ -30,6 +32,7 @@ import {
   houseBreakRing,
   houseFrame,
   houseRingReach,
+  houseRingsStruck,
   houseHitCalm,
   houseHitShape,
   houseMatchColor,
@@ -40,12 +43,13 @@ import {
   houseSwarmTailFrom,
   isHouseRingMode,
 } from "@/components/simulator/ringHouseRenderer";
-import { drawHouseTail, houseTailWidth } from "@/components/simulator/houseFeed";
+import { HOUSE_START_MS, drawHouseTail, houseSwell, houseTailWidth } from "@/components/simulator/houseFeed";
 import { drawAccumulationField, drawAccumulationTimerRing, drawClassicFloor, drawColorMatchHalo, drawColorMatchRing, drawCountdownRing, drawEndGhost, drawRingFloor, type CountdownRingView } from "@/components/simulator/ringModesRenderer";
 import { drawShatterDamage, drawShatterShards, shatterBand } from "@/components/simulator/shatterRenderer";
 import { CLIP, CLIP_SET, clipHair, clipLine, clipRamp, clipWaiting, emptyClipPath, houseLookDraws } from "@/lib/clipLook";
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
+import { COUNTDOWN_FLASH_MS } from "@/lib/physics/modes/target";
 import type { MultiplyView } from "@/lib/physics/modes/multiply";
 import type { ShatterSegment, ShatterView } from "@/lib/physics/modes/shatter";
 import type { Ball } from "@/lib/physics/types";
@@ -192,6 +196,37 @@ describe("a hit", () => {
       expect(d.width).toBeCloseTo(crowded.width, 9);
       expect(d.width).toBeGreaterThan(8);
     }
+  });
+
+  it("rings the struck ring whole: its line a ring's weight and a half heavier at the hit, settling with the stretch, and not for a hit of the run's start", () => {
+    expect(HOUSE_HIT_RING).toBe(1.6);
+    const log = new WallContactLog();
+    log.record(1, 2, 1, 2000);
+    log.record(0, 1, 1, 2100);
+    const out: number[] = [];
+    expect(houseRingsStruck(log, 2100, 3, out)).toBe(out);
+    expect(out).toEqual([1, houseSwell(100, HOUSE_HIT_MS), 0]);
+    expect(houseRingsStruck(log, 2100 + HOUSE_HIT_MS / 2, 3, out)[0]).toBeCloseTo(0.25, 9);
+    expect(houseRingsStruck(log, 2100 + HOUSE_HIT_MS, 3, out)).toEqual([0, 0, 0]);
+    expect(houseRingsStruck(log, 1990, 3, out)).toEqual([0, 0, 0]); // (a moment the frame has not reached)
+    expect(houseRingsStruck(log, 2100, 1, out)).toEqual([1]); // (only the rings asked for)
+    // a ring keeps its newest hit's swell, not the sum of two
+    log.record(0, 3, 1, 2150);
+    expect(houseRingsStruck(log, 2150, 2, out)).toEqual([1, houseSwell(150, HOUSE_HIT_MS)]);
+    // the start strikes every line itself: a hit while it is on the field rings no ring (one event at a time)
+    const early = new WallContactLog();
+    early.record(0, 1, 1, HOUSE_START_MS - 1);
+    expect(houseRingsStruck(early, HOUSE_START_MS, 1, out)).toEqual([0]);
+    early.record(0, 1, 1, HOUSE_START_MS);
+    expect(houseRingsStruck(early, HOUSE_START_MS, 1, out)).toEqual([1]);
+    expect(houseRingsStruck(early, HOUSE_START_MS, 1, out, 0)).toEqual([1]);
+    // a swarm's hits ring calmer, as its stretches are
+    const many = new WallContactLog();
+    for (let i = 0; i < 24; i++) many.record(0, i / 4, 1, 3000);
+    expect(houseRingsStruck(many, 3000, 1, out)[0]).toBeCloseTo(houseHitCalm(24), 9);
+    // the canvas draws each ring at that weight, and not the batched thousands or a replay
+    expect(canvasSource).toContain("const houseRung = house && !replay && !ringBatch && walls.length <= 64 ? houseRingsStruck(engine.getWallContacts(), simMs, walls.length, houseRungOf) : null;");
+    expect(canvasSource).toContain("if (houseRung) ctx.lineWidth = p.wallThickness * (1 + HOUSE_HIT_RING * (houseRung[i] || 0));");
   });
 
   it("draws none on a ring that has broken, none of a moment the frame has not reached, and at most the cap", () => {
@@ -423,6 +458,35 @@ describe("Countdown in the house look", () => {
     expect([tiles[1].stroke, tiles[1].width]).toEqual([CLIP.bone, HOUSE_TARGET_WEIGHT * 8]); // number 6, just hit
     expect([tiles[5].stroke, tiles[5].width]).toEqual([CLIP.bone, 16]); // number 2, hit out of turn
     expect([tiles[4].stroke, tiles[4].width]).toEqual([CLIP.bone, 8]);
+  });
+
+  it("answers a hit whole: every tile that still waits a line heavier with the newest flash, the struck one more, and not for a hit of the run's start", () => {
+    expect(HOUSE_TARGET_RING).toBe(1);
+    const widths = (rung: number) => {
+      const { g, drawn } = recorder();
+      const h = beginHouse(1080);
+      drawHouseCountdown(g, view(), 540, 540, 400, 30, true, (right, n) => (!right && n === 2 ? 1 : 0), arcs, h, rung);
+      return drawn.filter((d) => d.name === "stroke").map((t) => t.width);
+    };
+    const still = widths(0);
+    const rung = widths(1);
+    expect(still[4]).toBe(8);
+    expect(rung[4]).toBe(16); // (a tile that waits)
+    expect(rung[5]).toBe(24); // (number 2, the one that was struck out of turn)
+    expect(rung[2]).toBe(HOUSE_TARGET_WEIGHT * 8); // (the target keeps its weight: it is the heavy one already)
+    expect(rung[1]).toBe(still[1]); // (a ghost stays a ghost)
+    expect(widths(0.5)[4]).toBe(12);
+    expect(widths(4)[4]).toBe(16);
+    // the mode's renderer hands the newest flash over, unless it began while the start was on the field
+    const drawAt = (runMs: number) => {
+      const { g, drawn } = recorder();
+      beginHouse(1080, CLIP.bone, CLIP.ground, runMs);
+      drawCountdownRing(g, view({ flashes: [{ segment: 2, time: 0.75 * COUNTDOWN_FLASH_MS, right: false }] }), 540, 540, 400, runMs, arcs);
+      return drawn.filter((d) => d.name === "stroke").map((t) => t.width);
+    };
+    expect(drawAt(HOUSE_START_MS + 0.25 * COUNTDOWN_FLASH_MS)[4]).toBe(8 * 1.75);
+    expect(drawAt(HOUSE_START_MS + 0.25 * COUNTDOWN_FLASH_MS - 1)[4]).toBe(8);
+    endHouse();
   });
 
   it("ends on ghosts: a complete ring has no target", () => {
@@ -682,9 +746,10 @@ describe("Multiply in the house look", () => {
       expect(from).toBeGreaterThanOrEqual(last);
       last = from;
     }
-    // the canvas asks only for Multiply's swarm: every other mode's tail is whole, and its taper is the same formula
-    // (houseFeed.ts `drawHouseTail()`: from nothing at the first point drawn to the ball's width at the ball)
-    expect(canvasSource).toContain("else drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, swarmView ? houseSwarmTailFrom(len, balls.length) : 1);");
+    // the canvas asks only for Multiply's swarm: every other mode's tail is as whole as its ball's size lets it be
+    // (houseFeed.ts `houseTailFrom()`), and its taper is the same formula (`drawHouseTail()`: from nothing at the first
+    // point drawn to the tail's head at the ball)
+    expect(canvasSource).toContain("else drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, Math.max(houseTailFrom(len, ball.radius, houseSide), swarmView ? houseSwarmTailFrom(len, balls.length) : 1));");
     const widths = (from: number) => {
       const tail = recorder();
       drawHouseTail(tail.g, 20, (i) => ({ x: 10 * i, y: 0 }), 20, CLIP.vermilion, 0.8, from);
@@ -803,7 +868,8 @@ describe("nothing of the old looks in a house frame, and the old looks as they w
 describe("the canvas' wiring (Canvas.tsx)", () => {
   it("opens the family's look for a house frame and closes it for every other", () => {
     expect(canvasSource).toContain("const houseRing = house && isHouseRingMode(engine.getCurrentModeName());");
-    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0]) : null;");
+    // (with the run's own time, so the frame's lines carry the run's start: houseFeed.ts `houseStart()`; the idle stage has none)
+    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity) : null;");
     expect(canvasSource).toContain("if (!house) endHouse();");
     expect(canvasSource.match(/beginHouse\(/g)!.length).toBe(1);
   });

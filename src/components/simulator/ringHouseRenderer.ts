@@ -3,7 +3,7 @@ import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/c
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { CONTACT_LOG_CAPACITY, type WallContactLog } from "@/lib/physics/wobble";
 import { clipFont } from "./clipType";
-import { houseSwell } from "./houseFeed";
+import { HOUSE_START_MS, houseStart, houseStartWeight, houseSwell } from "./houseFeed";
 
 /*
  * --- plate-redesign --- The ring family in the house look (lib/clipLook.ts): Classic, the model for the other modes, and
@@ -46,7 +46,7 @@ interface ArcPath {
 export interface HouseFrame {
   /** The short side of the world (px): what the weights are measured on. */
   side: number;
-  /** Everything a ball can touch (8 px at 1080). */
+  /** Everything a ball can touch (8 px at 1080; heavier while the run's start is still on it: `struck`). */
   line: number;
   /** Guides and ghosts (3 px at 1080). */
   hair: number;
@@ -56,17 +56,28 @@ export interface HouseFrame {
   ground: string;
   /** A thing that waits its turn: the wall colour mixed 38 % into the ground. */
   waiting: string;
+  /** How much of the run's start is left on the field, 1 in the first frame to 0 (houseFeed.ts `houseStart()`): `line` carries it. */
+  struck: number;
+  /** How long the run has gone on (simulation ms; Infinity for a frame of no run: a still, the idle stage). */
+  runMs: number;
 }
 
-const frame: HouseFrame = { side: 0, line: 0, hair: 0, color: CLIP.bone, ground: CLIP.ground, waiting: clipWaiting() };
+const frame: HouseFrame = { side: 0, line: 0, hair: 0, color: CLIP.bone, ground: CLIP.ground, waiting: clipWaiting(), struck: 0, runMs: Infinity };
 let open = false;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Opens the house look for the frame that follows, in a world of `side` px with walls of `color` on `ground`. */
-export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground): HouseFrame {
+/**
+ * Opens the house look for the frame that follows, in a world of `side` px with walls of `color` on `ground`, `runMs` into
+ * its run (simulation ms; leave it out for a frame of no run). While the run's start is on the field (houseFeed.ts
+ * `houseStart()`) every line is that much of HOUSE_START.swell lines heavier, so the renderers that draw with `line` are
+ * struck with the canvas' own walls.
+ */
+export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground, runMs = Infinity): HouseFrame {
   frame.side = Number.isFinite(side) && side > 0 ? side : 0;
-  frame.line = clipLine(frame.side);
+  frame.runMs = runMs >= 0 ? runMs : Infinity;
+  frame.struck = houseStart(frame.runMs);
+  frame.line = houseStartWeight(clipLine(frame.side), frame.struck);
   frame.hair = clipHair(frame.side);
   frame.color = HEX.test(color) ? color : CLIP.bone;
   frame.ground = HEX.test(ground) ? ground : CLIP.ground;
@@ -183,6 +194,44 @@ export function drawHouseHits(
   }
   ctx.restore();
   return drawn;
+}
+
+/** A struck ring answers whole: this many lines heavier at the hit, settling with the stretch (`houseRingsStruck()`). */
+export const HOUSE_HIT_RING = 1.6;
+
+/**
+ * How much of a hit each ring still carries, for the canvas to draw the whole ring heavier by: `out[w]` is the swell left
+ * (0 to 1, the hits' own curve, calmed like the stretches when a swarm strikes) of the newest hit on ring `w`, for the
+ * first `rings` rings. The struck stretch says where the ball hit; the ring's own weight says that it was hit, at the size
+ * of a phone's feed. A hit before `fromMs` (the run's start, which strikes every line itself) rings no ring: one event at
+ * a time. Returns `out`.
+ */
+export function houseRingsStruck(log: WallContactLog, nowMs: number, rings: number, out: number[], fromMs = HOUSE_START_MS): number[] {
+  out.length = Math.max(0, rings);
+  out.fill(0);
+  const oldest = log.oldestSerial();
+  let live = 0;
+  for (let s = log.serial - 1; s >= oldest && live < HOUSE_HIT_CAP; s--) {
+    const age = nowMs - log.timeMs[s % CONTACT_LOG_CAPACITY];
+    if (age < 0) continue;
+    if (age >= HOUSE_HIT_MS) break;
+    live++;
+  }
+  if (live === 0) return out;
+  const calm = houseHitCalm(live);
+  let seen = 0;
+  for (let s = log.serial - 1; s >= oldest && seen < HOUSE_HIT_CAP; s--) {
+    const i = s % CONTACT_LOG_CAPACITY;
+    const age = nowMs - log.timeMs[i];
+    if (age < 0) continue;
+    if (age >= HOUSE_HIT_MS) break;
+    seen++;
+    const w = log.wall[i];
+    if (!(w >= 0 && w < out.length) || log.timeMs[i] < fromMs) continue;
+    const left = houseSwell(age, HOUSE_HIT_MS) * calm;
+    if (left > out[w]) out[w] = left;
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ a ring breaks */
@@ -405,13 +454,17 @@ interface CountdownView {
 
 /** The tile to hit next is this many line weights thick, so it reads at the size of a phone's feed. */
 export const HOUSE_TARGET_WEIGHT = 2.5;
+/** A hit on Countdown's ring: every waiting tile this many lines heavier at the hit, settling with its flash. */
+export const HOUSE_TARGET_RING = 1;
 
 /**
  * Countdown's ring (the canvas draws no wall under it): every number a stretch of the ring in the wall colour with its
  * number inside, the one to hit next vermilion and HOUSE_TARGET_WEIGHT lines thick with a flat pointer outside, a hit
  * one a 3 px ghost with a ghost number. A tile that was just hit flashes in the full wall colour and settles to its
  * ghost (`flash(true, n)`, 0 to 1 of the flash left), and a tile hit out of turn swells for its flash
- * (`flash(false, n)`): no colour changes for it and nothing shakes.
+ * (`flash(false, n)`): no colour changes for it and nothing shakes. The ring answers every hit whole: each tile that
+ * still waits is `rung` (0 to 1: what is left of the newest flash of either kind) of HOUSE_TARGET_RING lines heavier,
+ * so a bounce reads at the size of a phone's feed.
  */
 export function drawHouseCountdown(
   ctx: CanvasRenderingContext2D,
@@ -424,8 +477,10 @@ export function drawHouseCountdown(
   flash: (right: boolean, number: number) => number,
   arcs: ArcPath,
   h: HouseFrame,
+  rung = 0,
 ): void {
   const total = Math.max(1, view.total);
+  const ring = detail && !view.complete && rung > 0 ? HOUSE_TARGET_RING * Math.min(1, rung) : 0;
   const step = TWO_PI / total;
   const start = -Math.PI / 2;
   const gap = Math.min(0.035, 0.18 * step);
@@ -450,7 +505,7 @@ export function drawHouseCountdown(
     } else if (isTarget) {
       color = CLIP.vermilion;
       width = HOUSE_TARGET_WEIGHT * h.line;
-    } else if (wrong > 0) width = h.line * (1 + wrong);
+    } else width = h.line * (1 + wrong + ring);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;

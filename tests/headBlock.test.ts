@@ -636,7 +636,7 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
   };
 
   it("is whole at the change and gone in HEAD_TICK.ms", () => {
-    expect(HEAD_TICK).toEqual({ ms: 240, step: 0.16, rest: 480 });
+    expect(HEAD_TICK).toEqual({ ms: 240, step: 0.16, rest: 480, quiet: 300 });
     expect(headTick(0)).toBe(1);
     expect(headTick(120)).toBeCloseTo(0.25, 9);
     expect(headTick(239)).toBeLessThan(0.001);
@@ -656,14 +656,26 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     expect(frameAt(frame, 2000, "5")).toBe(1);
   });
 
-  it("beats at most once every HEAD_TICK.rest ms when the count runs, and never for a time or a decimal", () => {
+  it("does not tick for a count that runs: a change within HEAD_TICK.quiet ms of the last starts none, and never for a time or a decimal", () => {
     const frame = emptyHead();
     frameAt(frame, 0, "1");
     expect(frameAt(frame, 1000, "2")).toBe(1);
     expect(frameAt(frame, 1100, "3")).toBeCloseTo(headTick(100), 9); // (the tick that runs plays out: it does not start over)
     expect(frameAt(frame, 1300, "4")).toBe(0);
     expect(frameAt(frame, 1479, "5")).toBe(0);
-    expect(frameAt(frame, 1480, "6")).toBe(1);
+    expect(frameAt(frame, 1480, "6")).toBe(0); // (the rest is over, but the count still runs: it stands at its size and is read)
+    // a count that changes every frame never ticks again, for as long as it runs
+    let last = 1480;
+    for (let ms = 1500; ms < 4000; ms += 16) expect(frameAt(frame, (last = ms), String(ms))).toBe(0);
+    // once it has stood for HEAD_TICK.quiet ms, the next change ticks
+    expect(frameAt(frame, last + HEAD_TICK.quiet - 1, "7")).toBe(0);
+    expect(frameAt(frame, last + 2 * HEAD_TICK.quiet - 1, "8")).toBe(1);
+    // two calm changes less than HEAD_TICK.rest apart: one tick, played out
+    const calm = emptyHead();
+    frameAt(calm, 0, "1");
+    expect(frameAt(calm, 1000, "2")).toBe(1);
+    expect(frameAt(calm, 1000 + HEAD_TICK.quiet, "3")).toBe(0);
+    expect(frameAt(calm, 1000 + HEAD_TICK.quiet + HEAD_TICK.rest, "4")).toBe(1);
     const clock = emptyHead();
     frameAt(clock, 0, "0.0");
     for (let ms = 16; ms < 2000; ms += 16) expect(frameAt(clock, ms, (ms / 1000).toFixed(1))).toBe(0);

@@ -67,8 +67,8 @@ export interface HeadFrame extends HeadContent {
   clockMs?: number;
   /** How much of the counter's tick is left, 0 to 1 (`headTick()`): the numeral is drawn that much of HEAD_TICK.step larger. */
   tick?: number;
-  /** What the tick keeps between frames: the last count, when it last ticked and when it was last handed over. */
-  counted?: { value: string; atMs: number; seenMs: number };
+  /** What the tick keeps between frames: the last count, when it last ticked, when it was last handed over and when it last changed. */
+  counted?: { value: string; atMs: number; seenMs: number; changedMs?: number };
 }
 
 export function emptyHead(): HeadFrame {
@@ -148,10 +148,12 @@ export function handCounter(counter: HeadCounter | string): boolean {
 
 /**
  * A count that changes ticks: its numeral is drawn `step` larger and settles in `ms` (simulation time), so a change of
- * the number is something a thumb-scroller sees. A count that changes faster ticks once every `rest` ms at most: it
- * beats, it does not tremble. The reserve beside it is unchanged, so the hook does not move.
+ * the number is something a thumb-scroller sees. A count that runs does not tick: a change less than `quiet` ms after the
+ * last one starts no tick (the one that runs plays out), so a numeral that changes many times a second stands still at
+ * its size and is read, and never stays enlarged against its label. Two ticks are `rest` ms apart at least. The reserve
+ * beside the numeral is unchanged, so the hook does not move.
  */
-export const HEAD_TICK = { ms: 240, step: 0.16, rest: 480 } as const;
+export const HEAD_TICK = { ms: 240, step: 0.16, rest: 480, quiet: 300 } as const;
 
 /** How much of a tick is left `ageMs` after the count changed: 1 at the change, easing to 0 in HEAD_TICK.ms. */
 export function headTick(ageMs: number): number {
@@ -176,8 +178,10 @@ function countTick(frame: HeadFrame, value: string): number {
     return 0;
   }
   if (value !== was.value) {
-    if (COUNT.test(value) && COUNT.test(was.value) && now - was.atMs >= HEAD_TICK.rest) was.atMs = now;
+    const calm = now - (was.changedMs ?? Number.NEGATIVE_INFINITY) >= HEAD_TICK.quiet; // (not a count that runs)
+    if (COUNT.test(value) && COUNT.test(was.value) && calm && now - was.atMs >= HEAD_TICK.rest) was.atMs = now;
     was.value = value;
+    was.changedMs = now;
   }
   was.seenMs = now;
   return headTick(now - was.atMs);

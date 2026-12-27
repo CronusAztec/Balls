@@ -65,7 +65,8 @@ function colourOf(index: number, o: LinesRenderOptions): string {
  *  - The strings (each bounce to the next) are flat lines, no blending: the newest LINES_HOUSE.fresh in the full wall
  *    colour, the next LINES_HOUSE.waiting in the waiting tone, older ones as ghosts, and past LINES_HOUSE.kept none at all,
  *    so an endless run thins out behind itself and does not mat. The string a bounce has just added lands heavy and
- *    settles (houseFeed.ts `houseSwell()`), so every bounce changes the picture.
+ *    settles (houseFeed.ts `houseSwell()`), and stays at the latest string's weight along its whole length, with its peg
+ *    marked where it struck the ring, until the next one lands: every bounce changes the picture by a whole string.
  *  - The latest string, from the last bounce to the ball, is the ball's colour (vermilion in the theme): the one hot line.
  *    The fan the mode is named for is the newest LINES_HOUSE.fan bounce points tied to the ball, as guides.
  *  - The ring's twelve keys are short guide ticks; the struck stretch of the ring swells by the canvas' own hit, and
@@ -86,6 +87,8 @@ export const LINES_HOUSE = {
   /** A string's weight, and the latest string's, in guide weights (3 px at 1080). */
   weight: 1.3,
   latest: 2.6,
+  /** The peg of the string that landed last: a flat dot where it struck the ring, in lines. */
+  peg: 1.1,
   /** A bounce's one ring: how far it widens (a share of the square's side) and how long it lasts (simulation ms). */
   ring: 0.1,
   ringMs: 460,
@@ -164,17 +167,21 @@ function drawLinesHouse(ctx: CanvasRenderingContext2D, view: LinesView, ball: { 
       ctx.stroke();
     }
   }
-  // the string a bounce has just added: heavy as it lands, settling to a string
-  if (n > 1) {
+  // the string a bounce has just added: at the latest string's weight along its whole length until the next one lands,
+  // heavier still as it lands, and its peg marked where it struck the ring
+  if (n > 1 && !view.finished) {
     const left = houseSwell(o.nowMs - view.times[n - 1], HOUSE_STRIKE.ms);
-    if (left > 0) {
-      ctx.strokeStyle = h.color;
-      ctx.lineWidth = weight * (1 + HOUSE_STRIKE.swell * left);
-      ctx.beginPath();
-      ctx.moveTo(pts[n - 2].x, pts[n - 2].y);
-      ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
-      ctx.stroke();
-    }
+    const landed = LINES_HOUSE.latest * h.hair;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = landed * (1 + HOUSE_STRIKE.swell * left);
+    ctx.beginPath();
+    ctx.moveTo(pts[n - 2].x, pts[n - 2].y);
+    ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+    ctx.stroke();
+    ctx.fillStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(pts[n - 1].x, pts[n - 1].y, LINES_HOUSE.peg * h.line, 0, TWO_PI);
+    ctx.fill();
   }
   // the latest string: from the last bounce to the ball, in the ball's colour
   if (ball && !view.finished && n > 0) {

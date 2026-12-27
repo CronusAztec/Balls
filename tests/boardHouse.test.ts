@@ -13,7 +13,8 @@ import {
   multipliersHouseResult,
   type MultiplierRenderOptions,
 } from "@/components/simulator/multiplierRenderer";
-import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_MARGIN, PL_HOUSE_ZOOM, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
+import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_MARGIN, PL_HOUSE_TICK, PL_HOUSE_ZOOM, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
+import { HOUSE_CROWD_TAILS } from "@/components/simulator/houseFeed";
 import { HOUSE_SWARM_TAILS, beginHouse, endHouse, houseSwarmTailFrom } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipLine, clipRamp, clipSetColor, clipWaiting } from "@/lib/clipLook";
@@ -150,7 +151,7 @@ describe("Power Layers in the house look", () => {
     expect(powerHouseNext({ gone: 400, power: 64, layers: 400, freed: true })).toBe(0);
   });
 
-  it("draws the stack as flat bands, the next hit's slice in full colour and the rest waiting, under one bone bar: no gradient, no glow, no cached picture", () => {
+  it("draws the stack as flat bars at full strength down the ramp with a hairline of ground between two, on a closed bone frame: no gradient, no glow, no cached picture", () => {
     const e = engineOf("powerLayers");
     step(e, () => e.getPowerLayersView().hits >= 3);
     const view = e.getPowerLayersView();
@@ -163,19 +164,36 @@ describe("Power Layers in the house look", () => {
     expect(drawn.length).toBeGreaterThan(2);
     expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
     expect(drawn.some((d) => d.name === "drawImage")).toBe(false);
+    // every fill is the frame's colour, the ground or a step of the ramp at full strength: nothing waits, nothing is mixed
     const allowed = new Set<string>([h.color, h.ground, CLIP.ghost]);
-    for (let b = 0; b < view.layers; b++) {
-      allowed.add(powerHouseColor(b, view.layers));
-      allowed.add(clipWaiting(powerHouseColor(b, view.layers), h.ground));
-    }
+    for (let b = 0; b < view.layers; b++) allowed.add(powerHouseColor(b, view.layers));
     for (const d of fills(drawn)) expect(allowed.has(String(d.fill)), `fill ${String(d.fill)}`).toBe(true);
     for (const d of strokes(drawn)) expect(allowed.has(String(d.stroke)), `stroke ${String(d.stroke)}`).toBe(true);
-    // the next slice is there in full colour, the rest of the stack waits
-    const next = powerHouseColor(view.gone, view.layers);
-    expect(fills(drawn).some((d) => d.fill === next)).toBe(true);
-    expect(fills(drawn).some((d) => d.fill === clipWaiting(powerHouseColor(view.layers - 1, view.layers), h.ground))).toBe(true);
-    // the field's sides and its ceiling bar: the wall colour at the look's weight
-    expect(strokes(drawn).some((d) => d.stroke === h.color && d.width === h.line)).toBe(true);
+    for (let b = 0; b < view.layers; b++) expect(allowed.has(clipWaiting(powerHouseColor(b, view.layers), h.ground)), `band ${b}`).toBe(false);
+    // the bars: the top one from the first layer left, every band of the ramp below it, the last one bone
+    expect(fills(drawn).some((d) => d.fill === powerHouseColor(view.gone, view.layers))).toBe(true);
+    expect(fills(drawn).some((d) => d.fill === powerHouseColor(view.layers - 1, view.layers))).toBe(true);
+    // a hairline of ground under every bar but the last: the rects' heights leave it
+    const rects = ctx.calls.filter((c) => c.name === "fillRect").map((c) => c.args as number[]);
+    const f = buildPowerField(WORLD.width, WORLD.height);
+    const stack = rects.filter((r) => r[0] === f.left && r[2] === f.width && r[3] > 2 * h.hair).sort((a, b2) => a[1] - b2[1]);
+    expect(stack.length).toBe(PL_HOUSE_BANDS - powerHouseBand(view.gone, view.layers));
+    for (let i = 1; i < stack.length; i++) expect(stack[i][1] - (stack[i - 1][1] + stack[i - 1][3])).toBeCloseTo(h.hair, 6);
+    expect(stack[stack.length - 1][1] + stack[stack.length - 1][3]).toBeCloseTo(f.stackBottom, 6);
+    // what the next hit takes: a hairline cut of ground into the stack's left edge, at its depth
+    const next = view.gone + powerHouseNext(view);
+    const cut = rects.find((r) => r[0] === f.left && Math.abs(r[2] - PL_HOUSE_TICK * f.width) < 1e-6 && r[3] === h.hair);
+    expect(next < view.layers ? !!cut : !cut).toBe(true);
+    if (cut) expect(cut[1] + h.hair / 2).toBeCloseTo(f.stackTop + ((f.stackBottom - f.stackTop) * next) / view.layers, 6);
+    // the field: one closed frame in the wall colour at the look's weight, the ceiling bar, the sides and the floor under the stack
+    const frame = strokes(drawn).filter((d) => d.stroke === h.color && d.width === h.line);
+    expect(frame.length).toBeGreaterThanOrEqual(1);
+    expect(called(ctx, /^closePath$/).length).toBeGreaterThanOrEqual(1);
+    const corners = ctx.calls.filter((c) => c.name === "moveTo" || c.name === "lineTo").map((c) => c.args as number[]);
+    expect(corners).toContainEqual([f.left - h.line / 2, f.stackBottom + h.line / 2]);
+    expect(corners).toContainEqual([f.right + h.line / 2, f.stackBottom + h.line / 2]);
+    expect(corners).toContainEqual([f.left - h.line / 2, f.ceiling - h.line / 2]);
+    for (const c of corners) expect(c[1]).toBeLessThanOrEqual(f.stackBottom + h.line / 2 + 1e-6); // (no wall runs past the floor)
   });
 
   it("draws the field larger, from its ceiling bar down as tall as the whole field was, never wider than the picture, about its own middle", () => {
@@ -389,6 +407,13 @@ describe("Multipliers in the house look", () => {
     expect(few.drawn.length).toBeGreaterThan(1);
     for (const d of few.drawn) expect([d.fill, d.stroke]).toContain(CLIP.cobalt);
     expect(flat(few.ctx, few.drawn)).toBe(true);
+    // a crowd is its discs: from five balls on, one fill and no stroke
+    const crowd = recorder(WORLD.width);
+    drawMultipliersBalls(crowd.g, balls.slice(0, HOUSE_CROWD_TAILS + 1), options(), -1e9, 1e9);
+    expect(crowd.drawn.map((d) => d.name)).toEqual(["fill"]);
+    const last = recorder(WORLD.width);
+    drawMultipliersBalls(last.g, balls.slice(0, HOUSE_CROWD_TAILS), options(), -1e9, 1e9);
+    expect(last.drawn.some((d) => d.name === "stroke")).toBe(true);
   });
 
   it("shows no badge and no pill over the board: the balls home are the head block's count, the clones the verdict's result", () => {
@@ -429,10 +454,12 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain("multRender.ballColor = engine.config.ballColor || CLIP.vermilion;");
   });
 
-  it("draws the conveyor's balls in the run's one ball colour with short tails, and no cloud of specks over the board, the belt or the layers", () => {
+  it("draws the conveyor's balls in the run's one ball colour with short tails while they are few, and no cloud of specks over the board, the belt or the layers", () => {
     expect(canvasSource).toContain("const cvHouseColor = house && conveyorView ? engine.config.ballColor || CLIP.vermilion : null;");
     expect(canvasSource.match(/cvHouseColor \?/g)!.length).toBe(2);
-    expect(canvasSource).toContain("else if (cvHouseColor) drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, houseSwarmTailFrom(len, CONVEYOR_HOUSE_TAILS));");
+    // (a crowd is its discs: more than HOUSE_CROWD_TAILS balls on the belt and none has a tail)
+    expect(canvasSource).toContain("if (balls.length <= HOUSE_CROWD_TAILS) drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, Math.max(houseTailFrom(len, ball.radius, houseSide), houseSwarmTailFrom(len, CONVEYOR_HOUSE_TAILS)));");
+    expect(HOUSE_CROWD_TAILS).toBeLessThan(HOUSE_SWARM_TAILS);
     expect(CONVEYOR_HOUSE_TAILS).toBeGreaterThan(HOUSE_SWARM_TAILS);
     // (the engine keeps twenty points of a ball's way: more than half of them are drawn, never all)
     expect(houseSwarmTailFrom(20, CONVEYOR_HOUSE_TAILS)).toBeGreaterThan(1);

@@ -4,8 +4,11 @@
  *
  * A clip in the look has no glow, blur, shake, lit floor or flash of the whole frame to move the eye, so what moves has to
  * be large and flat:
- *   - the tail: as broad as the ball at its head, tapering to nothing, and for a lone ball longer than the engine's twenty
- *     points (`drawHouseTail()`, `HouseTail`);
+ *   - the start: as the run starts every line of the field is struck once, heavy for a moment and settling to its
+ *     weight, so a clip opens on an event the size of the picture (`HOUSE_START`, `houseStart()`);
+ *   - the tail: a dart behind the disc, narrower than the ball at its head so the ball stays a disc, tapering to nothing,
+ *     shorter the larger the ball and never longer than the room the ball is in (`drawHouseTail()`, `HouseTail`,
+ *     `houseTailReach()`); a crowd has none (`HOUSE_CROWD_TAILS`);
  *   - the launch: a ball that enters alone throws one 3 px ring, so the first event of a clip is its first frame
  *     (`HouseTail.launch`, `drawHouseLaunch()`);
  *   - a hit: the struck stretch swells to a visibly heavier line for a few frames (`houseSwell()`, the one curve; a ring's
@@ -118,6 +121,38 @@ export function drawHouseRimPulse(ctx: CanvasRenderingContext2D, cx: number, cy:
   return r;
 }
 
+/* ------------------------------------------------------------------ the start */
+
+/**
+ * The run's start: every line of the field is `swell` lines thicker for the first `hold` ms, then settles to its weight
+ * in `ms` on the curve of every hit (simulation time). The field is struck as the ball is let go: line weight only, no
+ * flash. The hold is there because nobody sees a clip's first fifth of a second: the eye lands, then the field lets go.
+ * For `rest` ms more the start owns the field: a hit in that time swells the stretch it struck and rings no ring whole
+ * (ringHouseRenderer.ts `houseRingsStruck()`), one event at a time. Rings that stand close are struck less: a ring is
+ * never heavier than `room` of the gap to its neighbour (`houseStartWeight()`).
+ */
+export const HOUSE_START = { hold: 240, ms: 460, rest: 300, swell: 3, room: 0.6 } as const;
+
+/** The start is over this long into the run (ms): from here on a hit rings its ring whole. */
+export const HOUSE_START_MS = HOUSE_START.hold + HOUSE_START.ms + HOUSE_START.rest;
+
+/** How much of the start's swell is left `elapsedMs` into a run that has started: 1 through the hold, 0 after it has settled and before the start. */
+export function houseStart(elapsedMs: number, started = true): number {
+  if (!started || !(elapsedMs >= 0)) return 0;
+  return elapsedMs <= HOUSE_START.hold ? 1 : houseSwell(elapsedMs - HOUSE_START.hold, HOUSE_START.ms);
+}
+
+/**
+ * The weight of a line of `line` px with `start` (0 to 1, `houseStart()`) of the run's start left on it, among rings
+ * `gap` px apart (Infinity: a line with no neighbour): HOUSE_START.swell lines heavier at most, and never more than
+ * HOUSE_START.room of the gap, so rings that stand close stay apart.
+ */
+export function houseStartWeight(line: number, start: number, gap = Infinity): number {
+  if (!(start > 0) || !(line > 0)) return line;
+  const heavy = line * (1 + HOUSE_START.swell * Math.min(1, start));
+  return gap > 0 && Number.isFinite(gap) ? Math.max(line, Math.min(heavy, HOUSE_START.room * gap)) : heavy;
+}
+
 /* ------------------------------------------------------------------ the tail */
 
 /**
@@ -127,21 +162,56 @@ export function drawHouseRimPulse(ctx: CanvasRenderingContext2D, cx: number, cy:
 export const HOUSE_TAIL_MS = 560;
 export const HOUSE_TAIL_POINTS = 96;
 export const HOUSE_TAIL_REACH = 0.45;
-/** The tail's taper: its width at `u` of its length is the ball's width times `u` to this power (below 1: broad for most of its length). */
-export const HOUSE_TAIL_TAPER = 0.6;
-
+/** The tail's width at the ball, as a share of the ball's: narrower than the disc, so the ball reads as a disc with a tail and not as a comet, a carrot or an arrowhead. */
+export const HOUSE_TAIL_HEAD = 0.6;
+/** The tail's taper: its width at `u` of its length is its width at the ball times `u` to this power (1: a straight dart). */
+export const HOUSE_TAIL_TAPER = 1;
 /**
- * The tail's width `u` of the way from its old end (0) to the ball (1): the ball's own width at the ball, nothing at the
- * old end. `thickness` is the visitor's trail thickness (0.8, the default, and above: the full width).
+ * A ball up to `small` of the square's side across has the whole tail; from there the tail shortens with the ball's size,
+ * and a ball `big` of the side across or more has none: a large disc is the picture, not a thing with a beak.
  */
-export function houseTailWidth(u: number, ballRadius: number, thickness = 0.8): number {
-  if (!(u > 0) || !(ballRadius > 0)) return 0;
-  return 2 * ballRadius * Math.min(1, Math.max(0, thickness) / 0.8) * Math.pow(Math.min(1, u), HOUSE_TAIL_TAPER);
+export const HOUSE_TAIL_BALL = { small: 0.04, big: 0.1 } as const;
+/** More balls than this on a board or a belt (Multipliers, the Conveyor Belt) and none has a tail: a crowd is its discs. */
+export const HOUSE_CROWD_TAILS = 4;
+
+/** How much of a tail a ball of `ballRadius` keeps in a square of `side`: 1 for a small ball, 0 from HOUSE_TAIL_BALL.big on. */
+export function houseTailShare(ballRadius: number, side: number): number {
+  if (!(ballRadius > 0) || !(side > 0)) return 0;
+  const across = (2 * ballRadius) / side;
+  return Math.max(0, Math.min(1, (HOUSE_TAIL_BALL.big - across) / (HOUSE_TAIL_BALL.big - HOUSE_TAIL_BALL.small)));
 }
 
 /**
- * A tail of `count` points, oldest first (`pointAt(i)`), in one flat colour: round strokes that grow from nothing to the
- * ball's width (`houseTailWidth()`). The points from `from` on are drawn (ringHouseRenderer.ts `houseSwarmTailFrom()`
+ * How long a ball's tail may be (px): HOUSE_TAIL_REACH of the square's side for a small ball, less the larger the ball
+ * (`houseTailShare()`), and never more than `room`, the radius of the ring the ball is in, so a tail does not wrap round
+ * the ring it is shut in.
+ */
+export function houseTailReach(ballRadius: number, side: number, room = Infinity): number {
+  const reach = HOUSE_TAIL_REACH * side * houseTailShare(ballRadius, side);
+  return room > 0 ? Math.min(reach, room) : reach;
+}
+
+/**
+ * The first point a tail of `length` engine points is drawn from, for a ball of `ballRadius` in a square of `side`: 1,
+ * the whole tail, for a small ball, later the larger the ball, `length` (nothing) from HOUSE_TAIL_BALL.big on.
+ */
+export function houseTailFrom(length: number, ballRadius: number, side: number): number {
+  if (!(length > 1)) return 1;
+  return Math.max(1, Math.min(length, length - Math.round((length - 1) * houseTailShare(ballRadius, side))));
+}
+
+/**
+ * The tail's width `u` of the way from its old end (0) to the ball (1): HOUSE_TAIL_HEAD of the ball's width at the ball,
+ * nothing at the old end. `thickness` is the visitor's trail thickness (0.8, the default, and above: the full width).
+ */
+export function houseTailWidth(u: number, ballRadius: number, thickness = 0.8): number {
+  if (!(u > 0) || !(ballRadius > 0)) return 0;
+  return 2 * ballRadius * HOUSE_TAIL_HEAD * Math.min(1, Math.max(0, thickness) / 0.8) * Math.pow(Math.min(1, u), HOUSE_TAIL_TAPER);
+}
+
+/**
+ * A tail of `count` points, oldest first (`pointAt(i)`), in one flat colour: round strokes that grow from nothing to
+ * HOUSE_TAIL_HEAD of the ball's width (`houseTailWidth()`); the ball's own disc is drawn over its head. The points from `from` on are drawn (ringHouseRenderer.ts `houseSwarmTailFrom()`
  * shortens a swarm's). Returns the strokes drawn.
  */
 export function drawHouseTail(ctx: CanvasRenderingContext2D, count: number, pointAt: (i: number) => { x: number; y: number }, ballRadius: number, color: string, thickness = 0.8, from = 1): number {

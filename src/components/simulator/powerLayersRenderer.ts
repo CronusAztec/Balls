@@ -1,4 +1,4 @@
-import { CLIP, clipLine, clipRamp, clipWaiting } from "@/lib/clipLook"; // --- plate-redesign ---
+import { CLIP, clipLine, clipRamp } from "@/lib/clipLook"; // --- plate-redesign ---
 import type { Ball } from "@/lib/physics/types";
 import { CEILING_CONTACTS, CEILING_THICKNESS, MAX_PL_PARTICLES, PARTICLE_GRAVITY, layerHue, stackTopAt, type PlSequence, type PowerLayersView } from "@/lib/physics/modes/powerLayers";
 import { WOBBLE_MAX_AGE_SEC, saturateWobble, wobbleDisplacement } from "@/lib/physics/wobble";
@@ -130,25 +130,26 @@ export function formatPower(n: number): string {
 /*
  * Power Layers in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where the layer draws what
  * it drew): a bar, two walls, the stack and the ball, flat on the ground.
- *  - The field is three bone lines: the ceiling bar the ball bounces off and the two sides down to the bottom, which is
- *    open: the stack is all that stands between the ball and the way out. No navy field, no frame, no halo.
- *  - The stack is an ordered series on the ramp, from amber at its top to bone at its bottom, in HOUSE_BANDS flat
- *    steps (a stack of few layers: a step a layer, a hairline of ground between two). The physics gives a layer a rainbow
- *    hue (`layerHue()`), which only the old look reads: here a layer's colour is its place in the stack.
- *  - What the next hit takes is in full colour, and what waits under it is mixed 38 % into the ground: the bright slice
- *    on top is the power, so it doubles (or grows by the run's own rule) before the eyes with every hit.
+ *  - The field is a bone frame: the ceiling bar the ball bounces off, the two sides and the floor the stack lies on. The
+ *    stack is all that stands between the ball and the floor, and the floor opens with the last layer. No navy field, no halo.
+ *  - The stack is an ordered series on the ramp, from amber at its top to bone at its bottom, as HOUSE_BANDS flat bars
+ *    at full strength with a hairline of ground between two (a stack of few layers: a bar a layer), as Shatter's rings
+ *    are. Nothing in it is mixed into the ground: a bar is its colour until a hit takes it. The physics gives a layer a
+ *    rainbow hue (`layerHue()`), which only the old look reads: here a layer's colour is its place in the stack.
+ *  - What the next hit takes is marked by a hairline cut of ground into the stack's left edge at its depth: the power,
+ *    which doubles (or grows by the run's own rule) before the eyes with every hit.
  *  - A hit: the stack's top edge swells and settles (houseFeed.ts), a ceiling contact swells the stretch of the bar it
  *    struck, and the layers a hit broke stay for a moment as a 3 px ghost of where they lay. No white flash, no lit field,
  *    no particles.
  *  - No pills, no badge, no number on the stack: the layers left are the head block's counter (Canvas.tsx), and the
- *    verdict takes the hook's place. After the ball is out the bar and the walls stand as 3 px ghosts.
+ *    verdict takes the hook's place. After the ball is out the frame stands as a 3 px ghost.
  * Everything on the simulation clock (`view.timeSec`).
  */
 /** The stack's flat steps on the ramp, and from which share of the ramp they start (0.5: amber; the ball keeps vermilion). */
 export const PL_HOUSE_BANDS = 8;
 const PL_HOUSE_RAMP_FROM = 0.5;
-/** A layer this many hairlines tall or taller is told from its neighbours by a hairline of ground. */
-const PL_HOUSE_SEAM_AT = 3;
+/** The mark of what the next hit takes: a cut of ground into the stack's left edge, this share of the field's width long. */
+export const PL_HOUSE_TICK = 0.12;
 /** How far along the bar a ceiling contact swells (field widths each way). */
 const PL_HOUSE_TOUCH = 0.16;
 
@@ -192,7 +193,7 @@ export function powerHouseZoom(f: PowerLayersView["field"], side: number): { k: 
 }
 
 /** The frame's weights as the enlarged field needs them, so a line is the look's 8 px and a hairline its 3 px on the picture. */
-const zoomed: HouseFrame = { side: 0, line: 0, hair: 0, color: "", ground: "", waiting: "" };
+const zoomed: HouseFrame = { side: 0, line: 0, hair: 0, color: "", ground: "", waiting: "", struck: 0, runMs: Infinity };
 function houseAtZoom(h: HouseFrame, k: number): HouseFrame {
   if (!(k > 1)) return h;
   zoomed.side = h.side;
@@ -201,6 +202,8 @@ function houseAtZoom(h: HouseFrame, k: number): HouseFrame {
   zoomed.color = h.color;
   zoomed.ground = h.ground;
   zoomed.waiting = h.waiting;
+  zoomed.struck = h.struck;
+  zoomed.runMs = h.runMs;
   return zoomed;
 }
 
@@ -217,29 +220,24 @@ function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h:
   ctx.globalCompositeOperation = "source-over";
   ctx.shadowBlur = 0;
   ctx.lineCap = "butt";
-  // the stack: what the next hit takes in full colour, the rest waiting, each in its step of the ramp
+  // the stack: flat bars at full strength, each in its step of the ramp, a hairline of ground between two
   if (gone < layers && stackH > 0) {
-    const next = gone + powerHouseNext(view);
     const bands = Math.max(1, Math.min(PL_HOUSE_BANDS, Math.floor(layers)));
     for (let b = 0; b < bands; b++) {
       const from = Math.max(gone, Math.ceil((b * layers) / bands));
       const to = b === bands - 1 ? layers : Math.ceil(((b + 1) * layers) / bands);
       if (to <= from) continue;
-      const color = powerHouseColor(from, layers);
-      const cut = Math.max(from, Math.min(to, next));
-      if (cut > from) {
-        ctx.fillStyle = color;
-        ctx.fillRect(f.left, yOf(from), f.width, yOf(cut) - yOf(from) + (cut < layers ? 0.5 : 0));
-      }
-      if (to > cut) {
-        ctx.fillStyle = clipWaiting(color, h.ground);
-        ctx.fillRect(f.left, yOf(cut), f.width, yOf(to) - yOf(cut) + (to < layers ? 0.5 : 0));
-      }
+      const y0 = yOf(from);
+      const tall = yOf(to) - y0 - (b < bands - 1 ? h.hair : 0); // (the hairline of ground under every bar but the last)
+      if (!(tall > 0)) continue;
+      ctx.fillStyle = powerHouseColor(from, layers);
+      ctx.fillRect(f.left, y0, f.width, tall);
     }
-    // (few layers: a hairline of ground between two, so a layer reads as a layer)
-    if (spacing >= PL_HOUSE_SEAM_AT * h.hair) {
+    // what the next hit takes: a hairline cut of ground into the stack's left edge at its depth
+    const next = gone + powerHouseNext(view);
+    if (next > gone && next < layers) {
       ctx.fillStyle = h.ground;
-      for (let i = Math.floor(gone) + 1; i < layers; i++) ctx.fillRect(f.left, yOf(i) - h.hair / 2, f.width, h.hair);
+      ctx.fillRect(f.left, yOf(next) - h.hair / 2, PL_HOUSE_TICK * f.width, h.hair);
     }
   }
   // the layers the last hit broke: a 3 px ghost of where they lay, fading from its last crack
@@ -258,16 +256,18 @@ function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h:
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  // the field: the two sides and the ceiling bar (after the ball is out: their ghosts)
+  // the field: the ceiling bar, the two sides and the floor the stack lies on (after the ball is out: their ghosts)
   const out = view.freed;
   const barY = f.ceiling - h.line / 2;
+  const floorY = f.stackBottom + h.line / 2;
   ctx.strokeStyle = out ? CLIP.ghost : h.color;
   ctx.lineWidth = out ? h.hair : h.line;
   ctx.beginPath();
-  ctx.moveTo(f.left - h.line / 2, f.bottom);
+  ctx.moveTo(f.left - h.line / 2, floorY);
   ctx.lineTo(f.left - h.line / 2, barY);
   ctx.lineTo(f.right + h.line / 2, barY);
-  ctx.lineTo(f.right + h.line / 2, f.bottom);
+  ctx.lineTo(f.right + h.line / 2, floorY);
+  ctx.closePath();
   ctx.lineJoin = "miter";
   ctx.stroke();
   if (!out) {

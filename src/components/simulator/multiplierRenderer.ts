@@ -5,7 +5,7 @@ import type { Ball } from "@/lib/physics/types";
 import { inCaptionColumn } from "@/lib/captions";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { capitalFirst, clipFont, plainWords, sentenceCase, textFont } from "./clipType"; // --- plate-redesign --- (the shared type, the words' case)
-import { HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { HOUSE_CROWD_TAILS, HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame, houseSwarmTailFrom, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
@@ -163,8 +163,6 @@ export function gateLabelHidden(y: number, size: number, top: number | undefined
 /** A gate's numeral, as a share of the board's side, and the stat word beside it as a share of the numeral. */
 const HOUSE_GATE_NUMERAL = 0.058;
 const HOUSE_GATE_WORD = 0.6;
-/** Up to this many balls each draws a tail. */
-const HOUSE_TAIL_BALLS = 40;
 
 /** A gate's numeral ("x2", "x1.5", "÷2"; a release gate has none) and the stat's word beside it ("" for a count gate). */
 export function gateHouseParts(kind: GateKind, factor: number, labels: MultiplierLabels): { numeral: string; word: string } {
@@ -375,8 +373,8 @@ function drawBallsHouse(ctx: CanvasRenderingContext2D, balls: readonly Ball[], o
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
-  // the tails while the balls are few (a swarm: the more balls, the shorter each)
-  if (o.showTrails && n <= HOUSE_TAIL_BALLS) {
+  // the tails while the balls are a few (houseFeed.ts HOUSE_CROWD_TAILS: a crowd is its discs, not a cluster of spikes)
+  if (o.showTrails && n <= HOUSE_CROWD_TAILS) {
     for (let i = 0; i < n; i++) {
       const b = balls[i];
       const len = b.trail.length;

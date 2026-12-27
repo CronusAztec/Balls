@@ -5,15 +5,13 @@ import { GROW_HOUSE_MARKER, GROW_HOUSE_SWELL, GROW_HOUSE_TAIL_UNTIL, GrowLayer, 
 import { HOUSE_PULSE_MS, HOUSE_STRIKE, drawHouseRimPulse } from "@/components/simulator/houseFeed";
 import { LINES_HOUSE, drawLinesArt, linesHouseTone } from "@/components/simulator/linesRenderer";
 import {
-  PAINT_HOUSE_COVER,
+  PAINT_HOUSE_PIGMENTS,
   PAINT_HOUSE_RUN,
   PaintHouseLayer,
   drawPaintFull,
   drawPaintHouseMoment,
-  paintHouseCover,
   paintHousePigment,
-  strokePaintHouseCover,
-  strokePaintHouseLines,
+  strokePaintHouse,
 } from "@/components/simulator/paintRenderer";
 import { PORTAL_HOUSE, drawPortalGhost, drawPortals, portalHouseBeamGone, portalHousePadDepth, portalHousePigment } from "@/components/simulator/portalRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -266,7 +264,7 @@ describe("Lines in the house look", () => {
     expect([LINES_HOUSE.kept, 1000].map(linesHouseTone)).toEqual([-1, -1]);
   });
 
-  it("draws flat strings in the wall colour's three tones and the latest one in the ball's colour: no hue, no glow, no dots", () => {
+  it("draws flat strings in the wall colour's three tones and the latest one in the ball's colour: no hue, no glow, one peg where the last string struck", () => {
     const e = engineOf("lines");
     expect(step(e, () => e.getLinesView().strings >= 45)).toBe(true);
     const view = e.getLinesView();
@@ -282,7 +280,10 @@ describe("Lines in the house look", () => {
     const quiet = view.times[view.points.length - 1] + LINES_HOUSE.ringMs;
     drawLinesArt(g, view, ball, { ...options(e), nowMs: quiet });
     expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
-    expect(fills(drawn)).toEqual([]);
+    // the one fill: the peg of the string that landed last, a flat dot in the wall colour where it struck the ring
+    expect(fills(drawn).map((d) => [d.name, d.fill])).toEqual([["fill", CLIP.bone]]);
+    const pegAt = view.points[view.points.length - 1];
+    expect(arcsOf(ctx)).toContainEqual([pegAt.x, pegAt.y, LINES_HOUSE.peg * h.line, 0, Math.PI * 2]);
     const tones = new Set(strokes(drawn).map((d) => d.stroke));
     expect([...tones].sort()).toEqual([CLIP.bone, CLIP.ghost, clipWaiting(), CLIP.vermilion].sort());
     for (const d of drawn) expect(d.alpha).toBe(1);
@@ -319,20 +320,30 @@ describe("Lines in the house look", () => {
     expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
   });
 
-  it("lands a new string heavy and lets it settle, so every bounce changes the picture", () => {
+  it("lands a new string heavy, lets it settle to the latest string's weight and keeps it there until the next one lands, so every bounce changes the picture by a whole string", () => {
     const e = engineOf("lines");
     step(e, () => e.getLinesView().strings >= 10);
     const view = e.getLinesView();
     const h = beginHouse(450);
-    const at = view.times[view.points.length - 1];
-    const widest = (nowMs: number) => {
-      const { g, drawn } = recorder(450);
+    const n = view.points.length;
+    const at = view.times[n - 1];
+    const bone = (nowMs: number) => {
+      const { ctx, g, drawn } = recorder(450);
       drawLinesArt(g, view, e.getBalls()[0], { ...options(e), nowMs });
-      return Math.max(...strokes(drawn).filter((d) => d.stroke === CLIP.bone).map((d) => d.width));
+      return { widths: strokes(drawn).filter((d) => d.stroke === CLIP.bone).map((d) => d.width), ctx };
     };
-    expect(widest(at)).toBeCloseTo(LINES_HOUSE.weight * h.hair * (1 + HOUSE_STRIKE.swell), 6);
+    const widest = (nowMs: number) => Math.max(...bone(nowMs).widths);
+    expect(LINES_HOUSE.latest).toBeGreaterThan(1.9 * LINES_HOUSE.weight);
+    expect(widest(at)).toBeCloseTo(LINES_HOUSE.latest * h.hair * (1 + HOUSE_STRIKE.swell), 6);
     expect(widest(at + HOUSE_STRIKE.ms / 2)).toBeLessThan(widest(at));
-    expect(widest(at + HOUSE_STRIKE.ms)).toBe(LINES_HOUSE.weight * h.hair);
+    expect(widest(at + HOUSE_STRIKE.ms)).toBe(LINES_HOUSE.latest * h.hair);
+    expect(widest(at + 60_000)).toBe(LINES_HOUSE.latest * h.hair); // (for as long as it is the newest)
+    // it is the last bone stroke, the one string from the bounce before to the last; the strings under it keep their weight
+    const settled = bone(at + HOUSE_STRIKE.ms);
+    expect(settled.widths.filter((w) => w === LINES_HOUSE.latest * h.hair).length).toBe(1);
+    expect(settled.widths).toContain(LINES_HOUSE.weight * h.hair);
+    const lines = settled.ctx.calls.filter((c) => c.name === "moveTo" || c.name === "lineTo").map((c) => c.args);
+    expect(lines).toContainEqual([view.points[n - 2].x, view.points[n - 2].y]);
   });
 
   it("ends on the art in the wall colour with the ring's one moment: no string to the ball, no flash", () => {
@@ -359,44 +370,48 @@ describe("Paint in the house look", () => {
   const pt = (x: number, y: number, r = 12): PaintPoint => ({ x, y, r, color: "hsl(10, 85%, 55%)" }) as PaintPoint;
   const line = (n: number): PaintPoint[] => Array.from({ length: n }, (_, i) => pt(100 + 4 * (i % 50), 100 + 5 * Math.floor(i / 50)));
 
-  it("loads the brush with one pigment at a time, the ordered set in its order, by the point's index", () => {
+  it("loads the brush with one pigment at a time, the ordered set in its order without the brush's own bone, by the point's index", () => {
+    expect(PAINT_HOUSE_PIGMENTS).toEqual(CLIP_SET.filter((c) => c !== CLIP.bone));
+    expect(PAINT_HOUSE_PIGMENTS.length).toBe(CLIP_SET.length - 1);
     expect([0, 1, PAINT_HOUSE_RUN - 1].map(paintHousePigment)).toEqual([CLIP.vermilion, CLIP.vermilion, CLIP.vermilion]);
-    expect(CLIP_SET.map((_, k) => paintHousePigment(k * PAINT_HOUSE_RUN))).toEqual([...CLIP_SET]);
-    expect(paintHousePigment(8 * PAINT_HOUSE_RUN)).toBe(CLIP.vermilion);
+    expect(PAINT_HOUSE_PIGMENTS.map((_, k) => paintHousePigment(k * PAINT_HOUSE_RUN))).toEqual([...PAINT_HOUSE_PIGMENTS]);
+    expect(paintHousePigment(PAINT_HOUSE_PIGMENTS.length * PAINT_HOUSE_RUN)).toBe(CLIP.vermilion);
     expect([-5, Number.NaN].map(paintHousePigment)).toEqual([CLIP.vermilion, CLIP.vermilion]);
   });
 
-  it("shows what the strokes cover as one flat tone a step off the ground, so the only colours in the picture are the strokes", () => {
-    const cover = paintHouseCover(CLIP.ground, CLIP.bone);
-    expect(cover).toBe(clipMix(CLIP.ground, CLIP.bone, PAINT_HOUSE_COVER));
-    expect(PAINT_HOUSE_COVER).toBeLessThan(0.25);
-    // seen on the ground, and every pigment's line reads on it
-    expect(clipContrast(cover, CLIP.ground)).toBeGreaterThan(1.25);
-    for (const pigment of CLIP_SET) expect(clipContrast(pigment, cover), pigment).toBeGreaterThan(3);
-    // a visitor's own ground and wall colour: the same step
-    expect(paintHouseCover("#101014", "#6b93ff")).toBe(clipMix("#101014", "#6b93ff", PAINT_HOUSE_COVER));
+  it("paints flat colour: every pigment reads on the ground and under the brush, and nothing is mixed into the ground", () => {
+    for (const pigment of PAINT_HOUSE_PIGMENTS) {
+      expect(clipContrast(pigment, CLIP.ground), pigment).toBeGreaterThan(3);
+      expect(clipContrast(CLIP.bone, pigment), pigment).toBeGreaterThan(1.25); // (the brush, a bone disc, on its own stroke)
+      expect(pigment).not.toBe(clipMix(CLIP.ground, CLIP.bone, 0.15));
+    }
   });
 
-  it("draws the ball's way as one thin line in the pigment, over the flat tone of what the strokes cover", () => {
+  it("draws the ball's way as a band as wide as the ball, opaque, in the pigment of each point: no line work", () => {
     const points = line(PAINT_HOUSE_RUN + 40);
-    const tone = paintHouseCover(CLIP.ground, CLIP.bone);
-    const tints = recorder();
-    strokePaintHouseCover(tints.g as never, points, 0, tone);
-    expect(tints.drawn[0].name).toBe("fill"); // (the first dab)
-    expect(strokes(tints.drawn).every((d) => d.width === 24 && d.alpha === 1)).toBe(true);
-    expect(new Set(tints.drawn.map((d) => (d.name === "fill" ? d.fill : d.stroke)))).toEqual(new Set([tone]));
-    const lines = recorder();
-    strokePaintHouseLines(lines.g as never, points, 0, 8);
-    // one path a pigment's run, and a leap (the next row of the test's points) is not joined
-    expect(strokes(lines.drawn).every((d) => d.width === 8 && d.alpha === 1)).toBe(true);
-    expect(new Set(strokes(lines.drawn).map((d) => d.stroke))).toEqual(new Set([CLIP.vermilion, CLIP.cobalt]));
-    expect(fills(lines.drawn)).toEqual([]);
-    const joined = lines.ctx.calls.filter((c) => c.name === "lineTo").length;
+    const { ctx, g, drawn } = recorder();
+    strokePaintHouse(g as never, points, 0);
+    expect(drawn[0].name).toBe("fill"); // (the first dab)
+    // every stroke is the dab the coverage counts: twice the point's radius wide, at full strength
+    expect(strokes(drawn).every((d) => d.width === 24 && d.alpha === 1)).toBe(true);
+    expect(fills(drawn).every((d) => d.alpha === 1)).toBe(true);
+    expect(new Set(drawn.map((d) => (d.name === "fill" ? d.fill : d.stroke)))).toEqual(new Set([CLIP.vermilion, CLIP.cobalt]));
+    // the first run is vermilion, the points past it cobalt, in the points' order (a newer stroke lies over an older)
+    const colours = drawn.map((d) => (d.name === "fill" ? d.fill : d.stroke));
+    expect(colours.lastIndexOf(CLIP.vermilion)).toBeLessThan(colours.indexOf(CLIP.cobalt));
+    expect(colours.filter((c) => c === CLIP.cobalt).length).toBe(40);
+    // a leap (the next row of the test's points) is a dab, not a band across the picture
+    const joined = ctx.calls.filter((c) => c.name === "lineTo").length;
     expect(joined).toBe(points.length - 1 - Math.floor((points.length - 1) / 50));
-    expect(flat(tints.ctx, tints.drawn) && flat(lines.ctx, lines.drawn)).toBe(true);
+    expect(fills(drawn).length).toBe(1 + Math.floor((points.length - 1) / 50));
+    expect(flat(ctx, drawn)).toBe(true);
+    // from a later point on: only the points since
+    const rest = recorder();
+    strokePaintHouse(rest.g as never, points, points.length - 5);
+    expect(rest.drawn.length).toBe(5);
   });
 
-  it("keeps the painting in two layers, lays only the new points into them and clips them inside the ring's line", () => {
+  it("keeps the painting in one layer, lays only the new points into it and clips it inside the ring's line", () => {
     const made: FakeContext[] = [];
     const layer = new PaintHouseLayer((size) => {
       const c = fakeCanvas(size, size);
@@ -407,28 +422,28 @@ describe("Paint in the house look", () => {
     const points = line(30);
     const { ctx, g, drawn } = recorder();
     layer.draw(g, points, 1, 540, 540, 400, 1, h);
-    expect(made.length).toBe(2);
+    expect(made.length).toBe(1);
     expect(layer.stamped).toBe(30);
-    expect(drawn.map((d) => d.name)).toEqual(["drawImage", "drawImage"]);
+    expect(drawn.map((d) => d.name)).toEqual(["drawImage"]);
     expect(arcsOf(ctx)).toEqual([[540, 540, 400 - h.line / 2, 0, Math.PI * 2]]);
     expect(called(ctx, /^clip$/).length).toBe(1);
     expect(balanced(ctx)).toBe(true);
     const laid = () => made.map((c) => c.calls.filter((k) => k.name === "lineTo").length);
-    expect(laid()).toEqual([29, 29]);
-    // the next frame: five points more, five segments more in each layer
+    expect(laid()).toEqual([29]);
+    // the next frame: five points more, five segments more in the layer
     points.push(...Array.from({ length: 5 }, (_, i) => pt(220 + 4 * i, 100)));
     layer.draw(g, points, 1, 540, 540, 400, 1, h);
-    expect(laid()).toEqual([34, 34]);
+    expect(laid()).toEqual([34]);
     expect(layer.stamped).toBe(35);
     // a new run (generation), or fewer points: laid again from the first
     layer.draw(g, points.slice(0, 10), 2, 540, 540, 400, 1, h);
-    expect(made.map((c) => c.calls.filter((k) => k.name === "clearRect").length)).toEqual([2, 2]);
+    expect(made.map((c) => c.calls.filter((k) => k.name === "clearRect").length)).toEqual([2]);
     expect(layer.stamped).toBe(10);
     layer.release();
     expect(layer.stamped).toBe(0);
   });
 
-  it("fills the last specks of a full canvas in the tone of what is covered, with no flash, and marks a milestone as the ring's moment", () => {
+  it("fills the last specks of a full canvas in the pigment of the stroke beside each, with no flash, so 100 % is a filled disc, and marks a milestone as the ring's moment", () => {
     const e = engineOf("paint");
     expect(step(e, () => e.getPaintProgressView().done, 60 * 60)).toBe(true);
     const pv = e.getPaintProgressView();
@@ -442,7 +457,12 @@ describe("Paint in the house look", () => {
     drawPaintFull(g, grid.grid, grid.size, pv, o, e.getPaintPoints(), h);
     expect(drawn.some((d) => d.fill === "#ffffff")).toBe(false);
     expect(fills(drawn).length).toBeGreaterThan(0);
-    for (const d of fills(drawn)) expect(d.fill).toBe(paintHouseCover(h.ground, h.color));
+    // every speck is a pigment the brush was loaded with in this run, at full strength: never the wheel's hue, never a tone of the ground
+    const loaded = new Set(Array.from({ length: Math.ceil(e.getPaintPoints().length / PAINT_HOUSE_RUN) }, (_, k) => paintHousePigment(k * PAINT_HOUSE_RUN)));
+    for (const d of fills(drawn)) {
+      expect(loaded.has(String(d.fill)), String(d.fill)).toBe(true);
+      expect(d.alpha).toBe(1);
+    }
     expect(arcsOf(ctx)[0][2]).toBe(o.radius - h.line / 2);
     expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
     // the ring's moment: at a milestone and, heavier, when the canvas is full; nothing between
@@ -601,9 +621,9 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain("if (houseEscape && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
   });
 
-  it("draws no cloud of specks over them, and no last line over Paint's painting or Grow's full disc", () => {
+  it("draws no cloud of specks over them, and no last line over Paint's painting, Grow's full disc or Lines' string art", () => {
     expect(canvasSource).toContain("if (houseEscape) break;");
-    expect(canvasSource).toContain("if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow");
+    expect(canvasSource).toContain("if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode()");
     expect(canvasSource).toContain("houseTail.draw(ctx, growHouseTail(balls[0].radius, growView.cap), growColor, p.trailThickness);");
   });
 
@@ -625,10 +645,11 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
   it("paints the house look's Paint from its own layer, the ball as the brush, and no arc round the ring", () => {
     expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale, houseLook);");
     expect(canvasSource).toContain("if (houseLook) drawPaintHouseMoment(ctx, pv, ro, houseLook);\n          else drawPaintProgressRing(ctx, paintShownShare(paint.coverage, pv), pv, ro);");
-    expect(canvasSource).toContain("const housePigment = house && engine.isPaintMode() && !engine.getPaintState().picture && !teamLayer.isActive() ? paintHousePigment(Math.max(0, engine.getPaintPoints().length - 1)) : null;");
+    // (the brush is a disc in the wall colour: it reads on every pigment it lays, its own stroke included)
+    expect(canvasSource).toContain("const houseBrush = house && houseLook && engine.isPaintMode() && !engine.getPaintState().picture && !teamLayer.isActive() ? houseLook.color : null;");
     expect(canvasSource.match(/paintHouse\.release\(\)/g)!.length).toBe(2);
     // its tail is the house tail in the pigment: the wet stroke
-    expect(canvasSource).toContain("const color = housePigment ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ??");
+    expect(canvasSource).toContain("const color = houseBrush ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ??");
   });
 
   it("opens Portal's ring without a shake and leaves its ghost to the mode", () => {
