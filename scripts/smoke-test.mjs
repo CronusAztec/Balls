@@ -1639,7 +1639,7 @@ const submitBtn = page.locator('form button[type="submit"]');
 const submitEnabled = await submitBtn.isEnabled();
 if (submitEnabled) {
   await submitBtn.click();
-  const ok = await page.getByText(/Thank you!/).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+  const ok = await page.getByText(/^Thank you$/).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   const opened = await page.evaluate(() => window.__opened);
   check("feedback form submits", ok, `(opened: ${opened.map((u) => u.slice(0, 60)).join(", ") || "none"})`);
 } else {

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { SITE_NAME } from "@/lib/site";
 import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
-import Field, { inputClass, textareaClass } from "@/components/ui/Field";
+import PageField, { pageInputClass, pageLabelClass, pageTextareaClass } from "@/components/site/PageField";
 import { cx } from "@/components/ui/cx";
 import { IconCheck, IconExternal, IconStar, IconWarning } from "@/components/ui/icons";
 
@@ -125,23 +125,25 @@ export default function FeedbackForm() {
   const successText = FEEDBACK_CHANNEL === "email" ? t("successEmail") : FEEDBACK_CHANNEL === "github" ? t("successGithub") : t("successMessage", { siteName: SITE_NAME });
   const submitLabel = FEEDBACK_CHANNEL === "email" ? t("submitEmail") : FEEDBACK_CHANNEL === "github" ? t("submitGithub") : t("submit");
 
+  // --- plate-redesign --- the form stands on the paper: labels in the ink, 44 px fields, one solid button. The rating's
+  // stars fill with the ink. What went wrong, or that no channel is set up, is one sentence in the state's colour.
   if (status === "success") {
     return (
-      <div className="flex flex-col items-start gap-4 py-4">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-ok/40 bg-ok/10 text-ok" aria-hidden="true">
-          <IconCheck size={20} />
-        </span>
-        <h2 className="text-xl font-bold text-ink">{t("successTitle")}</h2>
-        <p className="max-w-[56ch] text-md text-ink-2">{successText}</p>
+      <div className="flex flex-col items-start gap-4">
+        <h2 className="type-h3 flex items-center gap-2.5 text-ink">
+          <IconCheck size={20} className="shrink-0 text-ok" />
+          {t("successTitle")}
+        </h2>
+        <p className="max-w-[56ch] text-[1.0625rem] leading-[1.53] text-ink-2">{successText}</p>
         {manualUrl && (
-          <a href={manualUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong">
+          <a href={manualUrl} target="_blank" rel="noopener noreferrer" className="text-link inline-flex items-center gap-1.5 text-base font-medium">
             {t("openManually")}
             <IconExternal size={14} />
           </a>
         )}
         <Button
           variant="secondary"
-          size="md"
+          size="lg"
           className="mt-2"
           onClick={() => {
             setStatus("idle");
@@ -159,8 +161,8 @@ export default function FeedbackForm() {
   return (
     <form onSubmit={submit} className="space-y-8">
       <fieldset>
-        <legend className="text-sm font-medium text-ink-2">{t("ratingLabel")}</legend>
-        <div className="mt-3 flex gap-1" onMouseLeave={() => setHoverRating(0)}>
+        <legend className={pageLabelClass}>{t("ratingLabel")}</legend>
+        <div className="-ml-2.5 mt-2 flex gap-1" onMouseLeave={() => setHoverRating(0)}>
           {[1, 2, 3, 4, 5].map((n) => {
             const lit = (hoverRating || rating) >= n;
             return (
@@ -171,7 +173,7 @@ export default function FeedbackForm() {
                 onMouseEnter={() => setHoverRating(n)}
                 aria-label={`${n}/5`}
                 aria-pressed={rating === n}
-                className={cx("inline-flex h-10 w-10 items-center justify-center rounded-md transition-colors duration-150 hover:bg-surface-2 cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11", lit ? "text-accent" : "text-ink-3")}
+                className={cx("inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-colors duration-150 hover:bg-surface-1", lit ? "text-ink" : "text-ink-3")}
               >
                 <IconStar size={22} filled={lit} />
               </button>
@@ -180,7 +182,7 @@ export default function FeedbackForm() {
         </div>
       </fieldset>
       <fieldset>
-        <legend className="text-sm font-medium text-ink-2">{t("categoryLabel")}</legend>
+        <legend className={pageLabelClass}>{t("categoryLabel")}</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {CATEGORIES.map((c) => (
             <Chip key={c} pressed={category === c} onClick={() => setCategory(c)}>
@@ -189,10 +191,10 @@ export default function FeedbackForm() {
           ))}
         </div>
       </fieldset>
-      <Field label={t("messageLabel")} htmlFor="feedback-message">
-        <textarea id="feedback-message" required rows={6} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("messagePlaceholder")} className={textareaClass} />
-      </Field>
-      <Field
+      <PageField label={t("messageLabel")} htmlFor="feedback-message">
+        <textarea id="feedback-message" required rows={7} maxLength={4000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("messagePlaceholder")} className={pageTextareaClass} />
+      </PageField>
+      <PageField
         label={
           <>
             {t("emailLabel")} <span className="font-normal text-ink-3">({t("optional")})</span>
@@ -200,22 +202,22 @@ export default function FeedbackForm() {
         }
         htmlFor="feedback-email"
       >
-        <input id="feedback-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} maxLength={200} className={inputClass} />
-      </Field>
+        <input id="feedback-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("emailPlaceholder")} maxLength={200} className={pageInputClass} />
+      </PageField>
       {FEEDBACK_CHANNEL === "none" && (
-        <p className="flex items-start gap-2 rounded-md border border-warn/30 bg-warn/5 px-3 py-2.5 text-sm text-warn" role="status">
-          <IconWarning size={16} className="mt-0.5 shrink-0" />
+        <p className="flex items-start gap-2 text-[0.9375rem] leading-[1.47] text-warn" role="status">
+          <IconWarning size={16} className="mt-[3px] shrink-0" />
           <span>{t("notConfigured")}</span>
         </p>
       )}
       {status === "error" && (
-        <p className="flex items-start gap-2 text-sm text-danger" role="alert">
-          <IconWarning size={16} className="mt-0.5 shrink-0" />
+        <p className="flex items-start gap-2 text-[0.9375rem] leading-[1.47] text-danger" role="alert">
+          <IconWarning size={16} className="mt-[3px] shrink-0" />
           <span>{t("errorMessage")}</span>
         </p>
       )}
-      <div className="border-t border-line pt-6">
-        <Button type="submit" variant="primary" size="md" className="w-full sm:w-auto" disabled={status === "sending" || !message.trim() || FEEDBACK_CHANNEL === "none"}>
+      <div>
+        <Button type="submit" variant="primary" size="xl" className="w-full sm:w-auto" disabled={status === "sending" || !message.trim() || FEEDBACK_CHANNEL === "none"}>
           {status === "sending" ? t("sending") : submitLabel}
         </Button>
       </div>
