@@ -9,7 +9,9 @@ import {
   HOUSE_BREAK_MS,
   HOUSE_BREAK_PIECES,
   HOUSE_FREEZE_MS,
+  HOUSE_HIT_CALM,
   HOUSE_HIT_CAP,
+  HOUSE_MATCH_GHOST_GAP,
   HOUSE_HIT_MS,
   HOUSE_PATH_SIDES,
   HOUSE_SWARM_TAILS,
@@ -27,6 +29,8 @@ import {
   endHouse,
   houseBreakRing,
   houseFrame,
+  houseRingReach,
+  houseHitCalm,
   houseHitShape,
   houseMatchColor,
   houseMatchPigment,
@@ -162,6 +166,32 @@ describe("a hit", () => {
     expect(balanced(ctx)).toBe(true);
   });
 
+  it("calms a swarm's hits: past six at once every swell shrinks with the count, so the rim does not grow thick and thin patches", () => {
+    expect(HOUSE_HIT_CALM).toBe(6);
+    expect([1, 6, 12, 24].map(houseHitCalm)).toEqual([1, 1, 0.5, 0.25]);
+    const alone = houseHitShape(0, h())!;
+    expect(houseHitShape(0, h(), 1)).toEqual(alone);
+    const crowded = houseHitShape(0, h(), houseHitCalm(24))!;
+    expect(alone.width).toBeCloseTo(8 * 2.6, 9);
+    expect(crowded.width).toBeCloseTo(8 * 1.4, 9);
+    expect(crowded.half).toBe(alone.half);
+    // a few hits keep the full swell; a swarm's are drawn calmer, still thicker than the line
+    const few = recorder();
+    const fewLog = new WallContactLog();
+    for (let i = 0; i < 6; i++) fewLog.record(0, i, 1, 1000);
+    drawHouseHits(few.g, fewLog, 1000, [{ radius: 400 }], new Set(), 540, 540, h());
+    expect(few.drawn.map((d) => d.width)).toEqual(Array(6).fill(alone.width));
+    const many = recorder();
+    const manyLog = new WallContactLog();
+    for (let i = 0; i < 100; i++) manyLog.record(0, i / 10, 1, 1000);
+    drawHouseHits(many.g, manyLog, 1000, [{ radius: 400 }], new Set(), 540, 540, h());
+    expect(many.drawn.length).toBe(HOUSE_HIT_CAP);
+    for (const d of many.drawn) {
+      expect(d.width).toBeCloseTo(crowded.width, 9);
+      expect(d.width).toBeGreaterThan(8);
+    }
+  });
+
   it("draws none on a ring that has broken, none of a moment the frame has not reached, and at most the cap", () => {
     const { g, drawn } = recorder();
     const log = new WallContactLog();
@@ -283,11 +313,12 @@ describe("the last line", () => {
     return p;
   };
 
-  it("is its full colour at its new end and fades to nearly nothing at its old one", () => {
+  it("is its full colour over most of its length and only softens at its old end: the one coloured thing of the last frame", () => {
     expect(housePathAlpha(1)).toBe(1);
     expect(housePathAlpha(0.7)).toBe(1);
-    expect(housePathAlpha(0)).toBeCloseTo(0.1, 9);
-    expect(housePathAlpha(0.3)).toBeLessThan(housePathAlpha(0.5));
+    expect(housePathAlpha(0.35)).toBe(1);
+    expect(housePathAlpha(0)).toBeCloseTo(0.45, 9);
+    expect(housePathAlpha(0.1)).toBeLessThan(housePathAlpha(0.2));
     const { ctx, g, drawn } = recorder();
     const length = drawHousePath(g, straight(200, 800), CLIP.vermilion, beginHouse(1080), 540, 540, 14);
     expect(length).toBe(600);
@@ -296,7 +327,9 @@ describe("the last line", () => {
     for (const s of strokes) expect([s.stroke, s.width, s.blur]).toEqual([CLIP.vermilion, 3, 0]);
     const alphas = strokes.map((s) => s.alpha);
     expect(alphas).toEqual([...alphas].sort((a, b) => a - b)); // old to new: only stronger
-    expect(alphas[0]).toBeLessThan(0.15);
+    expect(alphas[0]).toBeLessThan(0.5);
+    expect(alphas[0]).toBeGreaterThanOrEqual(0.45);
+    expect(alphas.filter((a) => a === 1).length).toBeGreaterThanOrEqual(8); // two thirds of the line and more at full strength
     expect(alphas[11]).toBe(1);
     // the ball is still in the picture: the canvas draws it, the line draws no disc
     expect(drawn.filter((d) => d.name === "fill").length).toBe(0);
@@ -418,6 +451,39 @@ describe("Color Match in the house look", () => {
     expect(houseMatchColor("#123456", [])).toBe("#123456");
   });
 
+  it("ends on ghosts with a gap between them: the last frame reads as the segments that were there, not as one circle", () => {
+    const { ctx, g } = recorder();
+    beginHouse(1080);
+    const segs = segments(8, 3, [0, 1, 2, 3, 4, 5, 6, 7]);
+    drawColorMatchRing(g, segs, colorMatchColorOf(0, 3).color, true, 540, 540, 400, 0, 8, 10_000, arcs);
+    const drawnArcs = ctx.calls.filter((c) => c.name === "arc");
+    expect(drawnArcs.length).toBe(8);
+    for (let i = 0; i < 8; i++) {
+      const [, , , from, to] = drawnArcs[i].args as number[];
+      expect(from).toBeCloseTo(segs[i].startAngle + HOUSE_MATCH_GHOST_GAP, 9);
+      expect(to).toBeCloseTo(segs[i].endAngle - HOUSE_MATCH_GHOST_GAP, 9);
+    }
+    // 0.06 rad between two ghosts is 24 px of a 400 px ring: seen at a phone's size
+    expect(2 * HOUSE_MATCH_GHOST_GAP * 400).toBeGreaterThanOrEqual(20);
+    // a ring of very many segments keeps most of each: the gap is at most a fifth of a segment at each end
+    const many = recorder();
+    const fine = segments(60, 3, [0]);
+    drawColorMatchRing(many.g, fine, colorMatchColorOf(0, 3).color, false, 540, 540, 400, 0, 8, 10_000, arcs);
+    const [, , , from, to] = many.ctx.calls.filter((c) => c.name === "arc")[0].args as number[];
+    expect(to - from).toBeGreaterThan(0.55 * (fine[0].endAngle - fine[0].startAngle));
+  });
+
+  it("leaves the last frame's ring to the mode in the canvas: Accumulation's ring stands with its gap, and no ghost circle is drawn over tiles or segments", () => {
+    expect(canvasSource).toContain("const stands = houseRing && i === 0 && engine.isAccumulationMode() && broken.has(0);");
+    expect(canvasSource).toContain("if (broken.has(i) && !stands) {");
+    // it stops turning where it stood when the ball got out, so the last line runs through its gap; a new run starts it again
+    expect(canvasSource).toContain("if (i === 0) houseStandRot = stands ? (Number.isNaN(houseStandRot) ? rotations[0] || 0 : houseStandRot) : NaN;");
+    expect(canvasSource).toContain("const rot = stands ? houseStandRot : rotations[i] || 0;");
+    // Multiply's count stays beside the hook until the verdict's result takes its place
+    expect(canvasSource).toContain("if (swarmView && house && !replay) handCounter({ value: String(Math.floor(Math.max(swarmView.count, engine.getBalls().length))),");
+    expect(canvasSource).toContain("if (house && !isShatter && ringStride <= 1 && walls.length <= 64 && !(houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode()))) {");
+  });
+
   it("draws the segments of the ball's colour in its pigment, full and thick, the others waiting, a matched one as a ghost", () => {
     const { ctx, g, drawn } = recorder();
     beginHouse(1080);
@@ -528,6 +594,30 @@ describe("Multiply in the house look", () => {
     const free = recorder();
     new SwarmLayer().drawWorld(free.g, view({ limit: Infinity }), 540, 540, 400, "#ff5a36");
     expect(free.drawn.length).toBe(0);
+  });
+
+  it("keeps both rings inside the picture: neither the ring of an escape at the rim nor the full swarm's is cut by the frame's edge", () => {
+    const h = beginHouse(1080);
+    // room enough: the ring as asked
+    expect(houseRingReach(540, 540, 20, 120, 540, 540, h)).toBe(120);
+    // an escape at the top of a 0.42-side ring: only as wide as the way to the edge, less the line
+    expect(houseRingReach(540, 540 - 454, 18, 136, 540, 540, h)).toBe(540 - 454 - 3);
+    // the full swarm's ring from R: to the edge of the square, not to 1.5 R
+    expect(houseRingReach(540, 540, 454, 681, 540, 540, h)).toBe(537);
+    // never narrower than it starts
+    expect(houseRingReach(540, 10, 18, 136, 540, 540, h)).toBe(18);
+    const { ctx, g } = recorder();
+    const layer = new SwarmLayer();
+    const R = 454;
+    for (const ms of [5000, 5100, 5300, 5500, 5700]) layer.drawEffects(g, { ...view({ escapeMs: 5000, escapeX: 540, escapeY: 540 - R - 14, fullMs: 5000 }), timeMs: ms }, 540, 540, R, "#ff5a36", 16);
+    const rings = arcsOf(ctx);
+    expect(rings.length).toBeGreaterThanOrEqual(6);
+    for (const [x, y, r] of rings) {
+      expect(y - r, `${x},${y},${r}`).toBeGreaterThanOrEqual(0);
+      expect(x + r).toBeLessThanOrEqual(1080);
+      expect(y + r).toBeLessThanOrEqual(1080);
+    }
+    expect(read("src/components/simulator/multiplySwarmRenderer.ts")).not.toMatch(/drawHouseRing\([^;]*, 1\.5 \* R, \(now/);
   });
 
   it("draws no numeral over the swarm (the head block has the count), and one 3 px ring for an escape and for a full swarm", () => {

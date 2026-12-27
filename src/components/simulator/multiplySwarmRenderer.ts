@@ -2,7 +2,7 @@ import type { Ball } from "@/lib/physics/types";
 import type { MultiplyView } from "@/lib/physics/modes/multiply";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont } from "./clipType"; // --- plate-redesign --- (the clip's faces)
-import { drawHouseRing, houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { drawHouseRing, houseFrame, houseRingReach } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- multiply-race --- Multiply's look (lib/physics/modes/multiply.ts keeps the view; draw only, every run): the swarm in
@@ -165,11 +165,12 @@ export class SwarmLayer {
     if (!(R > 0)) return;
     const now = view.timeMs;
     const color = generationColor(view.topGen, base);
-    // --- plate-redesign --- the house look: one 3 px ring where a ball left, one from the ring when the swarm is full
+    // --- plate-redesign --- the house look: one 3 px ring where a ball left, one from the ring when the swarm is full,
+    // each only as wide as the picture has room for (the frame's edge cuts neither)
     const house = houseFrame();
     if (house) {
-      if (view.escapeMs >= 0) drawHouseRing(ctx, view.escapeX, view.escapeY, 0.04 * R, 0.3 * R, (now - view.escapeMs) / ESCAPE_FLASH_MS, house);
-      if (view.fullMs >= 0) drawHouseRing(ctx, cx, cy, R, 1.5 * R, (now - view.fullMs) / FULL_BURST_MS, house);
+      if (view.escapeMs >= 0) drawHouseRing(ctx, view.escapeX, view.escapeY, 0.04 * R, houseRingReach(view.escapeX, view.escapeY, 0.04 * R, 0.3 * R, cx, cy, house), (now - view.escapeMs) / ESCAPE_FLASH_MS, house);
+      if (view.fullMs >= 0) drawHouseRing(ctx, cx, cy, R, houseRingReach(cx, cy, R, 1.5 * R, cx, cy, house), (now - view.fullMs) / FULL_BURST_MS, house);
       return;
     }
     ctx.save();

@@ -1386,6 +1386,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const housePath = emptyClipPath(); // (the one ball's last seconds, for the line under the verdict)
     let housePathColor = ""; // (the colour that ball was last drawn in)
     let housePathRadius = 0; // (and its radius: the disc the line ends in once the ball has left the picture)
+    let houseStandRot = NaN; // (Accumulation's ring as it stood when the ball got out: the last frame's ring, the gap on the last line)
     const houseBreaks = new HouseBreakLog(); // (the ring family: the rings that just broke, each one's event)
     const houseCamera = { ...cam.settings }; // (the ring family: the camera's settings without the screen shake)
     // --- end watermark-everywhere ---
@@ -1907,10 +1908,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
       // Walls
       for (let i = 0; i < walls.length; i++) {
-        if (broken.has(i)) {
+        // --- plate-redesign --- (the house look's last frame: Accumulation's ring was left through its gap, not broken, so
+        // it stands as it stood, the gap where the ball went out: it stops turning there)
+        const stands = houseRing && i === 0 && engine.isAccumulationMode() && broken.has(0);
+        if (i === 0) houseStandRot = stands ? (Number.isNaN(houseStandRot) ? rotations[0] || 0 : houseStandRot) : NaN;
+        if (broken.has(i) && !stands) {
           // --- plate-redesign --- the house look keeps a broken ring as a ghost: a 3 px line where it stood, so the last
-          // frame still shows what was there (not Shatter's bricks: its shards are its own; not thousands of rings)
-          if (house && !isShatter && ringStride <= 1 && walls.length <= 64) {
+          // frame still shows what was there (not Shatter's bricks: its shards are its own; not thousands of rings; not
+          // Countdown's tiles or Color Match's segments, whose own ghosts keep the gaps between them)
+          if (house && !isShatter && ringStride <= 1 && walls.length <= 64 && !(houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode()))) {
             ctx.save();
             ctx.strokeStyle = CLIP.ghost;
             ctx.lineWidth = clipHair(Math.min(size.width, size.height));
@@ -1925,7 +1931,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- (the house look: Countdown's tiles and Color Match's segments are the ring, a done one its ghost: no wall under them)
         if (houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode())) continue;
         const wall = walls[i];
-        const rot = rotations[i] || 0;
+        const rot = stands ? houseStandRot : rotations[i] || 0; // (--- plate-redesign --- the ring that stands at the end)
         if (isShatter && shatterSegments && shatterSegments[i]) {
           if (shatterView && simMs >= ringFallStartMs(shatterView, i)) continue; // --- shatter-demolition --- (falling: shatterRenderer.ts draws it)
           const thickness = shatterBand(walls, p.wallThickness); // --- shatter-demolition --- (as thick as the rings' spacing allows)
@@ -3640,7 +3646,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- the house look: the number to hit next is the head block's numeral
         else if (engine.isCountdownMode() && house && !replay) handCounter({ value: String(engine.getCountdownTarget()), unit: "", label: L.hitNext ?? DEFAULT_LABELS.hitNext! });
         // --- plate-redesign --- the house look: Multiply's count is the head block's numeral, of the Swarm Limit when it has one
-        if (swarmView && house && !replay && swarmView.fullMs < 0) handCounter({ value: String(Math.floor(Math.max(swarmView.count, engine.getBalls().length))), unit: Number.isFinite(swarmView.limit) ? `/ ${swarmView.limit}` : "", label: L.ballsLabel });
+        // (the count stays once the swarm is full, until the verdict's result takes its place: the hook beside it keeps its size)
+        if (swarmView && house && !replay) handCounter({ value: String(Math.floor(Math.max(swarmView.count, engine.getBalls().length))), unit: Number.isFinite(swarmView.limit) ? `/ ${swarmView.limit}` : "", label: L.ballsLabel });
         if (replay) blocks.length = 0; // --- camera --- the mode banners wait for the end of the escape replay
         // (--- end-banner --- a banner with a place of its own is not part of the stack in the middle)
         let totalH = 0;
