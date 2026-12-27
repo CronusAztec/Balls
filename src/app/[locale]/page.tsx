@@ -10,7 +10,6 @@ import FAQ from "@/components/site/FAQ";
 import { FAQ_KEYS } from "@/lib/faq";
 import { faqPrices } from "@/lib/faqValues"; // --- legal-copy ---
 import JsonLd from "@/components/site/JsonLd";
-import DailyChallengeCard from "@/components/site/DailyChallengeCard"; // --- daily-gallery ---
 import HomeGallery from "@/components/site/HomeGallery"; // --- home-looks ---
 import { SITE_NAME } from "@/lib/site";
 import { organizationJsonLd, webApplicationJsonLd, webSiteJsonLd } from "@/lib/seo"; // --- seo ---
@@ -27,7 +26,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const prices = faqPrices(locale); // --- legal-copy --- FAQ q1 names the Pro prices: they come from the plans
   const v = { siteName: SITE_NAME, ...prices };
   const messages = await getMessages();
-  const clientMessages = pickMessages(messages, pageClientNamespaces("")); // --- review fix (performance) --- (the hero, modes, FAQ, daily card)
+  const clientMessages = pickMessages(messages, pageClientNamespaces("")); // --- review fix (performance) --- (the hero with today's run, the modes)
   // --- mode-search --- (round three S2.3) the wall's search finds Mode Lab by its games' names in this language: read here, on
   // the server, as the page's client messages do not hold the Blueprints namespace (a new game of the catalog comes along);
   // (round three, fix) and by their English names on a Polish or Spanish page
@@ -55,7 +54,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
     featureList: [layout("featuresModes", { count: MODE_CARD_ORDER.length }), ...(layout.raw("features") as string[])],
   });
 
-  // --- site-redesign --- hero (with the live preview), --- hero-shelves --- the wall's shelves below 1024 px, --- home-looks --- the gallery's row, today's challenge, the modes wall, how it works, the FAQ
+  // --- site-redesign --- hero (with the live preview), --- hero-shelves --- the wall's shelves below 1024 px, --- home-looks --- the gallery's looks, the modes wall, how it works, the FAQ
+  // --- plate-redesign --- the home page of the Plate: the hero (with today's run and the live plate), six looks, how a clip
+  // is made, the modes, the questions; a hairline between two sections
   return (
     <NextIntlClientProvider messages={clientMessages}>
       <div className="min-h-screen bg-bg text-ink">
@@ -70,10 +71,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           <HeroShelves />
           {/* --- home-looks --- six finished looks of the gallery, right under the hero */}
           <HomeGallery />
-          {/* --- daily-gallery --- today's challenge, below the hero */}
-          <DailyChallengeCard />
-          <ModesOverview searchWords={{ blueprint: labWords }} labGames={labGames} />
           <HowItWorks />
+          <ModesOverview searchWords={{ blueprint: labWords }} labGames={labGames} />
           <FAQ {...prices} />
         </main>
         <Footer />

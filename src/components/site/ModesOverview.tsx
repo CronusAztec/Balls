@@ -17,7 +17,7 @@ import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
 import Kbd from "@/components/ui/Kbd";
 import { inputClass } from "@/components/ui/Field";
-import { IconClose, IconGrid, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { IconArrowRight, IconClose, IconGrid, IconSearch, IconSparkle } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
@@ -67,6 +67,34 @@ function wallHistory(): { q: string } | null {
   }
 }
 
+/**
+ * --- plate-redesign --- The landing page's index in `count` columns of whole families: every way to share the families out
+ * is tried (seven families, three columns: 2187 ways) and the one whose tallest column is shortest wins, then the one whose
+ * shortest column is tallest. A family's height is its rows plus two for its heading and the gap over it. Each column keeps
+ * the wall's order, and the columns are ordered by their first family, so the first family leads the first column.
+ */
+function packColumns<T extends { modes: readonly unknown[] }>(families: readonly T[], count: number): T[][] {
+  if (families.length <= count) return families.map((f) => [f]);
+  let best: { columns: T[][]; tallest: number; shortest: number } | null = null;
+  const ways = count ** families.length;
+  for (let way = 0; way < ways; way++) {
+    const columns: T[][] = Array.from({ length: count }, () => []);
+    let rest = way;
+    for (const family of families) {
+      columns[rest % count].push(family);
+      rest = Math.floor(rest / count);
+    }
+    if (columns.some((c) => c.length === 0)) continue;
+    // (each sharing-out is counted once: its columns in the order of their first families)
+    if (columns.some((c, i) => i > 0 && families.indexOf(c[0]) < families.indexOf(columns[i - 1][0]))) continue;
+    const heights = columns.map((c) => c.reduce((sum, f) => sum + f.modes.length + 2, 0));
+    const tallest = Math.max(...heights);
+    const shortest = Math.min(...heights);
+    if (!best || tallest < best.tallest || (tallest === best.tallest && shortest > best.shortest)) best = { columns, tallest, shortest };
+  }
+  return best ? best.columns : [families.slice()];
+}
+
 /*
  * The modes wall. --- site-redesign --- Every mode as a poster card under its heading, with filter chips. On the landing
  * page a card links to the studio with that mode; inside the studio's mode picker (`interactive`) a card dispatches the
@@ -105,6 +133,15 @@ function wallHistory(): { q: string } | null {
  * Breaker's, the Mode Lab card's). It carries data-lab-game, not data-mode-card: it is no mode card, so the picker's arrow keys,
  * its tab stop, the found count and the card counts stay the modes'. Enter in the search opens it, and in the picker the down
  * arrow goes to it first.
+ * --- plate-redesign --- On the landing page (variant "page") the wall is an index, not a grid of cards: beside the side head
+ * (the title, the sentence, the way to the modes index with its pictures) every mode is a ruled row, its name and its
+ * one-liner, under its family's heading on an ink rule. From 1024 px three columns hold whole families (packColumns: the
+ * families shared out so the columns end as close to level as they can, each column in the wall's order); from 640 px the
+ * list flows in two columns, on a phone in one. A shelf, a search or a sort shows its rows in the same columns. The whole row
+ * is the link to the studio (the name's ::after covers it), with the way to the mode's page at its end, and "New" is a word
+ * beside the name. In the side column one square plate shows the picture of the row under the pointer or the focus (the
+ * first row's until then); it stays in view while the index scrolls and is not drawn below 1024 px. The bar with the search,
+ * the sort and the shelves stays, over the index. The studio's picker (variant "picker") keeps its cards.
  */
 export default function ModesOverview({
   interactive = false,
@@ -147,6 +184,17 @@ export default function ModesOverview({
   /** The card the arrow keys last stood on (the picker's one tab stop among the cards). */
   const [stoodOn, setStoodOn] = useState<ModeId | null>(null);
   const [chipsFade, setChipsFade] = useState(false);
+  /** --- plate-redesign --- The row under the pointer or the focus: the side plate shows its picture (the landing page). */
+  const [pointed, setPointed] = useState<ModeId | "lab" | null>(null); // ("lab": the row of the game a search names)
+  // (only a pointer that moved points at a row: when the keyboard's focus scrolls the page, the browser reports the row that
+  // slid under a resting mouse too, at the place the mouse already was, and that row must not take the plate from the focus)
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
+  const pointAt = (id: ModeId | "lab") => (e: { clientX: number; clientY: number }) => {
+    const at = pointerAt.current;
+    if (at && at.x === e.clientX && at.y === e.clientY) return;
+    pointerAt.current = { x: e.clientX, y: e.clientY };
+    setPointed(id);
+  };
   const sectionRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -490,45 +538,85 @@ export default function ModesOverview({
         headingLevel={headingLevel}
       />
     );
-    // (a card the keyboard moves to stops clear of the header and the bar)
-    const cardClass = cx("group block min-w-0 rounded-xl cursor-pointer", picker ? "scroll-mt-40" : "scroll-mt-48");
-    return interactive ? (
-      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className={cardClass} onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => setStoodOn(id)}>
+    // (a card the keyboard moves to stops clear of the bar)
+    return (
+      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className="group block min-w-0 scroll-mt-40 cursor-pointer rounded-xl" onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => setStoodOn(id)}>
         {content}
-      </div>
-    ) : (
-      // --- mode-pages --- (Lane E, E3) beside the card, an info button over its picture's top-right corner opens the mode's page;
-      // the card itself still opens the studio (a link cannot hold another, so the two are siblings)
-      <div key={id} className="relative min-w-0">
-        <Link
-          href={cardHref(id) /* --- card-looks --- */}
-          data-mode-card={id}
-          className={cardClass}
-          onClick={(e) => {
-            rememberRecentMode(id);
-            playOnArrivalClick(e, cardHref(id)); // --- play-on-arrival --- (round two C2) the run plays as the studio opens
-            pendingClick(e); // --- link-pending --- (round four S1.3) the card dims until the studio arrives
-          }}
-        >
-          {content}
-        </Link>
-        <Link
-          href={modePagePath(id)}
-          aria-label={s("modesWall.about", { name })}
-          title={s("modesWall.about", { name })}
-          className="wall-info" /* --- html-room --- (round four S1.1) the class strings of 50 info links, once in globals.css */
-          data-mode-info={id}
-        >
-          <span className="wall-info-icon">
-            {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
-            <MaskIcon name="info" className="h-4 w-4" />
-          </span>
-        </Link>
       </div>
     );
   };
 
-  // --- lab-game-search --- (round four S3.1) the card of the game a search names, ahead of the modes it found
+  // --- plate-redesign --- the landing page's row: the name is the link to the studio and covers the row; at its end the way to
+  // the mode's page (--- mode-pages --- Lane E, E3: a link cannot hold another, so the two are siblings)
+  const row = (id: ModeId) => {
+    const name = nameOf(id);
+    return (
+      <li key={id} className="wall-row" onPointerMove={pointAt(id)}>
+        <div className="flex items-start gap-2">
+          <Link
+            href={cardHref(id) /* --- card-looks --- */}
+            data-mode-card={id}
+            className="wall-row-name"
+            onFocus={() => setPointed(id)}
+            onClick={(e) => {
+              rememberRecentMode(id);
+              playOnArrivalClick(e, cardHref(id)); // --- play-on-arrival --- (round two C2) the run plays as the studio opens
+              pendingClick(e); // --- link-pending --- (round four S1.3) the row dims until the studio arrives
+            }}
+          >
+            {name}
+          </Link>
+          {isNewMode(id, BUILD_VERSION) && (
+            <span className="shrink-0 text-sm leading-[1.6] text-ink-3" data-testid="mode-new">
+              {s("modesWall.new")}
+            </span>
+          )}
+          <Link
+            href={modePagePath(id)}
+            aria-label={s("modesWall.about", { name })}
+            title={s("modesWall.about", { name })}
+            className="wall-info" /* --- html-room --- (round four S1.1) the class strings of 50 info links, once in globals.css */
+            data-mode-info={id}
+            onFocus={() => setPointed(id)}
+          >
+            {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
+            <MaskIcon name="info" className="h-4 w-4" />
+          </Link>
+        </div>
+        <p className="wall-row-text" data-poster-description="">
+          {t(`${id}.description`)}
+        </p>
+      </li>
+    );
+  };
+
+  // --- lab-game-search --- (round four S3.1) the row of the game a search names, ahead of the modes it found (the landing page)
+  const labRow = (game: LabGame) => {
+    const href = `/simulator?${game.look}`;
+    return (
+      <li key={`lab-${game.id}`} className="wall-row" onPointerMove={pointAt("lab")}>
+        <div className="flex items-start gap-2">
+          <Link
+            href={href}
+            data-lab-game={game.id}
+            className="wall-row-name"
+            onFocus={() => setPointed("lab")}
+            onClick={(e) => {
+              rememberRecentMode("blueprint");
+              playOnArrivalClick(e, href); // --- play-on-arrival --- the game plays as the studio opens
+              pendingClick(e); // --- link-pending --- the row dims until the studio arrives
+            }}
+          >
+            {game.name}
+          </Link>
+          <span className="shrink-0 text-sm leading-[1.6] text-ink-3">{nameOf("blueprint")}</span>
+        </div>
+        <p className="wall-row-text">{game.line}</p>
+      </li>
+    );
+  };
+
+  // --- lab-game-search --- (round four S3.1) the picker's card of the game a search names, ahead of the modes it found
   const labCard = (game: LabGame) => {
     const content = (
       <PosterCard
@@ -541,50 +629,30 @@ export default function ModesOverview({
         glyph={<IconGrid size={32} /> /* (S3 review: a game with no gallery look, the studio's mode glyph, as the palette shows beside it) */}
       />
     );
-    const cardClass = cx("group block min-w-0 rounded-xl cursor-pointer", picker ? "scroll-mt-40" : "scroll-mt-48");
-    if (interactive) {
-      const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          pickGame(game);
-          return;
-        }
-        // (the modes' cards are its neighbours, as they are each other's: the arrows lead there, or back up to the search)
-        if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
-        const to = moveFrom(e.currentTarget, e.key);
-        if (!to) return;
+    const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (to === "search") inputRef.current?.focus();
-        else to.focus();
-      };
-      return (
-        <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className={cardClass} onClick={() => pickGame(game)} onKeyDown={onKey}>
-          {content}
-        </div>
-      );
-    }
-    const href = `/simulator?${game.look}`;
+        pickGame(game);
+        return;
+      }
+      // (the modes' cards are its neighbours, as they are each other's: the arrows lead there, or back up to the search)
+      if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const to = moveFrom(e.currentTarget, e.key);
+      if (!to) return;
+      e.preventDefault();
+      if (to === "search") inputRef.current?.focus();
+      else to.focus();
+    };
     return (
-      <div key={`lab-${game.id}`} className="relative min-w-0">
-        <Link
-          href={href}
-          data-lab-game={game.id}
-          className={cardClass}
-          onClick={(e) => {
-            rememberRecentMode("blueprint");
-            playOnArrivalClick(e, href); // --- play-on-arrival --- the game plays as the studio opens
-            pendingClick(e); // --- link-pending --- the card dims until the studio arrives
-          }}
-        >
-          {content}
-        </Link>
+      <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className="group block min-w-0 scroll-mt-40 cursor-pointer rounded-xl" onClick={() => pickGame(game)} onKeyDown={onKey}>
+        {content}
       </div>
     );
   };
 
   const surpriseClass = "shrink-0 items-center justify-center gap-2 rounded-full border border-line text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink cursor-pointer [@media(pointer:coarse)]:min-h-11";
   const chips = (
-    <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
+    <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-mx-6 sm:px-6" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
       {picker && surpriseLabel && (
         <button type="button" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className={cx("mr-2 inline-flex sm:hidden", surpriseClass, "h-8 w-8 [@media(pointer:coarse)]:min-w-11")}>
           <IconSparkle size={16} className="text-accent" />
@@ -628,7 +696,7 @@ export default function ModesOverview({
   // at the top of the dialog's body in the picker.
   // On a screen under 500 px high it is not sticky: a phone held sideways would have under 220 px left for the cards.
   const bar = (
-    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6" : "top-[var(--site-header-h)] -mx-4 mt-8 bg-bg px-4 py-2 sm:-mx-6 sm:px-6")}>
+    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6" : "top-[var(--site-header-h)] -mx-4 bg-bg px-4 py-2 sm:mx-0 sm:px-0")}>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           {/* (the picker on a phone leaves the glass out: its field is 150 px wide at 360 px, and the placeholder says what it is) */}
@@ -672,7 +740,7 @@ export default function ModesOverview({
             onChange={(e) => changeSort(e.target.value as ModeSort)}
             data-testid="modes-sort"
             style={{ backgroundImage: SORT_ARROW, backgroundSize: "16px 16px", backgroundPosition: "right 8px center" }}
-            className="h-9 appearance-none rounded-md border border-line bg-surface-1 bg-no-repeat pl-3 pr-8 text-md text-ink transition-colors duration-150 hover:border-line-strong focus:border-accent-dim cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
+            className="h-9 appearance-none rounded-md border border-line-strong bg-transparent bg-no-repeat pl-3 pr-8 text-md text-ink transition-colors duration-150 hover:border-ink focus:border-ink cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
           >
             {MODE_SORT_IDS.map((id) => (
               <option key={id} value={id}>
@@ -694,39 +762,129 @@ export default function ModesOverview({
     </div>
   );
 
-  // One grid for the whole wall: a family with a full row of modes or more spans every column, a small family (one or two
-  // modes) only as many as it has, so small families share a row. Each family is a subgrid of it (its heading on top).
+  // --- mode-shelves --- what a search found, said aloud too; with nothing found, the way back
+  const foundLine = (
+    <div className={q ? (listed.length ? "mt-4" : "flex flex-col items-center gap-4 py-16 text-center") : "sr-only"}>
+      <p aria-live="polite" data-testid="modes-found" className={listed.length ? "text-sm text-ink-3" : "text-md text-ink-2"}>
+        {q ? (listed.length ? s("modesWall.found", { count: listed.length }) : s("modesWall.empty", { query: q })) : ""}
+      </p>
+      {q && listed.length === 0 && (
+        <Button variant="secondary" size="sm" onClick={clearSearch}>
+          {s("modesWall.clear")}
+        </Button>
+      )}
+    </div>
+  );
+
+  if (!picker) {
+    // --- plate-redesign --- the landing page's index: a family is its heading on an ink rule and its rows
+    const family = ({ id, modes }: (typeof shelves)[number]) => (
+      // (between 640 and 1023 px the two columns hold whole families too: no row starts a column away from its heading)
+      <div key={id} className="mb-7 sm:max-lg:break-inside-avoid">
+        <h3 className="wall-family">
+          {heading(id)}
+          <span aria-hidden="true" className="num">
+            {modes.length}
+          </span>
+        </h3>
+        <ul>{modes.map(row)}</ul>
+      </div>
+    );
+    const shown = shelves.filter((f) => shelf === "all" || f.id === shelf);
+    // (the side plate: the row under the pointer or the focus while it is listed, the first row else)
+    // --- lab-game-search --- (a search that names a game: the game leads the list, so the plate is the game's until another
+    // row is pointed at. Its gallery picture, or the studio's mode glyph for a game with no look: never another game's picture.)
+    const onMode = pointed && pointed !== "lab" && listed.includes(pointed) ? pointed : null;
+    const game = flat && labHit && !onMode ? labHit : null;
+    const plate = game ? null : (onMode ?? listed[0]);
+    const flow = "gap-x-6 sm:columns-2 lg:columns-3";
+    return (
+      <section ref={sectionRef} id="modes" aria-labelledby="modes-title" className="scroll-mt-[var(--site-header-h)] border-b border-line">
+        {/* --- icon-mask --- the info links' mask, once */}
+        <MaskIconStyle icons={["info"]} />
+        <div className="site-container home-section">
+          <div className="home-side">
+            <h2 id="modes-title" className="type-h2 text-ink">
+              {headings("modes")}
+            </h2>
+            <p className="home-side-text">{s("modesWall.intro", { count: total })}</p>
+            <Link href="/modes" className="home-side-link">
+              {s("modesWall.browse")}
+              <IconArrowRight size={16} />
+            </Link>
+            {(plate || game) && (
+              <figure className="sticky top-[calc(var(--site-header-h)+1.5rem)] mt-7 hidden lg:block" data-testid="modes-plate">
+                <div className="grid aspect-square place-items-center bg-plate text-white/60">
+                  {game ? (
+                    game.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={assetPath(game.image)} alt={t("previewAlt", { name: game.name })} loading="lazy" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
+                    ) : (
+                      <IconGrid size={32} />
+                    )
+                  ) : (
+                    plate && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={assetPath(`/modes/${plate}.webp`)} alt={t("previewAlt", { name: nameOf(plate) }) /* --- review fix (ui-i18n) --- */} loading="lazy" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
+                    )
+                  )}
+                </div>
+                <figcaption className="type-caption mt-2.5 text-ink-2">
+                  <b className="font-semibold text-ink">{game ? game.name : plate && nameOf(plate)}.</b> {game ? nameOf("blueprint") : plate && chipLabel(shelfOf(plate))}
+                </figcaption>
+              </figure>
+            )}
+          </div>
+          <div className="home-main">
+            {bar}
+            <div ref={startRef} />
+            {foundLine}
+            <div className="mt-7">
+              {flat ? (
+                <ul className={flow}>
+                  {labHit && labRow(labHit) /* --- lab-game-search --- (a search: the game first) */}
+                  {listed.map(row)}
+                </ul>
+              ) : shown.length === 1 ? (
+                <div>
+                  <h3 className="wall-family">
+                    {heading(shown[0].id)}
+                    <span aria-hidden="true" className="num">
+                      {shown[0].modes.length}
+                    </span>
+                  </h3>
+                  <ul className={flow}>{shown[0].modes.map(row)}</ul>
+                </div>
+              ) : (
+                // (below 1024 px the three columns' boxes are not drawn: the families flow in two columns, on a phone in one)
+                <div className="gap-x-6 sm:columns-2 lg:grid lg:columns-auto lg:grid-cols-3 lg:items-start">
+                  {packColumns(shown, 3).map((column) => (
+                    <div key={column[0].id} className="contents lg:block">
+                      {column.map(family)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // The picker. One grid for the whole wall: a family with a full row of modes or more spans every column, a small family
+  // (one or two modes) only as many as it has, so small families share a row. Each family is a subgrid of it (its heading on top).
   // --- review fix (blueprint) --- a family packs its rows at the top (content-start): sharing a row with a taller family, its
   // heading would otherwise grow to fill the row and push its divider and cards out of line with its neighbour's
   // --- mode-shelves --- (a search or a sort shows the cards alone, in one flat grid of the same columns)
-  const wallGrid = cx("grid gap-x-4", flat ? "gap-y-8" : "gap-y-12", picker ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5");
+  const wallGrid = cx("grid gap-x-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4", flat ? "gap-y-8" : "gap-y-12");
 
   return (
-    <section ref={sectionRef} id="modes" aria-labelledby={variant === "page" ? "modes-title" : undefined} aria-label={picker ? s("studio.modePicker") : undefined} onKeyDown={picker ? onPickerKey : undefined /* --- picker-keys --- */} className={variant === "page" ? "site-container scroll-mt-20 py-16 sm:py-20" : "p-4 sm:p-6"}>
-      {/* --- icon-mask --- the info buttons' mask, once (the studio's picker draws no info button) */}
-      {!interactive && <MaskIconStyle icons={["info"]} />}
-      {variant === "page" && (
-        <div>
-          <h2 id="modes-title" className="text-2xl font-bold text-ink">
-            {headings("modes")}
-          </h2>
-          <p className="mt-3 max-w-[58ch] text-md text-ink-2">{s("modesWall.intro", { count: total })}</p>
-        </div>
-      )}
+    <section ref={sectionRef} id="modes" aria-label={s("studio.modePicker")} onKeyDown={onPickerKey /* --- picker-keys --- */} className="p-4 sm:p-6">
       {bar}
       <div ref={startRef} />
-      {/* --- mode-shelves --- what a search found, said aloud too; with nothing found, the way back */}
-      <div className={q ? (listed.length ? "mt-4" : "flex flex-col items-center gap-4 py-16 text-center") : "sr-only"}>
-        <p aria-live="polite" data-testid="modes-found" className={listed.length ? "text-sm text-ink-3" : "text-md text-ink-2"}>
-          {q ? (listed.length ? s("modesWall.found", { count: listed.length }) : s("modesWall.empty", { query: q })) : ""}
-        </p>
-        {q && listed.length === 0 && (
-          <Button variant="secondary" size="sm" onClick={clearSearch}>
-            {s("modesWall.clear")}
-          </Button>
-        )}
-      </div>
-      <div className={cx(wallGrid, picker ? "mt-6" : "mt-10")}>
+      {foundLine}
+      <div className={cx(wallGrid, "mt-6")}>
         {labHit && labCard(labHit) /* --- lab-game-search --- (a search: the flat grid, the game first) */}
         {flat
           ? listed.map((m) => card(m, "h3"))

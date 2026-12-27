@@ -1,10 +1,10 @@
 {
   "Headings": {
-    "modes": "Game Modes",
+    "modes": "The modes",
     "modesEscape": "Escape modes",
     "modesRhythm": "Rhythm & polyrhythm modes",
-    "faq": "Frequently Asked Questions",
-    "howItWorks": "How It Works",
+    "faq": "Questions",
+    "howItWorks": "How a clip is made",
     "modesBattle": "Battle modes",
     "modesJourney": "Journey modes",
     "modesLab": "Lab modes",
@@ -228,7 +228,9 @@
     "step3": {
       "title": "Export and Share",
       "description": "Record the run as an MP4, vertical for TikTok, and post it anywhere."
-    }
+    },
+    "intro": "One run of {mode}, start to verdict.",
+    "frameAlt": "{mode}, {time} into the run"
   },
   "Controls": {
     "modeDisplay": "Change mode",
@@ -4956,6 +4958,9 @@
     "cardSeed": "Seed {seed}",
     "cardPlayed": "Played today · {seconds}s",
     "cardImageAlt": "{mode}, today’s challenge mode",
+    "homeLabel": "Today's run.",
+    "homeText": "One mode and one seed a day, the same for everyone.",
+    "homeRun": "{mode}, seed {seed}",
     "play": "Play today's seed",
     "nextIn": "Next challenge in {time}",
     "streak": "{days, plural, one {# day} other {# days}} in a row",
@@ -4981,7 +4986,8 @@
     "cta": "Start from scratch",
     "filterLabel": "Filter looks by family",
     "modeFilterLabel": "Filter the family’s looks by mode",
-    "homeTitle": "Start from a finished look",
+    "homeTitle": "Six to start from",
+    "homeText": "Six of the {count} looks in the gallery. Each one opens the studio on the very run in its picture.",
     "homeAll": "See the whole gallery"
   },
   "ModePage": {
@@ -6152,17 +6158,20 @@
     },
     "hero": {
       "eyebrow": "Ball physics studio",
-      "title": "Satisfying ball physics for short video.",
+      "title": "Set a ball loose. Post what happens.",
       "sub": "Pick one of {count} modes, tune the physics and press play. Free, in your browser, no account. Export a vertical clip ready to post. Pro removes the watermark.",
       "seeModes": "See the modes",
       "shelvesLabel": "Jump to a family",
-      "live": "Running",
+      "live": "Playing",
       "preview": "Preview",
       "previewLabel": "Preview: {mode}",
-      "liveLabel": "Running: {mode}",
+      "liveLabel": "Playing: {mode}",
       "previewOpen": "Open {mode} in the studio",
       "previewPause": "Pause preview",
       "previewPlay": "Play preview",
+      "pause": "Pause",
+      "play": "Play",
+      "next": "Next",
       "statModes": "Modes",
       "statExport": "Export",
       "statPrice": "Playing",
@@ -6170,6 +6179,7 @@
     },
     "modesWall": {
       "intro": "{count} modes. Rings to escape, rhythm machines, duels and journeys. Pick one and it opens in the studio.",
+      "browse": "Browse the modes with pictures",
       "all": "All",
       "filterLabel": "Filter modes by family",
       "current": "Current",

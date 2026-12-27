@@ -10,7 +10,6 @@ import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
-import { IconPause, IconPlay } from "@/components/ui/icons"; // --- preview-pause ---
 
 /*
  * --- site-redesign --- The hero's live, muted mini simulation in a 9:16 phone frame: the real engine with a fixed seed
@@ -24,8 +23,8 @@ import { IconPause, IconPlay } from "@/components/ui/icons"; // --- preview-paus
  * --- studio-first-open --- The picture is always there, under the canvas, and the canvas fades in over it once it has drawn
  * its first frame (it was black for seconds while the engine loaded). The engine's chunk loads only when at least half the
  * frame is in view and the browser is idle (4 s at most), so it never freezes a first screen it is not on; with Save-Data or
- * a slow connection (2g, 3g) the picture stays, as with reduced motion. The dots under the frame are buttons: each shows its
- * mode in the frame.
+ * a slow connection (2g, 3g) the picture stays, as with reduced motion. (The dots that stood under the frame, a button a
+ * mode, are the slate's Next now.)
  * --- link-pending --- (round four S1.3) The frame's link dims at the tap until the studio arrives (lib/linkPending.ts), through a
  * capture handler of its own beside the play-on-arrival click.
  * --- review fix (studio-first-open) --- The start comes in steps, each a task of its own with the browser free in between
@@ -33,14 +32,29 @@ import { IconPause, IconPlay } from "@/components/ui/icons"; // --- preview-paus
  * watermark's, the engine, and its first frame. The code in one import ran for about half a second at once on a mid-range
  * phone, and the engine with its first frame for a quarter more, while the visitor was scrolling to the frame. Each later
  * mode the frame rotates to gets its engine and first frame the same way.
- * --- preview-pause --- (round four S3.2, WCAG 2.2.2) A pause button after the dots stops the frame and the rotation: the canvas
+ * --- preview-pause --- (round four S3.2, WCAG 2.2.2) A pause button under the frame stops the frame and the rotation: the canvas
  * keeps its last frame (the watermark already in its pixels), the caption keeps its mode, and the badge says Preview, not Live.
- * Under reduced motion the frame starts paused, so nothing changes by itself. A dot still shows its mode (its first frame,
- * paused). Play goes on where the run stopped. The inactive dots are drawn in ink-3, 3:1 against the page.
+ * Under reduced motion the frame starts paused, so nothing changes by itself. Next still shows its mode (its first frame,
+ * paused). Play goes on where the run stopped.
+ * --- plate-redesign --- The frame is a plate: square corners, no border, as wide as its column (four of twelve beside the
+ * hero's text, the text's width up to 420 px below 1024 px), and the canvas keeps one picture point a screen point there
+ * (its backing store follows the frame's width; the drawing is the same). Under it the slate, one line: Playing (Preview
+ * while it stands still), the mode's name, a rule that fills over the 8 s a mode is shown, the time in tabular figures,
+ * Pause and Next. The badges over the frame and the dots are gone: Next shows the next mode, as a dot did (paused, its first
+ * frame). Pause is named for what a press does (Pause preview, then Play preview), and its word is the first of that name.
+ * The 8 s are counted here in quarter seconds, while the page is in view and the frame is not paused: a pause holds the
+ * rule and the time where they are, and Play goes on from there. Under reduced motion the frame starts paused, so the rule
+ * and the time stand still.
  */
 
 const MODES: readonly ModeId[] = ["classic", "multiply", "drop", "grow"];
 const ROTATE_MS = 8000;
+/** --- plate-redesign --- How often the slate's rule and time move on. */
+const TICK_MS = 250;
+/** --- plate-redesign --- The frame is never drawn larger than this many canvas points a picture point (a 3× phone, a wide column). */
+const MAX_BACKING_SCALE = 3;
+/** --- plate-redesign --- The letters the slate's words may hold together (state, longest name, Pause or Play, Next) for the state word to stand in the line. */
+const SLATE_ROOM = 30;
 const FRAME_W = 270;
 const FRAME_H = 480;
 
@@ -84,6 +98,12 @@ function whenIdle(step: () => void, timeout: number, fallbackMs: number): () => 
   return () => window.clearTimeout(id);
 }
 
+/** --- plate-redesign --- The slate's time: whole seconds as m:ss. */
+function clock(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** --- studio-first-open --- The visitor asks to save data, or the connection is slow: the picture stays. */
 function lightweight(): boolean {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
@@ -97,7 +117,8 @@ export default function LivePreview() {
   const frameRef = useRef<HTMLDivElement>(null);
   const modulesRef = useRef<PreviewModules | null>(null); // --- studio-first-open ---
   const [index, setIndex] = useState(0);
-  const [rotation, setRotation] = useState(0); // --- studio-first-open --- (a dot picked starts the 8 s again)
+  const [rotation, setRotation] = useState(0); // --- studio-first-open --- (a mode picked starts the 8 s again)
+  const [elapsed, setElapsed] = useState(0); // --- plate-redesign --- how long this mode has been shown, in ms (the slate's rule and time)
   // null until mounted (the static HTML shows the picture); then "still" (reduced motion, Save-Data, a slow connection, an
   // engine that cannot start), "wait" (the picture, until the frame is half in view and the browser idle) or "live".
   const [view, setView] = useState<"live" | "wait" | "still" | null>(null);
@@ -132,14 +153,21 @@ export default function LivePreview() {
   }, []);
 
   // Rotate through the modes (also in the still view, so the picture changes with the caption). --- preview-pause --- (not
-  // while paused: Play starts the 8 s again)
+  // while paused) --- plate-redesign --- The 8 s are counted in steps the slate shows: a mode's time starts at its first
+  // showing, stands still while paused or while the tab is hidden, and the next mode comes when it is up.
+  useEffect(() => setElapsed(0), [index, rotation]);
   useEffect(() => {
     if (view === null || paused) return;
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") setIndex((i) => (i + 1) % MODES.length);
-    }, ROTATE_MS);
+      if (document.visibilityState === "visible") setElapsed((ms) => ms + TICK_MS);
+    }, TICK_MS);
     return () => clearInterval(id);
-  }, [view, rotation, paused]);
+  }, [view, paused]);
+  useEffect(() => {
+    if (elapsed < ROTATE_MS) return;
+    setIndex((i) => (i + 1) % MODES.length);
+    setRotation((r) => r + 1);
+  }, [elapsed]);
 
   // --- studio-first-open --- the engine's chunk: once at least half the frame is in view, when the browser is idle
   useEffect(() => {
@@ -229,9 +257,11 @@ export default function LivePreview() {
             try {
               const ctx = canvas.getContext("2d");
               if (!ctx) throw new Error("no 2d context");
-              const dpr = Math.min(window.devicePixelRatio || 1, 2);
-              canvas.width = FRAME_W * dpr;
-              canvas.height = FRAME_H * dpr;
+              // --- plate-redesign --- the frame is as wide as its column, up to 420 px: the backing store follows it, so the
+              // picture is as sharp as at 270 px (the drawing still works in the 270 × 480 space)
+              const dpr = Math.min(MAX_BACKING_SCALE, Math.min(window.devicePixelRatio || 1, 2) * Math.max(1, frame.clientWidth / FRAME_W));
+              canvas.width = Math.round(FRAME_W * dpr);
+              canvas.height = Math.round(FRAME_H * dpr);
               ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
               const styles = getComputedStyle(frame);
               const palette = {
@@ -288,61 +318,59 @@ export default function LivePreview() {
   const shown = view === "live" && drawn !== null;
   const live = shown && !paused; // --- preview-pause --- (a paused frame is a preview, not Live)
   const picture = shown && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
+  // --- plate-redesign --- the slate is one line. Its state word stands in it only where the catalog's words are short
+  // enough to share the line with the longest of the four names (in English they are; in Polish and Spanish the name, the
+  // time and the two controls fill it), and the narrow columns drop the word or the run's length rather than cut a name.
+  const longest = (...words: string[]) => Math.max(...words.map((w) => w.length));
+  const roomy = longest(t("hero.live"), t("hero.preview")) + longest(...MODES.map((id) => modes(`${id}.name`))) + longest(t("hero.pause"), t("hero.play")) + t("hero.next").length <= SLATE_ROOM;
+  const slateLink = "text-link font-medium cursor-pointer [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center";
   return (
-    <figure className="mx-auto w-[min(270px,72vw)] lg:mx-0" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the badge's own word */}>
-      {/* --- perf-pass --- the "Live" / "9:16" badges sit over the frame but outside the link: a link whose accessible name does not contain its
-          visible text fails WCAG 2.5.3 (label in name), and the badges are decoration, so the link carries no text and is named by its label */}
-      {/* --- plate-redesign --- the frame is a plate on a paper page: its badges and the run drawn in it (the walls in the
-          ink, the ball in the accent token, read from the frame) take the plate's colours */}
+    <figure className="w-full max-w-[420px] min-w-0 lg:col-span-4 lg:max-w-none" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the slate's own word */}>
+      {/* --- plate-redesign --- the frame is a plate on a paper page: the run drawn in it (the walls in the ink, the ball in
+          the accent token, read from the frame) takes the plate's colours. The link carries no text and is named by its label
+          (--- perf-pass --- WCAG 2.5.3): the slate's words stand under the frame, outside the link. */}
       <div data-ground="plate" className="relative">
         {/* --- play-on-arrival --- (round two C2) the run plays as the studio opens (lib/playOnArrival.ts) */}
         {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
-        <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
-          <div ref={frameRef} className="relative aspect-[9/16] overflow-hidden rounded-[var(--radius-stage)] border border-line-strong bg-black transition-colors duration-150 group-hover:border-ink-3">
+        <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="block" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
+          <div ref={frameRef} className="relative aspect-[9/16] overflow-hidden bg-black">
             <div aria-hidden="true" className="absolute inset-0 bg-black bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
           </div>
         </Link>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-px top-px flex items-center justify-between px-3 pt-3">
-          <span className="eyebrow inline-flex items-center gap-1.5 text-ink-2">
-            <span className={cx("h-1.5 w-1.5 rounded-full", live ? "bg-accent" : "bg-ink-3")} />
-            {live ? t("hero.live") : t("hero.preview")}
-          </span>
-          <span className="eyebrow text-ink-3">9:16</span>
-        </div>
       </div>
-      <figcaption className="mt-2 flex items-center justify-between gap-3">
-        <span className="truncate text-sm font-medium text-ink">{name}</span>
-        {/* --- studio-first-open --- the dots are buttons: each shows its mode in the frame (and the 8 s start again) */}
-        <span className="-mr-2 flex shrink-0 items-center">
-          {MODES.map((m, i) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => {
-                setIndex(i);
-                setRotation((r) => r + 1);
-              }}
-              aria-label={modes(`${m}.name`)}
-              aria-pressed={i === index}
-              className="group/dot inline-flex h-8 w-6 items-center justify-center cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9"
-            >
-              <span aria-hidden="true" className={cx("h-1 rounded-full transition-all duration-200", i === index ? "w-4 bg-ink" : "w-1.5 bg-ink-3 group-hover/dot:bg-ink-2")} />
-            </button>
-          ))}
-          {/* --- preview-pause --- stops the frame and the rotation (pressed: paused); the dots' hit area, outside the frame's link */}
-          <button
-            type="button"
-            onClick={() => pauseTo(!paused)}
-            aria-label={t("hero.previewPause")}
-            aria-pressed={paused}
-            title={paused ? t("hero.previewPlay") : t("hero.previewPause")}
-            className="inline-flex h-8 w-7 items-center justify-center text-ink-2 cursor-pointer hover:text-ink [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9"
-            data-testid="live-preview-pause"
-          >
-            {paused ? <IconPlay size={14} /> : <IconPause size={14} />}
-          </button>
+      {/* --- plate-redesign --- the slate: what plays, how far the 8 s are, and the two controls (outside the frame's link) */}
+      {/* (the narrowest phones: the longest names with the longer words keep their last letters at a closer set) */}
+      <figcaption className={cx("mt-2.5 flex items-center gap-2.5 text-sm whitespace-nowrap sm:gap-3 lg:max-xl:gap-2.5 [@media(pointer:coarse)]:mt-0", !roomy && "max-[339px]:gap-1.5")}>
+        <span className={cx("text-ink-3", roomy ? "max-[359px]:hidden lg:max-xl:hidden" : "hidden")} data-live-state="">
+          {live ? t("hero.live") : t("hero.preview")}
         </span>
+        <span className="min-w-0 truncate font-semibold text-ink" data-live-name="">
+          {name}
+        </span>
+        <span aria-hidden="true" className="relative h-px min-w-3 flex-1 bg-line-strong">
+          <span className="absolute -top-px left-0 h-[3px] bg-ink" style={{ width: `${Math.min(100, (elapsed / ROTATE_MS) * 100)}%` }} />
+        </span>
+        <span className="num text-ink-2">
+          {clock(elapsed)}
+          <span className={roomy ? undefined : "max-[399px]:hidden lg:max-xl:hidden"}> / {clock(ROTATE_MS)}</span>
+        </span>
+        {/* --- preview-pause --- stops the frame and the 8 s; named for what a press does, its word the first of that name */}
+        <button type="button" onClick={() => pauseTo(!paused)} aria-label={t(paused ? "hero.previewPlay" : "hero.previewPause")} className={slateLink} data-testid="live-preview-pause">
+          {t(paused ? "hero.play" : "hero.pause")}
+        </button>
+        {/* --- studio-first-open --- shows the next mode in the frame (and its 8 s start) */}
+        <button
+          type="button"
+          onClick={() => {
+            setIndex((i) => (i + 1) % MODES.length);
+            setRotation((r) => r + 1);
+          }}
+          className={slateLink}
+          data-testid="live-preview-next"
+        >
+          {t("hero.next")}
+        </button>
       </figcaption>
     </figure>
   );

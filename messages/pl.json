@@ -1,10 +1,10 @@
 {
   "Headings": {
-    "modes": "Tryby gry",
+    "modes": "Tryby",
     "modesEscape": "Tryby ucieczki",
     "modesRhythm": "Tryby rytmiczne i polirytmiczne",
-    "faq": "Najczęściej zadawane pytania",
-    "howItWorks": "Jak to działa",
+    "faq": "Pytania",
+    "howItWorks": "Jak powstaje klip",
     "modesBattle": "Tryby bitewne",
     "modesJourney": "Tryby podróży",
     "modesLab": "Tryby z laboratorium",
@@ -228,7 +228,9 @@
     "step3": {
       "title": "Eksportuj i udostępnij",
       "description": "Nagraj przebieg jako MP4, pionowo pod TikToka, i opublikuj, gdzie chcesz."
-    }
+    },
+    "intro": "Jeden przebieg trybu {mode}, od startu do wyniku.",
+    "frameAlt": "{mode}, {time} od startu"
   },
   "Controls": {
     "modeDisplay": "Zmień tryb",
@@ -4956,6 +4958,9 @@
     "cardSeed": "Ziarno {seed}",
     "cardPlayed": "Zagrane dziś · {seconds}s",
     "cardImageAlt": "{mode}, tryb dzisiejszego wyzwania",
+    "homeLabel": "Dzisiejszy przebieg.",
+    "homeText": "Jeden tryb i jedno ziarno dziennie, takie same dla wszystkich.",
+    "homeRun": "{mode}, ziarno {seed}",
     "play": "Zagraj dzisiejsze ziarno",
     "nextIn": "Następne wyzwanie za {time}",
     "streak": "{days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}} z rzędu",
@@ -4981,7 +4986,8 @@
     "cta": "Zacznij od zera",
     "filterLabel": "Filtruj style według rodziny",
     "modeFilterLabel": "Filtruj style tej rodziny według trybu",
-    "homeTitle": "Zacznij od gotowego stylu",
+    "homeTitle": "Sześć na początek",
+    "homeText": "Sześć z {count} stylów w galerii. Każdy otwiera studio z przebiegiem ze swojego obrazka.",
     "homeAll": "Zobacz całą galerię"
   },
   "ModePage": {
@@ -6152,7 +6158,7 @@
     },
     "hero": {
       "eyebrow": "Studio fizyki piłek",
-      "title": "Satysfakcjonująca fizyka piłek do krótkich filmów.",
+      "title": "Wypuść piłkę. Opublikuj to, co się stanie.",
       "sub": "Wybierz jeden z {count} trybów, dostrój fizykę i naciśnij start. Za darmo, w przeglądarce, bez konta. Wyeksportuj pionowy klip gotowy do publikacji. Pro usuwa znak wodny.",
       "seeModes": "Zobacz tryby",
       "shelvesLabel": "Przejdź do rodziny",
@@ -6163,6 +6169,9 @@
       "previewOpen": "Otwórz tryb {mode} w studiu",
       "previewPause": "Wstrzymaj podgląd",
       "previewPlay": "Odtwórz podgląd",
+      "pause": "Wstrzymaj",
+      "play": "Odtwórz",
+      "next": "Następny",
       "statModes": "Tryby",
       "statExport": "Eksport",
       "statPrice": "Zabawa",
@@ -6170,6 +6179,7 @@
     },
     "modesWall": {
       "intro": "{count, plural, one {# tryb} few {# tryby} many {# trybów} other {# trybu}}. Pierścienie do ucieczki, rytmiczne maszyny, pojedynki i podróże. Wybierz jeden, a otworzy się w studiu.",
+      "browse": "Przeglądaj tryby z obrazkami",
       "all": "Wszystkie",
       "filterLabel": "Filtruj tryby według rodziny",
       "current": "Bieżący",

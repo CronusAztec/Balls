@@ -32,7 +32,7 @@ export const SHARED_CLIENT_NAMESPACES = ["Navbar", "Gallery", "Pwa", "DesktopLin
 /** Further namespaces of the client components of a page (by route, "" = the landing page); a page not listed has none. */
 export const PAGE_CLIENT_NAMESPACES: Readonly<Record<string, readonly string[]>> = {
   // (the simulator page is not listed: it gets studioClientNamespaces() of the whole catalogue)
-  "": ["Modes", "FAQ", "Daily"], // --- site-redesign --- the live preview, the modes wall, the FAQ, the daily card
+  "": ["Modes", "Daily"], // --- site-redesign --- the live preview, the modes wall, the daily card (--- plate-redesign --- the FAQ is drawn on the server)
   "/feedback": ["Feedback"],
   "/pricing": ["Billing"], // --- paywall-gate --- the plans, the claim, the licence and Restore purchase
   "/account": ["Account"], // --- user-accounts --- sign up, sign in, the connected channels

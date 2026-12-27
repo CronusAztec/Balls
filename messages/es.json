@@ -1,10 +1,10 @@
 {
   "Headings": {
-    "modes": "Modos de juego",
+    "modes": "Los modos",
     "modesEscape": "Modos de escape",
     "modesRhythm": "Modos de ritmo y polirritmia",
-    "faq": "Preguntas frecuentes",
-    "howItWorks": "Cómo funciona",
+    "faq": "Preguntas",
+    "howItWorks": "Cómo se hace un clip",
     "modesBattle": "Modos de batalla",
     "modesJourney": "Modos de viaje",
     "modesLab": "Modos de laboratorio",
@@ -228,7 +228,9 @@
     "step3": {
       "title": "Exporta y comparte",
       "description": "Graba la partida en MP4, en vertical para TikTok, y publícala donde quieras."
-    }
+    },
+    "intro": "Una partida de {mode}, del inicio al veredicto.",
+    "frameAlt": "{mode}, a los {time} de la partida"
   },
   "Controls": {
     "modeDisplay": "Cambiar modo",
@@ -4956,6 +4958,9 @@
     "cardSeed": "Semilla {seed}",
     "cardPlayed": "Jugado hoy · {seconds}s",
     "cardImageAlt": "{mode}, el modo del reto de hoy",
+    "homeLabel": "La partida de hoy.",
+    "homeText": "Un modo y una semilla al día, iguales para todos.",
+    "homeRun": "{mode}, semilla {seed}",
     "play": "Jugar la semilla de hoy",
     "nextIn": "Próximo reto en {time}",
     "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
@@ -4981,7 +4986,8 @@
     "cta": "Empezar desde cero",
     "filterLabel": "Filtrar estilos por familia",
     "modeFilterLabel": "Filtrar los estilos de la familia por modo",
-    "homeTitle": "Empieza con un estilo listo",
+    "homeTitle": "Seis para empezar",
+    "homeText": "Seis de los {count} estilos de la galería. Cada uno abre el estudio en la misma partida de su imagen.",
     "homeAll": "Ver toda la galería"
   },
   "ModePage": {
@@ -6152,7 +6158,7 @@
     },
     "hero": {
       "eyebrow": "Estudio de física de pelotas",
-      "title": "Física de pelotas satisfactoria para vídeos cortos.",
+      "title": "Suelta una pelota. Publica lo que pase.",
       "sub": "Elige uno de los {count} modos, ajusta la física y dale al play. Gratis, en tu navegador y sin cuenta. Exporta un clip vertical listo para publicar. Pro quita la marca de agua.",
       "seeModes": "Ver los modos",
       "shelvesLabel": "Ir a una familia",
@@ -6163,6 +6169,9 @@
       "previewOpen": "Abrir {mode} en el estudio",
       "previewPause": "Pausar vista previa",
       "previewPlay": "Reproducir vista previa",
+      "pause": "Pausar",
+      "play": "Reproducir",
+      "next": "Siguiente",
       "statModes": "Modos",
       "statExport": "Exportación",
       "statPrice": "Jugar",
@@ -6170,6 +6179,7 @@
     },
     "modesWall": {
       "intro": "{count} modos. Anillos de escape, máquinas de ritmo, duelos y viajes. Elige uno y se abre en el estudio.",
+      "browse": "Ver los modos con imágenes",
       "all": "Todos",
       "filterLabel": "Filtrar modos por familia",
       "current": "Actual",

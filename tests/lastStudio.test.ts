@@ -95,13 +95,14 @@ describe("last-studio: the studio's last address, for the landing page", () => {
 describe("last-studio: Continue on the landing page", () => {
   const src = read("src/components/site/ContinueLastVisit.tsx");
 
-  it("shows the eyebrow until mount and the way back only for a mode the page names", () => {
+  it("keeps the row empty until mount and shows the way back only for a mode the page names", () => {
     expect(src).toMatch(/^"use client";/);
     expect(src).toMatch(/useEffect\(\(\) => setQuery\(readLastStudio\(\)\), \[\]\);/);
     expect(src).toMatch(/if \(!query \|\| !mode \|\| !modes\.has\(`\$\{mode\}\.name`\)\) return <>\{children\}<\/>;/);
     const hero = read("src/components/site/Hero.tsx");
     // (round four follow-ups: the tag also hands over Mode Lab's games' names, `games`)
-    expect(hero).toMatch(/<ContinueLastVisit games=\{games\}>\s*<div className="eyebrow text-ink-3">\{t\("hero\.eyebrow"\)\}<\/div>\s*<\/ContinueLastVisit>/);
+    // --- plate-redesign --- (no eyebrow stands over the title any more: the page's HTML holds an empty row of the link's 18 px)
+    expect(hero).toMatch(/<ContinueLastVisit games=\{games\}>\s*<div className="absolute inset-x-0 bottom-full mb-2\.5 h-\[18px\]" \/>\s*<\/ContinueLastVisit>/);
   });
 
   it("is a plain link: it warms the studio and dims at the tap, but does not play on arrival (D16 is the owner's)", () => {
@@ -116,7 +117,8 @@ describe("last-studio: Continue on the landing page", () => {
     expect(src).toMatch(/<span aria-hidden="true" className="h-4 w-4 [^"]*" style=\{\{ backgroundImage:/);
     expect(src).toMatch(/<span className="min-w-0 truncate">\{name\}<\/span>/);
     expect(src).toMatch(/title=\{label\}\s*aria-label=\{label\}/);
-    expect(src).toMatch(/<div className="eyebrow flex min-w-0 text-ink-3">/);
+    // --- plate-redesign --- (the row is no eyebrow any more: one 18 px line over the title, hung there so it takes no room)
+    expect(src).toMatch(/<div className="absolute inset-x-0 bottom-full mb-2\.5 flex h-\[18px\] min-w-0 text-md leading-\[18px\]">/);
     // a touch target of 44 px (18 + 2 × 13), its padding taken back by its margin, as the hero's pricing link does
     expect(src).toContain("[@media(pointer:coarse)]:-my-[13px] [@media(pointer:coarse)]:py-[13px]");
   });

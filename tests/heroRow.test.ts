@@ -7,26 +7,27 @@ import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 
 /**
- * --- first-screen --- (round five S4.2) The phone's picture row on the landing page (Hero.tsx, `HERO_MODES`, below 1024 px):
- * four of the site's own modes, each with its card picture under public/modes/ and a name in every locale. The battle card is
- * Square Battle Royale, the site's own squares, not Fight League's characters. Read from the source: the component itself
- * pulls in the page's router and messages.
+ * --- first-screen --- (round five S4.2) The pictures of the landing page's first screen: four of the site's own modes, each
+ * with its card picture under public/modes/ and a name in every locale, and never Fight League's league of other people's
+ * characters. Read from the source: the component itself pulls in the page's router and messages.
+ * --- plate-redesign --- The phone's row of four pictures (Hero.tsx, `HERO_MODES`) is gone: the hero's pictures are the live
+ * plate's, on a phone too, so the four are the plate's (LivePreview.tsx, `MODES`): Classic, Multiply, Ball Drop and Grow.
  */
 
 const ROOT = path.resolve(__dirname, "..");
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function heroModes(): string[] {
-  const src = read("src/components/site/Hero.tsx");
-  const list = src.match(/export const HERO_MODES: readonly ModeId\[\] = \[([^\]]*)\];/);
-  expect(list, "HERO_MODES is declared as one array literal").not.toBeNull();
+  const src = read("src/components/site/LivePreview.tsx");
+  const list = src.match(/const MODES: readonly ModeId\[\] = \[([^\]]*)\];/);
+  expect(list, "MODES is declared as one array literal").not.toBeNull();
   return [...list![1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
 }
 
-describe("first-screen: the phone's row of four", () => {
-  it("holds four different modes, Classic, Square Battle Royale, Maze Escape and Song Ring, and not Fight League", () => {
+describe("first-screen: the plate's four", () => {
+  it("holds four different modes, Classic, Multiply, Ball Drop and Grow, and not Fight League", () => {
     const ids = heroModes();
-    expect(ids).toEqual(["classic", "battle", "maze", "songRing"]);
+    expect(ids).toEqual(["classic", "multiply", "drop", "grow"]);
     expect(new Set(ids).size).toBe(4);
     expect(ids).not.toContain("fightLeague");
     for (const id of ids) expect(MODE_IDS as readonly string[]).toContain(id);
@@ -41,9 +42,9 @@ describe("first-screen: the phone's row of four", () => {
   });
 });
 
-// --- first-screen --- (closing fix) the preview's accessible name says what its badge says: Running while it plays, Preview else
+// --- first-screen --- (closing fix) the preview's accessible name says what its slate says: Playing while it plays, Preview else
 describe("first-screen: the preview's name", () => {
-  it("is the badge's own word and the mode's name, in en, pl and es", () => {
+  it("is the slate's own word and the mode's name, in en, pl and es", () => {
     for (const [locale, catalog] of Object.entries({ en, pl, es })) {
       const hero = (catalog.SiteRedesign as { hero: Record<string, string> }).hero;
       expect(hero.liveLabel, locale).toBe(`${hero.live}: {mode}`);
@@ -52,5 +53,19 @@ describe("first-screen: the preview's name", () => {
     const src = read("src/components/site/LivePreview.tsx");
     expect(src).toMatch(/aria-label=\{t\(live \? "hero\.liveLabel" : "hero\.previewLabel", \{ mode: name \}\)/);
     expect(src).toMatch(/\{live \? t\("hero\.live"\) : t\("hero\.preview"\)\}/);
+  });
+
+  // --- plate-redesign --- the slate's Pause is named for what a press does, and its visible word is the first of that name
+  // (WCAG 2.5.3: who says the word they see reaches the button)
+  it("names Pause and Play by names that start with the slate's words, in en, pl and es", () => {
+    for (const [locale, catalog] of Object.entries({ en, pl, es })) {
+      const hero = (catalog.SiteRedesign as { hero: Record<string, string> }).hero;
+      expect(hero.previewPause.startsWith(`${hero.pause} `), locale).toBe(true);
+      expect(hero.previewPlay.startsWith(`${hero.play} `), locale).toBe(true);
+      expect(hero.next, locale).not.toBe("");
+    }
+    const src = read("src/components/site/LivePreview.tsx");
+    expect(src).toContain('aria-label={t(paused ? "hero.previewPlay" : "hero.previewPause")}');
+    expect(src).toContain('{t(paused ? "hero.play" : "hero.pause")}');
   });
 });

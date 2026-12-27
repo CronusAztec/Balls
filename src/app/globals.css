@@ -354,17 +354,29 @@
   text-transform: uppercase;
 }
 
-/* The site container (1200 px) and the reading column (680 px). */
+/* The site container and the reading column (680 px). --- plate-redesign --- the page column of the design: 1200 px of
+   content with 24 px sides (16 px on a phone), which twelve columns with a 24 px gutter divide (it was 1136 px with 32 px
+   sides). The header and the footer stand in the same column. */
 @utility site-container {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1248px;
   margin-inline: auto;
   padding-inline: 16px;
   @media (width >= 640px) {
     padding-inline: 24px;
   }
-  @media (width >= 1024px) {
-    padding-inline: 32px;
+}
+/* --- plate-redesign --- A text link: underlined in the control border's colour 3 px below the words, in the ink under the
+   pointer. The words' size and weight are the caller's. */
+@utility text-link {
+  color: var(--color-ink);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--color-line-strong);
+  transition: text-decoration-color 150ms var(--ease-out);
+  &:hover {
+    text-decoration-color: currentColor;
   }
 }
 @utility prose-column {
@@ -1873,13 +1885,42 @@ dialog.ui-dialog[open] {
   .poster-link {
     @apply inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong;
   }
-  /* the modes wall's info link over a card's top-right corner, and its round icon (ModesOverview.tsx): 32 px with a mouse, a
-     44 px target on a touch screen whose ring stays 32 px */
-  .wall-info {
-    @apply absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-bg/80 text-ink-2 backdrop-blur-sm transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:right-1 [@media(pointer:coarse)]:top-1 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:border-transparent [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:backdrop-blur-none;
+  /* --- plate-redesign --- The home page's sections (Hero aside): a side head, three columns of twelve (the h2, a sentence,
+     one text link), beside the main column, nine of twelve, under 64 px and over 72 px of air; stacked below 1024 px. The
+     hairline between two sections is the section's own border. */
+  .home-section {
+    @apply grid gap-y-6 pb-12 pt-10 sm:pb-14 sm:pt-12 lg:grid-cols-12 lg:gap-x-6 lg:pb-[4.5rem] lg:pt-16;
   }
-  .wall-info-icon {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-full [@media(pointer:coarse)]:border [@media(pointer:coarse)]:border-line [@media(pointer:coarse)]:bg-bg/80 [@media(pointer:coarse)]:backdrop-blur-sm;
+  .home-side {
+    @apply min-w-0 lg:col-span-3;
+  }
+  .home-side-text {
+    @apply mt-3 text-[0.9375rem] leading-[1.47] text-ink-2 lg:max-w-[17.5em];
+  }
+  .home-side-link {
+    @apply mt-4 inline-flex items-center gap-2 text-md font-medium text-ink underline decoration-line-strong decoration-1 underline-offset-[3px] transition-colors duration-150 hover:decoration-ink [@media(pointer:coarse)]:min-h-11;
+  }
+  .home-main {
+    @apply min-w-0 lg:col-span-9;
+  }
+  /* the home page's index of modes (ModesOverview.tsx, the landing page): a family's heading on an ink rule with its count
+     at the end, a row (its name is the link and its ::after covers the row, so the whole row opens the studio), the row's
+     one-liner, and the way to the mode's page at the row's end: 32 px with a mouse, a 44 px target on a touch screen, both
+     taken back by the margins so the row keeps its height */
+  .wall-family {
+    @apply flex justify-between gap-3 break-after-avoid border-b border-ink pb-[7px] text-sm font-medium text-ink-3;
+  }
+  .wall-row {
+    @apply relative break-inside-avoid border-b border-line pb-[11px] pt-2.5;
+  }
+  .wall-row-name {
+    @apply min-w-0 flex-1 scroll-mt-48 break-words text-base font-semibold leading-[1.3] text-ink decoration-2 underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline max-sm:text-[1.0625rem];
+  }
+  .wall-row-text {
+    @apply mt-[3px] text-sm leading-[1.46] text-ink-2 max-sm:text-md;
+  }
+  .wall-info {
+    @apply relative z-10 -my-1.5 -mr-2 inline-flex h-8 w-8 shrink-0 items-center justify-center text-ink-3 transition-colors duration-150 hover:text-ink [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:-mr-3.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11;
   }
   /* --- modes-index --- a row of the modes index (modes/page.tsx): the whole row is the link, its thumbnail and its name */
   .modes-row {

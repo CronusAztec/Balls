@@ -574,8 +574,9 @@ describe("legal audit: the account form, the Connect YouTube control and the sma
       for (const tag of ["yt", "google", "revoke"]) expect(flat["Publish.ytTerms"], `${locale} ${tag}`).toMatch(new RegExp(`<${tag}>[^<]+</${tag}>`));
     });
   });
-  it("names the hero for short video, calls the TikTok page a guide, adds the accessibility statement and the Postiz terms line", () => {
-    expect(en.SiteRedesign.hero.title).toBe("Satisfying ball physics for short video.");
+  it("gives the hero its title, with no network's name in it, calls the TikTok page a guide, adds the accessibility statement and the Postiz terms line", () => {
+    // --- plate-redesign --- (the owner's decision: the home title of the Plate, two sentences, a line each)
+    expect(en.SiteRedesign.hero.title).toBe("Set a ball loose. Post what happens.");
     expect(en.TikTokBallVideos.badge).toBe("Guide");
     expect(pl.TikTokBallVideos.badge).toBe("Poradnik");
     expect(es.TikTokBallVideos.badge).toBe("Guía");

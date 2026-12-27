@@ -858,7 +858,10 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     if (name === "typed") await page.getByTestId("modes-search").fill("claims");
     await page.waitForTimeout(600);
     await page.locator(`#modes [data-mode-card="${card}"]`).scrollIntoViewIfNeeded();
-    await page.evaluate(() => window.scrollBy({ top: 120, behavior: "instant" }));
+    // --- plate-redesign --- (a row of the index is a fifth of a card's height: 120 px further left the one row a search finds
+    // inside its own scroll margin, the 192 px it keeps clear under the header and the bar, and the browser's Back then settles
+    // it at that margin, 14 px off. 60 px leaves the row in the open, where Back must return to the very pixel.)
+    await page.evaluate(() => window.scrollBy({ top: 60, behavior: "instant" }));
     await page.waitForTimeout(900);
     const before = await at();
     await page.locator(`#modes [data-mode-card="${card}"]`).click();
@@ -1105,7 +1108,9 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     await bar.close().catch(() => {});
   }
 }
-// --- site-nav --- The hero's "See the modes" is there for every visitor and goes to the wall; the footer lists only shortcuts
+// --- site-nav --- The hero's "See the modes" was there for every visitor and went to the wall (--- plate-redesign --- the
+// hero has one solid button, Open the studio, and the download as a text link: the way to the wall is the header's Modes
+// and, below 1024 px, the hero's shelves); the footer lists only shortcuts
 // that work on its page ("/" on the landing page, the studio's three in the studio, none elsewhere); the studio's back arrow
 // returns to the card the visitor left from the landing page, and is a link to the wall for a visitor who came another way.
 {
@@ -1120,8 +1125,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
   shortcuts.studio = await shortcutsOf();
   check(
-    "hero: See the modes sits between the primary action and the download, and links to the wall",
-    heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, "#modes", `${BASE_PATH}/en/download/`].join() && heroLinks[1].startsWith("See the modes>"),
+    "hero: its actions are Open the studio, the download, today's run and the live plate, in that order, and no other link",
+    heroLinks.length === 4 && heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, `${BASE_PATH}/en/download/`, `${BASE_PATH}/en/simulator/?daily=1`].join() && heroLinks[0].startsWith("Open the studio>") && heroLinks[1].startsWith("Download for Windows>") && heroLinks[2].startsWith("Play today's seed>") && /\/en\/simulator\/\?mode=classic&/.test(heroLinks[3]),
     `(${heroLinks.join(" | ")})`,
   );
   check(
@@ -1409,6 +1414,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 // --- guide-looks --- (round three S2.2) The TikTok guide ends with ways on, in every language: under its text the landing
 // page's row of six looks, each Try it a studio link that carries its look's query and seed, the link to the whole gallery and
 // one to the modes wall, next to the guide's own button; and a 390 px phone has no sideways scroll (the row scrolls in itself)
+// --- plate-redesign --- (the six are a grid of plates, two a row on a phone: the row does not scroll in itself any more)
 {
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   try {
@@ -1426,14 +1432,14 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
           gallery: band?.querySelector('[data-testid="home-gallery-all"]')?.getAttribute("href") ?? "",
           modes: band?.querySelector('[data-testid="guide-modes"]')?.getAttribute("href") ?? "",
           cta: document.querySelector('main [data-track-id="tiktok_cta"]')?.getAttribute("href") ?? "",
-          scrolls: !!row && row.scrollWidth > row.clientWidth + 40,
+          fits: !!row && row.scrollWidth <= row.clientWidth + 1,
           sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
       });
     }
     check(
-      "tiktok guide: in English, Polish and Spanish it ends with the row of six looks, each Try it a studio link with its own look's query and seed, a link to the whole gallery and one to the modes wall next to its own button, and a 390 px phone has no sideways scroll",
-      Object.entries(guide).every(([locale, g]) => g.tries === 6 && g.queries === 6 && g.gallery.endsWith(`/${locale}/gallery/`) && g.modes.endsWith(`/${locale}/#modes`) && /\/simulator\/\?mode=classic&/.test(g.cta) && g.scrolls && g.sideways <= 0),
+      "tiktok guide: in English, Polish and Spanish it ends with the six looks, each a studio link with its own look's query and seed, a link to the whole gallery and one to the modes wall next to its own button, and a 390 px phone has no sideways scroll",
+      Object.entries(guide).every(([locale, g]) => g.tries === 6 && g.queries === 6 && g.gallery.endsWith(`/${locale}/gallery/`) && g.modes.endsWith(`/${locale}/#modes`) && /\/simulator\/\?mode=classic&/.test(g.cta) && g.fits && g.sideways <= 0),
       `(${JSON.stringify(guide)})`,
     );
   } finally {
@@ -5956,7 +5962,10 @@ await smokeBlock("jdm-illusions", async () => {
   const res = await page.request.get(`${BASE}/modes/illusion.webp`);
   check("asset /modes/illusion.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Circle Illusion card is on the landing page", (await page.locator('img[src$="/modes/illusion.webp"]').count()) === 1);
+  // --- plate-redesign --- (here and in every "card is on the landing page" check below: the landing page's modes are rows of an
+  // index without a picture each, so a mode's presence is its row's link, #modes a[data-mode-card], where it was its card's <img>;
+  // a family check looks for the rows under the family's heading. The pictures themselves: the mode-thumbnails block.)
+  check("the Circle Illusion card is on the landing page", (await page.locator('#modes a[data-mode-card="illusion"]').count()) === 1);
 }
 {
   const illusionToggle = (label) => page.getByTestId("illusion-section").getByRole("switch", { name: switchName(label) });
@@ -6552,7 +6561,7 @@ await smokeBlock("odd-string-battle", async () => {
   const res = await page.request.get(`${BASE}/modes/stringBattle.webp`);
   check("asset /modes/stringBattle.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const card = await page.locator('img[src$="/modes/stringBattle.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="stringBattle"]').count();
   const heading = await page.getByRole("heading", { name: "Battle modes" }).count();
   check("the String Battle card is on the landing page under the battle heading", card === 1 && heading === 1, `(cards=${card}, heading=${heading})`);
 }
@@ -6937,7 +6946,7 @@ await smokeBlock("odd-power-layers", async () => {
   const res = await page.request.get(`${BASE}/modes/powerLayers.webp`);
   check("asset /modes/powerLayers.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Power Layers card is on the landing page", (await page.locator('img[src$="/modes/powerLayers.webp"]').count()) === 1);
+  check("the Power Layers card is on the landing page", (await page.locator('#modes a[data-mode-card="powerLayers"]').count()) === 1);
 }
 /** Frame-time deltas (ms) of the page over `ms` of requestAnimationFrame, and the half-second windows' frame rates. */
 const plFrameRates = async (ms) => {
@@ -7800,7 +7809,7 @@ await smokeBlock("jdm-race", async () => {
   const res = await page.request.get(`${BASE}/modes/race.webp`);
   check("asset /modes/race.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Square Racing Grand Prix card is on the landing page", (await page.locator('img[src$="/modes/race.webp"]').count()) === 1);
+  check("the Square Racing Grand Prix card is on the landing page", (await page.locator('#modes a[data-mode-card="race"]').count()) === 1);
 }
 {
   /** The On/Off button of a toggle in the Race block, by the start of its label. */
@@ -8047,7 +8056,7 @@ await smokeBlock("jdm-arena-games", async () => {
     check(`asset /modes/${mode}.webp`, res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   }
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const cards = (await page.locator('img[src$="/modes/battle.webp"]').count()) + (await page.locator('img[src$="/modes/ctf.webp"]').count());
+  const cards = (await page.locator('#modes a[data-mode-card="battle"]').count()) + (await page.locator('#modes a[data-mode-card="ctf"]').count());
   check("the Battle Royale and Capture the Flag cards are on the landing page", cards === 2, `(${cards})`);
 }
 {
@@ -8264,7 +8273,7 @@ await smokeBlock("jdm-rhythm-runner", async () => {
   const inRhythm = await page.evaluate(() => {
     const heading = [...document.querySelectorAll("#modes h3")].find((h) => /rhythm/i.test(h.textContent || ""));
     const group = heading?.nextElementSibling;
-    return ["runner", "paddle"].map((m) => !!group?.querySelector(`img[src$="/modes/${m}.webp"]`));
+    return ["runner", "paddle"].map((m) => !!group?.querySelector(`a[data-mode-card="${m}"]`)); // --- plate-redesign --- (a row of the index, not a card with a picture)
   });
   check("the Beat Runner and Paddle Keep-Up cards sit under the rhythm heading", inRhythm.every(Boolean), `(${JSON.stringify(inRhythm)})`);
 }
@@ -9377,7 +9386,7 @@ await smokeBlock("gerald-vortex", async () => {
   const res = await page.request.get(`${BASE}/modes/vortex.webp`);
   check("asset /modes/vortex.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Sound Vortex card is on the landing page", (await page.locator('img[src$="/modes/vortex.webp"]').count()) === 1);
+  check("the Sound Vortex card is on the landing page", (await page.locator('#modes a[data-mode-card="vortex"]').count()) === 1);
 }
 {
   const vxToggle = (label) => page.getByTestId("sound-vortex").getByRole("switch", { name: switchName(label) });
@@ -10124,7 +10133,7 @@ await smokeBlock("gerald-journey", async () => {
   const res = await page.request.get(`${BASE}/modes/journey.webp`);
   check("asset /modes/journey.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const card = (await page.locator('img[src$="/modes/journey.webp"]').count()) === 1;
+  const card = (await page.locator('#modes a[data-mode-card="journey"]').count()) === 1;
   const heading = (await page.getByRole("heading", { name: "Journey modes" }).count()) === 1;
   check("the Journey card is on the landing page under its own heading", card && heading, `(card=${card}, heading=${heading})`);
 }
@@ -10387,7 +10396,7 @@ await smokeBlock("gerald-bullseye", async () => {
   const res = await page.request.get(`${BASE}/modes/bullseye.webp`);
   check("asset /modes/bullseye.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Bullseye card is on the landing page", (await page.locator('img[src$="/modes/bullseye.webp"]').count()) === 1);
+  check("the Bullseye card is on the landing page", (await page.locator('#modes a[data-mode-card="bullseye"]').count()) === 1);
 }
 {
   const block = page.getByTestId("bullseye");
@@ -10682,7 +10691,7 @@ await smokeBlock("beat-drop", async () => {
   const res = await page.request.get(`${BASE}/modes/beatDrop.webp`);
   check("asset /modes/beatDrop.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Beat Drop card is on the landing page", (await page.locator('img[src$="/modes/beatDrop.webp"]').count()) === 1);
+  check("the Beat Drop card is on the landing page", (await page.locator('#modes a[data-mode-card="beatDrop"]').count()) === 1);
 }
 /** Frame rates of the page over `ms` of requestAnimationFrame: the average and the worst half-second window. */
 const bdFrameRates = async (ms) => {
@@ -11033,6 +11042,9 @@ await smokeBlock("daily-gallery", async () => {
   // --- home-looks --- 2b. The landing page's row under the hero: four to six gallery cards between the hero and today's challenge,
   //    each linking to its preset's simulator link (its settings and its seed), the pictures lazy and sized; a card opens the
   //    studio on its seed. On a phone the row scrolls sideways and the page does not.
+  //    --- plate-redesign --- "Six to start from": six square plates in a grid after the hero (today's run stands in the hero
+  //    now, before them), each plate and its caption one link to its preset. On a phone the six stand two a row: nothing
+  //    scrolls sideways, not the row and not the page, and Back from the last one shows it again.
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const homeRow = await page.evaluate(() => {
     const row = document.querySelector('[data-testid="home-gallery"]');
@@ -11041,7 +11053,7 @@ await smokeBlock("daily-gallery", async () => {
     return {
       cards: [...(row?.querySelectorAll("[data-home-look]") ?? [])].map((li) => ({ id: li.getAttribute("data-home-look"), href: li.querySelector("a")?.getAttribute("href") ?? "", img: li.querySelector("img")?.getAttribute("loading") ?? "", sized: !!li.querySelector("img[width][height]") })),
       title: row?.querySelector("h2")?.textContent ?? "",
-      order: !!row && !!hero && !!dailyCard && !!(hero.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(row.compareDocumentPosition(dailyCard) & Node.DOCUMENT_POSITION_FOLLOWING),
+      order: !!row && !!hero && !!dailyCard && !!(hero.compareDocumentPosition(dailyCard) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(dailyCard.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) && !!dailyCard.closest("section")?.contains(hero),
     };
   });
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -11053,8 +11065,8 @@ await smokeBlock("daily-gallery", async () => {
   await page.waitForURL(/\/en\/simulator\//, { timeout: 15000 }).catch(() => {});
   const homePinned = await pinnedRun(homeFirst?.mode, new URLSearchParams(homeFirst?.query ?? "").get("seed"), null);
   check(
-    "home looks: four to six gallery cards between the hero and today's challenge, each linking to its preset with its seed, the pictures lazy, sized and shown, and a card opens the studio on its seed",
-    homeRow.cards.length >= 4 && homeRow.cards.length <= 6 && homeRow.title === "Start from a finished look" && homeRow.order && homeLinks && homeImgs.every(Boolean) && homePinned,
+    "home looks: six gallery looks after the hero (which holds today's run), each linking to its preset with its seed, the pictures lazy, sized and shown, and a look opens the studio on its seed",
+    homeRow.cards.length === 6 && homeRow.title === "Six to start from" && homeRow.order && homeLinks && homeImgs.every(Boolean) && homePinned,
     `(${JSON.stringify(homeRow)}, pictures ${homeImgs.join()}, pinned ${homePinned})`,
   );
   {
@@ -11064,16 +11076,17 @@ await smokeBlock("daily-gallery", async () => {
       await hp.goto(`${BASE}/pl/`, { waitUntil: "networkidle" });
       const phoneRow = await hp.evaluate(() => {
         const list = document.querySelector('[data-testid="home-gallery"] ul');
-        return { scrolls: !!list && list.scrollWidth > list.clientWidth + 40, sideways: document.documentElement.scrollWidth - window.innerWidth, title: document.querySelector('[data-testid="home-gallery"] h2')?.textContent ?? "", tries: document.querySelectorAll('[data-testid="home-gallery-try"]').length };
+        const tops = [...(list?.querySelectorAll("[data-home-look]") ?? [])].map((li) => Math.round(li.getBoundingClientRect().top));
+        return { fits: !!list && list.scrollWidth <= list.clientWidth + 1, rows: new Set(tops).size, pairs: tops.length === 6 && tops[0] === tops[1] && tops[2] === tops[3] && tops[4] === tops[5], sideways: document.documentElement.scrollWidth - window.innerWidth, title: document.querySelector('[data-testid="home-gallery"] h2')?.textContent ?? "", tries: document.querySelectorAll('[data-testid="home-gallery-try"]').length };
       });
-      check("home looks (pl, 390 px): the row scrolls sideways and the page does not, in Polish", phoneRow.scrolls && phoneRow.sideways <= 0 && phoneRow.title === "Zacznij od gotowego stylu" && phoneRow.tries >= 4, `(${JSON.stringify(phoneRow)})`);
+      check("home looks (pl, 390 px): the six stand two a row, neither the row nor the page scrolls sideways, in Polish", phoneRow.fits && phoneRow.rows === 3 && phoneRow.pairs && phoneRow.sideways <= 0 && phoneRow.title === "Sześć na początek" && phoneRow.tries === 6, `(${JSON.stringify(phoneRow)})`);
       // (E2 review) the row's pictures come after the page's other requests, and Back from its last card shows that card again
       const low = await hp.$$eval('[data-testid="home-gallery"] img', (imgs) => imgs.map((img) => img.getAttribute("fetchpriority")));
       const lastCard = hp.locator("[data-home-look]").last();
       const lastId = await lastCard.getAttribute("data-home-look");
       await lastCard.scrollIntoViewIfNeeded();
       await hp.waitForTimeout(600);
-      const rowLeft = () => hp.evaluate((id) => ({ left: Math.round(document.querySelector('[data-testid="home-gallery"] ul')?.scrollLeft ?? 0), inView: (() => { const r = document.querySelector(`[data-home-look="${id}"]`)?.getBoundingClientRect(); return !!r && r.left >= -1 && r.right <= window.innerWidth + 1; })() }), lastId);
+      const rowLeft = () => hp.evaluate((id) => ({ left: Math.round(document.querySelector('[data-testid="home-gallery"] ul')?.scrollLeft ?? 0), y: Math.round(window.scrollY), inView: (() => { const r = document.querySelector(`[data-home-look="${id}"]`)?.getBoundingClientRect(); return !!r && r.left >= -1 && r.right <= window.innerWidth + 1 && r.top < window.innerHeight && r.bottom > 0; })() }), lastId);
       const before = await rowLeft();
       await lastCard.getByTestId("home-gallery-try").tap();
       await hp.waitForURL(/\/pl\/simulator\//, { timeout: 15000 }).catch(() => {});
@@ -11082,7 +11095,7 @@ await smokeBlock("daily-gallery", async () => {
       await hp.waitForFunction(() => /\/pl\/$/.test(location.pathname) && !!document.querySelector("[data-home-look]"), null, { timeout: 15000 }).catch(() => {});
       await hp.waitForTimeout(800);
       const after = await rowLeft();
-      check("home looks (pl, 390 px): the row's pictures load at low priority, and Back from its last card shows the row where it was, that card in view", low.length >= 4 && low.every((v) => v === "low") && before.left > 0 && before.inView && Math.abs(after.left - before.left) <= 4 && after.inView, `(${lastId}: before ${JSON.stringify(before)}, after ${JSON.stringify(after)}, priority ${low.join()})`);
+      check("home looks (pl, 390 px): the looks' pictures load at low priority, and Back from the last look shows the page where it was, that look in view", low.length === 6 && low.every((v) => v === "low") && before.left === 0 && before.y > 0 && before.inView && after.left === 0 && Math.abs(after.y - before.y) <= 4 && after.inView, `(${lastId}: before ${JSON.stringify(before)}, after ${JSON.stringify(after)}, priority ${low.join()})`);
     } finally {
       await phone.close().catch(() => {});
     }
@@ -11101,7 +11114,7 @@ await smokeBlock("daily-gallery", async () => {
     return !!card && !!hero && !!modes && !!(hero.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(card.compareDocumentPosition(modes) & Node.DOCUMENT_POSITION_FOLLOWING);
   });
   const todayUtc = new Date().toISOString().slice(0, 10);
-  check("daily: the landing card shows today's UTC challenge (mode, seed) between the hero and the mode cards", daily.date === todayUtc && !!daily.mode && /^\d+$/.test(daily.seed ?? "") && belowHero, `(${JSON.stringify(daily)})`);
+  check("daily: the landing page's today's run shows today's UTC challenge (mode, seed) after the hero's title and before the modes", daily.date === todayUtc && !!daily.mode && /^\d+$/.test(daily.seed ?? "") && belowHero, `(${JSON.stringify(daily)})`);
 
   // 4. Its Play button opens daily=1: today's mode with its seed pinned, the address keeps daily=<date>.
   await page.getByTestId("daily-play").click();
@@ -14086,7 +14099,8 @@ await smokeBlock("review-fix-ui-i18n", async () => {
   check("language list: a disclosure that Escape closes, focus back on the trigger", listOpen && noMenuRoles && closed && focusBack, `(open=${listOpen}, no menu roles=${noMenuRoles}, closed=${closed}, focus back=${focusBack})`);
 
   // The mode count in the hero is the number of mode cards.
-  const cards = await page.locator('#modes img[src*="/modes/"]').count();
+  // --- plate-redesign --- (a mode is a row of the index now, its link in place of a card's picture)
+  const cards = await page.locator("#modes a[data-mode-card]").count();
   const subtitle = await page.locator("section p").first().innerText();
   check("the hero's mode count matches the mode cards", cards >= 26 && subtitle.includes(`one of ${cards} modes`), `(${cards} cards, "${subtitle.slice(0, 120)}")`);
 
@@ -14392,7 +14406,7 @@ await smokeBlock("odd-territory", async () => {
   const res = await page.request.get(`${BASE}/modes/territory.webp`);
   check("asset /modes/territory.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  const card = await page.locator('img[src$="/modes/territory.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="territory"]').count();
   const heading = await page.getByRole("heading", { name: "Battle modes" }).count();
   check("the Territory card is on the landing page under the battle heading", card === 1 && heading === 1, `(cards=${card}, heading=${heading})`);
 }
@@ -14594,9 +14608,9 @@ await smokeBlock("odd-maze", async () => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/maze.webp"]') && !!group.querySelector('img[src$="/modes/stringBattle.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="maze"]') && !!group.querySelector('a[data-mode-card="stringBattle"]');
   });
-  const card = await page.locator('img[src$="/modes/maze.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="maze"]').count();
   check("the Maze Escape card is on the landing page under the battle heading", card === 1 && inBattle, `(cards=${card}, in the battle group=${inBattle})`);
 }
 {
@@ -16243,10 +16257,12 @@ await smokeBlock("studio-looks", async () => {
     const query = () => new URL(p.url()).searchParams;
     const canvasSeed = () => p.evaluate(() => document.querySelector("main canvas")?.getAttribute("data-seed") ?? null);
     // 1. the landing page: the wall's card and the phone row's picture link to the card's look
+    // (--- plate-redesign --- the phone's row of four pictures is gone: the second link is the wall's Classic row, whose look
+    // the hero's plate opens too, the check below)
     await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
     const hrefs = await p.evaluate(() => ({
       multiply: document.querySelector('#modes a[data-mode-card="multiply"]')?.getAttribute("href") ?? "",
-      classic: document.querySelector('[data-testid="hero-modes"] a')?.getAttribute("href") ?? "",
+      classic: document.querySelector('#modes a[data-mode-card="classic"]')?.getAttribute("href") ?? "",
     }));
     // (E1 review) the hero's live frame links to the look its mode's card opens (the frame shows that card's picture until it plays)
     const liveLink = await p.evaluate(() => {
@@ -16266,7 +16282,7 @@ await smokeBlock("studio-looks", async () => {
     // thumbnails/heroMoments.ts – no longer the rainbow ball and the 0.6 gap)
     const opened = { mode: query().get("mode"), mrace: query().get("mrace"), seed: query().get("seed"), canvas: await canvasSeed() };
     check(
-      "card looks: a mode card and a phone picture of the landing page link to the look the picture shows, and the studio opens it on the picture's seed",
+      "card looks: two rows of the landing page's modes (Multiply, Classic) link to the look their pictures show, and the studio opens it on the picture's seed",
       multiplyLink.get("mode") === "multiply" && multiplyLink.get("mrace") === "1" && multiplyLink.get("glow") === "1" && multiplyLink.get("seed") === "2" && classicLink.get("mode") === "classic" && classicLink.get("gap") === "1" && classicLink.get("trails") === "1" && cardSeedHit && opened.mode === "multiply" && opened.mrace === "1" && opened.seed === "2",
       `(wall ${hrefs.multiply}, picture ${hrefs.classic}, opened ${JSON.stringify(opened)})`,
     );
@@ -16581,9 +16597,9 @@ await smokeBlock("gerald-conveyor", async () => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/conveyor.webp"]') && !!group.querySelector('img[src$="/modes/classic.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="conveyor"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });
-  const card = await page.locator('img[src$="/modes/conveyor.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="conveyor"]').count();
   check("the Conveyor Belt card is on the landing page under the escape heading", card === 1 && inEscape, `(cards=${card}, in the escape group=${inEscape})`);
 }
 {
@@ -17180,9 +17196,10 @@ await smokeBlock("paywall-gate", async () => {
       await fp.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
       const navHref = await fp.locator("header").getByRole("link", { name: "Pricing", exact: true }).first().getAttribute("href").catch(() => null);
       const footerHref = await fp.locator("footer").getByRole("link", { name: "Pricing", exact: true }).first().getAttribute("href").catch(() => null);
-      const heroHref = await fp.getByTestId("hero-pricing").getByRole("link").getAttribute("href").catch(() => null);
+      // --- plate-redesign --- (the line on what is free and what Pro costs stands beside the landing page's questions now, with its link: not under the hero's buttons)
+      const heroHref = await fp.locator('#faq:has([data-testid="home-pricing"]) a[data-track-id="hero_pricing"]').getAttribute("href").catch(() => null);
       check(
-        "paywall: /pricing/ shows both plans ($6.99 a month, $49 a year, save 42%) with Card, PayPal and Crypto, the Free / Pro table and the test-mode line in English, Polish and Spanish; the navbar, the footer and the landing's call to action link it and it is in the sitemap",
+        "paywall: /pricing/ shows both plans ($6.99 a month, $49 a year, save 42%) with Card, PayPal and Crypto, the Free / Pro table and the test-mode line in English, Polish and Spanish; the navbar, the footer and the landing page's line on what Pro costs link it and it is in the sitemap",
         ["en", "pl", "es"].every((l) => pricingOk(pricing[l], l)) && ["en", "pl", "es"].every((l) => sitemapXml.includes(`${BASE}/${l}/pricing/`)) && navHref === `${BASE_PATH}/en/pricing/` && footerHref === `${BASE_PATH}/en/pricing/` && heroHref === `${BASE_PATH}/en/pricing/`,
         `(${JSON.stringify(pricing)}, nav ${navHref}, footer ${footerHref}, hero ${heroHref})`,
       );
@@ -17770,9 +17787,9 @@ await smokeBlock("orb-grid", async () => {
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/orbGrid.webp"]') && !!group.querySelector('img[src$="/modes/pendulum.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="orbGrid"]') && !!group.querySelector('a[data-mode-card="pendulum"]');
   });
-  const card = await page.locator('img[src$="/modes/orbGrid.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="orbGrid"]').count();
   check("the Bouncing Orbs card is on the landing page under the loop heading", card === 1 && inLoops, `(cards=${card}, in the loop group=${inLoops})`);
 }
 {
@@ -18164,9 +18181,9 @@ await smokeBlock("fight-league", async () => {
     // --- mode-shelves --- (the wall groups by what a visitor looks for: every fight sits on the Battle shelf)
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/fightLeague.webp"]') && !!group.querySelector('img[src$="/modes/ctf.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="fightLeague"]') && !!group.querySelector('a[data-mode-card="ctf"]');
   });
-  const card = await page.locator('img[src$="/modes/fightLeague.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="fightLeague"]').count();
   check("the Fight League card is on the landing page under the battle heading, with the arena games", card === 1 && inBattle, `(cards=${card}, in the battle group=${inBattle})`);
 }
 {
@@ -19003,9 +19020,9 @@ await smokeBlock("land-claim", async () => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/landClaim.webp"]') && !!group.querySelector('img[src$="/modes/maze.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="landClaim"]') && !!group.querySelector('a[data-mode-card="maze"]');
   });
-  const card = await page.locator('img[src$="/modes/landClaim.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="landClaim"]').count();
   check("the Land Claim card is on the landing page under the battle heading", card === 1 && inBattle, `(cards=${card}, in the battle group=${inBattle})`);
 }
 {
@@ -20544,6 +20561,9 @@ await smokeBlock("mode-thumbnails", async () => {
 // hero moments of src/lib/thumbnails/heroMoments.ts) is served as a WebP square of THUMB_SIZE under the 60 KB budget, decodes
 // to a picture with something in it (not a flat colour), and the modes wall of the landing page and the studio's mode picker
 // (the Mode row's Change mode) show a card for every mode of MODE_IDS.
+// --- plate-redesign --- The landing page's modes are rows of an index, without a picture each: a row for every mode, and one
+// square plate in the side column that shows the picture of the row under the pointer or the focus. So every row is focused in
+// turn, and the plate's picture is that mode's, loaded at full size, non-empty and with its alt text.
 // --- mode-thumbnails ---
 {
   const typesSource = fs.readFileSync(path.join(process.cwd(), "src", "lib", "physics", "types.ts"), "utf8");
@@ -20577,26 +20597,40 @@ await smokeBlock("mode-thumbnails", async () => {
     `(${modeIds.length} modes, the largest ${largest.mode} at ${largest.bytes} bytes${badServed.length ? `; wrong: ${badServed.map((x) => `${x.mode} ${x.status} ${x.type} ${x.bytes} B ${x.size ? `${x.size.width}×${x.size.height}` : "no WebP header"}`).join(", ")}` : ""})`,
   );
 
-  // The landing page's modes wall: a card per mode, each picture decoded at its size and visually non-empty (sampled pixels).
+  // The landing page's modes wall: a row per mode, and the side plate's picture of each focused row decoded at its size and visually non-empty (sampled pixels).
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   await page.locator("#modes").scrollIntoViewIfNeeded().catch(() => {});
+  // (a mouse rests over the index all the while: the rows that slide under it as the focus scrolls the page must not take the plate)
+  await page.mouse.move(700, 400);
+  await page.mouse.move(705, 405);
   const wall = await page.evaluate(
     async ({ modeIds, thumbSize }) => {
       const out = [];
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       for (const mode of modeIds) {
-        const img = document.querySelector(`#modes img[src$="/modes/${mode}.webp"]`);
-        if (!img) {
+        const row = document.querySelector(`#modes a[data-mode-card="${mode}"]`);
+        if (!row) {
           out.push({ mode, card: false });
           continue;
         }
-        img.scrollIntoView({ block: "center" });
-        // a lazy picture loads once it is near the viewport
+        // the focused row's picture comes into the side plate (one <img>, its src the row's mode)
+        row.focus();
+        let img = null;
+        for (let i = 0; i < 40 && !img; i++) {
+          img = document.querySelector(`#modes [data-testid="modes-plate"] img[src$="/modes/${mode}.webp"]`);
+          if (!img) await sleep(50);
+        }
+        if (!img) {
+          out.push({ mode, card: true, loaded: false, width: 0, height: 0, distinct: 0, spread: 0, brightest: 0, alt: "" });
+          continue;
+        }
+        const shown = () => img.complete && img.naturalWidth > 0 && (img.currentSrc || img.src).endsWith(`/modes/${mode}.webp`);
         const loaded = await new Promise((resolve) => {
-          if (img.complete && img.naturalWidth > 0) return resolve(true);
-          const done = (ok) => () => resolve(ok);
+          if (shown()) return resolve(true);
+          const done = (ok) => () => resolve(ok && shown());
           img.addEventListener("load", done(true), { once: true });
           img.addEventListener("error", done(false), { once: true });
-          setTimeout(() => resolve(img.complete && img.naturalWidth > 0), 8000);
+          setTimeout(() => resolve(shown()), 8000);
         });
         let distinct = 0;
         let spread = 0;
@@ -20620,7 +20654,7 @@ await smokeBlock("mode-thumbnails", async () => {
         }
         out.push({ mode, card: true, loaded, width: img.naturalWidth, height: img.naturalHeight, distinct, spread: Math.round(spread * 10) / 10, brightest: Math.round(brightest), alt: img.getAttribute("alt") ?? "" });
       }
-      return { cards: document.querySelectorAll('#modes img[src*="/modes/"]').length, out };
+      return { cards: document.querySelectorAll("#modes a[data-mode-card]").length, pictures: document.querySelectorAll('#modes img[src*="/modes/"]').length, out };
     },
     { modeIds, thumbSize },
   );
@@ -20628,8 +20662,8 @@ await smokeBlock("mode-thumbnails", async () => {
   const badPictures = wall.out.filter((x) => x.card && (!x.loaded || x.width !== thumbSize || x.height !== thumbSize || x.distinct < 12 || x.spread < 6 || x.brightest < 60 || !x.alt));
   const flattest = wall.out.filter((x) => x.card && x.loaded).reduce((a, b) => (b.distinct < a.distinct ? b : a), wall.out.find((x) => x.loaded) ?? { mode: "-", distinct: 0, spread: 0 });
   check(
-    "mode thumbnails: the modes wall renders a card for every mode, each picture loaded at full size and visually non-empty",
-    missingCards.length === 0 && wall.cards === modeIds.length && badPictures.length === 0,
+    "mode thumbnails: the modes wall renders a row for every mode, and the side plate shows each focused row's picture, loaded at full size and visually non-empty",
+    missingCards.length === 0 && wall.cards === modeIds.length && wall.pictures === 1 && badPictures.length === 0,
     `(${wall.cards} cards for ${modeIds.length} modes; the flattest ${flattest.mode}: ${flattest.distinct} colours, luminance spread ${flattest.spread}${missingCards.length ? `; no card: ${missingCards.join(", ")}` : ""}${badPictures.length ? `; bad: ${badPictures.map((x) => `${x.mode} loaded=${x.loaded} ${x.width}×${x.height} ${x.distinct} colours spread ${x.spread} max ${x.brightest}`).join(", ")}` : ""})`,
   );
 
@@ -21719,9 +21753,9 @@ await smokeBlock("chord-stars", async () => {
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/starChords.webp"]') && !!group.querySelector('img[src$="/modes/illusion.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="starChords"]') && !!group.querySelector('a[data-mode-card="illusion"]');
   });
-  const card = await page.locator('img[src$="/modes/starChords.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="starChords"]').count();
   check("the Chord Stars card is on the landing page under the loop heading", card === 1 && inLoops, `(cards=${card}, in the loop group=${inLoops})`);
 }
 {
@@ -21900,9 +21934,9 @@ await smokeBlock("bead-hoops", async () => {
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/hoops.webp"]') && !!group.querySelector('img[src$="/modes/pendulum.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="hoops"]') && !!group.querySelector('a[data-mode-card="pendulum"]');
   });
-  const card = await page.locator('img[src$="/modes/hoops.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="hoops"]').count();
   check("the Spinning Hoops card is on the landing page under the loop heading", card === 1 && inLoops, `(cards=${card}, in the loop group=${inLoops})`);
 }
 {
@@ -22348,9 +22382,9 @@ await smokeBlock("colour-sort", async () => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/colourSort.webp"]') && !!group.querySelector('img[src$="/modes/classic.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="colourSort"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });
-  const card = await page.locator('img[src$="/modes/colourSort.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="colourSort"]').count();
   check("the Colour Sort card is on the landing page under the escape heading", card === 1 && inEscape, `(cards=${card}, in the escape group=${inEscape})`);
 }
 {
@@ -24374,9 +24408,9 @@ await smokeBlock("brick-rebuild", async () => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
     const group = heading?.parentElement;
-    return !!group && !!group.querySelector('img[src$="/modes/brickRebuild.webp"]') && !!group.querySelector('img[src$="/modes/classic.webp"]');
+    return !!group && !!group.querySelector('a[data-mode-card="brickRebuild"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });
-  const card = await page.locator('img[src$="/modes/brickRebuild.webp"]').count();
+  const card = await page.locator('#modes a[data-mode-card="brickRebuild"]').count();
   check("the Brick Smash card is on the landing page under the escape heading", card === 1 && inEscape, `(cards=${card}, in the escape group=${inEscape})`);
 }
 {
@@ -26715,13 +26749,20 @@ await smokeBlock("search-lab-game", async () => {
       const lead = document.querySelector("#modes [data-lab-game], #modes [data-mode-card]");
       const card = lab[0];
       const box = card?.getBoundingClientRect();
+      const plate = document.querySelector('[data-testid="modes-plate"]');
+      const shown = (el) => !!el && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
       return {
         games: lab.map((el) => el.getAttribute("data-lab-game")),
         lead: lead ? (lead.hasAttribute("data-lab-game") ? `game:${lead.getAttribute("data-lab-game")}` : `mode:${lead.getAttribute("data-mode-card")}`) : null,
         alsoModeCard: !!card?.hasAttribute("data-mode-card"),
         href: card?.getAttribute("href") ?? null,
-        img: card ? card.querySelector("img")?.getAttribute("src") ?? "" : null,
-        name: card?.querySelector("h3")?.textContent ?? null,
+        // --- plate-redesign --- (the index has rows, no cards: the row's link carries the game's name, its line sits under it,
+        // and the game's picture is the side plate's, which is drawn from 1024 px. `plate` says what the plate holds: the
+        // caption's name, "" when it is not drawn.)
+        img: card ? (shown(plate) ? plate.querySelector("img")?.getAttribute("src") ?? "" : "") : null,
+        name: card?.textContent ?? null,
+        line: card?.closest("li")?.querySelector("p")?.textContent ?? null,
+        plate: shown(plate) ? plate.querySelector("figcaption b")?.textContent ?? "" : "",
         modes: [...document.querySelectorAll("#modes [data-mode-card]")].map((el) => el.getAttribute("data-mode-card")),
         found: document.querySelector('[data-testid="modes-found"]')?.textContent ?? null,
         inView: !!box && box.top >= 0 && box.top < innerHeight && box.left >= 0 && box.right <= innerWidth,
@@ -26777,13 +26818,13 @@ await smokeBlock("search-lab-game", async () => {
   const en = await wall({ locale: "en", q: "last one", width: 1280, height: 800, open: "enter" });
   check(
     "search-lab-game: 'last one' on the English wall (1280 × 800) shows Last One In first, on its gallery picture, the three modes found as before, and Enter opens blp=lastIn, which plays",
-    leads(en, "lastIn") && en.wall.name === "Last One In" && /\/gallery\/last-one-in\.webp$/.test(en.wall.img) && /blp=lastIn/.test(en.wall.href) && JSON.stringify(en.wall.modes) === JSON.stringify(["blueprint", "fightLeague", "sandPlate"]) && en.wall.found === "3 modes" && opened(en, "lastIn"),
+    leads(en, "lastIn") && en.wall.name === "Last One In" && /\/gallery\/last-one-in\.webp$/.test(en.wall.img) && en.wall.plate === "Last One In." && /blp=lastIn/.test(en.wall.href) && JSON.stringify(en.wall.modes) === JSON.stringify(["blueprint", "fightLeague", "sandPlate"]) && en.wall.found === "3 modes" && opened(en, "lastIn"),
     `(${JSON.stringify(en)})`,
   );
   const pl = await wall({ locale: "pl", q: "cienki", width: 360, height: 740, touch: true, open: "tap" });
   check(
-    "search-lab-game: 'cienki' on the Polish wall (360 × 740) shows Cienki lód first, on its picture, in view under the bar, and a tap opens blp=thinIce, which plays",
-    leads(pl, "thinIce") && pl.wall.name === "Cienki lód" && /\/gallery\/thin-ice\.webp$/.test(pl.wall.img) && pl.wall.inView && opened(pl, "thinIce"),
+    "search-lab-game: 'cienki' on the Polish wall (360 × 740) shows Cienki lód first, with its line (a phone's index draws no plate), in view under the bar, and a tap opens blp=thinIce, which plays",
+    leads(pl, "thinIce") && pl.wall.name === "Cienki lód" && (pl.wall.line ?? "").length > 20 && pl.wall.plate === "" && pl.wall.img === "" && pl.wall.inView && opened(pl, "thinIce"),
     `(${JSON.stringify(pl)})`,
   );
   const es = await wall({ locale: "es", q: "hielo fino", width: 390, height: 844, touch: true, open: "tap" });
@@ -26796,8 +26837,8 @@ await smokeBlock("search-lab-game", async () => {
   const side = await wall({ locale: "en", q: "thin ice", width: 844, height: 390, touch: true, open: "tap" });
   const bare = await wall({ locale: "en", q: "tier climb", width: 1280, height: 800, open: "click" });
   check(
-    "search-lab-game: held sideways (844 × 390) 'thin ice' shows Thin Ice first, in view with the field at the top, and opens it; Tier Climb, a game with no gallery look, shows no picture (never Ring Breaker's) and opens blp=tierClimb with no seed",
-    leads(side, "thinIce") && side.wall.inView && opened(side, "thinIce") && leads(bare, "tierClimb") && bare.wall.img === "" && /blp=tierClimb/.test(bare.wall.href) && !/seed=/.test(bare.wall.href) && opened(bare, "tierClimb"),
+    "search-lab-game: held sideways (844 × 390) 'thin ice' shows Thin Ice first, in view with the field at the top, and opens it; Tier Climb, a game with no gallery look, shows no picture on the plate that names it (never Ring Breaker's) and opens blp=tierClimb with no seed",
+    leads(side, "thinIce") && side.wall.inView && opened(side, "thinIce") && leads(bare, "tierClimb") && bare.wall.img === "" && bare.wall.plate === "Tier Climb." && /blp=tierClimb/.test(bare.wall.href) && !/seed=/.test(bare.wall.href) && opened(bare, "tierClimb"),
     `(${JSON.stringify({ side, bare })})`,
   );
   const sideways = [];
@@ -27022,15 +27063,17 @@ await smokeBlock("landing-continue", async () => {
     }
     return run;
   };
-  /** The Continue row where the page's HTML had the eyebrow: the same box, the headline in place, no layout shift, one line. */
+  /** The Continue row where the page's HTML had the eyebrow (--- plate-redesign --- an empty row of the same 18 px over the title: no eyebrow stands there now): the same box, the headline in place, no layout shift, one line. */
   const inPlace = (r) =>
     !r.error && !!r.html && !!r.hero.link && r.hero.row.y === r.html.row.y && r.hero.row.h === r.html.row.h && r.hero.row.h === 18 && r.hero.title.y === r.html.title.y && Array.isArray(r.hero.shifts) && r.hero.shifts.length === 0 && r.hero.sideways <= 0;
   const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.picture === "/modes/polyrhythm.webp" && r.hero.link.ellipsis;
   const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
 
-  const phone = await visit({ locale: "pl", width: 360, height: 740, touch: true, html: true, open: true });
+  // --- plate-redesign --- (the row is a 14 px text link now, no spaced capitals: its words fit a 360 px phone whole, so the cut
+  // name is checked where the line is still too short for it, on a 320 px phone)
+  const phone = await visit({ locale: "pl", width: 320, height: 568, touch: true, html: true, open: true });
   check(
-    "landing-continue: at 360 × 740 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the eyebrow's very box (no layout shift, the headline in place, one line, the name cut with an ellipsis, a 44 px target, no <img>); a tap opens that query and the run waits for Start",
+    "landing-continue: at 320 × 568 (pl, touch) a visitor back from ?mode=polyrhythm&seed=5 gets \"Wróć do ostatniej sesji · Metronomy i polirytmy\" in the row's very box (no layout shift, the headline in place, one line, the name cut with an ellipsis, a 44 px target, no <img>); a tap opens that query and the run waits for Start",
     inPlace(phone) && linkOk(phone) && phone.hero.link.cut && phone.hero.link.target >= 44 && !phone.hero.download?.shown && waits(phone),
     `(${JSON.stringify(phone)})`,
   );
@@ -27043,19 +27086,19 @@ await smokeBlock("landing-continue", async () => {
   const first = await visit({ locale: "en", width: 390, height: 844, touch: true, stored: null });
   const unknown = await visit({ locale: "es", width: 390, height: 844, touch: true, stored: "?mode=notAMode&seed=3" });
   check(
-    "landing-continue: a first visit (en) and a stored query of a mode the page does not know (es) keep the eyebrow, with no link",
-    !first.error && first.hero.link === null && first.hero.rowText === "Ball physics studio" && !unknown.error && unknown.kept === "?mode=notAMode&seed=3" && unknown.hero.link === null && unknown.hero.rowText === "Estudio de física de pelotas",
+    "landing-continue: a first visit (en) and a stored query of a mode the page does not know (es) keep the row over the title empty and 18 px high, with no link",
+    !first.error && first.hero.link === null && first.hero.rowText === "" && first.hero.row?.h === 18 && !unknown.error && unknown.kept === "?mode=notAMode&seed=3" && unknown.hero.link === null && unknown.hero.rowText === "" && unknown.hero.row?.h === 18,
     `(${JSON.stringify({ first: first.hero ?? first, unknown: unknown.hero ?? unknown })})`,
   );
   // (S3 review) a name every object answers to is no mode either: the messages' lookup found "toString" and "constructor"
   // ("· Object"), with a picture that does not exist
   const inherited = [];
-  for (const [locale, stored, eyebrow] of [["en", "?mode=toString", "Ball physics studio"], ["es", "?mode=constructor&seed=1", "Estudio de física de pelotas"]]) {
+  for (const [locale, stored, eyebrow] of [["en", "?mode=toString", ""], ["es", "?mode=constructor&seed=1", ""]]) {
     const r = await visit({ locale, width: 390, height: 844, touch: true, stored });
     inherited.push({ locale, stored, error: r.error, kept: r.kept, link: r.hero?.link ?? null, rowText: r.hero?.rowText, ok: !r.error && r.kept === stored && r.hero.link === null && r.hero.rowText === eyebrow });
   }
   check(
-    "landing-continue: a stored ?mode=toString (en) or ?mode=constructor (es) keeps the eyebrow, with no link and no picture",
+    "landing-continue: a stored ?mode=toString (en) or ?mode=constructor (es) keeps the row empty, with no link and no picture",
     inherited.every((r) => r.ok),
     `(${JSON.stringify(inherited)})`,
   );
@@ -27136,30 +27179,37 @@ await smokeBlock("landing-continue", async () => {
 // a button after the dots, outside the frame's link, pressed while paused. Paused (a free visitor, 1280 × 800, en): the canvas
 // keeps its frame (two frames 1.5 s apart are the same pixels), the caption keeps its mode 9 s on (the 8 s rotation is off) and the
 // badge says Preview, not Live; a dot still shows its mode (its first frame, paused); Play moves the frame again under the Live
-// badge. Under emulated reduced motion it is paused from the start and nothing rotates. On a phone (390 × 844, pl, scrolled to
+// badge.
+// --- plate-redesign --- The dots and the badge are gone: the slate under the frame holds the state word (Playing, or Preview
+// while paused; in the page always, in the line where it fits), the mode's name, the time, Pause and Next. Pause is named for
+// what a press does (Pause preview, then Play preview: "pressed" below is read from that name) and shows the first word of its
+// name; Next shows the next mode (Multiply after Classic) as a dot did. Under emulated reduced motion it is paused from the start and nothing rotates. On a phone (390 × 844, pl, scrolled to
 // the frame) and held sideways (844 × 390, es, scrolled) its target is 44 px high, it is named in the page's language and a tap
 // pauses the frame.
 await smokeBlock("preview-pause", async () => {
   // --- first-screen --- (round five S4.2) the badge of a running preview reads the page's own word (SiteRedesign.hero.live: Running)
   const heroWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).SiteRedesign.hero]));
   const frameOf = (p) => p.evaluate(() => document.querySelector('[data-testid="live-preview"] canvas')?.toDataURL() ?? null);
-  const stateOf = (p) =>
-    p.evaluate(() => {
+  const stateOf = (p, locale = "en") =>
+    p.evaluate((words) => {
       const fig = document.querySelector('[data-testid="live-preview"]')?.closest("figure");
       const pause = fig?.querySelector('[data-testid="live-preview-pause"]');
       if (!fig || !pause) return null;
       const r = pause.getBoundingClientRect();
+      const name = pause.getAttribute("aria-label");
+      const word = (pause.textContent ?? "").trim();
       return {
-        caption: fig.querySelector("figcaption span")?.textContent ?? null,
-        badge: (fig.querySelector(".eyebrow")?.textContent ?? "").trim(),
-        pressed: pause.getAttribute("aria-pressed"),
-        name: pause.getAttribute("aria-label"),
+        caption: fig.querySelector("figcaption [data-live-name]")?.textContent ?? null,
+        badge: (fig.querySelector("figcaption [data-live-state]")?.textContent ?? "").trim(),
+        // (paused: the button is named Play preview and reads Play; running: Pause preview and Pause; anything else is neither)
+        pressed: name === words.previewPlay && word === words.play ? "true" : name === words.previewPause && word === words.pause ? "false" : null,
+        name,
         target: Math.round(r.height),
         inLink: !!pause.closest("a"),
         canvas: !!fig.querySelector("canvas.opacity-100"),
         sideways: document.documentElement.scrollWidth - window.innerWidth,
       };
-    });
+    }, heroWords[locale]);
   const drawn = (p) => p.waitForFunction(() => !!document.querySelector('[data-testid="live-preview"] canvas.opacity-100'), null, { timeout: 30000 }).then(() => true).catch(() => false);
   const open = async (options) => {
     const c = await browser.newContext({ serviceWorkers: "block", license: null, ...options });
@@ -27184,12 +27234,12 @@ await smokeBlock("preview-pause", async () => {
       desk.paused = await stateOf(p);
       await p.waitForTimeout(9000);
       desk.later = await stateOf(p);
-      await p.getByRole("button", { name: "Ball Drop", exact: true }).click();
+      await p.getByRole("figure").getByRole("button", { name: "Next", exact: true }).click();
       await p.waitForTimeout(2500);
       const b = await frameOf(p);
       await p.waitForTimeout(1500);
       desk.dot = { ...(await stateOf(p)), still: !!b && b === (await frameOf(p)), changed: !!a && !!b && a !== b };
-      await p.getByRole("button", { name: "Pause preview", exact: true }).click();
+      await p.getByRole("button", { name: "Play preview", exact: true }).click();
       await p.waitForTimeout(400);
       const d = await frameOf(p);
       await p.waitForTimeout(1200);
@@ -27201,8 +27251,8 @@ await smokeBlock("preview-pause", async () => {
     }
   }
   check(
-    "preview-pause: at 1280 × 800 the preview's Pause (after the dots, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the badge at Preview; a dot shows Ball Drop still paused; Play moves the frame again under the Running badge",
-    !desk.error && desk.live && heroWords.en.live === "Running" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Ball Drop" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
+    "preview-pause: at 1280 × 800 the preview's Pause (in the slate, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the state at Preview; Next shows Multiply still paused; Play moves the frame again under the Playing state",
+    !desk.error && desk.live && heroWords.en.live === "Playing" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Multiply" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
     `(${JSON.stringify(desk)})`,
   );
 
@@ -27223,7 +27273,7 @@ await smokeBlock("preview-pause", async () => {
     }
   }
   check(
-    "preview-pause: under reduced motion the preview is paused from the start (Pause pressed, the badge at Preview) and its caption has not moved 9 s on",
+    "preview-pause: under reduced motion the preview is paused from the start (the button reads Play, the state Preview) and its caption has not moved 9 s on",
     !calm.error && calm.first?.pressed === "true" && calm.first.badge === "Preview" && calm.later?.caption === calm.first.caption && calm.later.caption === "Classic" && calm.later.pressed === "true",
     `(${JSON.stringify(calm)})`,
   );
@@ -27238,7 +27288,7 @@ await smokeBlock("preview-pause", async () => {
       await p.getByTestId("live-preview").scrollIntoViewIfNeeded();
       run.live = await drawn(p);
       await p.waitForTimeout(500);
-      run.running = (await stateOf(p))?.badge ?? null; // --- first-screen --- (the badge while the preview runs)
+      run.running = (await stateOf(p, locale))?.badge ?? null; // --- first-screen --- (the state word while the preview runs)
       const button = p.getByRole("button", { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       run.scrollY = await p.evaluate(() => Math.round(window.scrollY));
@@ -27247,7 +27297,7 @@ await smokeBlock("preview-pause", async () => {
       const a = await frameOf(p);
       await p.waitForTimeout(1500);
       run.still = !!a && a === (await frameOf(p));
-      run.state = await stateOf(p);
+      run.state = await stateOf(p, locale);
       run.ok = run.live && run.running === heroWords[locale].live && run.scrollY > 0 && run.still && run.state?.pressed === "true" && run.state.badge === badge && run.state.target >= 44 && !run.state.inLink && run.state.sideways <= 0;
     } catch (err) {
       run.error = String(err).split("\n")[0].slice(0, 200);
@@ -27257,7 +27307,7 @@ await smokeBlock("preview-pause", async () => {
     touch.push(run);
   }
   check(
-    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, the running preview's badge reads the page's word for Running, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview badge",
+    "preview-pause: on a phone (390 × 844, pl) and held sideways (844 × 390, es), scrolled to the frame, the running preview's state reads the page's word for Playing, Pause is named in the page's language, has a 44 px target, and a tap holds the frame under the Preview state",
     touch.every((r) => !r.error && r.ok),
     `(${JSON.stringify(touch)})`,
   );
@@ -29173,7 +29223,7 @@ await smokeBlock("merge-ring", async () => {
   const res = await page.request.get(`${BASE}/modes/mergeRing.webp`);
   check("asset /modes/mergeRing.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Merge Ring card is on the landing page", (await page.locator('img[src$="/modes/mergeRing.webp"]').count()) === 1);
+  check("the Merge Ring card is on the landing page", (await page.locator('#modes a[data-mode-card="mergeRing"]').count()) === 1);
 }
 {
   const block = page.getByTestId("merge-ring");
@@ -29246,7 +29296,7 @@ await smokeBlock("spiral-glass", async () => {
   const res = await page.request.get(`${BASE}/modes/spiralGlass.webp`);
   check("asset /modes/spiralGlass.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Spiral Glass card is on the landing page", (await page.locator('img[src$="/modes/spiralGlass.webp"]').count()) === 1);
+  check("the Spiral Glass card is on the landing page", (await page.locator('#modes a[data-mode-card="spiralGlass"]').count()) === 1);
 }
 {
   const block = page.getByTestId("spiral-glass");
@@ -29337,7 +29387,7 @@ await smokeBlock("song-ring", async () => {
   const res = await page.request.get(`${BASE}/modes/songRing.webp`);
   check("asset /modes/songRing.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Song Ring card is on the landing page", (await page.locator('img[src$="/modes/songRing.webp"]').count()) === 1);
+  check("the Song Ring card is on the landing page", (await page.locator('#modes a[data-mode-card="songRing"]').count()) === 1);
 }
 {
   const block = page.getByTestId("song-ring");
@@ -29415,7 +29465,7 @@ await smokeBlock("sand-plate", async () => {
   const res = await page.request.get(`${BASE}/modes/sandPlate.webp`);
   check("asset /modes/sandPlate.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Sand Plate card is on the landing page", (await page.locator('img[src$="/modes/sandPlate.webp"]').count()) === 1);
+  check("the Sand Plate card is on the landing page", (await page.locator('#modes a[data-mode-card="sandPlate"]').count()) === 1);
 }
 {
   const block = page.getByTestId("sand-plate");
@@ -29495,12 +29545,32 @@ await smokeBlock("blueprint", async () => {
   const res = await page.request.get(`${BASE}/modes/blueprint.webp`);
   check("asset /modes/blueprint.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
-  check("the Mode Lab card is on the landing page", (await page.locator('img[src$="/modes/blueprint.webp"]').count()) === 1);
+  check("the Mode Lab card is on the landing page", (await page.locator('#modes a[data-mode-card="blueprint"]').count()) === 1);
 }
 {
   // --- review fix (blueprint) --- the one-card lab family shares a row with journey: the families of a row line up (their
   // headings, divider lines and first posters at one height) on the landing page and in the studio's mode picker, in English
   // and Polish – a family's heading row once took up the height its taller neighbour left, 10 px out of line
+  // --- plate-redesign --- The landing page's modes are an index in three columns of whole families from 1024 px: the families
+  // that head the columns share a row and line up (their headings, the ink rules under them, their first rows at one height),
+  // all seven families are there, and a 390 px phone has them in one column, no two side by side. The picker keeps its grid.
+  const columns = (p) =>
+    p.evaluate(() => {
+      const byRow = new Map();
+      const lefts = new Set();
+      let families = 0;
+      for (const h of document.querySelectorAll("section#modes h3")) {
+        const h3 = h.getBoundingClientRect();
+        const first = h.parentElement?.querySelector("a[data-mode-card]")?.getBoundingClientRect();
+        if (!first || h3.height === 0) continue;
+        families++;
+        lefts.add(Math.round(h3.left));
+        const key = Math.round(h3.top);
+        byRow.set(key, [...(byRow.get(key) ?? []), { name: h.firstChild?.textContent?.trim(), line: Math.round(h3.bottom), poster: Math.round(first.top) }]);
+      }
+      const shared = [...byRow.values()].filter((r) => r.length > 1);
+      return { families, columns: lefts.size, shared: shared.length, heads: shared.map((r) => r.length), off: shared.filter((r) => new Set(r.map((f) => f.line)).size > 1 || new Set(r.map((f) => f.poster)).size > 1) };
+    });
   const rows = (p) =>
     p.evaluate(() => {
       const walls = document.querySelectorAll("section#modes > div.grid");
@@ -29523,14 +29593,18 @@ await smokeBlock("blueprint", async () => {
     for (const [locale, width] of [["en", 1280], ["en", 1536], ["pl", 390], ["pl", 1280]]) {
       await p.setViewportSize({ width, height: 900 });
       await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
-      seen[`landing ${locale}@${width}`] = await rows(p);
+      seen[`landing ${locale}@${width}`] = { width, ...(await columns(p)) };
     }
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
     await p.getByTestId("stage-strip").getByRole("button").first().click();
     await p.locator("dialog section#modes img").first().waitFor({ timeout: 10000 }).catch(() => {});
     seen["picker en@1280"] = await rows(p);
-    check("mode lab: the families sharing a row of the modes wall line up (headings, dividers, posters), on the landing and in the picker", Object.values(seen).every((s) => s.shared > 0 && s.off.length === 0), `(${JSON.stringify(seen)})`);
+    check(
+      "mode lab: the families sharing a row of the modes wall line up (headings, dividers, first rows or posters): the three that head the landing page's columns from 1024 px (one column on a phone), and the picker's",
+      Object.values(seen).every((s) => s.off.length === 0 && (s.width === undefined ? s.shared > 0 : s.families === 7 && (s.width >= 1024 ? s.columns === 3 && s.shared === 1 && s.heads[0] === 3 : s.columns === 1 && s.shared === 0))),
+      `(${JSON.stringify(seen)})`,
+    );
   } finally {
     await wide.close();
   }
