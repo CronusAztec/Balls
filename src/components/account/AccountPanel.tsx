@@ -3,8 +3,8 @@
 import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Button, { buttonClass } from "@/components/ui/Button";
-import Field, { Hint, inputClass } from "@/components/ui/Field";
-import { IconArrowRight, IconClose, IconPlus, IconUsers } from "@/components/ui/icons";
+import Field, { pageInputClass } from "@/components/site/PageField";
+import { IconArrowRight, IconClose, IconPlus } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useAccount } from "@/lib/account/hooks";
 import { ACCOUNT_PROFILE_ID, type AccountSnapshot } from "@/lib/account/controller";
@@ -20,10 +20,29 @@ import { assetPath } from "@/lib/site";
  * state is lib/account/controller.ts; the channels are the Publish controller's relay accounts of the account's profile.
  * --- social-postiz --- The Windows app no longer connects channels here: a callout on top (Account.postiz) sends it to Postiz,
  * where the channels are connected, and to the download page. The relay UI below stays for the browser studio.
+ * --- plate-redesign --- A ruled list, no cards: every part is a section under an ink rule, its title in the side column and
+ * its rows in the main one from 768 px on the page (stacked in the studio's dialog, which is narrow whatever the window is).
+ * A platform is a row under a hairline. One solid button at most a state: Create account or Sign in when signed out, Open the
+ * studio when signed in. Every other action is outlined or a text link. The two notes on top are ruled rows too.
  */
 
 const PLATFORM_NAMES: Record<PublishPlatform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
-const smallBtn = "px-2 py-1 rounded-md text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+
+// --- plate-redesign --- a section's frame, its side column and its main one (`embedded`: the studio's dialog, always stacked)
+// (`lead`: the dialog's first section, which stands under the dialog's own title bar and needs no rule of its own)
+const sectionClass = (embedded: boolean, lead = false) => cx(lead ? "pb-10" : "border-t border-ink pb-10 pt-6", !embedded && "md:grid md:grid-cols-12 md:gap-x-6 md:pb-12");
+const sideClass = (embedded: boolean) => cx("min-w-0", !embedded && "md:col-span-4 lg:col-span-3");
+const mainClass = (embedded: boolean) => cx("min-w-0", !embedded && "md:col-span-8 md:mt-0 lg:col-span-9");
+const h2Class = "type-h3 text-ink";
+const sideText = "mt-2 text-[0.9375rem] leading-[1.47] text-ink-2";
+const textLink = "text-link font-medium";
+const fieldInput = pageInputClass;
+
+/** One plain sentence about a state, in the state's colour. */
+function Hint({ children, className, tone = "default" }: { children: ReactNode; className?: string; tone?: "default" | "warn" | "danger" | "ok" }) {
+  const color = tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "ok" ? "text-ok" : "text-ink-3";
+  return <p className={cx("text-[0.9375rem] leading-[1.47]", color, className)}>{children}</p>;
+}
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -49,10 +68,10 @@ function errorText(t: Translate, code: string | null, raw: string | null): strin
 function Avatar({ src, name }: { src: string | null; name: string }) {
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded-full bg-surface-3 object-cover" />;
+    return <img src={src} alt="" referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 bg-surface-3 object-cover" />;
   }
   return (
-    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-sm text-ink">
+    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center bg-surface-3 text-sm font-medium text-ink">
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
   );
@@ -78,23 +97,22 @@ function ServerSettings({ a, t }: { a: AccountSnapshot; t: Translate }) {
     host = a.relayUrl;
   }
   return (
-    <details className="mt-6 border-t border-line pt-4 text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="account-server">
-      <summary className="cursor-pointer select-none text-ink-2">{t("server.summary")}</summary>
-      <div className="mt-3 space-y-3">
-        <p className="text-ink-3">{missing ? t("server.none") : t("server.intro")}</p>
+    <details className="mt-8 border-y border-line text-[0.9375rem]" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="account-server">
+      <summary className="flex min-h-11 cursor-pointer select-none items-center font-medium text-ink hover:underline hover:decoration-2 hover:underline-offset-4">{t("server.summary")}</summary>
+      <div className="space-y-4 pb-5 pt-1">
+        <p className="leading-[1.47] text-ink-2">{missing ? t("server.none") : t("server.intro")}</p>
         {a.healthStatus === "loading" && <Hint>{t("server.checking")}</Hint>}
         {a.healthStatus === "ok" && host && <Hint tone="ok">{t("server.ready", { host })}</Hint>}
         {a.healthStatus === "error" && <Hint tone="danger">{t("server.unreachable")}</Hint>}
         <Field label={t("server.label")} htmlFor={id}>
-          <input id={id} type="url" value={value} onChange={(e) => setValue(e.target.value)} placeholder={a.relayUrl || t("server.placeholder")} className={inputClass} autoComplete="off" spellCheck={false} />
+          <input id={id} type="url" value={value} onChange={(e) => setValue(e.target.value)} placeholder={a.relayUrl || t("server.placeholder")} className={fieldInput} autoComplete="off" spellCheck={false} />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => controller.setRelayUrl(value)} disabled={!value.trim()}>
+          <Button onClick={() => controller.setRelayUrl(value)} disabled={!value.trim()}>
             {t("server.save")}
           </Button>
           {a.envRelayUrl && (
             <Button
-              size="sm"
               variant="ghost"
               onClick={() => {
                 setValue("");
@@ -124,11 +142,13 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
   };
   const error = errorText(t, a.errorCode, a.error);
   return (
-    <section className="max-w-[460px]" aria-labelledby="account-form-title" data-testid="account-signed-out">
+    <section className={sectionClass(embedded)} aria-labelledby="account-form-title" data-testid="account-signed-out">
       <h2 id="account-form-title" className="sr-only">
         {t("tabs.label")}
       </h2>
-      <div role="tablist" aria-label={t("tabs.label")} className="mb-5 inline-flex rounded-md border border-line bg-surface-1 p-0.5">
+      {/* --- plate-redesign --- the two forms as two words: the open one in the ink with the ink rule under it. In a row on one
+          hairline over the form, and in the side column from 768 px on the page */}
+      <div role="tablist" aria-label={t("tabs.label")} className={cx(sideClass(embedded), "flex gap-7 border-b border-line", !embedded && "md:flex-col md:items-start md:gap-1 md:border-b-0")}>
         {(["signup", "login"] as const).map((m) => (
           <button
             key={m}
@@ -139,49 +159,50 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
               setMode(m);
               controller.dismiss();
             }}
-            className={cx("h-8 rounded px-4 text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11", mode === m ? "bg-accent text-accent-ink" : "text-ink-2 hover:text-ink")}
+            className={cx("type-h3 -mb-px inline-flex min-h-11 cursor-pointer items-center border-b-2 transition-colors duration-150", !embedded && "md:min-h-9", mode === m ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink")}
             data-testid={`account-tab-${m}`}
           >
             {m === "signup" ? t("tabs.signUp") : t("tabs.signIn")}
           </button>
         ))}
       </div>
+      <div className={cx(mainClass(embedded), "mt-7 max-w-[460px]")}>
       {a.notice && a.notice !== "passwordChanged" && (
-        <p role="status" className="mb-4 text-sm text-ink-2" data-testid="account-notice">
+        <p role="status" className="mb-5 text-[0.9375rem] leading-[1.47] text-ink" data-testid="account-notice">
           {t(`notice.${a.notice}`)}
         </p>
       )}
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="space-y-5" noValidate>
         {mode === "signup" && (
           <Field label={t("form.name")} htmlFor={ids.name} hint={t("form.nameHint")}>
-            <input id={ids.name} type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} autoComplete="name" maxLength={60} />
+            <input id={ids.name} type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={fieldInput} autoComplete="name" maxLength={60} />
           </Field>
         )}
         <Field label={t("form.email")} htmlFor={ids.email}>
-          <input id={ids.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} autoComplete="email" inputMode="email" required />
+          <input id={ids.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={fieldInput} autoComplete="email" inputMode="email" required />
         </Field>
         <Field label={t("form.password")} htmlFor={ids.password} hint={mode === "signup" ? t("form.passwordHint") : undefined}>
-          <input id={ids.password} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
+          <input id={ids.password} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={fieldInput} autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
         </Field>
         {closed && <Hint tone="warn">{t("server.closed")}</Hint>}
         {error && (
-          <p role="alert" className="text-sm text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
+          <p role="alert" className="text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" block disabled={a.busy || !a.relayUrl || closed} data-testid="account-submit">
+        <Button type="submit" variant="primary" size="xl" block disabled={a.busy || !a.relayUrl || closed} data-testid="account-submit">
           {a.busy ? t("form.working") : mode === "signup" ? t("form.createAccount") : t("form.signIn")}
         </Button>
         {mode === "signup" && (
-          <p className="text-xs leading-relaxed text-ink-3">
+          <p className="type-small text-ink-3">
             {t.rich("form.agree", {
               terms: (chunks) => (
-                <SiteLink href="/terms" embedded={embedded} className="underline hover:text-ink">
+                <SiteLink href="/terms" embedded={embedded} className="text-link">
                   {chunks}
                 </SiteLink>
               ),
               privacy: (chunks) => (
-                <SiteLink href="/privacy" embedded={embedded} className="underline hover:text-ink">
+                <SiteLink href="/privacy" embedded={embedded} className="text-link">
                   {chunks}
                 </SiteLink>
               ),
@@ -190,6 +211,7 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
         )}
       </form>
       <ServerSettings a={a} t={t} />
+      </div>
     </section>
   );
 }
@@ -200,31 +222,32 @@ function ChannelRow({ view, s, t }: { view: AccountView; s: PublishSnapshot; t: 
   const c = getPublishController();
   const label = view.handle ? `${view.name} · ${view.handle}` : view.name;
   return (
-    <li className="flex items-center gap-3 py-2" data-account-channel={view.id} data-platform={view.platform}>
+    <li className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 border-b border-line py-2.5" data-account-channel={view.id} data-platform={view.platform}>
       <Avatar src={view.avatar} name={view.name} />
-      <span className="min-w-0 flex-1 truncate text-md text-ink" title={view.note ?? label}>
+      <span className="min-w-[9rem] flex-1 truncate text-base text-ink" title={view.note ?? label}>
         {label}
       </span>
       {view.expired && (
-        <button type="button" onClick={() => c.connectRelay(view.platform)} className={`${smallBtn} bg-warn/20 text-warn hover:bg-warn/30`}>
+        <Button size="sm" onClick={() => c.connectRelay(view.platform)} className="border-warn text-warn">
           {t("connections.reconnect")}
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
+      <Button
+        size="sm"
+        variant="ghost"
         onClick={() => void c.removeRelayAccount(view.id)}
         disabled={s.sending}
-        className={`${smallBtn} text-ink-3 hover:bg-surface-2 hover:text-ink`}
+        className="w-8 px-0 [@media(pointer:coarse)]:w-11"
         aria-label={t("connections.disconnect", { name: label })}
         title={t("connections.disconnect", { name: label })}
       >
         <IconClose size={14} />
-      </button>
+      </Button>
     </li>
   );
 }
 
-function Channels({ t }: { t: Translate }) {
+function Channels({ t, embedded }: { t: Translate; embedded: boolean }) {
   const c = getPublishController();
   const s = useSyncExternalStore(c.subscribe, c.getSnapshot, c.getServerSnapshot);
   // The channels shown are the account's: make its relay profile the one in use (Publish may have another selected).
@@ -236,132 +259,136 @@ function Channels({ t }: { t: Translate }) {
   const views = active ? accountViews(s, Date.now()).filter((v) => v.via === "relay") : [];
   const apps = s.relay.info?.platforms;
   return (
-    <section className="mt-10 border-t border-line pt-8" aria-labelledby="account-channels" data-testid="account-channels">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="account-channels" className="text-xl font-bold text-ink">
+    <section className={sectionClass(embedded)} aria-labelledby="account-channels" data-testid="account-channels">
+      <div className={sideClass(embedded)}>
+        <h2 id="account-channels" className={h2Class}>
           {t("connections.title")}
         </h2>
-        <button type="button" onClick={() => void c.refreshRelay()} className="text-sm text-ink-3 hover:text-ink">
+        <p className={sideText}>{t("connections.intro")}</p>
+        <button type="button" onClick={() => void c.refreshRelay()} className={cx(textLink, "mt-3 inline-flex min-h-9 cursor-pointer items-center text-[0.9375rem] [@media(pointer:coarse)]:min-h-11")}>
           {t("connections.reload")}
         </button>
       </div>
-      <p className="mt-2 max-w-[640px] text-md text-ink-2">{t("connections.intro")}</p>
-      {s.relay.status === "loading" && <p className="mt-3 text-sm text-ink-3">{t("connections.loading")}</p>}
-      {s.relay.error && (
-        <p role="alert" className="mt-3 text-sm text-danger" data-testid="account-channels-error">
-          {t("connections.relayError", { error: s.relay.error })}
-        </p>
-      )}
-      <div className="mt-6 grid gap-6 md:grid-cols-3">
-        {PUBLISH_PLATFORMS.map((platform) => {
-          const list = views.filter((v) => v.platform === platform);
-          const missing = apps && !apps[platform];
-          const name = PLATFORM_NAMES[platform];
-          return (
-            <div key={platform} className="rounded-xl border border-line bg-surface-1 p-4" data-account-platform={platform}>
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-md font-medium text-ink">{name}</h3>
-                <span className="text-xs text-ink-3">{t("connections.count", { count: list.length })}</span>
+      <div className={cx(mainClass(embedded), "mt-5")}>
+        {s.relay.status === "loading" && <p className="mb-4 text-[0.9375rem] text-ink-3">{t("connections.loading")}</p>}
+        {s.relay.error && (
+          <p role="alert" className="mb-4 text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-channels-error">
+            {t("connections.relayError", { error: s.relay.error })}
+          </p>
+        )}
+        <div className="border-b border-line">
+          {PUBLISH_PLATFORMS.map((platform) => {
+            const list = views.filter((v) => v.platform === platform);
+            const missing = apps && !apps[platform];
+            const name = PLATFORM_NAMES[platform];
+            return (
+              <div key={platform} className={cx("grid gap-x-6 gap-y-3 border-t border-line py-4 first:border-t-0 first:pt-0", !embedded && "sm:grid-cols-[9.5rem_minmax(0,1fr)]")} data-account-platform={platform}>
+                <div className={cx("flex items-baseline justify-between gap-3", !embedded && "sm:block")}>
+                  <h3 className="text-base font-semibold text-ink">{name}</h3>
+                  <span className={cx("num text-[0.9375rem] text-ink-3", !embedded && "sm:mt-0.5 sm:block")}>{t("connections.count", { count: list.length })}</span>
+                </div>
+                <div className="min-w-0">
+                  {list.length > 0 && (
+                    <ul className="mb-3 border-t border-line">
+                      {list.map((v) => (
+                        <ChannelRow key={v.key} view={v} s={s} t={t} />
+                      ))}
+                    </ul>
+                  )}
+                  <Button
+                    icon={<IconPlus size={14} />}
+                    onClick={() => c.connectRelay(platform)}
+                    disabled={!!missing || !!s.connecting || s.relay.status === "error" || !active}
+                    data-account-connect={platform}
+                  >
+                    {list.length ? t("connections.another", { platform: name }) : t("connections.connect", { platform: name })}
+                  </Button>
+                  {missing && <Hint className="mt-2">{t("connections.notSetUp", { platform: name })}</Hint>}
+                </div>
               </div>
-              {list.length > 0 && (
-                <ul className="mt-2 divide-y divide-line">
-                  {list.map((v) => (
-                    <ChannelRow key={v.key} view={v} s={s} t={t} />
-                  ))}
-                </ul>
-              )}
-              <div className="mt-3">
-                <Button
-                  size="sm"
-                  variant={list.length ? "secondary" : "primary"}
-                  icon={<IconPlus size={14} />}
-                  onClick={() => c.connectRelay(platform)}
-                  disabled={!!missing || !!s.connecting || s.relay.status === "error" || !active}
-                  data-account-connect={platform}
-                >
-                  {list.length ? t("connections.another", { platform: name }) : t("connections.connect", { platform: name })}
-                </Button>
-                {missing && <Hint className="mt-2">{t("connections.notSetUp", { platform: name })}</Hint>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {s.connecting && (
-        <div className="mt-4 flex items-center gap-3 text-sm text-ink-2" role="status">
-          <span>{t("connections.waiting", { platform: PLATFORM_NAMES[s.connecting] })}</span>
-          <Button size="sm" variant="ghost" onClick={() => c.cancelConnect()}>
-            {t("connections.cancel")}
-          </Button>
+            );
+          })}
         </div>
-      )}
-      {s.connectLink && (
-        <p className="mt-3 text-sm text-warn">
-          {t("connections.popupBlocked")}{" "}
-          <a href={s.connectLink} target="_blank" rel="noopener" className="text-accent underline">
-            {t("connections.openSignIn")}
-          </a>
-        </p>
-      )}
+        {s.connecting && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-[0.9375rem] text-ink-2" role="status">
+            <span>{t("connections.waiting", { platform: PLATFORM_NAMES[s.connecting] })}</span>
+            <Button size="sm" variant="ghost" onClick={() => c.cancelConnect()}>
+              {t("connections.cancel")}
+            </Button>
+          </div>
+        )}
+        {s.connectLink && (
+          <p className="mt-4 text-[0.9375rem] leading-[1.47] text-warn">
+            {t("connections.popupBlocked")}{" "}
+            <a href={s.connectLink} target="_blank" rel="noopener" className={textLink}>
+              {t("connections.openSignIn")}
+            </a>
+          </p>
+        )}
+      </div>
     </section>
   );
 }
 
-function Security({ a, t }: { a: AccountSnapshot; t: Translate }) {
+function Security({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedded: boolean }) {
   const { controller } = useAccount();
   const ids = { current: useId(), next: useId(), del: useId() };
   const [pw, setPw] = useState({ current: "", next: "" });
   const [del, setDel] = useState("");
   const error = errorText(t, a.errorCode, a.error);
   return (
-    <section className="mt-10 border-t border-line pt-8" aria-labelledby="account-security">
-      <h2 id="account-security" className="text-xl font-bold text-ink">
-        {t("security.title")}
-      </h2>
+    <section className={sectionClass(embedded)} aria-labelledby="account-security">
+      <div className={sideClass(embedded)}>
+        <h2 id="account-security" className={h2Class}>
+          {t("security.title")}
+        </h2>
+      </div>
+      <div className={cx(mainClass(embedded), "mt-5")}>
       {a.notice === "passwordChanged" && (
-        <p role="status" className="mt-3 text-sm text-ok" data-testid="account-notice">
+        <p role="status" className="mb-5 text-[0.9375rem] leading-[1.47] text-ok" data-testid="account-notice">
           {t("notice.passwordChanged")}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
+        <p role="alert" className="mb-5 text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
           {error}
         </p>
       )}
-      <div className="mt-5 grid gap-10 md:grid-cols-2">
+      <div className={cx("grid gap-x-6 gap-y-10", !embedded && "lg:grid-cols-2")}>
         <form
-          className="max-w-[360px] space-y-4"
+          className="max-w-[360px] space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
             void controller.changePassword(pw.current, pw.next).then((ok) => ok && setPw({ current: "", next: "" }));
           }}
         >
           <Field label={t("security.currentPassword")} htmlFor={ids.current}>
-            <input id={ids.current} type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={inputClass} autoComplete="current-password" required />
+            <input id={ids.current} type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={fieldInput} autoComplete="current-password" required />
           </Field>
           <Field label={t("security.newPassword")} htmlFor={ids.next} hint={t("form.passwordHint")}>
-            <input id={ids.next} type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={inputClass} autoComplete="new-password" required />
+            <input id={ids.next} type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={fieldInput} autoComplete="new-password" required />
           </Field>
-          <Button type="submit" disabled={a.busy || !pw.current || !pw.next}>
+          <Button type="submit" size="lg" disabled={a.busy || !pw.current || !pw.next}>
             {t("security.changePassword")}
           </Button>
         </form>
         <form
-          className="max-w-[360px] space-y-4"
+          className="max-w-[360px] space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
             void controller.deleteAccount(del);
           }}
         >
-          <h3 className="text-md font-medium text-ink">{t("security.deleteTitle")}</h3>
+          <h3 className="text-base font-semibold text-ink">{t("security.deleteTitle")}</h3>
           <Hint tone="warn">{t("security.deleteWarning")}</Hint>
           <Field label={t("security.deletePassword")} htmlFor={ids.del}>
-            <input id={ids.del} type="password" value={del} onChange={(e) => setDel(e.target.value)} className={inputClass} autoComplete="current-password" required />
+            <input id={ids.del} type="password" value={del} onChange={(e) => setDel(e.target.value)} className={fieldInput} autoComplete="current-password" required />
           </Field>
-          <Button type="submit" variant="danger" disabled={a.busy || !del} data-testid="account-delete">
+          <Button type="submit" variant="danger" size="lg" disabled={a.busy || !del} data-testid="account-delete">
             {t("security.delete")}
           </Button>
         </form>
+      </div>
       </div>
     </section>
   );
@@ -372,39 +399,40 @@ function SignedIn({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
   const session = a.session!;
   return (
     <div data-testid="account-signed-in">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-1 p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
-            <IconUsers size={20} />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-md font-medium text-ink" data-testid="account-name">
-              {t("signedIn.title", { name: session.user.name })}
-            </p>
-            <p className="truncate text-sm text-ink-3" data-testid="account-email">
-              {session.user.email}
-            </p>
-          </div>
+      <section className={sectionClass(embedded)}>
+        <div className={sideClass(embedded)}>
+          <p className={cx(h2Class, "break-words")} data-testid="account-name">
+            {t("signedIn.title", { name: session.user.name })}
+          </p>
+          <p className="mt-1 break-all text-[0.9375rem] text-ink-2" data-testid="account-email">
+            {session.user.email}
+          </p>
         </div>
-        <Button onClick={() => void controller.logout()} disabled={a.busy} data-testid="account-signout">
-          {t("signedIn.signOut")}
-        </Button>
+        <div className={cx(mainClass(embedded), "mt-4 flex flex-col items-start gap-4")}>
+          <p className="max-w-[60ch] text-base leading-[1.5] text-ink-2">{t("signedIn.note")}</p>
+          <Button size="lg" onClick={() => void controller.logout()} disabled={a.busy} data-testid="account-signout">
+            {t("signedIn.signOut")}
+          </Button>
+        </div>
       </section>
-      <p className="mt-3 text-sm text-ink-3">{t("signedIn.note")}</p>
-      <Channels t={t} />
+      <Channels t={t} embedded={embedded} />
       {!embedded && (
-      <section className="mt-10 border-t border-line pt-8" aria-labelledby="account-next">
-        <h2 id="account-next" className="text-xl font-bold text-ink">
-          {t("next.title")}
-        </h2>
-        <p className="mt-2 max-w-[640px] text-md text-ink-2">{t("next.text")}</p>
-        <SiteLink href="/simulator" embedded={false} className={buttonClass({ variant: "primary", className: "mt-4" })}>
-          {t("next.studio")}
-          <IconArrowRight size={16} />
-        </SiteLink>
-      </section>
+        <section className={sectionClass(false)} aria-labelledby="account-next">
+          <div className={sideClass(false)}>
+            <h2 id="account-next" className={h2Class}>
+              {t("next.title")}
+            </h2>
+          </div>
+          <div className={cx(mainClass(false), "mt-4 flex flex-col items-start gap-5")}>
+            <p className="max-w-[60ch] text-base leading-[1.5] text-ink-2">{t("next.text")}</p>
+            <SiteLink href="/simulator" embedded={false} className={buttonClass({ variant: "primary", size: "xl" })}>
+              {t("next.studio")}
+              <IconArrowRight size={16} />
+            </SiteLink>
+          </div>
+        </section>
       )}
-      <Security a={a} t={t} />
+      <Security a={a} t={t} embedded={embedded} />
     </div>
   );
 }
@@ -419,22 +447,24 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
   return (
     <>
       {/* --- social-postiz --- the Windows app connects channels in Postiz and posts from its Accounts and Posts tabs, not here */}
-      <div className="mb-6 max-w-[640px] rounded-xl border border-line bg-surface-1 p-4" data-testid="account-postiz">
-        <p className="text-md font-medium text-ink">{t("postiz.title")}</p>
-        <p className="mt-1 text-sm leading-relaxed text-ink-2">{t("postiz.text")}</p>
-        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className="text-accent underline">
-            {t("postiz.link")}
-          </a>
-          <SiteLink href="/download" embedded={embedded} className="text-accent underline">
-            {t("postiz.download")}
-          </SiteLink>
-        </p>
+      <div className={sectionClass(embedded, embedded)} data-testid="account-postiz">
+        <p className={cx(sideClass(embedded), h2Class)}>{t("postiz.title")}</p>
+        <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
+          <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
+          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
+            <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={textLink}>
+              {t("postiz.link")}
+            </a>
+            <SiteLink href="/download" embedded={embedded} className={textLink}>
+              {t("postiz.download")}
+            </SiteLink>
+          </p>
+        </div>
       </div>
       {noPlatform && (
-        <div role="status" className="mb-6 max-w-[640px] rounded-xl border border-warn/30 bg-warn/5 p-4" data-testid="account-channels-closed">
-          <p className="text-md font-medium text-ink">{t("closed.title")}</p>
-          <p className="mt-1 text-sm leading-relaxed text-ink-2">{t("closed.text")}</p>
+        <div role="status" className={sectionClass(embedded)} data-testid="account-channels-closed">
+          <p className={cx(sideClass(embedded), h2Class, "text-warn")}>{t("closed.title")}</p>
+          <p className={cx(mainClass(embedded), "mt-2 max-w-[60ch] text-base leading-[1.5] text-ink-2")}>{t("closed.text")}</p>
         </div>
       )}
       {a.session ? <SignedIn a={a} t={t} embedded={embedded} /> : <SignedOut a={a} t={t} embedded={embedded} />}
