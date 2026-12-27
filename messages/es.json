@@ -5011,8 +5011,11 @@
       "shatter": "Cada anillo está hecho de tramos agrietados. Cada golpe arranca uno, con una nota que sube anillo a anillo. Cuando la bola se abre paso, todo el muro se viene abajo.",
       "target": "Alrededor de la pared hay dianas numeradas. La bola debe darles en orden, de la más alta a la más baja, y cada una se rompe. Si golpea la equivocada, esa diana destella en rojo."
     },
+    "how": {
+      "classic": "La bola rebota dentro de una pila de anillos que giran, cada uno con un hueco. Un anillo se rompe cuando la bola se cuela por su hueco, y el siguiente pasa a ser la pared. La partida termina cuando la bola sale del último."
+    },
     "looksTitle": "Empieza con un estilo",
-    "looksIntro": "Cada estilo abre el estudio con sus propios ajustes. Una tarjeta abre justo la partida de su imagen.",
+    "looksIntro": "Cada estilo abre el estudio con sus propios ajustes, justo en la partida de su imagen.",
     "otherLooks": "O ábrelo como",
     "otherLookAria": "Abrir {mode} en el estudio: {look}",
     "settingsTitle": "Qué cambiar primero",

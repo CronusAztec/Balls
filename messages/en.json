@@ -5011,8 +5011,11 @@
       "shatter": "Every ring is built from cracked segments. Each hit chips one off, with a note that climbs ring by ring. Once the ball smashes a path out, the whole wall falls apart.",
       "target": "Numbered targets sit round the wall. The ball has to hit them in order, from the highest number down, and each one breaks. If it hits the wrong one, that target flashes red."
     },
+    "how": {
+      "classic": "The ball bounces inside a stack of turning rings, each with one gap. A ring breaks when the ball slips through its gap, and the next ring is the wall. The run ends when the ball is out of the last one."
+    },
     "looksTitle": "Start from a look",
-    "looksIntro": "Each look opens the studio with its own settings. A card opens the very run in its picture.",
+    "looksIntro": "Each look opens the studio with its own settings, on the very run in its picture.",
     "otherLooks": "Or open it as",
     "otherLookAria": "Open {mode} in the studio: {look}",
     "settingsTitle": "First settings to change",

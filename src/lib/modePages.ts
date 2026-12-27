@@ -215,6 +215,13 @@ export const MESSAGE_VALUES: Readonly<Record<string, Readonly<Record<string, num
 export const MODE_PAGE_INTROS: readonly ModeId[] = ["accumulation", "colorMatch", "grow", "hoops", "lines", "multiply", "paint", "portal", "shatter", "target"];
 
 /**
+ * --- plate-redesign --- (pages review) The modes whose studio block's intro says what to set, not how the mode plays
+ * (Classic's is the Ring Escape section's: "lay the gaps out in a spiral, turn the rings together…"): the page says how they
+ * play in its own words (ModePage.how.<mode>), which win over the block's intro on the page. The studio keeps its intro.
+ */
+export const MODE_PAGE_HOW: readonly ModeId[] = ["classic"];
+
+/**
  * (E3 review) The modes whose card picture carries words drawn on the canvas (a counter, a banner, a caption): their Polish and
  * Spanish social cards are drawn from the same moment rendered in that language (public/og/modes/<locale>/<slug>.jpg), so a
  * link preview never shows English words to a Polish or Spanish reader. Every other card has no words and serves every language.

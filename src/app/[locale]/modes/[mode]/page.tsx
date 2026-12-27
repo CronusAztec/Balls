@@ -12,7 +12,7 @@ import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { modeNeighbours, shelfOf } from "@/lib/siteDesign";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
+import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_HOW, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import type { ModeId } from "@/lib/physics/types";
 import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/icons";
@@ -99,10 +99,12 @@ export default async function ModePage({ params }: Params) {
   const shelf = shelfOf(mode);
   const shelfName = site(`families.${shelf}`);
   // (the studio block's intro, or for a block without one the page's own: E3 review, every page says how its mode plays)
-  const intro = MODE_INTROS[mode] ? await messageOf(locale, MODE_INTROS[mode]) : MODE_PAGE_INTROS.includes(mode) ? t(`intro.${mode}` as never) : null;
+  // --- plate-redesign --- (pages review) ... and the page's own words where the block's intro says what to set (MODE_PAGE_HOW)
+  const intro = MODE_PAGE_HOW.includes(mode) ? t(`how.${mode}` as never) : MODE_INTROS[mode] ? await messageOf(locale, MODE_INTROS[mode]) : MODE_PAGE_INTROS.includes(mode) ? t(`intro.${mode}` as never) : null;
   const looks = modePageLooks(mode);
   const presets = looks.filter((look) => look.preset);
   const otherLooks = looks.filter((look) => !look.preset);
+  const lone = looks.filter((look) => look.preset).length === 1;
   // (each setting's name and its line; one a catalog lacks, a control renamed since, is left out)
   // --- mode-page-words --- the line is the page's own (ModePage.setting.<mode>.<n>), the studio's tooltip only where none is written yet
   const own = (await Promise.all((MODE_FIRST_SETTINGS[mode] ?? []).map(async (key, i) => ({ key, name: await messageOf(locale, key), line: (await messageOf(locale, modeSettingLineKey(mode, i))) ?? (await messageOf(locale, `${key}Tip`)) })))).filter((s): s is { key: string; name: string; line: string } => !!s.name && !!s.line);
@@ -123,9 +125,12 @@ export default async function ModePage({ params }: Params) {
       <Navbar />
       <main id="content" data-mode-page={mode}>
         {/* the mode: from 768 px its plate at the left and beside it the trail, the name, the one-liner, the main action and
-            how it plays; on a phone the head, the plate, then how it plays */}
-        <header className="site-container grid gap-y-8 pb-12 pt-6 sm:pt-10 md:grid-cols-12 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-0 md:pb-16 lg:pt-12">
-          <div className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-1 lg:pt-2">
+            how it plays; on a phone the head, the plate, then how it plays
+            --- plate-redesign --- (pages review) the head starts where every page's does (the plate's top and the trail on
+            the line of the other pages' titles: 56 px under the header from 640 px, 64 px from 1024 px; on a phone the
+            trail's 44 px tap height is its air) */}
+        <header className="site-container grid gap-y-8 pb-12 pt-6 sm:pt-14 md:grid-cols-12 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-0 md:pb-16 lg:pt-16">
+          <div className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-1">
             {/* --- modes-index --- the trail: every mode (the modes index), then this mode's family on it */}
             <nav aria-label={t("crumbLabel")} className="type-small text-ink-3">
               <ol className="flex flex-wrap items-center gap-x-1.5">
@@ -212,20 +217,22 @@ export default async function ModePage({ params }: Params) {
               <p className="home-side-text">{t("looksIntro")}</p>
             </div>
             <div className="home-main">
+              {/* --- plate-redesign --- (pages review) a mode with one look lays it as a row, the plate in the grid's first
+                  column and its caption beside it in a larger step, instead of one plate alone in a grid of three */}
               {presets.length > 0 && (
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9">
+                <ul className={lone ? "grid" : "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9"}>
                   {presets.map((look) => {
                     const preset = look.preset!;
                     const presetName = preset.name[lang];
                     return (
                       <li key={look.id} className="min-w-0" data-mode-page-look={look.id}>
-                        <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} aria-describedby={`look-${look.id}`} className="group block" data-testid="mode-page-try">
+                        <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} aria-describedby={`look-${look.id}`} className={lone ? "group grid grid-cols-2 gap-x-4 sm:grid-cols-3 sm:gap-x-6" : "group block"} data-testid="mode-page-try">
                           <span className="block aspect-square bg-plate">
                             {/* (the link is named as the gallery's Try it is, and described by its caption: the picture adds no words) */}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={assetPath(`/gallery/${preset.id}.webp`)} alt="" loading="lazy" decoding="async" width={360} height={360} className="h-full w-full object-cover" />
                           </span>
-                          <span id={`look-${look.id}`} className="type-caption mt-2.5 block text-ink-2">
+                          <span id={`look-${look.id}`} className={lone ? "type-caption block text-ink-2 sm:col-span-2 sm:max-w-[30em] sm:text-base sm:leading-[1.5]" : "type-caption mt-2.5 block text-ink-2"}>
                             <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{presetName}.</b> {preset.description[lang]}
                           </span>
                         </PlayLink>

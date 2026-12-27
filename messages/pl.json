@@ -5011,8 +5011,11 @@
       "shatter": "Każdy pierścień składa się z popękanych fragmentów. Każde uderzenie odłupuje jeden, a nuta rośnie z pierścienia na pierścień. Gdy piłka wybije sobie drogę, cała ściana się rozpada.",
       "target": "Wokół ściany czekają ponumerowane cele. Piłka musi trafiać w nie po kolei, od najwyższego numeru, a każdy trafiony pęka. Gdy trafi w zły, ten błyska na czerwono."
     },
+    "how": {
+      "classic": "Piłka odbija się w stosie obracających się pierścieni, a każdy ma jedną szczelinę. Pierścień pęka, gdy piłka prześlizgnie się przez jego szczelinę, i ścianą staje się następny. Przebieg kończy się, gdy piłka wydostanie się z ostatniego."
+    },
     "looksTitle": "Zacznij od gotowego stylu",
-    "looksIntro": "Każdy styl otwiera studio z własnymi ustawieniami. Karta otwiera dokładnie ten przebieg, który widać na obrazku.",
+    "looksIntro": "Każdy styl otwiera studio z własnymi ustawieniami, dokładnie na tym przebiegu, który widać na obrazku.",
     "otherLooks": "Albo otwórz jako",
     "otherLookAria": "Otwórz tryb {mode} w studiu: {look}",
     "settingsTitle": "Co zmienić najpierw",

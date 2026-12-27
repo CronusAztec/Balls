@@ -10,7 +10,7 @@ import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
 import { GALLERY } from "@/content/gallery";
 import { MODE_BLOCK_KEYS } from "@/components/simulator/panelKeys";
 import { RING_ESCAPE_KEYS } from "@/components/simulator/sections/RingEscapeSection";
-import { MESSAGE_VALUES, META_DESCRIPTION_MAX, MODE_CARD_WORDS, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_INTROS, MODE_PAGES_PATH, modeMetaDescription, modeOfSlug, modeOgImagePath, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
+import { MESSAGE_VALUES, META_DESCRIPTION_MAX, MODE_CARD_WORDS, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGE_HOW, MODE_PAGE_INTROS, MODE_PAGES_PATH, modeMetaDescription, modeOfSlug, modeOgImagePath, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import { createTranslator } from "next-intl";
 import { DAILY_EPOCH, DAILY_POOL, addDays, dailyChallenge, dailySettings, type DailyChallenge } from "@/lib/daily"; // --- pace-as-look --- (round two A3b) the Challenge look
 import { defaultSettings, settingsFromSearchParams, type SimulatorSettings } from "@/lib/settings";
@@ -249,6 +249,26 @@ describe("mode pages: what each shows", () => {
       }
     }
     expect(Object.keys(CATALOGS.en.ModePage.intro as object).sort()).toEqual([...MODE_PAGE_INTROS].sort());
+  });
+
+  // --- plate-redesign --- (pages review) Classic's block intro is the Ring Escape section's and says what to set: the page
+  // says how the mode plays in its own words, in every language, within the same budget, and the page reads them first
+  it("says how Classic plays in the page's own words, not the Ring Escape section's", () => {
+    expect(MODE_PAGE_HOW).toEqual(["classic"]);
+    for (const mode of MODE_PAGE_HOW) {
+      expect(!!MODE_INTROS[mode], mode).toBe(true);
+      for (const locale of LOCALES) {
+        const text = (CATALOGS[locale].ModePage.how as Record<string, string>)[mode];
+        expect(typeof text, `${locale} ${mode}`).toBe("string");
+        expect([...text].length, `${locale} ${mode}`).toBeLessThanOrEqual(locale === "en" ? 220 : 280);
+        expect(text.split(/[.!?](?:\s|$)/).filter((x) => x.trim()).length, `${locale} ${mode}`).toBeLessThanOrEqual(3);
+        const [ns, key] = MODE_INTROS[mode]!.split(".");
+        expect(text, `${locale} ${mode}`).not.toBe(CATALOGS[locale][ns][key]);
+        expect(text, `${locale} ${mode}`).not.toMatch(/\{\w+\}|:/);
+      }
+    }
+    for (const locale of LOCALES) expect(Object.keys(CATALOGS[locale].ModePage.how as object).sort()).toEqual([...MODE_PAGE_HOW].sort());
+    expect(fs.readFileSync(path.join(process.cwd(), "src/app/[locale]/modes/[mode]/page.tsx"), "utf8")).toContain("MODE_PAGE_HOW.includes(mode) ? t(`how.${mode}` as never) : MODE_INTROS[mode]");
   });
 
   it("writes a snippet from the one-liner and the longest closing line that fits", () => {
