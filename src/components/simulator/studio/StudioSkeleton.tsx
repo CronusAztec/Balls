@@ -34,6 +34,21 @@ import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-wor
  * status 0 and no body counts as failed (a browser without responseStatus, or a cross-origin entry, which has status 0 by
  * rule, never does), a nomodule script is never waited for, and one check runs when the window's load event fires, when
  * every script has arrived or failed: the one reload comes at once, and the card within a second if the chunk fails again.
+ * --- load-watcher --- (the redesign's pages review) Two things answered one failed script, and which card stood depended on
+ * a few milliseconds. The page's scripts are tags in the head. When the page's own runtime asks for one that is still on its
+ * way, webpack's loader takes that very tag and puts its onerror handler on it. If the script then fails, this watcher hears
+ * the error (the window's capture phase) and so does the loader, which hands React a ChunkLoadError: the locale's error page
+ * (app/[locale]/error.tsx) took the whole page, skeleton and card included, and showed its own card instead. If the script
+ * had failed first, the loader's handler came too late to hear anything and the studio's card stood. Measured on the
+ * reloaded page (a 404 at a card tap, 24 visits a build): the script failed about 50 ms after the page started and the
+ * loader asked at about 75 ms, 15 ms apart in the middle run (29 ms before the redesign, with three fonts preloaded ahead
+ * of the scripts and not one), and a 404 held back 60 ms ended on the error page's card every time, on both builds. So
+ * while the skeleton stands, the watcher stops the error event of a studio script or stylesheet where it hears it
+ * (stopImmediatePropagation in the capture phase, before the tag's own handler): the loader never learns of it, React keeps
+ * waiting on the skeleton, and the one reload and the studio's card are this watcher's alone. Once the studio has taken
+ * over (the skeleton is gone), nothing is stopped: a chunk the studio asks for later fails in the studio's own hands, as
+ * before. Not changed: the loader gives up by itself after 120 s, and the error page's card then takes the studio card's
+ * place (measured at 124 s, on the build before the redesign too).
  * --- transport-words --- (round two Z1d) The transport bar holds the studio's right-hand buttons unseen (Find, Record Video
  * with its word, Fast export and Copy share link, as icons, each video button with the free watermark's tag), so it wraps
  * onto a second row exactly where the studio's does before a run: a phone (390 px), a phone held sideways (844 × 390) and
@@ -100,7 +115,7 @@ var img=root.querySelector("[data-skeleton-poster]"),name=root.querySelector("[d
 var over=false,timer=0,watch=0;function stop(){over=true;clearTimeout(timer);}
 function fail(){if(over||!root.isConnected)return;stop();root.setAttribute("data-failed","");root.setAttribute("aria-busy","false");}
 function chunkFailed(){if(over||!root.isConnected)return;var again=false;try{if(!sessionStorage.getItem(d.key)){sessionStorage.setItem(d.key,"1");again=true;}}catch(e){}if(again){stop();location.reload();}else fail();}
-addEventListener("error",function(e){var t=e.target,src=!t?"":t.tagName==="SCRIPT"?t.src:t.tagName==="LINK"&&t.rel==="stylesheet"?t.href:"";if(typeof src==="string"&&src.indexOf("/_next/static/")>=0)chunkFailed();},true);
+addEventListener("error",function(e){var t=e.target,src=!t?"":t.tagName==="SCRIPT"?t.src:t.tagName==="LINK"&&t.rel==="stylesheet"?t.href:"";if(typeof src==="string"&&src.indexOf("/_next/static/")>=0){if(root.isConnected)e.stopImmediatePropagation();chunkFailed();}},true);
 addEventListener("unhandledrejection",function(e){if(e.reason&&e.reason.name==="ChunkLoadError")chunkFailed();});
 function scripts(test){var s=document.querySelectorAll('script[src*="/_next/static/"]');for(var i=0;i<s.length;i++)if(!s[i].noModule&&test(performance.getEntriesByName(s[i].src),s[i].src))return s[i].src;return "";}
 function pending(){return scripts(function(e){return !e.length;});}

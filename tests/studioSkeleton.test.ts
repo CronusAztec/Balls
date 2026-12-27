@@ -45,6 +45,7 @@ function page(search: string, opts: { stored?: string | null; scripts?: { src: s
   let nextId = 1;
   const timers = new Map<number, { at: number; every: number; f: () => void }>();
   let reloads = 0;
+  let stopped = 0;
   const throwing = () => {
     throw new Error("no storage");
   };
@@ -75,7 +76,9 @@ function page(search: string, opts: { stored?: string | null; scripts?: { src: s
     heads,
     click: (on: "button" | "label" | "elsewhere") => listeners.click?.({ target: on === "button" ? button : on === "label" ? label : elsewhere }),
     captured,
-    fire: (type: string, event: unknown) => listeners[type]?.(event),
+    // (--- load-watcher --- the event a browser hands over can be stopped: `stopped` counts the calls)
+    fire: (type: string, event: unknown) => listeners[type]?.(Object.assign({ stopImmediatePropagation: () => void stopped++ }, event)),
+    stopped: () => stopped,
     advance(ms: number) {
       const end = now + ms;
       for (;;) {
@@ -186,6 +189,33 @@ describe("the studio skeleton's script", () => {
     ok.fire("error", scriptError("http://x/_next/static/chunks/late.js"));
     ok.advance(60000);
     expect([ok.reloads(), ok.failed()]).toEqual([0, false]);
+  });
+
+  // --- load-watcher --- (the redesign's pages review) webpack's loader puts its own onerror on the very tag in the head: had it
+  // heard the error too, React got a ChunkLoadError and the locale's error page took the skeleton and its card away
+  it("stops the error event of a studio script or stylesheet while the skeleton stands, so the loader never hands React the failure", () => {
+    const first = page("");
+    first.fire("error", scriptError("http://x/favicon.ico"));
+    first.fire("error", { target: {} });
+    first.fire("error", { target: { tagName: "LINK", rel: "preload", href: "http://x/_next/static/chunks/page.js" } });
+    first.fire("error", { target: { tagName: "IMG", src: "http://x/_next/static/media/logo.png" } });
+    expect(first.stopped()).toBe(0);
+    expect(first.captured.error).toBe(true);
+    // the first failure: stopped, and the one reload
+    first.fire("error", scriptError("http://x/_next/static/chunks/app/page.js"));
+    expect([first.stopped(), first.reloads()]).toEqual([1, 1]);
+    // the reloaded page: stopped, and the studio's card; a later script and a stylesheet are stopped too, the card stands
+    const second = page("", { stored: "1" });
+    second.fire("error", scriptError("http://x/_next/static/chunks/app/page.js"));
+    expect([second.stopped(), second.reloads(), second.failed()]).toEqual([1, 0, true]);
+    second.fire("error", scriptError("http://x/_next/static/chunks/1028.js"));
+    second.fire("error", { target: { tagName: "LINK", rel: "stylesheet", href: "http://x/_next/static/css/app.css" } });
+    expect([second.stopped(), second.reloads(), second.failed()]).toEqual([3, 0, true]);
+    // once the studio has taken over nothing is stopped: a chunk it asks for later fails in its own hands
+    const over = page("");
+    over.root.isConnected = false;
+    over.fire("error", scriptError("http://x/_next/static/chunks/late.js"));
+    expect([over.stopped(), over.reloads(), over.failed()]).toEqual([0, 0, false]);
   });
 
   // --- review fix (studio-first-open) ---
