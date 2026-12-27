@@ -516,8 +516,9 @@ check("root redirects to a locale", /\/(en|pl|es)\/$/.test(page.url()), `(${page
     `(${visits.modePage.url} ${visits.modePage.lang}, ${visits.modesIndex.url} ${visits.modesIndex.lang}, ${visits.noModePage.url} ${visits.noModePage.lang})`,
   );
   check(
-    "an unknown address without a language stays a 404 in the browser's language, with three ways back: home, the studio and the modes wall",
-    visits.unknown.url === "/no-such-page/" && visits.unknown.lang === "pl" && visits.unknown.exits.join() === [`${BASE_PATH}/pl/`, `${BASE_PATH}/pl/simulator/`, `${BASE_PATH}/pl/#modes`].join(),
+    "an unknown address without a language stays a 404 in the browser's language, with three ways back: the studio, home and the modes wall",
+    // --- plate-redesign --- (the studio comes first now: it is the page's one solid button, the other two are text links after it)
+    visits.unknown.url === "/no-such-page/" && visits.unknown.lang === "pl" && visits.unknown.exits.join() === [`${BASE_PATH}/pl/simulator/`, `${BASE_PATH}/pl/`, `${BASE_PATH}/pl/#modes`].join(),
     `(${visits.unknown.url}, lang ${visits.unknown.lang}, exits ${visits.unknown.exits.join(" ")})`,
   );
 }
