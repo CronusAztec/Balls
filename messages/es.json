@@ -7767,5 +7767,13 @@
     },
     "pinned": "Esta partida queda fijada.",
     "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
+  },
+  "ClipHooks": {
+    "classic": "¿Conseguirá salir?",
+    "accumulation": "¿Saldrá antes de congelarse?",
+    "multiply": "¿Cuántas salen de una pelota?",
+    "target": "Acierta en orden",
+    "shatter": "Una pelota. Todos los muros.",
+    "colorMatch": "Solo se rompe su propio color"
   }
 }

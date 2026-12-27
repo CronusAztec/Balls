@@ -7767,5 +7767,13 @@
     },
     "pinned": "This run is now pinned.",
     "footer": "These are this site's own rules. They do not predict views."
+  },
+  "ClipHooks": {
+    "classic": "Will it get out?",
+    "accumulation": "Get out before it freezes",
+    "multiply": "One ball becomes how many?",
+    "target": "Hit them in order",
+    "shatter": "One ball. Every wall.",
+    "colorMatch": "Only its own colour breaks"
   }
 }

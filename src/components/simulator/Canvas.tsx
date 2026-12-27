@@ -146,7 +146,7 @@ import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type Co
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
-import { HUD_SUBTITLE_BREAK /* --- plate-redesign --- */, LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
+import { HUD_SUBTITLE_BREAK /* --- plate-redesign --- */, LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudHouseWords /* --- plate-redesign --- */, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
 import { EndBannerLayer, accumulationBannerAt, endBannerMarkY, placeEndBanner } from "./endBanner"; // --- end-banner --- (--- mark-clear ---)
 import { SHATTER_INSET, collapseDone, drawShatterDamage, drawShatterShards, ringFallStartMs, shatterBand } from "./shatterRenderer"; // --- shatter-demolition ---
@@ -3800,11 +3800,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- plate-redesign --- the house look: the loop HUD's title is the head block's hook, its subtitle the quiet line over
       // it and its counter the block's counter, unless the canvas' own counter is there already. Its lines around the ring
       // are not drawn, live or in a clip. The hook is the title as it was written (the loop HUD sets its own in lower case),
-      // with a capital first letter: a name in it keeps its capital.
+      // with a capital first letter: a name in it keeps its capital. With no title typed the hook is the mode's default
+      // (the message `ClipHooks.<modeId>`, handed over in the spec), and a mode without one shows none (lib/loop/hud.ts
+      // `loopHudHouseWords()`).
       if (house && hudSpec) {
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
-        const asWritten = (line: string, shown: string) => (shown ? capitalFirst((line ?? "").replace(/\s+/g, " ").trim(), hudSpec.locale) : "");
-        handHook(asWritten(hudSpec.title, hudFrame.title), hudFrame.titleAlpha ?? 1, asWritten(hudSpec.subtitle, hudFrame.subtitle).split(HUD_SUBTITLE_BREAK).join(", "));
+        const words = loopHudHouseWords(hudSpec, hudFrame);
+        handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside

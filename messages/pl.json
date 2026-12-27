@@ -7767,5 +7767,13 @@
     },
     "pinned": "Ten przebieg jest teraz przypięty.",
     "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
+  },
+  "ClipHooks": {
+    "classic": "Czy się wydostanie?",
+    "accumulation": "Zdąży uciec, zanim zamarznie?",
+    "multiply": "Ile piłek zrobi się z jednej?",
+    "target": "Trafiaj po kolei",
+    "shatter": "Jedna piłka. Każda ściana.",
+    "colorMatch": "Pęka tylko jej własny kolor"
   }
 }
