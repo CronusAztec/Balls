@@ -21426,7 +21426,7 @@ await smokeBlock("watermark-everywhere", async () => {
       const copy = {};
       for (const locale of ["en", "pl", "es"]) {
         await cp.goto(`${BASE}/${locale}/pricing/`, { waitUntil: "networkidle" });
-        copy[locale] = await cp.evaluate(() => document.querySelector("main header")?.textContent ?? "");
+        copy[locale] = await cp.evaluate(() => document.querySelector('main [data-testid="pricing-watermark"]')?.textContent ?? ""); // --- plate-redesign --- the sentence is the caption of the watermark plate beside the plans (it stood in the page's header)
       }
       const pricingOk =
         /Free simulations and free videos carry a small .* watermark.*Pro removes it/.test(copy.en) &&
