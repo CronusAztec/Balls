@@ -13,8 +13,6 @@ import { CHANGELOG, entryText, formatChangelogDate, latestRelease, type ChangeKi
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, SITE_URL, pageUrl } from "@/lib/site";
 import { BUILD_COMMIT, buildLabel } from "@/lib/buildInfo";
-import { buttonClass } from "@/components/ui/Button";
-import { IconDownload, IconPlay } from "@/components/ui/icons";
 
 /*
  * --- changelog --- What changed, newest first. A static, indexable reading page: a line with the newest version of the website
@@ -29,9 +27,14 @@ import { IconDownload, IconPlay } from "@/components/ui/icons";
  * --- play-on-arrival --- (round three S2.2) a Try link plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  * --- inline-links --- (round four S1.3) the newest versions under the title are underlined links: they had the colour of the
  * words around them.
+ * --- plate-redesign --- One ruled group a release on the page's whole column: the version, the release's one line and the
+ * date in the side column, the items as a plain list in the main column, each with its kind as a word before it. The filter
+ * is a radio group one can see: the word Show, then three radio buttons with their labels (still no script: the list hides
+ * the other product by :has()). The contents rail stays at the left from 1280 px.
  */
 
-const KIND_STYLE: Record<ChangeKind, string> = { new: "text-accent", improved: "text-ink-2", fixed: "text-warn" };
+// --- plate-redesign --- the kind of an item is a word before it: New in the ink, the other two quieter. No colour, no capitals.
+const KIND_STYLE: Record<ChangeKind, string> = { new: "font-semibold text-ink", improved: "font-medium text-ink-3", fixed: "font-medium text-ink-3" };
 const KIND_KEY = { new: "kindNew", improved: "kindImproved", fixed: "kindFixed" } as const;
 const FILTERS = ["all", "site", "app"] as const;
 
@@ -86,13 +89,13 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
               {newest.map((r, i) => (
                 <span key={r.id}>
                   {i > 0 && " · "}
-                  <a href={`#${r.id}`} className="underline decoration-line-strong underline-offset-4 hover:text-accent">
+                  <a href={`#${r.id}`} className="text-link text-ink-2">
                     {nameOf(r)}
                   </a>
                 </span>
               ))}
             </span>
-            <span className="num mt-1 block text-xs text-ink-3" data-testid="changelog-build" title={BUILD_COMMIT || undefined}>
+            <span className="mt-1 block" data-testid="changelog-build" title={BUILD_COMMIT || undefined}>
               {t("buildLine", { build: buildLabel() })}
             </span>
           </>
@@ -100,6 +103,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
         toc={CHANGELOG.map((r) => ({ id: r.id, label: nameOf(r) }))}
         tocLabel={site("prose.onThisPage")}
         plain
+        width="wide"
         testId="changelog-page"
       >
         {/* Only the Windows app shows it (the bridge exists nowhere else); the client gets its own small namespace and only the ids it needs. */}
@@ -107,62 +111,57 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
           <ChangelogYourVersion appVersions={CHANGELOG.filter((r) => r.product === "app").map((r) => r.version)} />
         </NextIntlClientProvider>
 
-        {/* The filter: three radios (siblings first, then the labels) and the list. :has() on the wrapper hides the other product. */}
+        {/* The filter: a radio group, and the list. :has() on the wrapper hides the other product. */}
         <div
           className="has-[#cl-site:checked]:[&_[data-product=app]]:hidden has-[#cl-app:checked]:[&_[data-product=site]]:hidden"
           data-testid="changelog-list"
         >
-          <fieldset className="flex flex-wrap items-center gap-2">
-            <legend className="sr-only">{t("filterLabel")}</legend>
+          <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-1">
+            {/* (floated: a legend that floats is laid out with the radios, on their line) */}
+            <legend className="float-left text-[0.9375rem] font-medium text-ink">{t("filterLabel")}</legend>
             {FILTERS.map((f) => (
-              <span key={f} className="contents">
-                <input type="radio" name="changelog-filter" id={`cl-${f}`} value={f} defaultChecked={f === "all"} className="peer sr-only" />
-                <label
-                  htmlFor={`cl-${f}`}
-                  className="inline-flex h-8 cursor-pointer items-center rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11"
-                >
+              <span key={f} className="inline-flex items-center gap-2">
+                <input type="radio" name="changelog-filter" id={`cl-${f}`} value={f} defaultChecked={f === "all"} className="h-4 w-4 shrink-0 cursor-pointer" />
+                <label htmlFor={`cl-${f}`} className="inline-flex min-h-9 cursor-pointer items-center text-[0.9375rem] whitespace-nowrap text-ink-2 [@media(pointer:coarse)]:min-h-11">
                   {t(f === "all" ? "filterAll" : f === "site" ? "filterSite" : "filterApp")}
                 </label>
               </span>
             ))}
           </fieldset>
 
-          <ol className="mt-8" aria-label={t("title", v)}>
+          <ol className="mt-6 border-b border-line" aria-label={t("title", v)}>
             {CHANGELOG.map((r) => (
-              <li key={r.id} data-product={r.product} className="border-t border-line">
-                <section id={r.id} aria-labelledby={`${r.id}-h`} className="scroll-mt-24 py-8">
-                  <header>
-                    <h2 id={`${r.id}-h`} className="text-lg font-bold text-ink">
-                      <a href={`#${r.id}`} className="hover:text-accent">
+              <li key={r.id} data-product={r.product} className="border-t border-line first:border-ink">
+                <section id={r.id} aria-labelledby={`${r.id}-h`} className="grid scroll-mt-24 gap-x-6 gap-y-5 pb-10 pt-6 md:grid-cols-12 md:pb-12">
+                  <header className="min-w-0 md:col-span-4 lg:col-span-3">
+                    <h2 id={`${r.id}-h`} className="type-h3 text-ink">
+                      <a href={`#${r.id}`} className="decoration-2 underline-offset-4 hover:underline">
                         {nameOf(r)}
                       </a>
                     </h2>
-                    <p className="mt-1 text-md text-ink" data-testid="changelog-headline">
+                    <p className="mt-1.5 text-[0.9375rem] leading-[1.47] text-pretty text-ink-2 md:max-w-[17.5em]" data-testid="changelog-headline">
                       {entryText(r.headline[lang])}
                     </p>
-                    <time dateTime={r.date} className="num mt-2 block text-xs text-ink-3">
+                    <time dateTime={r.date} className="num type-small mt-2 block text-ink-3">
                       {formatChangelogDate(r.date, lang)}
                     </time>
                   </header>
-                  <ul className="mt-4">
+                  <ul className="min-w-0 space-y-3.5 md:col-span-8 lg:col-span-9">
                     {r.items.map((item, i) => (
-                      <li key={i} className="grid gap-1 border-t border-line py-3 first:border-t-0 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
-                        <span className={`eyebrow ${KIND_STYLE[item.kind]}`}>{t(KIND_KEY[item.kind])}</span>
-                        <div className="min-w-0">
-                          <p className="text-md text-ink-2">{entryText(item.text[lang])}</p>
+                      <li key={i} className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+                        <span className={`type-small sm:pt-[3px] ${KIND_STYLE[item.kind]}`}>{t(KIND_KEY[item.kind])}</span>
+                        <div className="min-w-0 max-w-[42rem]">
+                          <p className="text-base leading-[1.5] text-ink-2">{entryText(item.text[lang])}</p>
                           {/* --- site-nav --- the modes the item announces, each a link into the studio (a div: an item stays one paragraph) */}
                           {item.modes && item.modes.length > 0 && (
-                            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="changelog-try">
-                              <span className="inline-flex items-center gap-1.5 text-ink-3">
-                                <IconPlay size={14} />
-                                {gallery("tryIt")}
-                              </span>
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-4 text-[0.9375rem]" data-testid="changelog-try">
+                              <span className="text-ink-3">{gallery("tryIt")}</span>
                               {item.modes.map((mode) => (
                                 <PlayLink
                                   key={mode}
                                   href={`/simulator?${startQuery(mode)}`}
                                   aria-label={gallery("tryAria", { name: modes(`${mode}.name`) })}
-                                  className="font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:-my-2.5 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-2.5"
+                                  className="text-link font-medium [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center"
                                 >
                                   {modes(`${mode}.name`)}
                                 </PlayLink>
@@ -179,18 +178,17 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
           </ol>
         </div>
 
-        <div className="mt-12 flex flex-col items-start gap-4 border-t border-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-[56ch] text-md text-ink-2">
+        <p className="mt-10 flex max-w-[42rem] flex-wrap items-baseline gap-x-6 gap-y-2 text-base leading-[1.5] text-ink-2">
+          <span>
             {t("outro")}{" "}
-            <Link href="/feedback" className="text-ink underline decoration-accent-dim underline-offset-4 hover:text-accent">
+            <Link href="/feedback" className="text-link font-medium">
               {t("feedback")}
             </Link>
-          </p>
-          <Link href="/download" className={buttonClass({ variant: "secondary", size: "md", className: "shrink-0" })}>
-            <IconDownload size={16} />
+          </span>
+          <Link href="/download" className="text-link font-medium">
             {t("download")}
           </Link>
-        </div>
+        </p>
       </ProseLayout>
     </>
   );

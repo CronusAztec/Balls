@@ -14,7 +14,8 @@ import { LEGAL_LAST_UPDATED } from "@/lib/legalDates";
  * --- plate-redesign --- The title is the page's one narrow title (type-d2), the lede its paragraph (type-lede), the text
  * 17 px with heads in the h3 step (`.prose-body`). The label over the title is no longer drawn: a page is named by its
  * title (`eyebrow` is still accepted, so the pages that pass one need no change). The contents rail stays in the left
- * margin from 1280 px, as plain words on a hairline.
+ * margin from 1280 px, as plain words on a hairline. A `wide` page with contents (the changelog: a list, not prose)
+ * keeps the page's whole column: the rail takes 200 px at its left and the list the rest.
  */
 
 // (the constant lives in src/lib/legalDates.ts so the sitemap can read it without this layout; re-exported for the pages)
@@ -62,10 +63,10 @@ export default function ProseLayout({
 }) {
   const hasToc = !!toc && toc.length > 0;
   const column = (
-    <div className={cx(hasToc && "xl:grid xl:grid-cols-[minmax(0,1fr)_680px_minmax(0,1fr)] xl:gap-12")}>
+    <div className={cx(hasToc && (width === "prose" ? "xl:grid xl:grid-cols-[minmax(0,1fr)_680px_minmax(0,1fr)] xl:gap-12" : "xl:grid xl:grid-cols-[200px_minmax(0,1fr)] xl:gap-12"))}>
       {hasToc && (
         <nav aria-label={tocLabel} className="hidden xl:block">
-          <div className="sticky top-28 max-h-[calc(100vh-9rem)] max-w-[220px] overflow-y-auto">
+          <div className="sticky top-28 max-h-[calc(100vh-9rem)] max-w-[220px] overflow-y-auto pb-2">
             <p className="type-small font-medium text-ink-3">{tocLabel}</p>
             <ol className="mt-3 border-l border-line">
               {toc.map((entry) => (

@@ -10,6 +10,7 @@ import { appReleaseId } from "@/content/changelogId";
  * release on the page. The static HTML renders nothing (the same on the server and on the first client render), the note
  * appears after mount, so hydration never differs. Reads ChangelogLive (i18n/clientMessages.ts: PAGE_CLIENT_NAMESPACES["/changelog"]).
  * The page hands it the versions that have a release ("appVersions") instead of the changelog's data, so the client chunk stays small.
+ * --- plate-redesign --- A sentence over the filter, with its link: no box, no colour.
  */
 export default function ChangelogYourVersion({ appVersions }: { appVersions: readonly string[] }) {
   const t = useTranslations("ChangelogLive");
@@ -27,10 +28,10 @@ export default function ChangelogYourVersion({ appVersions }: { appVersions: rea
   if (!version) return null;
   const known = appVersions.includes(version);
   return (
-    <p role="status" className="mb-8 rounded-lg border border-accent-dim/60 bg-surface-1 px-4 py-3 text-md text-ink-2" data-testid="changelog-your-version">
+    <p role="status" className="mb-6 max-w-[42rem] text-base leading-[1.5] text-ink" data-testid="changelog-your-version">
       {t("youRun", { version })}{" "}
       {known && (
-        <a href={`#${appReleaseId(version)}`} className="font-medium text-accent hover:text-accent-strong">
+        <a href={`#${appReleaseId(version)}`} className="text-link font-medium">
           {t("jump")}
         </a>
       )}
