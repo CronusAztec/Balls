@@ -126,7 +126,7 @@ import { DEFAULT_FIGHT_LEAGUE_LABELS, FIGHT_LEAGUE_DATA_KEYS, FightLeagueDataset
 // --- fl-overhaul --- (Stage 3) the fonts the fast export waits for, the page's reduced motion
 import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
-import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, isHouseLook, noteClipPath } from "@/lib/clipLook";
+import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
 import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadFrame } from "@/lib/recording/headBlock";
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
@@ -1532,11 +1532,17 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- plate-redesign --- the house look (a run whose theme is "plate"): no glow, no reactive flashes, every wall at the
       // look's weight (8 px at 1080), through the switches the modes' renderers already read; the frame's head block opens
       // here and takes the words the canvas and the renderers hand over while they draw (lib/recording/headBlock.ts)
-      const house = houseRef.current;
+      // (a mode whose renderer does not draw the look yet plays its own look in the theme's colours: lib/clipLook.ts HOUSE_MODES)
+      const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());
       const houseVerdict = house && !!head.verdict; // (the frame before this one drew a verdict: the run is over)
       let p = pIn;
       if (house) {
         Object.assign(houseProps, pIn);
+        // (never a hue circle in the look: with Rainbow Walls on, as on a link that names the theme and no colour, the lines are bone)
+        if (houseProps.rainbowWalls) {
+          houseProps.rainbowWalls = false;
+          houseProps.circleColor = CLIP.bone;
+        }
         houseProps.showGlow = false;
         houseProps.showWallGlow = false;
         houseProps.reactiveBackground = false;

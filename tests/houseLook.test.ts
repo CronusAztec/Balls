@@ -180,6 +180,17 @@ describe("the canvas' wiring of the house look", () => {
     expect(canvas).not.toMatch(/=== "plate"|HOUSE_THEME_ID/);
   });
 
+  it("draws the look only on a mode whose renderer has it, so the head block's bands never frame a picture that is not in the look", () => {
+    expect(canvas).toContain("const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());");
+    expect(canvas).not.toContain("const house = houseRef.current;");
+    // every switch of the frame reads that one flag: the head block is opened and published by it
+    expect(canvas).toContain("publishHead(canvas, house ? head : null);");
+  });
+
+  it("never draws a hue circle in the look: with Rainbow Walls on (a link that names the theme and no colour) the lines are bone", () => {
+    expect(canvas).toMatch(/Object\.assign\(houseProps, pIn\);[^]{0,260}if \(houseProps\.rainbowWalls\) \{\s+houseProps\.rainbowWalls = false;\s+houseProps\.circleColor = CLIP\.bone;\s+\}/);
+  });
+
   it("turns the look's light off through the switches the mode renderers already read, and sets the line weight", () => {
     for (const line of ["houseProps.showGlow = false;", "houseProps.showWallGlow = false;", "houseProps.reactiveBackground = false;", "houseProps.wallThickness = clipLine(Math.min(sizeRef.current.width, sizeRef.current.height));"]) expect(canvas).toContain(line);
     // a copy, never the page's own props: the visitor's settings are not written

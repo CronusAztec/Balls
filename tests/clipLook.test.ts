@@ -5,7 +5,7 @@
  * before the theme existed reaches it.
  */
 import { describe, expect, it } from "vitest";
-import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipContrast, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, CLIP_PATH_MS, CLIP_PATH_POINTS, emptyClipPath, noteClipPath, isHouseLook } from "@/lib/clipLook";
+import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipContrast, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, CLIP_PATH_MS, CLIP_PATH_POINTS, emptyClipPath, noteClipPath, isHouseLook, HOUSE_MODES, houseLookDraws } from "@/lib/clipLook";
 import { everyLookRoute } from "@/lib/lookRoutes";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { THEMES, applyTheme, plainLookPatch, themeById, themeCarryOver } from "@/lib/themes";
@@ -117,6 +117,17 @@ describe("the one predicate: does this run want the house look?", () => {
     expect(isHouseLook(plate)).toBe(true);
     expect(isHouseLook({ themeId: "plate" })).toBe(true);
     for (const value of [{ themeId: "" }, { themeId: "Plate" }, { themeId: "neon" }, {}, null, undefined]) expect(isHouseLook(value)).toBe(false);
+  });
+
+  it("is drawn where a mode's renderer has the look: Classic and its ring family so far, each a mode of the catalog", () => {
+    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"]);
+    for (const mode of HOUSE_MODES) {
+      expect(MODE_IDS as readonly string[], mode).toContain(mode);
+      expect(houseLookDraws(mode), mode).toBe(true);
+    }
+    // a mode that paints its own stage or its own HUD plays its own look in the theme's colours until its renderer has the look
+    for (const mode of ["beatMachine", "beatDrop", "battle", "journey", "fightLeague", "drawingMachine", "paint", "Classic", "", null, undefined]) expect(houseLookDraws(mode), String(mode)).toBe(false);
+    for (const mode of MODE_IDS) expect(houseLookDraws(mode), mode).toBe(HOUSE_MODES.includes(mode));
   });
 
   it("is not the start look: no mode's default settings and no bare link ask for it", () => {

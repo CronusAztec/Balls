@@ -17,7 +17,11 @@
  *  - no link, preset or project file made before it reaches it: the reader keeps only ids of `THEMES`, "plate" was not one,
  *    and the link base's id is "". A run that merely has the same colours (a bone ring on #0b0b0d) is not the house look.
  * What the id switches on is renderer behaviour (flat shapes, no glow, the line weights below); the colours themselves stay
- * settings, so a visitor's own ball colour is drawn flat in their colour.
+ * settings, so a visitor's own ball colour is drawn flat in their colour. One setting the look overrules: a hue circle
+ * (Rainbow Walls) is never drawn in it, the lines are bone then (a link that names the theme and no colour, `theme=plate`
+ * alone, has the link base's rainbow).
+ *
+ * The id asks for the look; a mode has to draw it. `houseLookDraws(mode)` says which modes do so far.
  */
 
 /** The id of the house theme (lib/themes.ts `THEMES`; URL `theme=plate`). */
@@ -26,6 +30,22 @@ export const HOUSE_THEME_ID = "plate";
 /** Whether a settings object asks for the house look (see the file's head for why the id alone decides). */
 export function isHouseLook(settings: { themeId?: string | null } | null | undefined): boolean {
   return settings?.themeId === HOUSE_THEME_ID;
+}
+
+/**
+ * The modes whose picture is drawn in the house look so far (the engine's mode names; "target" is Countdown): Classic and
+ * its ring family. The theme's card is offered on every mode and a link may name the theme on any of them, but the look
+ * is more than its colours: a head block above the world, flat shapes, the mode's own count and verdict handed to the
+ * block. A mode whose renderer does none of that yet would get the head block's bands round a picture that is not in the
+ * look (Beat Machine's brown stage between two black bands, its subtitle cut short). So a mode that is not in this list
+ * plays its own look in the theme's colours, with its own title, counter and verdict, as under any other theme. A mode's
+ * lane adds it here when its renderer draws the look; with all fifty in, the list goes.
+ */
+export const HOUSE_MODES: readonly string[] = ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"];
+
+/** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */
+export function houseLookDraws(mode: string | null | undefined): boolean {
+  return !!mode && HOUSE_MODES.includes(mode);
 }
 
 /** The clip's colours, on the ground. */

@@ -37,7 +37,7 @@ import {
 } from "@/components/simulator/ringHouseRenderer";
 import { drawAccumulationField, drawAccumulationTimerRing, drawClassicFloor, drawColorMatchHalo, drawColorMatchRing, drawCountdownRing, drawEndGhost, drawRingFloor, type CountdownRingView } from "@/components/simulator/ringModesRenderer";
 import { drawShatterDamage, drawShatterShards, shatterBand } from "@/components/simulator/shatterRenderer";
-import { CLIP, CLIP_SET, clipHair, clipLine, clipRamp, clipWaiting, emptyClipPath } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, clipHair, clipLine, clipRamp, clipWaiting, emptyClipPath, houseLookDraws } from "@/lib/clipLook";
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
 import type { MultiplyView } from "@/lib/physics/modes/multiply";
@@ -116,6 +116,8 @@ describe("the frame's look", () => {
   it("names the six modes of the ring family by the engine's names", () => {
     for (const mode of ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"]) expect(isHouseRingMode(mode), mode).toBe(true);
     for (const mode of ["grow", "paint", "portal", "fightLeague", "", null, undefined]) expect(isHouseRingMode(mode), String(mode)).toBe(false);
+    // the family is drawn in the look: the canvas opens the house frame for each of its modes (lib/clipLook.ts HOUSE_MODES)
+    for (const mode of ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"]) expect(houseLookDraws(mode), mode).toBe(true);
   });
 });
 
