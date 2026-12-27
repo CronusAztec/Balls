@@ -1,5 +1,8 @@
 import { HIT_FLASH_MS, LIGHT_POP_MS, NOTE_PULSE_MS, REWIND_MS, angleOf, tileHue, type SongRingTuneId, type SongRingView } from "@/lib/physics/modes/songRing";
 import type { LiveHud } from "@/lib/watermark/liveLayout";
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseHash, houseNoteColor, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Song Ring (feature song-ring, lib/physics/modes/songRing.ts). The canvas calls, per frame:
@@ -34,14 +37,15 @@ export interface SongRingLabels {
   timeoutSub: (lit: number, total: number) => string;
 }
 
-const SONG_NAMES: Readonly<Record<SongRingTuneId, string>> = { twinkle: "TWINKLE TWINKLE", ode: "ODE TO JOY", elise: "FÜR ELISE", jacques: "FRÈRE JACQUES", mountain: "MOUNTAIN KING" };
+// --- plate-redesign --- (the names as they are written, not in capitals: the messages' SongRing.song_*)
+const SONG_NAMES: Readonly<Record<SongRingTuneId, string>> = { twinkle: "Twinkle Twinkle", ode: "Ode to Joy", elise: "Für Elise", jacques: "Frère Jacques", mountain: "Mountain King" };
 
 export const DEFAULT_SONG_RING_LABELS: SongRingLabels = {
-  caption: "NAME THE TUNE",
+  caption: "Name the tune",
   count: (lit, total) => `${lit}/${total}`,
   song: (id) => SONG_NAMES[id],
   doneSub: (notes, seconds) => `${notes} notes in ${seconds} s`,
-  timeoutTitle: "TIME'S UP",
+  timeoutTitle: "Time's up.",
   timeoutSub: (lit, total) => `${lit} of ${total} notes`,
 };
 
@@ -98,6 +102,29 @@ export function completeSeconds(view: Pick<SongRingView, "completeMs">): string 
   return (Math.max(0, view.completeMs) / 1000).toFixed(1);
 }
 
+// --- plate-redesign --- Song Ring in the house look (lib/clipLook.ts; the note as an event: houseEvents.ts)
+/*
+ * One flat ground: no bloom round the ring, no lit floor, no wedges of light, no radar sweep, no halo at the chord. The wall
+ * is a bone line of the look's weight. A note's arc stands on it, as tall as its pitch: an outline that waits until the ball
+ * finds it, then filled with its note's colour, the ramp by its pitch (vermilion the lowest, through amber, to bone the
+ * highest). The event is the note: an arc the ball lights, or the playhead plays, swells at full strength and settles; the
+ * arc the ball lights throws a few flat pieces. The playhead is a 3 px bone spoke with a bead on the wall. The count is the
+ * head block's, and the tune's name is the verdict.
+ */
+/** How much taller a lit arc stands for a moment when the ball lights it, when the playhead plays it (the finale: more) and at the chord. */
+export const SONG_HOUSE_POP = 0.55;
+export const SONG_HOUSE_SUNG = 0.4;
+export const SONG_HOUSE_FINALE = 0.75;
+/** The pieces the arc the ball lights throws, and how far (× the highest arc). */
+export const SONG_HOUSE_PIECES = 6;
+export const SONG_HOUSE_REACH = 1.5;
+
+/** An arc's colour in the house look: its note's, the ramp by its pitch level. */
+export function songHouseColor(level: number): string {
+  return houseNoteColor(level);
+}
+// --- end plate-redesign ---
+
 export class SongRingLayer {
   private countKey = -1;
   private countText = "";
@@ -132,10 +159,110 @@ export class SongRingLayer {
     this.halo = null;
   }
 
+  // --- plate-redesign ---
+  /** Song Ring's world in the house look, under the ball: the arcs, the wall, the playhead; and the notes' events. */
+  private drawHouseWorld(ctx: CanvasRenderingContext2D, view: SongRingView, h: HouseFrame) {
+    const L = view.layout;
+    if (!L) return;
+    const T = view.tiles;
+    const now = view.timeMs;
+    const R = L.radius;
+    const finale = view.phase === "finale" || view.phase === "rewind" || view.phase === "chord";
+    const chord = view.chordMs >= 0 ? houseStruck(now - view.chordMs, CHORD_FLASH_MS) : 0;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
+    // the arcs: an outline that waits, a filled arc in its note's colour once found; a played arc swells and settles
+    for (let i = 0; i < T.count; i++) {
+      const a0 = angleOf(T.start[i]) + TILE_GAP;
+      const a1 = angleOf(T.end[i]) - TILE_GAP;
+      if (!(a1 > a0)) continue;
+      const lit = view.litMs[i] >= 0;
+      const note = songHouseColor(T.level[i]);
+      const pop = lit ? houseStruck(now - view.litMs[i], LIGHT_POP_MS) : 0;
+      const sung = lit ? Math.max(houseStruck(now - view.playMs[i], NOTE_PULSE_MS), chord) : 0;
+      const tall = tileHeight(view, i) * (1 + SONG_HOUSE_POP * pop + (finale ? SONG_HOUSE_FINALE : SONG_HOUSE_SUNG) * sung);
+      ctx.beginPath();
+      if (lit) {
+        ctx.arc(L.cx, L.cy, R + tall, a0, a1);
+        ctx.arc(L.cx, L.cy, R, a1, a0, true);
+        ctx.closePath();
+        ctx.fillStyle = note;
+        ctx.fill();
+      } else {
+        // (the outline sits inside the arc's own shape, so a found arc is not bigger than it promised)
+        const inset = 0.5 * h.hair;
+        const da = inset / Math.max(1, R);
+        if (!(a1 - da > a0 + da) || !(tall > 2 * inset)) continue;
+        ctx.arc(L.cx, L.cy, R + tall - inset, a0 + da, a1 - da);
+        ctx.arc(L.cx, L.cy, R + 0.5 * h.line + inset, a1 - da, a0 + da, true);
+        ctx.closePath();
+        ctx.lineWidth = h.hair;
+        ctx.strokeStyle = h.waiting;
+        ctx.stroke();
+      }
+    }
+    // the wall, and on it the stretch the ball just struck: twice the weight, in the arc's note
+    ctx.lineWidth = h.line;
+    ctx.strokeStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(L.cx, L.cy, R, 0, TWO_PI);
+    ctx.stroke();
+    for (let i = 0; i < T.count; i++) {
+      const hit = houseStruck(now - view.hitMs[i], HIT_FLASH_MS);
+      if (!(hit > 0)) continue;
+      ctx.lineWidth = h.line * (1 + hit);
+      ctx.strokeStyle = houseSettle(songHouseColor(T.level[i]), h.color, hit);
+      ctx.beginPath();
+      ctx.arc(L.cx, L.cy, R, angleOf(T.start[i]) + TILE_GAP, angleOf(T.end[i]) - TILE_GAP);
+      ctx.stroke();
+    }
+    // the finale: every note sends one 3 px ring from the hub out to the wall, in its colour
+    if (finale) {
+      for (let i = 0; i < T.count; i++) drawHouseWiden(ctx, L.cx, L.cy, now - view.playMs[i], L.hub, R - 0.5 * h.line, songHouseColor(T.level[i]), h.hair, RIPPLE_MS);
+    }
+    // the chord: one bone ring out of the wall
+    if (view.chordMs >= 0) drawHouseWiden(ctx, L.cx, L.cy, now - view.chordMs, R + L.bandMax, R + 2.2 * L.bandMax, h.color, h.hair, CHORD_FLASH_MS);
+    // the playhead: a 3 px spoke from the hub to past the highest arc, with a bead on the wall
+    if (view.phase !== "chord" && view.phase !== "timeout") {
+      const a = angleOf(view.head);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const reach = R + L.bandMax + 0.5 * h.line;
+      ctx.lineWidth = h.hair;
+      ctx.strokeStyle = h.color;
+      ctx.beginPath();
+      ctx.moveTo(L.cx + cos * L.hub, L.cy + sin * L.hub);
+      ctx.lineTo(L.cx + cos * reach, L.cy + sin * reach);
+      ctx.stroke();
+      drawHouseDisc(ctx, L.cx + cos * R, L.cy + sin * R, h.line, h.color);
+    }
+    drawHouseDisc(ctx, L.cx, L.cy, L.hub, h.color);
+    ctx.restore();
+  }
+
+  /** Over the ball in the house look: the flat pieces the arc the ball just lit throws outward. */
+  private drawHouseEffects(ctx: CanvasRenderingContext2D, view: SongRingView, h: HouseFrame) {
+    const L = view.layout;
+    if (!L) return;
+    const T = view.tiles;
+    for (let i = 0; i < T.count; i++) {
+      const age = view.timeMs - view.litMs[i];
+      if (!(view.litMs[i] >= 0) || !(age >= 0 && age < LIGHT_POP_MS)) continue;
+      const mid = (angleOf(T.start[i]) + angleOf(T.end[i])) / 2;
+      const from = L.radius + tileHeight(view, i);
+      drawHousePieces(ctx, L.cx + Math.cos(mid) * from, L.cy + Math.sin(mid) * from, age, SONG_HOUSE_PIECES, i + 31 * Math.floor(houseHash(i, T.count) * 97), SONG_HOUSE_REACH * L.bandMax, 2.2 * h.line, h.hair, songHouseColor(T.level[i]), mid, 0.9 * (angleOf(T.end[i]) - angleOf(T.start[i])), LIGHT_POP_MS);
+    }
+  }
+  // --- end plate-redesign ---
+
   /** Under the balls: the staff, the tiles, the wall, the hub, the ripples and the playhead. */
   drawWorld(ctx: CanvasRenderingContext2D, view: SongRingView, opts: SongRingRenderOptions) {
     const L = view.layout;
     if (!L) return;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseWorld(ctx, view, house);
     const T = view.tiles;
     const now = view.timeMs;
     const k = L.side / 450;
@@ -345,6 +472,8 @@ export class SongRingLayer {
   drawEffects(ctx: CanvasRenderingContext2D, view: SongRingView) {
     const L = view.layout;
     if (!L) return;
+    const house = houseFrame(); // --- plate-redesign --- (no sparks, no halo: the lit arc's flat pieces)
+    if (house) return this.drawHouseEffects(ctx, view, house);
     ctx.save();
     ctx.globalAlpha = 1;
     for (let i = 0; i < view.sparkCount; i++) {
@@ -388,7 +517,7 @@ export class SongRingLayer {
   drawOverlay(ctx: CanvasRenderingContext2D, view: SongRingView, labels: SongRingLabels) {
     const L = view.layout;
     this.hudBox.w = 0;
-    if (!L) return;
+    if (!L || houseFrame()) return; // --- plate-redesign --- (the house look: the count is the head block's, the canvas hands it over)
     // (from the chord – or the timeout – on the middle is the canvas' end banner's: the tune's name on its plate)
     if (view.chordMs >= 0 || view.timeoutMs >= 0) return;
     const hubR = this.hubRadius(view);
@@ -410,19 +539,19 @@ export class SongRingLayer {
     ctx.globalAlpha = 1;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     // (white on the hub's dark disc: it needs no shadow, and a blurred one would cost a pass every frame)
     ctx.fillStyle = "#ffffff";
     ctx.fillText(this.countText, L.cx, L.cy - 0.016 * L.side);
     const cfs = 0.027 * L.side;
-    ctx.font = `700 ${cfs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(cfs.toFixed(1)), 700);
     if (labels.caption !== this.captionKey) {
       // (a longer caption of another language is drawn narrower, never past the hub)
       this.captionKey = labels.caption;
       const w = ctx.measureText(labels.caption).width / L.side;
       this.captionScale = w > 0.235 ? 0.235 / w : 1;
     }
-    if (this.captionScale !== 1) ctx.font = `700 ${(cfs * this.captionScale).toFixed(1)}px sans-serif`;
+    if (this.captionScale !== 1) ctx.font = textFont(Number((cfs * this.captionScale).toFixed(1)), 700);
     ctx.fillStyle = "rgba(226, 232, 255, 0.9)";
     ctx.fillText(labels.caption, L.cx, L.cy + 0.064 * L.side);
     ctx.restore();

@@ -1,5 +1,9 @@
 import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexView } from "@/lib/physics/modes/vortex";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { FunnelLayer } from "./funnelRenderer"; // --- funnel-spin --- the perspective view and the ring release's overlay
+import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseNoteColor, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Sound Vortex (feature gerald-vortex, lib/physics/modes/vortex.ts). The canvas calls, per frame:
@@ -41,10 +45,10 @@ export interface VortexLabels {
 }
 
 export const DEFAULT_VORTEX_LABELS: VortexLabels = {
-  title: "SOUND VORTEX",
+  title: "Sound vortex", // --- plate-redesign --- (sentence case, as the messages' Vortex.canvasTitle)
   swallowed: (n, total) => `${n} / ${total} swallowed`,
-  pews: (n) => `IN: ${n}`, // --- tone-sweep --- (the messages' Vortex.canvasPews and canvasDone)
-  done: "ALL IN",
+  pews: (n) => `In: ${n}`, // --- tone-sweep --- (the messages' Vortex.canvasPews and canvasDone)
+  done: "All in.",
   doneSub: (balls, notes) => `${balls} ball${balls !== 1 ? "s" : ""} swallowed · ${notes} notes`,
   funnelTitle: "why marbles speed up in a funnel", // --- funnel-spin ---
   lapTime: (seconds) => `lap ${seconds} s`,
@@ -81,6 +85,31 @@ function splashTurn(n: number) {
   return (x - Math.floor(x)) * TWO_PI;
 }
 
+// --- plate-redesign --- the Sound Vortex in the house look (lib/clipLook.ts; the note as an event: houseEvents.ts)
+/*
+ * One flat ground: no depth gradient under the funnel, no darkening throat, no lime lip, no white flash. The rim is a bone
+ * line of the look's weight; the spiral arms and the sound rings are 3 px guides. A marble is a flat disc in the colour of
+ * the note it is at: the ramp by its depth, vermilion at the rim (the lowest ring), through amber, to bone by the hole
+ * (the highest). The event is the note: a ring a marble sinks past lights in its note's colour at the look's full weight,
+ * swells and settles back to a guide. A swallowed marble throws one 3 px ring out of the hole and a few flat pieces.
+ */
+/** How long (ms of simulation time) a struck ring takes to settle, and how much thicker than the look's line it is at the strike. */
+export const VORTEX_HOUSE_NOTE_MS = 600;
+export const VORTEX_HOUSE_RING_SWELL = 1.6;
+/** The pieces a swallowed marble throws. */
+export const VORTEX_HOUSE_PIECES = 7;
+
+/** The pitch share of ring `i` of `n` (ring 0, at the rim, is the lowest note). */
+export function vortexRingShare(i: number, n: number): number {
+  return n > 1 ? Math.max(0, Math.min(1, i / (n - 1))) : 0.5;
+}
+
+/** A marble's colour in the house look at radius `r` of the funnel: the ramp by its depth. */
+export function vortexHouseColor(field: VortexView["field"], r: number): string {
+  return houseNoteColor(vortexDepth(field, r));
+}
+// --- end plate-redesign ---
+
 export class VortexLayer {
   private bgKey = "";
   private bg: CanvasGradient | null = null;
@@ -104,8 +133,117 @@ export class VortexLayer {
   /** --- funnel-spin --- The perspective's marbles, far to near, and the front lip over them (--- review fix --- or the ring release's from above). */
   drawBodies(ctx: CanvasRenderingContext2D, view: VortexView, opts: VortexRenderOptions) {
     if (view.funnel.view === "perspective") this.funnel.drawBodies(ctx, view, opts);
+    else if (houseFrame()) this.drawHouseBodies(ctx, view, opts); // --- plate-redesign ---
     else this.funnel.drawTopBodies(ctx, view, opts);
   }
+
+  // --- plate-redesign ---
+  /** The funnel from above in the house look, under the marbles: the turning arms and the rings as guides, a struck ring in its note's colour, the bone rim, the hole. */
+  private drawHouseWorld(ctx: CanvasRenderingContext2D, view: VortexView, h: HouseFrame) {
+    const f = view.field;
+    const { cx, cy, rim, hole } = f;
+    const t = view.timeMs / 1000;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    // the arms: logarithmic spirals turning with the marbles, their dashes flowing inward (a guide: 3 px, the ghost colour)
+    const turn = view.dir * ARM_SPIN * t;
+    const span = ARM_TURNS * TWO_PI * view.dir;
+    const ratio = hole / rim;
+    ctx.lineCap = "butt";
+    this.dash[0] = Math.max(6, 0.03 * rim);
+    this.dash[1] = Math.max(8, 0.045 * rim);
+    ctx.setLineDash(this.dash);
+    ctx.lineDashOffset = -t * 0.12 * rim;
+    ctx.lineWidth = h.hair;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.beginPath();
+    for (let a = 0; a < ARMS; a++) {
+      const base = turn + (a * TWO_PI) / ARMS;
+      for (let i = 0; i <= ARM_POINTS; i++) {
+        const u = i / ARM_POINTS;
+        const r = rim * Math.pow(ratio, u);
+        const th = base + span * u;
+        if (i === 0) ctx.moveTo(cx + r * Math.cos(th), cy + r * Math.sin(th));
+        else ctx.lineTo(cx + r * Math.cos(th), cy + r * Math.sin(th));
+      }
+    }
+    ctx.stroke();
+    ctx.setLineDash(this.noDash);
+    // the sound rings: guides that wait; a ring a marble sank past is its note, at the look's full weight, and settles
+    for (let i = 0; i < f.ringCount; i++) {
+      const struck = houseStruck(view.timeMs - view.ringHitMs[i], VORTEX_HOUSE_NOTE_MS);
+      ctx.lineWidth = struck > 0 ? h.hair + (h.line * houseSwell(struck, VORTEX_HOUSE_RING_SWELL) - h.hair) * Math.min(1, 2.5 * struck) : h.hair;
+      ctx.strokeStyle = struck > 0 ? houseSettle(houseNoteColor(vortexRingShare(i, f.ringCount)), h.waiting, struck) : h.waiting;
+      ctx.beginPath();
+      ctx.arc(cx, cy, f.rings[i], 0, TWO_PI);
+      ctx.stroke();
+    }
+    // the rim: what holds the marbles
+    ctx.lineWidth = h.line;
+    ctx.strokeStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rim, 0, TWO_PI);
+    ctx.stroke();
+    // the hole: the ground, its lip a bone line that swells flat when it swallows a marble
+    const since = view.timeMs - view.lastSwallowMs;
+    const pulse = houseStruck(since, 500);
+    ctx.fillStyle = h.ground;
+    ctx.beginPath();
+    ctx.arc(cx, cy, hole, 0, TWO_PI);
+    ctx.fill();
+    ctx.lineWidth = h.hair + (h.line - h.hair) * Math.max(0.35, pulse);
+    ctx.strokeStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, hole + 0.5 * ctx.lineWidth, 0, TWO_PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Over the marbles in the house look: one 3 px ring round a marble that just played, the last marble's ring out of the hole, a swallowed marble's ring and pieces. */
+  private drawHouseEffects(ctx: CanvasRenderingContext2D, view: VortexView, opts: VortexRenderOptions, h: HouseFrame) {
+    const f = view.field;
+    const { cx, cy, rim, hole } = f;
+    const now = view.timeMs;
+    for (let s = 0; s < view.slotCount; s++) {
+      if (view.slotState[s] !== SLOT_FLYING) continue;
+      const age = now - view.slotNoteMs[s];
+      if (!(age >= 0 && age < NOTE_PULSE_MS)) continue;
+      const size = opts.ballRadius * depthRadiusScale(vortexDepth(f, view.slotR[s]), view.settings.depthScale);
+      drawHouseWiden(ctx, view.slotX[s], view.slotY[s], age, 1.3 * size, 3.2 * size, vortexHouseColor(f, view.slotR[s]), h.hair, NOTE_PULSE_MS);
+    }
+    // (the ring release's last marble down the hole: one bone ring from the hole out to the rim, no flash)
+    if (view.funnel.doneMs >= 0) drawHouseWiden(ctx, cx, cy, now - view.funnel.doneMs, hole, hole + 0.9 * (rim - hole), h.color, h.hair, VORTEX_FINALE_MS);
+    const first = Math.max(0, view.splashCount - MAX_SPLASHES);
+    const gone = houseNoteColor(1); // (a marble at the hole is at the top of the ramp)
+    for (let n = first; n < view.splashCount; n++) {
+      const k = n % MAX_SPLASHES;
+      const age = now - view.splashMs[k];
+      if (!(age >= 0 && age < SPLASH_MS)) continue;
+      drawHouseWiden(ctx, cx, cy, age, hole, hole + 0.3 * rim, gone, h.hair, SPLASH_MS);
+      drawHousePieces(ctx, view.splashX[k], view.splashY[k], age, VORTEX_HOUSE_PIECES, n, hole + 0.2 * rim, Math.max(4, 0.03 * rim), h.hair, gone, 0, TWO_PI, 0.6 * SPLASH_MS);
+    }
+  }
+
+  /** The ring release's marbles from above in the house look: flat discs in their note's colour (the ramp by depth). */
+  private drawHouseBodies(ctx: CanvasRenderingContext2D, view: VortexView, opts: VortexRenderOptions) {
+    const f = view.field;
+    if (!(f.rim > 0)) return;
+    const depth = view.settings.depthScale;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    for (let s = 0; s < view.slotCount; s++) {
+      if (view.slotState[s] !== SLOT_FLYING) continue;
+      const struck = houseStruck(view.timeMs - view.slotNoteMs[s], NOTE_PULSE_MS);
+      drawHouseDisc(ctx, view.slotX[s], view.slotY[s], Math.max(1, opts.ballRadius * depthRadiusScale(vortexDepth(f, view.slotR[s]), depth)) * houseSwell(struck, 0.35), vortexHouseColor(f, view.slotR[s]));
+    }
+    ctx.restore();
+  }
+
+  /** A ball's colour in the house look where the page's ball pass draws the balls (the stagger release from above): its note's, by its depth. */
+  houseBallColor(view: VortexView, x: number, y: number): string {
+    return vortexHouseColor(view.field, Math.hypot(x - view.field.cx, y - view.field.cy));
+  }
+  // --- end plate-redesign ---
 
   private hsla(h: number, l: number, a: number) {
     const alpha = Math.max(0, Math.min(100, Math.round(100 * a)));
@@ -129,6 +267,8 @@ export class VortexLayer {
     const f = view.field;
     if (!(f.rim > 0)) return;
     if (view.funnel.view === "perspective") return this.funnel.drawWorld(ctx, view, opts); // --- funnel-spin ---
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseWorld(ctx, view, house);
     const { cx, cy, rim, hole } = f;
     const t = view.timeMs / 1000;
     ctx.save();
@@ -224,6 +364,8 @@ export class VortexLayer {
     const f = view.field;
     if (!(f.rim > 0)) return;
     if (view.funnel.view === "perspective") return this.funnel.drawEffects(ctx, view); // --- funnel-spin ---
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseEffects(ctx, view, opts, house);
     const { cx, cy, rim, hole } = f;
     const now = view.timeMs;
     ctx.save();
@@ -318,7 +460,7 @@ export class VortexLayer {
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: VortexView, labels: VortexLabels, inset = 0, hud = false /* --- funnel-spin --- (the loop HUD is on) */) {
     const f = view.field;
-    if (!(f.size > 0)) return;
+    if (!(f.size > 0) || houseFrame()) return; // --- plate-redesign --- (the house look: the count is the head block's, the canvas hands it over)
     // --- funnel-spin --- the ring release: its own title and lap readout (none with the loop HUD, which carries them)
     if (view.funnel.release === "rings") return this.funnel.drawOverlay(ctx, view, { title: labels.funnelTitle ?? DEFAULT_VORTEX_LABELS.funnelTitle ?? "", lapTime: labels.lapTime ?? DEFAULT_VORTEX_LABELS.lapTime ?? String }, inset, hud);
     const left = f.cx - f.size / 2 + 0.035 * f.size;
@@ -327,10 +469,10 @@ export class VortexLayer {
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.fillText(labels.title, left, top + 0.6 * fs);
-    ctx.font = `600 ${(0.8 * fs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number((0.8 * fs).toFixed(1)), 700);
     ctx.fillStyle = "#93d119";
     ctx.fillText(view.settings.loop ? labels.pews(view.swallowed) : labels.swallowed(view.swallowed, view.slotCount), left, top + 1.85 * fs);
     ctx.restore();

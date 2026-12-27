@@ -1,0 +1,548 @@
+import fs from "fs";
+import path from "path";
+import { afterEach, describe, expect, it } from "vitest";
+import { BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
+import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
+import { DROP_HOUSE_NOTE_MS, DropHouseNotes, drawDropHouse, drawDropHouseFinale, drawDropLit, dropHouseBallColor, dropPitchShare } from "@/components/simulator/dropRenderer";
+import { HOUSE_NOTE_HOLD, houseNoteColor } from "@/components/simulator/houseEvents";
+import { beginHouse, endHouse, houseFrame } from "@/components/simulator/ringHouseRenderer";
+import { DEFAULT_SONG_RING_LABELS, SongRingLayer, songHouseColor } from "@/components/simulator/songRingRenderer";
+import { DEFAULT_VORTEX_LABELS, VortexLayer, vortexHouseColor, vortexRingShare } from "@/components/simulator/vortexRenderer";
+import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, houseLookDraws } from "@/lib/clipLook";
+import { BEAT_DROP_KINDS } from "@/lib/simulation/beatDropPlan";
+import type { PhysicsEngine } from "@/lib/physics/engine";
+import { verdictWords } from "@/lib/recording/clipText";
+import { counterOfText } from "@/lib/recording/headBlock";
+import { settingsFromSearchParams } from "@/lib/settings";
+import { createEngineForSettings } from "@/lib/simulation/finder";
+import en from "../messages/en.json";
+import es from "../messages/es.json";
+import pl from "../messages/pl.json";
+import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+
+/*
+ * --- plate-redesign --- The five music modes in the house look: Ball Drop, Beat Drop, Beat Machines, Song Ring and Sound
+ * Vortex. The note is the event: a struck peg, pad, key, arc or ring lights at full strength and settles, on one flat
+ * ground with no glow, no gradient and no words of the mode's own (the count and the ending are the head block's). In
+ * every other look each renderer draws what it drew.
+ */
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+const canvasSource = read("src/components/simulator/Canvas.tsx");
+const MUSIC_MODES = ["drop", "beatDrop", "beatMachine", "songRing", "vortex"] as const;
+const RENDERERS = ["houseEvents.ts", "dropRenderer.ts", "beatDropRenderer.ts", "beatMachineRenderer.ts", "songRingRenderer.ts", "vortexRenderer.ts", "funnelRenderer.ts"];
+const HEX = /^#[0-9a-f]{6}$/;
+const SIDE = 1080;
+const STEP = 1000 / 60;
+
+interface Drawn {
+  name: string;
+  args: unknown[];
+  stroke: unknown;
+  fill: unknown;
+  alpha: number;
+  width: number;
+  font: string;
+  blur: number;
+}
+
+/** A fake canvas whose drawing calls remember the state they were made with. */
+function recorder(): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Drawn[] } {
+  const ctx = fakeCanvas(SIDE, SIDE).ctx;
+  const drawn: Drawn[] = [];
+  for (const name of ["stroke", "fill", "fillText", "strokeText", "fillRect", "strokeRect"]) {
+    const logged = ctx[name] as (...args: unknown[]) => unknown;
+    ctx[name] = (...args: unknown[]) => {
+      drawn.push({ name, args, stroke: ctx.strokeStyle, fill: ctx.fillStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, font: ctx.font, blur: ctx.shadowBlur });
+      return logged(...args);
+    };
+  }
+  return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
+}
+
+const balanced = (ctx: FakeContext) => ctx.calls.filter((c) => c.name === "save").length === ctx.calls.filter((c) => c.name === "restore").length;
+const gradients = (ctx: FakeContext) => ctx.calls.filter((c) => /Gradient/.test(c.name)).length;
+const fills = (drawn: Drawn[]) => drawn.filter((d) => d.name === "fill" || d.name === "fillRect").map((d) => d.fill);
+const strokes = (drawn: Drawn[]) => drawn.filter((d) => d.name === "stroke").map((d) => d.stroke);
+const words = (drawn: Drawn[]) => drawn.filter((d) => d.name === "fillText" || d.name === "strokeText").map((d) => String(d.args[0]));
+
+/** A house frame is flat: nothing glows, no gradient is made, every colour is one flat #rrggbb, and the context is left as it was found. */
+function expectFlat(ctx: FakeContext, drawn: Drawn[], label: string) {
+  expect(drawn.length, label).toBeGreaterThan(0);
+  expect(drawn.filter((d) => d.blur !== 0), label).toEqual([]);
+  expect(gradients(ctx), label).toBe(0);
+  for (const color of [...fills(drawn), ...strokes(drawn)]) expect(String(color), label).toMatch(HEX);
+  expect(ctx.globalCompositeOperation, label).toBe("source-over");
+  expect(balanced(ctx), label).toBe(true);
+}
+
+/** The engine of a link at its start settings, on a square page. */
+function engineOf(query: string, seed = 1): PhysicsEngine {
+  const s = settingsFromSearchParams(new URLSearchParams(query));
+  return createEngineForSettings(physicsConfigOfSettings(s, { width: SIDE, height: SIDE }), s.mode, modeSettingsOfSettings(s), seed);
+}
+
+function run(engine: PhysicsEngine, seconds: number, each?: () => void) {
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    engine.update(STEP, 0);
+    engine.consumeSoundEvents();
+    each?.();
+  }
+}
+
+afterEach(() => endHouse());
+
+describe("the house look's list", () => {
+  it("holds the five music modes, drawn in the look when the theme asks for it", () => {
+    for (const mode of MUSIC_MODES) {
+      expect(HOUSE_MODES, mode).toContain(mode);
+      expect(houseLookDraws(mode), mode).toBe(true);
+    }
+  });
+});
+
+describe("Ball Drop in the house look", () => {
+  const board = () => {
+    const engine = engineOf("mode=drop");
+    const notes = new DropHouseNotes();
+    const spread = engine.getDropSettings().sizeVariation;
+    const note = () => notes.note(engine.getDropView(), engine.getObstacles(), engine.getBalls(), spread);
+    return { engine, notes, spread, note };
+  };
+
+  it("colours a ball by its note: the biggest, lowest ball vermilion, the smallest, highest bone", () => {
+    expect(dropPitchShare(1, 0)).toBe(0.5);
+    const spread = 0.6;
+    const big = dropPitchShare(1 + spread * 0.75, spread);
+    const small = dropPitchShare(1 - spread * 0.75, spread);
+    expect(big).toBe(0);
+    expect(small).toBe(1);
+    expect(dropPitchShare(1, spread)).toBeGreaterThan(0);
+    expect(dropPitchShare(1, spread)).toBeLessThan(1);
+    expect(dropPitchShare(0.8, spread)).toBeGreaterThan(dropPitchShare(1.2, spread));
+    expect(dropHouseBallColor({ radiusScale: 1 + spread * 0.75 }, spread)).toBe(CLIP.vermilion);
+    expect(dropHouseBallColor({ radiusScale: 1 - spread * 0.75 }, spread)).toBe(CLIP.bone);
+    expect(dropHouseBallColor({ radiusScale: 99 }, spread)).toBe(CLIP.vermilion);
+  });
+
+  it("draws bone walls and pegs, and a struck peg in the colour of the ball that struck it, swollen, settling back to bone", () => {
+    const { engine, notes, spread, note } = board();
+    const h = beginHouse(SIDE);
+    // run until a peg was struck within the note's full-strength hold
+    let struckPeg = -1;
+    for (let i = 0; i < 60 * 12 && struckPeg < 0; i++) {
+      run(engine, 1 / 60, note);
+      const view = engine.getDropView();
+      const obstacles = engine.getObstacles();
+      for (let o = view.wallCount; o < obstacles.length; o++) {
+        if (obstacles[o].kind === "circle" && view.litMs[o] >= 0 && view.timeMs - view.litMs[o] < 0.3 * HOUSE_NOTE_HOLD * DROP_HOUSE_NOTE_MS) struckPeg = o;
+      }
+    }
+    expect(struckPeg).toBeGreaterThanOrEqual(0);
+    const view = engine.getDropView();
+    const obstacles = engine.getObstacles();
+    const { ctx, g, drawn } = recorder();
+    drawDropHouse(g, view, obstacles, notes, h);
+    expectFlat(ctx, drawn, "the board");
+    expect(words(drawn)).toEqual([]);
+    // the walls: one bone stroke at the look's line
+    expect(drawn[0]).toMatchObject({ name: "stroke", stroke: CLIP.bone, width: clipLine(SIDE) });
+    // the struck peg: its note's own colour, larger than it rests
+    const peg = obstacles[struckPeg] as { x: number; y: number; radius: number };
+    const arcs = ctx.calls.filter((c) => c.name === "arc").map((c) => c.args as number[]);
+    // (two arcs at the peg: the one 3 px ring its hit throws, then the peg itself)
+    const atPeg = arcs.filter((a) => a[0] === peg.x && a[1] === peg.y);
+    expect(atPeg.length).toBe(2);
+    expect(atPeg[1][2]).toBeGreaterThan(2 * Math.max(peg.radius, 0.55 * h.line));
+    expect(drawn.some((d) => d.name === "stroke" && d.width === h.hair && d.stroke === houseNoteColor(notes.shareOf(struckPeg)))).toBe(true);
+    const note1 = houseNoteColor(notes.shareOf(struckPeg));
+    expect(fills(drawn)).toContain(note1);
+    expect(note1).toBe(houseNoteColor(dropPitchShare(engine.getBalls().reduce((best, ball) => (Math.hypot(ball.x - peg.x, ball.y - peg.y) < Math.hypot(best.x - peg.x, best.y - peg.y) ? ball : best)).radiusScale ?? 1, spread)));
+    // a peg nothing struck is bone at its own size; and long after, the struck one is bone again
+    const quiet = obstacles.findIndex((o, i) => i >= view.wallCount && o.kind === "circle" && view.litMs[i] < 0);
+    expect(quiet).toBeGreaterThanOrEqual(0);
+    const quietPeg = obstacles[quiet] as { x: number; y: number; radius: number };
+    expect(arcs.filter((a) => a[0] === quietPeg.x && a[1] === quietPeg.y).map((a) => a[2])).toEqual([Math.max(quietPeg.radius, 0.55 * h.line)]);
+    const later = recorder();
+    drawDropHouse(later.g, { ...view, timeMs: view.litMs[struckPeg] + DROP_HOUSE_NOTE_MS + 4000, litMs: view.litMs.map((ms, i) => (i === struckPeg ? ms : -1)) }, obstacles, notes, h);
+    expect(new Set(fills(later.drawn))).toEqual(new Set([CLIP.bone]));
+  });
+
+  it("starts its notes over when the run does, and draws its finale flat: one 3 px ring a ball that clicks into place", () => {
+    const { engine, notes, spread, note } = board();
+    const h = beginHouse(SIDE);
+    run(engine, 30, note);
+    const view = engine.getDropView();
+    expect(view.lockMs.size).toBeGreaterThan(0);
+    const [id, at] = [...view.lockMs.entries()].at(-1)!;
+    const { ctx, g, drawn } = recorder();
+    drawDropHouseFinale(g, { ...view, timeMs: at + 100, settledMs: -1, chordMs: -1, cycleFromMs: -1 }, engine.getBalls().filter((ball) => ball.id === id), spread, h);
+    expectFlat(ctx, drawn, "the finale");
+    expect(drawn.map((d) => [d.name, d.width])).toEqual([["stroke", clipHair(SIDE)]]);
+    expect(notes.shareOf(-1)).toBe(0.5);
+    // a fresh run on the same latch: every peg is unknown again
+    const again = engineOf("mode=drop");
+    notes.note(again.getDropView(), again.getObstacles(), again.getBalls(), spread);
+    for (let i = 0; i < again.getObstacles().length; i++) expect(notes.shareOf(i)).toBe(0.5);
+  });
+
+  it("keeps today's lit pegs in every other look", () => {
+    const { engine, note } = board();
+    run(engine, 6, note);
+    const { ctx, g, drawn } = recorder();
+    drawDropLit(g, engine.getDropView(), engine.getObstacles(), 4);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(ctx.calls.length).toBeGreaterThan(0);
+    expect(houseFrame()).toBeNull();
+    expect(canvasSource).toContain("const dropHouse = houseLook && engine.isDropMode() ? houseLook : null;");
+    expect(canvasSource).toContain("else if (engine.isDropMode()) drawDropFinale(");
+  });
+});
+
+describe("Sound Vortex in the house look", () => {
+  const opts = { wallAlpha: () => "rgba(255,255,255,0.5)", rainbow: true, wallThickness: 4, showWallGlow: true, ballRadius: 10 };
+
+  it("puts the rings and the marbles on the ramp: vermilion at the rim, bone by the hole", () => {
+    expect(vortexRingShare(0, 8)).toBe(0);
+    expect(vortexRingShare(7, 8)).toBe(1);
+    expect(vortexRingShare(0, 1)).toBe(0.5);
+    const engine = engineOf("mode=vortex&vxrl=rings");
+    const field = engine.getVortexView().field;
+    expect(vortexHouseColor(field, field.entry)).toBe(CLIP.vermilion);
+    expect(vortexHouseColor(field, field.hole)).toBe(CLIP.bone);
+    expect(vortexHouseColor(field, Math.sqrt(field.entry * field.hole))).toBe(CLIP.amber);
+    expect(new VortexLayer().houseBallColor(engine.getVortexView(), field.cx + field.entry, field.cy)).toBe(CLIP.vermilion);
+  });
+
+  for (const [name, query] of [["the perspective", "mode=vortex&vxrl=rings"], ["the view from above", "mode=vortex&vxrl=rings&vxv=top"]] as const) {
+    it(`draws ${name} flat, with no words of its own, a bone rim at the look's line, and today's picture in every other look`, () => {
+      const engine = engineOf(query);
+      run(engine, 9);
+      const view = engine.getVortexView();
+      const layer = new VortexLayer();
+      const old = recorder();
+      layer.drawWorld(old.g, view, opts);
+      if (layer.drawsBodies(view)) layer.drawBodies(old.g, view, opts);
+      layer.drawEffects(old.g, view, opts);
+      layer.drawOverlay(old.g, view, DEFAULT_VORTEX_LABELS);
+      const oldColors = [...fills(old.drawn), ...strokes(old.drawn)].map(String);
+      expect(gradients(old.ctx) + oldColors.filter((c) => !HEX.test(c)).length).toBeGreaterThan(0);
+      expect(words(old.drawn).length).toBeGreaterThan(0);
+      for (const d of old.drawn.filter((d) => d.name === "fillText")) expect(d.font).toContain("Archivo");
+
+      const h = beginHouse(SIDE);
+      const { ctx, g, drawn } = recorder();
+      layer.drawWorld(g, view, opts);
+      if (layer.drawsBodies(view)) layer.drawBodies(g, view, opts);
+      layer.drawEffects(g, view, opts);
+      layer.drawOverlay(g, view, DEFAULT_VORTEX_LABELS);
+      expectFlat(ctx, drawn, name);
+      expect(words(drawn)).toEqual([]);
+      expect(drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && d.width === h.line)).toBe(true);
+      for (const d of drawn.filter((d) => d.name === "stroke")) expect([h.line, h.hair].some((w) => d.width >= w - 1e-9), `${name} ${d.width}`).toBe(true);
+    });
+  }
+
+  it("says its words in sentence case, the count split for the head block", () => {
+    expect([DEFAULT_VORTEX_LABELS.title, DEFAULT_VORTEX_LABELS.done, DEFAULT_VORTEX_LABELS.pews(4)]).toEqual(["Sound vortex", "All in.", "In: 4"]);
+    expect(counterOfText(DEFAULT_VORTEX_LABELS.swallowed(3, 12))).toMatchObject({ value: "3" });
+    expect(canvasSource).toContain("handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : VX.swallowed(vortexView.swallowed, vortexView.slotCount));");
+  });
+});
+
+describe("Song Ring in the house look", () => {
+  const opts = { wallAlpha: () => "rgba(255,255,255,0.5)", wallThickness: 4, showWallGlow: true };
+
+  it("puts the arcs on the ramp by pitch", () => {
+    expect([songHouseColor(0), songHouseColor(0.5), songHouseColor(1)]).toEqual([CLIP.vermilion, CLIP.amber, CLIP.bone]);
+  });
+
+  it("draws no disc bloom: lit arcs flat in their note's colour, the others an outline that waits, and no count in the hub", () => {
+    const engine = engineOf("mode=songRing", 3);
+    run(engine, 7);
+    const view = engine.getSongRingView();
+    expect(view.lit).toBeGreaterThan(0);
+    expect(view.lit).toBeLessThan(view.total);
+    const layer = new SongRingLayer();
+    const old = recorder();
+    layer.drawWorld(old.g, view, opts);
+    layer.drawEffects(old.g, view);
+    layer.drawOverlay(old.g, view, DEFAULT_SONG_RING_LABELS);
+    expect(gradients(old.ctx)).toBeGreaterThan(0);
+    expect(words(old.drawn)).toEqual([`${view.lit}/${view.total}`, "Name the tune"]);
+    for (const d of old.drawn.filter((d) => d.name === "fillText")) expect(d.font).toContain("Archivo");
+    expect(layer.hudBox.w).toBeGreaterThan(0);
+
+    const h = beginHouse(SIDE);
+    const { ctx, g, drawn } = recorder();
+    layer.drawWorld(g, view, opts);
+    layer.drawEffects(g, view);
+    layer.drawOverlay(g, view, DEFAULT_SONG_RING_LABELS);
+    expectFlat(ctx, drawn, "the ring");
+    expect(words(drawn)).toEqual([]);
+    expect(layer.hudBox.w).toBe(0);
+    const lit = new Set<string>();
+    for (let i = 0; i < view.total; i++) if (view.litMs[i] >= 0) lit.add(songHouseColor(view.tiles.level[i]));
+    for (const color of lit) expect(fills(drawn), color).toContain(color);
+    // an arc that waits is an outline in the waiting tone, never a fill
+    expect(strokes(drawn)).toContain(h.waiting);
+    expect(fills(drawn)).not.toContain(h.waiting);
+    // the wall: bone at the look's line
+    expect(drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && d.width === h.line)).toBe(true);
+  });
+
+  it("hands the count to the head block and names the tune as the verdict, written as a title is", () => {
+    expect(canvasSource).toContain("} else if (songRingView && house) handCounter((L.songRing ?? DEFAULT_SONG_RING_LABELS).count(songRingView.lit, songRingView.total));");
+    expect(counterOfText(DEFAULT_SONG_RING_LABELS.count(3, 7))).toMatchObject({ value: "3" });
+    for (const id of ["twinkle", "ode", "elise", "jacques", "mountain"] as const) {
+      const name = DEFAULT_SONG_RING_LABELS.song(id);
+      expect(name, id).not.toBe(name.toUpperCase());
+      // the head block's verdict keeps a written name as it is, with its full stop
+      expect(verdictWords(name), id).toBe(`${name}.`);
+    }
+    expect(DEFAULT_SONG_RING_LABELS.timeoutTitle).toBe("Time's up.");
+    expect(DEFAULT_SONG_RING_LABELS.caption).toBe("Name the tune");
+  });
+});
+
+describe("Beat Drop in the house look", () => {
+  const opts: BeatDropRenderOptions = { wallThickness: 4, showWallGlow: true, showTrail: true, trailThickness: 1, colorTrail: false, teamColors: [], ballColor: CLIP.vermilion };
+
+  it("takes its pads from the ordered set by kind, and leaves the set's first colour to the ball", () => {
+    const colors = Object.keys(BD_HOUSE_KIND_COLOR).map((kind) => beatDropHouseColor(kind as keyof typeof BD_HOUSE_KIND_COLOR));
+    expect(new Set(colors).size).toBe(colors.length);
+    for (const color of colors) expect(CLIP_SET as readonly string[]).toContain(color);
+    expect(colors).not.toContain(CLIP.vermilion);
+    expect(CLIP_SET[0]).toBe(CLIP.vermilion);
+  });
+
+  it("draws one flat ground with no starfield, no wash and no HUD of its own, and today's picture in every other look", () => {
+    const engine = engineOf("mode=beatDrop");
+    // (between two landings: the pad of the next one has flown in)
+    run(engine, 8.47);
+    const view = engine.getBeatDropView();
+    expect(view.landed).toBeGreaterThan(2);
+    expect(engine.getElapsedMs() / 1000).toBeGreaterThan(view.plan.arriveEnd[view.landed]);
+    const frame = (layer: BeatDropLayer, r: ReturnType<typeof recorder>) => {
+      layer.beginFrame(view, engine.getElapsedMs(), 0);
+      layer.drawBackdrop(r.g, view, SIDE, SIDE);
+      r.g.save();
+      layer.applyCamera(r.g, view, null);
+      layer.drawWorld(r.g, view, 10, opts);
+      layer.drawEffects(r.g, view, 10, opts);
+      r.g.restore();
+      layer.drawOverlay(r.g, view, DEFAULT_BEAT_DROP_LABELS);
+    };
+    const old = recorder();
+    frame(new BeatDropLayer(), old);
+    expect(gradients(old.ctx)).toBeGreaterThan(0);
+    expect(words(old.drawn).length).toBeGreaterThan(0);
+    for (const d of old.drawn.filter((d) => d.name === "fillText")) expect(d.font).toContain("Archivo");
+
+    const h = beginHouse(SIDE);
+    const house = recorder();
+    const houseLayer = new BeatDropLayer();
+    frame(houseLayer, house);
+    expectFlat(house.ctx, house.drawn, "the fall");
+    // the landings to come are marked: a 3 px waiting line where each of the next pads will stand
+    expect(houseLayer.marks).toBeGreaterThanOrEqual(BD_HOUSE_MARKS_AHEAD - 1);
+    expect(houseLayer.marks).toBeLessThanOrEqual(BD_HOUSE_MARKS_AHEAD);
+    expect(house.drawn.some((d) => d.name === "stroke" && d.stroke === h.waiting && d.width === h.hair)).toBe(true);
+    expect(words(house.drawn)).toEqual([]);
+    // nothing fills the frame: the ground is the page's own
+    expect(house.drawn.filter((d) => d.name === "fillRect" && Number(d.args[2]) >= SIDE && Number(d.args[3]) >= SIDE)).toEqual([]);
+    // the beat lines are guides: 3 px in the hatch tone
+    expect(house.drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.hatch && d.width === h.hair)).toBe(true);
+    // the pad the ball lands on next is in its kind's full colour
+    expect(view.landed).toBeLessThan(view.plan.count);
+    expect(fills(house.drawn)).toContain(beatDropHouseColor(BEAT_DROP_KINDS[view.plan.kind[view.landed]]));
+  });
+
+  it("says its words in sentence case with no note sign, the landings counted for the head block", () => {
+    expect([DEFAULT_BEAT_DROP_LABELS.title, DEFAULT_BEAT_DROP_LABELS.song, DEFAULT_BEAT_DROP_LABELS.done, DEFAULT_BEAT_DROP_LABELS.bpm(120)]).toEqual(["Beat drop", "Song", "On beat.", "120 BPM"]);
+    expect(counterOfText(DEFAULT_BEAT_DROP_LABELS.landings(5, 32))).toMatchObject({ value: "5" });
+    expect(canvasSource).toContain("} else if (bdView && house) handCounter((L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS).landings(bdView.landed, bdView.plannedLandings));");
+  });
+});
+
+describe("Beat Machines in the house look", () => {
+  const opts = { dpr: 1, showGlow: true, background: "#0b0b0d", backgroundType: "solid" };
+  const machine = (query: string, seconds: number) => {
+    const engine = engineOf(query);
+    run(engine, seconds);
+    return { engine, view: engine.getBeatMachineView(), t: engine.getElapsedMs() / 1000 };
+  };
+
+  it("places every key's pitch between the lowest and the highest", () => {
+    expect(beatMachineShares([220, 440, 880])).toEqual([0, 0.5, 1]);
+    expect(beatMachineShares([440])).toEqual([0.5]);
+    expect(beatMachineShares([])).toEqual([]);
+  });
+
+  it("is one flat ground over the whole frame: no backdrop, no ovals, nothing painted into an export's bars", () => {
+    const { view, t } = machine("mode=beatMachine&bmDh=20&bmSrc=tune&bmC=1", 6);
+    expect(view.plan.marbles).toBeTruthy();
+    // today's look: the brown stage over the frame, the two lights, and the bars of an export
+    const oldLayer = new BeatMachineLayer();
+    const old = recorder();
+    oldLayer.drawStage(old.g, view, t, { dpr: 1, showGlow: true });
+    oldLayer.drawBodies(old.g, view, t, { dpr: 1, showGlow: true });
+    expect(oldLayer.fillsFrame).toBe(true);
+    expect(fills(old.drawn)).toContain(BM_STAGE_LOOK.backdrop);
+    expect(old.ctx.calls.filter((c) => c.name === "ellipse").length).toBeGreaterThanOrEqual(2);
+    const oldBars = recorder();
+    oldLayer.paintExportBackdrop(oldBars.g, 1080, 1920);
+    expect(oldBars.drawn.map((d) => [d.name, d.fill])).toEqual([["fillRect", BM_STAGE_LOOK.backdrop]]);
+
+    const h = beginHouse(SIDE);
+    const layer = new BeatMachineLayer();
+    const { ctx, g, drawn } = recorder();
+    layer.drawStage(g, view, t, opts);
+    const stage = drawn.length;
+    layer.drawBodies(g, view, t, opts);
+    expectFlat(ctx, drawn, "the machine");
+    expect(layer.fillsFrame).toBe(false);
+    expect(drawn.filter((d) => d.name === "fillRect")).toEqual([]);
+    for (const brown of [BM_STAGE_LOOK.backdrop, BM_STAGE_LOOK.light, BM_STAGE_LOOK.spot]) expect(fills(drawn)).not.toContain(brown);
+    const bars = recorder();
+    layer.paintExportBackdrop(bars.g, 1080, 1920);
+    expect(bars.drawn).toEqual([]);
+    // the machine is lines: the floor and the rail in bone at the look's line, the rest 3 px guides
+    expect(drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && d.width === h.line)).toBe(true);
+    for (const d of drawn.slice(0, stage).filter((d) => d.name === "stroke")) expect([h.line, h.hair]).toContain(d.width);
+    // the marbles: flat discs and the taper behind one in flight, each in a note's colour of the ramp, a bone ring round the next
+    const ramp = new Set(beatMachineShares(view.plan.marbles!.bars.map((bar) => bar.frequency)).map((share) => houseNoteColor(share)));
+    for (const color of fills(drawn.slice(stage))) expect(ramp.has(String(color)), String(color)).toBe(true);
+    for (const color of strokes(drawn.slice(stage))) expect(ramp.has(String(color)) || color === h.color, String(color)).toBe(true);
+    // what the smoke suite reads is still counted
+    expect(layer.marblesDrawn).toBe(oldLayer.marblesDrawn);
+    expect(layer.rungsDrawn).toBe(oldLayer.rungsDrawn);
+    expect(layer.glowing).toBe(oldLayer.glowing);
+    expect(layer.rings).toBe(oldLayer.rings);
+    expect(layer.nextKey).toBe(oldLayer.nextKey);
+    expect(layer.trails).toBe(oldLayer.trails);
+    // the keys' note names are the shared type, in the ground's colour on the key
+    const labels = drawn.filter((d) => d.name === "fillText");
+    expect(labels.length).toBe(view.plan.marbles!.bars.length);
+    for (const d of labels) {
+      expect(d.font).toContain("Archivo");
+      expect(d.fill).toBe(h.ground);
+    }
+  });
+
+  it("lights a struck key in the ramp by its pitch at full strength, and leaves a waiting key the waiting bone", () => {
+    const { engine, view } = machine("mode=beatMachine&bmDh=20&bmSrc=tune&bmC=1", 2);
+    const h = beginHouse(SIDE);
+    const bars = view.plan.marbles!.bars;
+    const shares = beatMachineShares(bars.map((bar) => bar.frequency));
+    // run to the frame a key was just struck
+    let struck = -1;
+    for (let i = 0; i < 600 && struck < 0; i++) {
+      run(engine, 1 / 60);
+      const t = engine.getElapsedMs() / 1000;
+      struck = bars.findIndex((_, b) => view.lastNoteSec[b] >= 0 && t - view.lastNoteSec[b] >= 0 && t - view.lastNoteSec[b] < 0.25 * HOUSE_NOTE_HOLD * BM_HOUSE_STRUCK_SEC);
+    }
+    expect(struck).toBeGreaterThanOrEqual(0);
+    const t = engine.getElapsedMs() / 1000;
+    const layer = new BeatMachineLayer();
+    const { g, drawn } = recorder();
+    layer.drawStage(g, view, t, opts);
+    const note = houseNoteColor(shares[struck]);
+    expect(fills(drawn)).toContain(note);
+    expect(strokes(drawn)).toContain(note);
+    expect(fills(drawn)).toContain(h.waiting);
+    expect(layer.glowing).toBeGreaterThan(0);
+    expect(layer.rings).toBeGreaterThan(0);
+    // the lowest key is vermilion and the highest bone when they sound
+    expect(houseNoteColor(Math.min(...shares))).toBe(CLIP.vermilion);
+    expect(houseNoteColor(Math.max(...shares))).toBe(CLIP.bone);
+  });
+
+  it("draws the staircase by the same rules: no panel, no dot grid, one vermilion ball", () => {
+    const { view, t } = machine("mode=beatMachine&bmV=stairs", 3);
+    expect(view.plan.stairs).toBeTruthy();
+    const oldLayer = new BeatMachineLayer();
+    const old = recorder();
+    oldLayer.drawStage(old.g, view, t, { dpr: 1, showGlow: true });
+    oldLayer.drawBodies(old.g, view, t, { dpr: 1, showGlow: true });
+    expect(old.drawn.some((d) => d.blur > 0)).toBe(true);
+    beginHouse(SIDE);
+    const layer = new BeatMachineLayer();
+    const { ctx, g, drawn } = recorder();
+    layer.drawStage(g, view, t, opts);
+    const stage = drawn.length;
+    layer.drawBodies(g, view, t, opts);
+    expectFlat(ctx, drawn, "the stairs");
+    expect(ctx.calls.filter((c) => c.name === "rect").length).toBe(0);
+    expect(new Set(fills(drawn.slice(stage)))).toEqual(new Set([CLIP.vermilion]));
+    expect(layer.litDot).toBe(oldLayer.litDot);
+    expect(layer.glowing).toBe(oldLayer.glowing);
+  });
+
+  it("hands the notes to the head block where no loop HUD brings them, and the tune's name is the verdict", () => {
+    expect(canvasSource).toContain("} else if (machineView && house && !loopHudRef.current) {");
+    expect(canvasSource).toContain("if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}` });");
+    expect(DEFAULT_BEAT_MACHINE_LABELS.tuneSub(15).split(",")[0].replace(/[\d\s]+/g, " ").trim()).toBe("notes");
+  });
+});
+
+describe("the words these modes draw", () => {
+  const locales = { en, pl, es } as unknown as Record<string, Record<string, Record<string, string>>>;
+  // every word of these modes that reaches the canvas
+  const DRAWN: [string, string[]][] = [
+    ["Vortex", ["canvasTitle", "canvasSwallowed", "canvasPews", "canvasDone"]],
+    ["BeatDrop", ["canvasTitle", "canvasBpm", "canvasSong", "canvasDone", "canvasLandings"]],
+    ["SongRing", ["canvasTimeout", "canvasCount", "caption", "song_twinkle", "song_ode", "song_elise", "song_jacques", "song_mountain"]],
+  ];
+
+  it("are sentence case, with no exclamation mark, no note sign and no emoji, in en, pl and es", () => {
+    for (const [locale, messages] of Object.entries(locales)) {
+      for (const [space, keys] of DRAWN) {
+        for (const key of keys) {
+          const text = messages[space][key];
+          const label = `${locale} ${space}.${key}`;
+          expect(text, label).toBeTruthy();
+          expect(text, label).not.toMatch(/[!¡♩♪♫]/);
+          expect(text, label).not.toMatch(/\p{Extended_Pictographic}/u);
+          const letters = text.replace(/\[[a-z]+\]/g, "").replace(/BPM/g, "").replace(/[^\p{L}]/gu, "");
+          if (letters.length > 3) expect(letters, label).not.toBe(letters.toUpperCase());
+        }
+      }
+    }
+    expect(en.SongRing.song_elise).toBe("Für Elise");
+    expect(pl.SongRing.caption).toBe("Zgadnij melodię");
+    expect(es.BeatDrop.canvasDone).toBe("Al pulso.");
+  });
+
+  it("have a hook for each mode in the three locales: a question or a claim of at most two lines of 22 characters", () => {
+    for (const [locale, messages] of Object.entries(locales)) {
+      const hooks = messages.ClipHooks;
+      for (const mode of MUSIC_MODES) {
+        const hook = hooks[mode];
+        const label = `${locale} ${mode}`;
+        expect(hook, label).toBeTruthy();
+        expect(hook, label).not.toMatch(/[!¡;()–—]/);
+        const body = hook.replace(/^¿/, "");
+        expect(body[0], label).toBe(body[0].toUpperCase());
+        expect(body.slice(1), label).toBe(body.slice(1).toLowerCase());
+        expect(hook.length, label).toBeLessThanOrEqual(44);
+        // it breaks into two lines of at most 22 characters at a space
+        const parts = hook.split(" ");
+        const fits = parts.some((_, i) => parts.slice(0, i + 1).join(" ").length <= 22 && parts.slice(i + 1).join(" ").length <= 22);
+        expect(fits, label).toBe(true);
+      }
+      // a question is a question in every locale
+      for (const mode of MUSIC_MODES) expect(hooks[mode].endsWith("?"), `${locale} ${mode}`).toBe((en as unknown as typeof locales.en).ClipHooks[mode].endsWith("?"));
+    }
+    for (const mode of MUSIC_MODES) expect(es.ClipHooks[mode].startsWith("¿"), mode).toBe(es.ClipHooks[mode].endsWith("?"));
+  });
+
+  it("are set in the shared type: no renderer of these modes names a system font or builds a font of its own", () => {
+    for (const file of RENDERERS) {
+      const source = read(`src/components/simulator/${file}`);
+      expect(source, file).not.toMatch(/sans-serif|system-ui|Arial|Helvetica|monospace/);
+      for (const line of source.split("\n").filter((l) => /ctx\.font\s*=/.test(l))) expect(line, `${file}: ${line.trim()}`).toMatch(/ctx\.font = (?:textFont|clipFont)\(/);
+    }
+  });
+});

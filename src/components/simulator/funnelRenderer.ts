@@ -1,5 +1,9 @@
 import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexView } from "@/lib/physics/modes/vortex";
 import { funnelDepthKey, funnelDrawOrder, funnelZ, projectFunnel, type FunnelFrame } from "@/lib/physics/funnelSpin";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { drawHouseDisc, houseNoteColor, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- funnel-spin --- The Sound Vortex in perspective (components/simulator/vortexRenderer.ts hands its layer's calls here while
@@ -33,6 +37,9 @@ const OUTLINE_POINTS = 96;
 const TWO_PI = Math.PI * 2;
 /** How long (ms) a mesh ring glows after a ring of marbles sank past it. */
 const RING_FLASH_MS = 380;
+// --- plate-redesign --- (the house look's struck ring, as from above: vortexRenderer.ts VORTEX_HOUSE_NOTE_MS and VORTEX_HOUSE_RING_SWELL)
+const HOUSE_RING_MS = 600;
+const HOUSE_RING_SWELL = 1.6;
 const SPLASH_MS = 900;
 
 export interface FunnelRenderOptions {
@@ -128,21 +135,26 @@ export class FunnelLayer {
     const frame = view.funnel.frame;
     if (!(frame.rim > 0)) return;
     this.layout(frame);
+    // --- plate-redesign --- the house look: no surface (one flat ground), the spokes and the rings 3 px guides, a struck
+    // ring in its note's colour at the look's full weight, the hole the ground with a bone lip, the rim a bone line
+    const house = houseFrame();
     ctx.save();
     ctx.globalAlpha = 1;
-    // the translucent surface
-    ctx.fillStyle = FUNNEL_FILL;
-    ctx.beginPath();
-    for (let i = 0; i <= OUTLINE_POINTS; i++) {
-      if (i === 0) ctx.moveTo(this.top[0], this.top[1]);
-      else ctx.lineTo(this.top[2 * i], this.top[2 * i + 1]);
+    if (!house) {
+      // the translucent surface
+      ctx.fillStyle = FUNNEL_FILL;
+      ctx.beginPath();
+      for (let i = 0; i <= OUTLINE_POINTS; i++) {
+        if (i === 0) ctx.moveTo(this.top[0], this.top[1]);
+        else ctx.lineTo(this.top[2 * i], this.top[2 * i + 1]);
+      }
+      for (let i = OUTLINE_POINTS; i >= 0; i--) ctx.lineTo(this.bottom[2 * i], this.bottom[2 * i + 1]);
+      ctx.closePath();
+      ctx.fill();
     }
-    for (let i = OUTLINE_POINTS; i >= 0; i--) ctx.lineTo(this.bottom[2 * i], this.bottom[2 * i + 1]);
-    ctx.closePath();
-    ctx.fill();
     // the mesh: the spokes, then the sound rings (a ring glows a moment after a ring of marbles sank past it)
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = FUNNEL_MESH;
+    ctx.lineWidth = house ? house.hair : 1;
+    ctx.strokeStyle = house ? CLIP.hatch : FUNNEL_MESH;
     ctx.beginPath();
     for (let k = 0; k < SPOKES; k++) {
       for (let j = 0; j <= SPOKE_POINTS; j++) {
@@ -156,27 +168,33 @@ export class FunnelLayer {
     for (let i = 0; i < f.ringCount; i++) {
       const age = view.timeMs - view.ringHitMs[i];
       const flash = age >= 0 && age < RING_FLASH_MS ? 1 - age / RING_FLASH_MS : 0;
-      ctx.lineWidth = 1 + 1.5 * flash;
-      ctx.strokeStyle = flash > 0 ? `rgba(159, 179, 224, ${(0.13 + 0.5 * flash).toFixed(2)})` : FUNNEL_MESH;
+      if (house) {
+        const struck = houseStruck(age, HOUSE_RING_MS);
+        ctx.lineWidth = struck > 0 ? house.hair + (house.line * houseSwell(struck, HOUSE_RING_SWELL) - house.hair) * Math.min(1, 2.5 * struck) : house.hair;
+        ctx.strokeStyle = struck > 0 ? houseSettle(houseNoteColor(f.ringCount > 1 ? i / (f.ringCount - 1) : 0.5), CLIP.ghost, struck) : CLIP.ghost;
+      } else {
+        ctx.lineWidth = 1 + 1.5 * flash;
+        ctx.strokeStyle = flash > 0 ? `rgba(159, 179, 224, ${(0.13 + 0.5 * flash).toFixed(2)})` : FUNNEL_MESH;
+      }
       ctx.beginPath();
       this.ellipseAt(ctx, frame, f.rings[i]);
       ctx.stroke();
     }
     // the hole: dark, its lip lime for a moment when it swallows a marble
-    ctx.fillStyle = FUNNEL_HOLE;
+    ctx.fillStyle = house ? house.ground : FUNNEL_HOLE;
     ctx.beginPath();
     this.ellipseAt(ctx, frame, frame.hole);
     ctx.fill();
     const since = view.timeMs - view.lastSwallowMs;
     const pulse = since >= 0 && since < 500 ? 1 - since / 500 : 0;
-    ctx.lineWidth = 1.5 + 1.5 * pulse;
-    ctx.strokeStyle = pulse > 0 ? `rgba(147, 209, 25, ${(0.4 + 0.6 * pulse).toFixed(2)})` : "rgba(159, 179, 224, 0.35)";
+    ctx.lineWidth = house ? house.hair + (house.line - house.hair) * pulse : 1.5 + 1.5 * pulse;
+    ctx.strokeStyle = house ? house.color : pulse > 0 ? `rgba(147, 209, 25, ${(0.4 + 0.6 * pulse).toFixed(2)})` : "rgba(159, 179, 224, 0.35)";
     ctx.beginPath();
     this.ellipseAt(ctx, frame, frame.hole);
     ctx.stroke();
     // the rim's far half (the near half – the front lip – is stroked over the marbles)
-    ctx.lineWidth = Math.max(1.5, 0.75 * opts.wallThickness);
-    ctx.strokeStyle = FUNNEL_RIM;
+    ctx.lineWidth = house ? house.line : Math.max(1.5, 0.75 * opts.wallThickness);
+    ctx.strokeStyle = house ? house.color : FUNNEL_RIM;
     ctx.beginPath();
     this.ellipseAt(ctx, frame, frame.rim, frame.sinE >= 0 ? Math.PI : 0, frame.sinE >= 0 ? TWO_PI : Math.PI);
     ctx.stroke();
@@ -203,16 +221,18 @@ export class FunnelLayer {
     }
     const drawn = funnelDrawOrder(this.keys, count, this.order);
     const radius = Math.max(1, opts.ballRadius * frame.scale);
+    const house = houseFrame(); // --- plate-redesign --- (flat discs in their note's colour: the ramp by depth; a bone lip)
     ctx.save();
     ctx.globalAlpha = 1;
     for (let i = 0; i < drawn; i++) {
       const s = this.slots[this.order[i]];
       projectFunnel(frame, view.slotR[s], view.slotTheta[s], this.p);
-      glossyMarble(ctx, this.p.x, this.p.y, radius, view.slotColor[s]);
+      if (house) drawHouseDisc(ctx, this.p.x, this.p.y, radius, houseNoteColor(vortexDepth(view.field, view.slotR[s])));
+      else glossyMarble(ctx, this.p.x, this.p.y, radius, view.slotColor[s]);
     }
     // the front lip: every marble is inside the funnel, behind it
-    ctx.lineWidth = Math.max(1.5, 0.75 * opts.wallThickness);
-    ctx.strokeStyle = FUNNEL_RIM;
+    ctx.lineWidth = house ? house.line : Math.max(1.5, 0.75 * opts.wallThickness);
+    ctx.strokeStyle = house ? house.color : FUNNEL_RIM;
     ctx.beginPath();
     this.ellipseAt(ctx, frame, frame.rim, frame.sinE >= 0 ? 0 : Math.PI, frame.sinE >= 0 ? Math.PI : TWO_PI);
     ctx.stroke();
@@ -250,9 +270,10 @@ export class FunnelLayer {
       const age = view.timeMs - view.splashMs[k];
       if (!(age >= 0 && age < SPLASH_MS)) continue;
       const u = age / SPLASH_MS;
-      ctx.globalAlpha = 0.7 * (1 - u);
-      ctx.strokeStyle = view.splashColor[k];
-      ctx.lineWidth = 2 * (1 - 0.7 * u);
+      const house = houseFrame(); // --- plate-redesign --- (one 3 px ring in the top of the ramp: a marble at the hole)
+      ctx.globalAlpha = (house ? 1 : 0.7) * (1 - u);
+      ctx.strokeStyle = house ? houseNoteColor(1) : view.splashColor[k];
+      ctx.lineWidth = house ? house.hair : 2 * (1 - 0.7 * u);
       ctx.beginPath();
       this.ellipseAt(ctx, frame, frame.hole * (1 + 1.5 * u));
       ctx.stroke();
@@ -263,19 +284,19 @@ export class FunnelLayer {
   /** The ring release's corner title and lap readout (only without the loop HUD, which carries them otherwise). */
   drawOverlay(ctx: CanvasRenderingContext2D, view: VortexView, labels: FunnelLabels, inset = 0, hud = false) {
     const f = view.field;
-    if (hud || !(f.size > 0)) return;
+    if (hud || !(f.size > 0) || houseFrame()) return; // --- plate-redesign --- (the house look: the words are the head block's)
     const left = f.cx - f.size / 2 + 0.035 * f.size;
     const top = f.cy - f.size / 2 + 0.03 * f.size + inset;
     const fs = Math.max(11, 0.03 * f.size);
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.fillText(labels.title, left, top + 0.6 * fs);
     const fv = view.funnel;
     if (fv.lapReadout && fv.newestWave >= 0 && Number.isFinite(fv.lapSec)) {
-      ctx.font = `700 ${(0.8 * fs).toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number((0.8 * fs).toFixed(1)), 700);
       ctx.fillStyle = "#f2c46a";
       ctx.fillText(labels.lapTime(fv.lapSec.toFixed(2)), left, top + 1.85 * fs);
     }

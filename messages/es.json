@@ -3659,10 +3659,10 @@
     "seconds": "{seconds} s"
   },
   "Vortex": {
-    "canvasTitle": "VÓRTICE SONORO",
+    "canvasTitle": "Vórtice sonoro",
     "canvasSwallowed": "[count] / [total] tragadas",
-    "canvasPews": "DENTRO: [count]",
-    "canvasDone": "TODAS DENTRO",
+    "canvasPews": "Dentro: [count]",
+    "canvasDone": "Todas dentro.",
     "canvasDoneSub": "{balls, plural, one {# bola tragada} other {# bolas tragadas}} · {notes, plural, one {# nota} other {# notas}}",
     "canvasTitleFunnel": "por qué las canicas aceleran en un embudo",
     "canvasSubtitleFunnel": "al caer, una canica conserva su giro, / y cada círculo más cerrado es una vuelta más rápida",
@@ -3708,11 +3708,11 @@
     "vxRingInfoFrictionless": "{marbles} canicas · sin rozamiento los anillos conservan el giro y orbitan el borde para siempre: no hay bucle."
   },
   "BeatDrop": {
-    "canvasTitle": "CAÍDA AL RITMO",
-    "canvasBpm": "♩ [bpm] BPM",
+    "canvasTitle": "Caída al ritmo",
+    "canvasBpm": "[bpm] BPM",
     "canvasLandings": "[count] / [total] al pulso",
-    "canvasSong": "CANCIÓN",
-    "canvasDone": "¡AL PULSO!",
+    "canvasSong": "Canción",
+    "canvasDone": "Al pulso.",
     "canvasDoneSub": "{count, plural, one {# aterrizaje, justo al pulso} other {# aterrizajes, ninguno tarde}}",
     "canvasDoneSubOff": "{count, plural, one {# aterrizaje} other {# aterrizajes}}, a menos de {ms} ms del pulso"
   },
@@ -4560,16 +4560,16 @@
     "canvasTimeoutSub": "{tiles, plural, one {Queda # loseta} other {Quedan # losetas}}"
   },
   "SongRing": {
-    "caption": "ADIVINA LA MELODÍA",
+    "caption": "Adivina la melodía",
     "canvasCount": "[lit]/[total]",
     "canvasDoneSub": "[notes] notas en [seconds] s",
-    "canvasTimeout": "SE ACABÓ EL TIEMPO",
+    "canvasTimeout": "Se acabó el tiempo.",
     "canvasTimeoutSub": "[lit] de [total] notas",
-    "song_twinkle": "ESTRELLITA",
-    "song_ode": "HIMNO DE LA ALEGRÍA",
-    "song_elise": "PARA ELISA",
-    "song_jacques": "FRÈRE JACQUES",
-    "song_mountain": "REY DE LA MONTAÑA"
+    "song_twinkle": "Estrellita",
+    "song_ode": "Himno de la alegría",
+    "song_elise": "Para Elisa",
+    "song_jacques": "Frère Jacques",
+    "song_mountain": "Rey de la montaña"
   },
   "SandPlate": {
     "canvasTitle": "LA FIGURA FINAL",
@@ -7767,5 +7767,12 @@
     },
     "pinned": "Esta partida queda fijada.",
     "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
+  },
+  "ClipHooks": {
+    "drop": "Cada golpe es una nota",
+    "beatDrop": "¿Pierde el ritmo alguna vez?",
+    "beatMachine": "¿Conoces esta melodía?",
+    "songRing": "¿Adivinas la melodía?",
+    "vortex": "¿Qué canica cae la última?"
   }
 }

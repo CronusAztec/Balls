@@ -3659,10 +3659,10 @@
     "seconds": "{seconds} s"
   },
   "Vortex": {
-    "canvasTitle": "DŹWIĘKOWY WIR",
+    "canvasTitle": "Dźwiękowy wir",
     "canvasSwallowed": "połknięte: [count] / [total]",
-    "canvasPews": "W ŚRODKU: [count]",
-    "canvasDone": "WSZYSTKIE WPADŁY",
+    "canvasPews": "W środku: [count]",
+    "canvasDone": "Wszystkie wpadły.",
     "canvasDoneSub": "połknięte kulki: {balls} · nuty: {notes}",
     "canvasTitleFunnel": "dlaczego kulki przyspieszają w lejku",
     "canvasSubtitleFunnel": "wpadając, kulka zachowuje swój obrót, / więc każde ciaśniejsze koło to szybsze okrążenie",
@@ -3708,11 +3708,11 @@
     "vxRingInfoFrictionless": "Kulki: {marbles} · bez tarcia pierścienie zachowują obrót i krążą przy krawędzi bez końca: pętli nie ma."
   },
   "BeatDrop": {
-    "canvasTitle": "SPADANIE W RYTM",
-    "canvasBpm": "♩ [bpm] BPM",
+    "canvasTitle": "Spadanie w rytm",
+    "canvasBpm": "[bpm] BPM",
     "canvasLandings": "w bit: [count] / [total]",
-    "canvasSong": "PIOSENKA",
-    "canvasDone": "W RYTM!",
+    "canvasSong": "Piosenka",
+    "canvasDone": "W rytm.",
     "canvasDoneSub": "{count, plural, one {# lądowanie, równo w bit} few {# lądowania, wszystkie w bit} many {# lądowań, wszystkie w bit} other {# lądowania, wszystkie w bit}}",
     "canvasDoneSubOff": "{count, plural, one {# lądowanie} few {# lądowania} many {# lądowań} other {# lądowania}}, najwyżej {ms} ms od bitu"
   },
@@ -4560,16 +4560,16 @@
     "canvasTimeoutSub": "Zostało płytek: {tiles}"
   },
   "SongRing": {
-    "caption": "ZGADNIJ MELODIĘ",
+    "caption": "Zgadnij melodię",
     "canvasCount": "[lit]/[total]",
     "canvasDoneSub": "[notes] nut w [seconds] s",
-    "canvasTimeout": "KONIEC CZASU",
+    "canvasTimeout": "Koniec czasu.",
     "canvasTimeoutSub": "Nuty: [lit] z [total]",
-    "song_twinkle": "MIGOCZ, GWIAZDKO",
-    "song_ode": "ODA DO RADOŚCI",
-    "song_elise": "DLA ELIZY",
-    "song_jacques": "PANIE JANIE",
-    "song_mountain": "KRÓL GÓR"
+    "song_twinkle": "Migocz, gwiazdko",
+    "song_ode": "Oda do radości",
+    "song_elise": "Dla Elizy",
+    "song_jacques": "Panie Janie",
+    "song_mountain": "Król Gór"
   },
   "SandPlate": {
     "canvasTitle": "OSTATNI WZÓR",
@@ -7767,5 +7767,12 @@
     },
     "pinned": "Ten przebieg jest teraz przypięty.",
     "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
+  },
+  "ClipHooks": {
+    "drop": "Każde odbicie to nuta",
+    "beatDrop": "Czy choć raz zgubi rytm?",
+    "beatMachine": "Znasz tę melodię?",
+    "songRing": "Zgadniesz, co to za melodia?",
+    "vortex": "Która kulka wpadnie ostatnia?"
   }
 }

@@ -894,7 +894,7 @@ describe("the renderer", () => {
     layer.drawOverlay(ctx, v, DEFAULT_SONG_RING_LABELS);
     expect(calls[0]).toBe("save(0)");
     expect(calls.at(-1)).toBe("restore(0)");
-    expect(texts).toEqual([`${v.lit}/7`, "NAME THE TUNE"]);
+    expect(texts).toEqual([`${v.lit}/7`, "Name the tune"]); // --- plate-redesign --- (sentence case)
     expect(layer.hudBox.w).toBeGreaterThan(0);
     // once the chord has fallen the middle is the canvas' end banner's: the layer draws no count there, and reports no box
     run(engine, 60);
@@ -921,7 +921,7 @@ describe("the renderer", () => {
     layer.drawOverlay(ctx, { ...v, layout: null }, DEFAULT_SONG_RING_LABELS);
     expect(calls.length).toBe(0);
     // the labels: a name per tune for the banner, never one for the seed's pick
-    expect(SURPRISE_TUNES.map((id) => DEFAULT_SONG_RING_LABELS.song(id))).toEqual(["TWINKLE TWINKLE", "ODE TO JOY", "FÜR ELISE", "FRÈRE JACQUES", "MOUNTAIN KING"]);
+    expect(SURPRISE_TUNES.map((id) => DEFAULT_SONG_RING_LABELS.song(id))).toEqual(["Twinkle Twinkle", "Ode to Joy", "Für Elise", "Frère Jacques", "Mountain King"]); // --- plate-redesign --- (written as a title is)
     expect(DEFAULT_SONG_RING_LABELS.doneSub(7, "14.2")).toBe("7 notes in 14.2 s");
     expect(DEFAULT_SONG_RING_LABELS.timeoutSub(5, 7)).toBe("5 of 7 notes");
   });

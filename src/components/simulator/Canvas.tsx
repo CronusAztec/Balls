@@ -114,7 +114,7 @@ import { ringDrawStride, ringDrawn } from "./ringLod"; // --- review fix (record
 // --- odd-maze --- the Maze: the field, the painted trail, the glowing walls, the fog, the halos, the badge, the HUD and the banner
 import { DEFAULT_MAZE_LABELS, MAZE_DATA_KEYS, MazeLayer, writeMazeDataset, type MazeLabels, type MazeRenderOptions } from "./mazeRenderer";
 // --- gerald-conveyor --- the Conveyor Belt: the belts, the hatch, the loading tube, the bowl, the bins, the frost and the counter
-import { dropBannerAt, drawDropFinale, drawDropLit } from "./dropRenderer"; // --- drop-lights --- Ball Drop's lit pegs, its finale's rings and its banner's place
+import { DropHouseNotes, dropBannerAt, dropHouseBallColor, drawDropFinale, drawDropHouse, drawDropHouseFinale, drawDropLit } from "./dropRenderer"; // --- drop-lights --- Ball Drop's lit pegs, its finale's rings and its banner's place
 import { CONVEYOR_DATA_KEYS, ConveyorDataset, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorBanner, conveyorBannerAt, conveyorBannerShown, type ConveyorLabels, type ConveyorRenderOptions } from "./conveyorRenderer";
 // --- orb-grid --- Bouncing Orbs: the perspective field (floor, shadows, sprites back to front), the HUD line and the data-og-* writer
 import { DEFAULT_ORB_GRID_LABELS, ORB_GRID_DATA_KEYS, OrbGridDataset, OrbGridLayer, orbBannerHeight, orbGridBanner, type OrbGridLabels } from "./orbGridRenderer";
@@ -1407,6 +1407,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     let housePathRadius = 0; // (and its radius: the disc the line ends in once the ball has left the picture)
     let houseStandRot = NaN; // (Accumulation's ring as it stood when the ball got out: the last frame's ring, the gap on the last line)
     const houseBreaks = new HouseBreakLog(); // (the ring family: the rings that just broke, each one's event)
+    const dropHouseNotes = new DropHouseNotes(); // (Ball Drop: which note struck each peg last)
     const houseCamera = { ...cam.settings }; // (the ring family: the camera's settings without the screen shake)
     // --- end watermark-everywhere ---
 
@@ -2028,7 +2029,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
       // Obstacles (pegs, bars and straight walls – Ball Drop) in the wall colour; recent hits glow like the walls.
       const obstacles = engine.getObstacles();
-      if (obstacles.length > 0) {
+      // --- plate-redesign --- Ball Drop in the house look: the board bone and flat, a struck peg in its note's colour (dropRenderer.ts)
+      const dropHouse = houseLook && engine.isDropMode() ? houseLook : null;
+      if (dropHouse) {
+        dropHouseNotes.note(engine.getDropView(), obstacles, engine.getBalls(), engine.getDropSettings().sizeVariation);
+        drawDropHouse(ctx, engine.getDropView(), obstacles, dropHouseNotes, dropHouse);
+      } else if (obstacles.length > 0) {
         const nowMs = Date.now();
         if (obstacleHitAges.length < obstacles.length) obstacleHitAges = new Float64Array(obstacles.length);
         obstacleHitAges.fill(Infinity, 0, obstacles.length);
@@ -2740,6 +2746,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (houseVerdict && houseLook && housePath.x.length > 1) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
       }
       const isColorMatch = engine.isColorMatchMode();
+      const dropSpread = dropHouse ? engine.getDropSettings().sizeVariation : 0; // --- plate-redesign ---
       const matchColor = isColorMatch ? engine.getColorMatchBallColor() : null;
       // --- plate-redesign --- (the house look: the ball in the pigment of the segments it matches; the physics' colour is the key)
       const matchPaint = matchColor && houseRing ? houseMatchColor(matchColor, engine.getColorMatchSegments()) : matchColor;
@@ -2816,7 +2823,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamColor = isColorMatch ? null : teamLayer.colorOf(ball);
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
-        const color = isColorMatch && matchPaint ? matchPaint : teamColor ?? (p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        const color = isColorMatch && matchPaint ? matchPaint : teamColor ?? (dropHouse ? dropHouseBallColor(ball, dropSpread) /* --- plate-redesign --- (Ball Drop: the ball in its note's colour, by the ramp) */ : house && vortexView ? vortexLayer.houseBallColor(vortexView, ball.x, ball.y) /* --- plate-redesign --- (the Sound Vortex: by its depth) */ : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
         if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
@@ -3084,7 +3091,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (blueprintView) blueprintLayer.drawEffects(ctx, blueprintView); // --- blueprint --- the balls' tiers or hit points, the spec's flash
       if (bdView) bdLayer.drawEffects(ctx, bdView, drawnBalls[0]?.radius ?? engine.config.ballRadius, bdRender); // --- beat-drop --- ripples and puffs of the landings
       if (conveyorView) conveyorLayer.drawEffects(ctx, conveyorView); // --- gerald-conveyor --- the frost on the frozen balls
-      if (engine.isDropMode()) drawDropFinale(ctx, engine.getDropView(), engine.getBalls()); // --- drop-lights --- each ball rings as its note of the finale sounds
+      if (dropHouse) drawDropHouseFinale(ctx, engine.getDropView(), engine.getBalls(), dropSpread, dropHouse); // --- plate-redesign --- (flat: one 3 px ring a click, the sounding ball swells)
+      else if (engine.isDropMode()) drawDropFinale(ctx, engine.getDropView(), engine.getBalls()); // --- drop-lights --- each ball rings as its note of the finale sounds
 
       // Wall-break flashes and shockwaves
       for (const flash of cappedEffects(engine.getWallBreakFlashes(), unlimitedView)) { // --- unlimited --- (the newest few with No limits on)
@@ -3531,6 +3539,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (engine.isDropMode()) {
           const prog = engine.getDropProgress();
           // --- drop-lights --- (Lane E, E6) the title alone, in the strip above the first row of pegs: the board stays in view
+          // --- plate-redesign --- the house look: the balls in place are the counter, and the verdict's result
+          if (prog.finished) resultInParts(prog.total, L.ballsLabel);
+          else if (house) handCounter({ value: String(Math.min(prog.total, engine.getDropView().lockMs.size)), unit: `/ ${prog.total}`, label: L.ballsLabel });
           if (prog.finished) bigBanner(L.settled, "", "#a3e635", dropBannerAt(engine.getDropLayout(), engine.getDropView().wallCount, size.width, size.height));
         }
         if (isBox) {
@@ -3572,6 +3583,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- collide-pour --- Collision Playground: the jar poured empty, the biggest orbs last
         if (engine.isCollideMode() && engine.getCollideView().empty) bigBanner(L.collideEmpty ?? DEFAULT_LABELS.collideEmpty!, (L.collideEmptySub ?? DEFAULT_LABELS.collideEmptySub!)(engine.getCollideView().count), "#a3e635");
         // --- gerald-vortex --- Sound Vortex: every ball swallowed – pew! (from the last swallow, through the hold before the end)
+        // --- plate-redesign --- the house look: the marbles in are the counter
+        if (vortexView && house && !vortexView.allSwallowed && vortexView.funnel.doneMs < 0) {
+          const VX = L.vortex ?? DEFAULT_VORTEX_LABELS;
+          handCounter(vortexView.settings.loop ? VX.pews(vortexView.swallowed) : VX.swallowed(vortexView.swallowed, vortexView.slotCount));
+        }
         if (vortexView && vortexView.allSwallowed) {
           const VX = L.vortex ?? DEFAULT_VORTEX_LABELS;
           bigBanner(VX.done, VX.doneSub(vortexView.swallowed, vortexView.notes), "#a3e635");
@@ -3613,13 +3629,20 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- song-ring --- Song Ring: the tune's name, only now (from the final chord, through the hold), or the TIMEOUT
         if (songRingView && (songRingView.chordMs >= 0 || songRingView.timeoutMs >= 0)) {
           const SR = L.songRing ?? DEFAULT_SONG_RING_LABELS;
+          if (songRingView.chordMs < 0 && house) houseResult = { value: String(songRingView.lit), unit: `/ ${songRingView.total}` }; // --- plate-redesign --- (the timeout's result: the notes found)
           if (songRingView.chordMs >= 0) bigBanner(SR.song(songRingView.song), SR.doneSub(songRingView.total, completeSeconds(songRingView)), "#fde68a");
           else bigBanner(SR.timeoutTitle, SR.timeoutSub(songRingView.lit, songRingView.total), "#fb7185");
-        }
+        } else if (songRingView && house) handCounter((L.songRing ?? DEFAULT_SONG_RING_LABELS).count(songRingView.lit, songRingView.total)); // --- plate-redesign --- (the notes found: the head block's counter)
         // --- beat-machine-tunes --- Beat Machines: a known tune's name from its last note's chord to the loop's end, over the tubes
         // (the keys and the marbles stay in sight)
         if (machineView && beatMachineBannerShows(machineView, machineT)) {
+          // --- plate-redesign --- (the house look's result: the notes played, under the word the line names them by)
+          resultInParts(machineView.plan.notes.length, (L.beatMachine ?? DEFAULT_BEAT_MACHINE_LABELS).tuneSub(machineView.plan.notes.length).split(",")[0].replace(/[\d\s]+/g, " ").trim());
           bigBanner((L.songRing ?? DEFAULT_SONG_RING_LABELS).song(machineView.plan.tune!.tune), (L.beatMachine ?? DEFAULT_BEAT_MACHINE_LABELS).tuneSub(machineView.plan.notes.length), "#fde68a", 0.2);
+        } else if (machineView && house && !loopHudRef.current) {
+          // --- plate-redesign --- (the notes played of the loop's: the head block's counter where no loop HUD brings its own)
+          const played = engine.getBeatMachineHudCount();
+          if (played) handCounter({ value: String(played.count), unit: `/ ${played.total}` });
         }
         // --- sand-plate --- Sand Plate: from just after the full chord, at the foot of the square over the dots (the plate has risen
         // out of its way, so the final figure stays whole above it: sandPlateBannerShows(), drawnFrame())
@@ -3644,8 +3667,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (--- end-banner --- round two, B8: over the top of the square, above the ball's path; the title block fades out under it)
         if (bdView && bdLayer.finale(bdView)) {
           const BD = L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS;
+          // --- plate-redesign --- (the house look's result: the counter's own last line, "62 / 62 on the beat", under the verdict)
+          if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: BD.landings(bdView.landed, bdView.plannedLandings).replace(/[\d\s/:]+/g, " ").trim() };
           bigBanner(BD.done, BD.doneSub(bdView.landed, bdView.maxErrorMs), "#a3e635", (height) => bdLayer.bannerAt(bdView, height));
-        }
+        } else if (bdView && house) handCounter((L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS).landings(bdView.landed, bdView.plannedLandings)); // --- plate-redesign --- (the landings on the beat: the head block's counter)
         // --- gerald-glass --- Glass Smash: Gerald is HOME.
         if (glassView && glassView.homeReached) {
           const prog = engine.getGlassProgress();

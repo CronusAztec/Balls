@@ -41,7 +41,14 @@ export function isHouseLook(settings: { themeId?: string | null } | null | undef
  * plays its own look in the theme's colours, with its own title, counter and verdict, as under any other theme. A mode's
  * lane adds it here when its renderer draws the look; with all fifty in, the list goes.
  */
-export const HOUSE_MODES: readonly string[] = ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"];
+export const HOUSE_MODES: readonly string[] = [
+  "classic", "accumulation", "multiply", "target", "shatter", "colorMatch",
+  "drop", // (the music modes: the note is the event, houseEvents.ts)
+  "beatDrop",
+  "beatMachine",
+  "songRing",
+  "vortex",
+];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */
 export function houseLookDraws(mode: string | null | undefined): boolean {

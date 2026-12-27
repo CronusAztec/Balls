@@ -3659,10 +3659,10 @@
     "seconds": "{seconds} s"
   },
   "Vortex": {
-    "canvasTitle": "SOUND VORTEX",
+    "canvasTitle": "Sound vortex",
     "canvasSwallowed": "[count] / [total] swallowed",
-    "canvasPews": "IN: [count]",
-    "canvasDone": "ALL IN",
+    "canvasPews": "In: [count]",
+    "canvasDone": "All in.",
     "canvasDoneSub": "{balls, plural, one {# ball swallowed} other {# balls swallowed}} · {notes, plural, one {# note} other {# notes}}",
     "canvasTitleFunnel": "why marbles speed up in a funnel",
     "canvasSubtitleFunnel": "falling in, a marble keeps its spin, / so every tighter circle is a faster lap",
@@ -3708,11 +3708,11 @@
     "vxRingInfoFrictionless": "{marbles} marbles · without friction the rings keep their spin and orbit the rim for ever: there is no loop."
   },
   "BeatDrop": {
-    "canvasTitle": "BEAT DROP",
-    "canvasBpm": "♩ [bpm] BPM",
+    "canvasTitle": "Beat drop",
+    "canvasBpm": "[bpm] BPM",
     "canvasLandings": "[count] / [total] on the beat",
-    "canvasSong": "SONG",
-    "canvasDone": "ON BEAT!",
+    "canvasSong": "Song",
+    "canvasDone": "On beat.",
     "canvasDoneSub": "{count, plural, one {# landing, right on the beat} other {# landings, not one late}}",
     "canvasDoneSubOff": "{count, plural, one {# landing} other {# landings}}, within {ms} ms of the beat"
   },
@@ -4560,16 +4560,16 @@
     "canvasTimeoutSub": "{tiles, plural, one {# tile left} other {# tiles left}}"
   },
   "SongRing": {
-    "caption": "NAME THE TUNE",
+    "caption": "Name the tune",
     "canvasCount": "[lit]/[total]",
     "canvasDoneSub": "[notes] notes in [seconds] s",
-    "canvasTimeout": "TIME'S UP",
+    "canvasTimeout": "Time's up.",
     "canvasTimeoutSub": "[lit] of [total] notes",
-    "song_twinkle": "TWINKLE TWINKLE",
-    "song_ode": "ODE TO JOY",
-    "song_elise": "FÜR ELISE",
-    "song_jacques": "FRÈRE JACQUES",
-    "song_mountain": "MOUNTAIN KING"
+    "song_twinkle": "Twinkle Twinkle",
+    "song_ode": "Ode to Joy",
+    "song_elise": "Für Elise",
+    "song_jacques": "Frère Jacques",
+    "song_mountain": "Mountain King"
   },
   "SandPlate": {
     "canvasTitle": "THE FINAL SHAPE",
@@ -7767,5 +7767,12 @@
     },
     "pinned": "This run is now pinned.",
     "footer": "These are this site's own rules. They do not predict views."
+  },
+  "ClipHooks": {
+    "drop": "Every hit is a note",
+    "beatDrop": "Does it ever miss the beat?",
+    "beatMachine": "Do you know this tune?",
+    "songRing": "Can you name the tune?",
+    "vortex": "Which marble falls in last?"
   }
 }
