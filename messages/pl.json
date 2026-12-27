@@ -4978,7 +4978,7 @@
     "metaDescription": "{count, plural, one {# gotowe ustawienie} few {# gotowe ustawienia} other {# gotowych ustawień}} z piłkami. Neonowe ucieczki, galaktyki wahadeł, string art, bitwy i wyścigi. Otwórz w darmowym symulatorze i dopasuj do siebie.",
     "badge": "Galeria",
     "title": "Galeria stylów",
-    "intro": "{count, plural, one {# ręcznie dopracowany styl} few {# ręcznie dopracowane style} many {# ręcznie dopracowanych stylów} other {# ręcznie dopracowanego stylu}} na start. Każda karta otwiera studio z tym stylem i dokładnie tym przebiegiem, który widać na obrazku. Od razu możesz go nagrać albo zremiksować.",
+    "intro": "Każdy z tych {count} stylów otwiera studio dokładnie na przebiegu ze swojego obrazka.",
     "imageAlt": "Podgląd stylu {name}",
     "tryIt": "Wypróbuj",
     "tryAria": "Wypróbuj: {name}",

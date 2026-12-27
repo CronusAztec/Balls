@@ -3,7 +3,6 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
-import PosterCard from "@/components/site/PosterCard";
 import GalleryShelfMemory from "@/components/site/GalleryShelfMemory"; // --- site-nav ---
 import { hasLocale } from "next-intl";
 import { routing, type Locale } from "@/i18n/routing";
@@ -12,9 +11,7 @@ import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo"; // --- seo ---
 import { MODE_SHELF_IDS, modesOnShelf, shelfOf, type ShelfId } from "@/lib/siteDesign"; // --- site-nav ---
 import type { ModeId } from "@/lib/physics/types"; // --- gallery-every-mode ---
-import { buttonClass } from "@/components/ui/Button";
 import { IconArrowRight } from "@/components/ui/icons";
-import { MaskIcon, MaskIconStyle } from "@/components/site/MaskIcon"; // --- icon-mask ---
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 
@@ -41,6 +38,13 @@ import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival --
  * (round three S2.2) and so does the page's closing button (StudioLink).
  * --- html-room --- (round four S1.1) the chips and the Try links wear the site's classes chip-shelf, chip-mode and poster-link
  * (globals.css), written once in the stylesheet instead of 59 chips' and 58 cards' long class strings in the HTML.
+ * --- plate-redesign --- The gallery in the new design: the title in the page-title step, one sentence that carries the
+ * count, the families as tabs on a hairline (the same radio buttons, each with its count, in the wall's order), the chosen
+ * family's modes as chips, and a grid of square plates, four across from 1024 px, three from 640 px and two on a phone. A
+ * look is its plate with a caption under it, the name in 600 and its one sentence: the plate and the caption are one link
+ * (named "Try it: {name}" as before, described by the sentence), and the name is underlined under the pointer. No card, no
+ * tag and no Try it button: the mode's name is on its chip. The page has no solid button: it closes with a text link.
+ * The classes are gallery-tab, chip-mode, gallery-look, gallery-plate, gallery-name and gallery-text (globals.css).
  */
 
 /** Hides every card that is not on the chosen shelf (each class is written out: the CSS is built from the source text). */
@@ -67,7 +71,7 @@ function modeFilterCss(modes: readonly ModeId[], shelves: readonly ShelfId[]): s
   return rules.join("\n");
 }
 
-/** How many cards load their picture with the page: the first row at the widest layout (four columns). */
+/** How many looks load their picture with the page: the first row at the widest layout (four columns). */
 const FIRST_ROW = 4;
 
 function localeOf(locale: string): Locale {
@@ -104,29 +108,27 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
       <JsonLd data={breadcrumbs} />
       <Navbar />
       <main id="content">
-        <MaskIconStyle icons={["play"]} />
-        <div className="site-container py-12 sm:py-16 lg:py-20">
-          <header className="max-w-[680px]">
-            <p className="eyebrow text-ink-3">
-              {t("badge")} <span className="num text-ink-2">· {GALLERY.length}</span>
-            </p>
-            <h1 className="mt-3 text-2xl font-bold text-ink lg:text-3xl">{t("title", v)}</h1>
-            <p className="mt-4 text-lg leading-relaxed text-ink-2">{t("intro", v)}</p>
+        <div className="site-container pb-16 pt-10 sm:pt-14 lg:pb-24 lg:pt-16">
+          <header>
+            <h1 className="type-d2 text-ink">{t("title", v)}</h1>
+            <p className="type-lede mt-5 max-w-[34em] text-ink-2">{t("intro", v)}</p>
           </header>
           {/* The filter: the radios (each before its label), then the list. :has() on the wrapper hides the other shelves' cards. */}
           <div id="gallery-filter" className={shelves.map((shelf) => SHELF_FILTER[shelf.id]).join(" ")} data-testid="gallery-filter">
             <style dangerouslySetInnerHTML={{ __html: modeFilterCss(modeChips.map((chip) => chip.id), shelves.map((shelf) => shelf.id)) }} />
             {/* (min-w-0: a fieldset is as wide as its content by default, and the row would widen a phone's page instead of scrolling) */}
             <GalleryShelfMemory name="gallery-shelf" modeName="gallery-mode" />
-            <fieldset className="mt-10 min-w-0">
+            {/* --- plate-redesign --- the families as tabs: one line on a hairline (the row's own inset line, so a tab's underline
+                lies on it), scrolling sideways on a phone as the chips did */}
+            <fieldset className="mt-8 min-w-0 lg:mt-10">
               <legend className="sr-only">{t("filterLabel")}</legend>
-              <div className="-mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+              <div className="gallery-tabs">
                 {[{ id: "all" as const, count: GALLERY.length }, ...shelves].map((shelf) => (
                   <span key={shelf.id} className="contents">
                     <input type="radio" name="gallery-shelf" id={`gallery-shelf-${shelf.id}`} value={shelf.id} defaultChecked={shelf.id === "all"} className="peer sr-only" />
-                    <label htmlFor={`gallery-shelf-${shelf.id}`} className="chip-shelf">
+                    <label htmlFor={`gallery-shelf-${shelf.id}`} className="gallery-tab">
                       {shelf.id === "all" ? site("modesWall.all") : site(`families.${shelf.id}`)}
-                      <span className="num text-xs opacity-70">{shelf.count}</span>
+                      <span className="num">{shelf.count}</span>
                     </label>
                   </span>
                 ))}
@@ -137,7 +139,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 group of their own (E2 review), All first */}
             <fieldset className="min-w-0" data-gallery-mode-row="">
               <legend className="sr-only">{t("modeFilterLabel")}</legend>
-              <div className="-mx-4 mt-2 flex min-w-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [@media(pointer:fine)]:sm:flex-wrap [&::-webkit-scrollbar]:hidden" data-testid="gallery-mode-chips">
+              <div className="-mx-4 mt-3 flex min-w-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [@media(pointer:fine)]:sm:flex-wrap [&::-webkit-scrollbar]:hidden" data-testid="gallery-mode-chips">
                 <span className="contents">
                   <input type="radio" name="gallery-mode" id="gallery-mode-all" value="all" defaultChecked className="peer sr-only" />
                   <label htmlFor="gallery-mode-all" className="chip-mode">
@@ -155,51 +157,40 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 ))}
               </div>
             </fieldset>
-            <ul className="mt-8 grid grid-cols-1 gap-x-4 gap-y-10 min-[360px]:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4" data-testid="gallery-grid">
+            <ul className="mt-8 grid grid-cols-1 gap-x-4 gap-y-8 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:mt-10 lg:grid-cols-4 lg:gap-y-12" data-testid="gallery-grid">
               {GALLERY.map((preset, index) => {
                 const name = preset.name[lang];
                 return (
-                  <li key={preset.id} className="flex min-w-0" data-shelf={shelfOf(preset.mode)} data-mode={preset.mode} data-gallery-item="">
+                  <li key={preset.id} className="min-w-0" data-shelf={shelfOf(preset.mode)} data-mode={preset.mode} data-gallery-item="">
                     <article
                       id={preset.id}
-                      className="group relative flex w-full min-w-0 scroll-mt-24 flex-col"
+                      className="min-w-0 scroll-mt-24"
                       data-gallery-card={preset.id}
                       data-gallery-mode={preset.mode}
                       data-gallery-query={preset.query}
                       data-preview-at={preset.previewAt}
                       data-preview-camera={preset.camera ? JSON.stringify(preset.camera) : undefined}
                     >
-                      <PosterCard
-                        image={assetPath(`/gallery/${preset.id}.webp`)}
-                        alt={t("imageAlt", { name })}
-                        name={name}
-                        tag={modes(`${preset.mode}.name`)}
-                        description={preset.description[lang]}
-                        headingLevel="h2"
-                        priority={index < FIRST_ROW}
-                        footer={
-                          <PlayLink
-                            href={galleryHref(preset)}
-                            aria-label={t("tryAria", { name })}
-                            className="poster-link mt-3"
-                            data-testid="gallery-try"
-                            data-track="cta_click"
-                            data-track-id="gallery_try"
-                          >
-                            <MaskIcon name="play" className="h-3.5 w-3.5" />
-                            {t("tryIt")}
-                          </PlayLink>
-                        }
-                      />
+                      {/* (the link is named "Try it: {name}" and described by its sentence; the plate and the caption open the look) */}
+                      <PlayLink href={galleryHref(preset)} aria-label={t("tryAria", { name })} aria-describedby={`${preset.id}-text`} className="group gallery-look" data-testid="gallery-try" data-track="cta_click" data-track-id="gallery_try">
+                        <span className="gallery-plate">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={assetPath(`/gallery/${preset.id}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={360} height={360} />
+                        </span>
+                        <h2 className="gallery-name">{name}</h2>
+                        <span id={`${preset.id}-text`} className="gallery-text">
+                          {preset.description[lang]}
+                        </span>
+                      </PlayLink>
                     </article>
                   </li>
                 );
               })}
             </ul>
           </div>
-          <div className="mt-16 flex flex-col items-start gap-5 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-[56ch] text-md text-ink-2">{t("outro")}</p>
-            <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md", className: "shrink-0" })}>
+          <div className="mt-12 flex flex-col items-start gap-x-8 gap-y-3 border-t border-line pt-8 sm:flex-row sm:items-baseline sm:justify-between lg:mt-16">
+            <p className="type-body max-w-[56ch] text-ink-2">{t("outro")}</p>
+            <StudioLink href="/simulator" className="text-link inline-flex shrink-0 items-center gap-2 text-base font-medium [@media(pointer:coarse)]:min-h-11">
               {t("cta")}
               <IconArrowRight size={16} />
             </StudioLink>

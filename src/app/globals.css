@@ -1857,14 +1857,27 @@ dialog.ui-dialog[open] {
    current border, a Try link's top margin): the utilities layer comes after this one, so those always win. `group` stays at
    the call sites too (Tailwind cannot @apply it). */
 @layer components {
-  /* the gallery's shelf chips: radio buttons drawn as chips, without scripts (gallery/page.tsx). --- plate-redesign --- a
-     chip is an outlined toggle with radius 4, filled with the ink when chosen: it was a pill */
-  .chip-shelf {
-    @apply inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
+  /* the gallery's shelf chips: radio buttons drawn as chips, without scripts (gallery/page.tsx). --- plate-redesign --- the
+     families are tabs now: words on one line over a hairline, each with its count, the chosen one in the ink with a 2 px
+     ink underline on that hairline (the line is the row's own background, one pixel at its foot: a border would lie outside
+     what the row scrolls, under the tab's underline and not behind it).
+     On a phone the row scrolls sideways and bleeds to the screen's edges; the focus ring is drawn inside the tab, which a
+     scrolling row would cut off outside it. 44 px high: a touch target as it stands. */
+  .gallery-tabs {
+    @apply -mx-4 flex min-w-0 gap-x-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:gap-x-7 sm:px-0 [&::-webkit-scrollbar]:hidden;
+    background: linear-gradient(var(--color-line), var(--color-line)) bottom / 100% 1px no-repeat;
   }
-  /* --- gallery-every-mode --- a mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target) */
+  .gallery-tab {
+    @apply inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent text-base font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:text-ink peer-checked:border-ink peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-ink;
+  }
+  .gallery-tab > .num {
+    @apply text-sm font-normal text-ink-3;
+  }
+  /* --- gallery-every-mode --- a mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target).
+     --- plate-redesign --- the chosen chip keeps the paper's colour for its words under the pointer too: the hover rule
+     alone turned them ink on the chip's ink, and the chip one has just clicked read as a black bar. */
   .chip-mode {
-    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
+    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-checked:hover:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
   }
   /* the poster card (PosterCard.tsx): the picture's square (its border colour is the caller's state), the placeholder ring a
      loading picture covers, the picture and the name */
@@ -1880,10 +1893,23 @@ dialog.ui-dialog[open] {
   .poster-title {
     @apply min-w-0 break-words font-sans text-md font-medium tracking-normal text-ink;
   }
-  /* a poster card's Try it: its ::after covers the whole card, so the picture opens the link too (the gallery, the landing's
-     row of looks, a mode page's looks; each keeps its own top margin) */
-  .poster-link {
-    @apply inline-flex items-center gap-1.5 self-start text-sm font-medium text-accent after:absolute after:inset-0 after:content-[''] hover:text-accent-strong;
+  /* --- plate-redesign --- a look of the gallery (gallery/page.tsx): one link, its square plate (square corners, no
+     border, the plate's ground while the picture loads) and under it the caption, the name in 600 and one sentence. The
+     name is underlined under the pointer; nothing else moves. */
+  .gallery-look {
+    @apply block min-w-0;
+  }
+  .gallery-plate {
+    @apply block aspect-square bg-plate;
+  }
+  .gallery-plate > img {
+    @apply h-full w-full object-cover;
+  }
+  .gallery-name {
+    @apply mt-2.5 min-w-0 break-words font-sans text-[0.9375rem] font-semibold leading-[1.35] tracking-normal text-ink decoration-2 underline-offset-4 group-hover:underline;
+  }
+  .gallery-text {
+    @apply type-caption mt-0.5 block text-ink-2;
   }
   /* --- plate-redesign --- The home page's sections (Hero aside): a side head, three columns of twelve (the h2, a sentence,
      one text link), beside the main column, nine of twelve, under 64 px and over 72 px of air; stacked below 1024 px. The
@@ -1954,7 +1980,7 @@ dialog.ui-dialog[open] {
    cursor; from 100 ms on, while the next page is still on its way, the link (and the card that holds it, a gallery's, a mode
    page's or the landing's row's) shows at 60 %, so a page that arrives at once does not blink. A static state, nothing moves
    (D10), with or without reduced motion. The bar is a background picture of the link, never a ::before or ::after: a Try it's
-   ::after is the card's click area (.poster-link) and the header's current link draws its underline with one. Outside every
+   ::after was the card's click area and the header's current link draws its underline with one. Outside every
    layer, so it wins over a link's own utilities (its transition, its background). */
 [data-pending] {
   opacity: 0.6;

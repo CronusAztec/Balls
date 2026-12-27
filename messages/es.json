@@ -4978,7 +4978,7 @@
     "metaDescription": "{count} configuraciones de pelotas rebotando, listas para usar. Escapes de neón, galaxias de péndulos, arte de hilos, batallas y carreras. Ábrelas y hazlas tuyas.",
     "badge": "Galería",
     "title": "Galería de estilos",
-    "intro": "{count} estilos ajustados a mano para empezar. Cada tarjeta abre el estudio con ese estilo y justo la partida de su imagen, lista para grabar o remezclar.",
+    "intro": "Cada uno de estos {count} estilos abre el estudio en la misma partida de su imagen.",
     "imageAlt": "Vista previa del estilo {name}",
     "tryIt": "Pruébalo",
     "tryAria": "Pruébalo: {name}",
