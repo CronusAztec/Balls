@@ -128,7 +128,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -163,6 +163,11 @@ export interface CanvasLabels {
   frozenLabel?: string;
   segmentsLeft?: string;
   hitNext?: string;
+  /** --- plate-redesign --- The labels over the house look's results, the number under them: Color Match's "segments cleared", Countdown's "hit in order". */
+  segmentsClearedLabel?: (total: number) => string;
+  hitInOrderLabel?: (total: number) => string;
+  /** --- plate-redesign --- The page's language (a BCP 47 tag): the head block's sentence case and its numerals' decimal mark. */
+  locale?: string;
   afterFrozenBalls: (n: number) => string;
   frozenCount: (n: number) => string;
   painted: (pct: number) => string;
@@ -521,6 +526,8 @@ const DEFAULT_LABELS: CanvasLabels = {
   frozenLabel: "frozen", // --- plate-redesign ---
   segmentsLeft: "segments left",
   hitNext: "next number",
+  segmentsClearedLabel: (total) => (total === 1 ? "segment cleared" : "segments cleared"),
+  hitInOrderLabel: (total) => (total === 1 ? "hit" : "hit in order"),
   ringsOut: (rings, seconds) => `${rings} ring${rings !== 1 ? "s" : ""} in ${seconds}s`, // --- end-banner --- (Lane E, E5: "36.7s", as the page's English line, not "62.5 s")
   afterFrozenBalls: (n) => `After ${n} frozen ball${n !== 1 ? "s" : ""}`,
   frozenCount: (n) => `Frozen: ${n}`,
@@ -1549,7 +1556,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         houseProps.wallThickness = clipLine(Math.min(sizeRef.current.width, sizeRef.current.height));
         p = houseProps;
         const look = themeLookRef.current;
-        beginHead(head, clipInk(look.backgroundType === "image" ? null : (look.backgroundColors[0] ?? p.backgroundColor)));
+        beginHead(head, clipInk(look.backgroundType === "image" ? null : (look.backgroundColors[0] ?? p.backgroundColor)), labelsRef.current?.locale);
       } else endHead();
       publishHead(canvas, house ? head : null);
       // --- plate-redesign --- the ring family (Classic, Accumulation, Multiply, Countdown, Shatter, Color Match) in the house
@@ -3347,6 +3354,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const bannerDt = !p.isPaused && p.isStarted ? frameMs : 0;
         let bannersUsed = 0;
         // (--- poly-banner --- `at` may ask by the plate's height, and `maxWidth` keeps the plate inside a figure: its words narrower)
+        // --- plate-redesign --- the house look's result in parts, for the banner called next: where the line under a title does
+        // not split into a numeral and its label ("After 2 frozen balls"), the mode says the parts before it calls bigBanner()
+        let houseResult: HeadCounter | undefined;
+        const resultInParts = (value: number, label: string) => {
+          if (house) houseResult = { value: String(value), label };
+        };
         const bigBanner = (text: string, sub: string, color: string, at?: number | ((height: number) => number | undefined), maxWidth?: number) => {
           if (bannersUsed >= endBanners.length) endBanners.push(new EndBannerLayer());
           const layer = endBanners[bannersUsed++];
@@ -3355,6 +3368,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           words.sub = sub;
           words.color = color;
           words.maxWidth = maxWidth; // --- poly-banner ---
+          words.result = houseResult; // --- plate-redesign ---
+          houseResult = undefined;
           if (house) {
             // --- plate-redesign --- the house look: the verdict goes to the head block, in the hook's place, and the line under
             // it becomes the result (the layer hands them over and keeps its clock for the hold); nothing over the picture
@@ -3367,6 +3382,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (engine.isAccumulationMode()) {
           const frozen = engine.getFrozenBalls().length;
           // (--- end-banner --- the card counts the frozen balls: it goes over the top or the bottom of the ring, wherever it covers fewer of them)
+          // (--- plate-redesign --- the house look's result is the counter as it ended: "frozen" over the number)
+          if (engine.hasAccumulationEscaped()) resultInParts(frozen, L.frozenLabel ?? DEFAULT_LABELS.frozenLabel!);
           if (engine.hasAccumulationEscaped()) bigBanner(L.escaped, L.afterFrozenBalls(frozen), "#4ECDC4", accumulationBannerAt(engine.getFrozenBalls(), cy, minDim));
           // --- plate-redesign --- the house look: the balls frozen so far are the head block's numeral (the timer is the arc round the ball)
           else if (house && !replay) handCounter({ value: String(frozen), unit: "", label: L.frozenLabel ?? DEFAULT_LABELS.frozenLabel! });
@@ -3611,10 +3628,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         if (isColorMatch) {
           const prog = engine.getColorMatchProgress();
+          // (--- plate-redesign --- the house look's result: "segments cleared" over the number)
+          if (engine.hasColorMatchEscaped()) resultInParts(prog.total, (L.segmentsClearedLabel ?? DEFAULT_LABELS.segmentsClearedLabel!)(prog.total));
           if (engine.hasColorMatchEscaped()) bigBanner(L.matched, L.segmentsCleared(prog.total), "#22c55e"); // (--- ring-looks --- the counter and the rule are the ring's own now)
           // --- plate-redesign --- the house look: the segments still to match are the head block's numeral
           else if (house && !replay) handCounter({ value: String(Math.max(0, prog.total - prog.broken)), unit: `/ ${prog.total}`, label: L.segmentsLeft ?? DEFAULT_LABELS.segmentsLeft! });
         }
+        // (--- plate-redesign --- the house look's result: "hit in order" over the number)
+        if (engine.isCountdownMode() && engine.isCountdownComplete()) resultInParts(engine.getCountdownTotal(), (L.hitInOrderLabel ?? DEFAULT_LABELS.hitInOrderLabel!)(engine.getCountdownTotal()));
         if (engine.isCountdownMode() && engine.isCountdownComplete()) bigBanner(L.complete, L.segmentsHitInOrder(engine.getCountdownTotal()), "#22c55e"); // (--- ring-looks --- the number to hit is the ring's own now)
         // --- plate-redesign --- the house look: the number to hit next is the head block's numeral
         else if (engine.isCountdownMode() && house && !replay) handCounter({ value: String(engine.getCountdownTarget()), unit: "", label: L.hitNext ?? DEFAULT_LABELS.hitNext! });

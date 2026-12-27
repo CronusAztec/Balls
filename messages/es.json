@@ -63,6 +63,8 @@
     "canvasFrozenLabel": "congeladas",
     "canvasSegmentsLeft": "segmentos restantes",
     "canvasHitNext": "siguiente número",
+    "canvasSegmentsClearedLabel": "{total, plural, one {segmento eliminado} other {segmentos eliminados}}",
+    "canvasHitInOrderLabel": "{total, plural, one {golpeado} other {golpeados en orden}}",
     "canvasRingsOut": "{rings, plural, one {# anillo} other {# anillos}} en {time} s",
     "canvasGrowFull": "Lleno.",
     "canvasGrowFullSub": "Llenó el anillo en {seconds} s",

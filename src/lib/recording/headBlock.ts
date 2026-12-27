@@ -48,6 +48,11 @@ export interface HeadContent {
   /** A quiet line over the hook (the loop HUD's subtitle). */
   sub: string;
   counter: HeadCounter | null;
+  /**
+   * The widest numeral the running counter is given room for (`counterReserve()`), so the hook beside it keeps its size and
+   * its lines while the count gains a digit. Missing at the end: a result is one number and takes the room it needs.
+   */
+  reserve?: string;
   /** The right side as a plain quiet line, when the words hold no number to set large. */
   note: string;
   verdict: HeadVerdict | null;
@@ -79,6 +84,7 @@ export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale
   frame.hookAlpha = 1;
   frame.sub = "";
   frame.counter = null;
+  frame.reserve = undefined;
   frame.note = "";
   frame.verdict = null;
   frame.ink = ink;
@@ -120,26 +126,38 @@ export function handCounter(counter: HeadCounter | string): boolean {
   if (typeof counter === "string") {
     const words = plainWords(counter, open.locale);
     const parts = counterOfText(words);
-    if (parts) open.counter = parts;
+    if (parts) open.counter = localCounter(parts, open.locale);
     else open.note = words;
-  } else if (counter.value) open.counter = counter;
+  } else if (counter.value) open.counter = localCounter(counter, open.locale);
+  if (open.counter) open.reserve = counterReserve(open.counter);
   return true;
 }
 
 /**
- * Hands the verdict over, with the line that was under it as the result (it replaces the counter). The first verdict of a
- * frame stays. False when no head block is being drawn (the caller draws its own banner).
+ * Hands the verdict over, with the line that was under it as the result (it replaces the counter): a line the block
+ * splits, or its parts where a mode knows them ("frozen" over 2, where the line "After 2 frozen balls" would split into the
+ * label "After"). The first verdict of a frame stays. False when no head block is being drawn (the caller draws its own
+ * banner).
  */
-export function handVerdict(text: string, result = "", swatch?: string, alpha = 1): boolean {
+export function handVerdict(text: string, result: string | HeadCounter = "", swatch?: string, alpha = 1): boolean {
   if (!open) return false;
   if (open.verdict) return true;
   const words = verdictWords(text, open.locale);
   if (!words) return true;
   open.verdict = { text: words, swatch, alpha };
+  if (typeof result !== "string") {
+    if (result.value) {
+      open.counter = localCounter(result, open.locale);
+      open.reserve = undefined;
+      open.note = "";
+    }
+    return true;
+  }
   const line = plainWords(result, open.locale);
   if (line) {
     const parts = counterOfText(line);
-    open.counter = parts;
+    open.counter = parts ? localCounter(parts, open.locale) : null;
+    open.reserve = undefined;
     open.note = parts ? "" : line;
   }
   return true;
@@ -203,6 +221,57 @@ function part(before: string, value: string, after: string): HeadCounter {
   if (unit) counter.unit = unit;
   if (label) counter.label = label;
   return counter;
+}
+
+/* ------------------------------------------------------------------ a counter's room and its decimal mark */
+
+const zeros = (text: string) => text.replace(/\d/g, "0");
+
+/**
+ * The widest numeral a running counter is given room for, as digits to measure: with a total ("12 / 200"), the total's
+ * digits; a plain count, three digits (a count below 1000 never moves the hook); a time or a decimal ("9.9", "0:59"), two
+ * digits before its first mark. Never narrower than the value itself.
+ */
+export function counterReserve(counter: HeadCounter): string {
+  const value = zeros(counter.value);
+  const of = /^\/\s*(\d+(?:[.,\u00a0\u202f ]\d+)*)/.exec(counter.unit ?? "");
+  let room = value;
+  if (of) room = zeros(of[1]);
+  else if (/^\d+$/.test(value)) room = value.padStart(3, "0");
+  else {
+    const lead = /^(\d+)(\D.*)$/.exec(value);
+    if (lead) room = `${lead[1].padStart(2, "0")}${lead[2]}`;
+  }
+  return room.length > value.length ? room : value;
+}
+
+const decimalMarks = new Map<string, string>();
+
+/** The decimal mark of `locale` ("," in pl and es); "." when the locale is missing or unknown. */
+export function decimalMark(locale?: string): string {
+  if (!locale) return ".";
+  let mark = decimalMarks.get(locale);
+  if (mark === undefined) {
+    mark = ".";
+    try {
+      mark = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+    } catch {
+      // an unknown tag: the point
+    }
+    decimalMarks.set(locale, mark);
+  }
+  return mark;
+}
+
+/**
+ * A counter with its numeral's decimal mark in the frame's language: the modes format their seconds with a point
+ * ("14.7"), which a 132 px numeral should not carry into a Polish or Spanish clip ("14,7"). Only a number with one or two
+ * decimals is touched, so a grouped thousand ("1.000") stays as its message wrote it.
+ */
+function localCounter(counter: HeadCounter, locale?: string): HeadCounter {
+  const mark = decimalMark(locale);
+  if (mark === "." || !/^\d+\.\d{1,2}$/.test(counter.value)) return counter;
+  return { ...counter, value: counter.value.replace(".", mark) };
 }
 
 /* ------------------------------------------------------------------ where it lies */
@@ -313,7 +382,8 @@ export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeom
   const k = g.k;
   if (head.counter) {
     ctx.font = numeralFont(k);
-    const num = tabularWidth(ctx, head.counter.value);
+    // (the running counter's room is its widest value's, so the hook does not change size when the count gains a digit)
+    const num = Math.max(tabularWidth(ctx, head.counter.value), head.reserve ? tabularWidth(ctx, head.reserve) : 0);
     const unit = head.counter.unit ? clipWidth(ctx, head.counter.unit, unitFont(k)) + HEAD.unitGap * k : 0;
     const label = head.counter.label ? clipWidth(ctx, head.counter.label, labelFont(k)) : 0;
     return Math.max(num + unit, label);

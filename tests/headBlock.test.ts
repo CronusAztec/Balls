@@ -10,6 +10,8 @@ import {
   HEAD,
   beginHead,
   counterOfText,
+  counterReserve,
+  decimalMark,
   drawHead,
   emptyHead,
   endHead,
@@ -199,6 +201,80 @@ describe("the interface a renderer hands its words through", () => {
     handVerdict("SECOND!", "1 s");
     expect(frame.verdict!.text).toBe("Escaped.");
     expect(frame.counter!.value).toBe("23.4");
+  });
+
+  it("takes a result in parts where a mode knows them: the label over the number, in place of a line that splits badly", () => {
+    const frame = beginHead(emptyHead());
+    handCounter({ value: "2", label: "frozen" });
+    expect(frame.reserve).toBe("000");
+    // the line the old banner says would split into the label "After"
+    expect(counterOfText("After 2 frozen balls")).toEqual({ value: "2", unit: "frozen balls", label: "After" });
+    expect(handVerdict("ESCAPED!", { value: "2", label: "frozen" })).toBe(true);
+    expect(frame.verdict!.text).toBe("Escaped.");
+    expect(frame.counter).toEqual({ value: "2", label: "frozen" });
+    expect([frame.reserve, frame.note]).toEqual([undefined, ""]);
+    // parts with no number leave the counter that was there
+    beginHead(frame);
+    handCounter({ value: "3" });
+    handVerdict("Done.", { value: "" });
+    expect(frame.counter).toEqual({ value: "3" });
+  });
+
+  it("gives the running counter the room of its widest value, so the hook beside it never changes size when the count gains a digit", () => {
+    // with a total: the total's digits; a plain count: three digits; a time or a decimal: two digits before its first mark
+    expect(counterReserve({ value: "7", unit: "/ 7" })).toBe("0");
+    expect(counterReserve({ value: "97", unit: "/ 200", label: "balls" })).toBe("000");
+    expect(counterReserve({ value: "7", unit: "/ 30 notes" })).toBe("00");
+    expect(counterReserve({ value: "3", unit: "/ 1,000" })).toBe("0,000");
+    expect(counterReserve({ value: "9" })).toBe("000");
+    expect(counterReserve({ value: "12", unit: "bounces" })).toBe("000");
+    expect(counterReserve({ value: "1234" })).toBe("0000");
+    expect(counterReserve({ value: "9.9", unit: "s" })).toBe("00.0");
+    expect(counterReserve({ value: "9,9", unit: "s" })).toBe("00,0");
+    expect(counterReserve({ value: "0:07" })).toBe("00:00");
+    expect(counterReserve({ value: "123.4", unit: "s" })).toBe("000.0");
+    // never narrower than the value itself (a count past its total)
+    expect(counterReserve({ value: "250", unit: "/ 99" })).toBe("000");
+
+    const g = headPlace(1080, 1920).geometry;
+    const ctx = ctxOf();
+    const widthAt = (value: string, unit: string) => {
+      const frame = beginHead(emptyHead());
+      handHook("One ball. Then 200.");
+      handCounter({ value, unit, label: "balls" });
+      endHead();
+      const lay = headLayout(ctx, frame, g);
+      return [lay.rightWidth, lay.size, lay.lines.length];
+    };
+    // Multiply's count from one ball to the full swarm, and a plain count across two new digits: one layout
+    expect(widthAt("1", "/ 200")).toEqual(widthAt("97", "/ 200"));
+    expect(widthAt("97", "/ 200")).toEqual(widthAt("200", "/ 200"));
+    expect(widthAt("9", "")).toEqual(widthAt("10", ""));
+    expect(widthAt("10", "")).toEqual(widthAt("100", ""));
+    // a result is one number: it takes the room it needs and no more
+    const frame = beginHead(emptyHead());
+    handCounter({ value: "2", label: "frozen" });
+    const running = headRightWidth(ctx, frame, g);
+    handVerdict("Escaped.", { value: "2", label: "frozen" });
+    endHead();
+    expect(headRightWidth(ctx, frame, g)).toBeLessThan(running);
+  });
+
+  it("sets a numeral's decimal mark in the frame's language, and leaves a grouped thousand as its message wrote it", () => {
+    expect([decimalMark("en"), decimalMark("pl"), decimalMark("es"), decimalMark(undefined), decimalMark("not a tag")]).toEqual([".", ",", ",", ".", "."]);
+    for (const [locale, value] of [["en", "14.7"], ["pl", "14,7"], ["es", "14,7"], [undefined, "14.7"]] as const) {
+      const frame = beginHead(emptyHead(), CLIP_INK_DARK, locale);
+      handVerdict("Escaped.", "7 rings in 14.7 s");
+      expect(frame.counter, String(locale)).toEqual({ value, unit: "s", label: "7 rings in" });
+      beginHead(frame, CLIP_INK_DARK, locale);
+      handCounter({ value: "9.25", unit: "s" });
+      expect(frame.counter!.value, String(locale)).toBe(value === "14.7" ? "9.25" : "9,25");
+      expect(frame.reserve, String(locale)).toBe(value === "14.7" ? "00.00" : "00,00");
+      beginHead(frame, CLIP_INK_DARK, locale);
+      handCounter({ value: "1.000", unit: "pelotas" });
+      expect(frame.counter!.value, String(locale)).toBe("1.000");
+      endHead();
+    }
   });
 
   it("a verdict with no line under it leaves the counter, one with words and no number sets a quiet line, and an empty one is nothing", () => {

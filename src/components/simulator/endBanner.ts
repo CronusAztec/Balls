@@ -25,7 +25,7 @@
 
 import { END_BANNER_HOLD_MS as END_HOLD_MS } from "@/lib/endHold"; // --- end-hold ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
-import { handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign --- (the house look's verdict)
+import { handVerdict, headOpen, type HeadCounter } from "@/lib/recording/headBlock"; // --- plate-redesign --- (the house look's verdict)
 
 /** How long the entrance takes (ms of frame time): 14 frames at 60 fps. */
 export const END_BANNER_IN_MS = 240;
@@ -68,6 +68,11 @@ export interface EndBannerText {
    * wins."): the side's colour. Missing: none (a verdict's words are never coloured there).
    */
   swatch?: string;
+  /**
+   * --- plate-redesign --- The house look's result in parts (the numeral, its unit, the label above), where the line under the
+   * title does not split into them ("After 2 frozen balls" is the label "frozen" over 2). Missing: the line is split.
+   */
+  result?: HeadCounter;
 }
 
 export interface EndBannerLayout {
@@ -435,7 +440,7 @@ export class EndBannerLayer {
       this.rect.y = cy;
       this.rect.w = 0;
       this.rect.h = 0;
-      handVerdict(text.title, text.note ? (text.sub ? `${text.sub} · ${text.note}` : text.note) : text.sub, text.swatch, endBannerEntrance(this.ageMs, this.pose).alpha);
+      handVerdict(text.title, text.result ?? (text.note ? (text.sub ? `${text.sub} · ${text.note}` : text.note) : text.sub), text.swatch, endBannerEntrance(this.ageMs, this.pose).alpha);
       return;
     }
     const lay = this.layout(ctx, text, side);

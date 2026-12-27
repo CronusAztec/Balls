@@ -4526,6 +4526,9 @@ export default function Simulator() {
       frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
       segmentsLeft: t("Simulator.canvasSegmentsLeft"),
       hitNext: t("Simulator.canvasHitNext"),
+      segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
+      hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
+      locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
       growFull: t("Simulator.canvasGrowFull"), // --- grow-fill-clip ---
       growFullSub: (seconds) => t("Simulator.canvasGrowFullSub", { seconds }),
       swarmFull: (count) => t("Simulator.canvasSwarmFull", { count }), // --- multiply-race ---
@@ -4950,7 +4953,7 @@ export default function Simulator() {
         banner: (count) => t("PerfectFit.bannerLines", { count }).replace("[words]", String(t("PerfectFit.numberWords")).split("|")[count] ?? String(count)),
       },
     };
-  }, [t, pfNumber /* --- perfect-fit --- */]);
+  }, [t, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);
 
   // --- gerald-faces --- what the canvas needs to draw the ball characters, and the cat chirp through the ToneGenerator
   const characterRender = useMemo(

@@ -716,6 +716,8 @@ describe("the words these modes draw", () => {
     "canvasFrozenLabel",
     "canvasSegmentsLeft",
     "canvasHitNext",
+    "canvasSegmentsClearedLabel",
+    "canvasHitInOrderLabel",
     "canvasSwarmFull",
     "canvasSwarmFullSub",
     "canvasAfterFrozenBalls",
@@ -740,6 +742,35 @@ describe("the words these modes draw", () => {
         expect(text, `${locale} ${key}`).not.toMatch(/[!¡]/);
         expect(text, `${locale} ${key}`).not.toMatch(/\p{Extended_Pictographic}/u);
         expect(text, `${locale} ${key}`).not.toMatch(/\p{Lu}{2,}/u); // no word in capitals
+      }
+    }
+  });
+
+  it("say three results in parts, the label over the number: the lines of the old banner would leave a lone first word as the label", async () => {
+    const { counterOfText } = await import("@/lib/recording/headBlock");
+    expect(counterOfText("After 2 frozen balls")).toEqual({ value: "2", unit: "frozen balls", label: "After" });
+    expect(counterOfText("All 8 segments cleared")).toEqual({ value: "8", unit: "segments cleared", label: "All" });
+    expect(canvasSource).toContain("if (engine.hasAccumulationEscaped()) resultInParts(frozen, L.frozenLabel ?? DEFAULT_LABELS.frozenLabel!);");
+    expect(canvasSource).toContain("if (engine.hasColorMatchEscaped()) resultInParts(prog.total, (L.segmentsClearedLabel ?? DEFAULT_LABELS.segmentsClearedLabel!)(prog.total));");
+    expect(canvasSource).toContain("if (engine.isCountdownMode() && engine.isCountdownComplete()) resultInParts(engine.getCountdownTotal(), (L.hitInOrderLabel ?? DEFAULT_LABELS.hitInOrderLabel!)(engine.getCountdownTotal()));");
+    // the parts are the next banner's alone, and only in the house look
+    expect(canvasSource).toContain("if (house) houseResult = { value: String(value), label };");
+    expect(canvasSource).toMatch(/words\.result = houseResult; \/\/ --- plate-redesign ---\s+houseResult = undefined;/);
+    expect(read("src/components/simulator/endBanner.ts")).toContain("handVerdict(text.title, text.result ?? (");
+    expect(read("src/components/simulator/Simulator.tsx")).toContain('segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }),');
+    expect(read("src/components/simulator/Simulator.tsx")).toContain('hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),');
+    // the labels: a plural form for every count, no number in them, lower case as the running labels
+    const { IntlMessageFormat } = await import("intl-messageformat");
+    const want: Record<string, Record<string, [string, string, string]>> = {
+      en: { canvasSegmentsClearedLabel: ["segment cleared", "segments cleared", "segments cleared"], canvasHitInOrderLabel: ["hit", "hit in order", "hit in order"] },
+      pl: { canvasSegmentsClearedLabel: ["segment usunięty", "segmenty usunięte", "segmentów usuniętych"], canvasHitInOrderLabel: ["trafiony", "trafione po kolei", "trafionych po kolei"] },
+      es: { canvasSegmentsClearedLabel: ["segmento eliminado", "segmentos eliminados", "segmentos eliminados"], canvasHitInOrderLabel: ["golpeado", "golpeados en orden", "golpeados en orden"] },
+    };
+    for (const locale of ["en", "pl", "es"]) {
+      const messages = JSON.parse(read(`messages/${locale}.json`)).Simulator as Record<string, string>;
+      for (const key of ["canvasSegmentsClearedLabel", "canvasHitInOrderLabel"]) {
+        const format = new IntlMessageFormat(messages[key], locale);
+        expect([1, 3, 8].map((total) => format.format({ total })), `${locale} ${key}`).toEqual(want[locale][key]);
       }
     }
   });
