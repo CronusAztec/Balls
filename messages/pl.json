@@ -6035,15 +6035,21 @@
     "metaDescription": "Symulator jako aplikacja na Windows. Karta graficzna koduje klipy, kolejka przerabia serie do folderu, a AI offline planuje filmy. Pobierz za darmo.",
     "badge": "Aplikacja Windows",
     "title": "{siteName} dla Windows",
-    "intro": "Wszystko, co symulator robi w przeglądarce, i to, czego przeglądarka nie potrafi. Karta graficzna koduje filmy, kolejka przerabia całe serie, gdy robisz coś innego, a studio AI na Twoim komputerze planuje klipy i pisze opisy, offline.",
+    "intro": "Karta graficzna koduje filmy, kolejka przerabia całe serie, gdy robisz coś innego, a studio AI na Twoim komputerze planuje klipy i pisze opisy, offline.",
     "setupTitle": "Instalator",
     "setupBody": "Instaluje się tylko dla Twojego użytkownika, bez uprawnień administratora, z wpisem w menu Start. Aktualizuje się sam.",
-    "setupButton": "Pobierz instalator (.exe)",
     "portableTitle": "Wersja przenośna",
     "portableBody": "Jeden plik EXE, który działa bez instalacji, z folderu albo pendrive’a. Trzyma modele i bibliotekę obok siebie. Nie aktualizuje się sam.",
     "portableButton": "Pobierz przenośny EXE",
     "checksums": "Sumy kontrolne SHA-256",
+    "filesTitle": "Instalator albo wersja przenośna",
     "requirementsTitle": "Wymagania",
+    "requirementNames": {
+      "os": "System",
+      "gpu": "Karta graficzna",
+      "disk": "Miejsce na dysku",
+      "ram": "Pamięć"
+    },
     "requirements": {
       "os": "Windows 10 lub 11, 64-bitowy",
       "gpu": "Karta graficzna z aktualnym sterownikiem do sprzętowego kodowania i lokalnej AI. Bez niej wszystko nadal działa na procesorze.",

@@ -6035,15 +6035,21 @@
     "metaDescription": "El simulador como app de Windows. Tu tarjeta gráfica codifica los clips, una cola procesa lotes y una IA sin conexión planifica vídeos. Descarga gratis.",
     "badge": "App de Windows",
     "title": "{siteName} para Windows",
-    "intro": "Todo lo que hace el simulador en el navegador y lo que un navegador no puede. Tu tarjeta gráfica codifica los vídeos, una cola procesa lotes mientras haces otra cosa y un estudio de IA en tu PC planifica clips y escribe descripciones, sin conexión.",
+    "intro": "Tu tarjeta gráfica codifica los vídeos, una cola procesa lotes mientras haces otra cosa y un estudio de IA en tu PC planifica clips y escribe descripciones, sin conexión.",
     "setupTitle": "Instalador",
     "setupBody": "Se instala solo para tu usuario, sin permisos de administrador y con acceso en el menú Inicio. Se actualiza solo.",
-    "setupButton": "Descargar el instalador (.exe)",
     "portableTitle": "Portátil",
     "portableBody": "Un solo EXE que funciona sin instalar, desde una carpeta o un pendrive. Guarda sus modelos y su biblioteca al lado. No se actualiza solo.",
     "portableButton": "Descargar el EXE portátil",
     "checksums": "Sumas de verificación SHA-256",
+    "filesTitle": "Instalador o portátil",
     "requirementsTitle": "Requisitos",
+    "requirementNames": {
+      "os": "Sistema",
+      "gpu": "Tarjeta gráfica",
+      "disk": "Espacio en disco",
+      "ram": "Memoria"
+    },
     "requirements": {
       "os": "Windows 10 u 11 de 64 bits",
       "gpu": "Una tarjeta gráfica con el controlador al día para la codificación por hardware y la IA local. Sin ella todo sigue funcionando en la CPU.",

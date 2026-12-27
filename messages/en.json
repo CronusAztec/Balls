@@ -6035,15 +6035,21 @@
     "metaDescription": "The simulator as a Windows app. Your graphics card encodes the clips, a queue batch-renders into a folder and an offline AI plans videos. Free download.",
     "badge": "Windows app",
     "title": "{siteName} for Windows",
-    "intro": "Everything the simulator does in the browser, plus what a browser cannot. Your graphics card encodes the videos, a queue works through batches while you do something else, and an AI studio on your PC plans clips and writes captions, offline.",
+    "intro": "Your graphics card encodes the videos, a queue works through batches while you do something else, and an AI studio on your PC plans clips and writes captions, offline.",
     "setupTitle": "Installer",
     "setupBody": "Installs for your user only, no administrator rights, with a Start menu entry. Updates itself.",
-    "setupButton": "Download the installer (.exe)",
     "portableTitle": "Portable",
     "portableBody": "One EXE that runs without installing, from a folder or a USB stick. Keeps its models and library next to it. Does not update itself.",
     "portableButton": "Download the portable EXE",
     "checksums": "SHA-256 checksums",
+    "filesTitle": "Installer or portable",
     "requirementsTitle": "Requirements",
+    "requirementNames": {
+      "os": "System",
+      "gpu": "Graphics card",
+      "disk": "Disk space",
+      "ram": "Memory"
+    },
     "requirements": {
       "os": "Windows 10 or 11, 64-bit",
       "gpu": "A graphics card with a current driver for hardware encoding and the local AI. Without one everything still works on the CPU.",
