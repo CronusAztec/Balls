@@ -68,25 +68,22 @@ function wallHistory(): { q: string } | null {
 }
 
 /**
- * --- plate-redesign --- The landing page's index in `count` columns of whole families: every way to share the families out
- * is tried (seven families, three columns: 2187 ways) and the one whose tallest column is shortest wins, then the one whose
- * shortest column is tallest. A family's height is its rows plus two for its heading and the gap over it. Each column keeps
- * the wall's order, and the columns are ordered by their first family, so the first family leads the first column.
+ * --- plate-redesign --- The landing page's index in `count` columns of whole families, in the wall's order: a column is a
+ * run of families that follow each other, so the index reads down the columns in the order of the chips over it, and a
+ * phone's one column and the two columns below 1024 px (the same list, flowing) keep that order too. Every way to cut the
+ * list into `count` runs is tried and the one whose tallest column is shortest wins, then the one whose shortest column is
+ * tallest. A family's height is its rows plus two for its heading and the gap over it.
+ * (review fix) The columns were packed for height alone, which put Smash under Escape: the second chip, Battle, led to the
+ * third group on a phone.
  */
 function packColumns<T extends { modes: readonly unknown[] }>(families: readonly T[], count: number): T[][] {
   if (families.length <= count) return families.map((f) => [f]);
+  // (the cuts: every rising list of the places where the columns after the first start)
+  const cuts = (from: number, left: number): number[][] => (left === 0 ? [[]] : families.slice(from).flatMap((_, i) => cuts(from + i + 1, left - 1).map((rest) => [from + i, ...rest])));
   let best: { columns: T[][]; tallest: number; shortest: number } | null = null;
-  const ways = count ** families.length;
-  for (let way = 0; way < ways; way++) {
-    const columns: T[][] = Array.from({ length: count }, () => []);
-    let rest = way;
-    for (const family of families) {
-      columns[rest % count].push(family);
-      rest = Math.floor(rest / count);
-    }
-    if (columns.some((c) => c.length === 0)) continue;
-    // (each sharing-out is counted once: its columns in the order of their first families)
-    if (columns.some((c, i) => i > 0 && families.indexOf(c[0]) < families.indexOf(columns[i - 1][0]))) continue;
+  for (const starts of cuts(1, count - 1)) {
+    const bounds = [0, ...starts, families.length];
+    const columns = bounds.slice(0, -1).map((start, i) => families.slice(start, bounds[i + 1]));
     const heights = columns.map((c) => c.reduce((sum, f) => sum + f.modes.length + 2, 0));
     const tallest = Math.max(...heights);
     const shortest = Math.min(...heights);
@@ -136,8 +133,8 @@ function packColumns<T extends { modes: readonly unknown[] }>(families: readonly
  * --- plate-redesign --- On the landing page (variant "page") the wall is an index, not a grid of cards: beside the side head
  * (the title, the sentence, the way to the modes index with its pictures) every mode is a ruled row, its name and its
  * one-liner, under its family's heading on an ink rule. From 1024 px three columns hold whole families (packColumns: the
- * families shared out so the columns end as close to level as they can, each column in the wall's order); from 640 px the
- * list flows in two columns, on a phone in one. A shelf, a search or a sort shows its rows in the same columns. The whole row
+ * wall's order cut into three runs, so the index reads down the columns in the order of the chips, the columns as close to
+ * level as that allows); from 640 px the list flows in two columns, on a phone in one, in that order too. A shelf, a search or a sort shows its rows in the same columns. The whole row
  * is the link to the studio (the name's ::after covers it), with the way to the mode's page at its end, and "New" is a word
  * beside the name. In the side column one square plate shows the picture of the row under the pointer or the focus (the
  * first row's until then); it stays in view while the index scrolls and is not drawn below 1024 px. The bar with the search,
