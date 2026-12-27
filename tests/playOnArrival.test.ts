@@ -194,7 +194,8 @@ describe("the ways into the studio that leave the word, and the studio that take
 
   it("is left by the links with the same words as those (C-g3 review): the header's Open the studio, in the bar and in the phone's sheet, and a mode page's looks (Try it and the other looks)", () => {
     const navbar = read("src/components/site/Navbar.tsx");
-    expect(navbar).toContain('<Link href="/simulator" onClick={(e) => playOnArrivalClick(e, "/simulator")} className={buttonClass({ variant: "primary", size: "sm"');
+    // --- plate-redesign --- the bar's Open the studio is a text link with an arrow now, not a solid button: the same click
+    expect(navbar).toMatch(/<Link href="\/simulator" onClick=\{\(e\) => playOnArrivalClick\(e, "\/simulator"\)\} className="[^"]*lg:inline-flex[^"]*" \{\.\.\.tracked\("nav_cta"\)\}/);
     expect(navbar).toContain('<Link href="/simulator" onClick={(e) => { setMenuOpen(false); playOnArrivalClick(e, "/simulator"); }} className={buttonClass({ variant: "primary", size: "md", block: true })}');
     const modePage = read("src/app/[locale]/modes/[mode]/page.tsx");
     expect(modePage.match(/<PlayLink (key=\{look\.id\} )?href=\{look\.href\}/g) ?? []).toHaveLength(2);

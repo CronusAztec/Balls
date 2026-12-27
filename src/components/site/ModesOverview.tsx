@@ -624,10 +624,11 @@ export default function ModesOverview({
     </div>
   );
 
-  // --- mode-shelves --- the bar: sticky under the 56 px header on the page, at the top of the dialog's body in the picker.
+  // --- mode-shelves --- the bar: sticky under the header on the page (--- plate-redesign --- 56 or 64 px high: --site-header-h),
+  // at the top of the dialog's body in the picker.
   // On a screen under 500 px high it is not sticky: a phone held sideways would have under 220 px left for the cards.
   const bar = (
-    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6" : "top-14 -mx-4 mt-8 bg-bg px-4 py-2 sm:-mx-6 sm:px-6")}>
+    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6" : "top-[var(--site-header-h)] -mx-4 mt-8 bg-bg px-4 py-2 sm:-mx-6 sm:px-6")}>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           {/* (the picker on a phone leaves the glass out: its field is 150 px wide at 360 px, and the placeholder says what it is) */}

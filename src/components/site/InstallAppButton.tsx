@@ -24,7 +24,7 @@ export default function InstallAppButton() {
         data-testid="pwa-install"
         data-track="cta_click"
         data-track-id="footer_install"
-        className="inline-flex h-8 [@media(pointer:coarse)]:h-11 items-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink cursor-pointer"
+        className="inline-flex h-8 [@media(pointer:coarse)]:h-11 items-center gap-1.5 rounded-md border border-line-strong px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-ink hover:bg-surface-1 active:bg-surface-2 cursor-pointer"
       >
         <IconDownload size={16} />
         {t("installApp")}

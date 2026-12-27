@@ -425,9 +425,16 @@ describe("the page: footer stamp, imprint and the jbl-build meta tag", () => {
       NEXT_PUBLIC_BUILD_COMMIT_DATE: "2026-10-14T01:28:27Z",
     });
     const stamp = /<a [^>]*data-testid="build-stamp"[^>]*>([^<]*)<\/a>/.exec(html);
-    expect(stamp?.[1]).toBe("v1.10.0 · aaaaaaa · 2026-10-14");
+    // --- plate-redesign --- the visitor reads the version alone; the build, the commit and its date ride on the link as data
+    expect(stamp?.[1]).toBe("Version 1.10.0");
     expect(stamp?.[0]).toContain('href="/en/changelog"');
-    expect(stamp?.[0]).toContain(`title="Build ${HEAD} · 2026-10-14T01:28:27Z. See what changed."`);
+    expect(stamp?.[0]).toContain('data-build="v1.10.0 · aaaaaaa · 2026-10-14"');
+    expect(stamp?.[0]).toContain(`data-commit="${HEAD}"`);
+    expect(stamp?.[0]).toContain('data-commit-date="2026-10-14T01:28:27Z"');
+    expect(stamp?.[0]).not.toContain("title=");
+    // no commit in anything a visitor reads or hovers: not in the footer's text, not in a tooltip
+    expect(html.replace(/<[^>]*>/g, " ")).not.toContain("aaaaaaa");
+    expect(html).not.toMatch(/title="[^"]*aaaaaaa/);
     // the © line is exactly what the smoke test pins, in a paragraph of its own
     const copyright = paragraph(html, "©");
     expect(copyright).toMatch(/^<p>© \d{4} JumpingBallsLive<\/p>$/);
@@ -441,12 +448,14 @@ describe("the page: footer stamp, imprint and the jbl-build meta tag", () => {
 
   it("says 'dev' without a commit and carries the pl and es link texts", async () => {
     const dev = await renderFooter("en");
-    expect(/data-testid="build-stamp"[^>]*>([^<]*)</.exec(dev)?.[1]).toBe("v0.0.0-dev · dev");
-    expect(dev).toContain('title="Local build. See what changed."');
+    expect(/data-testid="build-stamp"[^>]*>([^<]*)</.exec(dev)?.[1]).toBe("Version 0.0.0-dev");
+    expect(dev).toContain('data-build="v0.0.0-dev · dev"');
+    expect(dev).not.toContain("data-commit");
     const pol = await renderFooter("pl", { NEXT_PUBLIC_BUILD_VERSION: "1.10.0", NEXT_PUBLIC_BUILD_COMMIT: HEAD, NEXT_PUBLIC_BUILD_COMMIT_DATE: "2026-10-14T01:28:27Z" });
     expect(pol).toContain(">Dziennik zmian</a>");
     expect(pol).toContain(">Dla prasy</a>");
-    expect(pol).toContain(`title="Kompilacja ${HEAD} · 2026-10-14T01:28:27Z. Zobacz, co się zmieniło."`);
+    expect(pol).toContain(">Wersja 1.10.0</a>");
+    expect(pol).toContain(`data-commit="${HEAD}"`);
     const spa = await renderFooter("es");
     expect(spa).toContain(">Registro de cambios</a>");
     expect(spa).toContain(">Prensa</a>");

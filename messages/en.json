@@ -2854,7 +2854,8 @@
     "operatedBy": "Operated by {name}",
     "vatNumber": "VAT number: {vat}",
     "buildTip": "Build {commit} · {date}. See what changed.",
-    "buildTipDev": "Local build. See what changed."
+    "buildTipDev": "Local build. See what changed.",
+    "version": "Version {version}"
   },
   "NotFound": {
     "title": "Page not found",
@@ -3163,7 +3164,7 @@
     "lede": "{siteName} is built with open source software. This page lists every package the website ships and the fonts it uses, each with its licence text.",
     "packagesTitle": "Packages",
     "fontsTitle": "Fonts",
-    "fontsText": "Space Grotesk, Hanken Grotesk and JetBrains Mono are served from this site under the SIL Open Font License 1.1.",
+    "fontsText": "Archivo and Hanken Grotesk are served from this site under the SIL Open Font License 1.1.",
     "appTitle": "The Windows app",
     "appText": "The Windows app lists every third-party component under Help, Third-party licences. That covers ffmpeg under the GNU GPL version 3, Electron, Chromium and llama.cpp."
   },
@@ -6133,6 +6134,8 @@
     },
     "footer": {
       "product": "Product",
+      "project": "Project",
+      "line": "A ball physics studio for short video. Free in your browser.",
       "modes": "Modes",
       "legal": "Legal",
       "allModes": "All modes"

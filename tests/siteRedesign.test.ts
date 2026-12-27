@@ -708,12 +708,17 @@ describe("SiteRedesign messages", () => {
   it("keep the hero headline at eight words or fewer", () => {
     for (const m of [en, pl, es]) expect(m.SiteRedesign.hero.title.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(8);
   });
-  // --- modes-index --- (round three S2.3) the footer's Modes column ends with the modes index, under the index's own name
+  // --- modes-index --- (round three S2.3) the footer lists the modes index, under the index's own name
+  // --- plate-redesign --- the Modes column is gone: the index is a link of the Product group, before Project and Legal
   it("name the modes index in the footer as the index names itself, and the footer links it", () => {
     for (const m of [en, pl, es]) expect(m.SiteRedesign.footer.allModes).toBe(m.ModePage.index.badge);
     const footer = fs.readFileSync(path.join(__dirname, "..", "src", "components", "site", "Footer.tsx"), "utf8");
     expect(footer).toMatch(/<Link href=\{MODE_PAGES_PATH\} className=\{linkClass\} data-testid="footer-all-modes">\s*\{s\("footer\.allModes"\)\}/);
-    expect(footer.indexOf('s("footer.allModes")')).toBeGreaterThan(footer.indexOf("modeShelves().map("));
+    const link = footer.indexOf('data-testid="footer-all-modes"');
+    expect(footer.indexOf('{s("footer.product")}</h2>')).toBeGreaterThan(-1);
+    expect(link).toBeGreaterThan(footer.indexOf('{s("footer.product")}</h2>'));
+    expect(footer.indexOf("{lists.map(")).toBeGreaterThan(-1);
+    expect(link).toBeLessThan(footer.indexOf("{lists.map("));
     expect(footer.indexOf('s("footer.allModes")')).toBeLessThan(footer.indexOf('s("footer.legal")'));
   });
 });

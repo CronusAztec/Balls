@@ -15,20 +15,20 @@ import es from "../../../messages/es.json";
 // InstallAppButton), read by static property access so webpack's JSON tree-shaking leaves the rest of the catalogs (the
 // simulator's ~1,900 keys) out of the /404 chunk. A namespace a component of this page starts to use must be added here.
 // --- site-redesign --- the header, the footer and the language list read their labels from SiteRedesign (navigation,
-// footer columns, mode families, the search hint), the footer's family headings from Headings, the gallery link from
-// Gallery; --- desktop-exe --- the navbar's and footer's Windows app link from DesktopLink.
+// footer columns, mode families, the search hint), the gallery link from Gallery (--- plate-redesign --- Headings is no
+// longer bundled: the footer's Modes column, its one reader here, is gone); --- desktop-exe --- the navbar's and footer's Windows app link from DesktopLink.
 // --- review fix (site-redesign) --- every field is written out per locale: a catalog handed to a function (or spread) is
 // used whole, and webpack then ships all three catalogs in the /404 chunk (tests/siteStatic.test.ts rejects it).
 // --- site-nav --- the third way back, "See the modes", is the hero's label.
 type SiteChrome = Pick<typeof en.SiteRedesign, "nav" | "footer" | "lang" | "families"> & { studio: Pick<typeof en.SiteRedesign.studio, "search">; hero: Pick<typeof en.SiteRedesign.hero, "seeModes"> };
-type StaticMessages = Pick<typeof en, "NotFound" | "Navbar" | "Footer" | "Pwa" | "Headings" | "DesktopLink"> & {
+type StaticMessages = Pick<typeof en, "NotFound" | "Navbar" | "Footer" | "Pwa" | "DesktopLink"> & {
   Gallery: Pick<typeof en.Gallery, "navLabel">;
   SiteRedesign: SiteChrome;
 };
 const MESSAGES: Record<Locale, StaticMessages> = {
-  en: { NotFound: en.NotFound, Navbar: en.Navbar, Footer: en.Footer, Gallery: { navLabel: en.Gallery.navLabel }, DesktopLink: en.DesktopLink, Pwa: en.Pwa, Headings: en.Headings, SiteRedesign: { nav: en.SiteRedesign.nav, footer: en.SiteRedesign.footer, lang: en.SiteRedesign.lang, families: en.SiteRedesign.families, studio: { search: en.SiteRedesign.studio.search }, hero: { seeModes: en.SiteRedesign.hero.seeModes } } },
-  pl: { NotFound: pl.NotFound, Navbar: pl.Navbar, Footer: pl.Footer, Gallery: { navLabel: pl.Gallery.navLabel }, DesktopLink: pl.DesktopLink, Pwa: pl.Pwa, Headings: pl.Headings, SiteRedesign: { nav: pl.SiteRedesign.nav, footer: pl.SiteRedesign.footer, lang: pl.SiteRedesign.lang, families: pl.SiteRedesign.families, studio: { search: pl.SiteRedesign.studio.search }, hero: { seeModes: pl.SiteRedesign.hero.seeModes } } },
-  es: { NotFound: es.NotFound, Navbar: es.Navbar, Footer: es.Footer, Gallery: { navLabel: es.Gallery.navLabel }, DesktopLink: es.DesktopLink, Pwa: es.Pwa, Headings: es.Headings, SiteRedesign: { nav: es.SiteRedesign.nav, footer: es.SiteRedesign.footer, lang: es.SiteRedesign.lang, families: es.SiteRedesign.families, studio: { search: es.SiteRedesign.studio.search }, hero: { seeModes: es.SiteRedesign.hero.seeModes } } },
+  en: { NotFound: en.NotFound, Navbar: en.Navbar, Footer: en.Footer, Gallery: { navLabel: en.Gallery.navLabel }, DesktopLink: en.DesktopLink, Pwa: en.Pwa, SiteRedesign: { nav: en.SiteRedesign.nav, footer: en.SiteRedesign.footer, lang: en.SiteRedesign.lang, families: en.SiteRedesign.families, studio: { search: en.SiteRedesign.studio.search }, hero: { seeModes: en.SiteRedesign.hero.seeModes } } },
+  pl: { NotFound: pl.NotFound, Navbar: pl.Navbar, Footer: pl.Footer, Gallery: { navLabel: pl.Gallery.navLabel }, DesktopLink: pl.DesktopLink, Pwa: pl.Pwa, SiteRedesign: { nav: pl.SiteRedesign.nav, footer: pl.SiteRedesign.footer, lang: pl.SiteRedesign.lang, families: pl.SiteRedesign.families, studio: { search: pl.SiteRedesign.studio.search }, hero: { seeModes: pl.SiteRedesign.hero.seeModes } } },
+  es: { NotFound: es.NotFound, Navbar: es.Navbar, Footer: es.Footer, Gallery: { navLabel: es.Gallery.navLabel }, DesktopLink: es.DesktopLink, Pwa: es.Pwa, SiteRedesign: { nav: es.SiteRedesign.nav, footer: es.SiteRedesign.footer, lang: es.SiteRedesign.lang, families: es.SiteRedesign.families, studio: { search: es.SiteRedesign.studio.search }, hero: { seeModes: es.SiteRedesign.hero.seeModes } } },
 };
 
 /**

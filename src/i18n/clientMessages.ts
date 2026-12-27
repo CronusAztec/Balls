@@ -22,7 +22,8 @@ export function studioClientNamespaces(all: readonly string[]): string[] {
 /**
  * Namespaces the client components on every page read (Navbar, LanguageSwitcher, the footer's InstallAppButton).
  * --- site-redesign --- the footer is a client component too (its language links follow the page) and the chrome reads its
- * labels from SiteRedesign (navigation, footer columns, mode families) and the footer's family headings from Headings.
+ * labels from SiteRedesign (navigation, footer columns, mode families). Headings is the landing page's and the wall's
+ * (--- plate-redesign --- the footer's Modes column, which read the family headings from it, is gone).
  * --- desktop-exe --- DesktopLink: the navbar's and footer's Windows app link and the landing page's download button –
  * three strings, kept apart from the Desktop group's catalogue, which only the simulator and the download page read.
  */
@@ -38,8 +39,11 @@ export const PAGE_CLIENT_NAMESPACES: Readonly<Record<string, readonly string[]>>
   "/changelog": ["ChangelogLive"], // --- changelog --- the Windows app's "you run version x" note (the page's own text is read on the server)
 };
 
-/** The static 404 page (a client component end to end): the NotFound text, the navbar and the footer. */
-export const NOT_FOUND_CLIENT_NAMESPACES = [...SHARED_CLIENT_NAMESPACES, "NotFound"] as const;
+/**
+ * The static 404 page (a client component end to end): the NotFound text, the navbar and the footer.
+ * --- plate-redesign --- without Headings: nothing the 404 page draws reads it since the footer lost its Modes column.
+ */
+export const NOT_FOUND_CLIENT_NAMESPACES = [...SHARED_CLIENT_NAMESPACES.filter((ns) => ns !== "Headings"), "NotFound"] as const;
 
 /** `messages` restricted to `namespaces` (the ones it has). */
 export function pickMessages<M extends Record<string, unknown>>(messages: M, namespaces: readonly string[]): Partial<M> {

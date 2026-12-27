@@ -2854,7 +2854,8 @@
     "operatedBy": "Serwis prowadzi {name}",
     "vatNumber": "Numer VAT: {vat}",
     "buildTip": "Kompilacja {commit} · {date}. Zobacz, co się zmieniło.",
-    "buildTipDev": "Kompilacja lokalna. Zobacz, co się zmieniło."
+    "buildTipDev": "Kompilacja lokalna. Zobacz, co się zmieniło.",
+    "version": "Wersja {version}"
   },
   "NotFound": {
     "title": "Nie znaleziono strony",
@@ -3163,7 +3164,7 @@
     "lede": "{siteName} powstał z oprogramowania open source. Ta strona wymienia każdy pakiet, który trafia na stronę, i używane czcionki, każdy z tekstem licencji.",
     "packagesTitle": "Pakiety",
     "fontsTitle": "Czcionki",
-    "fontsText": "Space Grotesk, Hanken Grotesk i JetBrains Mono są serwowane z tej strony na licencji SIL Open Font License 1.1.",
+    "fontsText": "Archivo i Hanken Grotesk są serwowane z tej strony na licencji SIL Open Font License 1.1.",
     "appTitle": "Aplikacja na Windows",
     "appText": "Aplikacja na Windows wymienia każdy komponent zewnętrzny w menu Pomoc, Licencje zewnętrzne. Są tam ffmpeg na licencji GNU GPL w wersji 3, Electron, Chromium i llama.cpp."
   },
@@ -6133,6 +6134,8 @@
     },
     "footer": {
       "product": "Produkt",
+      "project": "Projekt",
+      "line": "Studio fizyki piłek do krótkich filmów. Za darmo, w przeglądarce.",
       "modes": "Tryby",
       "legal": "Informacje prawne",
       "allModes": "Wszystkie tryby"

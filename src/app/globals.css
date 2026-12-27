@@ -385,6 +385,14 @@
     --font-display-ext: "Archivo";
     --font-mono-latin: "Archivo";
     --font-mono-ext: "Archivo";
+    /* --- plate-redesign --- the pages' header: 56 px on a phone, 64 px from 640 px (Navbar.tsx; the studio's header keeps
+       56 px at every width, the height its stage is measured from). What sticks under the header reads it. */
+    --site-header-h: 56px;
+  }
+  @media (width >= 640px) {
+    :root {
+      --site-header-h: 64px;
+    }
   }
 
   html {
@@ -392,13 +400,13 @@
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
   }
-  /* --- site-nav --- A link or a control the Tab key reaches stops clear of the 56 px sticky header, with 16 px of air
+  /* --- site-nav --- A link or a control the Tab key reaches stops clear of the sticky header, with 16 px of air
      (going backwards through a page it used to end up under the header). A scroll margin on the controls, not a scroll
      padding on the page: with a padding, focusing a control of the sticky header itself scrolls the page up at every
      Tab. :where() adds no weight, so a card or a section keeps a larger margin of its own. Not in the studio: it places
      its own scrolls (the stage under the header, the panel's blocks). */
   :where(main:not(.studio-main), footer) :where(a, button, input, select, textarea, summary, [tabindex]) {
-    scroll-margin-top: 4.5rem;
+    scroll-margin-top: calc(var(--site-header-h) + 1rem);
   }
 
   body {
@@ -1768,14 +1776,16 @@ dialog.ui-dialog[open] {
   padding-top: 0;
 }
 
-/* --- site-redesign --- the reading column's typography (ProseLayout): 16 px text at 1.75 in the second ink, display
-   headings, sections 48 px apart and clear of the sticky header when the table of contents jumps to them, links
-   underlined in the accent. Links with classes of their own (buttons) are left alone. */
+/* --- site-redesign --- the reading column's typography (ProseLayout): sections 48 px apart and clear of the sticky
+   header when the table of contents jumps to them. Links with classes of their own (buttons) are left alone.
+   --- plate-redesign --- The body step: 17 px at 1.53 in the second ink. A head is the h3 step (19 px, 600, the ink). A
+   link is the text link of the design: the ink, underlined 3 px below in the control border's colour, and the underline
+   turns ink under the pointer. */
 @layer components {
   .prose-body {
     color: var(--color-ink-2);
-    font-size: var(--text-base);
-    line-height: 1.75;
+    font-size: 1.0625rem;
+    line-height: 1.53;
   }
   .prose-body > * + *,
   .prose-body section > * + * {
@@ -1786,13 +1796,14 @@ dialog.ui-dialog[open] {
     margin-top: 3rem;
   }
   .prose-body section {
-    scroll-margin-top: 88px;
+    scroll-margin-top: calc(var(--site-header-h) + 2rem);
   }
   .prose-body h2 {
     color: var(--color-ink);
-    font-size: var(--text-lg);
-    font-weight: 700;
-    line-height: 1.35;
+    font-size: 1.1875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
   }
   .prose-body h2 + * {
     margin-top: 0.75rem;
@@ -1809,18 +1820,18 @@ dialog.ui-dialog[open] {
   }
   .prose-body strong {
     color: var(--color-ink);
-    font-weight: 500;
+    font-weight: 600;
   }
   .prose-body a:not([class]) {
     color: var(--color-ink);
     text-decoration-line: underline;
-    text-decoration-color: var(--color-accent-dim);
+    text-decoration-color: var(--color-line-strong);
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
-    transition: color 150ms var(--ease-out);
+    transition: text-decoration-color 150ms var(--ease-out);
   }
   .prose-body a:not([class]):hover {
-    color: var(--color-accent);
+    text-decoration-color: currentColor;
   }
 }
 

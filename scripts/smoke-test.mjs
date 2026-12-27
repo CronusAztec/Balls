@@ -974,7 +974,10 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 // --- site-nav --- The header. The wordmark keeps its full width on the narrowest phones and the page does not scroll sideways
 // (it ended in an ellipsis under 390 px); at 768 px the links are in the menu (they wrapped to two lines and squeezed the
 // wordmark to "J…"); from 1024 px the bar lists Modes, Gallery, the Windows app, Pricing and About on one line, each on one
-// line, and the Changelog from 1280 px. Modes leads to the wall from every page; the studio has one link, the call to action.
+// line. Modes leads to the wall from every page; the studio has one link.
+// --- plate-redesign --- The Changelog left the bar and the sheet: the footer lists it at every width. The bar's link to the
+// studio is a text link in the full bar (from 1024 px); below, the bar is the mark, the wordmark and the menu, whose sheet
+// has the link.
 {
   const bar = await browser.newContext({ viewport: { width: 360, height: 780 } });
   try {
@@ -1007,6 +1010,10 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
           pays: document.querySelectorAll("button[data-pay]").length,
         placeholder: /\{\w+\}/.test(document.querySelector("main")?.textContent ?? ""),
           studioLinks: [...header.querySelectorAll("a")].filter((a) => shown(a) && !a.closest('[data-testid="mobile-menu"]') && /\/simulator\/$/.test(a.getAttribute("href") ?? "")).length,
+          // --- plate-redesign --- the Changelog's links in the footer, and the header's (bar and sheet: none)
+          footerChangelog: [...document.querySelectorAll('footer a[href$="/changelog/"]')].filter(shown).map((a) => (a.textContent ?? "").trim()),
+          headerChangelog: header.querySelectorAll('a[href$="/changelog/"]').length,
+          sheetStudioLinks: [...header.querySelectorAll('[data-testid="mobile-menu"] a')].filter((a) => /\/simulator\/$/.test(a.getAttribute("href") ?? "")).length,
         };
       });
     const seen = {};
@@ -1023,8 +1030,9 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const whole = Object.values(seen).every((m) => m.logo >= 0 && m.sideways <= 0 && !m.overlap && m.twoLines === 0);
     const menuBelow = ["en", "pl", "es"].every((l) => [320, 360, 390, 768].every((w) => seen[`${l}@${w}`].menu && seen[`${l}@${w}`].links.length === 0) && [1024, 1280].every((w) => !seen[`${l}@${w}`].menu));
     const names = (m) => m.links.map((link) => link.split(">")[0]).join();
-    const barLinks = names(seen["en@1024"]) === "Modes,Gallery,Windows app,Pricing,About" && names(seen["en@1280"]) === "Modes,Gallery,Windows app,Pricing,About,Changelog" && ["pl", "es"].every((l) => seen[`${l}@1024`].links.length === 5 && seen[`${l}@1280`].links.length === 6);
-    const oneStudioLink = Object.entries(seen).every(([key, m]) => m.studioLinks === (Number(key.split("@")[1]) >= 390 ? 1 : 0));
+    const barLinks = names(seen["en@1024"]) === "Modes,Gallery,Windows app,Pricing,About" && names(seen["en@1280"]) === "Modes,Gallery,Windows app,Pricing,About" && ["pl", "es"].every((l) => seen[`${l}@1024`].links.length === 5 && seen[`${l}@1280`].links.length === 5);
+    const oneStudioLink = Object.entries(seen).every(([key, m]) => m.studioLinks === (Number(key.split("@")[1]) >= 1024 ? 1 : 0) && m.sheetStudioLinks === 1);
+    const changelogInFooter = Object.values(seen).every((m) => m.headerChangelog === 0 && m.footerChangelog.length === 2) && seen["en@320"].footerChangelog[0] === "Changelog" && seen["en@1280"].footerChangelog[0] === "Changelog";
     check(
       "header: the wordmark is whole and nothing wraps, overlaps or scrolls sideways from 320 to 1280 px in English, Polish and Spanish; the links are in the menu below 1024 px",
       whole && menuBelow,
@@ -1038,9 +1046,9 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       `(${JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([, m]) => m.pays === 0 || m.payOut.length > 0).map(([k, m]) => [k, m.pays === 0 ? "no pay buttons" : m.payOut.join()])))})`,
     );
     check(
-      "header: the bar lists Modes, Gallery, Windows app, Pricing and About from 1024 px and the Changelog from 1280 px, with one link to the studio (the call to action)",
-      barLinks && oneStudioLink && seen["en@1280"].links[0] === `Modes>${BASE_PATH}/en/#modes`,
-      `(1024: ${seen["en@1024"].links.join(" ")}; 1280: ${seen["en@1280"].links.join(" ")})`,
+      "header: the bar lists Modes, Gallery, Windows app, Pricing and About from 1024 px, with one link to the studio there and one in the sheet at every width; the Changelog is in the footer at every width, by name and as the version line, and not in the header",
+      barLinks && oneStudioLink && changelogInFooter && seen["en@1280"].links[0] === `Modes>${BASE_PATH}/en/#modes`,
+      `(1024: ${seen["en@1024"].links.join(" ")}; 1280: ${seen["en@1280"].links.join(" ")}; studio links ${JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, m]) => [k, `${m.studioLinks}+${m.sheetStudioLinks}`])))}; changelog ${JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, m]) => [k, `${m.headerChangelog}/${m.footerChangelog.join("|")}`])))})`,
     );
     // Modes: on the landing page a plain "#modes" (nothing loads), from another page the landing page at its wall; the address
     // drops the hash once the wall is shown
@@ -1055,7 +1063,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const atWall = await bp.evaluate(() => ({ url: `${location.pathname}${location.search}${location.hash}`, top: Math.round(document.querySelector("#modes")?.getBoundingClientRect().top ?? -999) }));
     check("header: Modes leads to the modes wall, from the landing page (#modes) and from another page", onLanding === "#modes" && atWall.url === `${BASE_PATH}/en/` && atWall.top >= 56 && atWall.top <= 260, `(landing href ${onLanding}, from pricing ${JSON.stringify(atWall)})`);
 
-    // The menu at 390 px: Modes and the Changelog are in it, the page behind is inert and does not scroll, Tab stays in the
+    // The menu at 390 px: Modes and the other destinations are in it, the page behind is inert and does not scroll, Tab stays in the
     // header and the sheet, Escape closes it with the focus back on the menu button and the page where it was.
     await bp.setViewportSize({ width: 390, height: 844 });
     await bp.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
@@ -1088,8 +1096,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       y: Math.round(window.scrollY),
     }));
     check(
-      "menu: Modes and the Changelog are in the sheet; while it is open the page behind is inert and does not scroll, and Tab stays in the header and the sheet",
-      opened.items.join() === "Modes,Gallery,Windows app,Pricing,About,Changelog,Account" && opened.inert.length === 2 && opened.inert.every(Boolean) && !opened.header && opened.overflow === "hidden" && opened.y === 600 && wheeled === 600 && !stops.includes("page") && stops.filter((x) => x === "header").length >= 14,
+      "menu: Modes and the bar's other destinations are in the sheet, with the account; while it is open the page behind is inert and does not scroll, and Tab stays in the header and the sheet",
+      opened.items.join() === "Modes,Gallery,Windows app,Pricing,About,Account" && opened.inert.length === 2 && opened.inert.every(Boolean) && !opened.header && opened.overflow === "hidden" && opened.y === 600 && wheeled === 600 && !stops.includes("page") && stops.filter((x) => x === "header").length >= 14,
       `(${JSON.stringify(opened)}, wheel ${wheeled}, stops ${stops.join(",")})`,
     );
     check("menu: Escape closes it, the focus returns to the menu button, the page is live again and where it was", closed.expanded === "false" && closed.focus && closed.inert === 0 && closed.overflow === "" && closed.y === 600, `(${JSON.stringify(closed)})`);
@@ -11310,7 +11318,10 @@ await smokeBlock("pwa", async () => {
     `(${swRes.status()}, ${swRes.headers()["content-type"]}, version ${version})`,
   );
   // --- build-identity --- which build is this: /version.json (written after the worker, so it is not in the precache), the footer's
-  // stamp (its own element, naming the release, the commit and its day), the jbl-build meta tag on the page, the tooltip's full commit
+  // stamp (its own element), the jbl-build meta tag on the page.
+  // --- plate-redesign --- The visitor reads the version alone ("Version 1.21.1"), a link to the changelog. The release, the
+  // commit and its day are the link's data-build, and the full commit and its date its data-commit and data-commit-date:
+  // no commit in the footer's text and none in a tooltip.
   {
     const vRes = await page.request.get(`${BASE}/version.json`);
     const v = vRes.ok() ? await vRes.json().catch(() => null) : null;
@@ -11329,13 +11340,13 @@ await smokeBlock("pwa", async () => {
     const stamp = await page.evaluate(() => {
       const el = document.querySelector('[data-testid="build-stamp"]');
       const footer = el?.closest("footer") ?? null;
-      return { text: el?.textContent ?? null, title: el?.getAttribute("title") ?? "", href: el?.getAttribute("href") ?? null, own: !!el && !!footer && footer.innerText.split("\n").some((line) => /^© \d{4} JumpingBallsLive$/.test(line.trim())) && !/©[^\n]*v\d/.test(footer.innerText), meta: document.querySelector('meta[name="jbl-build"]')?.getAttribute("content") ?? null };
+      return { text: el?.textContent ?? null, title: el?.getAttribute("title"), build: el?.getAttribute("data-build") ?? null, commit: el?.getAttribute("data-commit"), commitDate: el?.getAttribute("data-commit-date"), footerText: footer?.innerText ?? "", href: el?.getAttribute("href") ?? null, own: !!el && !!footer && footer.innerText.split("\n").some((line) => /^© \d{4} JumpingBallsLive$/.test(line.trim())) && !/©[^\n]*v\d/.test(footer.innerText), meta: document.querySelector('meta[name="jbl-build"]')?.getAttribute("content") ?? null };
     });
     const expected = v ? (v.commit ? `v${v.siteVersion} · ${v.commitShort}${v.commitDate ? ` · ${v.commitDate.slice(0, 10)}` : ""}` : `v${v.siteVersion} · dev`) : null;
     check(
-      "pwa: the footer stamp names the same build as /version.json, in its own element beside the © line, and links the changelog",
-      !!v && stamp.text === expected && stamp.own && !!stamp.href?.endsWith("/en/changelog/") && (!v.commit || (stamp.title.includes(v.commit) && stamp.title.includes(v.commitDate ?? ""))),
-      `(stamp "${stamp.text}", expected "${expected}", href ${stamp.href}, own line ${stamp.own})`,
+      "pwa: the footer's version line names the release of /version.json and carries the same build as data (the commit is not in the footer's text or in a tooltip), in its own element beside the © line, and links the changelog",
+      !!v && stamp.text === `Version ${v.siteVersion}` && stamp.build === expected && stamp.own && !!stamp.href?.endsWith("/en/changelog/") && stamp.title === null && (v.commit ? stamp.commit === v.commit && (stamp.commitDate ?? "").includes(v.commitDate ?? "") && !stamp.footerText.includes(v.commitShort) : stamp.commit === null),
+      `(stamp "${stamp.text}", build "${stamp.build}", expected "${expected}", commit ${stamp.commit}, href ${stamp.href}, own line ${stamp.own}, title ${stamp.title})`,
     );
     check("pwa: every page carries <meta name=\"jbl-build\"> with the build id of /version.json", !!v && stamp.meta === v.build, `(meta ${stamp.meta}, build ${v?.build})`);
   }

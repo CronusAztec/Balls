@@ -2854,7 +2854,8 @@
     "operatedBy": "Gestionado por {name}",
     "vatNumber": "Número de IVA: {vat}",
     "buildTip": "Compilación {commit} · {date}. Mira qué ha cambiado.",
-    "buildTipDev": "Compilación local. Mira qué ha cambiado."
+    "buildTipDev": "Compilación local. Mira qué ha cambiado.",
+    "version": "Versión {version}"
   },
   "NotFound": {
     "title": "Página no encontrada",
@@ -3163,7 +3164,7 @@
     "lede": "{siteName} está hecho con software de código abierto. Esta página lista cada paquete que el sitio incluye y las fuentes que usa, cada uno con el texto de su licencia.",
     "packagesTitle": "Paquetes",
     "fontsTitle": "Fuentes",
-    "fontsText": "Space Grotesk, Hanken Grotesk y JetBrains Mono se sirven desde este sitio bajo la SIL Open Font License 1.1.",
+    "fontsText": "Archivo y Hanken Grotesk se sirven desde este sitio bajo la SIL Open Font License 1.1.",
     "appTitle": "La app de Windows",
     "appText": "La app de Windows lista cada componente de terceros en Ayuda, Licencias de terceros. Incluye ffmpeg bajo la GNU GPL versión 3, Electron, Chromium y llama.cpp."
   },
@@ -6133,6 +6134,8 @@
     },
     "footer": {
       "product": "Producto",
+      "project": "Proyecto",
+      "line": "Un estudio de física de pelotas para vídeos cortos. Gratis, en tu navegador.",
       "modes": "Modos",
       "legal": "Legal",
       "allModes": "Todos los modos"

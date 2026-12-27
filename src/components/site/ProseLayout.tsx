@@ -6,11 +6,15 @@ import { LEGAL_LAST_UPDATED } from "@/lib/legalDates";
 
 /*
  * --- site-redesign --- The reading pages (about, the TikTok guide, feedback, privacy, terms, disclaimer, download): the
- * header, then one 680 px column – an eyebrow, the title and the lede over the text – and, on the legal pages from
+ * header, then one 680 px column – the title and the lede over the text – and, on the legal pages from
  * 1280 px, a sticky table of contents in the left margin. The column's typography is `.prose-body` in globals.css.
  * --- guide-looks --- (round three S2.2) A page may end with a band of its own under the column (`after`: the TikTok guide's
  * row of looks). It is as wide as the page, so the column's container moves from <main> to a <div> around the column on
  * that page only: a page that passes none keeps its <main> exactly as it was.
+ * --- plate-redesign --- The title is the page's one narrow title (type-d2), the lede its paragraph (type-lede), the text
+ * 17 px with heads in the h3 step (`.prose-body`). The label over the title is no longer drawn: a page is named by its
+ * title (`eyebrow` is still accepted, so the pages that pass one need no change). The contents rail stays in the left
+ * margin from 1280 px, as plain words on a hairline.
  */
 
 // (the constant lives in src/lib/legalDates.ts so the sitemap can read it without this layout; re-exported for the pages)
@@ -27,7 +31,6 @@ export interface TocEntry {
 }
 
 export default function ProseLayout({
-  eyebrow,
   title,
   lede,
   meta,
@@ -39,10 +42,11 @@ export default function ProseLayout({
   after,
   testId,
 }: {
+  /** --- plate-redesign --- not drawn any more (the design has no label over a title); kept so its callers stand. */
   eyebrow?: ReactNode;
   title: ReactNode;
   lede?: ReactNode;
-  /** A small mono line under the lede (the legal pages' "Last updated"). */
+  /** A small line under the lede (the legal pages' "Last updated"). */
   meta?: ReactNode;
   /** The sections to list in the margin (from 1280 px); their ids are the sections' ids. */
   toc?: TocEntry[];
@@ -61,12 +65,12 @@ export default function ProseLayout({
     <div className={cx(hasToc && "xl:grid xl:grid-cols-[minmax(0,1fr)_680px_minmax(0,1fr)] xl:gap-12")}>
       {hasToc && (
         <nav aria-label={tocLabel} className="hidden xl:block">
-          <div className="sticky top-24 max-h-[calc(100vh-8rem)] max-w-[220px] overflow-y-auto">
-            <p className="eyebrow text-ink-3">{tocLabel}</p>
-            <ol className="mt-4 space-y-1 border-l border-line">
+          <div className="sticky top-28 max-h-[calc(100vh-9rem)] max-w-[220px] overflow-y-auto">
+            <p className="type-small font-medium text-ink-3">{tocLabel}</p>
+            <ol className="mt-3 border-l border-line">
               {toc.map((entry) => (
                 <li key={entry.id}>
-                  <a href={`#${entry.id}`} className="-ml-px block border-l border-transparent py-1 pl-4 text-sm text-ink-2 transition-colors duration-150 hover:border-ink-3 hover:text-ink">
+                  <a href={`#${entry.id}`} className="-ml-px block border-l border-transparent py-1.5 pl-4 text-md leading-snug text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink">
                     {entry.label}
                   </a>
                 </li>
@@ -77,12 +81,11 @@ export default function ProseLayout({
       )}
       <article className={cx(width === "prose" ? "prose-column" : "w-full", "mx-auto")}>
         <header className={cx("border-b border-line pb-8", width === "wide" && "max-w-[680px] border-b-0 pb-0")}>
-          {eyebrow && <p className="eyebrow text-ink-3">{eyebrow}</p>}
-          <h1 className={cx("text-2xl font-bold text-ink lg:text-3xl", !!eyebrow && "mt-3")}>{title}</h1>
-          {lede && <p className="mt-4 text-lg leading-relaxed text-ink-2">{lede}</p>}
-          {meta && <p className="num mt-4 text-xs text-ink-3">{meta}</p>}
+          <h1 className="type-d2 text-ink">{title}</h1>
+          {lede && <p className="type-lede mt-6 text-ink-2">{lede}</p>}
+          {meta && <p className="num type-small mt-5 text-ink-3">{meta}</p>}
         </header>
-        <div className={cx(plain ? "mt-10" : "prose-body mt-8")}>{children}</div>
+        <div className={cx(plain ? "mt-10" : "prose-body mt-10")}>{children}</div>
       </article>
     </div>
   );

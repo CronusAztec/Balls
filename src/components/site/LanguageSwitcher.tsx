@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { LOCALE_OPTIONS, type Locale } from "@/i18n/routing";
 import { useSwitchLocale } from "./useSwitchLocale"; // --- site-nav ---
-import { IconCheck, IconChevronDown, IconGlobe } from "@/components/ui/icons";
+import { IconCheck, IconChevronDown } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 
 /*
@@ -12,6 +12,9 @@ import { cx } from "@/components/ui/cx";
  * languages – a disclosure (button + list of buttons), not an ARIA menu: the arrow keys move between them, Escape closes it
  * and returns to the button, tabbing out of it closes it. In the header's mobile sheet the languages are a plain row. The
  * page keeps its query string, its hash and its scroll position when the language changes (useSwitchLocale.ts).
+ * --- plate-redesign --- In the bar it is the language's own name and a small arrow, plain words like its neighbours; the
+ * list is a surface-1 sheet with the control border, radius 4 and no shadow, the current language in the ink with a tick.
+ * In the phone's sheet the languages are one outlined box of three cells, the current one filled with the ink.
  */
 export default function LanguageSwitcher({ isMobileMenu = false }: { isMobileMenu?: boolean }) {
   const locale = useLocale();
@@ -60,8 +63,8 @@ export default function LanguageSwitcher({ isMobileMenu = false }: { isMobileMen
   if (isMobileMenu) {
     return (
       <div role="group" aria-label={t("lang.label")} className="space-y-2">
-        <p className="eyebrow text-ink-3">{t("lang.label")}</p>
-        <div className="grid grid-cols-3 gap-2">
+        <p className="type-small font-medium text-ink-3">{t("lang.label")}</p>
+        <div className="grid grid-cols-3 rounded-md border border-line-strong">
           {LOCALE_OPTIONS.map((opt) => (
             <button
               type="button"
@@ -69,7 +72,10 @@ export default function LanguageSwitcher({ isMobileMenu = false }: { isMobileMen
               lang={opt.code}
               aria-pressed={locale === opt.code}
               onClick={() => switchTo(opt.code)}
-              className={cx("h-11 rounded-md border text-sm font-medium cursor-pointer", locale === opt.code ? "border-accent bg-accent text-accent-ink" : "border-line text-ink-2 hover:text-ink")}
+              className={cx(
+                "h-11 border-l border-line-strong text-md font-medium cursor-pointer transition-colors duration-150 first:rounded-l-[3px] first:border-l-0 last:rounded-r-[3px]",
+                locale === opt.code ? "bg-ink text-bg" : "text-ink-2 hover:bg-surface-1 hover:text-ink active:bg-surface-2",
+              )}
             >
               {opt.label}
             </button>
@@ -96,15 +102,13 @@ export default function LanguageSwitcher({ isMobileMenu = false }: { isMobileMen
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={`${t("lang.label")}: ${current.label}`}
-        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink cursor-pointer"
+        className="inline-flex h-8 items-center gap-1.5 rounded-sm text-md text-ink-2 transition-colors duration-150 hover:text-ink aria-expanded:text-ink cursor-pointer [@media(pointer:coarse)]:h-11"
       >
-        <IconGlobe size={16} />
-        <span className="hidden lg:inline">{current.label}</span>
-        <span className="num text-xs uppercase lg:hidden">{current.code}</span>
+        <span>{current.label}</span>
         <IconChevronDown size={14} className={cx("transition-transform duration-150", open && "rotate-180")} />
       </button>
       {open && (
-        <ul id={listId} aria-label={t("lang.label")} onKeyDown={onMenuKey} className="absolute right-0 top-full z-50 mt-2 min-w-44 rounded-xl border border-line bg-surface-2 p-1 shadow-[var(--shadow-float)] animate-fadeIn">
+        <ul id={listId} aria-label={t("lang.label")} onKeyDown={onMenuKey} className="absolute right-0 top-full z-50 mt-4 min-w-40 rounded-md border border-line-strong bg-surface-1 p-1 animate-fadeIn">
           {LOCALE_OPTIONS.map((opt, i) => (
             <li key={opt.code}>
               <button
@@ -115,11 +119,10 @@ export default function LanguageSwitcher({ isMobileMenu = false }: { isMobileMen
                 lang={opt.code}
                 aria-current={locale === opt.code ? "true" : undefined}
                 onClick={() => switchTo(opt.code)}
-                className={cx("flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm cursor-pointer", locale === opt.code ? "text-ink" : "text-ink-2 hover:bg-surface-3 hover:text-ink")}
+                className={cx("flex h-9 w-full items-center gap-3 rounded-[3px] px-3 text-md cursor-pointer transition-colors duration-150", locale === opt.code ? "font-medium text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}
               >
-                <span className="num w-6 text-xs uppercase text-ink-3">{opt.code}</span>
                 <span>{opt.label}</span>
-                {locale === opt.code && <IconCheck size={16} className="ml-auto text-accent" />}
+                {locale === opt.code && <IconCheck size={16} className="ml-auto" />}
               </button>
             </li>
           ))}
