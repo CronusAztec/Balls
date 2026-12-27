@@ -5,18 +5,17 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
-import PosterCard from "@/components/site/PosterCard";
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { Link } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
-import { shelfOf } from "@/lib/siteDesign";
+import { modeNeighbours, shelfOf } from "@/lib/siteDesign";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
 import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import type { ModeId } from "@/lib/physics/types";
 import { buttonClass } from "@/components/ui/Button";
-import { IconArrowRight, IconPlay } from "@/components/ui/icons";
+import { IconArrowRight } from "@/components/ui/icons";
 
 /*
  * --- mode-pages --- (Lane E, E3) A page for every mode, in every language: /<locale>/modes/<slug>/ (lib/modePages.ts names the
@@ -32,6 +31,16 @@ import { IconArrowRight, IconPlay } from "@/components/ui/icons";
  * to the index too (C-g2 review): the header's "Modes" is the wall, so one name never leads to two pages.
  * --- play-on-arrival --- (Round two, C2) Open in the studio (the buttons and the picture) plays its run as the studio opens
  * (PlayLink, lib/playOnArrival.ts). (C-g3 review) So do the looks' Try it and the other looks, as the gallery's Try it does.
+ * --- plate-redesign --- One template, the fifty modes: the mode's picture as a plate at the left from 768 px (it stays in
+ * view while its text scrolls by), at the right the trail, the name in the page-title step, the one-liner as the lede, the
+ * page's ONE solid button "Open {name} in the studio" and a text link to the looks, then How it plays. The plate is square,
+ * five columns of twelve: the page's picture is the mode's card picture, a square, and a 9:16 frame would cut its sides off
+ * or stand it between black bands. (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
+ * On a phone the plate follows the head and How it plays follows the plate. The page has no frames of a run, so How it plays
+ * is its sentences. Then three ruled sections with a side head, as the home page's: the first settings to change (rows: a
+ * name and one sentence; the basics as a line of names), the looks (square plates with a caption, each one link; the other
+ * looks as text links) and the related modes (rows: name, one-liner, arrow), closed by the Next mode line (the wall's next
+ * mode, lib/siteDesign.ts modeNeighbours, as the studio's Next mode) and the way into the studio as a text link.
  */
 
 /** Every mode in every language is a page of the export; any other address is the site's 404. */
@@ -102,163 +111,195 @@ export default async function ModePage({ params }: Params) {
   const related = relatedModes(mode);
   const studio = cardHref(mode);
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }]); // --- modes-index --- Home > All modes > the mode
-  const sectionTitle = "text-xl font-bold text-ink sm:text-2xl";
+  const next = modeNeighbours(mode)?.next ?? null; // --- plate-redesign --- the Next mode line
+  // --- plate-redesign --- a ruled row of two columns from 640 px: a name (220 px) and its sentence
+  const ruledRow = "grid gap-x-6 gap-y-1 border-t border-line py-3 last:border-b sm:grid-cols-[220px_minmax(0,1fr)] sm:items-baseline";
+  const rowName = "min-w-0 break-words text-base font-semibold leading-[1.35] text-ink";
+  const rowText = "min-w-0 text-base leading-[1.5] text-ink-2 max-sm:text-[0.9375rem]";
+  const textLink = "text-link inline-flex items-center gap-2 font-medium [@media(pointer:coarse)]:min-h-11";
   return (
     <div className="min-h-screen bg-bg text-ink">
       <JsonLd data={breadcrumbs} />
       <Navbar />
       <main id="content" data-mode-page={mode}>
-        <div className="site-container py-10 sm:py-14 lg:py-16">
-          {/* the mode: its shelf, name and one-liner, the main action, and its card picture beside them from 768 px */}
-          <header className="grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,360px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:gap-14">
-            <div className="min-w-0">
-              {/* --- modes-index --- the trail: every mode (the modes index), then this mode's family on it */}
-              <nav aria-label={t("crumbLabel")} className="eyebrow text-ink-3">
-                <ol className="flex flex-wrap items-center gap-x-2">
-                  <li className="flex">
-                    <Link href={MODE_PAGES_PATH} className="inline-flex items-center hover:text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-index">
-                      {t("index.badge")}
-                    </Link>
-                  </li>
-                  <li className="flex items-center before:mr-2 before:text-ink-3 before:content-['/']">
-                    <Link href={`${MODE_PAGES_PATH}#${shelf}`} className="inline-flex items-center hover:text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-shelf">
-                      {shelfName}
-                    </Link>
-                  </li>
-                </ol>
-              </nav>
-              <h1 className="mt-3 break-words text-2xl font-bold text-ink sm:text-3xl lg:text-4xl">{name}</h1>
-              <p className="mt-4 max-w-[56ch] text-lg leading-relaxed text-ink-2">{modes(`${mode}.description`)}</p>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal" })} data-testid="mode-page-open">
-                  <IconPlay size={16} />
-                  {t("open")}
-                </PlayLink>
-                {presets.length > 0 && (
-                  <a href="#looks" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:min-h-11">
-                    {t("looksJump")}
-                    <IconArrowRight size={16} />
-                  </a>
-                )}
-              </div>
-            </div>
-            <PlayLink href={studio} className="group relative block aspect-square w-full max-w-[440px] overflow-hidden rounded-2xl border border-line bg-surface-2 hover:border-line-strong md:justify-self-end" aria-label={t("open")} tabIndex={-1}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={assetPath(`/modes/${mode}.webp`)} alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-            </PlayLink>
-          </header>
-
-          {intro && (
-            <section className="mt-14 max-w-[680px]" aria-labelledby="mode-how">
-              <h2 id="mode-how" className={sectionTitle}>
-                {t("howTitle")}
-              </h2>
-              <p className="mt-4 text-md leading-relaxed text-ink-2">{intro}</p>
-            </section>
-          )}
-
-          {/* the looks: the gallery's presets as its cards, then the studio's other looks as links */}
-          <section id="looks" className="mt-14 scroll-mt-24" aria-labelledby="mode-looks" data-testid="mode-page-looks">
-            <h2 id="mode-looks" className={sectionTitle}>
-              {t("looksTitle")}
-            </h2>
-            <p className="mt-3 max-w-[680px] text-md text-ink-2">{t("looksIntro")}</p>
-            {presets.length > 0 && (
-              <ul className="mt-8 grid grid-cols-1 gap-x-4 gap-y-10 min-[360px]:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
-                {presets.map((look) => {
-                  const preset = look.preset!;
-                  const presetName = preset.name[lang];
-                  return (
-                    <li key={look.id} className="flex min-w-0" data-mode-page-look={look.id}>
-                      <article className="group relative flex w-full min-w-0 flex-col">
-                        <PosterCard
-                          image={assetPath(`/gallery/${preset.id}.webp`)}
-                          alt={gallery("imageAlt", { name: presetName })}
-                          name={presetName}
-                          description={preset.description[lang]}
-                          headingLevel="h3"
-                          footer={
-                            <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} className="poster-link mt-3" data-testid="mode-page-try">
-                              <IconPlay size={14} />
-                              {gallery("tryIt")}
-                            </PlayLink>
-                          }
-                        />
-                      </article>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {otherLooks.length > 0 && (
-              <div className="mt-8 flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-sm text-ink-3">{t("otherLooks")}</span>
-                {/* --- strip-names --- (round two C6, Q7) each link is named for what it opens, "Open Race in the studio: Plain": the
-                    "Or open it as" before them is not part of a link's name */}
-                {otherLooks.map((look) => (
-                  <PlayLink key={look.id} href={look.href} aria-label={t("otherLookAria", { mode: name, look: look.name[lang] })} className="inline-flex h-8 items-center rounded-full border border-line px-3 text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink [@media(pointer:coarse)]:min-h-11" data-mode-page-other-look={look.id}>
-                    {look.name[lang]}
-                  </PlayLink>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* the first settings: the mode's own block (each control's name and the page's line for it), then the basics every mode starts with */}
-          <section className="mt-14 max-w-[760px]" aria-labelledby="mode-settings" data-testid="mode-page-settings">
-            <h2 id="mode-settings" className={sectionTitle}>
-              {ownSettings ? t("settingsTitle") : t("basicsTitle")}
-            </h2>
-            {ownSettings && (
-              <dl className="mt-6 space-y-5">
-                {own.map((setting) => (
-                  <div key={setting.key} className="border-l-2 border-line pl-4">
-                    <dt className="text-md font-medium text-ink">{setting.name}</dt>
-                    <dd className="mt-1 text-sm leading-relaxed text-ink-2">{setting.line}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            <p className="mt-6 text-sm text-ink-3">{ownSettings ? t("basicsAlso") : t("basicsOnly")}</p>
-            {/* (E3 review) the basics as plain words between dots: names to look for in the studio, not chips that look tappable */}
-            <ul className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-sm text-ink-2" data-testid="mode-page-basics">
-              {basics.map((key) => (
-                <li key={key} className="after:ml-2 after:text-ink-3 after:content-['·'] last:after:content-none">
-                  {controls(key as never)}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* the modes next to it: its shelf's, as the wall's cards, each opening its own page */}
-          <section className="mt-14" aria-labelledby="mode-related" data-testid="mode-page-related">
-            <h2 id="mode-related" className={sectionTitle}>
-              {t("relatedTitle")}
-            </h2>
-            <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
-              {related.map((other: ModeId) => (
-                <li key={other} className="flex min-w-0">
-                  <Link href={modePagePath(other)} className="group block w-full min-w-0 rounded-xl" data-mode-page-related={other}>
-                    <PosterCard image={assetPath(`/modes/${other}.webp`)} alt={modes("previewAlt", { name: modes(`${other}.name`) })} name={modes(`${other}.name`)} tag={site(`families.${shelfOf(other)}`)} description={modes(`${other}.description`)} headingLevel="h3" />
+        {/* the mode: from 768 px its plate at the left and beside it the trail, the name, the one-liner, the main action and
+            how it plays; on a phone the head, the plate, then how it plays */}
+        <header className="site-container grid gap-y-8 pb-12 pt-6 sm:pt-10 md:grid-cols-12 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-0 md:pb-16 lg:pt-12">
+          <div className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-1 lg:pt-2">
+            {/* --- modes-index --- the trail: every mode (the modes index), then this mode's family on it */}
+            <nav aria-label={t("crumbLabel")} className="type-small text-ink-3">
+              <ol className="flex flex-wrap items-center gap-x-1.5">
+                <li className="flex">
+                  <Link href={MODE_PAGES_PATH} className="text-link inline-flex items-center text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-index">
+                    {t("index.badge")}
                   </Link>
                 </li>
-              ))}
-            </ul>
-          </section>
-
-          <div className="mt-16 flex flex-col items-start gap-5 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
-            {/* --- modes-index --- (C-g2 review) every mode: the modes index, as the trail's "All modes" (the header's "Modes" is the wall) */}
-            <Link href={MODE_PAGES_PATH} className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent-strong [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-all">
-              {t("allModes")}
-              <IconArrowRight size={16} />
-            </Link>
-            {/* (E3 review) a long name wraps on a phone instead of widening the page, as the top button does */}
-            <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "md", className: "max-w-full max-sm:h-auto max-sm:py-2.5 max-sm:whitespace-normal sm:shrink-0" })} data-testid="mode-page-open-bottom">
-              {t("openNamed", { name })}
-              <IconArrowRight size={16} />
-            </PlayLink>
+                <li className="flex items-center before:mr-1.5 before:text-ink-3 before:content-['/']">
+                  <Link href={`${MODE_PAGES_PATH}#${shelf}`} className="text-link inline-flex items-center text-ink-2 [@media(pointer:coarse)]:min-h-11" data-testid="mode-page-shelf">
+                    {shelfName}
+                  </Link>
+                </li>
+              </ol>
+            </nav>
+            <h1 className="type-d2 mt-2 break-words text-ink sm:mt-3">{name}</h1>
+            <p className="type-lede mt-5 max-w-[27em] text-ink-2">{modes(`${mode}.description`)}</p>
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
+              {/* (a long name wraps on a phone instead of widening the page) */}
+              <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "xl", wrap: true, className: "max-w-full text-balance max-sm:w-full" })} data-testid="mode-page-open">
+                {t("openNamed", { name })}
+              </PlayLink>
+              {presets.length > 0 && (
+                <a href="#looks" className={`${textLink} text-base`}>
+                  {t("looksJump")}
+                </a>
+              )}
+            </div>
           </div>
-        </div>
+          {/* (the plate opens the studio too, for a pointer: the button beside it is the keyboard's and a reader's way) */}
+          <PlayLink href={studio} className="block aspect-square w-full bg-plate sm:max-md:max-w-[420px] md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start" aria-label={t("open")} tabIndex={-1}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={assetPath(`/modes/${mode}.webp`)} alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+          </PlayLink>
+          {intro && (
+            <section className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-2 md:mt-12" aria-labelledby="mode-how">
+              <h2 id="mode-how" className="type-h3 text-ink">
+                {t("howTitle")}
+              </h2>
+              <p className="type-body mt-2 max-w-[36em] text-ink-2">{intro}</p>
+            </section>
+          )}
+        </header>
+
+        {/* the first settings: the mode's own block (each control's name and the page's line for it), then the basics every mode starts with */}
+        <section className="border-t border-line" aria-labelledby="mode-settings" data-testid="mode-page-settings">
+          <div className="site-container home-section">
+            <div className="home-side">
+              <h2 id="mode-settings" className="type-h2 text-ink">
+                {ownSettings ? t("settingsTitle") : t("basicsTitle")}
+              </h2>
+            </div>
+            <div className="home-main">
+              {ownSettings && (
+                <dl>
+                  {own.map((setting) => (
+                    <div key={setting.key} className={ruledRow}>
+                      <dt className={rowName}>{setting.name}</dt>
+                      <dd className={rowText}>{setting.line}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {/* (E3 review) the basics as plain words in a line: names to look for in the studio, nothing that looks tappable */}
+              <p className={ownSettings ? "mt-6 text-[0.9375rem] leading-[1.47] text-ink-2" : "text-[0.9375rem] leading-[1.47] text-ink-2"}>{ownSettings ? t("basicsAlso") : t("basicsOnly")}</p>
+              <ul className="mt-1 flex flex-wrap gap-x-1.5 text-[0.9375rem] font-medium leading-[1.47] text-ink" data-testid="mode-page-basics">
+                {basics.map((key) => (
+                  <li key={key} className="after:content-[','] last:after:content-none">
+                    {controls(key as never)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* the looks: the gallery's presets as plates with a caption, then the studio's other looks as text links */}
+        <section id="looks" className="scroll-mt-[var(--site-header-h)] border-t border-line" aria-labelledby="mode-looks" data-testid="mode-page-looks">
+          <div className="site-container home-section">
+            <div className="home-side">
+              <h2 id="mode-looks" className="type-h2 text-ink">
+                {t("looksTitle")}
+              </h2>
+              <p className="home-side-text">{t("looksIntro")}</p>
+            </div>
+            <div className="home-main">
+              {presets.length > 0 && (
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9">
+                  {presets.map((look) => {
+                    const preset = look.preset!;
+                    const presetName = preset.name[lang];
+                    return (
+                      <li key={look.id} className="min-w-0" data-mode-page-look={look.id}>
+                        <PlayLink href={look.href} aria-label={gallery("tryAria", { name: presetName })} aria-describedby={`look-${look.id}`} className="group block" data-testid="mode-page-try">
+                          <span className="block aspect-square bg-plate">
+                            {/* (the link is named as the gallery's Try it is, and described by its caption: the picture adds no words) */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={assetPath(`/gallery/${preset.id}.webp`)} alt="" loading="lazy" decoding="async" width={360} height={360} className="h-full w-full object-cover" />
+                          </span>
+                          <span id={`look-${look.id}`} className="type-caption mt-2.5 block text-ink-2">
+                            <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{presetName}.</b> {preset.description[lang]}
+                          </span>
+                        </PlayLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {otherLooks.length > 0 && (
+                <div className={presets.length > 0 ? "mt-8 flex flex-wrap items-baseline gap-x-6 gap-y-1" : "flex flex-wrap items-baseline gap-x-6 gap-y-1"}>
+                  <span className="text-[0.9375rem] text-ink-3 max-sm:w-full">{t("otherLooks")}</span>
+                  {/* --- strip-names --- (round two C6, Q7) each link is named for what it opens, "Open Race in the studio: Plain": the
+                      "Or open it as" before them is not part of a link's name */}
+                  {otherLooks.map((look) => (
+                    <PlayLink key={look.id} href={look.href} aria-label={t("otherLookAria", { mode: name, look: look.name[lang] })} className={`${textLink} text-[0.9375rem]`} data-mode-page-other-look={look.id}>
+                      {look.name[lang]}
+                    </PlayLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* the modes next to it: its shelf's, as ruled rows, each opening its own page; then the wall's next mode */}
+        <section className="border-t border-line" aria-labelledby="mode-related" data-testid="mode-page-related">
+          <div className="site-container home-section">
+            <div className="home-side">
+              <h2 id="mode-related" className="type-h2 text-ink">
+                {t("relatedTitle")}
+              </h2>
+              {/* --- modes-index --- (C-g2 review) every mode: the modes index, as the trail's "All modes" (the header's "Modes" is the wall) */}
+              <Link href={MODE_PAGES_PATH} className="home-side-link" data-testid="mode-page-all">
+                {t("allModes")}
+                <IconArrowRight size={16} />
+              </Link>
+            </div>
+            <div className="home-main">
+              <ul>
+                {related.map((other: ModeId) => (
+                  <li key={other} className={`group relative ${ruledRow} sm:grid-cols-[220px_minmax(0,1fr)_16px]`}>
+                    <h3 className="min-w-0">
+                      {/* (the name is the link and its ::after covers the row) */}
+                      <Link href={modePagePath(other)} className="break-words text-[1.0625rem] font-semibold leading-[1.35] text-ink decoration-2 underline-offset-4 after:absolute after:inset-0 after:content-[''] group-hover:underline" data-mode-page-related={other}>
+                        {modes(`${other}.name`)}
+                      </Link>
+                    </h3>
+                    <p className="min-w-0 text-[0.9375rem] leading-[1.47] text-ink-2">{modes(`${other}.description`)}</p>
+                    <IconArrowRight size={16} className="hidden self-center text-ink-3 transition-colors duration-150 group-hover:text-ink sm:block" />
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 flex flex-col gap-x-8 gap-y-2 xl:flex-row xl:items-baseline xl:justify-between">
+                {next && (
+                  <p className="text-[1.1875rem] leading-[1.3] text-ink-3" data-testid="mode-page-next">
+                    {t.rich("nextMode", {
+                      name: modes(`${next}.name`),
+                      link: (chunks) => (
+                        <Link href={modePagePath(next)} className="text-link font-semibold [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center">
+                          {chunks}
+                        </Link>
+                      ),
+                    })}
+                  </p>
+                )}
+                {/* (the way into the studio at the page's end, a text link: the page's one solid button is at its top) */}
+                <PlayLink href={studio} className={`${textLink} self-start text-base xl:shrink-0`} data-testid="mode-page-open-bottom">
+                  {t("openNamed", { name })}
+                  <IconArrowRight size={16} />
+                </PlayLink>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
       <Footer />
     </div>

@@ -1837,7 +1837,7 @@ Feature daily-gallery: a challenge a day and a page of curated presets, both bui
 kebab case: `/en/modes/double-pendulum/`), so a shared link to one mode shows that mode and a search for one format lands on
 it. `src/app/[locale]/modes/[mode]/page.tsx` draws it at build time (`generateStaticParams`, 50 modes × 3 languages) from
 `src/lib/modePages.ts`, and every word on it is copy that exists elsewhere: the mode's card picture, name and one-liner
-(`Modes.<id>`), **Open in the studio** as the main action (the card's own look and seed, `cardHref`), how it plays (the intro of
+(`Modes.<id>`), **Open {name} in the studio** as the main action, the page's one solid button (the card's own look and seed, `cardHref`), how it plays (the intro of
 its block in the studio, `MODE_INTROS`, or for the ten blocks without one the page's own `ModePage.intro.<mode>`), its looks (the gallery's presets as cards, then Plain, the card's look and the daily
 challenge's, as the studio's Looks row lists them; --- challenge-on-start --- round four M3.2: the Challenge look is the start
 look with the fields the daily deal sets, `lookSettings`, so its run ends inside the clip, and a `daily=` link keeps the deal on
@@ -1857,6 +1857,12 @@ page (the card itself still opens the studio), and the studio's Mode block links
 namespace, `ModePage`, stays on the server. `tests/modePages.test.ts` holds the addresses, the heads, the cards and the copy;
 the smoke block `mode-pages` opens four pages in English, Polish and Spanish, two of them long names on a phone, and follows
 Open in the studio.
+--- plate-redesign --- The page is one template: the picture as a square plate at the left from 768 px (it stays in view while
+its text scrolls by), the trail, the name, the one-liner, the solid button, a text link to the looks and How it plays at the
+right, then three ruled sections with a side head (the first settings as rows of a name and a sentence, the looks as square
+plates with a caption, the related modes as rows) and the **Next mode** line, the wall's next mode (`modeNeighbours`). The
+modes index (`/<locale>/modes/`) lists the families under ink rules in the same order, each mode a row of a 96 px plate, its
+name and its one-liner, two columns from 1024 px, with "Jump to a family" as a row of text links.
 ### Changelog
 Feature changelog: what changed, newest first, on a static page in every language, with a generated `CHANGELOG.md`, release notes for the Windows app's GitHub releases and a "What's new" notice inside the app.
 

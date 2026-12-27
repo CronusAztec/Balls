@@ -5248,13 +5248,14 @@
     "basicsTitle": "Start with the basics",
     "relatedTitle": "Related modes",
     "allModes": "See every mode",
+    "nextMode": "Next mode: <link>{name}</link>",
     "crumbLabel": "Breadcrumb",
     "index": {
       "metaTitle": "Every ball simulation mode – {siteName}",
       "metaDescription": "{count} ball simulation modes, family by family. Each has a page with its looks and first settings, and plays free in your browser.",
       "badge": "All modes",
       "title": "Every mode, family by family",
-      "intro": "Each mode has a page with its looks and the first settings to change. Read how one plays, then open it in the studio.",
+      "intro": "{count} modes, each with a page of its looks and the first settings to change.",
       "jump": "Jump to a family",
       "outro": "Know the one you want? Open the studio and pick it there."
     }

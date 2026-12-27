@@ -5248,13 +5248,14 @@
     "basicsTitle": "Empieza por lo básico",
     "relatedTitle": "Modos parecidos",
     "allModes": "Ver todos los modos",
+    "nextMode": "Modo siguiente: <link>{name}</link>",
     "crumbLabel": "Ruta de navegación",
     "index": {
       "metaTitle": "Todos los modos de simulación de bolas – {siteName}",
       "metaDescription": "{count} modos de simulación de bolas, familia por familia. Cada uno tiene su página con sus estilos y primeros ajustes, y se juega gratis en tu navegador.",
       "badge": "Todos los modos",
       "title": "Cada modo, familia por familia",
-      "intro": "Cada modo tiene una página con sus estilos y los primeros ajustes que cambiar. Lee cómo se juega y ábrelo en el estudio.",
+      "intro": "{count} modos, cada uno con una página de sus estilos y los primeros ajustes que cambiar.",
       "jump": "Ir a una familia",
       "outro": "¿Ya sabes cuál quieres? Abre el estudio y elígelo allí."
     }
