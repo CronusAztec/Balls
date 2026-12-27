@@ -104,7 +104,7 @@ export default async function ModePage({ params }: Params) {
   const looks = modePageLooks(mode);
   const presets = looks.filter((look) => look.preset);
   const otherLooks = looks.filter((look) => !look.preset);
-  const lone = looks.filter((look) => look.preset).length === 1;
+  const lone = presets.length === 1; // --- plate-redesign --- (pages review) one look is laid as a row
   // (each setting's name and its line; one a catalog lacks, a control renamed since, is left out)
   // --- mode-page-words --- the line is the page's own (ModePage.setting.<mode>.<n>), the studio's tooltip only where none is written yet
   const own = (await Promise.all((MODE_FIRST_SETTINGS[mode] ?? []).map(async (key, i) => ({ key, name: await messageOf(locale, key), line: (await messageOf(locale, modeSettingLineKey(mode, i))) ?? (await messageOf(locale, `${key}Tip`)) })))).filter((s): s is { key: string; name: string; line: string } => !!s.name && !!s.line);
