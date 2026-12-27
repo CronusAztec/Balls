@@ -1,5 +1,8 @@
 import { FAN_STEP_BUDGET, fanHue, fanSeparation, type ChaosFanView } from "@/lib/physics/chaosFan";
 import type { DpField } from "@/lib/physics/modes/doublePendulum";
+import { CLIP, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, houseNoteColor } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- chaos-fan --- Canvas drawing of the Double Pendulum's chaos fan (lib/physics/chaosFan.ts): a faint circle marking the
@@ -133,10 +136,85 @@ export function bucketFan(fan: ChaosFanView): number {
   return buckets;
 }
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): bone lines and a vermilion bob while the fan is one, each
+// pendulum taking its place on the ramp by index as it separates from the leader (flat lines, flat bobs, no halo)
+const houseLines: string[] = [];
+const houseBobs: string[] = [];
+
+/** The house colour of a bucket's lines (`bob` false: bone, to the ramp) or bobs (true: vermilion, to the ramp). */
+export function fanHouseColor(bucket: number, single: boolean, bob: boolean): string {
+  const share = single ? 0 : Math.floor(bucket / FAN_SEP_LEVELS) / (FAN_HUE_BUCKETS - 1);
+  const sep = (bucket % FAN_SEP_LEVELS) / (FAN_SEP_LEVELS - 1);
+  const key = (single ? FAN_HUE_BUCKETS * FAN_SEP_LEVELS : 0) + bucket;
+  const kept = bob ? houseBobs : houseLines;
+  return (kept[key] ??= clipMix(bob ? CLIP.vermilion : CLIP.bone, houseNoteColor(share), sep));
+}
+
+function drawHouseFan(ctx: CanvasRenderingContext2D, fan: ChaosFanView, f: DpField, h: HouseFrame) {
+  const n = fan.count;
+  const s = f.scale;
+  const cx = f.cx;
+  const cy = f.cy;
+  const single = fan.colourBy === "single";
+  const buckets = bucketFan(fan);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // the reach: a hair one chain from the pivot
+  ctx.strokeStyle = CLIP.hatch;
+  ctx.lineWidth = h.hair;
+  ctx.beginPath();
+  ctx.arc(cx, cy, s, 0, TWO_PI);
+  ctx.stroke();
+  ctx.globalAlpha = fanLineAlpha(n);
+  ctx.lineWidth = Math.max(1, 0.0016 * f.side);
+  for (let b = 0; b < buckets; b++) {
+    const c = counts[b];
+    if (c === 0) continue;
+    ctx.strokeStyle = fanHouseColor(b, single, false);
+    ctx.beginPath();
+    for (let k = starts[b], end = starts[b] + c; k < end; k++) {
+      const i = order[k];
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + fan.x1[i] * s, cy + fan.y1[i] * s);
+      ctx.lineTo(cx + fan.x2[i] * s, cy + fan.y2[i] * s);
+    }
+    ctx.stroke();
+  }
+  const r = Math.max(1, fan.bobPx);
+  const squares = n > 2000 || r < 2.5;
+  ctx.globalAlpha = 1;
+  for (let b = 0; b < buckets; b++) {
+    const c = counts[b];
+    if (c === 0) continue;
+    ctx.fillStyle = fanHouseColor(b, single, true);
+    ctx.beginPath();
+    for (let k = starts[b], end = starts[b] + c; k < end; k++) {
+      const i = order[k];
+      if (i === 0) continue;
+      const x = cx + fan.x2[i] * s;
+      const y = cy + fan.y2[i] * s;
+      if (squares) ctx.rect(x - r, y - r, 2 * r, 2 * r);
+      else {
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TWO_PI);
+      }
+    }
+    ctx.fill();
+  }
+  // the leader's bob on top, vermilion, and the pivot
+  drawHouseDisc(ctx, cx + fan.x2[0] * s, cy + fan.y2[0] * s, r, CLIP.vermilion);
+  drawHouseDisc(ctx, cx, cy, Math.max(2, 0.6 * r), h.color);
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 /** Draws the fan (reach circle, lines, bobs, pivot) in the field's pixels. */
 export function drawChaosFan(ctx: CanvasRenderingContext2D, fan: ChaosFanView, f: DpField, o: ChaosFanRenderOptions) {
   const n = fan.count;
   if (n <= 0) return;
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawHouseFan(ctx, fan, f, house);
   const s = f.scale;
   const cx = f.cx;
   const cy = f.cy;

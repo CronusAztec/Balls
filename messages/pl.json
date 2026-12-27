@@ -6489,11 +6489,11 @@
   },
   "OrbGrid": {
     "canvasHud": "{n, plural, one {{count} skacząca kula} few {{count} skaczące kule} many {{count} skaczących kul} other {{count} skaczącej kuli}}",
-    "canvasSettled": "WSZYSTKIE W SPOCZYNKU",
+    "canvasSettled": "Wszystkie w spoczynku.",
     "canvasSettledSub": "{n, plural, one {{count} kula w spoczynku} few {{count} kule w spoczynku} many {{count} kul w spoczynku} other {{count} kuli w spoczynku}} po {seconds} s",
-    "canvasTime": "KONIEC CZASU!",
+    "canvasTime": "Koniec czasu.",
     "canvasTimeSub": "{settled} z {count} kul w spoczynku",
-    "canvasPhase": "W FAZIE",
+    "canvasPhase": "W fazie.",
     "canvasPhaseSub": "{n, plural, one {{count} kula ląduje} few {{count} kule lądują} many {{count} kul ląduje} other {{count} kuli ląduje}} razem po {seconds} s",
     "canvasRhythmTimeSub": "w fazie co {cycle} s"
   },
@@ -7773,6 +7773,13 @@
     "beatDrop": "Czy choć raz zgubi rytm?",
     "beatMachine": "Znasz tę melodię?",
     "songRing": "Zgadniesz, co to za melodia?",
-    "vortex": "Która kulka wpadnie ostatnia?"
+    "vortex": "Która kulka wpadnie ostatnia?",
+    "pendulum": "Kiedy znów staną w rzędzie?",
+    "polyrhythm": "Czy kiedyś się zrównają?",
+    "doublePendulum": "Które odłączy się pierwsze?",
+    "orbGrid": "Poczekaj, aż spadną razem",
+    "starChords": "Czy gwiazdy zamkną się razem?",
+    "hoops": "Który koralik wejdzie ostatni?",
+    "ellipseFoci": "Czy wszystkie trafią w kropkę?"
   }
 }

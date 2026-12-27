@@ -1,4 +1,7 @@
 import { hoopHue, scheduleTurns, type HoopsView } from "@/lib/physics/modes/hoops";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseWiden, houseNoteColor, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- bead-hoops --- The Spinning Hoops picture (lib/physics/modes/hoops.ts runs the physics): every hoop drawn face-on as an
@@ -89,6 +92,40 @@ export const HOOPS_DATA_KEYS = ["hoopsCount", "hoopsUp", "hoopsLifts", "hoopsSet
 
 const FRAME: HoopsFrame = { phi: 0, alpha: 1, aheadSec: 0 };
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): bone hoops, the beads on the ramp, a bead's lift as the event
+/** How long a bead stays swollen after it lifts in the house look (simulation ms), by how much, and how long its one ring widens. */
+export const HOOPS_HOUSE_LIFT_MS = 420;
+export const HOOPS_HOUSE_SWELL = 0.7;
+export const HOOPS_HOUSE_RING_MS = 560;
+/** How long the ring of every bead up widens off the outer hoop (simulation ms). */
+export const HOOPS_HOUSE_ALL_MS = 760;
+
+/** A bead's colour in the house look: the ramp by its hoop (the outer, biggest hoop vermilion, through amber, the inner bone). */
+export function hoopsHouseColor(index: number, count: number): string {
+  return houseNoteColor(count > 1 ? index / (count - 1) : 0);
+}
+
+/** The hoops' weight in the house look, a share of the look's line weight (eight hoops at the whole weight read as one slab). */
+export const HOOPS_HOUSE_LINE = 0.6;
+
+/** The hoops' line in the house look: that share of the look's line weight, thinner where the hoops lie closer than three of them (so many hoops do not close into a disc). */
+export function hoopsHouseLine(view: Pick<HoopsView, "count" | "radiusPx">, line: number): number {
+  let gap = Infinity;
+  for (let i = 1; i < view.count; i++) gap = Math.min(gap, Math.abs(view.radiusPx[i - 1] - view.radiusPx[i]));
+  return Math.max(1, Math.min(HOOPS_HOUSE_LINE * line, 0.3 * gap));
+}
+
+/**
+ * The head block's counter of the beads up, out of the loop HUD's line where one is shown ("0.56 turns a second · 3 of 18
+ * beads up": its words after the last number are the label) or bare: the numeral is the beads up, the unit the hoops.
+ */
+export function hoopsHouseCounter(up: number, count: number, hudUnit = ""): { value: string; unit: string; label?: string } {
+  const counter: { value: string; unit: string; label?: string } = { value: String(up), unit: `/ ${count}` };
+  if (hudUnit.trim()) counter.label = hudUnit.trim();
+  return counter;
+}
+// --- end plate-redesign ---
+
 export class HoopsLayer {
   private colors: string[] = [];
   private colorKey = "";
@@ -97,6 +134,97 @@ export class HoopsLayer {
   private orderLength = -1;
   private orderGeneration = -1;
   private orderCycle = -1;
+  // --- plate-redesign --- the house look's lifts: when each bead went up (simulation ms; −1: down), kept by run
+  private liftMs = new Float64Array(0);
+  private liftRun = "";
+
+  /** Notes the lifts of the frame's step: a bead that is up for the first time lifts now, one that came down waits again. */
+  private noteLifts(view: HoopsView) {
+    const run = `${view.generation}|${view.count}`;
+    if (run !== this.liftRun || this.liftMs.length !== view.count) {
+      this.liftRun = run;
+      this.liftMs = new Float64Array(view.count).fill(-1);
+      // (a run met with beads already up: they are up, with no event to show)
+      for (let i = 0; i < view.count; i++) if (view.up[i]) this.liftMs[i] = -Infinity;
+    }
+    for (let i = 0; i < view.count; i++) {
+      if (!view.up[i]) this.liftMs[i] = -1;
+      else if (this.liftMs[i] === -1) this.liftMs[i] = view.timeMs;
+    }
+  }
+
+  /** Simulation ms since bead `index` lifted (Infinity while it is down, or up from before the layer saw the run). */
+  houseLiftAgeMs(view: HoopsView, index: number, timeMs: number): number {
+    const at = this.liftMs[index];
+    return at === undefined || at === -1 || at === -Infinity ? Infinity : Math.max(0, timeMs - at);
+  }
+
+  private houseHalf(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, squash: number, right: boolean) {
+    const rx = Math.abs(squash) * r;
+    const start = right ? -Math.PI / 2 : Math.PI / 2;
+    ctx.beginPath();
+    if (rx > 0.25) ctx.ellipse(cx, cy, rx, r, 0, start, start + Math.PI);
+    else {
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx, cy + r);
+    }
+    ctx.stroke();
+  }
+
+  private houseBeads(ctx: CanvasRenderingContext2D, view: HoopsView, frame: HoopsFrame, timeMs: number, front: boolean, h: HouseFrame) {
+    const c = Math.cos(frame.phi);
+    const s = Math.sin(frame.phi);
+    for (let i = 0; i < view.count; i++) {
+      const th = hoopsBeadAngle(view, i, frame);
+      const sinT = Math.sin(th);
+      const depth = sinT * s;
+      if (front !== depth >= 0) continue;
+      const r = view.radiusPx[i];
+      const x = view.cx + r * sinT * c;
+      const y = view.cy + r * Math.cos(th);
+      const age = this.houseLiftAgeMs(view, i, timeMs);
+      const color = hoopsHouseColor(i, view.count);
+      const size = view.beadRadius * (1 + 0.18 * depth) * houseSwell(houseStruck(age, HOOPS_HOUSE_LIFT_MS), HOOPS_HOUSE_SWELL);
+      drawHouseDisc(ctx, x, y, size, color);
+      drawHouseWiden(ctx, x, y, age, 1.3 * view.beadRadius, 3.4 * view.beadRadius + h.hair, color, h.hair, HOOPS_HOUSE_RING_MS);
+    }
+  }
+
+  /** The rig in the house look: bone hoops (the half turned away in the waiting tone), flat beads on the ramp, a lift as the event. */
+  private drawHouse(ctx: CanvasRenderingContext2D, view: HoopsView, timeMs: number, h: HouseFrame) {
+    this.noteLifts(view);
+    const frame = hoopsFrameAt(view, timeMs, FRAME);
+    const c = Math.cos(frame.phi);
+    const s = Math.sin(frame.phi);
+    let outer = 0;
+    for (let i = 0; i < view.count; i++) if (view.radiusPx[i] > outer) outer = view.radiusPx[i];
+    const unit = view.half;
+    const width = hoopsHouseLine(view, h.line);
+    ctx.save();
+    ctx.lineCap = "butt";
+    // the axis through the hoops, a hair in the ghost grey, and the pivot under the outer one
+    const pivotY = view.cy + outer + 0.055 * unit;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.moveTo(view.cx, view.cy - outer - 0.06 * unit);
+    ctx.lineTo(view.cx, pivotY);
+    ctx.stroke();
+    drawHouseDisc(ctx, view.cx, pivotY, 0.022 * unit, h.color);
+    const rightFar = s * c < 0;
+    ctx.strokeStyle = h.waiting;
+    ctx.lineWidth = Math.max(1, 0.8 * width);
+    for (let i = 0; i < view.count; i++) this.houseHalf(ctx, view.cx, view.cy, view.radiusPx[i], c, rightFar);
+    this.houseBeads(ctx, view, frame, timeMs, false, h);
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = width;
+    for (let i = 0; i < view.count; i++) this.houseHalf(ctx, view.cx, view.cy, view.radiusPx[i], c, !rightFar);
+    this.houseBeads(ctx, view, frame, timeMs, true, h);
+    // every bead up: one ring widening once off the outer hoop
+    if (view.firstAllUpMs >= 0 && view.upCount >= view.count) drawHouseWiden(ctx, view.cx, view.cy, timeMs - view.firstAllUpMs, outer, outer + 0.12 * unit, h.color, h.hair, HOOPS_HOUSE_ALL_MS);
+    ctx.restore();
+  }
+  // --- end plate-redesign ---
 
   /** The hoops' colours for this frame (rebuilt only when the count or the colour choice changes). */
   private colorsOf(view: HoopsView, opts: HoopsRenderOptions): string[] {
@@ -199,6 +327,8 @@ export class HoopsLayer {
   /** Draws the rig at simulation time `timeMs`: the axis, the pivot, the hoops' far halves, the far beads, the near halves, the near beads. */
   draw(ctx: CanvasRenderingContext2D, view: HoopsView, timeMs: number, opts: HoopsRenderOptions) {
     if (view.count <= 0) return;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouse(ctx, view, timeMs, house);
     const frame = hoopsFrameAt(view, timeMs, FRAME);
     const phi = frame.phi;
     const c = Math.cos(phi);

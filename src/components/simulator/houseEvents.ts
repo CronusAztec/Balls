@@ -195,6 +195,15 @@ export function drawHouseTaper(ctx: CanvasRenderingContext2D, xs: ArrayLike<numb
   ctx.fill();
 }
 
+/**
+ * Seconds as the head block's counter ("7.3" over the unit "s", the same in every locale but for the decimal mark, which the
+ * block sets): the time left until a pattern closes, or the time it took. Whole seconds from a hundred on; never below zero.
+ */
+export function houseSeconds(seconds: number): { value: string; unit: string } {
+  const s = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  return { value: s >= 99.95 ? String(Math.round(s)) : s.toFixed(1), unit: "s" };
+}
+
 /** The colour a thing rests in once its note has played, where a played thing stays told from one that waits: its note's colour, `share` of the way to the ground. */
 export function housePlayed(note: string, ground: string = CLIP.ground, share = 0.45): string {
   return keptMix(note, ground, Math.round(Math.max(0, Math.min(1, share)) * SETTLE_STEPS));

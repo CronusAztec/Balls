@@ -120,7 +120,7 @@ describe("the one predicate: does this run want the house look?", () => {
   });
 
   it("is drawn where a mode's renderer has the look: Classic and its ring family so far, each a mode of the catalog", () => {
-    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch", "drop", "beatDrop", "beatMachine", "songRing", "vortex"]);
+    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch", "drop", "beatDrop", "beatMachine", "songRing", "vortex", "pendulum", "polyrhythm", "doublePendulum", "orbGrid", "starChords", "hoops", "ellipseFoci"]);
     for (const mode of HOUSE_MODES) {
       expect(MODE_IDS as readonly string[], mode).toContain(mode);
       expect(houseLookDraws(mode), mode).toBe(true);

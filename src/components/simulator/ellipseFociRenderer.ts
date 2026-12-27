@@ -1,5 +1,8 @@
 import type { EllipseFociView } from "@/lib/physics/modes/ellipseFoci";
 import { EF_PATH_POINT_BUDGET, bloomLevel, convergenceFoci, toWorld } from "@/lib/physics/ellipseFoci";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseTaper, drawHouseWiden, housePlayed } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- ellipse-foci --- Focus Shot's picture (lib/physics/modes/ellipseFoci.ts runs it), drawn in world px under the page's camera:
@@ -49,6 +52,20 @@ const BUCKET_COLORS: string[] = Array.from({ length: HUE_BUCKETS }, (_, b) => `h
 const POINT = { x: 0, y: 0 };
 const FOCI = { arrival: 0, launch: null as number | null };
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): a bone ellipse on the ground, vermilion balls with flat tails
+/** The balls' colour in the house look, and their tails' (the same colour, a share of the way into the ground). */
+export const EF_HOUSE_BALL = CLIP.vermilion;
+export const EF_HOUSE_TAIL_SHARE = 0.5;
+/** A focus marker's radius in the house look (hair weights), and how far the focus swells at a convergence (share of the major semi-axis). */
+export const EF_HOUSE_MARKER = 2.5;
+export const EF_HOUSE_SWELL_SHARE = 0.03;
+/** How many balls' paths the house look draws, at most (every n-th ball's beyond that: a web that stays a drawing, not a grey field). */
+export const EF_HOUSE_PATHS = 24;
+/** The one ring a convergence throws off its focus: how long it widens (ms) and how far (share of the major semi-axis). */
+export const EF_HOUSE_RING_MS = 560;
+export const EF_HOUSE_RING_SHARE = 0.17;
+// --- end plate-redesign ---
+
 export class EllipseFociLayer {
   private generation = -1;
   private count = 0;
@@ -92,9 +109,114 @@ export class EllipseFociLayer {
     }
   }
 
+  // --- plate-redesign --- the house look
+  /** The pool in the house look, whatever its skin: one bone ellipse on the ground (its inner edge the wall), the foci as two hair circles, the paths as hairs, the flat tails. */
+  private drawHouseStage(ctx: CanvasRenderingContext2D, view: EllipseFociView, h: HouseFrame) {
+    const f = view.frame;
+    const a = f.scale;
+    const b = view.b * f.scale;
+    const rx = f.vertical ? b : a;
+    const ry = f.vertical ? a : b;
+    ctx.save();
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    ctx.ellipse(f.cx, f.cy, rx + h.line / 2, ry + h.line / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = h.hair;
+    const marker = Math.max(EF_HOUSE_MARKER * h.hair, EF_MARKER_SHARE * a);
+    for (let side = -1; side <= 1; side += 2) {
+      toWorld(f, side * view.e, 0, POINT);
+      ctx.beginPath();
+      ctx.arc(POINT.x, POINT.y, marker, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    this.pathPoints = 0;
+    if (view.settings.paths) {
+      // every chord of the loop so far: one hair in the hatch grey (no hue, nothing see-through)
+      const n = view.count;
+      const stride = Math.max(n > EF_HOUSE_PATHS ? Math.ceil(n / EF_HOUSE_PATHS) : 1, Math.ceil((2 * n) / EF_PATH_POINT_BUDGET));
+      const perBall = Math.max(2, Math.floor(EF_PATH_POINT_BUDGET / Math.max(1, Math.ceil(n / stride))));
+      const cap = view.vertexCap;
+      let points = 0;
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.lineWidth = Math.max(1, h.hair / 3);
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = 0; i < n; i += stride) {
+        const len = view.vtLen[i];
+        if (len === 0) continue;
+        const keep = Math.min(len, perBall - 1);
+        for (let j = keep - 1; j >= 0; j--) {
+          const at = i * cap + ((view.vtHead[i] - j + cap) % cap);
+          toWorld(f, view.vtU[at], view.vtW[at], POINT);
+          if (j === keep - 1) ctx.moveTo(POINT.x, POINT.y);
+          else ctx.lineTo(POINT.x, POINT.y);
+          points++;
+        }
+        ctx.lineTo(view.x[i], view.y[i]);
+        points++;
+      }
+      ctx.stroke();
+      this.pathPoints = points;
+    }
+    // the tails: one flat tapered shape a ball, through its corners
+    const trail = view.settings.trailSec;
+    this.trailPoints = 0;
+    if (trail > 0 && view.count > 0) {
+      this.trailPoints = this.buildTrails(view, trail);
+      const color = housePlayed(EF_HOUSE_BALL, h.ground, EF_HOUSE_TAIL_SHARE);
+      const cap = this.cap;
+      for (let i = 0; i < view.count; i++) {
+        const len = this.trailLen[i];
+        if (len < 2) continue;
+        drawHouseTaper(ctx, this.trailX.subarray(i * cap, i * cap + len), this.trailY.subarray(i * cap, i * cap + len), len, view.ballRadius, color);
+      }
+    }
+    ctx.restore();
+  }
+
+  /** The balls in the house look (flat vermilion discs) and the convergence as its event: the focus swells in bone and throws one ring. */
+  private drawHouseBodies(ctx: CanvasRenderingContext2D, view: EllipseFociView, h: HouseFrame) {
+    const r = view.ballRadius;
+    ctx.save();
+    ctx.fillStyle = EF_HOUSE_BALL;
+    ctx.beginPath();
+    for (let i = 0; i < view.count; i++) {
+      const x = view.x[i];
+      const y = view.y[i];
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    const T = view.settings.transitSec;
+    this.bloom = 0;
+    if (T > 0) {
+      const now = view.timeSec;
+      const k = Math.max(0, Math.round(now / T));
+      const since = now - k * T;
+      const level = bloomLevel(since);
+      if (level > 0.002) this.bloom = level;
+      const foci = convergenceFoci(view.settings.reset, view.settings.passes, k, view.focusU, FOCI);
+      const both = foci.launch !== null && foci.launch !== foci.arrival;
+      const a = view.frame.scale;
+      const marker = Math.max(EF_HOUSE_MARKER * h.hair, EF_MARKER_SHARE * a);
+      for (let f = 0; f < (both ? 2 : 1); f++) {
+        toWorld(view.frame, f === 0 ? foci.arrival : (foci.launch as number), 0, POINT);
+        if (level > 0.002) drawHouseDisc(ctx, POINT.x, POINT.y, marker + EF_HOUSE_SWELL_SHARE * a * level, h.color);
+        drawHouseWiden(ctx, POINT.x, POINT.y, since * 1000, marker, EF_HOUSE_RING_SHARE * a, h.color, h.hair, EF_HOUSE_RING_MS);
+      }
+    }
+    ctx.restore();
+  }
+  // --- end plate-redesign ---
+
   /** The pool (by skin), the focus markers, the paths overlay and the comet trails – everything under the balls. */
   drawStage(ctx: CanvasRenderingContext2D, view: EllipseFociView, opts: EllipseFociRenderOptions) {
     this.prepare(view);
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseStage(ctx, view, house);
     const f = view.frame;
     const a = f.scale;
     const b = view.b * f.scale;
@@ -239,6 +361,38 @@ export class EllipseFociLayer {
     this.trailPoints = 0;
     if (!(trail > 0) || n === 0) return;
     const now = view.timeSec;
+    this.trailPoints = this.buildTrails(view, trail);
+    const r = view.ballRadius;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let band = 0; band < TRAIL_BANDS; band++) {
+      // band 0 at the head: the thickest and brightest
+      const tA = now - (trail * band) / TRAIL_BANDS;
+      const tB = now - (trail * (band + 1)) / TRAIL_BANDS;
+      const fade = 1 - band / TRAIL_BANDS;
+      ctx.globalAlpha = 0.85 * fade * fade;
+      ctx.lineWidth = Math.max(0.3, 1.7 * r * fade);
+      for (let bucket = 0; bucket < HUE_BUCKETS; bucket++) {
+        const from = this.bucketStart[bucket];
+        const to = this.bucketStart[bucket + 1];
+        if (to <= from) continue;
+        ctx.strokeStyle = BUCKET_COLORS[bucket];
+        ctx.beginPath();
+        let drawn = false;
+        for (let o = from; o < to; o++) {
+          if (this.subPath(ctx, this.order[o], tA, tB)) drawn = true;
+        }
+        if (drawn) ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Builds every ball's trail of the last `trail` seconds (the head, the corners, the cut at the tail); returns the points in all. */
+  private buildTrails(view: EllipseFociView, trail: number): number {
+    const n = view.count;
+    const now = view.timeSec;
     const tail = now - trail;
     const cap = this.cap;
     const vcap = view.vertexCap;
@@ -274,32 +428,7 @@ export class EllipseFociLayer {
       this.trailLen[i] = len;
       total += len;
     }
-    this.trailPoints = total;
-    const r = view.ballRadius;
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    for (let band = 0; band < TRAIL_BANDS; band++) {
-      // band 0 at the head: the thickest and brightest
-      const tA = now - (trail * band) / TRAIL_BANDS;
-      const tB = now - (trail * (band + 1)) / TRAIL_BANDS;
-      const fade = 1 - band / TRAIL_BANDS;
-      ctx.globalAlpha = 0.85 * fade * fade;
-      ctx.lineWidth = Math.max(0.3, 1.7 * r * fade);
-      for (let bucket = 0; bucket < HUE_BUCKETS; bucket++) {
-        const from = this.bucketStart[bucket];
-        const to = this.bucketStart[bucket + 1];
-        if (to <= from) continue;
-        ctx.strokeStyle = BUCKET_COLORS[bucket];
-        ctx.beginPath();
-        let drawn = false;
-        for (let o = from; o < to; o++) {
-          if (this.subPath(ctx, this.order[o], tA, tB)) drawn = true;
-        }
-        if (drawn) ctx.stroke();
-      }
-    }
-    ctx.restore();
+    return total;
   }
 
   /** Adds the piece of ball `i`'s trail between times tA (nearer the head) and tB (older) to the current path. */
@@ -340,6 +469,8 @@ export class EllipseFociLayer {
   /** The balls, batched by hue (a soft halo, then the bright dot), and the convergence bloom over them. */
   drawBodies(ctx: CanvasRenderingContext2D, view: EllipseFociView, opts: EllipseFociRenderOptions) {
     this.prepare(view);
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseBodies(ctx, view, house);
     const r = view.ballRadius;
     ctx.save();
     for (let pass = 0; pass < 2; pass++) {

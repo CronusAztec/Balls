@@ -6489,11 +6489,11 @@
   },
   "OrbGrid": {
     "canvasHud": "{n, plural, one {{count} esfera rebotando} other {{count} esferas rebotando}}",
-    "canvasSettled": "TODAS EN REPOSO",
+    "canvasSettled": "Todas en reposo.",
     "canvasSettledSub": "{n, plural, one {{count} esfera en reposo} other {{count} esferas en reposo}} tras {seconds} s",
-    "canvasTime": "¡TIEMPO!",
+    "canvasTime": "Tiempo.",
     "canvasTimeSub": "{settled} de {count} esferas en reposo",
-    "canvasPhase": "EN FASE",
+    "canvasPhase": "En fase.",
     "canvasPhaseSub": "{n, plural, one {{count} esfera aterriza} other {{count} esferas aterrizan}} a la vez a los {seconds} s",
     "canvasRhythmTimeSub": "en fase cada {cycle} s"
   },
@@ -7773,6 +7773,13 @@
     "beatDrop": "¿Pierde el ritmo alguna vez?",
     "beatMachine": "¿Conoces esta melodía?",
     "songRing": "¿Adivinas la melodía?",
-    "vortex": "¿Qué canica cae la última?"
+    "vortex": "¿Qué canica cae la última?",
+    "pendulum": "¿Cuándo vuelven a alinearse?",
+    "polyrhythm": "¿Se alinearán alguna vez?",
+    "doublePendulum": "¿Cuál se separa primero?",
+    "orbGrid": "Espera a que caigan juntas",
+    "starChords": "¿Se cierran todas a la vez?",
+    "hoops": "¿Qué cuenta sube la última?",
+    "ellipseFoci": "¿Llegan todas al mismo punto?"
   }
 }

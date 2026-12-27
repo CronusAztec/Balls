@@ -372,13 +372,13 @@ describe("Bouncing Orbs: the physics", () => {
     expect(v.allSettled).toBe(true);
     expect(v.settledAtMs).toBeGreaterThan(25000 - SETTLE_HOLD_MS);
     expect([v.finished, v.finishReason, Math.round(v.finishedMs), v.settled]).toEqual([true, "settled", 25000, 144]);
-    expect(orbGridBanner(v, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "ALL SETTLED", sub: `144 orbs at rest after ${(v.settledAtMs / 1000).toFixed(1)}s` });
+    expect(orbGridBanner(v, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "All settled.", sub: `144 orbs at rest after ${(v.settledAtMs / 1000).toFixed(1)}s` });
     // The same field clipped before its last orb settles: TIME!, the orbs at rest counted.
     const cut = engineOf({ columns: 12, rows: 12, maxSec: 23 }, 8);
     runTo(cut, 30);
     const c = cut.getOrbGridView();
     expect([c.finished, c.finishReason, Math.round(c.finishedMs), c.allSettled]).toEqual([true, "time", 23000, false]);
-    expect(orbGridBanner(c, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "TIME!", sub: `${c.settled} of 144 orbs at rest` });
+    expect(orbGridBanner(c, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "Time.", sub: `${c.settled} of 144 orbs at rest` });
   });
 
   it("settles an orb when its next apex would be under REST_FRACTION of its drop (a Zeno run within a step settles too)", () => {
@@ -1204,7 +1204,7 @@ describe("Bouncing Orbs rhythm: polyrhythms", () => {
     expect(inPhaseBannerOn(v, 8000 + IN_PHASE_HOLD_MS - 1)).toBe(true);
     expect(inPhaseBannerOn(v, 8000 + IN_PHASE_HOLD_MS)).toBe(false);
     expect(inPhaseBannerOn(v, 7999)).toBe(false);
-    expect(orbGridBanner(v, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "IN PHASE", sub: "36 orbs land together at 8.0s" });
+    expect(orbGridBanner(v, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "In phase.", sub: "36 orbs land together at 8.0s" });
     // The polyrhythm off: one tempo, the phase shifting across the field – a travelling wave that never resolves.
     const off = rhythmEngine({ columns: 6, rows: 6, cycle: 4, poly: false }, 2);
     runTo(off, 9);
@@ -1220,12 +1220,12 @@ describe("Bouncing Orbs rhythm: polyrhythms", () => {
     runTo(at, 10);
     const a = at.getOrbGridView();
     expect([a.finished, a.finishReason, Math.round(a.finishedMs), a.resolves]).toEqual([true, "phase", 8000, 2]);
-    expect(orbGridBanner(a, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "IN PHASE", sub: "36 orbs land together at 8.0s" });
+    expect(orbGridBanner(a, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "In phase.", sub: "36 orbs land together at 8.0s" });
     const between = rhythmEngine({ columns: 6, rows: 6, cycle: 4, maxSec: 6 }, 2);
     runTo(between, 10);
     const b = between.getOrbGridView();
     expect([b.finished, b.finishReason, Math.round(b.finishedMs), b.resolves]).toEqual([true, "time", 6000, 1]);
-    expect(orbGridBanner(b, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "TIME!", sub: "in phase every 4.0s" });
+    expect(orbGridBanner(b, DEFAULT_ORB_GRID_LABELS)).toEqual({ title: "Time.", sub: "in phase every 4.0s" });
     const endless = rhythmEngine({ columns: 6, rows: 6, cycle: 4 }, 2);
     runTo(endless, 20);
     expect(endless.isSimulationFinished()).toBe(false);

@@ -5,7 +5,7 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { PaintPoint } from "@/lib/physics/modes";
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "./boxRenderer";
-import { drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, type PendulumRenderOptions } from "./pendulumRenderer";
+import { PendulumHoldClock /* --- plate-redesign --- */, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, type PendulumRenderOptions } from "./pendulumRenderer";
 import { ELLIPSE_FOCI_DATA_KEYS, EllipseFociLayer, ellipseFociExtentPx, writeEllipseFociDataset, type EllipseFociRenderOptions } from "./ellipseFociRenderer"; // --- ellipse-foci ---
 import { BEAT_MACHINE_DATA_KEYS, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineBannerShows, beatMachineExtentPx, writeBeatMachineDataset, type BeatMachineLabels, type BeatMachineRenderOptions } from "./beatMachineRenderer"; // --- beat-machine ---
 import { WAVE_TANK_DATA_KEYS, WaveTankLayer, waveTankExtentPx, writeWaveTankDataset, type WaveTankRenderOptions } from "./waveTankRenderer"; // --- wave-tank ---
@@ -117,7 +117,7 @@ import { DEFAULT_MAZE_LABELS, MAZE_DATA_KEYS, MazeLayer, writeMazeDataset, type 
 import { DropHouseNotes, dropBannerAt, dropHouseBallColor, drawDropFinale, drawDropHouse, drawDropHouseFinale, drawDropLit } from "./dropRenderer"; // --- drop-lights --- Ball Drop's lit pegs, its finale's rings and its banner's place
 import { CONVEYOR_DATA_KEYS, ConveyorDataset, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorBanner, conveyorBannerAt, conveyorBannerShown, type ConveyorLabels, type ConveyorRenderOptions } from "./conveyorRenderer";
 // --- orb-grid --- Bouncing Orbs: the perspective field (floor, shadows, sprites back to front), the HUD line and the data-og-* writer
-import { DEFAULT_ORB_GRID_LABELS, ORB_GRID_DATA_KEYS, OrbGridDataset, OrbGridLayer, orbBannerHeight, orbGridBanner, type OrbGridLabels } from "./orbGridRenderer";
+import { DEFAULT_ORB_GRID_LABELS, ORB_GRID_DATA_KEYS, OrbGridDataset, OrbGridLayer, orbBannerHeight, orbCountdownMs, orbGridBanner, orbInPhaseShown, type OrbGridLabels } from "./orbGridRenderer";
 // --- orb-rhythm --- the frame's own simulation time (the orbs are analytic in time: drawn between the engine's steps) and the refresh it may draw at
 import { orbRenderTimeMs } from "@/lib/physics/modes/orbRhythm";
 import { OrbFrameCost } from "./orbRhythmRenderer";
@@ -128,7 +128,8 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { houseSeconds } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing)
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -143,7 +144,7 @@ import { GROW_DATA_KEYS, GrowLayer, writeGrowDataset, type GrowLook } from "./gr
 import { SWARM_DATA_KEYS, SwarmLayer, writeSwarmDataset } from "./multiplySwarmRenderer"; // --- multiply-race ---
 import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type ColourSortRenderOptions } from "./colourSortRenderer"; // --- colour-sort ---
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
-import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
+import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseCounter, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
 import { HUD_SUBTITLE_BREAK /* --- plate-redesign --- */, LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
@@ -1081,6 +1082,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // Pendulum Wave: the renderer's options and the scratch placement the trails are sampled into (one object each for the life of the loop).
     const pendulumRender: PendulumRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showGlow: false };
     const pendulumTrailPoint = { x: 0, y: 0, angle: 0 };
+    const pendulumHold = new PendulumHoldClock(); // --- plate-redesign --- (the frame time a finished row is held: the house look's closing ring widens through it)
     // --- ellipse-foci --- Focus Shot's layer (the hue buckets, the comet trails' buffers) and its per-frame options
     const efLayer = new EllipseFociLayer();
     const efRender: EllipseFociRenderOptions = { dpr: scale, wallColor: "#ffffff", wallThickness: 2, showGlow: false };
@@ -2128,6 +2130,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         pendulumRender.wallThickness = p.wallThickness;
         pendulumRender.showGlow = p.showGlow;
         const view = engine.getPendulumView();
+        pendulumRender.heldMs = pendulumHold.frame(view, !p.isPaused && p.isStarted ? frameMs : 0); // --- plate-redesign ---
         drawPendulumTrails(ctx, view, pendulumTrailPoint);
         drawPendulumRig(ctx, view, pendulumRender);
       }
@@ -3139,6 +3142,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // Particles
       for (const part of engine.getParticles()) {
         if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)
+        if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
         ctx.save();
         ctx.translate(part.x, part.y);
         ctx.rotate(part.rotation);
@@ -3550,8 +3554,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         if (isPendulum) {
           const prog = engine.getPendulumProgress();
+          // --- plate-redesign --- the house look: the head block counts the seconds down to the row back in line, and the
+          // verdict's result is the time the row took
+          if (house && prog.finished) houseResult = houseSeconds(engine.getPendulumView().timeSec);
+          else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter(houseSeconds(engine.getPendulumSecondsToAlignment()));
           if (prog.finished) bigBanner(L.pendulumDone, L.pendulumInLine(prog.count, prog.total), "#a3e635", 0.8); // --- end-banner --- (under the row of bobs back in line: the picture the words are about)
         }
+        // --- plate-redesign --- Spinning Hoops in the house look with no loop HUD: the beads up are the head block's counter
+        // (with the HUD, its line gives the counter its words: below)
+        if (hoopsView && house && !loopHudRef.current) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count));
         // --- jdm-polyrhythm ---
         if (isPoly) {
           const prog = engine.getPolyrhythmProgress();
@@ -3560,6 +3571,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // --- poly-banner --- (round two, B1) the arcs' dots end their paths on the baseline or the rim: the banner goes under the
           // semicircles' baseline, or inside the chords' circle, narrowed to the room between the dots on its rim)
           const arcsAt = pv.settings.layout === "arcs" ? (height: number) => polyrhythmBannerAt(pv, minDim, height) : undefined;
+          // --- plate-redesign --- the house look: the head block holds the in-line meter where the run shows one, or else
+          // counts the seconds down to every voice ticking together, and the verdict's result is the time the voices took
+          if (house && prog.finished) houseResult = houseSeconds(pv.timeSec);
+          else if (house && !replay && pv.settings.alignMeter) handCounter(L.polyrhythmInLine ? L.polyrhythmInLine(inLinePercent(pv.inLine)) : `in line ${inLinePercent(pv.inLine)}%`);
+          else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter(houseSeconds(engine.getPolyrhythmSecondsToAlignment()));
           if (prog.finished) bigBanner(L.polyrhythmDone, L.polyrhythmAligned(prog.count, prog.total), "#a3e635", arcsAt ?? (pv.settings.layout === "rings" ? 0.73 : undefined), polyrhythmBannerWidth(pv, minDim));
         }
         // --- jdm-double-pendulum --- the finale of the clip: what the harp played (or the sparring hits, or the seconds of chaos).
@@ -3568,6 +3584,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           if (prog.finale || prog.finished) {
             const summary = prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.round(prog.timeSec));
             bigBanner(L.dpDone ?? DEFAULT_LABELS.dpDone!, summary, "#a3e635");
+          } else if (house && !replay) {
+            // --- plate-redesign --- the house look: what the finale will sum up counts in the head block while the clip runs
+            // (the strings plucked, the sparring hits or the seconds of chaos)
+            handCounter(prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.floor(prog.timeSec)));
           }
         }
         // --- jdm-illusions --- lines / rings run for a set number of cycles: the figure is back where it started.
@@ -3658,7 +3678,19 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         // --- orb-grid --- Bouncing Orbs: every orb at rest (from the last landing, through the hold before the end) / the clip over
         // while an orb still bounces – on a dark backdrop, the subline white (the field under it rests bright green; the end frame)
-        if (orbView && (orbView.allSettled || orbView.finished)) {
+        if (orbView && house) {
+          // --- plate-redesign --- the house look: the ending (every orb at rest, the clip over) and a rhythm field's IN PHASE
+          // moment are the head block's verdict, with the line under them as the result; until then the block counts the
+          // seconds down to the orbs landing together, under the count line, or shows the count line alone
+          const OGL = L.orbGrid ?? DEFAULT_ORB_GRID_LABELS;
+          if (orbView.allSettled || orbView.finished || orbInPhaseShown(orbView, orbT)) {
+            const OG = orbGridBanner(orbView, OGL);
+            bigBanner(OG.title, OG.sub, "#a3e635");
+          } else if (!replay && orbView.settings.hud) {
+            const left = orbCountdownMs(orbView, orbT);
+            handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: OGL.hud(String(orbView.count)) } : OGL.hud(String(orbView.count)));
+          }
+        } else if (orbView && (orbView.allSettled || orbView.finished)) {
           const OG = orbGridBanner(orbView, L.orbGrid ?? DEFAULT_ORB_GRID_LABELS);
           const sfs = 0.4 * bannerFs;
           blocks.push({ height: orbBannerHeight(bannerFs, sfs), draw: (y) => orbLayer.drawBanner(ctx, OG.title, OG.sub, cx, y, bannerFs, sfs) });
@@ -3824,6 +3856,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
         const asWritten = (line: string, shown: string) => (shown ? capitalFirst((line ?? "").replace(/\s+/g, " ").trim(), hudSpec.locale) : "");
         handHook(asWritten(hudSpec.title, hudFrame.title), hudFrame.titleAlpha ?? 1, asWritten(hudSpec.subtitle, hudFrame.subtitle).split(HUD_SUBTITLE_BREAK).join(", "));
+        // (Spinning Hoops: the HUD's line holds two numbers, the spin and the beads up; the block's counter is the beads up,
+        // under the line's own last words)
+        if (hoopsView && hudFrame.counter) handCounter(hoopsHouseCounter(hoopsView.upCount, hoopsView.count, counterOfText(hudFrame.counter)?.unit));
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside

@@ -6489,11 +6489,11 @@
   },
   "OrbGrid": {
     "canvasHud": "{n, plural, one {{count} bouncing orb} other {{count} bouncing orbs}}",
-    "canvasSettled": "ALL SETTLED",
+    "canvasSettled": "All settled.",
     "canvasSettledSub": "{n, plural, one {{count} orb at rest} other {{count} orbs at rest}} after {seconds}s",
-    "canvasTime": "TIME!",
+    "canvasTime": "Time.",
     "canvasTimeSub": "{settled} of {count} orbs at rest",
-    "canvasPhase": "IN PHASE",
+    "canvasPhase": "In phase.",
     "canvasPhaseSub": "{n, plural, one {{count} orb lands} other {{count} orbs land}} together at {seconds}s",
     "canvasRhythmTimeSub": "in phase every {cycle}s"
   },
@@ -7773,6 +7773,13 @@
     "beatDrop": "Does it ever miss the beat?",
     "beatMachine": "Do you know this tune?",
     "songRing": "Can you name the tune?",
-    "vortex": "Which marble falls in last?"
+    "vortex": "Which marble falls in last?",
+    "pendulum": "When do they line up again?",
+    "polyrhythm": "Will they ever line up?",
+    "doublePendulum": "Which one breaks away first?",
+    "orbGrid": "Wait for them to land as one",
+    "starChords": "Do all the stars close at once?",
+    "hoops": "Which bead climbs last?",
+    "ellipseFoci": "Do they all meet at one dot?"
   }
 }
