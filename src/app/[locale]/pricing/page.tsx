@@ -111,9 +111,10 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
                 />
               </div>
               {/* --- watermark-everywhere --- free simulations carry the mark on the canvas too, and Pro removes it from both.
-                  --- plate-redesign --- the sentence is the caption of a free clip's frame, cropped to its watermark */}
+                  --- plate-redesign --- the sentence is the caption of a free clip's frame, cropped to its watermark
+                  (pages review: on a phone the plate is as wide as the column, as every plate there is) */}
               <figure className="grid min-w-0 content-start gap-x-6 gap-y-3 sm:grid-cols-[240px_minmax(0,1fr)] xl:col-span-3 xl:grid-cols-1" data-testid="pricing-watermark">
-                <span className="relative block aspect-[3/4] w-full max-w-[300px] overflow-hidden bg-plate sm:max-w-none">
+                <span className="relative block aspect-[3/4] w-full overflow-hidden bg-plate">
                   {/* (the caption says what the picture shows) */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={assetPath(MARK_FRAME)} alt="" width={540} height={960} loading="eager" decoding="async" className="absolute left-0 top-[-105%] h-auto w-[180%] max-w-none" />
@@ -234,7 +235,8 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
               </div>
               <ul className="home-main gap-x-12 md:columns-2">
                 {NOTES.map((k) => (
-                  <li key={k} className="mb-4 break-inside-avoid text-base leading-[1.5] text-ink-2">
+                  // --- plate-redesign --- (pages review) text-pretty: the refund note's link never ends up alone on a last line
+                  <li key={k} className="mb-4 break-inside-avoid text-base leading-[1.5] text-pretty text-ink-2">
                     {t(`notes.${k}`)}
                     {/* --- go-live-kit --- the refund rule in full is in the terms */}
                     {k === "refunds" && (

@@ -157,7 +157,8 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 ))}
               </div>
             </fieldset>
-            <ul className="mt-8 grid grid-cols-1 gap-x-4 gap-y-8 min-[360px]:grid-cols-2 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:mt-10 lg:grid-cols-4 lg:gap-y-12" data-testid="gallery-grid">
+            {/* --- plate-redesign --- (pages review) two across on every phone, down to 320 px (it fell to one column under 360 px) */}
+            <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 lg:mt-10 lg:grid-cols-4 lg:gap-y-12" data-testid="gallery-grid">
               {GALLERY.map((preset, index) => {
                 const name = preset.name[lang];
                 return (
