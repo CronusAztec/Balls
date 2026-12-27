@@ -45,6 +45,11 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * The 8 s are counted here in quarter seconds, while the page is in view and the frame is not paused: a pause holds the
  * rule and the time where they are, and Play goes on from there. Under reduced motion the frame starts paused, so the rule
  * and the time stand still.
+ * --- plate-redesign --- (review fix) The frame itself is the plate ground, inside the link: the link stands on the paper and
+ * its focus ring is the paper's ink (on the wrapper it took the plate's bone, which cannot be seen on paper). The frame and
+ * the run's ground are the plate's own near-black, not pure black. The engine starts once a tenth of the frame is in view
+ * (IN_VIEW_SHARE): a phone's first screen holds a quarter to a half of it, and at a half it never played there. The card's
+ * square picture fills the frame until the canvas has drawn (it stood letterboxed in the 9:16 frame, under a black band).
  */
 
 const MODES: readonly ModeId[] = ["classic", "multiply", "drop", "grow"];
@@ -57,8 +62,10 @@ const MAX_BACKING_SCALE = 3;
 const SLATE_ROOM = 30;
 const FRAME_W = 270;
 const FRAME_H = 480;
+/** --- plate-redesign --- (review fix) The share of the frame that has to be in view for the engine to start: a tenth, about 60 px of a phone's frame. */
+const IN_VIEW_SHARE = 0.1;
 
-/** --- studio-first-open --- The two modules the live frame needs, loaded together once the frame is half in view. */
+/** --- studio-first-open --- The two modules the live frame needs, loaded together once the frame is in view (IN_VIEW_SHARE). */
 type PreviewModules = typeof import("./livePreviewEngine") & Pick<typeof import("@/lib/watermark/live"), "stampLiveFrame">;
 
 /**
@@ -120,7 +127,7 @@ export default function LivePreview() {
   const [rotation, setRotation] = useState(0); // --- studio-first-open --- (a mode picked starts the 8 s again)
   const [elapsed, setElapsed] = useState(0); // --- plate-redesign --- how long this mode has been shown, in ms (the slate's rule and time)
   // null until mounted (the static HTML shows the picture); then "still" (reduced motion, Save-Data, a slow connection, an
-  // engine that cannot start), "wait" (the picture, until the frame is half in view and the browser idle) or "live".
+  // engine that cannot start), "wait" (the picture, until the frame is in view and the browser idle) or "live".
   const [view, setView] = useState<"live" | "wait" | "still" | null>(null);
   // --- studio-first-open --- the mode whose picture is under the canvas once the canvas has drawn (null before): the canvas
   // covers it from then on, so the picture stops following the rotation
@@ -169,7 +176,8 @@ export default function LivePreview() {
     setRotation((r) => r + 1);
   }, [elapsed]);
 
-  // --- studio-first-open --- the engine's chunk: once at least half the frame is in view, when the browser is idle
+  // --- studio-first-open --- the engine's chunk: once the frame is in view, when the browser is idle
+  // --- plate-redesign --- (review fix) in view by a tenth (IN_VIEW_SHARE; it was a half, which a phone's first screen never shows)
   useEffect(() => {
     if (view !== "wait") return;
     const frame = frameRef.current;
@@ -198,11 +206,11 @@ export default function LivePreview() {
     };
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry || entry.intersectionRatio < 0.5) return;
+        if (!entry || entry.intersectionRatio < IN_VIEW_SHARE) return;
         observer.disconnect();
         cancelIdle = whenIdle(() => void load(), 4000, 300);
       },
-      { threshold: 0.5 },
+      { threshold: IN_VIEW_SHARE },
     );
     observer.observe(frame);
     return () => {
@@ -265,7 +273,7 @@ export default function LivePreview() {
               ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
               const styles = getComputedStyle(frame);
               const palette = {
-                background: "#000000",
+                background: styles.getPropertyValue("--color-bg").trim() || "#0b0b0d", // --- plate-redesign --- (review fix) the plate's ground
                 wall: styles.getPropertyValue("--color-ink").trim() || "#f2f2ed",
                 ball: styles.getPropertyValue("--color-accent").trim() || "#b0f02a",
                 ballAlt: styles.getPropertyValue("--color-ink").trim() || "#f2f2ed",
@@ -327,14 +335,15 @@ export default function LivePreview() {
   return (
     <figure className="w-full max-w-[420px] min-w-0 lg:col-span-4 lg:max-w-none" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the slate's own word */}>
       {/* --- plate-redesign --- the frame is a plate on a paper page: the run drawn in it (the walls in the ink, the ball in
-          the accent token, read from the frame) takes the plate's colours. The link carries no text and is named by its label
-          (--- perf-pass --- WCAG 2.5.3): the slate's words stand under the frame, outside the link. */}
-      <div data-ground="plate" className="relative">
+          the accent token, its ground, all read from the frame) takes the plate's colours. The link carries no text and is
+          named by its label (--- perf-pass --- WCAG 2.5.3): the slate's words stand under the frame, outside the link.
+          (review fix) The plate ground starts at the frame, so the link around it keeps the paper's ink for its focus ring. */}
+      <div className="relative">
         {/* --- play-on-arrival --- (round two C2) the run plays as the studio opens (lib/playOnArrival.ts) */}
         {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
         <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="block" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
-          <div ref={frameRef} className="relative aspect-[9/16] overflow-hidden bg-black">
-            <div aria-hidden="true" className="absolute inset-0 bg-black bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
+          <div ref={frameRef} data-ground="plate" className="relative aspect-[9/16] overflow-hidden">
+            <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
           </div>
         </Link>
