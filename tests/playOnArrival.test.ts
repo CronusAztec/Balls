@@ -225,7 +225,7 @@ describe("the ways into the studio that leave the word, and the studio that take
     const notFound = read("src/components/site/NotFoundContent.tsx");
     expect(notFound).not.toContain("playOnArrivalClick");
     expect(notFound).not.toMatch(/playOnArrival|PlayLink|StudioLink/);
-    expect(notFound).toContain('<Link href="/simulator" className={buttonClass({ variant: "secondary", size: "md" })}>');
+    expect(notFound).toContain('<Link href="/simulator" className={buttonClass({ variant: "primary", size: "xl" })}>'); // --- plate-redesign --- (the page's one solid button now; it was an outlined one)
   });
 
   it("is taken once by the studio when its engine is ready, after the seed effects, and never for a daily challenge, ?make=1, a recording or a Find", () => {

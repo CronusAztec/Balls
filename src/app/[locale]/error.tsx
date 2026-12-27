@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { buttonClass } from "@/components/ui/Button";
+import EscapedPlate from "@/components/site/EscapedPlate";
 import { claimChunkReload, isChunkLoadFailure, isStudioPath } from "@/lib/chunkLoad";
 import { BASE_PATH } from "@/lib/site";
 
@@ -25,6 +26,9 @@ import { BASE_PATH } from "@/lib/site";
  *   did not arrive: any other error says the page stopped working.
  * It sits inside the locale layout, under its message provider, and reads only Pwa, which that provider carries on every page
  * (tests/clientMessages.test.ts). It draws no navbar: the navbar's own scripts may be what failed.
+ * --- plate-redesign --- No card: the title in the page-title step, then the line with Try again, the one solid button, and
+ * Go to the home page as a text link, beside the square plate of a ball outside its last ring (EscapedPlate.tsx, under them
+ * on a phone). The line and its two ways out are still the alert the smoke suite reads (`page-failed`).
  */
 
 /** The type of this page view's navigation ("reload" once the page has reloaded itself or the visitor reloaded it). */
@@ -49,17 +53,23 @@ export default function PageError({ error }: { error: Error & { digest?: string 
   // (nothing while the page reloads itself)
   if (!failed) return null;
   return (
-    <main id="content" className="flex min-h-svh items-center justify-center bg-bg px-4 py-16 text-ink">
-      <div role="alert" data-testid="page-failed" className="flex w-full max-w-sm flex-col items-center gap-5 rounded-lg border border-line bg-surface-1 px-6 py-8 text-center">
-        <p className="text-md leading-relaxed font-medium text-ink">{isChunkLoadFailure(error) ? t("pageFailed") : t("pageCrashed")}</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" onClick={() => window.location.reload()} className={buttonClass({ variant: "primary", size: "md" })}>
-            {t("offlineRetry")}
-          </button>
-          <a href={`${BASE_PATH}/${locale}/`} data-testid="page-failed-home" className={buttonClass({ variant: "secondary", size: "md" })}>
-            {t("pageFailedHome")}
-          </a>
+    <main id="content" className="flex min-h-svh items-center bg-bg text-ink">
+      <div className="site-container grid w-full items-center gap-x-6 gap-y-10 py-12 sm:py-16 md:grid-cols-12 lg:py-20">
+        <div className="md:col-span-7">
+          <h1 className="type-d2 text-ink">{t("pageErrorTitle")}</h1>
+          <div role="alert" data-testid="page-failed">
+            <p className="type-lede mt-5 max-w-[30em] text-ink-2">{isChunkLoadFailure(error) ? t("pageFailed") : t("pageCrashed")}</p>
+            <div className="mt-8 flex flex-col gap-x-8 gap-y-4 sm:flex-row sm:flex-wrap sm:items-center">
+              <button type="button" onClick={() => window.location.reload()} className={buttonClass({ variant: "primary", size: "xl" })}>
+                {t("offlineRetry")}
+              </button>
+              <a href={`${BASE_PATH}/${locale}/`} data-testid="page-failed-home" className="text-link inline-flex items-center text-base font-medium [@media(pointer:coarse)]:min-h-11">
+                {t("pageFailedHome")}
+              </a>
+            </div>
+          </div>
         </div>
+        <EscapedPlate className="max-w-[400px] md:col-span-5 md:justify-self-end" />
       </div>
     </main>
   );
