@@ -292,7 +292,9 @@ export default function LivePreview() {
     <figure className="mx-auto w-[min(270px,72vw)] lg:mx-0" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the badge's own word */}>
       {/* --- perf-pass --- the "Live" / "9:16" badges sit over the frame but outside the link: a link whose accessible name does not contain its
           visible text fails WCAG 2.5.3 (label in name), and the badges are decoration, so the link carries no text and is named by its label */}
-      <div className="relative">
+      {/* --- plate-redesign --- the frame is a plate on a paper page: its badges and the run drawn in it (the walls in the
+          ink, the ball in the accent token, read from the frame) take the plate's colours */}
+      <div data-ground="plate" className="relative">
         {/* --- play-on-arrival --- (round two C2) the run plays as the studio opens (lib/playOnArrival.ts) */}
         {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
         <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="group block rounded-[var(--radius-stage)]" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
