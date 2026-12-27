@@ -25,7 +25,7 @@ const messages = Object.fromEntries(LOCALES.map((locale) => [locale, JSON.parse(
 
 /**
  * The widest counter each mode shows beside its hook while it runs: the numeral at its widest (`counterReserve()` keeps
- * that room), the unit, and the label's message in the `Simulator` namespace.
+ * that room), the unit, and the label's message in the `Simulator` namespace (or, written `Namespace.key`, in the mode's own).
  */
 const COUNTERS: Record<string, { value: string; unit: string; label: string }> = {
   classic: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
@@ -38,6 +38,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   lines: { value: "000", unit: "/ 000", label: "canvasStringsLabel" },
   paint: { value: "100", unit: "%", label: "canvasPainted" },
   portal: { value: "000", unit: "", label: "canvasPortalTeleports" },
+  powerLayers: { value: "000", unit: "/ 400", label: "canvasPlLayersLabel" },
+  multipliers: { value: "0000", unit: "", label: "canvasMpHome" },
+  colourSort: { value: "000", unit: "/ 000", label: "ColourSort.canvasSortedLabel" },
+  conveyor: { value: "00", unit: "/ 00", label: "Conveyor.canvasOutWord" },
 };
 
 /**
@@ -94,8 +98,9 @@ describe("the default hooks (ClipHooks)", () => {
       for (const mode of HOUSE_MODES) {
         const hook = messages[locale].ClipHooks[mode];
         const row = COUNTERS[mode];
-        const label = messages[locale].Simulator[row.label];
-        expect(typeof label, `${locale} Simulator.${row.label}`).toBe("string");
+        const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
+        const label = messages[locale][space][key];
+        expect(typeof label, `${locale} ${space}.${key}`).toBe("string");
         const counter: HeadCounter = { value: row.value, unit: row.unit, label };
         const head: HeadContent = { hook, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null };
         const lay = headLayout(faces(), head, g);

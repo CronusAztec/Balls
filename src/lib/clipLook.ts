@@ -44,6 +44,10 @@ export function isHouseLook(settings: { themeId?: string | null } | null | undef
 export const HOUSE_MODES: readonly string[] = [
   "classic", "accumulation", "multiply", "target", "shatter", "colorMatch",
   "grow", "lines", "paint", "portal", // (the escape modes: growRenderer.ts, linesRenderer.ts, paintRenderer.ts, portalRenderer.ts)
+  "powerLayers", // (powerLayersRenderer.ts)
+  "multipliers", // (multiplierRenderer.ts)
+  "colourSort", // (colourSortRenderer.ts)
+  "conveyor", // (conveyorRenderer.ts)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

@@ -21,7 +21,7 @@ import { drawCollideArena, drawCollideBodies, drawCollideOverlay, type CollideLa
 // --- gerald-glass ---
 import { applyGlassCamera, drawGlassOverlay, drawGlassShards, drawGlassWorld, type GlassRenderOptions } from "./glassRenderer";
 // --- gerald-multipliers ---
-import { DEFAULT_MULTIPLIER_LABELS, MULTIPLIER_DATA_KEYS, drawMultiplierHud, drawMultipliersBalls, drawMultipliersBoard, drawPickupOrbs, writeMultiplierDataset, type MultiplierLabels, type MultiplierRenderOptions } from "./multiplierRenderer";
+import { DEFAULT_MULTIPLIER_LABELS, MULTIPLIER_DATA_KEYS, drawMultiplierHud, drawMultipliersBalls, drawMultipliersBoard, drawPickupOrbs, multipliersHouseResult, writeMultiplierDataset, type MultiplierLabels, type MultiplierRenderOptions } from "./multiplierRenderer";
 import { formatMultiplier } from "@/lib/physics/multipliers";
 import { COVERAGE_DONE } from "@/lib/physics/picturePaint";
 import { FrameGate, GLOW_SPRITE_SIZE, PaintTrailLayer, bodySpriteRadius, cacheSprite, drawStringArt } from "./renderBudget"; // --- review fix (performance) ---
@@ -66,7 +66,7 @@ import type { Ball } from "@/lib/physics/types";
 import { gapWrap } from "@/lib/physics/types";
 import type { TeamEntry } from "@/lib/teams";
 // --- odd-power-layers --- the Power Layers playfield, stack, particles, badges and rule pills
-import { DEFAULT_POWER_LAYERS_LABELS, PowerLayersLayer, type PowerLayersLabels, type PowerLayersRenderOptions } from "./powerLayersRenderer";
+import { DEFAULT_POWER_LAYERS_LABELS, PowerLayersLayer, powerHouseZoom, type PowerLayersLabels, type PowerLayersRenderOptions } from "./powerLayersRenderer";
 // --- fast-render --- offline mode (the fast export's hidden instance) and the wrapper that mounts it
 import type { FastRenderHost, OfflineCanvasDriver } from "@/lib/recording/fastRender";
 import { withFastRender } from "./fastRenderCanvas";
@@ -115,7 +115,7 @@ import { ringDrawStride, ringDrawn } from "./ringLod"; // --- review fix (record
 import { DEFAULT_MAZE_LABELS, MAZE_DATA_KEYS, MazeLayer, writeMazeDataset, type MazeLabels, type MazeRenderOptions } from "./mazeRenderer";
 // --- gerald-conveyor --- the Conveyor Belt: the belts, the hatch, the loading tube, the bowl, the bins, the frost and the counter
 import { dropBannerAt, drawDropFinale, drawDropLit } from "./dropRenderer"; // --- drop-lights --- Ball Drop's lit pegs, its finale's rings and its banner's place
-import { CONVEYOR_DATA_KEYS, ConveyorDataset, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorBanner, conveyorBannerAt, conveyorBannerShown, type ConveyorLabels, type ConveyorRenderOptions } from "./conveyorRenderer";
+import { CONVEYOR_DATA_KEYS, ConveyorDataset, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorBanner, conveyorBannerAt, conveyorBannerShown, conveyorHouseCounter, CONVEYOR_HOUSE_TAILS, type ConveyorLabels, type ConveyorRenderOptions } from "./conveyorRenderer";
 // --- orb-grid --- Bouncing Orbs: the perspective field (floor, shadows, sprites back to front), the HUD line and the data-og-* writer
 import { DEFAULT_ORB_GRID_LABELS, ORB_GRID_DATA_KEYS, OrbGridDataset, OrbGridLayer, orbBannerHeight, orbGridBanner, type OrbGridLabels } from "./orbGridRenderer";
 // --- orb-rhythm --- the frame's own simulation time (the orbs are analytic in time: drawn between the engine's steps) and the refresh it may draw at
@@ -128,7 +128,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { HOUSE_LAUNCH, HOUSE_TAIL_REACH, HouseTail, drawHouseLaunch, drawHouseTail } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
@@ -142,7 +142,7 @@ import { LiveHud, primeLiveWatermark, stampLiveFrame, type LiveFrame } from "@/l
 import { noteBullseyePile, noteCollideHeap, noteCornerReadouts, noteEdgeText, noteFightLeagueCard, noteFlCardCaptions, noteHomeBand, noteHomeCounter, noteJourneyHud, notePendulumBar, noteRaceHud, noteRhythmBand, noteTitleBlock, type HudSquare, type HudView } from "./liveMarkHud";
 import { GROW_DATA_KEYS, GrowLayer, growHouseTail, growMeterShare, growShowsShare, writeGrowDataset, type GrowLook } from "./growRenderer"; // --- loop-foundation ---
 import { SWARM_DATA_KEYS, SwarmLayer, writeSwarmDataset } from "./multiplySwarmRenderer"; // --- multiply-race ---
-import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, writeColourSortDataset, type ColourSortRenderOptions } from "./colourSortRenderer"; // --- colour-sort ---
+import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, colourSortHouseColor, writeColourSortDataset, type ColourSortRenderOptions } from "./colourSortRenderer"; // --- colour-sort ---
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
@@ -164,6 +164,9 @@ export interface CanvasLabels {
   frozenLabel?: string;
   segmentsLeft?: string;
   hitNext?: string;
+  /** --- plate-redesign --- Colour Sort in the house look: the label over its counter ("sorted") and its verdict ("Sorted."). */
+  sortedLabel?: string;
+  sortedVerdict?: string;
   /** --- plate-redesign --- The labels over the house look's counters of Grow (the share of the ring the ball fills) and Lines (its strings). */
   growShare?: string;
   stringsLabel?: string;
@@ -537,6 +540,8 @@ const DEFAULT_LABELS: CanvasLabels = {
   frozenLabel: "frozen", // --- plate-redesign ---
   segmentsLeft: "segments left",
   hitNext: "next number",
+  sortedLabel: "sorted",
+  sortedVerdict: "Sorted.",
   growShare: "filled",
   stringsLabel: "strings",
   segmentsClearedLabel: (total) => (total === 1 ? "segment cleared" : "segments cleared"),
@@ -1663,7 +1668,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const wallColor = (index: number, alpha?: number, angle?: number) => {
         if (house && !p.rainbowWalls) {
           // (Shatter: an ordered series, the ramp from the innermost ring out)
-          const c = houseRing && engine.isShatterMode() ? houseShatterColor(index, walls.length) : index === houseNext || walls.length <= 1 ? p.circleColor : houseWaiting;
+          // (the Conveyor Belt's rings and walls, the Multipliers board's: none of them waits its turn, each is the wall colour)
+          const c = houseRing && engine.isShatterMode() ? houseShatterColor(index, walls.length) : index === houseNext || walls.length <= 1 || engine.isConveyorMode() || engine.isMultipliersMode() ? p.circleColor : houseWaiting;
           return alpha !== undefined ? clipAlpha(c, alpha) : c;
         }
         if (!p.rainbowWalls) return alpha !== undefined ? circleAlpha(alpha) : p.circleColor;
@@ -1849,6 +1855,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- jdm-illusions --- the Circle Illusion's view, and this frame's wobbly walls: new contacts, the simulation time, the amount
       const illusionView = engine.isIllusionMode() ? engine.getIllusionView() : null;
       const plView = engine.isPowerLayersMode() ? engine.getPowerLayersView() : null; // --- odd-power-layers ---
+      // --- plate-redesign --- Power Layers in the house look: the field from its ceiling bar down is drawn larger, as tall
+      // as the whole field (the band above the bar held the old look's pills). Draw only, and not while a hand edits
+      // something on the picture: pointers are mapped to the world as it is.
+      const plZoom = plView && house && !replay && !obstacleEditingRef.current ? powerHouseZoom(plView.field, Math.min(size.width, size.height)) : null;
+      plRender.zoom = plZoom ? plZoom.k : 1;
+      if (plZoom && plZoom.k > 1) {
+        ctx.translate(plZoom.x, plZoom.y);
+        ctx.scale(plZoom.k, plZoom.k);
+      }
       const vortexView = engine.isVortexMode() ? engine.getVortexView() : null; // --- gerald-vortex ---
       const bullseyeView = engine.isBullseyeMode() ? engine.getBullseyeView() : null; // --- gerald-bullseye ---
       const mergeRingView = engine.isMergeRingMode() ? engine.getMergeRingView() : null; // --- merge-ring ---
@@ -2324,6 +2339,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- colour-sort --- Colour Sort: the band tints, the neon rings with their pins, the outer wall and the refusal flashes
       // (under the balls, which the shared ball pass draws in their colours)
       const csView = engine.isColourSortMode() ? engine.getColourSortView() : null;
+      const csHouse = house ? csView : null; // --- plate-redesign --- (the house look: the rings and the balls in the ordered set; colourSortRenderer.ts)
+      // (the Conveyor Belt in the house look: every ball the run's ball colour; the physics varies each ball's hue, which stays the old look's)
+      const cvHouseColor = house && conveyorView ? engine.config.ballColor || CLIP.vermilion : null;
       if (csView) {
         csRender.showWallGlow = p.showWallGlow;
         csRender.nowMs = engine.getElapsedMs();
@@ -2492,6 +2510,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       multRender.showTrails = p.showTrails;
       multRender.rainbowBall = p.rainbowBall;
       multRender.time = time;
+      multRender.ballColor = engine.config.ballColor || CLIP.vermilion; // --- plate-redesign --- (the house look: every ball of the board the run's one colour)
       // --- end-banner --- (the board done: a gate label the end banner's plate would cut in half is not drawn – the plate of the frame before, in the board's own y)
       multRender.quietTop = multBoard && multBoard.done && endBanners[0].shown ? endBanners[0].rect.y + multTop : NaN;
       multRender.quietBottom = multRender.quietTop + endBanners[0].rect.h;
@@ -2608,6 +2627,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- plate-redesign --- Grow, Lines, Paint and Portal in the house look: a bounce swells the stretch of the ring it
       // struck, as in the ring family (over the painting and the pads, under the strings and the ball)
       if (houseEscape && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
+      // (the Conveyor Belt's rings the same way: conveyorRenderer.ts draws the belts and the rings' own moment)
+      if (house && conveyorView && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
 
       // Spikes
       if (engine.isAccumulationMode() && engine.getSpikesEnabled()) {
@@ -2790,7 +2811,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const launch = houseTail.launch;
         if (launch && houseLook) {
           const sq = Math.min(size.width, size.height);
-          drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, houseRingReach(launch.x, launch.y, launch.radius, HOUSE_LAUNCH.reach * sq, cx, cy, houseLook), houseLook);
+          // (Power Layers: the ring stays inside the field's sides and under its bar)
+          if (plView) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, Math.min(HOUSE_LAUNCH.reach * sq, launch.x - plView.field.left, plView.field.right - launch.x, launch.y - plView.field.ceiling), houseLook);
+          else drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, houseRingReach(launch.x, launch.y, launch.radius, HOUSE_LAUNCH.reach * sq, cx, cy, houseLook), houseLook);
         }
       }
       const isColorMatch = engine.isColorMatchMode();
@@ -2869,7 +2892,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         hoopsLayer.draw(ctx, hoopsView, hoopsRenderTimeMs(engine.getElapsedMs(), engine.getStepRemainderMs(), accumulator, hoopsView.stepMs), hoopsRender);
       }
       // --- unlimited --- thousands of balls (or one too big for the sprites): plain discs, one path per colour
-      else if (unlimitedLayer.wantsPlain(balls, unlimitedView)) unlimitedLayer.drawPlainBalls(ctx, balls, (ball) => (isColorMatch && matchColor ? matchColor : teamLayer.colorOf(ball) ?? ball.color));
+      else if (unlimitedLayer.wantsPlain(balls, unlimitedView)) unlimitedLayer.drawPlainBalls(ctx, balls, (ball) => (isColorMatch && matchColor ? matchColor : teamLayer.colorOf(ball) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) /* --- plate-redesign --- */ : cvHouseColor ?? ball.color)));
       else balls.forEach((ball, index) => {
         // --- review fix (blueprint) --- a ball whose position or radius is not a finite number (a stranger's link may make one
         // for a sub-step) is not drawn: a gradient on it would throw and stop the frame loop (the plain path skips it the same way)
@@ -2878,7 +2901,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamColor = isColorMatch ? null : teamLayer.colorOf(ball);
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
-        const color = housePigment ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        // (--- plate-redesign --- Colour Sort in the house look: a ball's colour is its colour's place in the ordered set)
+        const color = housePigment ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) : cvHouseColor ? cvHouseColor : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
         if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
@@ -2893,6 +2917,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             // --- plate-redesign --- the house look's tail: flat, in the ball's colour, tapering to nothing at its old end
             // (houseFeed.ts: as broad as the ball at its head; a lone ball's is longer than the engine's twenty points)
             if (balls.length === 1 && houseTail.count > 1) houseTail.draw(ctx, ball.radius, color, p.trailThickness);
+            else if (cvHouseColor) drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, houseSwarmTailFrom(len, CONVEYOR_HOUSE_TAILS)); // (the conveyor's balls crowd its core: a shorter tail each)
             else drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, swarmView ? houseSwarmTailFrom(len, balls.length) : 1); // (Multiply: the more balls, the shorter each tail)
           } else if (themedTrail) drawThemedTrail(ctx, ball, themedTrail, p.trailThickness, time, index, intensity); // --- themes
           else if (mrScale > 0 && mergeRingView!.tierOf.has(ball.id) && trailUnderBody(ball, p.trailThickness, mrScale)) { /* --- merge-ring --- hidden under the dark body */ }
@@ -3183,6 +3208,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       for (const part of engine.getParticles()) {
         if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)
         if (houseEscape) break; // (Grow, Lines, Paint and Portal: a hit, a jump and a burn-out are drawn by the mode)
+        if (house && (multBoard || conveyorView || plView)) break; // (the board, the belt and the layers: a gate's bar, a ring and the stack's edge swell instead)
         ctx.save();
         ctx.translate(part.x, part.y);
         ctx.rotate(part.rotation);
@@ -3434,8 +3460,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- the house look's result in parts, for the banner called next: where the line under a title does
         // not split into a numeral and its label ("After 2 frozen balls"), the mode says the parts before it calls bigBanner()
         let houseResult: HeadCounter | undefined;
-        const resultInParts = (value: number, label: string) => {
+        const resultInParts = (value: number | string, label: string, unit?: string) => {
           if (house) houseResult = { value: String(value), label };
+          if (houseResult && unit) houseResult.unit = unit; // (a result with its total: the conveyor's "8 / 8")
         };
         const bigBanner = (text: string, sub: string, color: string, at?: number | ((height: number) => number | undefined), maxWidth?: number) => {
           if (bannersUsed >= endBanners.length) endBanners.push(new EndBannerLayer());
@@ -3582,8 +3609,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else if (multBoard && multBoard.done) {
           // (--- review fix (modes-gerald-odd) --- and the balls lost on the way, when there are any)
           const sub = (L.madeItHomeSub ?? DEFAULT_LABELS.madeItHomeSub!)(multBoard.clones);
+          // (--- plate-redesign --- the house look's result: the clones, under the words of the line that counted them)
+          const mpEnd = multipliersHouseResult(multBoard.clones, sub, multBoard.lost > 0 ? (L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost) : "");
+          resultInParts(mpEnd.value, mpEnd.label);
           bigBanner((L.madeItHome ?? DEFAULT_LABELS.madeItHome!)(multBoard.home), multBoard.lost > 0 ? `${sub} · ${(L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost)}` : sub, "#a3e635");
         }
+        // --- plate-redesign --- (the board in the house look: the balls home are the head block's one count; multiplierRenderer.ts)
+        else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });
         // --- end gerald-multipliers ---
         // --- shatter-demolition --- the banner once the last ring has fallen: the rings it got through and when it was out
         if (engine.isShatterMode() && engine.hasShatterEscaped() && collapseDone(engine.getShatterView())) {
@@ -3631,6 +3663,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const PL = L.powerLayers ?? DEFAULT_POWER_LAYERS_LABELS;
           bigBanner(PL.freedom, PL.freedomSub(plView.hits, plView.freedSec.toFixed(1)), "#a3e635");
         }
+        // --- plate-redesign --- (the house look: the layers left are the head block's one count; powerLayersRenderer.ts)
+        else if (plView && house && !replay) handCounter({ value: String(Math.max(0, plView.layers - plView.gone)), unit: `/ ${plView.layers}`, label: (L.powerLayers ?? DEFAULT_POWER_LAYERS_LABELS).layersLabel ?? DEFAULT_POWER_LAYERS_LABELS.layersLabel! });
         // --- collide-pour --- Collision Playground: the jar poured empty, the biggest orbs last
         if (engine.isCollideMode() && engine.getCollideView().empty) bigBanner(L.collideEmpty ?? DEFAULT_LABELS.collideEmpty!, (L.collideEmptySub ?? DEFAULT_LABELS.collideEmptySub!)(engine.getCollideView().count), "#a3e635");
         // --- gerald-vortex --- Sound Vortex: every ball swallowed – pew! (from the last swallow, through the hold before the end)
@@ -3695,7 +3729,20 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- gerald-conveyor --- Conveyor Belt: every ball out (or frozen) / the arena settled (through the hold before the end)
         if (conveyorView && conveyorBannerShown(conveyorView)) { // --- conveyor-all-out --- (E6 review: from the last ball out, with its chord)
           const CV = conveyorBanner(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS);
+          // (--- plate-redesign --- the house look's result is the counter as it ended: "out" over 8 / 8)
+          const cvEnd = conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS);
+          resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);
           bigBanner(CV.title, CV.sub, "#a3e635", conveyorBannerAt(conveyorView, size.width, size.height)); // --- end-banner --- (under the bowl and its pile, not over them; --- conveyor-count --- (Lane E, E6) above the rings and the pegs)
+        }
+        // --- plate-redesign --- (the house look: the balls out, loaded or landed are the head block's counter; conveyorRenderer.ts)
+        else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));
+        // --- plate-redesign --- Colour Sort in the house look: the balls in their own band are the head block's counter
+        // (before the loop HUD's line, which says the remix), and a sort that ended with every ball home is the verdict
+        // while it holds; the remix brings the hook back, so the loop closes on its first frame
+        if (csHouse && !replay) {
+          const sortedLabel = L.sortedLabel ?? DEFAULT_LABELS.sortedLabel!;
+          if (csHouse.phase === "hold" && csHouse.endReason === "sorted") handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });
+          else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });
         }
         // --- orb-grid --- Bouncing Orbs: every orb at rest (from the last landing, through the hold before the end) / the clip over
         // while an orb still bounces – on a dark backdrop, the subline white (the field under it rests bright green; the end frame)

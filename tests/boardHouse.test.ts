@@ -1,0 +1,442 @@
+import fs from "fs";
+import path from "path";
+import { afterEach, describe, expect, it } from "vitest";
+import { ColourSortLayer, colourSortHouseColor, colourSortHousePigment } from "@/components/simulator/colourSortRenderer";
+import { CONVEYOR_HOUSE_TAILS, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorHouseCounter } from "@/components/simulator/conveyorRenderer";
+import {
+  DEFAULT_MULTIPLIER_LABELS,
+  drawMultiplierHud,
+  drawMultipliersBalls,
+  drawMultipliersBoard,
+  gateHouseParts,
+  gateLabel,
+  multipliersHouseResult,
+  type MultiplierRenderOptions,
+} from "@/components/simulator/multiplierRenderer";
+import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_MARGIN, PL_HOUSE_ZOOM, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
+import { HOUSE_SWARM_TAILS, beginHouse, endHouse, houseSwarmTailFrom } from "@/components/simulator/ringHouseRenderer";
+import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipLine, clipRamp, clipSetColor, clipWaiting } from "@/lib/clipLook";
+import { buildPowerField } from "@/lib/physics/modes/powerLayers";
+import { settingsFromSearchParams } from "@/lib/settings";
+import { createEngineForSettings } from "@/lib/simulation/finder";
+import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+
+/*
+ * --- plate-redesign --- Power Layers, Multipliers, Colour Sort and the Conveyor Belt in the house look
+ * (powerLayersRenderer.ts, multiplierRenderer.ts, colourSortRenderer.ts, conveyorRenderer.ts; the build's M2): flat
+ * shapes of the look's two weights in its own colours, the mode's count in the head block, and nothing that glows, no
+ * pill and no emoji. In every other look the renderers draw what they drew, in the shared type and in sentence case.
+ * The runs are the engine's own, on the pages' start looks.
+ */
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+const canvasSource = read("src/components/simulator/Canvas.tsx");
+const LOCALES = ["en", "pl", "es"] as const;
+const messages = Object.fromEntries(LOCALES.map((locale) => [locale, JSON.parse(read(`messages/${locale}.json`)) as Record<string, Record<string, string>>]));
+const WORLD = { width: 450, height: 800 } as const;
+const START = {
+  powerLayers: "mode=powerLayers&pll=400",
+  multipliers: "mode=multipliers&mprw=10&mpsb=3",
+  colourSort: "mode=colourSort&dur=17&csn=50&csw=55&csv=340&csr=8",
+  conveyor: "mode=conveyor&cvi=2",
+} as const;
+const FILES = ["powerLayersRenderer.ts", "multiplierRenderer.ts", "colourSortRenderer.ts", "conveyorRenderer.ts"] as const;
+
+function engineOf(mode: keyof typeof START, seed = 1) {
+  const s = settingsFromSearchParams(new URLSearchParams(START[mode]));
+  return createEngineForSettings(physicsConfigOfSettings(s, WORLD as never), mode, modeSettingsOfSettings(s), seed);
+}
+const step = (e: ReturnType<typeof engineOf>, until: () => boolean, max = 60 * 60) => {
+  for (let k = 0; k < max && !until(); k++) e.update(1000 / 60, 0);
+  return until();
+};
+
+interface Drawn {
+  name: string;
+  args: unknown[];
+  stroke: unknown;
+  fill: unknown;
+  alpha: number;
+  width: number;
+  font: string;
+  blur: number;
+  op: string;
+}
+
+/** A fake canvas whose drawing calls remember the state they were made with. */
+function recorder(side = 1080): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Drawn[] } {
+  const ctx = fakeCanvas(side, side).ctx;
+  const drawn: Drawn[] = [];
+  for (const name of ["stroke", "fill", "fillText", "strokeText", "fillRect", "strokeRect", "drawImage"]) {
+    const logged = ctx[name] as (...args: unknown[]) => unknown;
+    ctx[name] = (...args: unknown[]) => {
+      drawn.push({ name, args, stroke: ctx.strokeStyle, fill: ctx.fillStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, font: ctx.font, blur: ctx.shadowBlur, op: ctx.globalCompositeOperation });
+      return logged(...args);
+    };
+  }
+  return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
+}
+const called = (ctx: FakeContext, name: RegExp) => ctx.calls.filter((c) => name.test(c.name));
+const balanced = (ctx: FakeContext) => called(ctx, /^save$/).length === called(ctx, /^restore$/).length;
+/** Nothing in a house frame glows or blends, and no gradient or dash is made. */
+const flat = (ctx: FakeContext, drawn: Drawn[]) => drawn.every((d) => d.blur === 0 && d.op === "source-over") && called(ctx, /Gradient|setLineDash/).length === 0;
+const strokes = (drawn: Drawn[]) => drawn.filter((d) => d.name === "stroke");
+const fills = (drawn: Drawn[]) => drawn.filter((d) => d.name === "fill" || d.name === "fillRect");
+const texts = (drawn: Drawn[]) => drawn.filter((d) => d.name === "fillText" || d.name === "strokeText");
+const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
+const wallColor = () => "#e9e7e0";
+
+afterEach(() => endHouse());
+
+describe("the four modes join the look", () => {
+  it("are drawn in the house look, each a file that sets its words in the shared type and makes no glow, no gradient and no clock of its own in its house branch", () => {
+    for (const mode of Object.keys(START)) expect(HOUSE_MODES, mode).toContain(mode);
+    for (const file of FILES) {
+      const source = read(`src/components/simulator/${file}`);
+      // every word a renderer draws is in the shared faces, in every look
+      expect(source, file).not.toMatch(/px (?:sans-serif|serif|monospace)/);
+      expect(source, file).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date/);
+      expect(source, file).not.toMatch(/toUpperCase|toLocaleUpperCase/);
+      expect(EMOJI.test(source), file).toBe(false);
+      // the house blocks: between their markers there is no blur, no gradient, no blending, no dash
+      const blocks = source.split("// --- plate-redesign ---\n/*").slice(1).map((part) => part.slice(0, part.indexOf("// --- end plate-redesign ---")));
+      expect(blocks.length, file).toBeGreaterThanOrEqual(1);
+      for (const block of blocks) {
+        expect(block.length, file).toBeGreaterThan(200);
+        expect(block, file).not.toMatch(/shadowBlur = [^0]/);
+        expect(block, file).not.toMatch(/create(?:Radial|Linear|Conic)Gradient|"lighter"|setLineDash/);
+      }
+    }
+  });
+
+  it("says its canvas words in sentence case with no exclamation mark and no emoji, in en, pl and es (the two the panel and the bot pin apart)", () => {
+    // (Simulator.canvasPlFreedom is the bot's payoff, tests/plannerPlainWords.test.ts; Simulator.canvasMpSlowMo is the word the
+    // panel's tip quotes, tests/slowMotionPanel.test.ts: both stay, and the canvas sets their case where it draws them)
+    const PINNED = new Set(["Simulator.canvasPlFreedom", "Simulator.canvasMpSlowMo"]);
+    for (const locale of LOCALES) {
+      for (const [space, prefix] of [["Simulator", "canvasPl"], ["Simulator", "canvasMp"], ["Conveyor", "canvas"], ["ColourSort", "canvas"]] as const) {
+        for (const [key, value] of Object.entries(messages[locale][space])) {
+          if (!key.startsWith(prefix) || typeof value !== "string" || PINNED.has(`${space}.${key}`)) continue;
+          const at = `${locale} ${space}.${key}: ${value}`;
+          expect(value, at).not.toMatch(/[!¡]/);
+          expect(EMOJI.test(value), at).toBe(false);
+          const plain = value.replace(/\{[^{}]*\{[^{}]*\}[^{}]*\{[^{}]*\}[^{}]*\}|\{[^{}]*\}|\[[^\]]*\]/g, " ");
+          for (const word of plain.split(/\s+/)) expect(word.length > 1 && /^\p{L}+$/u.test(word) && word === word.toLocaleUpperCase(locale), `${at} (${word})`).toBe(false);
+        }
+      }
+      expect(messages[locale].Simulator.canvasPlFreedom).toBe((messages[locale].ViralBot as unknown as { recipes: Record<string, Record<string, string>> }).recipes.powerLayers.payoff);
+    }
+  });
+});
+
+describe("Power Layers in the house look", () => {
+  it("colours the stack down the ramp in flat steps, amber at the top to bone at the bottom, and never by a layer's own hue", () => {
+    expect(powerHouseBand(0, 400)).toBe(0);
+    expect(powerHouseBand(399, 400)).toBe(PL_HOUSE_BANDS - 1);
+    expect(powerHouseBand(5, 0)).toBe(0);
+    expect(powerHouseColor(0, 400)).toBe(clipRamp(0.5));
+    expect(powerHouseColor(399, 400)).toBe(clipRamp(1));
+    expect(powerHouseColor(399, 400).toLowerCase()).toBe(CLIP.bone);
+    const steps = new Set(Array.from({ length: 400 }, (_, i) => powerHouseColor(i, 400)));
+    expect(steps.size).toBe(PL_HOUSE_BANDS);
+    for (let i = 1; i < 400; i++) expect(powerHouseBand(i, 400)).toBeGreaterThanOrEqual(powerHouseBand(i - 1, 400));
+  });
+
+  it("knows the layers the next hit takes: the power, never more than are left, none once the ball is free", () => {
+    expect(powerHouseNext({ gone: 0, power: 1, layers: 400, freed: false })).toBe(1);
+    expect(powerHouseNext({ gone: 100, power: 64, layers: 400, freed: false })).toBe(64);
+    expect(powerHouseNext({ gone: 390, power: 64, layers: 400, freed: false })).toBe(10);
+    expect(powerHouseNext({ gone: 400, power: 64, layers: 400, freed: true })).toBe(0);
+  });
+
+  it("draws the stack as flat bands, the next hit's slice in full colour and the rest waiting, under one bone bar: no gradient, no glow, no cached picture", () => {
+    const e = engineOf("powerLayers");
+    step(e, () => e.getPowerLayersView().hits >= 3);
+    const view = e.getPowerLayersView();
+    expect(view.gone).toBeGreaterThan(0);
+    expect(view.gone).toBeLessThan(view.layers);
+    const h = beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    const layer = new PowerLayersLayer();
+    layer.drawWorld(g, view, e.getBalls(), { wallColor, showWallGlow: true, dpr: 1 });
+    expect(drawn.length).toBeGreaterThan(2);
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    expect(drawn.some((d) => d.name === "drawImage")).toBe(false);
+    const allowed = new Set<string>([h.color, h.ground, CLIP.ghost]);
+    for (let b = 0; b < view.layers; b++) {
+      allowed.add(powerHouseColor(b, view.layers));
+      allowed.add(clipWaiting(powerHouseColor(b, view.layers), h.ground));
+    }
+    for (const d of fills(drawn)) expect(allowed.has(String(d.fill)), `fill ${String(d.fill)}`).toBe(true);
+    for (const d of strokes(drawn)) expect(allowed.has(String(d.stroke)), `stroke ${String(d.stroke)}`).toBe(true);
+    // the next slice is there in full colour, the rest of the stack waits
+    const next = powerHouseColor(view.gone, view.layers);
+    expect(fills(drawn).some((d) => d.fill === next)).toBe(true);
+    expect(fills(drawn).some((d) => d.fill === clipWaiting(powerHouseColor(view.layers - 1, view.layers), h.ground))).toBe(true);
+    // the field's sides and its ceiling bar: the wall colour at the look's weight
+    expect(strokes(drawn).some((d) => d.stroke === h.color && d.width === h.line)).toBe(true);
+  });
+
+  it("draws the field larger, from its ceiling bar down as tall as the whole field was, never wider than the picture, about its own middle", () => {
+    for (const [width, height] of [[1080, 1920], [1080, 1080], [1280, 720], [450, 800]] as const) {
+      const f = buildPowerField(width, height);
+      const side = Math.min(width, height);
+      const z = powerHouseZoom(f, side);
+      const at = `${width}x${height}`;
+      expect(z.k, at).toBeGreaterThan(1);
+      expect(z.k, at).toBeLessThanOrEqual(PL_HOUSE_ZOOM);
+      const top = f.ceiling - clipLine(side);
+      // what is drawn of the field stays inside the field's own height and the picture's width, with its margin
+      const y0 = z.k * top + z.y;
+      const y1 = z.k * f.bottom + z.y;
+      expect(y0, at).toBeGreaterThanOrEqual(f.top - 1e-6);
+      expect(y1, at).toBeLessThanOrEqual(f.bottom + 1e-6);
+      expect((y0 + y1) / 2, at).toBeCloseTo((f.top + f.bottom) / 2, 6);
+      expect(z.k * f.cx + z.x, at).toBeCloseTo(f.cx, 6);
+      expect(z.k * (f.width + 2 * clipLine(side)), at).toBeLessThanOrEqual((1 - 2 * PL_HOUSE_MARGIN) * side + 1e-6);
+    }
+    // a field that is no field leaves the world as it is
+    expect(powerHouseZoom({ ...buildPowerField(1080, 1920), bottom: 0, ceiling: 10 }, 1080)).toEqual({ k: 1, x: 0, y: 0 });
+    expect(powerHouseZoom(buildPowerField(1080, 1920), 0)).toEqual({ k: 1, x: 0, y: 0 });
+    // the look's weights hold on the larger picture: a line drawn at 8 px / k comes out 8 px
+    const e = engineOf("powerLayers");
+    const view = e.getPowerLayersView();
+    const h = beginHouse(WORLD.width);
+    const k = powerHouseZoom(view.field, WORLD.width).k;
+    const { g, drawn } = recorder(WORLD.width);
+    new PowerLayersLayer().drawWorld(g, view, e.getBalls(), { wallColor, showWallGlow: true, dpr: 1, zoom: k });
+    const widths = strokes(drawn).map((d) => d.width);
+    expect(widths.some((w) => Math.abs(w * k - h.line) < 1e-6)).toBe(true);
+    expect(widths.every((w) => w * k <= h.line * 3)).toBe(true);
+    // the canvas: only in the house look, not in the replay, and not while a hand edits something on the picture
+    expect(canvasSource).toContain("const plZoom = plView && house && !replay && !obstacleEditingRef.current ? powerHouseZoom(plView.field, Math.min(size.width, size.height)) : null;");
+    expect(canvasSource).toMatch(/if \(plZoom && plZoom\.k > 1\) \{\s+ctx\.translate\(plZoom\.x, plZoom\.y\);\s+ctx\.scale\(plZoom\.k, plZoom\.k\);\s+\}/);
+    expect(canvasSource).toContain("if (plView) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, Math.min(HOUSE_LAUNCH.reach * sq, launch.x - plView.field.left, plView.field.right - launch.x, launch.y - plView.field.ceiling), houseLook);");
+  });
+
+  it("draws no number, no warning and no specks over the picture: the layers left are the head block's", () => {
+    const e = engineOf("powerLayers");
+    step(e, () => e.getPowerLayersView().hits >= 2);
+    const view = e.getPowerLayersView();
+    beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    const layer = new PowerLayersLayer();
+    expect(layer.drawOverlay(g, view, DEFAULT_POWER_LAYERS_LABELS)).toBe(0);
+    layer.drawParticles(g, view);
+    expect(drawn).toEqual([]);
+    expect(called(ctx, /^fillText$/)).toEqual([]);
+    endHouse();
+    // the old look still writes its count, in the shared type
+    const old = recorder(WORLD.width);
+    new PowerLayersLayer().drawOverlay(old.g, view, DEFAULT_POWER_LAYERS_LABELS);
+    expect(texts(old.drawn).length).toBeGreaterThan(0);
+    for (const d of texts(old.drawn)) expect(d.font).toContain("Archivo");
+    expect(DEFAULT_POWER_LAYERS_LABELS.layersLabel).toBe("layers left");
+    for (const locale of LOCALES) expect(messages[locale].Simulator.canvasPlLayersLabel.length).toBeGreaterThan(3);
+  });
+});
+
+describe("Colour Sort in the house look", () => {
+  it("maps the rings and their balls to the ordered set in its order, at draw time: the physics keeps its own palette", () => {
+    expect([0, 1, 2, 3].map(colourSortHousePigment)).toEqual([CLIP.vermilion, CLIP.cobalt, CLIP.amber, CLIP.viridian]);
+    expect(colourSortHousePigment(8)).toBe(clipSetColor(0));
+    const e = engineOf("colourSort");
+    const view = e.getColourSortView();
+    expect(view.palette.length).toBe(4);
+    view.palette.forEach((color, k) => {
+      expect(CLIP_SET as readonly string[]).not.toContain(color);
+      expect(colourSortHouseColor(view, color)).toBe(clipSetColor(k));
+    });
+    expect(colourSortHouseColor(view, "#123456")).toBe("#123456");
+    expect(colourSortHouseColor(view, "#123456", CLIP.bone)).toBe(CLIP.bone);
+    for (const ball of e.getBalls()) expect(CLIP_SET as readonly string[]).toContain(colourSortHouseColor(view, ball.color));
+  });
+
+  it("draws four flat rings in the set's colours and nothing else: no tinted bands, no glow, no pins", () => {
+    const e = engineOf("colourSort");
+    step(e, () => e.getColourSortView().sorted >= 5);
+    const view = e.getColourSortView();
+    const h = beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    new ColourSortLayer().drawStage(g, view, { showWallGlow: true, nowMs: e.getElapsedMs() });
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    expect(fills(drawn)).toEqual([]);
+    expect(texts(drawn)).toEqual([]);
+    const seen = new Set(strokes(drawn).map((d) => String(d.stroke)));
+    for (let k = 0; k < 4; k++) expect(seen.has(clipSetColor(k)), `ring ${k}`).toBe(true);
+    for (const color of seen) expect((CLIP_SET as readonly string[]).includes(color) || color === h.color, color).toBe(true);
+    for (const d of strokes(drawn)) expect(d.alpha).toBeGreaterThan(0);
+    // a ring is the look's line, never thinner
+    for (const d of strokes(drawn).filter((x) => x.alpha === 1)) expect(d.width).toBeGreaterThanOrEqual(Math.min(h.line, 2 * view.ringHalf > h.line ? 2 * view.ringHalf : h.line) - 1e-9);
+    endHouse();
+    // the old look keeps its tinted bands and its glow
+    const old = recorder(WORLD.width);
+    new ColourSortLayer().drawStage(old.g, view, { showWallGlow: true, nowMs: e.getElapsedMs() });
+    expect(fills(old.drawn).length).toBeGreaterThan(0);
+    expect(old.drawn.some((d) => d.blur > 0)).toBe(true);
+    for (const d of old.drawn) expect(CLIP_SET as readonly string[]).not.toContain(String(d.stroke));
+  });
+});
+
+describe("the Conveyor Belt in the house look", () => {
+  it("draws the belts as bone lines over hairline guides, and no halo, no stud, no glass and no lime lip", () => {
+    const e = engineOf("conveyor");
+    step(e, () => e.getConveyorView().released >= 3);
+    const view = e.getConveyorView();
+    const h = beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    const layer = new ConveyorLayer();
+    layer.drawWorld(g, view, { wallAlpha: wallColor, wallThickness: 4, showWallGlow: true, walls: e.getCircularWalls(), rotations: e.getCircularWalls().map(() => 0), ringStyle: wallColor });
+    layer.drawEffects(g, view);
+    expect(drawn.length).toBeGreaterThan(2);
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    expect(fills(drawn)).toEqual([]);
+    expect(texts(drawn)).toEqual([]);
+    for (const d of strokes(drawn)) expect([h.color, CLIP.ghost]).toContain(d.stroke);
+    // the belts' surface: the wall colour at the look's weight; the guides: hairlines
+    expect(strokes(drawn).filter((d) => d.stroke === h.color && d.width === h.line).length).toBeGreaterThanOrEqual(1);
+    for (const d of strokes(drawn).filter((x) => x.stroke === CLIP.ghost)) expect(d.width).toBe(h.hair);
+    endHouse();
+    const old = recorder(WORLD.width);
+    new ConveyorLayer().drawWorld(old.g, view, { wallAlpha: wallColor, wallThickness: 4, showWallGlow: true, walls: e.getCircularWalls(), rotations: e.getCircularWalls().map(() => 0), ringStyle: wallColor });
+    expect(fills(old.drawn).length).toBeGreaterThan(0);
+  });
+
+  it("writes no count over the picture: the head block has the number, its total and the arena's word, with what froze or spilled", () => {
+    const e = engineOf("conveyor");
+    step(e, () => e.getConveyorView().escaped >= 2);
+    const view = e.getConveyorView();
+    expect(conveyorHouseCounter(view, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: String(view.escaped), unit: `/ ${view.max}`, label: "out" });
+    const bowl = { ...view, settings: { ...view.settings, arena: "bowl" as const, freeze: true }, loaded: 5, overflow: 2, frozen: 3 };
+    expect(conveyorHouseCounter(bowl, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: "5", unit: `/ ${view.max}`, label: "loaded · 2 spilled · 3 frozen" });
+    beginHouse(WORLD.width);
+    const { g, drawn } = recorder(WORLD.width);
+    new ConveyorLayer().drawOverlay(g, view, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
+    expect(drawn).toEqual([]);
+    endHouse();
+    const old = recorder(WORLD.width);
+    new ConveyorLayer().drawOverlay(old.g, view, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
+    expect(old.drawn.filter((d) => d.name === "fillText").map((d) => d.args[0])).toEqual([` / ${view.max}`, String(view.escaped), "out"]);
+    for (const d of texts(old.drawn)) expect(d.font).toContain("Archivo");
+  });
+});
+
+describe("Multipliers in the house look", () => {
+  const options = (over: Partial<MultiplierRenderOptions> = {}): MultiplierRenderOptions => ({ wallColor, wallThickness: 4, showWallGlow: true, showGlow: true, showTrails: true, rainbowBall: false, time: 0, ballColor: CLIP.vermilion, ...over });
+
+  it("reads a gate as a plain numeral with its stat's word beside it: no caps, no coloured pill", () => {
+    const L = DEFAULT_MULTIPLIER_LABELS;
+    expect(gateHouseParts("count", 2, L)).toEqual({ numeral: "x2", word: "" });
+    expect(gateHouseParts("speed", 1.5, L)).toEqual({ numeral: "x1.5", word: "speed" });
+    expect(gateHouseParts("size", 2, L)).toEqual({ numeral: "x2", word: "size" });
+    expect(gateHouseParts("damage", 3, L)).toEqual({ numeral: "x3", word: "damage" });
+    expect(gateHouseParts("reverse", 2, L)).toEqual({ numeral: "÷2", word: "" });
+    expect(gateHouseParts("release", 1, L)).toEqual({ numeral: "", word: "release" });
+    // the old look's own labels, in sentence case
+    expect(gateLabel("release", 1, L)).toBe("Release");
+    for (const word of [L.speed, L.size, L.damage, L.bounce, L.gravity, L.balls, L.release, L.home]) expect(word).toBe(word.toLowerCase());
+  });
+
+  it("draws the board in bone lines and plain numerals: no gradient, no dash, no glow, no emoji, and the home line with no number on it", () => {
+    const e = engineOf("multipliers");
+    step(e, () => e.getMultipliersView().gatePasses >= 6);
+    const view = e.getMultipliersView();
+    const board = view.board!;
+    const h = beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    drawMultipliersBoard(g, view, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
+    expect(drawn.length).toBeGreaterThan(10);
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    for (const d of strokes(drawn)) expect([h.color, CLIP.ghost]).toContain(d.stroke);
+    for (const d of fills(drawn)) expect(d.fill).toBe(h.color);
+    const words = texts(drawn);
+    expect(words.length).toBeGreaterThanOrEqual(board.gates.length);
+    for (const d of words) {
+      expect(d.font).toContain("Archivo");
+      expect([h.color, CLIP.dim]).toContain(d.fill);
+      expect(EMOJI.test(String(d.args[0]))).toBe(false);
+      expect(String(d.args[0])).not.toMatch(/\p{Lu}{2}/u);
+      expect(String(d.args[0])).not.toContain(String(DEFAULT_MULTIPLIER_LABELS.home));
+    }
+    // every gate is a hairline bar across its slot, with its numeral
+    expect(strokes(drawn).filter((d) => d.width === h.hair && d.stroke === h.color).length).toBeGreaterThanOrEqual(board.gates.length);
+    expect(words.some((d) => /^[x÷]\d/.test(String(d.args[0])))).toBe(true);
+    endHouse();
+    // the old look keeps its board, and names home in words: no emoji in any look
+    const old = recorder(WORLD.width);
+    drawMultipliersBoard(old.g, view, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
+    expect(called(old.ctx, /Gradient/).length).toBeGreaterThan(0);
+    expect(texts(old.drawn).map((d) => String(d.args[0]))).toContain(`Home ${view.home}`);
+    for (const d of texts(old.drawn)) {
+      expect(EMOJI.test(String(d.args[0]))).toBe(false);
+      expect(d.font).toContain("Archivo");
+    }
+  });
+
+  it("draws every ball of the board as one flat disc in the run's ball colour, with tails only while they are few", () => {
+    const e = engineOf("multipliers");
+    step(e, () => e.getBalls().length >= 60);
+    const balls = e.getBalls();
+    beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    drawMultipliersBalls(g, balls, options(), -1e9, 1e9);
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    expect(drawn.map((d) => [d.name, d.fill])).toEqual([["fill", CLIP.vermilion]]);
+    expect(called(ctx, /^arc$/).length).toBe(balls.length);
+    const few = recorder(WORLD.width);
+    drawMultipliersBalls(few.g, balls.slice(0, 3), options({ ballColor: CLIP.cobalt }), -1e9, 1e9);
+    expect(few.drawn.length).toBeGreaterThan(1);
+    for (const d of few.drawn) expect([d.fill, d.stroke]).toContain(CLIP.cobalt);
+    expect(flat(few.ctx, few.drawn)).toBe(true);
+  });
+
+  it("shows no badge and no pill over the board: the balls home are the head block's count, the clones the verdict's result", () => {
+    const e = engineOf("multipliers");
+    step(e, () => e.getMultipliersView().home >= 3);
+    const board = e.getMultipliersView();
+    beginHouse(WORLD.width);
+    const { g, drawn } = recorder(WORLD.width);
+    expect(drawMultiplierHud(g, e.getMultiplierView(), DEFAULT_MULTIPLIER_LABELS, 0, 0, WORLD.width, e.getElapsedMs(), board)).toBe(-1);
+    expect(drawn).toEqual([]);
+    endHouse();
+    const old = recorder(WORLD.width);
+    drawMultiplierHud(old.g, e.getMultiplierView(), DEFAULT_MULTIPLIER_LABELS, 0, 0, WORLD.width, e.getElapsedMs(), board);
+    expect(texts(old.drawn).map((d) => String(d.args[0]))).toContain(`Home ${board.home}`);
+    for (const d of texts(old.drawn)) expect(EMOJI.test(String(d.args[0]))).toBe(false);
+    // the result: the number of clones under the words that counted them, in the three languages' own messages
+    expect(multipliersHouseResult(12, "12 clones along the way", "")).toEqual({ value: "12", label: "clones along the way" });
+    expect(multipliersHouseResult(12, "Klony po drodze: 12", "Zgubione: 3")).toEqual({ value: "12", label: "klony po drodze · zgubione: 3" });
+    expect(multipliersHouseResult(1, "1 clon por el camino", "")).toEqual({ value: "1", label: "clon por el camino" });
+  });
+});
+
+describe("the canvas' wiring (Canvas.tsx)", () => {
+  it("hands each mode's count to the head block and its ending to the verdict", () => {
+    expect(canvasSource).toContain("else if (plView && house && !replay) handCounter({ value: String(Math.max(0, plView.layers - plView.gone)), unit: `/ ${plView.layers}`,");
+    expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });');
+    expect(canvasSource).toContain("else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));");
+    expect(canvasSource).toContain('if (csHouse.phase === "hold" && csHouse.endReason === "sorted") handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
+    expect(canvasSource).toContain('else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
+    expect(canvasSource).toContain("resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);");
+    expect(canvasSource).toContain("resultInParts(mpEnd.value, mpEnd.label);");
+  });
+
+  it("draws Colour Sort's balls in their ring's colour of the set, and the conveyor's and the board's lines all in the wall colour", () => {
+    expect(canvasSource.match(/csHouse \? colourSortHouseColor\(csHouse, ball\.color\)/g)!.length).toBe(2);
+    expect(canvasSource).toContain("index === houseNext || walls.length <= 1 || engine.isConveyorMode() || engine.isMultipliersMode() ? p.circleColor : houseWaiting;");
+    expect(canvasSource).toContain("if (house && conveyorView && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
+    expect(canvasSource).toContain("multRender.ballColor = engine.config.ballColor || CLIP.vermilion;");
+  });
+
+  it("draws the conveyor's balls in the run's one ball colour with short tails, and no cloud of specks over the board, the belt or the layers", () => {
+    expect(canvasSource).toContain("const cvHouseColor = house && conveyorView ? engine.config.ballColor || CLIP.vermilion : null;");
+    expect(canvasSource.match(/cvHouseColor \?/g)!.length).toBe(2);
+    expect(canvasSource).toContain("else if (cvHouseColor) drawHouseTail(ctx, len, at, ball.radius, color, p.trailThickness, houseSwarmTailFrom(len, CONVEYOR_HOUSE_TAILS));");
+    expect(CONVEYOR_HOUSE_TAILS).toBeGreaterThan(HOUSE_SWARM_TAILS);
+    // (the engine keeps twenty points of a ball's way: more than half of them are drawn, never all)
+    expect(houseSwarmTailFrom(20, CONVEYOR_HOUSE_TAILS)).toBeGreaterThan(1);
+    expect(houseSwarmTailFrom(20, CONVEYOR_HOUSE_TAILS)).toBeLessThanOrEqual(10);
+    expect(canvasSource).toContain("if (house && (multBoard || conveyorView || plView)) break;");
+  });
+});

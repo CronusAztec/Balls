@@ -142,11 +142,11 @@ describe("the Conveyor Belt's climb", () => {
 describe("the Conveyor Belt's counter and banner", () => {
   it("counts the balls out (rings), loaded (the bowl) or landed (pegs) of all, popping as the count goes up", () => {
     const rings = engineOf(1).getConveyorView();
-    expect(conveyorCount(rings, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ n: 0, of: 8, word: "OUT" });
+    expect(conveyorCount(rings, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ n: 0, of: 8, word: "out" });
     const bowl = engineOf(1, { cvArena: "bowl" }).getConveyorView();
-    expect(conveyorCount(bowl, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ word: "LOADED", of: 8 });
+    expect(conveyorCount(bowl, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ word: "loaded", of: 8 });
     const pegs = engineOf(1, { cvArena: "pegs" }).getConveyorView();
-    expect(conveyorCount(pegs, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ word: "LANDED", of: 8 });
+    expect(conveyorCount(pegs, DEFAULT_CONVEYOR_LABELS)).toMatchObject({ word: "landed", of: 8 });
     expect(conveyorCountPop(0)).toBeCloseTo(1.35, 9);
     expect(conveyorCountPop(CONVEYOR_COUNT_POP_MS)).toBe(1);
     expect(conveyorCountPop(Infinity)).toBe(1);
@@ -162,7 +162,7 @@ describe("the Conveyor Belt's counter and banner", () => {
     const layer = new ConveyorLayer();
     layer.drawOverlay(canvas.ctx as unknown as CanvasRenderingContext2D, v, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
     const texts = canvas.ctx.calls.filter((c) => c.name === "fillText");
-    expect(texts.map((c) => c.args[0])).toEqual([" / 8", String(v.escaped), "OUT"]);
+    expect(texts.map((c) => c.args[0])).toEqual([" / 8", String(v.escaped), "out"]);
     // inside the field, at its top right, clear of the belt and the rings
     const side = Math.min(WORLD.width, WORLD.height);
     const L = v.layout!;

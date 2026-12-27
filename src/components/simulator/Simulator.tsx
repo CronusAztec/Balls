@@ -4536,6 +4536,8 @@ export default function Simulator() {
       frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
       segmentsLeft: t("Simulator.canvasSegmentsLeft"),
       hitNext: t("Simulator.canvasHitNext"),
+      sortedLabel: t("ColourSort.canvasSortedLabel"), // --- plate-redesign --- (Colour Sort's counter and verdict in the head block)
+      sortedVerdict: t("ColourSort.canvasSortedVerdict"),
       growShare: t("Simulator.canvasGrowShare"), // --- plate-redesign --- (Grow's and Lines' counters in the head block)
       stringsLabel: t("Simulator.canvasStringsLabel"),
       segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
@@ -4647,6 +4649,7 @@ export default function Simulator() {
         warningTop: t("Simulator.canvasPlWarningTop"),
         warningBottom: t("Simulator.canvasPlWarningBottom"),
         layersLeft: (n) => fill("Simulator.canvasPlLayersLeft", { count: n }),
+        layersLabel: t("Simulator.canvasPlLayersLabel"), // --- plate-redesign --- (the label over the head block's counter)
         freedom: t("Simulator.canvasPlFreedom"),
         freedomSub: (hits, seconds) => t("Simulator.canvasPlFreedomSub", { hits, seconds }),
       },

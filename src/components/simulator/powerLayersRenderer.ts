@@ -1,6 +1,10 @@
+import { CLIP, clipLine, clipRamp, clipWaiting } from "@/lib/clipLook"; // --- plate-redesign ---
 import type { Ball } from "@/lib/physics/types";
 import { CEILING_CONTACTS, CEILING_THICKNESS, MAX_PL_PARTICLES, PARTICLE_GRAVITY, layerHue, stackTopAt, type PlSequence, type PowerLayersView } from "@/lib/physics/modes/powerLayers";
 import { WOBBLE_MAX_AGE_SEC, saturateWobble, wobbleDisplacement } from "@/lib/physics/wobble";
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { HOUSE_PULSE_MS, HOUSE_STRIKE, drawHouseStrike, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas side of the Power Layers mode (feature odd-power-layers; lib/physics/modes/powerLayers.ts has the physics).
@@ -28,6 +32,8 @@ export interface PowerLayersLabels {
   warningTop: string;
   warningBottom: string;
   layersLeft: (n: number) => string;
+  /** --- plate-redesign --- The label over the house look's counter ("layers left"). */
+  layersLabel?: string;
   freedom: string;
   freedomSub: (hits: number, seconds: string) => string;
 }
@@ -44,10 +50,11 @@ export const DEFAULT_POWER_LAYERS_LABELS: PowerLayersLabels = {
   power: (n) => `power ${n}`,
   level: (n) => `level ${n}`,
   newSound: "new sound every level",
-  soundOn: "SOUND ON",
-  warningTop: "FLASHING LIGHTS",
-  warningBottom: "THE END GETS INTENSE",
+  soundOn: "Sound on", // --- plate-redesign --- (sentence case, as the messages' Simulator.canvasPl*)
+  warningTop: "Flashing lights",
+  warningBottom: "The end gets intense",
   layersLeft: (n) => `${n} layer${n !== 1 ? "s" : ""} left`,
+  layersLabel: "layers left", // --- plate-redesign ---
   freedom: "FREEDOM!",
   freedomSub: (hits, seconds) => `${hits} hit${hits !== 1 ? "s" : ""} · ${seconds}s`,
 };
@@ -58,6 +65,8 @@ export interface PowerLayersRenderOptions {
   showWallGlow: boolean;
   /** Device pixel ratio of the canvas (the stack is pre-rendered at device resolution). */
   dpr: number;
+  /** --- plate-redesign --- How much larger the canvas draws the field in the house look (`powerHouseZoom()`; 1 or absent: as it is). */
+  zoom?: number;
 }
 
 /** The playfield colour and its thin grey frame. */
@@ -116,6 +125,169 @@ export function formatPower(n: number): string {
   const v = Math.max(0, Math.round(n));
   return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
+
+// --- plate-redesign ---
+/*
+ * Power Layers in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where the layer draws what
+ * it drew): a bar, two walls, the stack and the ball, flat on the ground.
+ *  - The field is three bone lines: the ceiling bar the ball bounces off and the two sides down to the bottom, which is
+ *    open: the stack is all that stands between the ball and the way out. No navy field, no frame, no halo.
+ *  - The stack is an ordered series on the ramp, from amber at its top to bone at its bottom, in HOUSE_BANDS flat
+ *    steps (a stack of few layers: a step a layer, a hairline of ground between two). The physics gives a layer a rainbow
+ *    hue (`layerHue()`), which only the old look reads: here a layer's colour is its place in the stack.
+ *  - What the next hit takes is in full colour, and what waits under it is mixed 38 % into the ground: the bright slice
+ *    on top is the power, so it doubles (or grows by the run's own rule) before the eyes with every hit.
+ *  - A hit: the stack's top edge swells and settles (houseFeed.ts), a ceiling contact swells the stretch of the bar it
+ *    struck, and the layers a hit broke stay for a moment as a 3 px ghost of where they lay. No white flash, no lit field,
+ *    no particles.
+ *  - No pills, no badge, no number on the stack: the layers left are the head block's counter (Canvas.tsx), and the
+ *    verdict takes the hook's place. After the ball is out the bar and the walls stand as 3 px ghosts.
+ * Everything on the simulation clock (`view.timeSec`).
+ */
+/** The stack's flat steps on the ramp, and from which share of the ramp they start (0.5: amber; the ball keeps vermilion). */
+export const PL_HOUSE_BANDS = 8;
+const PL_HOUSE_RAMP_FROM = 0.5;
+/** A layer this many hairlines tall or taller is told from its neighbours by a hairline of ground. */
+const PL_HOUSE_SEAM_AT = 3;
+/** How far along the bar a ceiling contact swells (field widths each way). */
+const PL_HOUSE_TOUCH = 0.16;
+
+/** The step of layer `index` of `layers` (0: the top of the full stack). */
+export function powerHouseBand(index: number, layers: number): number {
+  const bands = Math.max(1, Math.min(PL_HOUSE_BANDS, Math.floor(layers)));
+  return Math.max(0, Math.min(bands - 1, Math.floor((Math.max(0, index) * bands) / Math.max(1, layers))));
+}
+
+/** The colour of layer `index` of `layers` in the house look: its step on the ramp, amber at the top to bone at the bottom. */
+export function powerHouseColor(index: number, layers: number): string {
+  const bands = Math.max(1, Math.min(PL_HOUSE_BANDS, Math.floor(layers)));
+  const band = powerHouseBand(index, layers);
+  return clipRamp(PL_HOUSE_RAMP_FROM + (1 - PL_HOUSE_RAMP_FROM) * (bands > 1 ? band / (bands - 1) : 1));
+}
+
+/** The layers the next hit takes: from `gone` down, the power's worth, at most what is left. */
+export function powerHouseNext(view: Pick<PowerLayersView, "gone" | "power" | "layers" | "freed">): number {
+  if (view.freed) return 0;
+  const left = Math.max(0, view.layers - view.gone);
+  return Math.max(0, Math.min(left, Math.max(1, Math.floor(view.power))));
+}
+
+/** The most the house look enlarges the field, and the margin it keeps to the picture's sides (a share of the side). */
+export const PL_HOUSE_ZOOM = 1.5;
+export const PL_HOUSE_MARGIN = 0.04;
+
+/**
+ * How the canvas draws the field larger in the house look: p' = k p + (x, y). The band above the ceiling bar held the
+ * old look's pills and is empty here (the head block has the count), so the field from its bar down is drawn as tall as
+ * the whole field was, about its own middle, and never wider than the picture. Draw only: the world is the engine's.
+ */
+export function powerHouseZoom(f: PowerLayersView["field"], side: number): { k: number; x: number; y: number } {
+  const line = clipLine(side);
+  const top = f.ceiling - line;
+  const seen = f.bottom - top;
+  const wide = f.width + 2 * line;
+  if (!(seen > 0) || !(wide > 0) || !(side > 0)) return { k: 1, x: 0, y: 0 };
+  const k = Math.max(1, Math.min(PL_HOUSE_ZOOM, (f.bottom - f.top) / seen, ((1 - 2 * PL_HOUSE_MARGIN) * side) / wide));
+  return { k, x: f.cx - k * f.cx, y: (f.top + f.bottom) / 2 - (k * (top + f.bottom)) / 2 };
+}
+
+/** The frame's weights as the enlarged field needs them, so a line is the look's 8 px and a hairline its 3 px on the picture. */
+const zoomed: HouseFrame = { side: 0, line: 0, hair: 0, color: "", ground: "", waiting: "" };
+function houseAtZoom(h: HouseFrame, k: number): HouseFrame {
+  if (!(k > 1)) return h;
+  zoomed.side = h.side;
+  zoomed.line = h.line / k;
+  zoomed.hair = h.hair / k;
+  zoomed.color = h.color;
+  zoomed.ground = h.ground;
+  zoomed.waiting = h.waiting;
+  return zoomed;
+}
+
+function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h: HouseFrame) {
+  const f = view.field;
+  const t = view.timeSec;
+  const layers = Math.max(1, view.layers);
+  const gone = Math.max(0, Math.min(layers, view.gone));
+  const stackH = f.stackBottom - f.stackTop;
+  const spacing = stackH / layers;
+  const yOf = (layer: number) => stackTopAt(f, layer, layers);
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  // the stack: what the next hit takes in full colour, the rest waiting, each in its step of the ramp
+  if (gone < layers && stackH > 0) {
+    const next = gone + powerHouseNext(view);
+    const bands = Math.max(1, Math.min(PL_HOUSE_BANDS, Math.floor(layers)));
+    for (let b = 0; b < bands; b++) {
+      const from = Math.max(gone, Math.ceil((b * layers) / bands));
+      const to = b === bands - 1 ? layers : Math.ceil(((b + 1) * layers) / bands);
+      if (to <= from) continue;
+      const color = powerHouseColor(from, layers);
+      const cut = Math.max(from, Math.min(to, next));
+      if (cut > from) {
+        ctx.fillStyle = color;
+        ctx.fillRect(f.left, yOf(from), f.width, yOf(cut) - yOf(from) + (cut < layers ? 0.5 : 0));
+      }
+      if (to > cut) {
+        ctx.fillStyle = clipWaiting(color, h.ground);
+        ctx.fillRect(f.left, yOf(cut), f.width, yOf(to) - yOf(cut) + (to < layers ? 0.5 : 0));
+      }
+    }
+    // (few layers: a hairline of ground between two, so a layer reads as a layer)
+    if (spacing >= PL_HOUSE_SEAM_AT * h.hair) {
+      ctx.fillStyle = h.ground;
+      for (let i = Math.floor(gone) + 1; i < layers; i++) ctx.fillRect(f.left, yOf(i) - h.hair / 2, f.width, h.hair);
+    }
+  }
+  // the layers the last hit broke: a 3 px ghost of where they lay, fading from its last crack
+  const brokeAge = (t - view.lastCrackSec) * 1000;
+  if (brokeAge >= 0 && brokeAge < HOUSE_PULSE_MS && view.flashTo > view.flashFrom) {
+    const y0 = yOf(view.flashFrom);
+    const y1 = yOf(view.flashTo);
+    ctx.globalAlpha = 1 - brokeAge / HOUSE_PULSE_MS;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    for (let y = y0 + h.hair / 2; y < y1 - h.hair / 2; y += Math.max(3 * h.hair, spacing)) {
+      ctx.moveTo(f.left, y);
+      ctx.lineTo(f.right, y);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // the field: the two sides and the ceiling bar (after the ball is out: their ghosts)
+  const out = view.freed;
+  const barY = f.ceiling - h.line / 2;
+  ctx.strokeStyle = out ? CLIP.ghost : h.color;
+  ctx.lineWidth = out ? h.hair : h.line;
+  ctx.beginPath();
+  ctx.moveTo(f.left - h.line / 2, f.bottom);
+  ctx.lineTo(f.left - h.line / 2, barY);
+  ctx.lineTo(f.right + h.line / 2, barY);
+  ctx.lineTo(f.right + h.line / 2, f.bottom);
+  ctx.lineJoin = "miter";
+  ctx.stroke();
+  if (!out) {
+    // a ceiling contact: the stretch of the bar it struck
+    for (let c = 0; c < CEILING_CONTACTS; c++) {
+      const age = (t - view.ceilingSec[c]) * 1000;
+      if (!(age >= 0 && age < HOUSE_STRIKE.ms)) continue;
+      const x = f.left + view.ceilingX[c] * f.width;
+      drawHouseStrike(ctx, Math.max(f.left - h.line, x - PL_HOUSE_TOUCH * f.width), barY, Math.min(f.right + h.line, x + PL_HOUSE_TOUCH * f.width), barY, age, h);
+    }
+    // a hit: the stack's top edge, in the colour of the layer that is on top now
+    const hitAge = (t - Math.max(view.lastHitSec, view.lastCrackSec)) * 1000;
+    if (gone < layers && houseSwell(hitAge, HOUSE_STRIKE.ms) > 0) {
+      const y = yOf(gone);
+      drawHouseStrike(ctx, f.left, y, f.right, y, hitAge, h, powerHouseColor(gone, layers));
+    }
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
 
 export class PowerLayersLayer {
   private stack: HTMLCanvasElement | null = null;
@@ -212,6 +384,12 @@ export class PowerLayersLayer {
 
   /** The playfield, the stack, the flashes, the ceiling bar and the ball's halo (world space, before the balls). */
   drawWorld(ctx: CanvasRenderingContext2D, view: PowerLayersView, balls: readonly Ball[], o: PowerLayersRenderOptions) {
+    // --- plate-redesign --- (the house look: the bar, the sides and the stack on the ramp, flat)
+    const house = houseFrame();
+    if (house) {
+      drawWorldHouse(ctx, view, houseAtZoom(house, o.zoom ?? 1));
+      return;
+    }
     const f = view.field;
     const t = view.timeSec;
     ctx.save();
@@ -367,6 +545,7 @@ export class PowerLayersLayer {
 
   /** The shatter particles, analytic in time, clipped to the playfield (over the ball). */
   drawParticles(ctx: CanvasRenderingContext2D, view: PowerLayersView) {
+    if (houseFrame()) return; // --- plate-redesign --- (the house look: a hit is the stack's edge and a ghost, no particles)
     const f = view.field;
     const t = view.timeSec;
     let drawn = 0;
@@ -394,12 +573,12 @@ export class PowerLayersLayer {
   private pill(ctx: CanvasRenderingContext2D, view: PowerLayersView, text: string, cy: number, slot: number): number {
     const f = view.field;
     let fs = Math.max(9, 0.027 * f.height);
-    ctx.font = `700 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     let tw = ctx.measureText(text).width;
     const maxW = 0.94 * f.width - 1.6 * fs;
     if (tw > maxW && tw > 0) {
       fs = Math.max(7, (fs * maxW) / tw);
-      ctx.font = `700 ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700);
       tw = ctx.measureText(text).width;
     }
     const w = tw + 1.6 * fs;
@@ -431,7 +610,7 @@ export class PowerLayersLayer {
   private soundBadge(ctx: CanvasRenderingContext2D, view: PowerLayersView, text: string, right: boolean): number {
     const f = view.field;
     const fs = Math.max(8, 0.02 * f.height);
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     const icon = 1.1 * fs;
     const w = ctx.measureText(text).width + icon + 1.9 * fs;
     const h = 1.9 * fs;
@@ -474,7 +653,7 @@ export class PowerLayersLayer {
   private warningBadge(ctx: CanvasRenderingContext2D, view: PowerLayersView, top: string, bottom: string): number {
     const f = view.field;
     const fs = Math.max(7, 0.017 * f.height);
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     const icon = 1.9 * fs;
     const w = Math.max(ctx.measureText(top).width, ctx.measureText(bottom).width) + icon + 1.6 * fs;
     const h = 3.1 * fs;
@@ -496,9 +675,9 @@ export class PowerLayersLayer {
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = "#000000";
-    ctx.font = `900 ${0.9 * fs}px sans-serif`;
+    ctx.font = textFont(0.9 * fs, 700);
     ctx.fillText("!", tx + icon / 2, ty + 0.12 * icon);
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     ctx.fillStyle = "#facc15";
     ctx.textAlign = "left";
     ctx.fillText(top, tx + icon + 0.45 * fs, ty - 0.62 * fs);
@@ -529,14 +708,14 @@ export class PowerLayersLayer {
     const top = stackTopAt(f, view.gone, view.layers);
     const spacing = (f.stackBottom - f.stackTop) / Math.max(1, view.layers);
     const base = PL_COUNT_SIZE * f.height;
-    ctx.font = `800 ${base}px sans-serif`;
+    ctx.font = textFont(base, 700);
     const width = ctx.measureText(text).width;
     // Over the stack: under its top (the flash band's least height and the top layer's glow), down to its bottom.
     let fs = width > 0.9 * f.width ? (base * 0.9 * f.width) / width : base;
     const pad = Math.max((PL_FLASH_MIN + 0.004) * f.height, 2 * spacing);
     const room = f.stackBottom - top - pad;
     if (room >= DIGIT_INK * fs) {
-      if (fs !== base) ctx.font = `800 ${fs}px sans-serif`;
+      if (fs !== base) ctx.font = textFont(fs, 700);
       this.outlined(ctx, text, f.cx, top + pad + room / 2, fs);
       return Infinity;
     }
@@ -545,7 +724,7 @@ export class PowerLayersLayer {
     const ball = Number.isFinite(this.ballX);
     const most = (ball ? 0.42 : 0.9) * f.width;
     fs = width > most ? (base * most) / width : base;
-    if (fs !== base) ctx.font = `800 ${fs}px sans-serif`;
+    if (fs !== base) ctx.font = textFont(fs, 700);
     const x = !ball ? f.cx : this.ballX > f.cx ? f.left + 0.25 * f.width : f.right - 0.25 * f.width;
     const bottom = Math.min(top, stackTopAt(f, view.flashFrom, view.layers) - 1) - Math.max(0.02 * f.height, 2 * spacing);
     this.outlined(ctx, text, x, bottom - (DIGIT_INK * fs) / 2, fs);
@@ -569,12 +748,12 @@ export class PowerLayersLayer {
     const room = !ball ? Infinity : toRight ? f.right - edge - (this.popX + this.popR + gap) : this.popX - this.popR - gap - (f.left + edge);
     const most = Math.max(0.2 * f.width, Math.min(0.45 * f.width, room));
     let fs = popSize(view.lastDestroyed) * f.height;
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     let width = ctx.measureText(text).width;
     if (width > most && width > 0) {
       fs = (fs * most) / width;
       width = most;
-      ctx.font = `800 ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700);
     }
     const k = age / PL_POP_SEC;
     const foot = Math.min(stackTopAt(f, view.flashFrom, view.layers) - 0.02 * f.height - 0.05 * f.height * k * (2 - k), ceiling - 0.01 * f.height);
@@ -598,6 +777,7 @@ export class PowerLayersLayer {
    * lowest of the top items drawn – the second rule pill, else the corner badge – (0: none), which the top captions start below.
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: PowerLayersView, labels: PowerLayersLabels): number {
+    if (houseFrame()) return 0; // --- plate-redesign --- (the house look: no pill, no badge, no number on the stack: the head block has the count)
     const f = view.field;
     const s = view.settings;
     ctx.save();
@@ -616,13 +796,13 @@ export class PowerLayersLayer {
     // over it, and the last hit's −N – (review) all three gone once the ball is free, so no −N shows under the FREEDOM banner
     if (!view.freed) {
       let fs = Math.max(8, PL_CAPTION_SIZE * f.height);
-      ctx.font = `600 ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700);
       const text = labels.layersLeft(view.layers - view.gone);
       const tw = ctx.measureText(text).width;
       const maxW = 0.94 * f.width;
       if (tw > maxW && tw > 0) {
         fs = Math.max(7, (fs * maxW) / tw);
-        ctx.font = `600 ${fs}px sans-serif`;
+        ctx.font = textFont(fs, 700);
       }
       const y = f.bottom - 0.018 * f.height;
       ctx.lineWidth = Math.max(2, 0.2 * fs);
