@@ -2412,9 +2412,9 @@ into the shared files in small `--- paywall-gate ---` blocks.
   public site shows after the payment, or by pasting the licence key): the app's page calls the Worker from its own origin,
   `app://jumpingballslive`, which the Worker grants CORS (no web page can claim that origin).
 - **The pricing page** (`src/app/[locale]/pricing/page.tsx` with `PricingClient.tsx` and `PlanCards.tsx`; in every language,
-  the sitemap, the navbar, the footer and a line under the landing's call to action) – the Free / Pro table, the two plan
-  cards with "Card (Stripe)", "PayPal" and "Crypto – BTC, ETH, USDT and 300+ coins" and one email field (the card and crypto
-  checkouts use it; PayPal brings its own), the claim's states (claiming, waiting for the network, "You are Pro until
+  the sitemap, the navbar, the footer and a line under the landing's call to action) – the Free / Pro table, the plans as
+  three ruled columns (Free, and the two Pro plans with "Pay by card", "PayPal" and "Crypto"; the coins the crypto checkout
+  takes are a sentence under them) and one email field (the card and crypto checkouts use it; PayPal brings its own), the claim's states (claiming, waiting for the network, "You are Pro until
   <date>", a failure with Restore) – each with the receipt reference the checkout came back with and a Copy button, since
   neither the Worker nor Stripe's receipts tell a card buyer their `cs_…` / `sub_…` id –, this browser's licence (or the one
   that ran out) with Manage subscription (Stripe → the customer portal, PayPal → paypal.com's automatic payments page,

@@ -1911,6 +1911,33 @@ dialog.ui-dialog[open] {
   .gallery-text {
     @apply type-caption mt-0.5 block text-ink-2;
   }
+  /* --- plate-redesign --- a plan of the pricing page (pricing/page.tsx's Free column and PlanCards.tsx's two): a ruled
+     column, not a card. An ink rule, the name in the row-title step (the yearly plan's saving beside it, as words), the
+     price in the narrow face with its period in the reading face, one sentence that keeps two lines so the three columns'
+     buttons start on one line, then the buttons, at most 240 px wide in a column and the column's width on a phone. The
+     price is 64 px, and 44 px between 768 and 1023 px: "6,99 USD / miesiąc" must stay on one line in the narrowest
+     column (224 px at 768, 282 px at 1440 beside the plate), or that column's buttons would start a line lower. */
+  .plan-col {
+    @apply flex min-w-0 flex-col border-t border-ink pb-8 pt-4;
+  }
+  .plan-name {
+    @apply type-h3 flex flex-wrap items-baseline gap-x-3 text-ink;
+  }
+  .plan-name > span {
+    @apply type-small font-medium tracking-normal text-ink-2;
+  }
+  .plan-price {
+    @apply num mt-3 flex flex-wrap items-baseline gap-x-2 text-[4rem] font-semibold leading-none text-ink [font-stretch:62%] md:text-[2.75rem] lg:text-[4rem];
+  }
+  .plan-price > span + span {
+    @apply text-[0.9375rem] font-normal leading-normal text-ink-2 [font-stretch:100%];
+  }
+  .plan-note {
+    @apply type-caption mt-3 text-ink-2 md:min-h-[2.92em];
+  }
+  .plan-pay {
+    @apply mt-4 flex flex-col gap-2 md:max-w-[240px];
+  }
   /* --- plate-redesign --- The home page's sections (Hero aside): a side head, three columns of twelve (the h2, a sentence,
      one text link), beside the main column, nine of twelve, under 64 px and over 72 px of air; stacked below 1024 px. The
      hairline between two sections is the section's own border. */

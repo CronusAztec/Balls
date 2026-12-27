@@ -19917,7 +19917,7 @@ await smokeBlock("free-watermark", async () => {
       }));
     }
     const pricingOk =
-      /watermark/i.test(copy.en.h1) && /znaku wodnego/i.test(copy.pl.h1) && /marca de agua/i.test(copy.es.h1) &&
+      /watermark/i.test(copy.en.h1) && /znakiem wodnym/i.test(copy.pl.h1) && /marca de agua/i.test(copy.es.h1) && // --- plate-redesign --- the Polish title names the watermark in the instrumental now ("Za darmo ze znakiem wodnym. Pro bez niego.")
       ["en", "pl", "es"].every((l) => copy[l].watermarkRows === 5 && copy[l].proRows === 2) && // --- social-postiz --- Publish and Postiz posting are the Pro-only rows
       /With watermark/.test(copy.en.table) && /No watermark/.test(copy.en.table) && /Ze znakiem wodnym/.test(copy.pl.table) && /Sin marca de agua/.test(copy.es.table);
     await free.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });

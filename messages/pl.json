@@ -6273,14 +6273,13 @@
     "metaTitle": "Cennik – {siteName}",
     "metaDescription": "Baw się każdym trybem i eksportuj filmy za darmo, z małym znakiem wodnym. Pro usuwa go za {monthly} miesięcznie lub {yearly} rocznie, kartą lub w krypto.",
     "eyebrow": "Cennik",
-    "title": "Baw się i eksportuj za darmo. Z Pro bez znaku wodnego.",
+    "title": "Za darmo ze znakiem wodnym. Pro bez niego.",
     "lede": "Każdy tryb, każde ustawienie i każdy dźwięk są darmowe, bez konta. Tworzenie filmów też. Darmowe filmy mają mały znak wodny. Pro eksportuje je bez niego i dodaje szybkie udostępnianie na TikToku, Instagramie i YouTube.",
     "testMode": "Licencjonowanie działa w trybie testowym. Płatności nie są jeszcze skonfigurowane.",
     "why": "Darmowe filmy mają mały znak wodny. Pro go usuwa.",
     "proTag": "Pro",
     "proFeature": "Funkcja Pro",
-    "plansTitle": "Plany Pro",
-    "plansNote": "Płać co miesiąc albo raz w roku i oszczędzaj {percent}%.",
+    "plansTitle": "Plany",
     "plan": {
       "monthly": "Miesięczny",
       "yearly": "Roczny",
@@ -6288,13 +6287,17 @@
       "perYear": "/ rok",
       "monthlyNote": "Odnawia się co miesiąc. Możesz zrezygnować w każdej chwili.",
       "yearlyNote": "Płatne {price} raz w roku. Odnawia się co rok. Anuluj w każdej chwili.",
-      "save": "Oszczędzasz {percent}%"
+      "save": "Oszczędzasz {percent}%",
+      "proMonthly": "Pro, miesięczny",
+      "proYearly": "Pro, roczny",
+      "freeNote": "Każdy tryb, każde ustawienie, każdy dźwięk. Bez konta."
     },
     "pay": {
       "label": "Zapłać przez",
-      "stripe": "Karta (Stripe)",
+      "stripe": "Zapłać kartą",
       "paypal": "PayPal",
-      "crypto": "Krypto: BTC, ETH, USDT i ponad 300 monet",
+      "crypto": "Krypto",
+      "cryptoCoins": "Krypto przyjmuje BTC, ETH, USDT i ponad 300 innych monet.",
       "stripeNote": "Apple Pay i Google Pay są dostępne w płatności kartą.",
       "cryptoNote": "Krypto opłaca z góry okres {days} dni i nie odnawia się samo. Gdy się skończy, kup kolejny okres.",
       "notConfigured": "Płatności nie są jeszcze skonfigurowane. Zajrzyj tu wkrótce.",
@@ -6487,6 +6490,7 @@
       "empty": "Najpierw wklej klucz licencji."
     },
     "liveMark": "Darmowe symulacje i darmowe filmy mają mały znak wodny {siteName}, w rogu płótna podczas zabawy i w każdym klipie, który zrobisz. Pro usuwa go z obu.",
+    "markFigure": "Znak wodny na darmowym klipie.",
     "support": {
       "lead": "Możesz też napisać do nas na adres"
     },

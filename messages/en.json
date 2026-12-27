@@ -6273,14 +6273,13 @@
     "metaTitle": "Pricing – {siteName}",
     "metaDescription": "Play with every mode and export videos for free, with a small watermark. Pro removes it for {monthly} a month or {yearly} a year, by card or crypto.",
     "eyebrow": "Pricing",
-    "title": "Play and export for free. Go Pro to drop the watermark.",
+    "title": "Free with a watermark. Pro without.",
     "lede": "Every mode, every setting and every sound is free, with no account. So is making videos. Free videos carry a small watermark. Pro exports them clean and adds quick share to TikTok, Instagram and YouTube.",
     "testMode": "Licensing is in test mode. Payments are not configured yet.",
     "why": "Free videos carry a small watermark. Pro removes it.",
     "proTag": "Pro",
     "proFeature": "Pro feature",
-    "plansTitle": "Pro plans",
-    "plansNote": "Pay monthly, or yearly and save {percent}%.",
+    "plansTitle": "Plans",
     "plan": {
       "monthly": "Monthly",
       "yearly": "Yearly",
@@ -6288,13 +6287,17 @@
       "perYear": "/ year",
       "monthlyNote": "Renews every month. Cancel any time.",
       "yearlyNote": "Billed {price} once a year. Renews every year. Cancel any time.",
-      "save": "Save {percent}%"
+      "save": "Save {percent}%",
+      "proMonthly": "Pro, monthly",
+      "proYearly": "Pro, yearly",
+      "freeNote": "Every mode, every setting, every sound. No account."
     },
     "pay": {
       "label": "Pay with",
-      "stripe": "Card (Stripe)",
+      "stripe": "Pay by card",
       "paypal": "PayPal",
-      "crypto": "Crypto: BTC, ETH, USDT and 300+ coins",
+      "crypto": "Crypto",
+      "cryptoCoins": "Crypto takes BTC, ETH, USDT and over 300 other coins.",
       "stripeNote": "Apple Pay and Google Pay come with the card checkout.",
       "cryptoNote": "Crypto buys a prepaid period of {days} days and does not renew by itself. Buy another period when it ends.",
       "notConfigured": "Payments are not configured yet. Please check back soon.",
@@ -6487,6 +6490,7 @@
       "empty": "Paste the licence key first."
     },
     "liveMark": "Free simulations and free videos carry a small {siteName} watermark, in a corner of the canvas while you play and in every clip you make. Pro removes it from both.",
+    "markFigure": "The watermark on a free clip.",
     "support": {
       "lead": "You can also email us at"
     },

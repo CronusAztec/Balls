@@ -6273,14 +6273,13 @@
     "metaTitle": "Precios – {siteName}",
     "metaDescription": "Juega con todos los modos y exporta vídeos gratis, con una pequeña marca de agua. Pro la quita por {monthly} al mes o {yearly} al año, con tarjeta o cripto.",
     "eyebrow": "Precios",
-    "title": "Juega y exporta gratis. Hazte Pro para quitar la marca de agua.",
+    "title": "Gratis con marca de agua. Pro sin ella.",
     "lede": "Todos los modos, ajustes y sonidos son gratis, sin cuenta. Crear vídeos también. Los vídeos gratuitos llevan una pequeña marca de agua. Pro los exporta limpios y añade el envío rápido a TikTok, Instagram y YouTube.",
     "testMode": "Las licencias están en modo de prueba. Los pagos aún no están configurados.",
     "why": "Los vídeos gratuitos llevan una pequeña marca de agua. Pro la quita.",
     "proTag": "Pro",
     "proFeature": "Función Pro",
-    "plansTitle": "Planes Pro",
-    "plansNote": "Paga cada mes, o una vez al año y ahorra un {percent} %.",
+    "plansTitle": "Planes",
     "plan": {
       "monthly": "Mensual",
       "yearly": "Anual",
@@ -6288,13 +6287,17 @@
       "perYear": "/ año",
       "monthlyNote": "Se renueva cada mes. Cancela cuando quieras.",
       "yearlyNote": "Se facturan {price} una vez al año. Se renueva cada año. Cancela cuando quieras.",
-      "save": "Ahorra un {percent} %"
+      "save": "Ahorra un {percent} %",
+      "proMonthly": "Pro, mensual",
+      "proYearly": "Pro, anual",
+      "freeNote": "Todos los modos, todos los ajustes, todos los sonidos. Sin cuenta."
     },
     "pay": {
       "label": "Pagar con",
-      "stripe": "Tarjeta (Stripe)",
+      "stripe": "Pagar con tarjeta",
       "paypal": "PayPal",
-      "crypto": "Cripto: BTC, ETH, USDT y más de 300 monedas",
+      "crypto": "Cripto",
+      "cryptoCoins": "Con cripto puedes pagar en BTC, ETH, USDT y más de 300 monedas.",
       "stripeNote": "Apple Pay y Google Pay están incluidos en el pago con tarjeta.",
       "cryptoNote": "Con cripto pagas por adelantado un periodo de {days} días que no se renueva solo. Compra otro cuando termine.",
       "notConfigured": "Los pagos aún no están configurados. Vuelve pronto.",
@@ -6487,6 +6490,7 @@
       "empty": "Primero pega la clave de licencia."
     },
     "liveMark": "Las simulaciones gratuitas y los vídeos gratuitos llevan una pequeña marca de agua de {siteName}, en una esquina del lienzo mientras juegas y en cada clip que haces. Pro la quita de ambos.",
+    "markFigure": "La marca de agua de un clip gratuito.",
     "support": {
       "lead": "También puedes escribirnos a"
     },

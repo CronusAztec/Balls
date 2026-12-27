@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { buttonClass } from "@/components/ui/Button";
@@ -29,6 +29,9 @@ import { siteBaseUrl, useBilling, useLicenseRenewal, useStoredReceipt } from "./
  * subscription (Stripe → the customer portal, PayPal → its subscriptions page, crypto → buy another period), its receipt
  * reference, Copy licence key and Remove, Restore purchase (the checkout email and the receipt reference) and Paste a
  * licence key.
+ * --- plate-redesign --- No cards: the claim is a notice (a surface step and a control border, radius 4, one sentence with
+ * its state's colour), a receipt reference is a ruled line, the licence is its sentence with its actions under it, and the
+ * forms' fields and buttons are 44 px high, as a page's are. Nothing pulses while a claim waits: the sentence says it.
  */
 
 /** "until <date>": the paid period's end of a licence that expires at `expMs`, in the page's language. */
@@ -42,7 +45,7 @@ function licenseErrorText(t: ReturnType<typeof useTranslations>, error: LicenseE
 /** The page's live header line: test mode (the build's key or the backend's). */
 export function PricingTestMode() {
   const { testMode } = useBilling();
-  return testMode ? <TestModeNote className="mt-6 max-w-[680px]" /> : null;
+  return testMode ? <TestModeNote className="mt-6 max-w-[42rem]" /> : null;
 }
 
 /** Copies `text`, saying "Copied" on the button for a moment. */
@@ -69,10 +72,10 @@ function CopyButton({ text, label, testId }: { text: string; label: string; test
 function ReceiptReference({ value, hint, testId }: { value: string; hint: string; testId: string }) {
   const t = useTranslations("Billing");
   return (
-    <div className="mt-3 rounded-md border border-line bg-surface-2/60 px-3 py-2" data-testid={testId} data-ref={value}>
+    <div className="mt-4 border-t border-line pt-3" data-testid={testId} data-ref={value}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm text-ink-2">{t("manage.reference")}</span>
-        <code className="min-w-0 break-all font-mono text-sm text-ink select-all">{value}</code>
+        <code className="num min-w-0 break-all text-sm text-ink select-all">{value}</code>
         <CopyButton text={value} label={t("manage.copyRef")} testId={`${testId}-copy`} />
       </div>
       <p className="mt-1 text-xs leading-relaxed text-ink-3">{hint}</p>
@@ -166,7 +169,7 @@ export function ClaimPanel() {
   if (state.kind === "idle") {
     // a checkout that left from the studio's own tab and came back without a purchase (cancelled): the way back to the setup
     return back.from && !back.claimInUrl ? (
-      <p className="mt-6 max-w-[680px]" data-testid="billing-back-to-setup">
+      <p className="mt-6 max-w-[42rem]" data-testid="billing-back-to-setup">
         <a href={back.from} onClick={back.done} className={buttonClass({ variant: "secondary", size: "sm" })}>
           {t("claim.backToSetup")}
         </a>
@@ -191,11 +194,11 @@ export function ClaimPanel() {
       aria-live="polite"
       data-testid="billing-claim"
       data-claim-state={state.kind}
-      className={cx("mt-8 max-w-[680px] rounded-xl border p-5", tone === "ok" ? "border-ok/40 bg-ok/5" : tone === "danger" ? "border-danger/30 bg-danger/5" : "border-line bg-surface-1")}
+      className={cx("mt-8 max-w-[42rem] rounded-md border bg-surface-1 p-5", tone === "ok" ? "border-ok" : tone === "danger" ? "border-danger" : "border-line-strong")}
     >
-      <h2 className="eyebrow text-ink-3">{t("claim.title")}</h2>
-      <p className={cx("mt-2 flex items-start gap-2 text-md", tone === "ok" ? "text-ok" : tone === "danger" ? "text-danger" : "text-ink")}>
-        {tone === "ok" ? <IconCheck size={18} className="mt-0.5" /> : tone === "danger" ? <IconWarning size={18} className="mt-0.5" /> : <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent animate-[var(--animate-rec)]" aria-hidden="true" />}
+      <h2 className="type-small text-ink-3">{t("claim.title")}</h2>
+      <p className={cx("mt-1.5 flex items-start gap-2 text-base", tone === "ok" ? "text-ok" : tone === "danger" ? "text-danger" : "text-ink")}>
+        {tone === "ok" ? <IconCheck size={18} className="mt-[3px] shrink-0" /> : tone === "danger" ? <IconWarning size={18} className="mt-[3px] shrink-0" /> : null}
         <span>{text}</span>
       </p>
       {(state.kind === "success" || state.kind === "failed" || state.kind === "timeout") && <ReceiptReference value={state.ref} hint={t("claim.referenceHint")} testId="billing-claim-ref" />}
@@ -226,9 +229,9 @@ export function ClaimPanel() {
   );
 }
 
-/** The plans, under their heading. */
-export function PricingPlans() {
-  return <PlanCards variant="page" />;
+/** The plans, under their heading. (--- plate-redesign --- `lead`: the page's Free column, the first of the three) */
+export function PricingPlans({ lead }: { lead?: ReactNode }) {
+  return <PlanCards variant="page" lead={lead} />;
 }
 
 /** This browser's licence (or the one that ran out): its plan and date, Manage subscription per provider, its receipt reference, copy the key, remove it. */
@@ -246,7 +249,7 @@ export function LicencePanel() {
   const lapsed = view.kind === "free" ? view.lapsed : null;
   if (view.kind !== "pro" && !lapsed) {
     return (
-      <p className="text-md text-ink-2" data-testid="billing-licence" data-licence="free">
+      <p className="max-w-[42rem] text-base leading-[1.5] text-ink-2" data-testid="billing-licence" data-licence="free">
         {view.kind === "checking" ? t("account.checking") : t(view.dropped === "expired" ? "account.freeExpired" : view.dropped === "invalid" ? "account.freeInvalid" : "manage.free")}
       </p>
     );
@@ -295,12 +298,12 @@ export function LicencePanel() {
     if (window.confirm(t("manage.removeConfirm"))) getEntitlementStore().clear();
   };
   return (
-    <div className="space-y-4" data-testid="billing-licence" data-licence={view.kind === "pro" ? "pro" : "lapsed"} data-licence-plan={plan} data-licence-provider={provider ?? ""}>
-      <div className={cx("rounded-xl border bg-surface-1 p-5", view.kind === "pro" ? "border-accent-dim/50" : "border-line")}>
-        <p className="text-md font-medium text-ink" aria-live="polite">
+    <div className="max-w-[42rem]" data-testid="billing-licence" data-licence={view.kind === "pro" ? "pro" : "lapsed"} data-licence-plan={plan} data-licence-provider={provider ?? ""}>
+      <div>
+        <p className="type-h3 text-ink" aria-live="polite">
           {status}
         </p>
-        {email && <p className="mt-1 text-sm text-ink-2">{t(view.kind === "pro" ? "manage.email" : "manage.lapsedEmail", { email })}</p>}
+        {email && <p className="mt-1 text-[0.9375rem] text-ink-2">{t(view.kind === "pro" ? "manage.email" : "manage.lapsedEmail", { email })}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {manageStripe && (
             <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => void openPortal()} disabled={busy} data-testid="billing-manage">
@@ -389,24 +392,24 @@ export function RestoreForm() {
     setState({ kind: "success", until: installed.payload.exp * 1000 });
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="max-w-[680px] space-y-4" data-testid="billing-restore" data-restore-state={state.kind} noValidate>
-      <p className="text-md text-ink-2">{t("restore.intro")}</p>
+    <form onSubmit={(e) => void submit(e)} className="max-w-[42rem] space-y-4" data-testid="billing-restore" data-restore-state={state.kind} noValidate>
+      <p className="text-base leading-[1.5] text-ink-2">{t("restore.intro")}</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor={`${id}-email`} className="text-sm font-medium text-ink-2">
             {t("email.label")}
           </label>
-          <input id={`${id}-email`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email.placeholder")} className={inputClass} data-testid="billing-restore-email" />
+          <input id={`${id}-email`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email.placeholder")} className={cx(inputClass, "min-h-11 text-base")} data-testid="billing-restore-email" />
         </div>
         <div className="space-y-1.5">
           <label htmlFor={`${id}-ref`} className="text-sm font-medium text-ink-2">
             {t("restore.ref")}
           </label>
-          <input id={`${id}-ref`} type="text" autoComplete="off" spellCheck={false} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("restore.refPlaceholder")} className={cx(inputClass, "font-mono")} data-testid="billing-restore-ref" />
+          <input id={`${id}-ref`} type="text" autoComplete="off" spellCheck={false} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("restore.refPlaceholder")} className={cx(inputClass, "num min-h-11 text-base")} data-testid="billing-restore-ref" />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass({ variant: "secondary", size: "md" })} disabled={state.kind === "working"} data-testid="billing-restore-submit">
+        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} disabled={state.kind === "working"} data-testid="billing-restore-submit">
           {state.kind === "working" ? t("restore.working") : t("restore.submit")}
         </button>
         {state.kind === "success" && (
@@ -460,9 +463,9 @@ export function PasteKeyForm() {
     setState({ kind: "success", until: installed.payload.exp * 1000 });
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-10 max-w-[680px] space-y-3 border-t border-line pt-8" data-testid="billing-paste" data-paste-state={state.kind} noValidate>
-      <h3 className="text-md font-medium text-ink">{t("paste.title")}</h3>
-      <p className="text-sm text-ink-2">{t("paste.intro")}</p>
+    <form onSubmit={(e) => void submit(e)} className="mt-10 max-w-[42rem] space-y-3 border-t border-line pt-8" data-testid="billing-paste" data-paste-state={state.kind} noValidate>
+      <h3 className="type-h3 text-ink">{t("paste.title")}</h3>
+      <p className="text-[0.9375rem] leading-[1.47] text-ink-2">{t("paste.intro")}</p>
       <div className="space-y-1.5">
         <label htmlFor={`${id}-key`} className="text-sm font-medium text-ink-2">
           {t("paste.label")}
@@ -475,12 +478,12 @@ export function PasteKeyForm() {
           value={key}
           onChange={(e) => setKey(e.target.value)}
           placeholder={t("paste.placeholder")}
-          className={cx(inputClass, "h-auto min-h-20 resize-y py-2 font-mono text-xs leading-relaxed break-all")}
+          className={cx(inputClass, "num h-auto min-h-20 resize-y py-2 text-xs leading-relaxed break-all")}
           data-testid="billing-paste-key"
         />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass({ variant: "secondary", size: "md" })} disabled={state.kind === "working"} data-testid="billing-paste-submit">
+        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} disabled={state.kind === "working"} data-testid="billing-paste-submit">
           {state.kind === "working" ? t("paste.working") : t("paste.submit")}
         </button>
         {state.kind === "success" && (
