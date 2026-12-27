@@ -4522,6 +4522,7 @@ export default function Simulator() {
       escaped: t("Simulator.canvasEscaped"),
       // --- end-banner --- (the end lines count in the page's language: "1 teleport", "2 teleports", "5 cykli")
       ringsOut: (rings, seconds) => t("Simulator.canvasRingsOut", { rings, time: seconds }),
+      ringsLeft: t("Simulator.canvasRingsLeft"), // --- plate-redesign --- (the head block's label over the ring counter)
       growFull: t("Simulator.canvasGrowFull"), // --- grow-fill-clip ---
       growFullSub: (seconds) => t("Simulator.canvasGrowFullSub", { seconds }),
       swarmFull: (count) => t("Simulator.canvasSwarmFull", { count }), // --- multiply-race ---
@@ -5179,6 +5180,7 @@ export default function Simulator() {
               backgroundDim={s.backgroundDim}
               backgroundImage={backgroundImage?.url ?? null}
               trailColors={s.trailColors}
+              themeId={s.themeId} /* --- plate-redesign --- (the house look: lib/clipLook.ts isHouseLook()) */
               teams={teamRender} // --- teams ---
               // --- camera ---
               camera={cameraSettingsOf(s)}

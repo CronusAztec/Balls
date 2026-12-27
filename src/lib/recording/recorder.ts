@@ -22,6 +22,7 @@ import { prepareStamp, sealWatermark, stampFrame, type FrameMark } from "@/lib/w
 import { liveMarkCovers } from "@/lib/watermark/live"; // --- watermark-everywhere --- (the page's canvas carries the mark itself)
 import type { LiveHud } from "@/lib/watermark/liveLayout"; // --- low-findings ---
 import { drawLoopHud, loopHudLayout, loopHudRoom /* --- hud-room --- */, type LoopHudFrame } from "@/lib/loop/hud"; // --- loop-foundation ---
+import { drawHead, headPlace, publishedHead } from "./headBlock"; // --- plate-redesign --- (the house look's head block)
 
 /** --- review fix (docs-consistency) --- The stem of a downloaded clip (`jumpingballslive-export.mp4`), from the site's name. */
 export const EXPORT_BASE_NAME = `${SITE_SLUG}-export`;
@@ -139,14 +140,20 @@ export function drawRecordingFrame(
   const side = Math.min(sw, sh);
   const sx = (sw - side) / 2;
   const sy = (sh - side) / 2;
-  const hud = options.loopHud?.(); // --- loop-foundation ---
+  // --- plate-redesign --- the house look: the source canvas' head block (headBlock.ts). It lies in the bar above a 9:16
+  // frame's square; any other frame gets a strip on top and the world shrinks under it (headPlace()). The loop HUD's words
+  // are in the block then (the canvas handed them over), so its own lines and its room are left out.
+  const head = publishedHead(source);
+  const place = head ? headPlace(width, height) : null;
+  const hud = head ? null : options.loopHud?.(); // --- loop-foundation ---
   const room = hud ? loopHudRoom(width, height, hud) : null; // --- hud-room --- (a square or landscape frame: the picture makes room for the loop HUD's lines)
-  const k = room ? room.scale : 1;
+  const k = place ? place.square.side / Math.min(width, height) : room ? room.scale : 1;
   const scale = Math.min(width / side, height / side) * k;
   const dw = side * scale;
   const dh = side * scale;
   const dx = (width - dw) / 2;
-  const dy = room ? room.centerY - dh / 2 : (height - dh) / 2;
+  const centerY = place ? place.square.y + place.square.side / 2 : room ? room.centerY : height / 2;
+  const dy = centerY - dh / 2;
   options.drawBackground?.(ctx, width, height, { sx, sy, side, dx, dy, dw, dh, sourceWidth: sw, sourceHeight: sh }); // --- themes
   ctx.drawImage(source, sx, sy, side, side, dx, dy, dw, dh);
 
@@ -154,7 +161,7 @@ export function drawRecordingFrame(
   if (overlay && (overlay.topText || overlay.bottomText)) {
     ctx.save();
     // --- hud-room --- (the lines stay where they lie against the picture)
-    const lineAt = (y: number) => (room ? room.centerY + (y - height / 2) * k : y);
+    const lineAt = (y: number) => (room || place ? centerY + (y - height / 2) * k : y);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#ffffff";
@@ -168,6 +175,7 @@ export function drawRecordingFrame(
   }
   // --- loop-foundation --- the loop HUD at export resolution (the title in the bar above a portrait frame's square, the counter below)
   if (hud) drawLoopHud(ctx, width, hud, room ? room.layout /* --- hud-room --- (above and below the picture) */ : loopHudLayout(width, height, hud.topBand /* --- low-findings-2 --- (stacked under a mode's band) */));
+  if (head && place) drawHead(ctx, head, place.geometry); // --- plate-redesign --- (at export resolution, under the watermark)
   // --- free-watermark --- the frame's pixels get the mark here, in the compositor's own canvas
   // --- watermark-everywhere --- unless the copied source is the page's live canvas and its frame already carries the live
   // mark (lib/watermark/live.ts places it where the video layout does while it is recorded): one badge per frame, never two.

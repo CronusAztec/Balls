@@ -331,7 +331,8 @@ describe("Classic's rings left", () => {
     expect(canvasSource).toMatch(/if \(ringView && ringView\.rings > 1 && !replay\) \{/);
     expect(canvasSource).toMatch(/drawRingPips\(ctx, ringView\.rings, ringView\.escaped, /);
     const at = canvasSource.indexOf("drawRingPips(ctx, ringView.rings");
-    const gate = canvasSource.lastIndexOf('engine.getCurrentModeName() === "classic" && !loopHudRef.current && !teamLayer.isActive() && !captionsRef.current', at);
+    // (--- plate-redesign --- the house look alone counts its rings in a loop clip too: in its head block, the loop HUD's title its hook)
+    const gate = canvasSource.lastIndexOf('engine.getCurrentModeName() === "classic" && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current', at);
     expect(gate).toBeGreaterThan(0);
     expect(at - gate).toBeLessThan(1200);
   });

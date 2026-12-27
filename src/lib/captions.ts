@@ -1,4 +1,5 @@
 import { normalizeHexColor } from "@/lib/themes";
+import { clipFont } from "@/lib/recording/clipText"; // --- plate-redesign ---
 import { CAPTION_CEILING, atLeastMin } from "@/lib/uncap"; // --- uncap-all --- (--- review fix (uncap-all) --- the captions' memory-safety ceiling)
 
 /**
@@ -517,9 +518,9 @@ export const EDGE_TEXT_WIDTH = 0.92;
  * the shadow and the alignment.
  */
 export function drawEdgeText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fontSize: number, width: number): void {
-  ctx.font = `bold ${fontSize}px sans-serif`;
+  ctx.font = clipFont(fontSize, 600); // --- plate-redesign --- (the clip's narrow face)
   const w = ctx.measureText(text).width;
-  if (w > EDGE_TEXT_WIDTH * width) ctx.font = `bold ${(fontSize * EDGE_TEXT_WIDTH * width) / w}px sans-serif`;
+  if (w > EDGE_TEXT_WIDTH * width) ctx.font = clipFont((fontSize * EDGE_TEXT_WIDTH * width) / w, 600);
   ctx.fillText(text, x, y);
 }
 // --- end edge-text-fit ---

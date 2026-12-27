@@ -502,7 +502,7 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     expect(["Red", "Blue"]).toContain(winner);
     expect(layer.verdictTitle).toBe(`${winner} wins!`);
     const drawn = g.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
-    expect(drawn.some((t) => t.startsWith("🏆") && t.endsWith(`${winner} wins!`))).toBe(true);
+    expect(drawn.some((t) => !t.includes("🏆") && t.endsWith(`${winner} wins!`))).toBe(true); // --- plate-redesign --- (no trophy on the banner either)
     expect(layer.verdictTitle).not.toMatch(/🏆|🔥/u);
     // the banner waits for the escape replay, or a mode's own verdict takes its place: no banner on that frame, no words
     layer.drawOverlay(ctxOf(), e, frame({ holdBanner: true }));
@@ -526,7 +526,7 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     expect(tie.winnerText()).toBe("tie");
     expect(tie.verdictTitle).toBe("It's a tie! Red, Blue");
     // the page's labels in pl and es read as a sentence too (Simulator.canvasTeamWins and canvasTeamTie)
-    const said: Record<string, [string, string]> = { en: ["Red wins!", "It's a tie! Red, Blue"], pl: ["Wygrywa: Red!", "Remis! Red, Blue"], es: ["¡Gana Red!", "¡Empate! Red, Blue"] };
+    const said: Record<string, [string, string]> = { en: ["Red wins.", "It's a tie. Red, Blue"], pl: ["Wygrywa: Red.", "Remis. Red, Blue"], es: ["Gana Red.", "Empate. Red, Blue"] }; // --- plate-redesign --- (a verdict ends in a full stop, no exclamation mark)
     for (const [locale, messages] of Object.entries(MESSAGES)) {
       const C = messages.Simulator as Record<string, string>;
       const labels: TeamLabels = { ...LABELS, wins: (name) => C.canvasTeamWins.replace("[name]", name), tie: C.canvasTeamTie };

@@ -24,6 +24,8 @@
  */
 
 import { END_BANNER_HOLD_MS as END_HOLD_MS } from "@/lib/endHold"; // --- end-hold ---
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
+import { handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign --- (the house look's verdict)
 
 /** How long the entrance takes (ms of frame time): 14 frames at 60 fps. */
 export const END_BANNER_IN_MS = 240;
@@ -52,7 +54,7 @@ export interface EndBannerText {
   title: string;
   /** The line under the title ("" for none). */
   sub: string;
-  /** A third, smaller line in italics ("" or missing: none): the maze's deadpan caption. */
+  /** A third, smaller line ("" or missing: none): the maze's deadpan caption. */
   note?: string;
   /** The mode's colour ("#rgb" or "#rrggbb"; anything else is used as it is). */
   color: string;
@@ -61,6 +63,11 @@ export interface EndBannerText {
    * inside a figure (Polyrhythm's circle of chords): its words run narrower, the line under the title on two lines first.
    */
   maxWidth?: number;
+  /**
+   * --- plate-redesign --- The colour square before the verdict in the house look, where the verdict names a side ("Amber
+   * wins."): the side's colour. Missing: none (a verdict's words are never coloured there).
+   */
+  swatch?: string;
 }
 
 export interface EndBannerLayout {
@@ -142,9 +149,9 @@ export function endBannerTitleColor(color: string): string {
 
 /* ------------------------------------------------------------------ layout */
 
-const titleFont = (fs: number) => `800 ${fs}px sans-serif`;
-const subFont = (fs: number) => `600 ${fs}px sans-serif`;
-const noteFont = (fs: number) => `italic 600 ${fs}px sans-serif`;
+const titleFont = (fs: number) => clipFont(fs, 600); // --- plate-redesign --- (the clip's narrow face; clipType.ts)
+const subFont = (fs: number) => textFont(fs, 500);
+const noteFont = (fs: number) => textFont(fs, 500);
 
 type Measurer = Pick<CanvasRenderingContext2D, "font" | "measureText">;
 
@@ -419,6 +426,18 @@ export class EndBannerLayer {
 
   /** The plate and its words, at the age the entrance has reached (draw() and drawAt() keep its clock). */
   private paint(ctx: CanvasRenderingContext2D, text: EndBannerText, cx: number, cy: number, side: number): void {
+    // --- plate-redesign --- the house look: the verdict goes to the frame's head block, in the hook's place, and the line
+    // under it becomes the result (lib/recording/headBlock.ts). No plate over the picture, so no rectangle: the layer keeps
+    // its clock, `shown` and the hold, and reports a plate of no size where it would have been.
+    if (headOpen()) {
+      this.drawn = true;
+      this.rect.x = cx;
+      this.rect.y = cy;
+      this.rect.w = 0;
+      this.rect.h = 0;
+      handVerdict(text.title, text.note ? (text.sub ? `${text.sub} · ${text.note}` : text.note) : text.sub, text.swatch, endBannerEntrance(this.ageMs, this.pose).alpha);
+      return;
+    }
     const lay = this.layout(ctx, text, side);
     this.drawn = true;
     const w = lay.width;
@@ -500,13 +519,13 @@ export function drawEndBannerStrip(ctx: CanvasRenderingContext2D, text: string, 
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
-  ctx.font = `800 ${fs}px sans-serif`;
+  ctx.font = titleFont(fs);
   let tw = ctx.measureText(text).width;
   const room = Math.max(1, maxWidth - 2 * padX);
   if (tw > room) {
     fs *= room / tw;
     tw = room;
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = titleFont(fs);
   }
   const w = tw + 2 * padX;
   const h = 1.7 * Math.max(12, 0.034 * S);
