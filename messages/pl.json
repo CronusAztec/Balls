@@ -63,6 +63,8 @@
     "canvasFrozenLabel": "zamrożone",
     "canvasSegmentsLeft": "segmenty do końca",
     "canvasHitNext": "następna liczba",
+    "canvasGrowShare": "wypełnione",
+    "canvasStringsLabel": "nici",
     "canvasSegmentsClearedLabel": "{total, plural, one {segment usunięty} few {segmenty usunięte} many {segmentów usuniętych} other {segmentu usunięte}}",
     "canvasHitInOrderLabel": "{total, plural, one {trafiony} few {trafione po kolei} many {trafionych po kolei} other {trafionego po kolei}}",
     "canvasRingsOut": "{rings, plural, one {# pierścień} few {# pierścienie} many {# pierścieni} other {# pierścienia}} w {time} s",
@@ -7774,6 +7776,10 @@
     "multiply": "Ile piłek zrobi się z jednej?",
     "target": "Trafiaj po kolei",
     "shatter": "Jedna piłka. Każda ściana.",
-    "colorMatch": "Pęka tylko jej własny kolor"
+    "colorMatch": "Pęka tylko jej własny kolor",
+    "grow": "Czy wypełni pierścień?",
+    "lines": "Każde odbicie to nowa nić",
+    "paint": "Czy zamaluje wszystko?",
+    "portal": "Czy znajdzie wyjście?"
   }
 }

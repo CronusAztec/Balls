@@ -10,6 +10,8 @@
  *     (`HouseTail.launch`, `drawHouseLaunch()`);
  *   - a hit: the struck stretch swells to a visibly heavier line for a few frames (`houseSwell()`, the one curve; a ring's
  *     stretch is ringHouseRenderer.ts `drawHouseHits()`, a straight wall's `drawHouseStrike()` here);
+ *   - a moment of the whole ring (a quarter filled, a canvas full): the ring swells whole and throws one 3 px ring
+ *     (`drawHouseRimPulse()`);
  *   - the numbers the feed is judged by (`HOUSE_FEED`, `houseFeedTarget()`, `houseFeedReached()`): the build's decision 11.
  *
  * Everything here is drawn at full strength in one colour: no gradient, no shadow. The times are simulation time, so the
@@ -77,6 +79,43 @@ export function drawHouseStrike(ctx: CanvasRenderingContext2D, x0: number, y0: n
   ctx.stroke();
   ctx.restore();
   return width;
+}
+
+/** A whole ring struck (a milestone, a fill): how long its one 3 px ring widens (simulation ms). */
+export const HOUSE_PULSE_MS = 620;
+
+/**
+ * A ring that marks a moment of its own (Grow's quarter, Paint's milestone, a fill): the whole ring of `radius` round
+ * (`cx`, `cy`) swells to `swell` lines thicker in the wall colour (or `color`) and settles in HOUSE_STRIKE.ms, and one 3 px
+ * ring leaves it once, widening to `reach` px (the caller keeps it inside the picture) and fading, over HOUSE_PULSE_MS.
+ * Draws nothing before the moment or after it. Returns the widening ring's radius (0: nothing drawn).
+ */
+export function drawHouseRimPulse(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, ageMs: number, reach: number, h: Pick<HouseFrame, "line" | "hair" | "color">, swell = 1.4, color: string = h.color): number {
+  if (!(ageMs >= 0) || ageMs >= HOUSE_PULSE_MS || !(radius > 0)) return 0;
+  const left = houseSwell(ageMs, HOUSE_STRIKE.ms);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  ctx.strokeStyle = color;
+  if (left > 0) {
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = h.line * (1 + Math.max(0, swell) * left);
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, TWO_PI);
+    ctx.stroke();
+  }
+  const k = ageMs / HOUSE_PULSE_MS;
+  const ease = 1 - (1 - k) * (1 - k) * (1 - k);
+  const r = radius + Math.max(0, reach - radius) * ease;
+  if (reach > radius) {
+    ctx.globalAlpha = 0.8 * (1 - k);
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TWO_PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return r;
 }
 
 /* ------------------------------------------------------------------ the tail */

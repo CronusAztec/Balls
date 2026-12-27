@@ -34,14 +34,17 @@ export function isHouseLook(settings: { themeId?: string | null } | null | undef
 
 /**
  * The modes whose picture is drawn in the house look so far (the engine's mode names; "target" is Countdown): Classic and
- * its ring family. The theme's card is offered on every mode and a link may name the theme on any of them, but the look
+ * its ring family, then Grow, Lines, Paint and Portal. The theme's card is offered on every mode and a link may name the theme on any of them, but the look
  * is more than its colours: a head block above the world, flat shapes, the mode's own count and verdict handed to the
  * block. A mode whose renderer does none of that yet would get the head block's bands round a picture that is not in the
  * look (Beat Machine's brown stage between two black bands, its subtitle cut short). So a mode that is not in this list
  * plays its own look in the theme's colours, with its own title, counter and verdict, as under any other theme. A mode's
  * lane adds it here when its renderer draws the look; with all fifty in, the list goes.
  */
-export const HOUSE_MODES: readonly string[] = ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"];
+export const HOUSE_MODES: readonly string[] = [
+  "classic", "accumulation", "multiply", "target", "shatter", "colorMatch",
+  "grow", "lines", "paint", "portal", // (the escape modes: growRenderer.ts, linesRenderer.ts, paintRenderer.ts, portalRenderer.ts)
+];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */
 export function houseLookDraws(mode: string | null | undefined): boolean {

@@ -63,6 +63,8 @@
     "canvasFrozenLabel": "congeladas",
     "canvasSegmentsLeft": "segmentos restantes",
     "canvasHitNext": "siguiente número",
+    "canvasGrowShare": "lleno",
+    "canvasStringsLabel": "hilos",
     "canvasSegmentsClearedLabel": "{total, plural, one {segmento eliminado} other {segmentos eliminados}}",
     "canvasHitInOrderLabel": "{total, plural, one {golpeado} other {golpeados en orden}}",
     "canvasRingsOut": "{rings, plural, one {# anillo} other {# anillos}} en {time} s",
@@ -7774,6 +7776,10 @@
     "multiply": "¿Cuántas salen de una pelota?",
     "target": "Acierta en orden",
     "shatter": "Una pelota. Todos los muros.",
-    "colorMatch": "Solo se rompe su propio color"
+    "colorMatch": "Solo se rompe su propio color",
+    "grow": "¿Llenará el anillo?",
+    "lines": "Cada rebote añade un hilo",
+    "paint": "¿Lo pintará todo?",
+    "portal": "¿Encontrará la salida?"
   }
 }

@@ -63,6 +63,8 @@
     "canvasFrozenLabel": "frozen",
     "canvasSegmentsLeft": "segments left",
     "canvasHitNext": "next number",
+    "canvasGrowShare": "filled",
+    "canvasStringsLabel": "strings",
     "canvasSegmentsClearedLabel": "{total, plural, one {segment cleared} other {segments cleared}}",
     "canvasHitInOrderLabel": "{total, plural, one {hit} other {hit in order}}",
     "canvasRingsOut": "{rings, plural, one {# ring} other {# rings}} in {time}s",
@@ -7774,6 +7776,10 @@
     "multiply": "One ball becomes how many?",
     "target": "Hit them in order",
     "shatter": "One ball. Every wall.",
-    "colorMatch": "Only its own colour breaks"
+    "colorMatch": "Only its own colour breaks",
+    "grow": "Will it fill the ring?",
+    "lines": "Every bounce adds a string",
+    "paint": "Will it paint it all?",
+    "portal": "Can it find the way out?"
   }
 }

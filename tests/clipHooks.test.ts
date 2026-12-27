@@ -34,6 +34,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   target: { value: "00", unit: "", label: "canvasHitNext" },
   shatter: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
   colorMatch: { value: "00", unit: "/ 00", label: "canvasSegmentsLeft" },
+  grow: { value: "100", unit: "%", label: "canvasGrowShare" },
+  lines: { value: "000", unit: "/ 000", label: "canvasStringsLabel" },
+  paint: { value: "100", unit: "%", label: "canvasPainted" },
+  portal: { value: "000", unit: "", label: "canvasPortalTeleports" },
 };
 
 /**

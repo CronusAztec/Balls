@@ -1,4 +1,7 @@
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import type { Portal, PortalJump } from "@/lib/physics/modes/portal";
+import { HOUSE_STRIKE, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { drawHouseRing, houseFrame, houseRingReach, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * --- portal-charges --- Canvas drawing of the Portal mode (lib/physics/modes/portal.ts), moved out of Canvas.tsx and made to read
@@ -313,11 +316,177 @@ function drawCrumble(ctx: CanvasRenderingContext2D, p: Portal, angle: number, ag
   ctx.restore();
 }
 
+// --- plate-redesign ---
+/*
+ * Portal in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where `drawPortals()` and
+ * `drawPortalGhost()` draw what they drew): pads in pairs on a bone ring, and nothing else.
+ *  - No wash, no glow under the ring, no swirl, no target dot, no dashed tie, no pips. The ring is the canvas' own line.
+ *  - A pair is two pads of one pigment: flat arcs on the rim, as wide as the mouth the mode tests. The pigments are the
+ *    ordered set in its order, without the two the picture has given away already: vermilion is the ball's and bone is the
+ *    ring's (`portalHousePigment()`). The physics gives each pair a colour of its own (PORTAL_COLORS): it is left there and
+ *    mapped here by the pair's index.
+ *  - A pad's charges are its depth: full, it reaches PORTAL_HOUSE.full lines into the ring; every jump takes a step off
+ *    it, so a pair that is nearly spent is thin (`portalHousePadDepth()`).
+ *  - A jump: both pads swell and settle (houseFeed.ts `houseSwell()`), one flat line in the pair's pigment, as broad as
+ *    the ball, joins them, stays whole and then follows the ball out, and one 3 px ring widens once from the pad the
+ *    ball came out of.
+ *  - A burn-out: the pads thin to nothing and their pieces fall in, flat, in the pigment; the exit is the gap in the ring.
+ *  - After the escape: the ring as a 3 px ghost with its exits open, the pairs still standing as 3 px arcs in their pigment.
+ */
+export const PORTAL_HOUSE = {
+  /** A pad with every charge, and one with a single charge left, in lines of the look (8 px at 1080), measured into the ring. */
+  full: 3.6,
+  least: 1.5,
+  /** How much deeper a pad swells at a jump (lines), and how broad the jump's line is (lines). */
+  swell: 2.6,
+  beam: 4.5,
+  /** How long the jump's line and its one ring last (simulation ms), and how far the ring widens (a share of the square's side). */
+  beamMs: 500,
+  /** The share of its life the jump line stays whole, before it leaves the entry pad. */
+  beamHold: 0.7,
+  ringMs: 560,
+  ring: 0.11,
+} as const;
+
+/** The pigments a pair can take: the ordered set in its order without vermilion (the ball's) and bone (the ring's). */
+const PORTAL_HOUSE_PIGMENTS: readonly string[] = [CLIP.cobalt, CLIP.amber, CLIP.viridian, CLIP.violet, CLIP.rose, CLIP.teal];
+
+/** The pigment of pair `id` in the house look (it starts over after the sixth pair). */
+export function portalHousePigment(id: number): string {
+  const n = PORTAL_HOUSE_PIGMENTS.length;
+  return PORTAL_HOUSE_PIGMENTS[(((Number.isFinite(id) ? Math.trunc(id) : 0) % n) + n) % n];
+}
+
+/** How deep a pad with `left` of `max` charges reaches into the ring, in lines: PORTAL_HOUSE.full with all of them, .least with one. */
+export function portalHousePadDepth(left: number, max: number): number {
+  if (!(max > 1)) return PORTAL_HOUSE.full;
+  const k = Math.max(0, Math.min(1, (left - 1) / (max - 1)));
+  return PORTAL_HOUSE.least + (PORTAL_HOUSE.full - PORTAL_HOUSE.least) * k;
+}
+
+/** A pad: a flat arc from the ring's outer edge `depth` px inwards, across the mouth at `angle`. */
+function drawHousePad(ctx: CanvasRenderingContext2D, o: PortalRenderOptions, h: HouseFrame, angle: number, halfWidth: number, depth: number, color: string) {
+  if (!(depth > 0)) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = depth;
+  ctx.beginPath();
+  ctx.arc(o.cx, o.cy, Math.max(0, o.radius + h.line / 2 - depth / 2), angle - halfWidth, angle + halfWidth);
+  ctx.stroke();
+}
+
+/** How much of the jump line has left the entry pad at this age (0 whole, 1 gone). */
+export function portalHouseBeamGone(ageMs: number): number {
+  const k = ageMs / PORTAL_HOUSE.beamMs;
+  if (!(k > PORTAL_HOUSE.beamHold)) return 0;
+  return Math.min(1, (k - PORTAL_HOUSE.beamHold) / (1 - PORTAL_HOUSE.beamHold));
+}
+
+function drawPortalsHouse(ctx: CanvasRenderingContext2D, portals: readonly Portal[], jump: PortalJump, o: PortalRenderOptions, h: HouseFrame) {
+  const jumpAge = jump.portal >= 0 ? o.nowMs - jump.ms : -1;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
+  for (const p of portals) {
+    const color = portalHousePigment(p.id);
+    if (p.exhausted) {
+      // a burn-out: the pads thin to nothing, their pieces fall in and fade (fixed by their index: the same every replay)
+      const age = o.nowMs - p.burnMs;
+      if (!(age >= 0 && age < CRUMBLE_MS)) continue;
+      const k = age / CRUMBLE_MS;
+      const size = Math.max(2.5, 2.2 * h.line);
+      for (const angle of [p.angleA, p.angleB]) {
+        ctx.globalAlpha = 1;
+        drawHousePad(ctx, o, h, angle, p.halfWidth, PORTAL_HOUSE.least * h.line * (1 - k) * (1 - k), color);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 1 - k;
+        for (let i = 0; i < SHARDS; i++) {
+          const along = angle + (i / (SHARDS - 1) - 0.5) * 2 * p.halfWidth;
+          const fall = (0.04 + 0.03 * ((i * 7) % 5)) * o.radius * (k + 1.5 * k * k);
+          const r = o.radius - fall;
+          const x = o.cx + r * Math.cos(along);
+          const y = o.cy + r * Math.sin(along);
+          const spin = (i % 2 === 0 ? 1 : -1) * 4 * k + i;
+          ctx.beginPath();
+          ctx.moveTo(x + size * Math.cos(spin), y + size * Math.sin(spin));
+          ctx.lineTo(x + size * Math.cos(spin + 2.3), y + size * Math.sin(spin + 2.3));
+          ctx.lineTo(x + 0.6 * size * Math.cos(spin + 4.2), y + 0.6 * size * Math.sin(spin + 4.2));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      continue;
+    }
+    const left = Math.max(0, p.maxUses - p.uses);
+    const swell = jump.portal === p.id ? houseSwell(jumpAge, HOUSE_STRIKE.ms) : 0;
+    const depth = (portalHousePadDepth(left, p.maxUses) + PORTAL_HOUSE.swell * swell) * h.line;
+    drawHousePad(ctx, o, h, p.angleA, p.halfWidth, depth, color);
+    drawHousePad(ctx, o, h, p.angleB, p.halfWidth, depth, color);
+  }
+  // the jump: one flat line in the pair's pigment from the pad the ball went into to its twin; it stays whole, then leaves
+  // the entry pad and follows the ball out
+  if (jumpAge >= 0 && jumpAge < PORTAL_HOUSE.beamMs) {
+    const gone = portalHouseBeamGone(jumpAge);
+    const r = o.radius - h.line / 2;
+    const fx = o.cx + r * Math.cos(jump.fromAngle);
+    const fy = o.cy + r * Math.sin(jump.fromAngle);
+    const tx = o.cx + r * Math.cos(jump.toAngle);
+    const ty = o.cy + r * Math.sin(jump.toAngle);
+    ctx.strokeStyle = portalHousePigment(jump.portal);
+    ctx.lineCap = "round";
+    ctx.lineWidth = PORTAL_HOUSE.beam * h.line;
+    ctx.beginPath();
+    ctx.moveTo(fx + (tx - fx) * gone, fy + (ty - fy) * gone);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // and one 3 px ring from the pad the ball came out of, inside the picture
+  if (jumpAge >= 0 && jumpAge < PORTAL_HOUSE.ringMs) {
+    const x = o.cx + o.radius * Math.cos(jump.toAngle);
+    const y = o.cy + o.radius * Math.sin(jump.toAngle);
+    const from = 1.5 * h.line;
+    drawHouseRing(ctx, x, y, from, houseRingReach(x, y, from, PORTAL_HOUSE.ring * h.side, o.cx, o.cy, h), jumpAge / PORTAL_HOUSE.ringMs, h);
+  }
+}
+
+/** After the escape in the house look: the ring as a 3 px ghost with its exits open, the pairs still standing as 3 px arcs in their pigment. */
+function drawPortalGhostHouse(ctx: CanvasRenderingContext2D, portals: readonly Portal[], o: PortalRenderOptions, h: HouseFrame) {
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
+  ctx.lineWidth = h.hair;
+  ctx.strokeStyle = CLIP.ghost;
+  ctx.beginPath();
+  traceRing(ctx, o, o.radius);
+  ctx.stroke();
+  for (const p of portals) {
+    if (p.exhausted) continue;
+    ctx.strokeStyle = portalHousePigment(p.id);
+    ctx.lineWidth = 2 * h.hair;
+    for (const a of [p.angleA, p.angleB]) {
+      ctx.beginPath();
+      ctx.arc(o.cx, o.cy, o.radius, a - p.halfWidth, a + p.halfWidth);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 /**
  * The portals of a ring still standing: the wash and the glowing ring under them (--- portal-fill ---), the live pairs (the last
  * one pulsing), a jump's beam, the burnt-out ones crumbling. Inside the camera transform.
  */
 export function drawPortals(ctx: CanvasRenderingContext2D, portals: readonly Portal[], jump: PortalJump, o: PortalRenderOptions) {
+  // --- plate-redesign --- (the house look: pads in pairs on the canvas' own ring)
+  const house = houseFrame();
+  if (house) {
+    drawPortalsHouse(ctx, portals, jump, o, house);
+    return;
+  }
   drawPortalWash(ctx, portals, jump, o); // --- portal-fill ---
   drawPortalRing(ctx, o);
   const last = lastLivePair(portals);
@@ -380,6 +549,12 @@ export function drawPortals(ctx: CanvasRenderingContext2D, portals: readonly Por
 
 /** After the escape: the ring ghosted with the exits the burnt-out portals left open, and the portals still standing, faint. */
 export function drawPortalGhost(ctx: CanvasRenderingContext2D, portals: readonly Portal[], o: PortalRenderOptions, wallColor: string, jump?: PortalJump) {
+  // --- plate-redesign --- (the house look: a 3 px ghost with its exits open, no wash)
+  const house = houseFrame();
+  if (house) {
+    drawPortalGhostHouse(ctx, portals, o, house);
+    return;
+  }
   if (jump) drawPortalWash(ctx, portals, jump, o); // --- portal-fill --- (the colour of the last jump stays under the end card)
   const gaps: [number, number][] = [];
   for (const p of portals) {

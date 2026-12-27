@@ -4536,6 +4536,8 @@ export default function Simulator() {
       frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
       segmentsLeft: t("Simulator.canvasSegmentsLeft"),
       hitNext: t("Simulator.canvasHitNext"),
+      growShare: t("Simulator.canvasGrowShare"), // --- plate-redesign --- (Grow's and Lines' counters in the head block)
+      stringsLabel: t("Simulator.canvasStringsLabel"),
       segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
       hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
       locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
