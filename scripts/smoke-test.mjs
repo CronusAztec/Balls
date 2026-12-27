@@ -24685,7 +24685,7 @@ await smokeBlock("drawing-machine", async () => {
   const hFinder = await page.getByRole("button", { name: /Find \d+s Simulation/ }).count();
   check(
     "Drawing Machines' harmonograph runs a full 24 s cycle at 4×: the trace drawn, the paper scrolls once, the next sheet at the seam, the cream title, no finder",
-    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /^700 [\d.]+px "Archivo", sans-serif$/.test(hHud) /* --- plate-redesign --- (the clip's text face: the serif went) */ && hFinder === 0,
+    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /^(?:bold|700) [\d.]+px "?Archivo"?, sans-serif$/.test(hHud) /* --- plate-redesign --- (the clip's text face: the serif went) */ && hFinder === 0,
     `(${JSON.stringify({ section: hSection, cycle: h.dmCycle, loopCycle: h.loopCycle, ...hMax, ratchets: h.dmRatchets, drones: h.dmDrones, cycleIndex: h.dmCycleIndex, hud: h.loopHud, title: hHud, finder: hFinder })})`,
   );
 
