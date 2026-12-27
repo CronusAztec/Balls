@@ -24644,8 +24644,8 @@ await smokeBlock("brick-rebuild", async () => {
 await smokeBlock("drawing-machine", async () => {
 // --- drawing-machine ---
 // Drawing Machines (the loop family's harmonograph and orbit flowers): one full cycle of each machine at 4× – the harmonograph
-// draws its trace, the paper scrolls exactly once (data-dm-scrolls) and the next sheet starts at the seam, the cream serif title
-// is drawn; the Earth and Venus preset's year counter reaches 8.0 (data-dm-peak-year), the five conjunctions are marked, the
+// draws its trace, the paper scrolls exactly once (data-dm-scrolls) and the next sheet starts at the seam, the cream title
+// is drawn in the clip's text face; the Earth and Venus preset's year counter reaches 8.0 (data-dm-peak-year), the five conjunctions are marked, the
 // rewind runs it back to 0.0 (data-dm-rewound-to) with one wash, and the HUD draws "year 8.0" in tabular digits; a link carries the dm… keys into
 // the panel and the cycle, the machine switch moves the page to the orbits' sky, Find Simulation stays hidden (the drawing is the
 // same for every seed), and a fast export with Export whole loops keeps two whole 5 s cycles.
@@ -24685,7 +24685,7 @@ await smokeBlock("drawing-machine", async () => {
   const hFinder = await page.getByRole("button", { name: /Find \d+s Simulation/ }).count();
   check(
     "Drawing Machines' harmonograph runs a full 24 s cycle at 4×: the trace drawn, the paper scrolls once, the next sheet at the seam, the cream title, no finder",
-    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /Georgia/.test(hHud) && hFinder === 0,
+    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /^700 [\d.]+px "Archivo", sans-serif$/.test(hHud) /* --- plate-redesign --- (the clip's text face: the serif went) */ && hFinder === 0,
     `(${JSON.stringify({ section: hSection, cycle: h.dmCycle, loopCycle: h.loopCycle, ...hMax, ratchets: h.dmRatchets, drones: h.dmDrones, cycleIndex: h.dmCycleIndex, hud: h.loopHud, title: hHud, finder: hFinder })})`,
   );
 

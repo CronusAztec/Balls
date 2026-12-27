@@ -27,7 +27,7 @@ import {
   type CaptionEngineView,
   type CaptionRenderOptions,
 } from "@/lib/captions";
-import { CLIP_STACK } from "./clipType"; // --- plate-redesign ---
+import { TEXT_STACK } from "./clipType"; // --- plate-redesign ---
 
 /**
  * Drawing of the animated captions (lib/captions.ts), created once with the canvas loop. `draw()` runs in screen
@@ -56,7 +56,7 @@ export interface CaptionView extends CaptionBounds {
   winner?: string;
 }
 
-const FONT_FAMILY = CLIP_STACK; // --- plate-redesign --- (the clip's narrow face; clipType.ts)
+const FONT_FAMILY = TEXT_STACK; // --- plate-redesign --- (the clip's text face, Archivo at its normal width: a caption is a running sentence at a size its author set, as wide and as heavy as it was; clipType.ts)
 const MAX_LINES = 3;
 
 /** Wrapped lines of one text, cached until the text, the font or the width changes. */
@@ -134,7 +134,7 @@ class CaptionSlot {
   fonts(fs: number) {
     if (fs === this.fs) return;
     this.fs = fs;
-    this.font = `600 ${fs}px ${FONT_FAMILY}`;
+    this.font = `700 ${fs}px ${FONT_FAMILY}`;
     this.answerFont = `900 ${1.25 * fs}px ${FONT_FAMILY}`;
   }
 }

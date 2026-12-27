@@ -152,7 +152,7 @@ describe("loop HUD: words and colours", () => {
     drawLoopHud(dark.ctx, 1080, { title: "it grows", subtitle: "will it fill?", counter: "12 bounces", light: false }, loopHudLayout(1080, 1920));
     expect(dark.texts.map((t) => t.text)).toEqual(["it grows", "will it fill?", "12 bounces"]);
     expect(dark.texts[0].fill).toBe("#ffffff");
-    expect(dark.texts[0].font).toMatch(/^600 \d+px "Archivo Clip", "Archivo", sans-serif$/); // --- plate-redesign --- (the clip's narrow face at 600, no system stack)
+    expect(dark.texts[0].font).toMatch(/^700 \d+px "Archivo", sans-serif$/); // --- plate-redesign --- (the clip's text face at the old bold's weight and width, no system stack)
     expect(dark.texts[2].fill).toBe(LOOP_HUD_AMBER);
     expect(dark.lines).toHaveLength(1);
     const light = recordingContext();
