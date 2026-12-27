@@ -449,14 +449,15 @@
   }
 }
 
-/* Range inputs: a 4 px track inside a 20 px hit area, the fill drawn by sliderStyle(), a plain thumb – no transition. */
+/* Range inputs: a 2 px track inside a 20 px hit area, the fill drawn by sliderStyle(), a plain 14 px ink thumb – no
+   transition. (--- plate-redesign --- the track was 4 px, and the thumb wore a 3 px ring of the ground.) */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   height: 20px;
   border-radius: 9999px;
   background-color: transparent;
-  background-size: 100% 4px !important;
+  background-size: 100% 2px !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   cursor: pointer;
@@ -478,7 +479,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 9999px;
   background: var(--color-ink);
   border: 0;
-  box-shadow: 0 0 0 3px var(--color-bg);
+  box-shadow: none;
   cursor: pointer;
   transition: none;
 }
@@ -492,7 +493,7 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 9999px;
   background: var(--color-ink);
   border: 0;
-  box-shadow: 0 0 0 3px var(--color-bg);
+  box-shadow: none;
   cursor: pointer;
   transition: none;
 }
@@ -517,13 +518,13 @@ input[type="range"]:focus-visible {
   outline-offset: 3px;
 }
 input[type="range"]:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-ink);
 }
 input[type="range"]:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px var(--color-bg), 0 0 0 5px var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-ink);
 }
 /* --- phone-studio --- (round three S1.1) on a touch screen a slider fits a thumb: a 32 px hit area and a 24 px thumb (it
-   was 20 px with a 14 px thumb, as with a mouse). The track is drawn 4 px high as before. Outside every layer, as the
+   was 20 px with a 14 px thumb, as with a mouse). The track is drawn 2 px high, as with a mouse. Outside every layer, as the
    rules above: a rule inside one loses to them. */
 @media (pointer: coarse) {
   input[type="range"] {
@@ -557,38 +558,46 @@ input[type="color"]::-webkit-color-swatch {
   border-radius: 4px;
 }
 
-/* Checkboxes drawn as switches (the role stays checkbox): Show Advanced Options and friends. */
+/* --- plate-redesign --- A checkbox and a radio button are the browser's own, ticked in the ink (the browser picks the
+   tick's colour against it: the ground's, on both grounds). */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-ink);
+}
+
+/* Checkboxes drawn as switches (the role stays checkbox): Show Advanced Options and friends. --- plate-redesign --- 36 × 20,
+   an outlined track that fills with the ink when on: the switch of components/ui/Switch.tsx. */
 input[type="checkbox"].switch {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
-  width: 32px;
-  height: 18px;
+  width: 36px;
+  height: 20px;
   flex-shrink: 0;
   margin: 0;
-  border-radius: 9999px;
-  background: var(--color-surface-3);
+  border-radius: 10px;
+  background: transparent;
   border: 1px solid var(--color-line-strong);
   cursor: pointer;
 }
 input[type="checkbox"].switch::after {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: var(--color-ink-2);
+  background: var(--color-ink-3);
   transition: transform 150ms var(--ease-out);
 }
 input[type="checkbox"].switch:checked {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
 }
 input[type="checkbox"].switch:checked::after {
-  background: var(--color-accent-ink);
-  transform: translateX(14px);
+  background: var(--color-bg);
+  transform: translateX(16px);
 }
 
 /* Thin scrollbars on the desk. */
@@ -1825,13 +1834,14 @@ dialog.ui-dialog[open] {
    current border, a Try link's top margin): the utilities layer comes after this one, so those always win. `group` stays at
    the call sites too (Tailwind cannot @apply it). */
 @layer components {
-  /* the gallery's shelf chips: radio buttons drawn as chips, without scripts (gallery/page.tsx) */
+  /* the gallery's shelf chips: radio buttons drawn as chips, without scripts (gallery/page.tsx). --- plate-redesign --- a
+     chip is an outlined toggle with radius 4, filled with the ink when chosen: it was a pill */
   .chip-shelf {
-    @apply inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11;
+    @apply inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-line-strong px-3 text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
   }
   /* --- gallery-every-mode --- a mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target) */
   .chip-mode {
-    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent [@media(pointer:coarse)]:min-h-11;
+    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
   }
   /* the poster card (PosterCard.tsx): the picture's square (its border colour is the caller's state), the placeholder ring a
      loading picture covers, the picture and the name */

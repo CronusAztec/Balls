@@ -2,19 +2,20 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * --- site-redesign --- A panel: a surface-1 block with a hairline and the 10 px panel radius; an optional header with a
- * mono eyebrow title and actions. Elevation comes from the surface step, not a shadow.
+ * --- site-redesign --- A panel: a titled block of a page or of the desk, with optional actions beside its title.
+ * --- plate-redesign --- A panel is a column with a hairline above it, not a card: no box, no fill, no radius. Its title
+ * is a group label, 13 px in the third ink, in sentence case. Rows inside it are the caller's (label left, control right).
  */
 export default function Panel({ title, actions, children, className, bodyClassName, as: Tag = "section", ...rest }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; as?: "section" | "div" | "aside" } & Record<`data-${string}`, string | undefined>) {
   return (
-    <Tag className={cx("rounded-xl border border-line bg-surface-1", className)} {...rest}>
+    <Tag className={cx("border-t border-line", className)} {...rest}>
       {(title || actions) && (
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          {title && <h3 className="eyebrow text-ink-3">{title}</h3>}
+        <div className="flex min-h-10 items-center justify-between gap-3 pt-3">
+          {title && <h3 className="type-small font-medium text-ink-3">{title}</h3>}
           {actions}
         </div>
       )}
-      <div className={cx("p-4", bodyClassName)}>{children}</div>
+      <div className={cx("py-3", bodyClassName)}>{children}</div>
     </Tag>
   );
 }

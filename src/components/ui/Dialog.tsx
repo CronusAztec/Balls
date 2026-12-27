@@ -9,7 +9,10 @@ import { IconClose } from "./icons";
  * is open, so the focus stays inside; Esc and a click on the scrim close it; the focus goes back to whatever opened it.
  * Render it only while it is open ({open && <Dialog …/>}) – nothing of it stays in the page when closed.
  *
- * `placement`: "center" (palette, picker) or "bottom" / "right" sheets (the header's mobile menu).
+ * `placement`: "center" (the picker), "top" (the palette) or the "bottom" / "right" sheets.
+ * --- plate-redesign --- A sheet of surface-1 with a 1 px control border, radius 4, no shadow: a title, a close button and,
+ * by the design's rule, at most one solid button inside. The scrim is the ground at 60 % (globals.css). On a phone (under
+ * 640 px) a centred dialog is a bottom sheet: as wide as the screen, on its foot, with a 44 px head.
  */
 export interface DialogProps {
   onClose: () => void;
@@ -30,10 +33,11 @@ export interface DialogProps {
 }
 
 const PLACEMENT: Record<NonNullable<DialogProps["placement"]>, string> = {
-  center: "m-auto w-[min(960px,calc(100vw-32px))] max-h-[min(760px,calc(100dvh-32px))] rounded-xl",
-  top: "mx-auto mt-[12vh] mb-auto w-[min(640px,calc(100vw-32px))] max-h-[min(560px,calc(100dvh-24vh))] rounded-xl",
-  bottom: "mt-auto mb-0 mx-0 w-full max-w-none max-h-[85dvh] rounded-t-xl",
-  right: "ml-auto mr-0 my-0 h-dvh max-h-none w-[min(360px,100vw)] rounded-none",
+  center:
+    "m-auto w-[min(960px,calc(100vw-32px))] max-h-[min(760px,calc(100dvh-32px))] rounded-md border max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
+  top: "mx-auto mt-[12vh] mb-auto w-[min(640px,calc(100vw-32px))] max-h-[min(560px,calc(100dvh-24vh))] rounded-md border",
+  bottom: "mt-auto mb-0 mx-0 w-full max-w-none max-h-[85dvh] rounded-t-md border-t",
+  right: "ml-auto mr-0 my-0 h-dvh max-h-none w-[min(360px,100vw)] rounded-none border-l",
 };
 
 export default function Dialog({ onClose, title, hideTitle = false, children, className, bodyClassName, placement = "center", initialFocus, closeLabel, headerAside, id }: DialogProps) {
@@ -70,7 +74,8 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
       id={id}
       aria-modal="true"
       aria-labelledby={titleId}
-      className={cx("ui-dialog fixed inset-0 overflow-hidden border-0 bg-surface-1 p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-transparent", PLACEMENT[placement], className)}
+      data-placement={placement}
+      className={cx("ui-dialog fixed inset-0 overflow-hidden border-line-strong bg-surface-1 p-0 text-ink backdrop:bg-transparent", PLACEMENT[placement], className)}
       onMouseDown={(e) => {
         // A press on the scrim (the dialog element itself, outside its content) closes it.
         if (e.target === e.currentTarget) onCloseRef.current();
@@ -82,8 +87,8 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
             {title}
           </h2>
         ) : (
-          <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
-            <h2 id={titleId} className="min-w-0 flex-1 truncate font-sans text-md font-medium tracking-normal text-ink">
+          <div className={cx("flex h-14 shrink-0 items-center gap-3 border-b border-line px-4", (placement === "center" || placement === "bottom") && "max-sm:h-11 max-sm:pr-0")}>
+            <h2 id={titleId} className="min-w-0 flex-1 truncate font-sans text-base font-semibold tracking-normal text-ink">
               {title}
             </h2>
             {headerAside}
@@ -92,7 +97,7 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
               data-dialog-close=""
               onClick={() => onCloseRef.current()}
               aria-label={closeLabel}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors duration-150 hover:bg-surface-2 hover:text-ink active:bg-surface-3 cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
             >
               <IconClose />
             </button>

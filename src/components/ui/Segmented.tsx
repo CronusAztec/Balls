@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * --- site-redesign --- A segmented control: a labelled group of aria-pressed buttons (one is on). The active segment
- * takes the accent; the rest sit on the surface. Used for small exclusive choices (speeds, layouts, frame rates). Every
- * segment is a 32 px target, 44 px on touch screens.
+ * --- site-redesign --- A segmented control: a labelled group of aria-pressed buttons (one is on). Used for small
+ * exclusive choices (speeds, layouts, frame rates). Every segment is a 32 px target, 44 px on touch screens.
+ * --- plate-redesign --- One outlined box with a line between its cells; the chosen cell is filled with the ink.
  */
 export interface SegmentedOption<T> {
   value: T;
@@ -35,7 +35,7 @@ export default function Segmented<T extends string | number>({
   mono?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className={cx("inline-flex items-center gap-0.5 rounded-md border border-line bg-surface-1 p-0.5", className)}>
+    <div role="group" aria-label={label} className={cx("inline-flex items-stretch rounded-md border border-line-strong", className)}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -48,11 +48,11 @@ export default function Segmented<T extends string | number>({
             disabled={disabled || o.disabled}
             onClick={() => onChange(o.value)}
             className={cx(
-              "inline-flex items-center justify-center rounded-[5px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:min-h-11",
+              "inline-flex items-center justify-center border-l border-line-strong font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 first:rounded-l-[3px] first:border-l-0 last:rounded-r-[3px] disabled:cursor-not-allowed disabled:text-ink-3 [@media(pointer:coarse)]:min-h-11",
               // --- review fix (site-redesign) --- 32 px targets either way (44 px on touch); xs is the narrower one
               size === "xs" ? "h-8 min-w-8 px-1.5 text-xs" : "h-8 min-w-8 px-2.5 text-sm",
               mono && "num",
-              on ? "bg-accent text-accent-ink" : "text-ink-2 hover:bg-surface-3 hover:text-ink",
+              on ? "bg-ink text-bg" : "text-ink-2 hover:bg-surface-1 hover:text-ink active:bg-surface-2",
             )}
           >
             {o.label}

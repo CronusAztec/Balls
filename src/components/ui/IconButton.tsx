@@ -4,6 +4,8 @@ import { cx } from "./cx";
 /*
  * --- site-redesign --- A square icon-only button: the label is its accessible name (aria-label) and shows as a tooltip
  * on hover and keyboard focus. 32 px (sm) or 40 px (md); 44 px on touch screens.
+ * --- plate-redesign --- A quiet button: no border, surface-1 under the pointer, surface-2 while pressed or active. Its
+ * tooltip is the ink box with the ground's colour for its words, 13 px.
  */
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
@@ -28,9 +30,9 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
       type={type}
       aria-label={label}
       className={cx(
-        "group/ib relative inline-flex shrink-0 items-center justify-center rounded-md cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
+        "group/ib relative inline-flex shrink-0 items-center justify-center rounded-md cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:bg-transparent [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
         size === "sm" ? "h-8 w-8" : "h-10 w-10",
-        active ? "bg-surface-3 text-ink" : "text-ink-2 hover:text-ink hover:bg-surface-2",
+        active ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-1 hover:text-ink active:bg-surface-2",
         className,
       )}
       {...rest}
@@ -40,7 +42,7 @@ const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconB
         <span
           aria-hidden="true"
           className={cx(
-            "pointer-events-none absolute z-50 whitespace-nowrap rounded-md border border-line bg-surface-3 px-2 py-1 text-xs font-medium text-ink opacity-0 transition-opacity duration-150 group-hover/ib:opacity-100 group-focus-visible/ib:opacity-100",
+            "pointer-events-none absolute z-50 whitespace-nowrap rounded-md bg-ink px-2.5 py-1.5 text-sm font-normal text-bg opacity-0 transition-opacity duration-150 group-hover/ib:opacity-100 group-focus-visible/ib:opacity-100",
             TIP[tooltip],
           )}
         >

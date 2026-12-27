@@ -22,6 +22,9 @@ import { scrollBehavior } from "@/lib/reducedMotion"; // --- studio-fit ---
  * short one where its labels are two short lines, "Arenas" for "Arenas & Split Screen"). The button keeps the full label as
  * its name (aria-label) and its title, so a screen reader and a hover read the whole name at every width. (C-g4 review) A short
  * label the same as the label is none: a language whose whole label fits the strip gives it as its short one.
+ * --- plate-redesign --- The hover label is the tooltip of the design: the ink box with the ground's colour for its words,
+ * 13 px, radius 4, no border and no shadow. How an item looks (a word with a 2 px ink line when it is the current one) is
+ * the strip's own stylesheet.
  */
 export interface TabStripItem {
   id: string;
@@ -141,7 +144,7 @@ export default function TabStrip({
           <span
             aria-hidden="true"
             data-tab-tip={tip.id}
-            className={cx("pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-line bg-surface-3 px-2 py-1 text-xs font-medium text-ink shadow-[var(--shadow-float)] animate-fadeIn", tooltipClassName)}
+            className={cx("pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1.5 text-sm font-normal text-bg animate-fadeIn", tooltipClassName)}
             style={{ left: tip.x + 8, top: tip.y }}
           >
             {tip.label}

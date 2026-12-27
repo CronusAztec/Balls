@@ -7,7 +7,8 @@ import { cx } from "./cx";
 /*
  * --- site-redesign --- The small info tooltip next to a control's label (the API the panel has always used:
  * <Tooltip text="…" />). The text stays in the DOM – it is part of the control's description for screen readers and
- * of the names tools match – and shows on hover in a surface-3 bubble.
+ * of the names tools match – and shows on hover in a bubble. --- plate-redesign --- The bubble is the ink box with the
+ * ground's colour for its words (a bone box on the plate), 13 px, radius 4, no border.
  * --- studio-fit --- It also opens without a mouse: a tap toggles it (a tap anywhere else closes it), and the keyboard's
  * Tab stops on it and shows it until the focus leaves or Escape is pressed. On a touch screen its target is 24 px. The
  * bubble stays inside the box that clips it (the panel's scroll box, a dialog, the window): it lines up with the icon's
@@ -72,7 +73,7 @@ export default function Tooltip({ text }: { text: string }) {
       window.removeEventListener("resize", measure);
     };
   }, [open]);
-  const bubbleClass = "pointer-events-none z-50 w-56 max-w-[calc(100vw-32px)] rounded-md border border-line bg-surface-3 px-2.5 py-2 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink whitespace-normal";
+  const bubbleClass = "pointer-events-none z-50 w-56 max-w-[calc(100vw-32px)] rounded-md bg-ink px-2.5 py-2 text-left text-sm font-normal normal-case leading-snug tracking-normal text-bg whitespace-normal";
   const onClick = (e: MouseEvent<HTMLSpanElement>) => {
     // (inside a <label> a click would check its switch or focus its field: the tap is the tooltip's alone)
     e.preventDefault();

@@ -2,19 +2,25 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx } from "./cx";
 
 /*
- * --- site-redesign --- Buttons. One primary action per view (the accent fill); secondary on a surface with a hairline;
- * ghost for quiet actions; danger for the destructive / stop states. Two sizes: sm 32 px, md 40 px (44 px on touch).
- * `buttonClass()` styles links (next-intl <Link>, <a>) the same way.
+ * --- site-redesign --- Buttons. `buttonClass()` styles links (next-intl <Link>, <a>) the same way.
+ * --- plate-redesign --- One solid button a view, the next thing to do: `primary`, the ink on paper and the bone on the
+ * plate (the ground's own colour stands on it). Every other button is outlined (`secondary`: a 1 px control border), quiet
+ * (`ghost`: no border) or a text link. `danger` is the destructive one: danger text and border, never a solid red. Four
+ * heights: xl 52 px for a page's main action, lg 44 px on pages, md 40 px (the transport; 44 px on touch), sm 32 px in
+ * dense panels (44 px on touch). Hover is the ink border on surface-1, pressed is surface-2, disabled is the third ink on
+ * a hairline. No pill, no glow: radius 4, and the focus ring is the page's (globals.css).
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md";
+export type ButtonSize = "sm" | "md" | "lg" | "xl";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
 const SIZES: Record<ButtonSize, string> = {
   sm: "h-8 px-3 text-sm [@media(pointer:coarse)]:min-h-11",
   md: "h-10 px-4 text-md [@media(pointer:coarse)]:min-h-11",
+  lg: "h-11 px-5 text-[0.9375rem]",
+  xl: "h-13 px-7 text-base",
 };
 // --- pay-buttons --- A button whose words can need two lines (a long label in a narrow column, the pricing page's "Cripto:
 // BTC, ETH, USDT y más de 300 monedas" at 320 px): the words wrap, centred, and the button grows from its size's height, so
@@ -24,12 +30,16 @@ const BASE_WRAP = BASE.replace("whitespace-nowrap", "whitespace-normal text-cent
 const WRAP_SIZES: Record<ButtonSize, string> = {
   sm: "min-h-8 px-3 py-1 text-sm leading-snug [@media(pointer:coarse)]:min-h-11",
   md: "min-h-10 px-4 py-2 text-md leading-snug [@media(pointer:coarse)]:min-h-11",
+  lg: "min-h-11 px-5 py-2 text-[0.9375rem] leading-snug",
+  xl: "min-h-13 px-7 py-3 text-base leading-snug",
 };
+// (a disabled button of any variant: the third ink, on a hairline where the variant has a border, on no fill)
+const OFF = "disabled:text-ink-3 aria-disabled:text-ink-3";
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-ink hover:bg-accent-strong",
-  secondary: "bg-surface-2 text-ink border border-line hover:bg-surface-3 hover:border-line-strong",
-  ghost: "text-ink-2 hover:text-ink hover:bg-surface-2",
-  danger: "bg-danger text-accent-ink hover:brightness-110",
+  primary: `border border-ink bg-ink text-bg hover:border-ink-2 hover:bg-ink-2 active:border-ink-2 active:bg-ink-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
+  secondary: `border border-line-strong text-ink hover:border-ink hover:bg-surface-1 active:bg-surface-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
+  ghost: `text-ink-2 hover:bg-surface-1 hover:text-ink active:bg-surface-2 disabled:bg-transparent aria-disabled:bg-transparent ${OFF}`,
+  danger: `border border-danger text-danger hover:bg-surface-1 active:bg-surface-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
 };
 
 export function buttonClass({ variant = "secondary", size = "md", block = false, wrap = false, className }: { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; wrap?: boolean; className?: string } = {}): string {
