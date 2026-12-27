@@ -3049,6 +3049,8 @@ export default function Simulator() {
       await audioRef.current?.start();
       // (the recorder copies the canvas as it is: a frame of the held start must be on it first – at most a few frames' wait)
       if (held) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
+      // --- plate-redesign --- (and a frame without the stage's preview of the head block: the clip's block is the compositor's)
+      if (canvasRef.current?.prepareRecording?.()) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, canvasRef.current?.framesDrawn() ?? 0, 500);
     } catch (err) {
       if (held) letGo(); // --- record-tap --- (S4.1: only a hold of its own; a found run's hold is the finder's)
       taps.starting = false; // --- record-tap ---

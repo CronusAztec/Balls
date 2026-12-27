@@ -348,7 +348,9 @@ export function headPlace(width: number, height: number): HeadPlace {
 /**
  * Where the canvas previews the block while nothing is recorded, on a `width` × `height` stage whose world square is
  * `side` wide with its centre at `cy`: in the bar above the square where the stage has one (exactly as a 9:16 clip),
- * else over the square's top margin at half size (the stage cannot shrink its world: pointers are mapped to it).
+ * else over the square's top margin at half size (the stage cannot shrink its world: pointers are mapped to it). The
+ * canvas keeps that second place for the frames a hand edits something on the picture, and gives every other frame the
+ * strip of `headStage()`.
  */
 export function headPreview(width: number, height: number, side: number, cy: number, insetTop = 0): { geometry: HeadGeometry; overSquare: boolean } {
   const u = side / CLIP_UNIT;
@@ -357,6 +359,40 @@ export function headPreview(width: number, height: number, side: number, cy: num
   if (top - insetTop >= HEAD.bar * u - 1e-6) return { geometry: { k: u, x0: left + HEAD.margin * u, x1: left + side - HEAD.margin * u, base: top - HEAD.gap * u }, overSquare: false };
   const k = 0.5 * u;
   return { geometry: { k, x0: left + 0.035 * side, x1: left + 0.965 * side, base: Math.max(top, insetTop) + (HEAD.numeral + 30) * k }, overSquare: true };
+}
+
+/** The live stage's strip (units of the square's side / 1080): its height, the block's scale in it and the baseline above the world. */
+export const HEAD_STAGE = { strip: 122, scale: 0.6, gap: 18 } as const;
+
+export interface HeadStage {
+  geometry: HeadGeometry;
+  /** How much smaller the stage's picture is drawn (about the middle of its bottom edge) to leave the strip free. */
+  shrink: number;
+  /** The strip's bottom edge: the top of the world's square as it is drawn. */
+  bottom: number;
+}
+
+/**
+ * The live stage's own strip, where the stage has no bar above its square (a `width` × `height` stage whose world square
+ * is `side` wide with its centre at `cy`; null where it has the bar, `headPreview()` then): the finished picture is drawn
+ * a little smaller, held at the middle of its bottom edge, and the strip that frees above the square carries the block at
+ * six tenths of its size. So the preview is what a clip is, the words above the world and nothing over it. Only the picture is
+ * scaled, after it is drawn: the world, the camera and the physics do not know (a pointer does: the canvas shows the
+ * picture at full size while something on it is edited by hand).
+ */
+export function headStage(width: number, height: number, side: number, cy: number, insetTop = 0): HeadStage | null {
+  const u = side / CLIP_UNIT;
+  const top = cy - side / 2;
+  if (top - insetTop >= HEAD.bar * u - 1e-6) return null;
+  const strip = HEAD_STAGE.strip * u;
+  const below = height - top;
+  if (!(below > 0) || !(height - insetTop - strip > 0)) return null;
+  const shrink = Math.min(1, (height - insetTop - strip) / below);
+  const bottom = height - below * shrink;
+  const drawn = side * shrink;
+  const left = (width - drawn) / 2;
+  const k = HEAD_STAGE.scale * u;
+  return { geometry: { k, x0: left + HEAD.margin * k, x1: left + drawn - HEAD.margin * k, base: bottom - HEAD_STAGE.gap * u }, shrink, bottom };
 }
 
 /* ------------------------------------------------------------------ the layout and the drawing */

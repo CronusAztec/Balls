@@ -8,6 +8,7 @@ import { CLIP, CLIP_INK_DARK, CLIP_INK_LIGHT } from "@/lib/clipLook";
 import { clipFont, textFont } from "@/lib/recording/clipText";
 import {
   HEAD,
+  HEAD_STAGE,
   beginHead,
   counterOfText,
   counterReserve,
@@ -23,6 +24,7 @@ import {
   headOpen,
   headPlace,
   headPreview,
+  headStage,
   headRightWidth,
   publishHead,
   publishedHead,
@@ -94,6 +96,40 @@ describe("where the head block lies", () => {
     expect(headPlace(1080, 1679).strip).toBe(true);
     expect(headPlace(1080, 1680).strip).toBe(false);
     expect(headPlace(1080, 1680).geometry.base).toBe(300 - 36);
+  });
+
+  it("a live stage with no bar above its square draws the picture a little smaller and lays the block in the strip that frees: nothing over the world", () => {
+    expect(HEAD_STAGE).toEqual({ strip: 122, scale: 0.6, gap: 18 });
+    // a phone stage: the square itself, 364 × 364
+    const phone = headStage(364, 364, 364, 182)!;
+    const u = 364 / 1080;
+    expect(phone.bottom).toBeCloseTo(122 * u, 9);
+    expect(phone.shrink).toBeCloseTo(1 - 122 / 1080, 9);
+    expect(phone.geometry.k).toBeCloseTo(0.6 * u, 9);
+    expect(phone.geometry.base).toBeCloseTo(phone.bottom - 18 * u, 9);
+    // the block spans the square as it is drawn, with the block's own margin
+    const drawn = 364 * phone.shrink;
+    expect(phone.geometry.x0).toBeCloseTo((364 - drawn) / 2 + 64 * phone.geometry.k, 9);
+    expect(phone.geometry.x1).toBeCloseTo((364 + drawn) / 2 - 64 * phone.geometry.k, 9);
+    // every word of the block is inside the strip: the label's top, the numeral's and a two-line hook's
+    const top = phone.geometry.base - Math.max((HEAD.labelRise + HEAD.label) * phone.geometry.k, (1 + HEAD.leading) * HEAD.hookTwo * 0.76 * phone.geometry.k);
+    expect(top).toBeGreaterThan(0);
+    expect(phone.geometry.base + 0.2 * HEAD.hook * phone.geometry.k).toBeLessThanOrEqual(phone.bottom);
+    // a desktop stage, 850 × 477 with its square 477 in the middle: the same strip, the square's column
+    const desk = headStage(850, 477, 477, 238.5)!;
+    expect(desk.shrink).toBeCloseTo(1 - 122 / 1080, 9);
+    expect(desk.geometry.x0).toBeGreaterThan((850 - 477) / 2);
+    expect(desk.geometry.x1).toBeLessThan((850 + 477) / 2);
+    // the picture shrinks by an eighth at most
+    expect(desk.shrink).toBeGreaterThan(0.88);
+    // a stage with the bar above its square needs no strip: the block lies in the bar as in a 9:16 clip
+    expect(headStage(400, 800, 400, 400)).toBeNull();
+    // a bar too low for the block: the picture gives only what is missing
+    const low = headStage(400, 440, 400, 240)!;
+    expect(low.bottom).toBeCloseTo(122 * (400 / 1080), 9);
+    expect(low.shrink).toBeGreaterThan(headStage(400, 400, 400, 200)!.shrink);
+    // an inset on top (a bar of the page over the stage) pushes the strip down
+    expect(headStage(364, 364, 364, 182, 40)!.bottom).toBeCloseTo(40 + 122 * u, 9);
   });
 
   it("the live stage previews it in the bar above the square where it has one, else at half size over the square's top", () => {

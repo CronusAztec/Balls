@@ -204,6 +204,24 @@ describe("the canvas' wiring of the house look", () => {
     expect(canvas).toContain("publishHead(canvas, house ? head : null);");
   });
 
+  it("gives the live stage's preview a strip above the world, not the picture's top: the frame's own pixels drawn smaller, never offline, in a recording or while obstacles are edited", () => {
+    expect(canvas).toContain("ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);");
+    expect(canvas).toContain("drawHead(ctx, block, stage.geometry);");
+    expect(canvas).toContain("headBottom = stage.bottom;");
+    // the strip comes before the live watermark pass, which is the canvas' last and keeps its own size
+    expect(canvas.indexOf("ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);")).toBeLessThan(canvas.indexOf("hud.topBand(Math.max(modeTopHud, headBottom));"));
+    // a recording's first frame is the canvas as it stands: the preview leaves the stage first, and the page waits for that frame
+    expect(canvas).toContain("const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;");
+    expect(canvas).toContain("} else if (headOff && preview.overSquare) {");
+    expect(canvas).toContain("headOffUntilRef.current = performance.now() + HEAD_OFF_MS;");
+    const page = read("src/components/simulator/Simulator.tsx");
+    const wait = "if (canvasRef.current?.prepareRecording?.()) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, canvasRef.current?.framesDrawn() ?? 0, 500);";
+    expect(page).toContain(wait);
+    expect(page.indexOf(wait)).toBeLessThan(page.indexOf("canvasRef.current?.setRecording(true, resolution);"));
+    // the block over the picture is left for the frames the strip cannot serve
+    expect(canvas).toContain("} else if (!offline && (!preview.overSquare || !recordingRef.current)) {");
+  });
+
   it("previews the block on the live stage only: an offline frame leaves it to the compositor, and a recording keeps it off the picture", () => {
     expect(canvas).toMatch(/if \(!offline && \(!preview\.overSquare \|\| !recordingRef\.current\)\) \{/);
   });

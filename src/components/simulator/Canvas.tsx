@@ -128,7 +128,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -383,6 +383,13 @@ export interface CanvasHandle {
    */
   setRecordingTap?: (tap: ((hud: LiveHud | null) => void) | null) => void;
   /**
+   * --- plate-redesign --- Called as a recording is about to start: the house look's preview of the head block (a strip of
+   * the stage above a picture drawn smaller, or the block over the picture) stays off the next frames, and the answer says
+   * whether the frame on the canvas carried it. The recorder copies the canvas as it stands for its first frame, so the page
+   * waits for one drawn frame when it did.
+   */
+  prepareRecording?: () => boolean;
+  /**
    * --- run-verdict --- (round four M3.3) The title of the verdict the canvas drew ("BLUE STAYS IN", "RED WINS!"), "" for none:
    * Mode Lab's end banner, a mode's end banner (the last of the stack) or the verdict plate a mode draws itself (the arenas' winner
    * card, LEVEL COMPLETE!, GAME OVER, the paddle's win card, Land Claim's verdict, the maze's winner). The title alone: the line
@@ -625,6 +632,9 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
   return { r: 6, g: 182, b: 212 };
 }
 
+/** --- plate-redesign --- How long the head block's preview stays off the stage for a recording about to start (prepareRecording()). */
+const HEAD_OFF_MS = 2000;
+
 /**
  * The canvas renderer. It runs its own requestAnimationFrame loop, advances the physics
  * engine (respecting pause and playback speed) and draws walls, mode overlays, balls,
@@ -704,6 +714,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   const recordingRef = useRef(false);
   const holdRunRef = useRef(false); // --- low-findings --- (holdRun(): the run waits at its seam for the recorder)
   const recordingTapRef = useRef<((hud: LiveHud | null) => void) | null>(null); // --- low-findings --- (setRecordingTap())
+  // --- plate-redesign --- (prepareRecording(): whether the last frame carried the head block's preview on the stage's own
+  // pixels, and until when it stays off for a recording that is about to start)
+  const headOnStageRef = useRef(false);
+  const headOffUntilRef = useRef(0);
   /** --- captions --- performance.now() when the current recording started, and the export frame it records into. */
   const clipStartRef = useRef(0);
   /** --- review fix (modes-gerald-odd) --- the camera's slow-motion lag when the recording started (the clip clock subtracts what it adds since). */
@@ -936,6 +950,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     framesDrawn: () => framesDrawnRef.current, // --- review fix (performance) ---
     holdRun: (on: boolean) => void (holdRunRef.current = on), // --- low-findings ---
     setRecordingTap: (tap) => void (recordingTapRef.current = tap), // --- low-findings ---
+    // --- plate-redesign ---
+    prepareRecording: () => {
+      headOffUntilRef.current = performance.now() + HEAD_OFF_MS;
+      return headOnStageRef.current;
+    },
     noteWallBreak: () => facesRef.current?.noteWallBreak(), // --- gerald-faces ---
     // --- themes
     paintRecordingBackground: (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
@@ -4373,23 +4392,61 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- low-findings --- The HUD is reported offline too: the fast export's compositor keeps its badge clear of it (the
       // offline renderer's hud()), and so does the page recorder's, which copies each frame before the live pass (its tap).
       // --- plate-redesign --- the house look's head block, closed and previewed: in the bar above the square where the stage
-      // has one (outside the exported square, so also while a clip is recorded), else over the square's top margin, and
-      // only while nothing is recorded: a clip's block is drawn by the compositor at export resolution (recorder.ts)
+      // has one (outside the exported square, so also while a clip is recorded), else in a strip of the stage's own above
+      // the world, and only while nothing is recorded: a clip's block is drawn by the compositor at export resolution
+      // (recorder.ts)
       let headBottom = 0;
       {
         const block = endHead();
         if (block) {
           const sq = Math.min(size.width, size.height);
           const preview = headPreview(size.width, size.height, sq, cy, !recordingRef.current && (size.width - sq) / 2 < 170 ? 52 : 0);
-          if (!offline && (!preview.overSquare || !recordingRef.current)) {
+          // (a stage with no bar above its square: the finished picture is drawn a little smaller and the block lies in the
+          // strip that frees above it, as in a clip, nothing over the world. Not while a clip is recorded, whose frames are
+          // these pixels, and not while obstacles are edited, whose pointers are mapped to the picture at full size)
+          // and not on the frames a recording about to start copies as they stand (prepareRecording())
+          const headOff = !offline && performance.now() < headOffUntilRef.current;
+          const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
+          headOnStageRef.current = false;
+          if (stage) {
+            const w = canvas.width * stage.shrink;
+            const h = canvas.height * stage.shrink;
+            const x = (canvas.width - w) / 2;
+            const y = canvas.height - h;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = "source-over";
+            ctx.shadowBlur = 0;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);
+            ctx.fillStyle = p.backgroundColor;
+            ctx.fillRect(0, 0, canvas.width, Math.ceil(y));
+            ctx.fillRect(0, Math.floor(y), Math.ceil(x), canvas.height - Math.floor(y));
+            ctx.fillRect(Math.floor(x + w), Math.floor(y), canvas.width - Math.floor(x + w), canvas.height - Math.floor(y));
+            ctx.restore();
+            ctx.save();
+            ctx.globalAlpha = 1;
+            drawHead(ctx, block, stage.geometry);
+            ctx.restore();
+            headBottom = stage.bottom;
+            headOnStageRef.current = true;
+          } else if (headOff && preview.overSquare) {
+            // (nothing over the picture: the clip's block is the compositor's)
+          } else if (!offline && (!preview.overSquare || !recordingRef.current)) {
             ctx.save();
             ctx.globalAlpha = 1;
             const rect = drawHead(ctx, block, preview.geometry, preview.overSquare ? (themeLookRef.current.backgroundColors[0] ?? CLIP.ground) : undefined);
             ctx.restore();
             if (preview.overSquare && rect.height > 0) headBottom = rect.y + rect.height;
+            if (preview.overSquare) headOnStageRef.current = true;
           }
           setCanvasData("head", `${block.verdict ? block.verdict.text : block.hook}|${block.counter ? [block.counter.label ?? "", block.counter.value, block.counter.unit ?? ""].join(";") : block.note}`);
-        } else clearRingData("head"); // (the helper that takes a data-* attribute off)
+        } else {
+          headOnStageRef.current = false;
+          clearRingData("head"); // (the helper that takes a data-* attribute off)
+        }
       }
       {
         const hud = liveHud.reset(scale);
