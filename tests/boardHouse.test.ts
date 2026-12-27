@@ -380,6 +380,16 @@ describe("Multipliers in the house look", () => {
     // every gate is a hairline bar across its slot, with its numeral
     expect(strokes(drawn).filter((d) => d.width === h.hair && d.stroke === h.color).length).toBeGreaterThanOrEqual(board.gates.length);
     expect(words.some((d) => /^[x÷]\d/.test(String(d.args[0])))).toBe(true);
+    // a closed release door's timer is written with its unit ("0.7 s"), never a bare decimal
+    const doors = board.gates.filter((gate) => gate.kind === "release" && !gate.open).length;
+    const timers = words.map((d) => String(d.args[0])).filter((text) => /^\d+\.\d/.test(text));
+    for (const text of timers) expect(text).toMatch(/^\d+\.\d s$/);
+    if (doors > 0) expect(timers.length).toBeGreaterThan(0);
+    const shut = { ...view, board: { ...board, gates: board.gates.map((gate, i) => (i === 0 ? { ...gate, kind: "release", open: false, period: 2, phase: 0 } : gate)) } } as typeof view;
+    const door = recorder(WORLD.width);
+    drawMultipliersBoard(door.g, shut, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
+    const wait = 2 - (((view.tick * view.tickMs) / 1000) % 2);
+    expect(texts(door.drawn).map((d) => String(d.args[0]))).toContain(`${wait.toFixed(1)} s`);
     endHouse();
     // the old look keeps its board, and names home in words: no emoji in any look
     const old = recorder(WORLD.width);
@@ -416,7 +426,7 @@ describe("Multipliers in the house look", () => {
     expect(last.drawn.some((d) => d.name === "stroke")).toBe(true);
   });
 
-  it("shows no badge and no pill over the board: the balls home are the head block's count, the clones the verdict's result", () => {
+  it("shows no badge and no pill over the board: the balls home are the head block's count and the verdict's result, over the clones they came from", () => {
     const e = engineOf("multipliers");
     step(e, () => e.getMultipliersView().home >= 3);
     const board = e.getMultipliersView();
@@ -429,10 +439,17 @@ describe("Multipliers in the house look", () => {
     drawMultiplierHud(old.g, e.getMultiplierView(), DEFAULT_MULTIPLIER_LABELS, 0, 0, WORLD.width, e.getElapsedMs(), board);
     expect(texts(old.drawn).map((d) => String(d.args[0]))).toContain(`Home ${board.home}`);
     for (const d of texts(old.drawn)) expect(EMOJI.test(String(d.args[0]))).toBe(false);
-    // the result: the number of clones under the words that counted them, in the three languages' own messages
-    expect(multipliersHouseResult(12, "12 clones along the way", "")).toEqual({ value: "12", label: "clones along the way" });
-    expect(multipliersHouseResult(12, "Klony po drodze: 12", "Zgubione: 3")).toEqual({ value: "12", label: "klony po drodze · zgubione: 3" });
-    expect(multipliersHouseResult(1, "1 clon por el camino", "")).toEqual({ value: "1", label: "clon por el camino" });
+    // the result is the hook's answer: the balls home, over the clones they came from and the lost ones, in the three
+    // languages' own messages
+    expect(multipliersHouseResult(142, "of 255 clones", "")).toEqual({ value: "142", label: "of 255 clones" });
+    expect(multipliersHouseResult(12, "z 15 klonów", "Zgubione: 3")).toEqual({ value: "12", label: "z 15 klonów · zgubione: 3" });
+    expect(multipliersHouseResult(1, "de 1 clon", "")).toEqual({ value: "1", label: "de 1 clon" });
+    for (const locale of ["en", "pl", "es"]) {
+      const m = JSON.parse(fs.readFileSync(path.join(process.cwd(), "messages", `${locale}.json`), "utf8")).Simulator;
+      expect(m.canvasMpHomeVerdict, locale).toMatch(/^\p{Lu}[\p{L} ]{1,10}\.$/u); // (one or two words and a full stop)
+      expect(m.canvasMpHomeOfClones, locale).toContain("#");
+      expect(m.canvasMpHomeOfClones, locale).not.toMatch(/\p{Lu}/u);
+    }
   });
 });
 
@@ -441,10 +458,14 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain("else if (plView && house && !replay) handCounter({ value: String(Math.max(0, plView.layers - plView.gone)), unit: `/ ${plView.layers}`,");
     expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });');
     expect(canvasSource).toContain("else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));");
-    expect(canvasSource).toContain('if (csHouse.phase === "hold" && csHouse.endReason === "sorted") handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
+    // (a sort that ended with every ball home: the verdict and its whole count through the hold and the remix, so a clip's last frame carries the result)
+    expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });');
     expect(canvasSource).toContain('else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
     expect(canvasSource).toContain("resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);");
     expect(canvasSource).toContain("resultInParts(mpEnd.value, mpEnd.label);");
+    // (Multipliers' ending: one word for the verdict, the balls home its numeral)
+    expect(canvasSource).toContain("const mpEnd = multipliersHouseResult(multBoard.home, (L.homeOfClones ?? DEFAULT_LABELS.homeOfClones!)(multBoard.clones), multBoard.lost > 0 ? (L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost) : \"\");");
+    expect(canvasSource).toContain("bigBanner(house ? L.homeVerdict ?? DEFAULT_LABELS.homeVerdict! : (L.madeItHome ?? DEFAULT_LABELS.madeItHome!)(multBoard.home),");
   });
 
   it("draws Colour Sort's balls in their ring's colour of the set, and the conveyor's and the board's lines all in the wall colour", () => {

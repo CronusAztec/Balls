@@ -4540,6 +4540,7 @@ export default function Simulator() {
       sortedVerdict: t("ColourSort.canvasSortedVerdict"),
       growShare: t("Simulator.canvasGrowShare"), // --- plate-redesign --- (Grow's and Lines' counters in the head block)
       stringsLabel: t("Simulator.canvasStringsLabel"),
+      teleportsLabel: t("Simulator.canvasTeleportsLabel"), // --- plate-redesign ---
       segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
       hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
       locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
@@ -4609,6 +4610,8 @@ export default function Simulator() {
       madeItHome: (n) => t("Simulator.canvasMpMadeItHome", { count: n, name: ballNameRef.current.trim() || DEFAULT_GERALD_NAME }),
       madeItHomeSub: (clones) => t("Simulator.canvasMpMadeItHomeSub", { count: clones }),
       madeItHomeLost: (lost) => t("Simulator.canvasMpMadeItHomeLost", { count: lost }), // --- review fix (modes-gerald-odd) ---
+      homeVerdict: t("Simulator.canvasMpHomeVerdict"), // --- plate-redesign ---
+      homeOfClones: (clones) => t("Simulator.canvasMpHomeOfClones", { count: clones }), // --- plate-redesign ---
       // --- jdm-double-pendulum ---
       dpDone: t("Simulator.canvasDpDone"),
       dpPlucks: (n) => t("Simulator.canvasDpPlucks", { count: n }),

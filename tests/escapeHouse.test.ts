@@ -637,9 +637,15 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     // Paint: the share, Picture Paint's beat and schedule in its label; the full canvas' verdict
     expect(canvasSource).toContain("const fullCard = done && !paint.picture && (!loopHudRef.current || house");
     expect(canvasSource).toContain("handCounter(share ? { ...share, label: share.label ? `${share.label} · ${hint}` : hint } : L.painted(pct));");
-    // Portal: its teleports, and Escaped. with them
-    expect(canvasSource).toContain("if (!handCounter(teleports)");
-    expect(canvasSource).toContain('if (engine.hasPortalEscaped()) bigBanner(L.escaped, teleports, "#6c5ce7");');
+    // Portal: its teleports under a label of its own, in lower case as the head block's others, and Escaped. with them
+    expect(canvasSource).toContain('if (!handCounter(house ? { value: String(count), unit: "", label: teleportsLabel } : teleports)');
+    expect(canvasSource).toContain('if (engine.hasPortalEscaped()) {\n            resultInParts(count, teleportsLabel);\n            bigBanner(L.escaped, teleports, "#6c5ce7");');
+    for (const locale of ["en", "pl", "es"]) {
+      const label = JSON.parse(fs.readFileSync(path.join(process.cwd(), "messages", `${locale}.json`), "utf8")).Simulator.canvasTeleportsLabel as string;
+      expect(label, locale).toBe(label.toLowerCase());
+      expect(label, locale).toMatch(/^\p{Ll}+$/u);
+    }
+    expect(read("src/components/simulator/Simulator.tsx")).toContain('teleportsLabel: t("Simulator.canvasTeleportsLabel"),');
   });
 
   it("paints the house look's Paint from its own layer, the ball as the brush, and no arc round the ring", () => {

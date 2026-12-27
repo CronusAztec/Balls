@@ -182,13 +182,10 @@ export function gateHouseParts(kind: GateKind, factor: number, labels: Multiplie
   }
 }
 
-/** The house look's result under the verdict: the clones, with the words of the line that counted them ("clones along the way"), and the lost balls after them. */
-export function multipliersHouseResult(clones: number, sub: string, lost: string): { value: string; label: string } {
-  const words = plainWords(sub.replace(String(clones), " "))
-    .replace(/^[\s:·,]+|[\s:·,]+$/g, "")
-    .trim();
-  const label = words.charAt(0).toLocaleLowerCase() + words.slice(1); // (a label, as the head block's others: "clones along the way", "klony po drodze")
-  return { value: String(clones), label: lost ? `${label} · ${lost.charAt(0).toLocaleLowerCase()}${lost.slice(1)}` : label };
+/** The house look's result under the verdict: the balls home, over the clones they came from ("of 255 clones") and the lost balls after them. */
+export function multipliersHouseResult(home: number, ofClones: string, lost: string): { value: string; label: string } {
+  const label = plainWords(ofClones);
+  return { value: String(home), label: lost ? `${label} · ${lost.charAt(0).toLocaleLowerCase()}${lost.slice(1)}` : label };
 }
 
 function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o: MultiplierRenderOptions, labels: MultiplierLabels, viewTop: number, viewBottom: number, h: HouseFrame) {
@@ -239,7 +236,7 @@ function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o:
     if (gate.kind === "release" && !gate.open && view.tickMs > 0) {
       const t = (view.tick * view.tickMs) / 1000;
       const wait = gate.period - ((((t + gate.phase) % gate.period) + gate.period) % gate.period);
-      digits = Math.max(0, wait).toFixed(1);
+      digits = `${Math.max(0, wait).toFixed(1)} s`; // (the door's timer with its unit)
     }
     let size = numeral;
     const gap = parts.word && digits ? 0.22 * size : 0;

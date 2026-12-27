@@ -170,6 +170,10 @@ export interface CanvasLabels {
   /** --- plate-redesign --- The labels over the house look's counters of Grow (the share of the ring the ball fills) and Lines (its strings). */
   growShare?: string;
   stringsLabel?: string;
+  /** --- plate-redesign --- Portal's count in the head block ("teleports") and Multipliers' ending there ("Home.", "of 255 clones"). */
+  teleportsLabel?: string;
+  homeVerdict?: string;
+  homeOfClones?: (clones: number) => string;
   /** --- plate-redesign --- The labels over the house look's results, the number under them: Color Match's "segments cleared", Countdown's "hit in order". */
   segmentsClearedLabel?: (total: number) => string;
   hitInOrderLabel?: (total: number) => string;
@@ -544,6 +548,9 @@ const DEFAULT_LABELS: CanvasLabels = {
   sortedVerdict: "Sorted.",
   growShare: "filled",
   stringsLabel: "strings",
+  teleportsLabel: "teleports",
+  homeVerdict: "Home.",
+  homeOfClones: (clones) => `of ${clones} clone${clones !== 1 ? "s" : ""}`,
   segmentsClearedLabel: (total) => (total === 1 ? "segment cleared" : "segments cleared"),
   hitInOrderLabel: (total) => (total === 1 ? "hit" : "hit in order"),
   ringsOut: (rings, seconds) => `${rings} ring${rings !== 1 ? "s" : ""} in ${seconds}s`, // --- end-banner --- (Lane E, E5: "36.7s", as the page's English line, not "62.5 s")
@@ -3569,12 +3576,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (engine.isPortalMode()) {
           const count = engine.getPortalTeleportCount();
           const teleports = (L.portalTeleports ?? DEFAULT_LABELS.portalTeleports!)(count);
-          if (engine.hasPortalEscaped()) bigBanner(L.escaped, teleports, "#6c5ce7");
-          else {
+          const teleportsLabel = L.teleportsLabel ?? DEFAULT_LABELS.teleportsLabel!; // --- plate-redesign --- (a label of its own, in lower case as the head block's others)
+          if (engine.hasPortalEscaped()) {
+            resultInParts(count, teleportsLabel);
+            bigBanner(L.escaped, teleports, "#6c5ce7");
+          } else {
             const jump = engine.getPortalLastJump();
             const age = engine.getElapsedMs() - jump.ms;
             const pop = jump.portal >= 0 && age >= 0 && age < 400 ? 1 - age / 400 : 0;
-            if (!handCounter(teleports) /* --- plate-redesign --- (the house look: the head block's counter) */) blocks.push({ height: 1.45 * pillFs, at: PILL_AT, draw: (y) => drawTopPill(ctx, teleports, cx, y + 0.725 * pillFs, pillFs, "#ffffff", pop) });
+            if (!handCounter(house ? { value: String(count), unit: "", label: teleportsLabel } : teleports) /* --- plate-redesign --- (the house look: the head block's counter) */) blocks.push({ height: 1.45 * pillFs, at: PILL_AT, draw: (y) => drawTopPill(ctx, teleports, cx, y + 0.725 * pillFs, pillFs, "#ffffff", pop) });
           }
         }
         // --- string-art --- Lines with Strings to Finish: the strings so far of the goal in a pill above the ring, and the finished
@@ -3627,10 +3637,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else if (multBoard && multBoard.done) {
           // (--- review fix (modes-gerald-odd) --- and the balls lost on the way, when there are any)
           const sub = (L.madeItHomeSub ?? DEFAULT_LABELS.madeItHomeSub!)(multBoard.clones);
-          // (--- plate-redesign --- the house look's result: the clones, under the words of the line that counted them)
-          const mpEnd = multipliersHouseResult(multBoard.clones, sub, multBoard.lost > 0 ? (L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost) : "");
+          // (--- plate-redesign --- the house look's verdict is one word and its result the hook's answer: the balls home,
+          // over the clones they came from and the lost ones)
+          const mpEnd = multipliersHouseResult(multBoard.home, (L.homeOfClones ?? DEFAULT_LABELS.homeOfClones!)(multBoard.clones), multBoard.lost > 0 ? (L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost) : "");
           resultInParts(mpEnd.value, mpEnd.label);
-          bigBanner((L.madeItHome ?? DEFAULT_LABELS.madeItHome!)(multBoard.home), multBoard.lost > 0 ? `${sub} · ${(L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost)}` : sub, "#a3e635");
+          bigBanner(house ? L.homeVerdict ?? DEFAULT_LABELS.homeVerdict! : (L.madeItHome ?? DEFAULT_LABELS.madeItHome!)(multBoard.home), multBoard.lost > 0 ? `${sub} · ${(L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost)}` : sub, "#a3e635");
         }
         // --- plate-redesign --- (the board in the house look: the balls home are the head block's one count; multiplierRenderer.ts)
         else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });
@@ -3756,10 +3767,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));
         // --- plate-redesign --- Colour Sort in the house look: the balls in their own band are the head block's counter
         // (before the loop HUD's line, which says the remix), and a sort that ended with every ball home is the verdict
-        // while it holds; the remix brings the hook back, so the loop closes on its first frame
+        // with its "200 / 200" while it holds and through the remix, so a clip's last frame carries the result whenever it
+        // ends (the census falls as the balls mix again: the result is the sort's, not the frame's)
         if (csHouse && !replay) {
           const sortedLabel = L.sortedLabel ?? DEFAULT_LABELS.sortedLabel!;
-          if (csHouse.phase === "hold" && csHouse.endReason === "sorted") handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });
+          if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });
           else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });
         }
         // --- orb-grid --- Bouncing Orbs: every orb at rest (from the last landing, through the hold before the end) / the clip over

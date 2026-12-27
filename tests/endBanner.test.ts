@@ -771,6 +771,12 @@ describe("the end lines' copy, round two", () => {
     expect(format("es", "Simulator", "canvasMpMadeItHome", { count: 56, name: "Gerald" })).toBe("56 Gerald llegaron a casa");
     expect(format("es", "Simulator", "canvasMpMadeItHomeSub", { count: 1 })).toBe("1 clon por el camino");
     expect(format("es", "Simulator", "canvasMpMadeItHomeLost", { count: 1 })).toBe("1 perdido");
+    // (--- plate-redesign --- the house look's result under "Home.": the balls home, of how many clones)
+    expect(format("en", "Simulator", "canvasMpHomeOfClones", { count: 1 })).toBe("of 1 clone");
+    expect(format("en", "Simulator", "canvasMpHomeOfClones", { count: 255 })).toBe("of 255 clones");
+    expect([1, 2, 5, 22, 255].map((count) => format("pl", "Simulator", "canvasMpHomeOfClones", { count }))).toEqual(["z 1 klona", "z 2 klonów", "z 5 klonów", "z 22 klonów", "z 255 klonów"]);
+    expect(format("es", "Simulator", "canvasMpHomeOfClones", { count: 1 })).toBe("de 1 clon");
+    expect(format("es", "Simulator", "canvasMpHomeOfClones", { count: 255 })).toBe("de 255 clones");
     expect(format("es", "Simulator", "canvasMpMadeItHomeLost", { count: 3 })).toBe("3 perdidos");
     expect(format("pl", "Simulator", "canvasMpMadeItHome", { count: 1, name: "Gerald" })).toBe("Gerald w domu: 1");
     expect(format("pl", "Simulator", "canvasMpMadeItHomeSub", { count: 1 })).toBe("Klony po drodze: 1");
