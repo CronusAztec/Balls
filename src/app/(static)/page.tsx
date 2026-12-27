@@ -43,8 +43,8 @@ export default function RootRedirect() {
       <script dangerouslySetInnerHTML={{ __html: redirectScript }} />
       <main className="min-h-screen bg-bg text-ink font-sans flex items-center justify-center px-4">
         <p className="text-center text-ink-2">
-          <span className="block text-2xl font-extrabold text-ink mb-3">{SITE_NAME}</span>
-          <a href={fallback} className="text-accent underline">
+          <span className="type-h2 mb-3 block text-ink">{SITE_NAME}</span>
+          <a href={fallback} className="text-link font-medium">
             Continue to {SITE_NAME}
           </a>
         </p>
