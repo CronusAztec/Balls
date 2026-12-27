@@ -1,0 +1,756 @@
+import fs from "fs";
+import path from "path";
+import { afterEach, describe, expect, it } from "vitest";
+import { ExitSplatLayer } from "@/components/simulator/exitSplatRenderer";
+import { SWARM_PALETTE, SwarmLayer } from "@/components/simulator/multiplySwarmRenderer";
+import {
+  HOUSE_BREAK_CAP,
+  HOUSE_BREAK_FLASH_MS,
+  HOUSE_BREAK_MS,
+  HOUSE_BREAK_PIECES,
+  HOUSE_FREEZE_MS,
+  HOUSE_HIT_CAP,
+  HOUSE_HIT_MS,
+  HOUSE_PATH_SIDES,
+  HOUSE_SWARM_TAILS,
+  HOUSE_TARGET_WEIGHT,
+  HouseBreakLog,
+  beginHouse,
+  drawHouseColorMatch,
+  drawHouseCountdown,
+  drawHouseFrozen,
+  drawHouseHits,
+  drawHousePath,
+  drawHouseRing,
+  drawHouseRingBreak,
+  drawHouseTimerRing,
+  endHouse,
+  houseBreakRing,
+  houseFrame,
+  houseHitShape,
+  houseMatchColor,
+  houseMatchPigment,
+  housePathAlpha,
+  houseShatterColor,
+  houseSwarmTailFrom,
+  isHouseRingMode,
+} from "@/components/simulator/ringHouseRenderer";
+import { drawAccumulationField, drawAccumulationTimerRing, drawClassicFloor, drawColorMatchHalo, drawColorMatchRing, drawCountdownRing, drawEndGhost, drawRingFloor, type CountdownRingView } from "@/components/simulator/ringModesRenderer";
+import { drawShatterDamage, drawShatterShards, shatterBand } from "@/components/simulator/shatterRenderer";
+import { CLIP, CLIP_SET, clipHair, clipLine, clipRamp, clipWaiting, emptyClipPath } from "@/lib/clipLook";
+import type { FrozenBall } from "@/lib/physics/modes/accumulation";
+import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
+import type { MultiplyView } from "@/lib/physics/modes/multiply";
+import type { ShatterSegment, ShatterView } from "@/lib/physics/modes/shatter";
+import type { Ball } from "@/lib/physics/types";
+import { WallContactLog } from "@/lib/physics/wobble";
+import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+
+/*
+ * --- plate-redesign --- The ring family in the house look (components/simulator/ringHouseRenderer.ts): Classic, the
+ * model, and Accumulation, Multiply, Countdown, Shatter and Color Match by the same rules. One ground with no floor,
+ * lines of the look's two weights, the thing to hit next in its full colour, what is done as a ghost, a hit as a flat
+ * event, the count in the head block, and nothing that glows. In every other look the renderers draw what they drew.
+ */
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+const canvasSource = read("src/components/simulator/Canvas.tsx");
+
+interface Drawn {
+  name: string;
+  args: unknown[];
+  stroke: unknown;
+  fill: unknown;
+  alpha: number;
+  width: number;
+  font: string;
+  blur: number;
+}
+
+/** A fake canvas whose drawing calls remember the state they were made with. */
+function recorder(side = 1080): { ctx: FakeContext; g: CanvasRenderingContext2D; drawn: Drawn[] } {
+  const ctx = fakeCanvas(side, side).ctx;
+  const drawn: Drawn[] = [];
+  for (const name of ["stroke", "fill", "fillText", "strokeText", "fillRect", "strokeRect"]) {
+    const logged = ctx[name] as (...args: unknown[]) => unknown;
+    ctx[name] = (...args: unknown[]) => {
+      drawn.push({ name, args, stroke: ctx.strokeStyle, fill: ctx.fillStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, font: ctx.font, blur: ctx.shadowBlur });
+      return logged(...args);
+    };
+  }
+  return { ctx, g: ctx as unknown as CanvasRenderingContext2D, drawn };
+}
+
+const arcs = {
+  pathArc(ctx: CanvasRenderingContext2D, _wall: number, cx: number, cy: number, radius: number, start: number, end: number) {
+    ctx.arc(cx, cy, radius, start, end);
+  },
+};
+const arcsOf = (ctx: FakeContext) => ctx.calls.filter((c) => c.name === "arc").map((c) => c.args as number[]);
+const balanced = (ctx: FakeContext) => ctx.calls.filter((c) => c.name === "save").length === ctx.calls.filter((c) => c.name === "restore").length;
+/** Nothing in a house frame glows, and no gradient is made. */
+const flat = (ctx: FakeContext, drawn: Drawn[]) => drawn.every((d) => d.blur === 0) && !ctx.calls.some((c) => /Gradient/.test(c.name));
+
+afterEach(() => endHouse());
+
+describe("the frame's look", () => {
+  it("is open only between beginHouse and endHouse, with the look's two weights and the wall colour's waiting tone", () => {
+    expect(houseFrame()).toBeNull();
+    const h = beginHouse(1080);
+    expect(houseFrame()).toBe(h);
+    expect([h.side, h.line, h.hair]).toEqual([1080, clipLine(1080), clipHair(1080)]);
+    expect([h.line, h.hair]).toEqual([8, 3]);
+    expect([h.color, h.ground, h.waiting]).toEqual([CLIP.bone, CLIP.ground, clipWaiting()]);
+    endHouse();
+    expect(houseFrame()).toBeNull();
+  });
+
+  it("takes a visitor's own wall colour and ground, and falls back to the look's for anything that is no #rrggbb", () => {
+    const own = beginHouse(540, "#6b93ff", "#101014");
+    expect([own.color, own.ground, own.waiting, own.line]).toEqual(["#6b93ff", "#101014", clipWaiting("#6b93ff", "#101014"), 4]);
+    const odd = beginHouse(540, "rgb(1,2,3)", "hsl(0 0% 0%)");
+    expect([odd.color, odd.ground]).toEqual([CLIP.bone, CLIP.ground]);
+    expect(beginHouse(Number.NaN).side).toBe(0);
+  });
+
+  it("names the six modes of the ring family by the engine's names", () => {
+    for (const mode of ["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"]) expect(isHouseRingMode(mode), mode).toBe(true);
+    for (const mode of ["grow", "paint", "portal", "fightLeague", "", null, undefined]) expect(isHouseRingMode(mode), String(mode)).toBe(false);
+  });
+});
+
+describe("a hit", () => {
+  const h = () => beginHouse(1080);
+
+  it("swells the struck stretch to more than twice the line and settles to it, then is gone", () => {
+    const at = (ms: number) => houseHitShape(ms, h());
+    expect(at(0)!.width).toBeGreaterThan(2 * 8);
+    expect(at(0)!.half).toBeCloseTo(0.06 * 1080, 6);
+    expect(at(120)!.width).toBeLessThan(at(0)!.width);
+    expect(at(HOUSE_HIT_MS - 1)!.width).toBeCloseTo(8, 0);
+    expect(at(HOUSE_HIT_MS)).toBeNull();
+    expect(at(-1)).toBeNull();
+    expect(at(Number.NaN)).toBeNull();
+  });
+
+  it("draws the newest contacts as flat stretches of their ring in the full wall colour, on the simulation clock", () => {
+    const { ctx, g, drawn } = recorder();
+    const log = new WallContactLog();
+    log.record(0, 1, 1, 1000);
+    log.record(1, 2, 1, 1100);
+    log.record(1, 3, 1, 700); // (long over)
+    const walls = [{ radius: 200 }, { radius: 300 }];
+    // the log is read newest first and stops at the first contact that is over
+    expect(drawHouseHits(g, log, 1150, walls, new Set(), 540, 540, h())).toBe(0);
+    const fresh = new WallContactLog();
+    fresh.record(0, 1, 1, 1000);
+    fresh.record(1, 2, 1, 1100);
+    expect(drawHouseHits(g, fresh, 1150, walls, new Set(), 540, 540, h())).toBe(2);
+    expect(drawn.map((d) => [d.name, d.stroke, d.alpha])).toEqual([
+      ["stroke", CLIP.bone, 1],
+      ["stroke", CLIP.bone, 1],
+    ]);
+    expect(drawn[0].width).toBeGreaterThan(drawn[1].width); // the newer one is the thicker
+    for (const d of drawn) expect(d.width).toBeGreaterThan(8);
+    const [newer, older] = arcsOf(ctx);
+    expect(newer.slice(0, 3)).toEqual([540, 540, 300]);
+    expect((newer[3] + newer[4]) / 2).toBeCloseTo(2, 9);
+    expect(older.slice(0, 3)).toEqual([540, 540, 200]);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("draws none on a ring that has broken, none of a moment the frame has not reached, and at most the cap", () => {
+    const { g, drawn } = recorder();
+    const log = new WallContactLog();
+    log.record(0, 1, 1, 1000);
+    log.record(1, 1, 1, 1000);
+    log.record(1, 1, 1, 1400); // (ahead of the frame)
+    expect(drawHouseHits(g, log, 1100, [{ radius: 200 }, { radius: 300 }], new Set([0]), 540, 540, h())).toBe(1);
+    expect(drawn.length).toBe(1);
+    const many = new WallContactLog();
+    for (let i = 0; i < 100; i++) many.record(0, i / 10, 1, 1000);
+    expect(drawHouseHits(g, many, 1010, [{ radius: 200 }], new Set(), 540, 540, h())).toBe(HOUSE_HIT_CAP);
+  });
+});
+
+describe("a ring that breaks", () => {
+  it("throws one ring that widens once and fades to nothing", () => {
+    const first = houseBreakRing(300, 0, 1080)!;
+    const mid = houseBreakRing(300, HOUSE_BREAK_MS / 2, 1080)!;
+    const last = houseBreakRing(300, HOUSE_BREAK_MS - 1, 1080)!;
+    expect(first.r).toBe(300);
+    expect(mid.r).toBeGreaterThan(first.r);
+    expect(last.r).toBeGreaterThan(mid.r);
+    expect(last.r).toBeLessThanOrEqual(300 + 0.1 * 1080);
+    expect(first.alpha).toBeGreaterThan(mid.alpha);
+    expect(last.alpha).toBeLessThan(0.01);
+    expect(houseBreakRing(300, HOUSE_BREAK_MS, 1080)).toBeNull();
+    expect(houseBreakRing(300, -1, 1080)).toBeNull();
+    expect(houseBreakRing(0, 10, 1080)).toBeNull();
+  });
+
+  it("flashes whole in the full wall colour first, thicker than the line", () => {
+    const { ctx, g, drawn } = recorder();
+    drawHouseRingBreak(g, 540, 540, 300, HOUSE_BREAK_FLASH_MS / 2, 2, beginHouse(1080));
+    expect(drawn.length).toBe(2);
+    expect([drawn[0].stroke, drawn[0].alpha, drawn[0].width]).toEqual([CLIP.bone, 1, 12]);
+    expect(arcsOf(ctx)[0]).toEqual([540, 540, 300, 0, Math.PI * 2]);
+    expect(drawn[1].width).toBe(3); // the one ring
+    expect(flat(ctx, drawn)).toBe(true);
+  });
+
+  it("then flies apart in flat pieces of its own line, outwards, with one 3 px ring", () => {
+    const { ctx, g, drawn } = recorder();
+    drawHouseRingBreak(g, 540, 540, 300, 300, 2, beginHouse(1080));
+    expect(drawn.length).toBe(HOUSE_BREAK_PIECES + 1);
+    const pieces = drawn.slice(0, HOUSE_BREAK_PIECES);
+    for (const p of pieces) {
+      expect(p.name).toBe("stroke");
+      expect(p.stroke).toBe(CLIP.bone);
+      expect(p.width).toBeGreaterThan(3);
+      expect(p.width).toBeLessThanOrEqual(8);
+      expect(p.alpha).toBeGreaterThan(0);
+      expect(p.alpha).toBeLessThanOrEqual(1);
+    }
+    const radii = arcsOf(ctx).slice(0, HOUSE_BREAK_PIECES).map((a) => a[2]);
+    for (const r of radii) {
+      expect(r).toBeGreaterThan(300);
+      expect(r).toBeLessThan(300 + 0.08 * 1080);
+    }
+    expect(new Set(radii.map((r) => r.toFixed(3))).size).toBeGreaterThan(HOUSE_BREAK_PIECES / 2); // (not one dashed ring)
+    expect(drawn[HOUSE_BREAK_PIECES].width).toBe(3);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+    // the same ring at the same moment draws the same pieces: the fast export and the live canvas agree
+    const again = recorder();
+    drawHouseRingBreak(again.g, 540, 540, 300, 300, 2, beginHouse(1080));
+    expect(arcsOf(again.ctx)).toEqual(arcsOf(ctx));
+    // and nothing once it is over
+    const over = recorder();
+    drawHouseRingBreak(over.g, 540, 540, 300, HOUSE_BREAK_MS, 2, beginHouse(1080));
+    expect(over.drawn.length).toBe(0);
+  });
+
+  it("is found from the set of broken walls, once per ring, and forgotten when its event is over", () => {
+    const log = new HouseBreakLog();
+    const broken = new Set<number>();
+    log.note(broken, 0);
+    expect(log.count).toBe(0);
+    broken.add(0);
+    log.note(broken, 1000);
+    log.note(broken, 1016);
+    expect(log.count).toBe(1);
+    broken.add(1);
+    log.note(broken, 1200);
+    expect(log.count).toBe(2); // two events overlap: each plays through
+    const { g, drawn } = recorder();
+    log.draw(g, [{ radius: 100 }, { radius: 200 }], 540, 540, 1200, beginHouse(1080));
+    expect(drawn.length).toBe(HOUSE_BREAK_PIECES + 1 + 2); // the older in pieces, the newer still its flash
+    log.note(broken, 1000 + HOUSE_BREAK_MS);
+    expect(log.count).toBe(1);
+    log.note(broken, 1200 + HOUSE_BREAK_MS);
+    expect(log.count).toBe(0);
+  });
+
+  it("starts over with a new run, takes no old break for news and keeps at most the cap", () => {
+    const log = new HouseBreakLog();
+    log.note(new Set([0]), 5000); // (joined late: that ring broke long ago)
+    expect(log.count).toBe(0);
+    log.note(new Set([0, 1]), 5100);
+    expect(log.count).toBe(1);
+    log.note(new Set(), 0); // a new run
+    expect(log.count).toBe(0);
+    log.note(new Set([0]), 100);
+    expect(log.count).toBe(1);
+    const all = new Set<number>();
+    for (let i = 0; i < 40; i++) all.add(i);
+    log.note(all, 120);
+    expect(log.count).toBe(HOUSE_BREAK_CAP);
+  });
+});
+
+describe("the last line", () => {
+  const straight = (from: number, to: number, y = 540, step = 8) => {
+    const p = emptyClipPath();
+    for (let x = from; from < to ? x <= to : x >= to; x += from < to ? step : -step) {
+      p.x.push(x);
+      p.y.push(y);
+      p.ms.push(p.ms.length * 16);
+    }
+    return p;
+  };
+
+  it("is its full colour at its new end and fades to nearly nothing at its old one", () => {
+    expect(housePathAlpha(1)).toBe(1);
+    expect(housePathAlpha(0.7)).toBe(1);
+    expect(housePathAlpha(0)).toBeCloseTo(0.1, 9);
+    expect(housePathAlpha(0.3)).toBeLessThan(housePathAlpha(0.5));
+    const { ctx, g, drawn } = recorder();
+    const length = drawHousePath(g, straight(200, 800), CLIP.vermilion, beginHouse(1080), 540, 540, 14);
+    expect(length).toBe(600);
+    const strokes = drawn.filter((d) => d.name === "stroke");
+    expect(strokes.length).toBe(12);
+    for (const s of strokes) expect([s.stroke, s.width, s.blur]).toEqual([CLIP.vermilion, 3, 0]);
+    const alphas = strokes.map((s) => s.alpha);
+    expect(alphas).toEqual([...alphas].sort((a, b) => a - b)); // old to new: only stronger
+    expect(alphas[0]).toBeLessThan(0.15);
+    expect(alphas[11]).toBe(1);
+    // the ball is still in the picture: the canvas draws it, the line draws no disc
+    expect(drawn.filter((d) => d.name === "fill").length).toBe(0);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("is capped at 1.35 sides, counted back from its new end: a line, not a scribble", () => {
+    const zigzag = emptyClipPath();
+    for (let i = 0; i < 1000; i++) {
+      zigzag.x.push(300 + (i % 2) * 400);
+      zigzag.y.push(300 + (i % 3) * 100);
+      zigzag.ms.push(i * 16);
+    }
+    const { g } = recorder();
+    const length = drawHousePath(g, zigzag, CLIP.vermilion, beginHouse(1080), 540, 540, 14);
+    expect(length).toBeLessThanOrEqual(HOUSE_PATH_SIDES * 1080);
+    expect(length).toBeGreaterThan(HOUSE_PATH_SIDES * 1080 - 420);
+  });
+
+  it("ends where the ball left the picture, with the ball as a flat disc a ball's width inside the edge", () => {
+    const { ctx, g, drawn } = recorder();
+    // a ball that flies out to the left and on for a long way: the square is 0..1080 round (540, 540)
+    const length = drawHousePath(g, straight(600, -4000), CLIP.vermilion, beginHouse(1080), 540, 540, 14);
+    const lineTo = ctx.calls.filter((c) => c.name === "lineTo").map((c) => (c.args as number[])[0]);
+    expect(Math.min(...lineTo)).toBeGreaterThanOrEqual(14 + 3); // nothing of the line outside the picture
+    expect(length).toBeLessThan(600);
+    const discs = drawn.filter((d) => d.name === "fill");
+    expect(discs.length).toBe(1);
+    expect([discs[0].fill, discs[0].alpha]).toEqual([CLIP.vermilion, 1]);
+    const disc = arcsOf(ctx).at(-1)!;
+    expect(disc[2]).toBe(14);
+    expect(disc[0]).toBe(Math.min(...lineTo)); // at the line's end
+    expect(disc[0] - disc[2]).toBeGreaterThanOrEqual(0); // whole inside the picture
+  });
+
+  it("draws nothing of a line of one point, and the whole line without a centre", () => {
+    const { g, drawn } = recorder();
+    const dot = emptyClipPath();
+    dot.x.push(1);
+    dot.y.push(1);
+    dot.ms.push(0);
+    expect(drawHousePath(g, dot, CLIP.vermilion, beginHouse(1080))).toBe(0);
+    expect(drawn.length).toBe(0);
+    expect(drawHousePath(g, straight(600, -400), CLIP.vermilion, beginHouse(1080))).toBe(1000);
+  });
+});
+
+describe("Countdown in the house look", () => {
+  const view = (patch: Partial<CountdownRingView> = {}): CountdownRingView => ({ total: 7, target: 5, hit: new Set([7, 6]), flashes: [], map: [7, 6, 5, 4, 3, 2, 1], complete: false, ...patch });
+
+  it("draws the tiles in the wall colour, the one to hit next vermilion and thicker, the hit ones as 3 px ghosts", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    drawCountdownRing(g, view(), 540, 540, 400, 1000, arcs);
+    const tiles = drawn.filter((d) => d.name === "stroke");
+    expect(tiles.map((t) => [t.stroke, t.width])).toEqual([
+      [CLIP.ghost, 3],
+      [CLIP.ghost, 3],
+      [CLIP.vermilion, HOUSE_TARGET_WEIGHT * 8],
+      [CLIP.bone, 8],
+      [CLIP.bone, 8],
+      [CLIP.bone, 8],
+      [CLIP.bone, 8],
+    ]);
+    for (const t of tiles) expect(t.alpha).toBe(1);
+    // every number once, in the clip's face: no huge numeral behind the ball (the head block has it)
+    const numbers = drawn.filter((d) => d.name === "fillText");
+    expect(numbers.map((n) => String(n.args[0])).sort()).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+    for (const n of numbers) expect(n.font).toContain('"Archivo Clip"');
+    const sizeOf = (d: Drawn) => Number(/([\d.]+)px/.exec(d.font)![1]);
+    expect(Math.max(...numbers.map(sizeOf))).toBeLessThan(100);
+    expect(sizeOf(numbers.find((n) => n.args[0] === "5")!)).toBeGreaterThan(sizeOf(numbers.find((n) => n.args[0] === "4")!));
+    expect(numbers.find((n) => n.args[0] === "7")!.fill).toBe(CLIP.ghost);
+    expect(numbers.find((n) => n.args[0] === "5")!.fill).toBe(CLIP.bone);
+    // one flat pointer at the target, and no floor
+    const fills = drawn.filter((d) => d.name === "fill");
+    expect(fills.map((f) => f.fill)).toEqual([CLIP.vermilion]);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("flashes a tile that was just hit in the full wall colour, and swells one hit out of turn without a colour of its own", () => {
+    const { g, drawn } = recorder();
+    const h = beginHouse(1080);
+    drawHouseCountdown(g, view(), 540, 540, 400, 30, true, (right, n) => (right && n === 6 ? 1 : !right && n === 2 ? 1 : 0), arcs, h);
+    const tiles = drawn.filter((d) => d.name === "stroke");
+    expect([tiles[1].stroke, tiles[1].width]).toEqual([CLIP.bone, HOUSE_TARGET_WEIGHT * 8]); // number 6, just hit
+    expect([tiles[5].stroke, tiles[5].width]).toEqual([CLIP.bone, 16]); // number 2, hit out of turn
+    expect([tiles[4].stroke, tiles[4].width]).toEqual([CLIP.bone, 8]);
+  });
+
+  it("ends on ghosts: a complete ring has no target", () => {
+    const { g, drawn } = recorder();
+    beginHouse(1080);
+    drawCountdownRing(g, view({ hit: new Set([1, 2, 3, 4, 5, 6, 7]), target: 0, complete: true }), 540, 540, 400, 1000, arcs);
+    expect(drawn.filter((d) => d.name === "stroke").map((t) => t.stroke)).toEqual(Array(7).fill(CLIP.ghost));
+    expect(drawn.filter((d) => d.name === "fill").length).toBe(0);
+  });
+});
+
+describe("Color Match in the house look", () => {
+  const segments = (count = 6, colours = 3, broken: number[] = []): ColorMatchSegment[] =>
+    Array.from({ length: count }, (_, i) => {
+      const colorIndex = i % colours;
+      const c = colorMatchColorOf(colorIndex, colours);
+      return { index: i, startAngle: (i * 2 * Math.PI) / count, endAngle: ((i + 1) * 2 * Math.PI) / count, color: c.color, hue: c.hue, colorIndex, broken: broken.includes(i), brokenMs: broken.includes(i) ? 0 : -1 };
+    });
+
+  it("gives every colour of the run its pigment of the ordered set, in the set's order", () => {
+    expect([0, 1, 2, 3].map(houseMatchPigment)).toEqual(CLIP_SET.slice(0, 4));
+    const segs = segments();
+    for (let i = 0; i < 3; i++) expect(houseMatchColor(colorMatchColorOf(i, 3).color, segs)).toBe(CLIP_SET[i]);
+  });
+
+  it("keeps the ball's pigment once its segments are all matched, and leaves a colour of no run as it is", () => {
+    const left = segments(6, 3).filter((s) => s.colorIndex !== 1);
+    expect(houseMatchColor(colorMatchColorOf(1, 3).color, left)).toBe(CLIP_SET[1]);
+    expect(houseMatchColor("#123456", left)).toBe("#123456");
+    expect(houseMatchColor("#123456", [])).toBe("#123456");
+  });
+
+  it("draws the segments of the ball's colour in its pigment, full and thick, the others waiting, a matched one as a ghost", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    const segs = segments(6, 3, [3]);
+    const ball = colorMatchColorOf(1, 3).color;
+    drawColorMatchRing(g, segs, ball, false, 540, 540, 400, 0, 8, 10_000, arcs);
+    const strokes = drawn.filter((d) => d.name === "stroke");
+    expect(strokes.map((s) => [s.stroke, s.width])).toEqual([
+      [clipWaiting(CLIP_SET[0]), 8],
+      [CLIP_SET[1], HOUSE_TARGET_WEIGHT * 8],
+      [clipWaiting(CLIP_SET[2]), 8],
+      [CLIP.ghost, 3],
+      [CLIP_SET[1], HOUSE_TARGET_WEIGHT * 8],
+      [clipWaiting(CLIP_SET[2]), 8],
+    ]);
+    // the ball is drawn in the same pigment as the segments it matches
+    expect(houseMatchColor(ball, segs)).toBe(strokes[1].stroke);
+    // no floor, no numeral, no pictogram: the count is the head block's
+    expect(drawn.filter((d) => d.name !== "stroke").length).toBe(0);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("flies a matched segment's piece outwards in its pigment for the burst, over its ghost", () => {
+    const { ctx, g, drawn } = recorder();
+    const h = beginHouse(1080);
+    const left = drawHouseColorMatch(g, segments(6, 3, [3]), "#000000", 540, 540, 400, 0, 200, true, arcs, h);
+    expect(left).toBe(5);
+    const piece = drawn.filter((d) => d.stroke === CLIP_SET[0] && d.alpha < 1);
+    expect(piece.length).toBe(1);
+    expect(arcsOf(ctx).some((a) => a[2] > 400)).toBe(true);
+  });
+});
+
+describe("Accumulation in the house look", () => {
+  const frozen: FrozenBall[] = [
+    { x: 300, y: 400, radius: 14, color: "#ff5a36", atMs: 1000 },
+    { x: 600, y: 500, radius: 14, color: "#ff5a36", atMs: 4000 },
+  ];
+
+  it("draws the frozen balls as flat ghosts: no floor, no digits, no rim, no glint", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    drawAccumulationField(g, frozen, 1500, 3000, false, "Frozen: 2", 540, 540, 400, 20_000);
+    expect(drawn.map((d) => [d.name, d.fill, d.alpha])).toEqual([["fill", CLIP.ghost, 1]]);
+    expect(arcsOf(ctx).map((a) => a.slice(0, 3))).toEqual([
+      [300, 400, 14],
+      [600, 500, 14],
+    ]);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("shows a ball that just froze in the full wall colour, settling to the ghost, with one 3 px ring", () => {
+    const { g, drawn } = recorder();
+    const h = beginHouse(1080);
+    drawHouseFrozen(g, frozen, 4000 + HOUSE_FREEZE_MS / 4, h);
+    expect(drawn.length).toBe(3);
+    expect(drawn[1].name).toBe("fill");
+    expect(drawn[1].fill).not.toBe(CLIP.ghost);
+    expect([drawn[2].name, drawn[2].stroke, drawn[2].width]).toEqual(["stroke", CLIP.bone, 3]);
+    const settled = recorder();
+    drawHouseFrozen(settled.g, frozen, 4000 + HOUSE_FREEZE_MS, h);
+    expect(settled.drawn.length).toBe(1);
+  });
+
+  it("draws the timer round the ball as one arc in the wall colour: no track, no colour change", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    drawAccumulationTimerRing(g, 100, 100, 14, 300, 3000, 123);
+    expect(drawn.map((d) => [d.name, d.stroke, d.width, d.alpha])).toEqual([["stroke", CLIP.bone, 4, 1]]);
+    const arc = arcsOf(ctx)[0];
+    expect(arc[4] - arc[3]).toBeCloseTo(0.1 * 2 * Math.PI, 9);
+    expect(flat(ctx, drawn)).toBe(true);
+    const none = recorder();
+    drawHouseTimerRing(none.g, 100, 100, 14, 0, beginHouse(1080));
+    expect(none.drawn.length).toBe(0);
+  });
+});
+
+describe("Multiply in the house look", () => {
+  const view = (patch: Partial<MultiplyView> = {}): MultiplyView => ({ count: 16, limit: 256, escapes: 15, genOf: new Map([[1, 0], [2, 3]]), topGen: 4, timeMs: 5000, escapeMs: -1, escapeX: 0, escapeY: 0, doubled: 16, doubledMs: 4900, race: true, fullMs: -1, finished: false, ...patch });
+  const ball = (id: number, color: string) => ({ id, color }) as Ball;
+
+  it("is one colour: every ball its own, whatever its generation", () => {
+    const layer = new SwarmLayer();
+    expect(layer.colorOf(ball(2, "#ff5a36"), view())).toBe(SWARM_PALETTE[2]);
+    beginHouse(1080);
+    expect(layer.colorOf(ball(2, "#ff5a36"), view())).toBe("#ff5a36");
+    expect(layer.colorOf(ball(1, "#ff5a36"), view())).toBe("#ff5a36");
+  });
+
+  it("draws no wash and no halo: the meter alone, a 3 px guide with what is reached in the wall colour", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    new SwarmLayer().drawWorld(g, view(), 540, 540, 400, "#ff5a36");
+    expect(drawn.every((d) => d.name === "stroke")).toBe(true);
+    expect([drawn[0].stroke, drawn[0].width]).toEqual([CLIP.ghost, 3]); // the track
+    expect([drawn[1].stroke, drawn[1].width]).toEqual([CLIP.bone, 4]); // the share reached: 4 of 8 doublings
+    const share = arcsOf(ctx)[1];
+    expect(share[4] - share[3]).toBeCloseTo(Math.PI, 9);
+    const ticks = drawn.slice(2);
+    expect(ticks.length).toBe(8);
+    expect(ticks.map((t) => t.stroke)).toEqual([CLIP.bone, CLIP.bone, CLIP.bone, CLIP.bone, CLIP.ghost, CLIP.ghost, CLIP.ghost, CLIP.ghost]);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+    // without a limit there is no meter, and nothing is drawn
+    const free = recorder();
+    new SwarmLayer().drawWorld(free.g, view({ limit: Infinity }), 540, 540, 400, "#ff5a36");
+    expect(free.drawn.length).toBe(0);
+  });
+
+  it("draws no numeral over the swarm (the head block has the count), and one 3 px ring for an escape and for a full swarm", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    const layer = new SwarmLayer();
+    layer.drawCount(g, view(), 540, 540, 400, "#ff5a36", 16);
+    expect(drawn.length).toBe(0);
+    layer.drawEffects(g, view({ escapeMs: 4900, escapeX: 700, escapeY: 300, fullMs: 4800 }), 540, 540, 400, "#ff5a36", 16);
+    expect(drawn.map((d) => [d.name, d.stroke, d.width])).toEqual([
+      ["stroke", CLIP.bone, 3],
+      ["stroke", CLIP.bone, 3],
+    ]);
+    expect(arcsOf(ctx)[0].slice(0, 2)).toEqual([700, 300]);
+    expect(arcsOf(ctx)[1].slice(0, 2)).toEqual([540, 540]);
+    expect(flat(ctx, drawn)).toBe(true);
+    // outside the house look the numeral is drawn as before, in the clip's face
+    endHouse();
+    const old = recorder();
+    layer.drawCount(old.g, view(), 540, 540, 400, "#ff5a36", 16);
+    expect(old.drawn.filter((d) => d.name === "fillText").map((d) => d.args[0])).toContain("16");
+    for (const d of old.drawn.filter((x) => x.name === "fillText")) expect(d.font).toContain('"Archivo Clip"');
+  });
+
+  it("shortens every tail as the swarm grows, so two hundred balls are discs and not a tangle", () => {
+    expect(houseSwarmTailFrom(20, 1)).toBe(1);
+    expect(houseSwarmTailFrom(20, HOUSE_SWARM_TAILS)).toBe(1); // the whole tail
+    expect(houseSwarmTailFrom(20, 16)).toBe(10); // half of it
+    expect(houseSwarmTailFrom(20, 80)).toBe(18);
+    expect(houseSwarmTailFrom(20, 100_000)).toBe(18); // two points at least
+    expect(houseSwarmTailFrom(2, 100)).toBe(1);
+    expect(houseSwarmTailFrom(Number.NaN, 100)).toBe(1);
+    let last = 1;
+    for (let balls = 1; balls <= 400; balls++) {
+      const from = houseSwarmTailFrom(20, balls);
+      expect(from).toBeGreaterThanOrEqual(last);
+      last = from;
+    }
+    // the canvas asks only for Multiply's swarm: every other mode's tail is whole, and its taper is the same formula
+    expect(canvasSource).toContain("const from = swarmView ? houseSwarmTailFrom(len, balls.length) : 1;");
+    expect(canvasSource).toContain("* ((i - from + 1) / (len - from + 1)));");
+  });
+
+  it("widens the one ring once and lets it go", () => {
+    const { ctx, g, drawn } = recorder();
+    const h = beginHouse(1080);
+    drawHouseRing(g, 10, 20, 100, 200, 0.5, h);
+    expect(drawn.length).toBe(1);
+    expect(arcsOf(ctx)[0][2]).toBeGreaterThan(150);
+    drawHouseRing(g, 10, 20, 100, 200, 1, h);
+    drawHouseRing(g, 10, 20, 100, 200, -0.1, h);
+    expect(drawn.length).toBe(1);
+  });
+});
+
+describe("Shatter in the house look", () => {
+  const seg = (ring: number, i: number, patch: Partial<ShatterSegment> = {}): ShatterSegment => ({ wallIndex: ring, segmentIndex: i, startAngle: (i * Math.PI) / 2, endAngle: ((i + 1) * Math.PI) / 2, hp: 2, maxHp: 2, hitMs: -1, brokenMs: -1, hitAngles: [], ...patch }) as ShatterSegment;
+  const view = (patch: Partial<ShatterView> = {}): ShatterView => ({ rings: 2, ringsOut: 0, escapedMs: -1, staggerMs: 150, fallMs: 600, collapsed: false, ...patch }) as ShatterView;
+  const walls = [{ radius: 200 }, { radius: 300 }];
+
+  it("colours the rings on the ramp, amber at the innermost and bone at the outermost: the ball stays the one vermilion thing", () => {
+    expect(houseShatterColor(0, 6)).toBe(clipRamp(0.5));
+    expect(houseShatterColor(0, 6)).toBe(CLIP.amber);
+    expect(houseShatterColor(5, 6)).toBe(CLIP.bone);
+    expect(houseShatterColor(0, 1)).toBe(CLIP.bone);
+    const ramp = [0, 1, 2, 3, 4, 5].map((i) => houseShatterColor(i, 6));
+    expect(new Set(ramp).size).toBe(6);
+    expect(ramp).not.toContain(CLIP.vermilion);
+  });
+
+  it("keeps a broken brick as a 3 px ghost, cuts a chipped one's cracks in the ground's colour and flashes its chip in the wall colour", () => {
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    const segments = [
+      [seg(0, 0, { hp: 0, brokenMs: 500 }), seg(0, 1, { hp: 1, hitMs: 990, hitAngles: [2] }), seg(0, 2), seg(0, 3)],
+      [seg(1, 0), seg(1, 1), seg(1, 2), seg(1, 3)],
+    ];
+    drawShatterDamage(g, segments, walls, [0, 0], shatterBand(walls, 8), 540, 540, 1000, view());
+    expect([drawn[0].name, drawn[0].stroke, drawn[0].width, drawn[0].alpha]).toEqual(["stroke", CLIP.ghost, 3, 1]); // the ghosts, one path
+    const flash = drawn.filter((d) => d.name === "fill");
+    expect(flash.length).toBe(1);
+    expect(flash[0].fill).toBe(CLIP.bone);
+    const cracks = drawn.slice(1).filter((d) => d.name === "stroke");
+    expect(cracks.length).toBe(1);
+    expect([cracks[0].stroke, cracks[0].alpha]).toEqual([CLIP.ground, 1]);
+    expect(drawn.some((d) => d.fill === "#000000" || d.stroke === "#ffffff" || d.fill === "#ffffff")).toBe(false);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+  });
+
+  it("ends on ghosts: once a ring has fallen every brick of it is an outline, and a ring that gives way throws one 3 px ring", () => {
+    const segments = [[seg(0, 0), seg(0, 1), seg(0, 2), seg(0, 3)]];
+    const fallen = view({ rings: 1, ringsOut: 1, escapedMs: 1000, collapsed: true });
+    const { ctx, g, drawn } = recorder();
+    beginHouse(1080);
+    drawShatterDamage(g, segments, [walls[0]], [0], 40, 540, 540, 9000, fallen);
+    expect(drawn.map((d) => [d.name, d.stroke, d.width])).toEqual([["stroke", CLIP.ghost, 3]]);
+    expect(ctx.calls.filter((c) => c.name === "closePath").length).toBe(4);
+    const falling = recorder();
+    drawShatterShards(falling.g, segments, [walls[0]], [0], 40, 540, 540, 1100, fallen, () => CLIP.amber);
+    const rings = falling.drawn.filter((d) => d.name === "stroke");
+    expect(rings.map((r) => [r.stroke, r.width])).toEqual([[CLIP.bone, 3]]);
+    expect(falling.drawn.some((d) => d.stroke === "#ffffff")).toBe(false);
+    expect(falling.drawn.filter((d) => d.name === "fill").every((d) => d.fill === CLIP.amber)).toBe(true); // the bricks and shards in the ring's colour
+  });
+});
+
+describe("nothing of the old looks in a house frame, and the old looks as they were outside it", () => {
+  it("draws no floor, halo, band or ghost disc in the house look", () => {
+    const { g, drawn } = recorder();
+    beginHouse(1080);
+    drawRingFloor(g, 540, 540, 400, "#6d7cff");
+    drawClassicFloor(g, 540, 540, 300, "#e9e7e0", true, 1000);
+    drawColorMatchHalo(g, 100, 100, 14, "#ef4444");
+    drawEndGhost(g, 540, 540, 400, "#e9e7e0");
+    expect(drawn.length).toBe(0);
+    endHouse();
+    drawRingFloor(g, 540, 540, 400, "#6d7cff");
+    drawClassicFloor(g, 540, 540, 300, "#e9e7e0", true, 1000);
+    drawColorMatchHalo(g, 100, 100, 14, "#ef4444");
+    drawEndGhost(g, 540, 540, 400, "#e9e7e0");
+    expect(drawn.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("the exit and splat layer is the house renderer's client too", () => {
+    expect(typeof ExitSplatLayer).toBe("function");
+    const source = read("src/components/simulator/exitSplatRenderer.ts");
+    expect(source).toContain("if (houseFrame()) continue; // --- plate-redesign --- (flat: no wet highlight)");
+    expect(source).toContain('ctx.strokeStyle = house ? CLIP.vermilion : "#ff4d4d";');
+  });
+
+  it("no renderer of the family writes a system font stack: every word is in the clip's faces", () => {
+    for (const file of ["ringModesRenderer.ts", "ringHouseRenderer.ts", "multiplySwarmRenderer.ts", "shatterRenderer.ts", "ringEscapeRenderer.ts", "exitSplatRenderer.ts", "ringArc.ts", "ringLod.ts"]) {
+      expect(read(`src/components/simulator/${file}`), file).not.toMatch(/px (?:sans-serif|serif|monospace)|Georgia|ui-monospace|Times New Roman/);
+    }
+  });
+
+  it("the house renderer draws with no blur, no gradient and no clock of its own", () => {
+    const source = read("src/components/simulator/ringHouseRenderer.ts");
+    expect(source).not.toMatch(/shadowBlur = [^0]/);
+    expect(source).not.toMatch(/createRadialGradient|createLinearGradient|createConicGradient/);
+    expect(source).not.toMatch(/Math\.random|Date\.now|performance\.now|new Date/);
+  });
+});
+
+describe("the canvas' wiring (Canvas.tsx)", () => {
+  it("opens the family's look for a house frame and closes it for every other", () => {
+    expect(canvasSource).toContain("const houseRing = house && isHouseRingMode(engine.getCurrentModeName());");
+    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0]) : null;");
+    expect(canvasSource).toContain("if (!house) endHouse();");
+    expect(canvasSource.match(/beginHouse\(/g)!.length).toBe(1);
+  });
+
+  it("shakes nothing in the family's house look, and leaves the visitor's camera settings alone", () => {
+    expect(canvasSource).toContain("if (houseRing && cam.settings.screenShake > 0) {\n        Object.assign(houseCamera, cam.settings);\n        houseCamera.screenShake = 0;\n        cam.settings = houseCamera;\n      }");
+  });
+
+  it("plays a break as the house event, not as the engine's flash ring and specks", () => {
+    expect(canvasSource).toContain("houseBreaks.note(broken, simMs);");
+    expect(canvasSource).toContain("houseBreaks.draw(ctx, walls, cx, cy, simMs, houseLook);");
+    expect(canvasSource).toContain("if (!engine.isCountdownMode() && !engine.isColorMatchMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);");
+    expect(canvasSource).toContain("if (houseRing) continue; // --- plate-redesign --- (the ring family's break is ringHouseRenderer.ts' event, on the simulation clock)");
+    expect(canvasSource).toContain("if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)");
+  });
+
+  it("hands every count of the family to the head block", () => {
+    expect(canvasSource).toContain("handCounter({ value: String(frozen), unit: \"\", label: L.frozenLabel ?? DEFAULT_LABELS.frozenLabel! });");
+    expect(canvasSource).toContain("handCounter({ value: String(Math.max(0, prog.total - prog.broken)), unit: `/ ${prog.total}`, label: L.segmentsLeft ?? DEFAULT_LABELS.segmentsLeft! });");
+    expect(canvasSource).toContain("handCounter({ value: String(engine.getCountdownTarget()), unit: \"\", label: L.hitNext ?? DEFAULT_LABELS.hitNext! });");
+    expect(canvasSource).toContain("handCounter({ value: String(Math.floor(Math.max(swarmView.count, engine.getBalls().length))), unit: Number.isFinite(swarmView.limit) ? `/ ${swarmView.limit}` : \"\", label: L.ballsLabel });");
+  });
+
+  it("draws the last line through the house renderer, the ball in Color Match's pigment and Shatter's rings on the ramp", () => {
+    expect(canvasSource).toContain("drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);");
+    expect(canvasSource).toContain("const matchPaint = matchColor && houseRing ? houseMatchColor(matchColor, engine.getColorMatchSegments()) : matchColor;");
+    expect(canvasSource).toContain("houseRing && engine.isShatterMode() ? houseShatterColor(index, walls.length)");
+    expect(canvasSource).toContain("if (houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode())) continue;");
+  });
+});
+
+describe("the words these modes draw", () => {
+  const KEYS = [
+    "canvasEscaped",
+    "canvasRingsLeft",
+    "canvasRingsOut",
+    "canvasFrozenLabel",
+    "canvasSegmentsLeft",
+    "canvasHitNext",
+    "canvasSwarmFull",
+    "canvasSwarmFullSub",
+    "canvasAfterFrozenBalls",
+    "canvasFrozenCount",
+    "canvasShattered",
+    "canvasSegmentsDestroyed",
+    "canvasSegmentsShattered",
+    "canvasMatched",
+    "canvasSegmentsCleared",
+    "canvasMatchColour",
+    "canvasComplete",
+    "canvasSegmentsHitInOrder",
+    "canvasBalls",
+  ];
+
+  it("are sentence case, with no exclamation mark and no emoji, in en, pl and es", () => {
+    for (const locale of ["en", "pl", "es"]) {
+      const messages = JSON.parse(read(`messages/${locale}.json`)).Simulator as Record<string, string>;
+      for (const key of KEYS) {
+        const text = messages[key];
+        expect(typeof text, `${locale} ${key}`).toBe("string");
+        expect(text, `${locale} ${key}`).not.toMatch(/[!¡]/);
+        expect(text, `${locale} ${key}`).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(text, `${locale} ${key}`).not.toMatch(/\p{Lu}{2,}/u); // no word in capitals
+      }
+    }
+  });
+
+  it("word the head block's result line so its number is the numeral and a few words its unit", async () => {
+    const { counterOfText } = await import("@/lib/recording/headBlock");
+    expect(counterOfText("All 7 hit in order")).toEqual({ value: "7", unit: "hit in order", label: "All" });
+    expect(counterOfText("Wszystkie 7 po kolei")).toEqual({ value: "7", unit: "po kolei", label: "Wszystkie" });
+    expect(counterOfText("Los 7 en orden")).toEqual({ value: "7", unit: "en orden", label: "Los" });
+    for (const locale of ["en", "pl", "es"]) {
+      const text = (JSON.parse(read(`messages/${locale}.json`)).Simulator as Record<string, string>).canvasSegmentsHitInOrder;
+      const many = /other \{([^}]*)\}/.exec(text)![1].replace("#", "7");
+      expect(counterOfText(many)!.label, locale).not.toContain("·");
+    }
+  });
+});

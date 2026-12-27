@@ -129,6 +129,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
 import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadFrame } from "@/lib/recording/headBlock";
+import { HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 // --- end fl-overhaul ---
@@ -158,6 +159,10 @@ export interface CanvasLabels {
   ringsOut?: (rings: number, seconds: string) => string;
   /** --- plate-redesign --- The label over the house look's ring counter ("rings left"). */
   ringsLeft?: string;
+  /** --- plate-redesign --- The labels over the house look's other counters: Accumulation's frozen balls, Color Match's segments to go, Countdown's number to hit. */
+  frozenLabel?: string;
+  segmentsLeft?: string;
+  hitNext?: string;
   afterFrozenBalls: (n: number) => string;
   frozenCount: (n: number) => string;
   painted: (pct: number) => string;
@@ -513,6 +518,9 @@ const NO_ROSTER: readonly TeamEntry[] = []; // --- odd-string-battle ---
 const DEFAULT_LABELS: CanvasLabels = {
   escaped: "Escaped.",
   ringsLeft: "rings left", // --- plate-redesign ---
+  frozenLabel: "frozen", // --- plate-redesign ---
+  segmentsLeft: "segments left",
+  hitNext: "next number",
   ringsOut: (rings, seconds) => `${rings} ring${rings !== 1 ? "s" : ""} in ${seconds}s`, // --- end-banner --- (Lane E, E5: "36.7s", as the page's English line, not "62.5 s")
   afterFrozenBalls: (n) => `After ${n} frozen ball${n !== 1 ? "s" : ""}`,
   frozenCount: (n) => `Frozen: ${n}`,
@@ -532,7 +540,7 @@ const DEFAULT_LABELS: CanvasLabels = {
   segmentsCleared: (t) => `All ${t} segments cleared`,
   matchColour: "Match colour:",
   complete: "Complete.",
-  segmentsHitInOrder: (t) => `All ${t} segments hit in order`,
+  segmentsHitInOrder: (t) => `All ${t} hit in order`, // (--- plate-redesign --- short: the head block's result line is its number and a few words)
   ballsLabel: "balls",
   settled: "Settled.",
   ballsAtRest: (n) => `All ${n} balls at rest`,
@@ -584,7 +592,7 @@ const DEFAULT_LABELS: CanvasLabels = {
   beatMachine: DEFAULT_BEAT_MACHINE_LABELS, // --- beat-machine-tunes ---
   growFull: "Full.", // --- grow-fill-clip ---
   growFullSub: (seconds) => `Filled the ring in ${seconds}s`,
-  swarmFull: (count) => `${count} BALLS`, // --- multiply-race ---
+  swarmFull: (count) => `${count} ball${count !== 1 ? "s" : ""}`, // --- multiply-race --- (--- plate-redesign --- sentence case, as the page's line)
   swarmFullSub: (seconds) => `From one ball in ${seconds}s`,
   blueprint: DEFAULT_BLUEPRINT_LABELS, // --- blueprint ---
   beatDrop: DEFAULT_BEAT_DROP_LABELS, // --- beat-drop ---
@@ -1370,6 +1378,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const head = headRef.current!;
     const housePath = emptyClipPath(); // (the one ball's last seconds, for the line under the verdict)
     let housePathColor = ""; // (the colour that ball was last drawn in)
+    let housePathRadius = 0; // (and its radius: the disc the line ends in once the ball has left the picture)
+    const houseBreaks = new HouseBreakLog(); // (the ring family: the rings that just broke, each one's event)
+    const houseCamera = { ...cam.settings }; // (the ring family: the camera's settings without the screen shake)
     // --- end watermark-everywhere ---
 
     // --- slow-motion --- Slow motion off, live: the run plays in real time (lib/simulation/realTime.ts). The clock owes the run
@@ -1535,6 +1546,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         beginHead(head, clipInk(look.backgroundType === "image" ? null : (look.backgroundColors[0] ?? p.backgroundColor)));
       } else endHead();
       publishHead(canvas, house ? head : null);
+      // --- plate-redesign --- the ring family (Classic, Accumulation, Multiply, Countdown, Shatter, Color Match) in the house
+      // look: its renderers read the frame's look from ringHouseRenderer.ts, and a break shakes nothing
+      const houseRing = house && isHouseRingMode(engine.getCurrentModeName());
+      const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0]) : null;
+      if (!house) endHouse();
+      if (houseRing && cam.settings.screenShake > 0) {
+        Object.assign(houseCamera, cam.settings);
+        houseCamera.screenShake = 0;
+        cam.settings = houseCamera;
+      }
       cam.frame(engine, frameMs, !p.isPaused && !!p.isStarted && !held); // --- camera: shake on wall breaks, slow motion on near misses, the replay at the end
       // --- string-battle-alive --- the duel: a slow-motion dip at every cut (the final one longer), its balls drawn between steps
       if (engine.isStringBattleMode()) {
@@ -1592,7 +1613,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const houseWaiting = house ? clipWaiting(p.circleColor, houseGround) : "";
       const wallColor = (index: number, alpha?: number, angle?: number) => {
         if (house && !p.rainbowWalls) {
-          const c = index === houseNext || walls.length <= 1 ? p.circleColor : houseWaiting;
+          // (Shatter: an ordered series, the ramp from the innermost ring out)
+          const c = houseRing && engine.isShatterMode() ? houseShatterColor(index, walls.length) : index === houseNext || walls.length <= 1 ? p.circleColor : houseWaiting;
           return alpha !== undefined ? clipAlpha(c, alpha) : c;
         }
         if (!p.rainbowWalls) return alpha !== undefined ? circleAlpha(alpha) : p.circleColor;
@@ -1887,6 +1909,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           continue;
         }
         if (ringStride > 1 && !ringDrawn(i, walls.length, ringStride)) continue; // --- review fix (recording-export) ---
+        // --- plate-redesign --- (the house look: Countdown's tiles and Color Match's segments are the ring, a done one its ghost: no wall under them)
+        if (houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode())) continue;
         const wall = walls[i];
         const rot = rotations[i] || 0;
         if (isShatter && shatterSegments && shatterSegments[i]) {
@@ -1909,7 +1933,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
               sectorBatch.closePath();
               continue;
             }
-            ctx.globalAlpha = 0.85;
+            ctx.globalAlpha = house ? 1 : 0.85; // (--- plate-redesign --- a brick is its colour)
             ctx.fillStyle = wallColor(i, undefined, p.rainbowWalls && p.rainbowWallMode === "gradient" ? ((mid % TWO_PI) + TWO_PI) % TWO_PI : undefined);
             if (wobble.fillSector(ctx, i, cx, cy, rIn, rOut, a0, a1, wall.radius)) continue; // --- jdm-illusions ---
             ctx.beginPath();
@@ -1955,6 +1979,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const k = classicRings.escaped - 1;
         drawRingBurst(ctx, cx, cy, walls[k].radius, classicRingColor(k), engine.getElapsedMs() - (classicRings.outMs >= 0 ? classicRings.outMs : classicRings.enteredMs));
       }
+      // --- plate-redesign --- the ring family in the house look: a bounce swells the stretch of the ring it struck, and a ring
+      // that breaks flashes, flies apart in flat pieces and throws one 3 px ring (ringHouseRenderer.ts; the bricks, the tiles
+      // and the segments of Shatter, Countdown and Color Match have their own events)
+      if (houseRing && houseLook && !replay && !isShatter) {
+        houseBreaks.note(broken, simMs);
+        houseBreaks.draw(ctx, walls, cx, cy, simMs, houseLook);
+        if (!engine.isCountdownMode() && !engine.isColorMatchMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
+      } else houseBreaks.clear();
 
       // Obstacles (pegs, bars and straight walls – Ball Drop) in the wall colour; recent hits glow like the walls.
       const obstacles = engine.getObstacles();
@@ -2664,21 +2696,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (house) {
         if (balls.length === 1) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
-        if (houseVerdict && housePath.x.length > 1) {
-          ctx.save();
-          ctx.strokeStyle = housePathColor || CLIP.vermilion;
-          ctx.lineWidth = clipHair(Math.min(size.width, size.height));
-          ctx.lineJoin = "round";
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(housePath.x[0], housePath.y[0]);
-          for (let i = 1; i < housePath.x.length; i++) ctx.lineTo(housePath.x[i], housePath.y[i]);
-          ctx.stroke();
-          ctx.restore();
-        }
+        // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
+        // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
+        if (balls.length === 1) housePathRadius = balls[0].radius;
+        if (houseVerdict && houseLook && housePath.x.length > 1) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
       }
       const isColorMatch = engine.isColorMatchMode();
       const matchColor = isColorMatch ? engine.getColorMatchBallColor() : null;
+      // --- plate-redesign --- (the house look: the ball in the pigment of the segments it matches; the physics' colour is the key)
+      const matchPaint = matchColor && houseRing ? houseMatchColor(matchColor, engine.getColorMatchSegments()) : matchColor;
       const rainbowColors: string[] = [];
       if (p.rainbowBall && !isColorMatch) {
         const base = (0.08 * time) % 360;
@@ -2752,7 +2778,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamColor = isColorMatch ? null : teamLayer.colorOf(ball);
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
-        const color = isColorMatch && matchColor ? matchColor : teamColor ?? (p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        const color = isColorMatch && matchPaint ? matchPaint : teamColor ?? (p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
         if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
@@ -2768,10 +2794,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             ctx.save();
             ctx.strokeStyle = color;
             ctx.lineCap = "round";
-            for (let i = 1; i < len; i++) {
+            const from = swarmView ? houseSwarmTailFrom(len, balls.length) : 1; // (Multiply: the more balls, the shorter each tail)
+            for (let i = from; i < len; i++) {
               const a = at(i - 1);
               const b = at(i);
-              ctx.lineWidth = Math.max(0.5, 1.7 * ball.radius * Math.min(1, p.trailThickness / 0.8) * (i / len));
+              ctx.lineWidth = Math.max(0.5, 1.7 * ball.radius * Math.min(1, p.trailThickness / 0.8) * ((i - from + 1) / (len - from + 1)));
               ctx.beginPath();
               ctx.moveTo(a.x, a.y);
               ctx.lineTo(b.x, b.y);
@@ -3024,6 +3051,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // Wall-break flashes and shockwaves
       for (const flash of cappedEffects(engine.getWallBreakFlashes(), unlimitedView)) { // --- unlimited --- (the newest few with No limits on)
         const a = (flash.life / flash.maxLife) * 0.6;
+        if (houseRing) continue; // --- plate-redesign --- (the ring family's break is ringHouseRenderer.ts' event, on the simulation clock)
         if (house) {
           // --- plate-redesign --- the house look's break: one 3 px ring in the wall colour that widens once and is gone
           const k = 1 - flash.life / flash.maxLife;
@@ -3064,6 +3092,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
       // Particles
       for (const part of engine.getParticles()) {
+        if (houseRing) break; // --- plate-redesign --- (the ring family: a break's own pieces fly, not a cloud of specks over the frame)
         ctx.save();
         ctx.translate(part.x, part.y);
         ctx.rotate(part.rotation);
@@ -3333,6 +3362,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const frozen = engine.getFrozenBalls().length;
           // (--- end-banner --- the card counts the frozen balls: it goes over the top or the bottom of the ring, wherever it covers fewer of them)
           if (engine.hasAccumulationEscaped()) bigBanner(L.escaped, L.afterFrozenBalls(frozen), "#4ECDC4", accumulationBannerAt(engine.getFrozenBalls(), cy, minDim));
+          // --- plate-redesign --- the house look: the balls frozen so far are the head block's numeral (the timer is the arc round the ball)
+          else if (house && !replay) handCounter({ value: String(frozen), unit: "", label: L.frozenLabel ?? DEFAULT_LABELS.frozenLabel! });
           // (--- ring-looks --- the timer and the frozen count are the field's own now: big and faint behind the balls)
         }
         // --- paint-full --- Paint's counter in a pill above the ring, off the painting (it swells as a milestone passes), and the full
@@ -3427,6 +3458,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const ringView = engine.getRingEscapeView();
           // --- ring-looks --- the rings left: a pip per ring in its colour, in the square's top-left corner (the same clips as
           // the end card: a roster's scoreboard has that corner, a clip's captions count its walls themselves)
+          if (ringView && !replay && house && ringEscapeRef.current?.timer) handCounter(ringLine.textAt(ringView, engine.getElapsedMs(), ringEscapeRef.current)); // --- plate-redesign --- (the Ring Escape look's time in the ring: the counter, before the rings left)
           if (ringView && ringView.rings > 1 && !replay && house) handCounter({ value: String(Math.max(0, ringView.rings - ringView.escaped)), unit: `/ ${ringView.rings}`, label: ringsLeftLabel });
           else if (ringView && ringView.rings > 1 && !replay) {
             const rainbowRings = !!ringEscapeRef.current?.rainbow;
@@ -3574,8 +3606,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (isColorMatch) {
           const prog = engine.getColorMatchProgress();
           if (engine.hasColorMatchEscaped()) bigBanner(L.matched, L.segmentsCleared(prog.total), "#22c55e"); // (--- ring-looks --- the counter and the rule are the ring's own now)
+          // --- plate-redesign --- the house look: the segments still to match are the head block's numeral
+          else if (house && !replay) handCounter({ value: String(Math.max(0, prog.total - prog.broken)), unit: `/ ${prog.total}`, label: L.segmentsLeft ?? DEFAULT_LABELS.segmentsLeft! });
         }
         if (engine.isCountdownMode() && engine.isCountdownComplete()) bigBanner(L.complete, L.segmentsHitInOrder(engine.getCountdownTotal()), "#22c55e"); // (--- ring-looks --- the number to hit is the ring's own now)
+        // --- plate-redesign --- the house look: the number to hit next is the head block's numeral
+        else if (engine.isCountdownMode() && house && !replay) handCounter({ value: String(engine.getCountdownTarget()), unit: "", label: L.hitNext ?? DEFAULT_LABELS.hitNext! });
+        // --- plate-redesign --- the house look: Multiply's count is the head block's numeral, of the Swarm Limit when it has one
+        if (swarmView && house && !replay && swarmView.fullMs < 0) handCounter({ value: String(Math.floor(Math.max(swarmView.count, engine.getBalls().length))), unit: Number.isFinite(swarmView.limit) ? `/ ${swarmView.limit}` : "", label: L.ballsLabel });
         if (replay) blocks.length = 0; // --- camera --- the mode banners wait for the end of the escape replay
         // (--- end-banner --- a banner with a place of its own is not part of the stack in the middle)
         let totalH = 0;
@@ -3721,6 +3759,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // --- low-findings-2 --- the loop HUD is on: its counter shows the time in the ring (the line under the rings would repeat it)
           reText = hudRingText;
           ringLine.y = hudRingY;
+        } else if (reLook && reView && reLook.timer && house) {
+          // --- plate-redesign --- the house look: no amber line under the rings; the time in the ring is the head block's
+          // counter (handed over above, before the rings left)
+          reText = ringLine.textAt(reView, engine.getElapsedMs(), reLook);
+          ringLine.y = -1;
         } else if (reLook && reView && reLook.timer) {
           reText = ringLine.textAt(reView, engine.getElapsedMs(), reLook);
           const outer = walls.length > 0 ? walls[walls.length - 1].radius : arena;

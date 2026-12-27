@@ -1,6 +1,8 @@
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import type { ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
 import { COUNTDOWN_FLASH_MS, type WrongFlash } from "@/lib/physics/modes/target";
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the clip's faces)
+import { drawHouseColorMatch, drawHouseCountdown, drawHouseFrozen, drawHouseTimerRing, houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- ring-looks --- The picture of the single-ring escape modes – Countdown, Color Match, Accumulation – and Classic's
@@ -27,6 +29,10 @@ import { COUNTDOWN_FLASH_MS, type WrongFlash } from "@/lib/physics/modes/target"
  * same step draws the same frame live, in the fast export and in the app's render queue. Nothing is allocated per frame
  * beyond the strings fillText needs; the detailed passes are capped (DETAIL_CAP) so a visitor's thousand tiles or frozen
  * balls stay cheap.
+ *
+ * --- plate-redesign --- In the house look (ringHouseRenderer.ts `houseFrame()`) none of this is drawn: no floor, no faint
+ * read-out, no halo, no glow. Each function hands over to that file's flat drawing, and the counts go to the head block
+ * (Canvas.tsx). Every other look draws as described above, its words in the clip's faces (clipType.ts).
  */
 
 const TWO_PI = Math.PI * 2;
@@ -51,6 +57,7 @@ export const FLOOR_ALPHA = 0.34;
  * read-out and the balls). One fill a frame.
  */
 export function drawRingFloor(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, color: string): void {
+  if (houseFrame()) return; // --- plate-redesign --- (one ground: no tinted disc)
   ctx.save();
   ctx.globalAlpha = FLOOR_ALPHA;
   ctx.fillStyle = color;
@@ -116,6 +123,12 @@ export function drawCountdownRing(ctx: CanvasRenderingContext2D, view: Countdown
   const pulse = 0.5 + 0.5 * Math.sin(0.009 * nowMs);
   const numberFs = countdownNumberSize(radius, total);
   const detail = total <= DETAIL_CAP;
+  // --- plate-redesign --- the house look: waiting tiles in the wall colour, the next one vermilion, hit ones ghosts
+  const house = houseFrame();
+  if (house) {
+    drawHouseCountdown(ctx, view, cx, cy, radius, numberFs, detail, (right, number) => flashLeft(view.flashes, right, number), arcs, house);
+    return;
+  }
   drawRingFloor(ctx, cx, cy, radius, FLOOR_COLORS.countdown);
   ctx.save();
   ctx.lineCap = "butt";
@@ -125,7 +138,7 @@ export function drawCountdownRing(ctx: CanvasRenderingContext2D, view: Countdown
     const fs = 0.78 * radius * (1 + 0.22 * punch);
     ctx.globalAlpha = BACKDROP_ALPHA + 0.3 * punch;
     ctx.fillStyle = COUNTDOWN_COLORS.target;
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(Number(fs.toFixed(1))); // --- plate-redesign ---
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(view.target), cx, cy + 0.04 * fs);
@@ -176,7 +189,7 @@ export function drawCountdownRing(ctx: CanvasRenderingContext2D, view: Countdown
       const lr = radius - thickness / 2 - 0.75 * fs - (isTarget ? 0.03 * radius : 0);
       ctx.globalAlpha = isHit ? 0.75 : isTarget ? 1 : 0.92;
       ctx.fillStyle = isHit ? COUNTDOWN_COLORS.hit : isTarget ? COUNTDOWN_COLORS.target : wrong > 0 ? COUNTDOWN_COLORS.wrong : "#e6e9ff";
-      ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+      ctx.font = clipFont(Number(fs.toFixed(1))); // --- plate-redesign ---
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(number), cx + lr * cos, cy + lr * sin);
@@ -221,6 +234,12 @@ export function drawColorMatchRing(
   const base = Math.max(12, wallThickness + 10);
   const detail = segments.length <= DETAIL_CAP;
   let left = 0;
+  // --- plate-redesign --- the house look: each segment in its pigment of the ordered set, the ball's lit, a matched one a ghost
+  const house = houseFrame();
+  if (house) {
+    drawHouseColorMatch(ctx, segments, ballColor, cx, cy, radius, rotation, nowMs, detail, arcs, house);
+    return;
+  }
   if (!open) drawRingFloor(ctx, cx, cy, radius, ballColor);
   else drawEndGhost(ctx, cx, cy, radius, ballColor, segments, rotation); // --- end-ghost --- (review fix B2) the cleared ring under the banner
   ctx.save();
@@ -263,7 +282,7 @@ function drawColorMatchBackdrop(ctx: CanvasRenderingContext2D, left: number, bal
   // (in the ball's colour of the moment, like the rule under it: the middle turns with every bounce)
   ctx.globalAlpha = BACKDROP_ALPHA + 0.08;
   ctx.fillStyle = ballColor;
-  ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+  ctx.font = clipFont(Number(fs.toFixed(1))); // --- plate-redesign ---
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(String(left), cx, cy - 0.1 * radius);
@@ -294,6 +313,7 @@ function drawColorMatchBackdrop(ctx: CanvasRenderingContext2D, left: number, bal
 
 /** A halo in the ball's colour of the moment round a Color Match ball (after the ball is drawn). */
 export function drawColorMatchHalo(ctx: CanvasRenderingContext2D, x: number, y: number, ballRadius: number, color: string): void {
+  if (houseFrame()) return; // --- plate-redesign --- (no halo: the ball is its pigment)
   ctx.save();
   ctx.globalAlpha = 0.5;
   ctx.strokeStyle = color;
@@ -330,6 +350,12 @@ export function drawAccumulationField(
   radius: number,
   nowMs: number,
 ): void {
+  // --- plate-redesign --- the house look: the frozen balls as flat ghosts; the timer is the head block's numeral
+  const house = houseFrame();
+  if (house) {
+    drawHouseFrozen(ctx, frozen, nowMs, house);
+    return;
+  }
   if (!escaped) drawRingFloor(ctx, cx, cy, radius, FLOOR_COLORS.accumulation);
   else drawEndGhost(ctx, cx, cy, radius, FLOOR_COLORS.accumulation); // --- end-ghost --- (review fix B2) the ring it got out of, under the banner
   ctx.save();
@@ -339,14 +365,14 @@ export function drawAccumulationField(
     const fs = 0.6 * radius * (1 + 0.1 * urgent * (0.5 + 0.5 * Math.sin(0.03 * nowMs)));
     ctx.globalAlpha = BACKDROP_ALPHA + 0.2 * urgent;
     ctx.fillStyle = timerColor(ratio);
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(Number(fs.toFixed(1))); // --- plate-redesign ---
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText((Math.max(0, timerMs) / 1000).toFixed(1), cx, cy - 0.06 * radius);
     if (frozen.length > 0 && frozenLine) {
       ctx.globalAlpha = 0.5;
       ctx.fillStyle = "#bfe6ff";
-      ctx.font = `700 ${(0.11 * radius).toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number((0.11 * radius).toFixed(1)), 600); // --- plate-redesign ---
       ctx.fillText(frozenLine, cx, cy + 0.36 * radius);
     }
   }
@@ -397,6 +423,12 @@ export function drawAccumulationField(
 export function drawAccumulationTimerRing(ctx: CanvasRenderingContext2D, x: number, y: number, ballRadius: number, timerMs: number, timerMaxMs: number, nowMs: number): void {
   const ratio = timerMaxMs > 0 ? clamp01(timerMs / timerMaxMs) : 0;
   if (!(ratio > 0)) return;
+  // --- plate-redesign --- the house look: one arc in the wall colour, no track, no colour change, no throb
+  const house = houseFrame();
+  if (house) {
+    drawHouseTimerRing(ctx, x, y, ballRadius, ratio, house);
+    return;
+  }
   const urgent = timerMs < 1000 ? 0.5 + 0.5 * Math.sin(0.03 * nowMs) : 0;
   const r = ballRadius + Math.max(5, 0.7 * ballRadius);
   ctx.save();
@@ -443,7 +475,7 @@ export function drawRingPips(ctx: CanvasRenderingContext2D, rings: number, escap
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
-  ctx.font = `900 ${lay.fs.toFixed(1)}px sans-serif`;
+  ctx.font = clipFont(Number(lay.fs.toFixed(1))); // --- plate-redesign ---
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -488,7 +520,7 @@ export const CLASSIC_FLOOR_ALPHA = 0.2;
 /** The band along the lit ring's rim: its share of the radius, and how strong it is (the last ring's breath adds to both). */
 export const CLASSIC_BAND = { width: 0.1, alpha: 0.24 } as const;
 export function drawClassicFloor(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, color: string, lastRing: boolean, nowMs: number): void {
-  if (!(radius > 0)) return;
+  if (!(radius > 0) || houseFrame() /* --- plate-redesign --- (no lit floor, no band) */) return;
   const breath = lastRing ? 0.5 + 0.5 * Math.sin(nowMs / 160) : 0;
   const band = Math.max(3, (CLASSIC_BAND.width + 0.06 * breath) * radius);
   ctx.save();
@@ -562,7 +594,7 @@ export function drawEndGhost(
   segments?: readonly Pick<ColorMatchSegment, "startAngle" | "endAngle" | "color">[],
   rotation = 0,
 ): void {
-  if (!(radius > 0)) return;
+  if (!(radius > 0) || houseFrame() /* --- plate-redesign --- (the ghosts are the canvas' and the house renderer's) */) return;
   ctx.save();
   ctx.shadowBlur = 0;
   ctx.globalAlpha = END_GHOST.floor;
