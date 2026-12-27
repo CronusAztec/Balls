@@ -3,7 +3,7 @@ import { MAX_TEAMS, MULTI_BALL_MODES, emptyStats, startBallCount, type BallStats
 import type { Ball } from "@/lib/physics/types";
 import { rankTeams, teamDisplayName, teamResult, type TeamRenderOptions, type TeamResult } from "@/lib/teams";
 import { ACCENT } from "@/lib/site";
-import { CLIP_STACK, clipFont, textFont } from "./clipType"; // --- plate-redesign ---
+import { CLIP_STACK, clipFont, fillTabular, tabularWidth, textFont } from "./clipType"; // --- plate-redesign ---
 import { handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { nameLabelSize } from "./faceRenderer";
 import { SB_PALETTE, sbHudShown, stringBattleBallName, type StringBattleView } from "@/lib/physics/modes/stringBattle"; // --- odd-string-battle ---
@@ -613,7 +613,8 @@ export class TeamLayer {
       return `${chars.join("")}…`;
     });
     const nameW = Math.max(0, ...names.map((n) => measure(nameFont, n)));
-    const digits = measure(numFont, "000");
+    ctx.font = numFont;
+    const digits = tabularWidth(ctx, "000"); // --- plate-redesign --- (three cells: the numbers are drawn with tabular figures)
     const colB = Math.max(digits, measure(headFont, L.bounces)) + 0.9 * fs;
     const colW = Math.max(digits, measure(headFont, this.battle ? L.kills : L.walls)) + 0.9 * fs; // --- review fix (modes-gerald-odd) --- (the battle's kills and win)
     const colE = Math.max(digits, measure(headFont, this.battle ? L.win : L.escapes)) + 0.9 * fs;
@@ -703,10 +704,11 @@ export class TeamLayer {
       ctx.font = lay.numFont;
       ctx.textAlign = "right";
       ctx.fillStyle = "#f4f4f5";
-      ctx.fillText(this.number(s.bounces), xB, y);
-      ctx.fillText(this.number(s.walls), xW, y);
+      // --- plate-redesign --- (tabular figures: every digit in a cell of one width, so a ticking count does not shiver)
+      fillTabular(ctx, this.number(s.bounces), xB, y, "right");
+      fillTabular(ctx, this.number(s.walls), xW, y, "right");
       ctx.fillStyle = s.escapes > 0 ? ACCENT : "#f4f4f5";
-      ctx.fillText(this.number(s.escapes), xE, y);
+      fillTabular(ctx, this.number(s.escapes), xE, y, "right");
     }
   }
 
