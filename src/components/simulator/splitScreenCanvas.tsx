@@ -12,6 +12,7 @@ import { recordingTextLayout, type RecordingCrop } from "@/lib/recording/recorde
 import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { ACCENT } from "@/lib/site";
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
@@ -405,7 +406,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const place = labelPlaces[i] ?? -1;
         const text = labelTexts[i] ?? sp.labels[i] ?? String(i + 1);
         ctx.save();
-        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.font = clipFont(fs, 600);
         ctx.textBaseline = "middle";
         const pad = 0.45 * fs;
         const dot = 0.55 * fs;
@@ -432,7 +433,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       if (p.watermarkText) {
         ctx.save();
         const fs = Math.max(14, 0.045 * side);
-        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.font = clipFont(fs, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.globalAlpha = 0.15;
@@ -449,9 +450,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         ctx.save();
         ctx.translate(ox + side / 2, cy);
         ctx.scale(pop, pop);
-        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.font = clipFont(fs, 600);
         const w1 = ctx.measureText(bannerText).width;
-        ctx.font = `${0.6 * fs}px sans-serif`;
+        ctx.font = textFont(0.6 * fs, 500);
         const w2 = ctx.measureText(bannerSub).width;
         const w = Math.min(0.96 * side, Math.max(w1, w2) + 1.6 * fs);
         const h = 2.3 * fs;
@@ -467,10 +468,10 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#ffffff";
-        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.font = clipFont(fs, 600);
         ctx.fillText(bannerText, 0, -0.38 * fs, 0.92 * side);
         ctx.fillStyle = ACCENT;
-        ctx.font = `bold ${0.6 * fs}px sans-serif`;
+        ctx.font = textFont(0.6 * fs, 600);
         ctx.fillText(bannerSub, 0, 0.62 * fs);
         ctx.restore();
       }

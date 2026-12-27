@@ -2,6 +2,8 @@ import type { PhysicsEngine } from "@/lib/physics/engine";
 import { EXIT_FLASH_MS, gapCentre, wrapTwoPi, type ExitView } from "@/lib/physics/movingExits";
 import { SPLAT_FADE_MS, type Splat, type SplatField } from "@/lib/physics/splats";
 import type { CircularWall } from "@/lib/physics/types";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * --- gerald-exit-splat --- Drawing of the moving exits and the splat barrier (lib/physics/movingExits.ts, splats.ts) for
@@ -18,6 +20,10 @@ import type { CircularWall } from "@/lib/physics/types";
  * frame but the canvas' own transform. The canvas mirrors the state onto the element for tools and the smoke test:
  * `data-exit-behavior`, `data-exit-moves`, `data-exit-angle` (the innermost intact exit's centre, degrees) and
  * `data-splats`, `data-splats-created`, `data-splat-hits`, `data-splats-max`.
+ *
+ * --- plate-redesign --- In the house look (ringHouseRenderer.ts `houseFrame()`) a splat is its flat colour with no wet
+ * highlight, and an exit's marks are lines of the look: the wall colour at its two weights, vermilion for a door that
+ * shuts, the ghost colour for the puff an exit leaves.
  */
 
 /** Simulation ms a new splat takes to splash in (it overshoots, then settles). */
@@ -200,6 +206,7 @@ export class ExitSplatLayer {
       ctx.globalAlpha = 0.92 * (1 - fade);
       ctx.fillStyle = this.colorOf(s, rainbowBall);
       ctx.fill(art.body);
+      if (houseFrame()) continue; // --- plate-redesign --- (flat: no wet highlight)
       ctx.globalAlpha = 0.28 * (1 - fade);
       ctx.fillStyle = "#ffffff";
       ctx.fill(art.shine);
@@ -211,6 +218,9 @@ export class ExitSplatLayer {
   private drawExits(ctx: CanvasRenderingContext2D, view: ExitView, walls: readonly CircularWall[], rotations: readonly number[], broken: ReadonlySet<number>, cx: number, cy: number, now: number, timeMs: number) {
     ctx.save();
     ctx.lineCap = "round";
+    // --- plate-redesign --- the house look's colours and weights for the marks below (null: the marks as they always were)
+    const house = houseFrame();
+    const bright = house ? house.color : "#f8fafc";
     // Each ring's exit: the flicker before a jump, the red glow of a shutting door, the streaks of a fleeing one.
     for (let w = 0; w < walls.length; w++) {
       const wall = walls[w];
@@ -226,23 +236,23 @@ export class ExitSplatLayer {
       if (alert > 0) {
         const flicker = 0.5 + 0.5 * Math.sin(timeMs * 0.06);
         ctx.globalAlpha = Math.min(1, alert) * (0.35 + 0.65 * flicker);
-        ctx.strokeStyle = "#f8fafc";
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = bright;
+        ctx.lineWidth = house ? house.line : 4;
         this.edgeTicks(ctx, cx, cy, R, start, end, 0.07);
       }
       if (closing > 0.5) {
         const k = (closing - 0.5) / 0.5;
         ctx.globalAlpha = Math.min(1, k) * (0.55 + 0.45 * Math.sin(timeMs * 0.03));
-        ctx.strokeStyle = "#ff4d4d";
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = house ? CLIP.vermilion : "#ff4d4d";
+        ctx.lineWidth = house ? house.line : 5;
         this.edgeTicks(ctx, cx, cy, R, start, end, 0.1);
       }
       if (Math.abs(fleeing) > 0.05) {
         // streaks behind the moving exit (on the side it comes from)
         const back = fleeing > 0 ? -1 : 1;
         const len = 0.18 * Math.min(1, Math.abs(fleeing));
-        ctx.strokeStyle = "#f8fafc";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = bright;
+        ctx.lineWidth = house ? house.hair : 2;
         for (let i = 0; i < 3; i++) {
           const rr = R + (i - 1) * 5;
           ctx.globalAlpha = 0.45 * Math.min(1, Math.abs(fleeing)) * (1 - 0.25 * i);
@@ -265,13 +275,13 @@ export class ExitSplatLayer {
       const y = cy + wall.radius * Math.sin(fl.angle);
       if (fl.appear) {
         ctx.globalAlpha = 1 - p;
-        ctx.strokeStyle = "#d9f99d";
-        ctx.lineWidth = 3 * (1 - p) + 1;
+        ctx.strokeStyle = house ? house.color : "#d9f99d";
+        ctx.lineWidth = house ? house.hair : 3 * (1 - p) + 1;
         ctx.beginPath();
         ctx.arc(x, y, 4 + 26 * p, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = house ? house.color : "#ffffff";
+        ctx.lineWidth = house ? house.hair : 2;
         for (let k = 0; k < 8; k++) {
           const ang = (k / 8) * Math.PI * 2 + fl.angle;
           const r0 = 6 + 18 * p;
@@ -283,7 +293,7 @@ export class ExitSplatLayer {
         }
       } else {
         ctx.globalAlpha = 0.7 * (1 - p);
-        ctx.fillStyle = "#cbd5e1";
+        ctx.fillStyle = house ? CLIP.ghost : "#cbd5e1";
         ctx.beginPath();
         ctx.arc(x, y, 3 + 16 * (1 - p) * (1 - p), 0, Math.PI * 2);
         ctx.fill();

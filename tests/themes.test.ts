@@ -45,6 +45,19 @@ describe("theme catalogue", () => {
       for (const theme of THEMES) expect(typeof controls[theme.nameKey]).toBe("string");
     }
   });
+
+  // --- plate-redesign --- (the house look's theme: a row like the others, picked by its card and carried by a link; never the start look)
+  it("has the Plate theme: applied, carried by a link and read back, and no mode starts in it", () => {
+    const plate = themeById("plate")!;
+    expect(plate.nameKey).toBe("themePlate");
+    expect(plate.background).toEqual({ type: "solid", colors: ["#0b0b0d", "#0b0b0d"] });
+    const themed = applyTheme(defaultSettings("classic"), "plate");
+    expect(isThemeIntact(themed)).toBe(true);
+    const back = settingsFromSearchParams(new URLSearchParams(settingsToSearchParams(themed).toString()));
+    expect([back.themeId, back.circleColor, back.ballColor, back.backgroundColors]).toEqual(["plate", "#e9e7e0", "#ff5a36", ["#0b0b0d", "#0b0b0d"]]);
+    expect(defaultSettings("classic").themeId).toBe("");
+    expect(settingsToSearchParams(defaultSettings("classic")).has("theme")).toBe(false);
+  });
 });
 
 describe("applying a theme (pure merge)", () => {

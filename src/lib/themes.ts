@@ -43,6 +43,21 @@ export interface Theme {
 
 /** The curated themes, in card order. Ids are part of shared links (`theme=`), so never rename one. */
 export const THEMES: readonly Theme[] = [
+  // --- plate-redesign --- the house look (lib/clipLook.ts): a flat near-black ground, bone walls, one vermilion ball. The row
+  // holds the colours alone, as every theme does; what else the look is (no glow, flat shapes, the two line weights) the
+  // renderers do when a run's themeId is this id (isHouseLook()). Its particle style is the plain one: the renderers draw
+  // its pieces as flat bone shards.
+  {
+    id: "plate",
+    nameKey: "themePlate",
+    circleColor: "#e9e7e0",
+    ballColor: "#ff5a36",
+    ballColor2: "#6b93ff",
+    lineColor: "#e9e7e0",
+    background: { type: "solid", colors: ["#0b0b0d", "#0b0b0d"] },
+    trailColors: ["#ff5a36", "#ff5a36"],
+    particleStyle: "confetti",
+  },
   {
     id: "neon",
     nameKey: "themeNeon",

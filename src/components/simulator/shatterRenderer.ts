@@ -1,4 +1,6 @@
 import type { ShatterSegment, ShatterView } from "@/lib/physics/modes/shatter";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseRing, houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- shatter-demolition --- Shatter's demolition as a stranger reads it (lib/physics/modes/shatter.ts): a chipped segment
@@ -8,6 +10,11 @@ import type { ShatterSegment, ShatterView } from "@/lib/physics/modes/shatter";
  * choice hashed from the segment's place – the live canvas, the fast export and the Windows app's render queue draw the same
  * frame for the same moment. Canvas.tsx draws the standing segments themselves (its batching, colours and wobble) and calls
  * these over them.
+ *
+ * --- plate-redesign --- In the house look (ringHouseRenderer.ts `houseFrame()`) the bricks are flat: a chipped one keeps its
+ * colour and its cracks are cut in the ground's colour, the chip flashes it to the full wall colour, a broken or fallen
+ * brick stays as a 3 px ghost of its outline (the last frame shows the whole wall that stood there), and a ring that
+ * gives way throws one 3 px ring. The shards are the same flat triangles in the brick's colour.
  */
 
 const TWO_PI = Math.PI * 2;
@@ -87,6 +94,68 @@ export function drawShatterDamage(
   view: Readonly<ShatterView>,
 ): void {
   if (segments.length > DETAIL_RINGS) return;
+  // --- plate-redesign --- the house look: ghosts of the bricks that are gone, cracks cut in the ground's colour, a flat flash
+  const house = houseFrame();
+  if (house) {
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
+    // the ghosts, one path: every brick that broke, and every brick of a ring that has fallen
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = house.hair;
+    ctx.beginPath();
+    for (let w = 0; w < segments.length; w++) {
+      const radius = walls[w]?.radius ?? 0;
+      if (!(radius > 0)) continue;
+      const fallen = nowMs >= ringFallStartMs(view, w);
+      const rot = rotations[w] || 0;
+      for (const seg of segments[w]) {
+        if (seg.hp > 0 && !fallen) continue;
+        const { a0, a1, rIn, rOut } = sector(seg, rot, radius, thickness);
+        ctx.moveTo(cx + Math.cos(a0) * rOut, cy + Math.sin(a0) * rOut);
+        ctx.arc(cx, cy, rOut, a0, a1);
+        ctx.lineTo(cx + Math.cos(a1) * rIn, cy + Math.sin(a1) * rIn);
+        ctx.arc(cx, cy, Math.max(0, rIn), a1, a0, true);
+        ctx.closePath();
+      }
+    }
+    ctx.stroke();
+    for (let w = 0; w < segments.length; w++) {
+      const radius = walls[w]?.radius ?? 0;
+      if (!(radius > 0) || nowMs >= ringFallStartMs(view, w)) continue;
+      const rot = rotations[w] || 0;
+      for (const seg of segments[w]) {
+        if (seg.hp <= 0 || seg.hitAngles.length === 0) continue;
+        const { a0, a1, rIn, rOut } = sector(seg, rot, radius, thickness);
+        const age = nowMs - seg.hitMs;
+        if (seg.hitMs >= 0 && age >= 0 && age < CHIP_FLASH_MS) {
+          ctx.globalAlpha = 1 - age / CHIP_FLASH_MS;
+          ctx.fillStyle = house.color;
+          sectorPath(ctx, cx, cy, rIn, rOut, a0, a1);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = house.ground;
+        ctx.lineWidth = Math.max(house.hair, 0.16 * thickness);
+        const n = Math.min(seg.hitAngles.length, 5);
+        const span = a1 - a0;
+        const rMid = (rIn + rOut) / 2;
+        for (let k = 0; k < n; k++) {
+          const a = Math.min(a1, Math.max(a0, seg.hitAngles[k] + rot));
+          const jag = (j: number) => (hash01(w, seg.segmentIndex, 10 * k + j) - 0.5) * span * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a + jag(0)) * rIn, cy + Math.sin(a + jag(0)) * rIn);
+          ctx.lineTo(cx + Math.cos(a + jag(1)) * rMid, cy + Math.sin(a + jag(1)) * rMid);
+          ctx.lineTo(cx + Math.cos(a + jag(2)) * rOut, cy + Math.sin(a + jag(2)) * rOut);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.shadowBlur = 0;
   ctx.lineCap = "round";
@@ -173,6 +242,7 @@ export function drawShatterShards(
 ): void {
   if (segments.length > DETAIL_RINGS) return;
   const size = Math.max(3, 0.9 * thickness);
+  const house = houseFrame(); // --- plate-redesign ---
   let bursts = 0;
   ctx.save();
   ctx.shadowBlur = 0;
@@ -217,7 +287,10 @@ export function drawShatterShards(
       }
     }
     // the ring's flash as it gives way
-    if (fallAge >= 0 && fallAge < 0.5 * view.fallMs) {
+    if (house) {
+      // --- plate-redesign --- (one 3 px ring in the wall colour, widening once)
+      if (fallAge >= 0) drawHouseRing(ctx, cx, cy, radius, 1.14 * radius, fallAge / Math.max(1, 0.6 * view.fallMs), house);
+    } else if (fallAge >= 0 && fallAge < 0.5 * view.fallMs) {
       const k = fallAge / (0.5 * view.fallMs);
       ctx.globalAlpha = 0.55 * (1 - k);
       ctx.strokeStyle = "#ffffff";

@@ -1,4 +1,5 @@
 import { normalizeHexColor } from "@/lib/themes";
+import { textFont } from "@/lib/recording/clipText"; // --- plate-redesign ---
 import { CAPTION_CEILING, atLeastMin } from "@/lib/uncap"; // --- uncap-all --- (--- review fix (uncap-all) --- the captions' memory-safety ceiling)
 
 /**
@@ -517,9 +518,11 @@ export const EDGE_TEXT_WIDTH = 0.92;
  * the shadow and the alignment.
  */
 export function drawEdgeText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fontSize: number, width: number): void {
-  ctx.font = `bold ${fontSize}px sans-serif`;
+  // --- plate-redesign --- (the clip's text face, Archivo at its normal width and the old bold's weight: a Top or Bottom Text
+  // is a visitor's own line at a size they set, so it stays as wide as it was; the narrow face is the head block's)
+  ctx.font = textFont(fontSize, 700);
   const w = ctx.measureText(text).width;
-  if (w > EDGE_TEXT_WIDTH * width) ctx.font = `bold ${(fontSize * EDGE_TEXT_WIDTH * width) / w}px sans-serif`;
+  if (w > EDGE_TEXT_WIDTH * width) ctx.font = textFont((fontSize * EDGE_TEXT_WIDTH * width) / w, 700);
   ctx.fillText(text, x, y);
 }
 // --- end edge-text-fit ---

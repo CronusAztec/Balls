@@ -1,5 +1,8 @@
 import type { Ball } from "@/lib/physics/types";
 import type { MultiplyView } from "@/lib/physics/modes/multiply";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont } from "./clipType"; // --- plate-redesign --- (the clip's faces)
+import { drawHouseRing, houseFrame, houseRingReach } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- multiply-race --- Multiply's look (lib/physics/modes/multiply.ts keeps the view; draw only, every run): the swarm in
@@ -11,6 +14,11 @@ import type { MultiplyView } from "@/lib/physics/modes/multiply";
  * flash and a shockwave under the end banner (Canvas.tsx draws the banner). Everything comes from the view and the
  * simulation clock: a frame is the same live, in the fast export and in the Windows app's render queue. No list grows here:
  * the doubling ticks are at most log2 of the limit (a 1,000,000-ball limit: 20).
+ *
+ * --- plate-redesign --- In the house look (ringHouseRenderer.ts `houseFrame()`) the swarm is one colour, the ball's own: no
+ * generation colours, no wash, no halo. The meter is a 3 px guide round the ring with what is reached in the wall colour, an
+ * escape and a full swarm throw one 3 px ring each, and the count is the head block's numeral (Canvas.tsx hands it over):
+ * `drawCount()` draws nothing there.
  */
 
 /** The generations' colours after the start ball's own (cycled past the eighth). */
@@ -51,6 +59,7 @@ export function doublePopScale(ageMs: number): number {
 export class SwarmLayer {
   /** A ball's colour: its generation's (the canvas asks only when no team colour applies: a roster's teams keep theirs). */
   colorOf(ball: Ball, view: MultiplyView): string {
+    if (houseFrame()) return ball.color; // --- plate-redesign --- (one subject, one colour)
     return generationColor(view.genOf.get(ball.id) ?? 0, ball.color);
   }
 
@@ -59,6 +68,41 @@ export class SwarmLayer {
     if (!(R > 0)) return;
     const color = generationColor(view.topGen, base);
     const share = swarmShare(view.count, view.limit);
+    // --- plate-redesign --- the house look: the meter alone, a 3 px guide with what is reached in the wall colour
+    const house = houseFrame();
+    if (house) {
+      if (!(Number.isFinite(view.limit) && view.limit > 1)) return;
+      const mr = R + house.line + 2 * house.hair;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.lineCap = "butt";
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = house.hair;
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mr, 0, Math.PI * 2);
+      ctx.stroke();
+      if (share > 0) {
+        ctx.strokeStyle = house.color;
+        ctx.lineWidth = Math.max(house.hair, 0.5 * house.line);
+        ctx.beginPath();
+        ctx.arc(cx, cy, mr, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * share);
+        ctx.stroke();
+      }
+      const steps = Math.log2(view.limit);
+      const ticks = Math.min(MAX_TICKS, Math.floor(steps));
+      ctx.lineWidth = house.hair;
+      for (let k = 1; k <= ticks; k++) {
+        const a = -Math.PI / 2 + (2 * Math.PI * k) / steps;
+        ctx.strokeStyle = view.count >= Math.pow(2, k) ? house.color : CLIP.ghost;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (mr - house.line), cy + Math.sin(a) * (mr - house.line));
+        ctx.lineTo(cx + Math.cos(a) * (mr + house.line), cy + Math.sin(a) * (mr + house.line));
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();
     // the halo round the ring, stronger as the swarm doubles (one gradient a frame: the colour moves with the generations)
     if (share > 0.02 && typeof ctx.createRadialGradient === "function") {
@@ -121,6 +165,14 @@ export class SwarmLayer {
     if (!(R > 0)) return;
     const now = view.timeMs;
     const color = generationColor(view.topGen, base);
+    // --- plate-redesign --- the house look: one 3 px ring where a ball left, one from the ring when the swarm is full,
+    // each only as wide as the picture has room for (the frame's edge cuts neither)
+    const house = houseFrame();
+    if (house) {
+      if (view.escapeMs >= 0) drawHouseRing(ctx, view.escapeX, view.escapeY, 0.04 * R, houseRingReach(view.escapeX, view.escapeY, 0.04 * R, 0.3 * R, cx, cy, house), (now - view.escapeMs) / ESCAPE_FLASH_MS, house);
+      if (view.fullMs >= 0) drawHouseRing(ctx, cx, cy, R, houseRingReach(cx, cy, R, 1.5 * R, cx, cy, house), (now - view.fullMs) / FULL_BURST_MS, house);
+      return;
+    }
     ctx.save();
     // the escape's flash: a ring opening where the ball left, in the new generation's colour
     const ea = now - view.escapeMs;
@@ -166,7 +218,7 @@ export class SwarmLayer {
    * it after the particles, so an escape's confetti at the centre and the new balls under it never hide it.
    */
   drawCount(ctx: CanvasRenderingContext2D, view: MultiplyView, cx: number, cy: number, R: number, base: string, ballsNow = 0) {
-    if (!(R > 0) || view.fullMs >= 0) return;
+    if (!(R > 0) || view.fullMs >= 0 || houseFrame() /* --- plate-redesign --- (the count is the head block's) */) return;
     const now = view.timeMs;
     const color = generationColor(view.topGen, base);
     const pop = view.doubledMs >= 0 ? doublePopScale(now - view.doubledMs) : 1;
@@ -185,7 +237,7 @@ export class SwarmLayer {
       ctx.arc(cx, cy, dr, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.font = `bold ${Math.round(fs)}px sans-serif`;
+    ctx.font = clipFont(Math.round(fs), 700); // --- plate-redesign ---
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -202,7 +254,7 @@ export class SwarmLayer {
     if (view.doubledMs >= 0 && da >= 0 && da < DOUBLE_POP_MS && view.doubled >= 2) {
       const k = da / DOUBLE_POP_MS;
       const small = Math.max(12, 0.13 * R);
-      ctx.font = `bold ${Math.round(small)}px sans-serif`;
+      ctx.font = clipFont(Math.round(small), 700); // --- plate-redesign ---
       ctx.globalAlpha = 0.95 * (1 - k);
       ctx.lineWidth = Math.max(2, 0.12 * small);
       ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";

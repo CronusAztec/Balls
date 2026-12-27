@@ -3,6 +3,8 @@ import { MAX_TEAMS, MULTI_BALL_MODES, emptyStats, startBallCount, type BallStats
 import type { Ball } from "@/lib/physics/types";
 import { rankTeams, teamDisplayName, teamResult, type TeamRenderOptions, type TeamResult } from "@/lib/teams";
 import { ACCENT } from "@/lib/site";
+import { CLIP_STACK, clipFont, textFont } from "./clipType"; // --- plate-redesign ---
+import { handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { nameLabelSize } from "./faceRenderer";
 import { SB_PALETTE, sbHudShown, stringBattleBallName, type StringBattleView } from "@/lib/physics/modes/stringBattle"; // --- odd-string-battle ---
 import { circleLineup } from "@/lib/physics/modes/stringCircle"; // --- string-circle ---
@@ -53,7 +55,7 @@ export interface CanvasTeamOptions extends TeamRenderOptions {
 const TWO_PI = Math.PI * 2;
 const CONFETTI_MAX = 180;
 const GOLD = "#facc15";
-const NUMBER_FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const NUMBER_FONT = CLIP_STACK; // --- plate-redesign --- (the clip's narrow face: its figures are drawn in cells of one width, no monospace)
 /** Where the banner sits in the exported square: the middle, or lower when the mode shows its own banner there. */
 const BANNER_Y = 0.46;
 const BANNER_Y_LOW = 0.72;
@@ -458,7 +460,7 @@ export class TeamLayer {
     const fs = Math.round(nameLabelSize(ball.radius));
     let font = this.labelFonts.get(fs);
     if (!font) {
-      font = `700 ${fs}px sans-serif`;
+      font = clipFont(fs, 600);
       this.labelFonts.set(fs, font);
     }
     ctx.save();
@@ -527,6 +529,7 @@ export class TeamLayer {
     }
     this.bannerHeld = !!view.holdBanner;
     if (view.modeVerdict) this.confettiPending = false; // --- verdict-plate --- (the mode's own verdict throws its confetti)
+    if (headOpen()) this.confettiPending = false; // --- plate-redesign --- (the house look: the verdict line is the win, no confetti)
     if (this.confettiPending && !this.bannerHeld) {
       this.confettiPending = false;
       this.spawnConfetti(sx, sy, side, bannerY);
@@ -594,9 +597,9 @@ export class TeamLayer {
     if (cached && cached.side === side && cached.count === this.count) return cached;
     const L = this.options!.labels;
     const fs = Math.max(10, Math.round(0.028 * side));
-    const nameFont = `700 ${fs}px sans-serif`;
-    const headFont = `600 ${Math.max(8, Math.round(0.72 * fs))}px sans-serif`;
-    const numFont = `700 ${fs}px ${NUMBER_FONT}`;
+    const nameFont = clipFont(fs, 600);
+    const headFont = textFont(Math.max(8, Math.round(0.72 * fs)), 500);
+    const numFont = `600 ${fs}px ${NUMBER_FONT}`;
     const emojiFont = `400 ${Math.round(0.95 * fs)}px serif`;
     const measure = (font: string, text: string) => {
       ctx.font = font;
@@ -720,13 +723,13 @@ export class TeamLayer {
       return;
     }
     if (r.tie) {
-      this.bannerTitle = `🏆 ${L.tie}`;
+      this.bannerTitle = L.tie; // --- plate-redesign --- (no trophy: the verdict line is the win)
       this.bannerSub = r.leaders.map((i) => this.texts.emojiNames[i]).join(" · ");
       this.bannerSaid = `${L.tie} ${r.leaders.map((i) => this.texts.names[i]).join(", ")}`; // --- run-verdict --- (the tie's teams, by name)
       return;
     }
     const emoji = this.texts.emojis[r.winner];
-    this.bannerTitle = `🏆 ${emoji ? `${emoji} ` : ""}${L.wins(this.texts.names[r.winner])}`;
+    this.bannerTitle = `${emoji ? `${emoji} ` : ""}${L.wins(this.texts.names[r.winner])}`; // --- plate-redesign --- (no trophy; a team's own emoji stays)
     this.bannerSaid = L.wins(this.texts.names[r.winner]); // --- run-verdict ---
     const s = this.frozen[r.winner];
     // --- review fix (modes-gerald-odd) --- a String Battle counts kills (its "walls"); nothing escaped
@@ -738,14 +741,16 @@ export class TeamLayer {
   private drawBanner(ctx: CanvasRenderingContext2D, cx: number, cy: number, side: number) {
     const r = this.result!;
     const color = r.tie ? ACCENT : this.texts.colors[r.winner];
+    // --- plate-redesign --- the house look: the verdict in the head block, the winner's colour as a square before the name
+    if (handVerdict(this.bannerTitle, this.bannerSub, r.tie ? undefined : color, Math.min(1, 0.45 + this.bannerMs / 240))) return;
     const t = Math.min(1, this.bannerMs / 450);
     // Ease out with a little overshoot, so the banner pops in.
     const c1 = 1.70158;
     const scale = Math.max(0.01, 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2));
     const fs = Math.max(18, Math.round(0.07 * side));
     const sfs = Math.max(10, Math.round(0.36 * fs));
-    const titleFont = `800 ${fs}px sans-serif`;
-    const subFont = `600 ${sfs}px sans-serif`;
+    const titleFont = clipFont(fs, 600);
+    const subFont = textFont(sfs, 500);
     const widths = this.bannerWidths;
     if (widths.side !== side) {
       widths.side = side;

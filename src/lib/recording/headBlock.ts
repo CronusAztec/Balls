@@ -1,0 +1,548 @@
+/*
+ * --- plate-redesign --- The head block of a clip in the house look (lib/clipLook.ts): the hook on the left, the counter on
+ * the right, on one baseline above the world; at the end the verdict in the hook's place and the result in the counter's.
+ * One function draws it for every mode (`drawHead`), one small interface takes a mode's words (`handHook`, `handCounter`,
+ * `handVerdict`), and one rule says where it lies in a frame of any shape (`headPlace`). Pure but for the context it is
+ * handed: tests/headBlock.test.ts.
+ *
+ * Where it lies (all sizes in units of the frame's short side / 1080):
+ *  - a portrait frame with a bar of 300 units or more above its square (9:16): in that bar, the baseline 36 units above
+ *    the square (y 384 of 1920), x from 64 to 1016. The picture is not touched.
+ *  - any other frame (square, wide, 4:5): a strip of 262 units in the ground colour on top carries the block at 0.82 of
+ *    its size and the world shrinks under it (38 units stay free below it), as the loop HUD already made room in a square
+ *    clip (lib/loop/hud.ts `loopHudRoom()`), made general. In a wide frame the block keeps to a column over the world.
+ *  - the block is laid out in the frame, never in the world: a camera that zooms or follows moves the picture under it
+ *    and leaves the words where they are. That is the fallback of the zoomed-camera modes: no second layout.
+ * Only a run in the house look has a head block. A run in another look keeps its own layout (its pips, pills, plate and
+ * the loop HUD's lines) in the new faces: a saved link's picture is not moved.
+ *
+ * How a frame's words travel: the canvas opens a frame (`beginHead`), its own code and the mode renderers hand their words
+ * over while they draw, and it closes it (`endHead`). The canvas keeps that frame published under its element
+ * (`publishHead`), so the compositor (recorder.ts `drawRecordingFrame`), which is handed the source canvas, draws the block
+ * at export resolution with no new plumbing through the recorders, the batch render or the Windows app.
+ */
+
+import { CLIP_INK_DARK, CLIP_UNIT, type ClipInk } from "../clipLook";
+import { clipFont, clipWidth, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, type ClipMeasurer } from "./clipText";
+
+/** A counter: the numeral, what it counts in ("/ 7", "s", "bounces") and the label above ("rings left"). */
+export interface HeadCounter {
+  value: string;
+  unit?: string;
+  label?: string;
+}
+
+/** A verdict: one or two words and a full stop; `swatch` is the colour square before a name ("Amber wins."). */
+export interface HeadVerdict {
+  text: string;
+  swatch?: string;
+  /** 0 to 1: the entrance (missing: 1). */
+  alpha?: number;
+}
+
+/** The words of one frame. */
+export interface HeadContent {
+  hook: string;
+  /** 0 to 1 (missing: 1). */
+  hookAlpha?: number;
+  /** A quiet line over the hook (the loop HUD's subtitle). */
+  sub: string;
+  counter: HeadCounter | null;
+  /**
+   * The widest numeral the running counter is given room for (`counterReserve()`), so the hook beside it keeps its size and
+   * its lines while the count gains a digit. Missing at the end: a result is one number and takes the room it needs.
+   */
+  reserve?: string;
+  /** The right side as a plain quiet line, when the words hold no number to set large. */
+  note: string;
+  verdict: HeadVerdict | null;
+}
+
+/** A frame's words with what the block is drawn in. */
+export interface HeadFrame extends HeadContent {
+  /** The words' colours (lib/clipLook.ts `clipInk()` of the ground). */
+  ink: ClipInk;
+  locale?: string;
+}
+
+export function emptyHead(): HeadFrame {
+  return { hook: "", hookAlpha: 1, sub: "", counter: null, note: "", verdict: null, ink: CLIP_INK_DARK };
+}
+
+/** Whether a frame has anything to draw. */
+export function headHasWords(head: HeadContent | null | undefined): head is HeadContent {
+  return !!head && !!(head.hook || head.sub || head.counter || head.note || head.verdict);
+}
+
+/* ------------------------------------------------------------------ the frame being drawn */
+
+let open: HeadFrame | null = null;
+
+/** Opens `frame` for the draw that follows (its words cleared); every `hand…` call until `endHead()` fills it. */
+export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale?: string): HeadFrame {
+  frame.hook = "";
+  frame.hookAlpha = 1;
+  frame.sub = "";
+  frame.counter = null;
+  frame.reserve = undefined;
+  frame.note = "";
+  frame.verdict = null;
+  frame.ink = ink;
+  frame.locale = locale;
+  open = frame;
+  return frame;
+}
+
+/** Closes the frame; returns it. */
+export function endHead(): HeadFrame | null {
+  const frame = open;
+  open = null;
+  return frame;
+}
+
+/** The frame being drawn: null outside the house look, where a renderer draws its own HUD as before. */
+export function headOpen(): HeadFrame | null {
+  return open;
+}
+
+/** Hands the hook over. False when no head block is being drawn (the caller draws its own title). */
+export function handHook(text: string, alpha = 1, sub = ""): boolean {
+  if (!open) return false;
+  if (text) {
+    open.hook = plainWords(text, open.locale);
+    open.hookAlpha = alpha;
+  }
+  if (sub) open.sub = plainWords(sub, open.locale);
+  return true;
+}
+
+/**
+ * Hands the counter over: its parts, or a line the block splits (`counterOfText`). The first counter of a frame stays (the
+ * canvas' own counters come before a loop HUD's). False when no head block is being drawn (the caller draws its own HUD).
+ */
+export function handCounter(counter: HeadCounter | string): boolean {
+  if (!open) return false;
+  if (open.counter || open.note) return true;
+  if (typeof counter === "string") {
+    const words = plainWords(counter, open.locale);
+    const parts = counterOfText(words);
+    if (parts) open.counter = localCounter(parts, open.locale);
+    else open.note = words;
+  } else if (counter.value) open.counter = localCounter(counter, open.locale);
+  if (open.counter) open.reserve = counterReserve(open.counter);
+  return true;
+}
+
+/**
+ * Hands the verdict over, with the line that was under it as the result (it replaces the counter): a line the block
+ * splits, or its parts where a mode knows them ("frozen" over 2, where the line "After 2 frozen balls" would split into the
+ * label "After"). The first verdict of a frame stays. False when no head block is being drawn (the caller draws its own
+ * banner).
+ */
+export function handVerdict(text: string, result: string | HeadCounter = "", swatch?: string, alpha = 1): boolean {
+  if (!open) return false;
+  if (open.verdict) return true;
+  const words = verdictWords(text, open.locale);
+  if (!words) return true;
+  open.verdict = { text: words, swatch, alpha };
+  if (typeof result !== "string") {
+    if (result.value) {
+      open.counter = localCounter(result, open.locale);
+      open.reserve = undefined;
+      open.note = "";
+    }
+    return true;
+  }
+  const line = plainWords(result, open.locale);
+  if (line) {
+    const parts = counterOfText(line);
+    open.counter = parts ? localCounter(parts, open.locale) : null;
+    open.reserve = undefined;
+    open.note = parts ? "" : line;
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------------ the frames the compositor reads */
+
+const published = new WeakMap<object, HeadFrame>();
+
+/** Keeps `frame` as the head block of `canvas` (null: none: the run left the house look). */
+export function publishHead(canvas: object, frame: HeadFrame | null): void {
+  if (frame) published.set(canvas, frame);
+  else published.delete(canvas);
+}
+
+/** The head block of `canvas`: null when it draws none (another look, a canvas of a test). */
+export function publishedHead(canvas: object): HeadFrame | null {
+  return published.get(canvas) ?? null;
+}
+
+/* ------------------------------------------------------------------ a counter out of a line */
+
+const NUMBER = /\d+(?:[.,:\u00a0\u202f ]\d+)*/g;
+/** A unit longer than this goes up into the label ("12 frozen balls on the floor"). */
+const UNIT_MAX = 16;
+
+/**
+ * A line as a counter: "7 rings in 23.4s" is the label "7 rings in", the numeral "23.4" and the unit "s"; "12 / 40
+ * strings" the numeral "12" and the unit "/ 40 strings"; "42% painted" the numeral "42", the unit "%" and the label
+ * "painted"; "ring 3: 4.2 s" the label "ring 3". The last number is the numeral, but in "a / b" the first. Null when the
+ * line holds no number.
+ */
+export function counterOfText(text: string): HeadCounter | null {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (!line) return null;
+  const of = /^(.*?)(\d+(?:[.,]\d+)*)\s*(\/\s*\d.*)$/.exec(line);
+  if (of) return part(of[1], of[2], of[3].replace(/^\/\s*/, "/ "));
+  let last: RegExpExecArray | null = null;
+  NUMBER.lastIndex = 0;
+  for (let m = NUMBER.exec(line); m; m = NUMBER.exec(line)) last = m;
+  if (!last) return null;
+  return part(line.slice(0, last.index), last[0], line.slice(last.index + last[0].length));
+}
+
+function part(before: string, value: string, after: string): HeadCounter {
+  let label = before.trim().replace(/[:·,–-]+$/, "").trim();
+  let unit = after.trim();
+  const percent = /^%\s*(.*)$/.exec(unit);
+  if (percent) {
+    unit = "%";
+    if (percent[1]) label = label ? `${label} ${percent[1]}` : percent[1];
+  } else if (unit.length > UNIT_MAX) {
+    const words = unit.split(" ");
+    let short = "";
+    while (words.length > 0 && `${short} ${words[0]}`.trim().length <= UNIT_MAX) short = `${short} ${words.shift()}`.trim();
+    const rest = words.join(" ");
+    unit = short;
+    if (rest) label = label ? `${label} · ${rest}` : rest;
+  }
+  const counter: HeadCounter = { value };
+  if (unit) counter.unit = unit;
+  if (label) counter.label = label;
+  return counter;
+}
+
+/* ------------------------------------------------------------------ a counter's room and its decimal mark */
+
+const zeros = (text: string) => text.replace(/\d/g, "0");
+
+/**
+ * The widest numeral a running counter is given room for, as digits to measure: with a total ("12 / 200"), the total's
+ * digits; a plain count, three digits (a count below 1000 never moves the hook); a time or a decimal ("9.9", "0:59"), two
+ * digits before its first mark. Never narrower than the value itself.
+ */
+export function counterReserve(counter: HeadCounter): string {
+  const value = zeros(counter.value);
+  const of = /^\/\s*(\d+(?:[.,\u00a0\u202f ]\d+)*)/.exec(counter.unit ?? "");
+  let room = value;
+  if (of) room = zeros(of[1]);
+  else if (/^\d+$/.test(value)) room = value.padStart(3, "0");
+  else {
+    const lead = /^(\d+)(\D.*)$/.exec(value);
+    if (lead) room = `${lead[1].padStart(2, "0")}${lead[2]}`;
+  }
+  return room.length > value.length ? room : value;
+}
+
+const decimalMarks = new Map<string, string>();
+
+/** The decimal mark of `locale` ("," in pl and es); "." when the locale is missing or unknown. */
+export function decimalMark(locale?: string): string {
+  if (!locale) return ".";
+  let mark = decimalMarks.get(locale);
+  if (mark === undefined) {
+    mark = ".";
+    try {
+      mark = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+    } catch {
+      // an unknown tag: the point
+    }
+    decimalMarks.set(locale, mark);
+  }
+  return mark;
+}
+
+/**
+ * A counter with its numeral's decimal mark in the frame's language: the modes format their seconds with a point
+ * ("14.7"), which a 132 px numeral should not carry into a Polish or Spanish clip ("14,7"). Only a number with one or two
+ * decimals is touched, so a grouped thousand ("1.000") stays as its message wrote it.
+ */
+function localCounter(counter: HeadCounter, locale?: string): HeadCounter {
+  const mark = decimalMark(locale);
+  if (mark === "." || !/^\d+\.\d{1,2}$/.test(counter.value)) return counter;
+  return { ...counter, value: counter.value.replace(".", mark) };
+}
+
+/* ------------------------------------------------------------------ where it lies */
+
+/** The sizes of the block at 1080 (DESIGN.md §6). */
+export const HEAD = {
+  /** The margin left and right of the block. */
+  margin: 64,
+  /** The baseline above the world. */
+  gap: 36,
+  /** The hook: on one line, on two lines, the floor and the step down. */
+  hook: 112,
+  hookTwo: 96,
+  hookFloor: 72,
+  hookStep: 8,
+  /** The verdict: from, down to, the step. */
+  verdict: 150,
+  verdictFloor: 96,
+  verdictStep: 6,
+  numeral: 132,
+  unit: 50,
+  label: 34,
+  /** The label's baseline above the block's. */
+  labelRise: 116,
+  /** Between the numeral and its unit, and between the hook and the counter. */
+  unitGap: 14,
+  between: 48,
+  /** A line step, in font sizes. */
+  leading: 0.98,
+  /** The bar a portrait frame needs above its square for the block to sit in it. */
+  bar: 300,
+  /** The strip of any other frame, the block's scale in it and the margin left under the world. */
+  strip: 262,
+  stripScale: 0.82,
+  stripFoot: 38,
+} as const;
+
+export interface HeadGeometry {
+  /** Px per unit of the block's sizes. */
+  k: number;
+  x0: number;
+  x1: number;
+  /** The baseline. */
+  base: number;
+}
+
+export interface HeadPlace {
+  geometry: HeadGeometry;
+  /** Where the world's square goes in the frame. */
+  square: { x: number; y: number; side: number };
+  /** True when the world was shrunk under a strip. */
+  strip: boolean;
+}
+
+/** Where the head block and the world's square lie in a `width` × `height` frame (the rule at the top of the file). */
+export function headPlace(width: number, height: number): HeadPlace {
+  const short = Math.min(width, height);
+  const u = short / CLIP_UNIT;
+  const bar = (height - width) / 2;
+  if (bar >= HEAD.bar * u - 1e-6) {
+    const y = bar;
+    return { geometry: { k: u, x0: HEAD.margin * u, x1: width - HEAD.margin * u, base: y - HEAD.gap * u }, square: { x: 0, y, side: width }, strip: false };
+  }
+  const k = HEAD.stripScale * u;
+  const room = height - (HEAD.strip + HEAD.stripFoot) * u;
+  const side = Math.max(1, Math.min(width, room));
+  const x = (width - side) / 2;
+  const y = HEAD.strip * u + (room - side) / 2;
+  const column = Math.min(width - 2 * HEAD.margin * u, 1.6 * side);
+  const x0 = (width - column) / 2;
+  return { geometry: { k, x0, x1: x0 + column, base: (HEAD.strip - HEAD.gap) * u }, square: { x, y, side }, strip: true };
+}
+
+/**
+ * Where the canvas previews the block while nothing is recorded, on a `width` × `height` stage whose world square is
+ * `side` wide with its centre at `cy`: in the bar above the square where the stage has one (exactly as a 9:16 clip),
+ * else over the square's top margin at half size (the stage cannot shrink its world: pointers are mapped to it). The
+ * canvas keeps that second place for the frames a hand edits something on the picture, and gives every other frame the
+ * strip of `headStage()`.
+ */
+export function headPreview(width: number, height: number, side: number, cy: number, insetTop = 0): { geometry: HeadGeometry; overSquare: boolean } {
+  const u = side / CLIP_UNIT;
+  const top = cy - side / 2;
+  const left = (width - side) / 2;
+  if (top - insetTop >= HEAD.bar * u - 1e-6) return { geometry: { k: u, x0: left + HEAD.margin * u, x1: left + side - HEAD.margin * u, base: top - HEAD.gap * u }, overSquare: false };
+  const k = 0.5 * u;
+  return { geometry: { k, x0: left + 0.035 * side, x1: left + 0.965 * side, base: Math.max(top, insetTop) + (HEAD.numeral + 30) * k }, overSquare: true };
+}
+
+/** The live stage's strip (units of the square's side / 1080): its height, the block's scale in it and the baseline above the world. */
+export const HEAD_STAGE = { strip: 122, scale: 0.6, gap: 18 } as const;
+
+export interface HeadStage {
+  geometry: HeadGeometry;
+  /** How much smaller the stage's picture is drawn (about the middle of its bottom edge) to leave the strip free. */
+  shrink: number;
+  /** The strip's bottom edge: the top of the world's square as it is drawn. */
+  bottom: number;
+}
+
+/**
+ * The live stage's own strip, where the stage has no bar above its square (a `width` × `height` stage whose world square
+ * is `side` wide with its centre at `cy`; null where it has the bar, `headPreview()` then): the finished picture is drawn
+ * a little smaller, held at the middle of its bottom edge, and the strip that frees above the square carries the block at
+ * six tenths of its size. So the preview is what a clip is, the words above the world and nothing over it. Only the picture is
+ * scaled, after it is drawn: the world, the camera and the physics do not know (a pointer does: the canvas shows the
+ * picture at full size while something on it is edited by hand).
+ */
+export function headStage(width: number, height: number, side: number, cy: number, insetTop = 0): HeadStage | null {
+  const u = side / CLIP_UNIT;
+  const top = cy - side / 2;
+  if (top - insetTop >= HEAD.bar * u - 1e-6) return null;
+  const strip = HEAD_STAGE.strip * u;
+  const below = height - top;
+  if (!(below > 0) || !(height - insetTop - strip > 0)) return null;
+  const shrink = Math.min(1, (height - insetTop - strip) / below);
+  const bottom = height - below * shrink;
+  const drawn = side * shrink;
+  const left = (width - drawn) / 2;
+  const k = HEAD_STAGE.scale * u;
+  return { geometry: { k, x0: left + HEAD.margin * k, x1: left + drawn - HEAD.margin * k, base: bottom - HEAD_STAGE.gap * u }, shrink, bottom };
+}
+
+/* ------------------------------------------------------------------ the layout and the drawing */
+
+export interface HeadLayout {
+  /** The right side's width (0: nothing there). */
+  rightWidth: number;
+  /** The room of the hook or the verdict. */
+  leftWidth: number;
+  /** The left side: its size, its lines (the last on the baseline) and the swatch's side (0: none). */
+  size: number;
+  lines: string[];
+  swatch: number;
+  verdict: boolean;
+}
+
+const numeralFont = (k: number) => clipFont(HEAD.numeral * k, 600);
+const unitFont = (k: number) => clipFont(HEAD.unit * k, 500);
+const labelFont = (k: number) => textFont(HEAD.label * k, 500);
+
+/** The width of the right side: the numeral with its unit, or the label, whichever is wider. */
+export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry): number {
+  const k = g.k;
+  if (head.counter) {
+    ctx.font = numeralFont(k);
+    // (the running counter's room is its widest value's, so the hook does not change size when the count gains a digit)
+    const num = Math.max(tabularWidth(ctx, head.counter.value), head.reserve ? tabularWidth(ctx, head.reserve) : 0);
+    const unit = head.counter.unit ? clipWidth(ctx, head.counter.unit, unitFont(k)) + HEAD.unitGap * k : 0;
+    const label = head.counter.label ? clipWidth(ctx, head.counter.label, labelFont(k)) : 0;
+    return Math.max(num + unit, label);
+  }
+  if (head.note) return Math.min(0.45 * (g.x1 - g.x0), clipWidth(ctx, head.note, labelFont(k)));
+  return 0;
+}
+
+/** The fit of a frame's words in `g`: the rule of DESIGN.md §6 (the verdict 150 down to 96 by 6, the hook 112, or 96 on two lines down to 72 by 8). */
+export function headLayout(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry): HeadLayout {
+  const k = g.k;
+  const rightWidth = headRightWidth(ctx, head, g);
+  const leftWidth = Math.max(0, g.x1 - g.x0 - (rightWidth > 0 ? rightWidth + HEAD.between * k : 0));
+  const font = (size: number) => clipFont(size, 600);
+  if (head.verdict) {
+    const words = head.verdict.text;
+    const swatchOf = (size: number) => (head.verdict!.swatch ? 0.5 * size + 26 * k : 0);
+    for (let size = HEAD.verdict * k; size >= HEAD.verdictFloor * k - 1e-9; size -= HEAD.verdictStep * k) {
+      if (clipWidth(ctx, words, font(size)) + swatchOf(size) <= leftWidth) return { rightWidth, leftWidth, size, lines: [words], swatch: head.verdict.swatch ? 0.5 * size : 0, verdict: true };
+    }
+    const size = HEAD.verdictFloor * k;
+    const fit = fitLines(ctx, words, font, size, size, HEAD.hookFloor * k, HEAD.hookStep * k, Math.max(1, leftWidth - swatchOf(size)));
+    return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: head.verdict.swatch ? 0.5 * fit.size : 0, verdict: true };
+  }
+  if (!head.hook) return { rightWidth, leftWidth, size: HEAD.hook * k, lines: [], swatch: 0, verdict: false };
+  const fit = fitLines(ctx, head.hook, font, HEAD.hook * k, HEAD.hookTwo * k, HEAD.hookFloor * k, HEAD.hookStep * k, leftWidth);
+  return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: 0, verdict: false };
+}
+
+/** A rectangle the block's words cover (for the watermark's layout). */
+export interface HeadRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Draws the head block of `head` in `g`. `outline` (a colour) draws every word with a line of that colour around it: the
+ * preview over the picture. Returns the rectangle its words cover (zero-sized when it drew nothing).
+ */
+export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: HeadGeometry, outline?: string): HeadRect {
+  const rect: HeadRect = { x: g.x0, y: g.base, width: 0, height: 0 };
+  if (!headHasWords(head)) return rect;
+  const k = g.k;
+  const ink = head.ink;
+  const lay = headLayout(ctx, head, g);
+  let top = g.base;
+  ctx.save();
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = "transparent";
+  ctx.lineJoin = "round";
+  const say = (text: string, x: number, y: number, tabular = false, align: "left" | "right" = "left") => {
+    if (outline) {
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(2, 7 * k);
+      ctx.textAlign = align;
+      ctx.strokeText(text, x, y);
+    }
+    if (tabular) fillTabular(ctx, text, x, y, align);
+    else {
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y);
+    }
+  };
+  // the right side: the numeral on the baseline, its unit after it, its label above
+  if (head.counter) {
+    const c = head.counter;
+    let unitWidth = 0;
+    if (c.unit) {
+      ctx.font = unitFont(k);
+      unitWidth = ctx.measureText(c.unit).width + HEAD.unitGap * k;
+      ctx.fillStyle = ink.quiet;
+      say(c.unit, g.x1, g.base, false, "right");
+    }
+    ctx.font = numeralFont(k);
+    ctx.fillStyle = ink.text;
+    say(c.value, g.x1 - unitWidth, g.base, !outline, "right");
+    top = Math.min(top, g.base - 0.76 * HEAD.numeral * k);
+    if (c.label) {
+      ctx.font = labelFont(k);
+      ctx.fillStyle = ink.quiet;
+      say(c.label, g.x1, g.base - HEAD.labelRise * k, false, "right");
+      top = Math.min(top, g.base - (HEAD.labelRise + HEAD.label) * k);
+    }
+  } else if (head.note) {
+    ctx.font = labelFont(k);
+    ctx.fillStyle = ink.quiet;
+    let note = head.note;
+    const room = 0.45 * (g.x1 - g.x0);
+    while (note.length > 1 && ctx.measureText(note).width > room) note = `${note.slice(0, -2).trimEnd()}…`;
+    say(note, g.x1, g.base, false, "right");
+    top = Math.min(top, g.base - HEAD.label * k);
+  }
+  // the left side: the verdict, or the hook, its last line on the baseline
+  if (lay.lines.length > 0) {
+    ctx.globalAlpha *= Math.max(0, Math.min(1, lay.verdict ? (head.verdict?.alpha ?? 1) : (head.hookAlpha ?? 1)));
+    ctx.font = clipFont(lay.size, 600);
+    const step = HEAD.leading * lay.size;
+    const first = g.base - (lay.lines.length - 1) * step;
+    let x = g.x0;
+    if (lay.swatch > 0 && head.verdict?.swatch) {
+      ctx.fillStyle = head.verdict.swatch;
+      ctx.fillRect(x, first - lay.swatch - 0.1 * lay.size, lay.swatch, lay.swatch);
+      x += lay.swatch + 26 * k;
+    }
+    ctx.fillStyle = ink.text;
+    for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 ? x : g.x0, first + i * step);
+    top = Math.min(top, first - 0.76 * lay.size);
+    if (head.sub && !lay.verdict) {
+      ctx.font = labelFont(k);
+      ctx.fillStyle = ink.quiet;
+      let sub = head.sub;
+      while (sub.length > 1 && ctx.measureText(sub).width > lay.leftWidth) sub = `${sub.slice(0, -2).trimEnd()}…`;
+      const y = first - 0.86 * lay.size - 14 * k;
+      say(sub, g.x0, y);
+      top = Math.min(top, y - HEAD.label * k);
+    }
+  }
+  ctx.restore();
+  rect.y = top;
+  rect.width = g.x1 - g.x0;
+  rect.height = g.base + 0.2 * HEAD.unit * k - top;
+  return rect;
+}

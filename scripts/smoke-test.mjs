@@ -1985,8 +1985,8 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
   const mode = new URL(page.url()).searchParams.get("mode");
   await page.evaluate((value) => (value === null ? localStorage.removeItem("jbl-recent-modes") : localStorage.setItem("jbl-recent-modes", value)), recentBefore);
   check(
-    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line and the verdict the canvas drew (ESCAPED!) after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
-    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.line ?? "") && said.text === `${said.line}. ESCAPED!` && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
+    "a finished run is said once: the page's run-status region is there before any run, empty; it holds the card's line and the verdict the canvas drew (Escaped.) after the finish (the card is no live region itself) and nothing once Restart Simulation, New run, Start or Next mode plays a run",
+    said.regions === 1 && said.role === "status" && said.live === "polite" && said.atomic === "true" && /^Run over · \d+\.\ds$/.test(said.line ?? "") && said.text === `${said.line}. Escaped.` /* --- plate-redesign --- (a verdict in sentence case with a full stop) */ && said.inCard === 0 && before.length === 1 && before[0] === "" && afterRestart?.status === "" && endedAgain && saidAgain === said.text && afterNewRun?.status === "" && afterStart?.status === "" && afterNext?.status === "",
     `(${JSON.stringify({ said, before, afterRestart, endedAgain, saidAgain, afterNewRun, afterStart, afterNext })})`,
   );
   check(
@@ -3855,7 +3855,7 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   const card = ended ? (await page.getByTestId("run-end").innerText()).replace(/\s+/g, " ") : "";
   const run = Number((/Run over · ([\d.]+)s/.exec(card) || [])[1]);
   check(
-    "mode card: Make me a clip on Lines keeps ?mode=lines, plays its string art on a found run with no hook, and STRING ART! ends the run inside the clip with its hold",
+    "mode card: Make me a clip on Lines keeps ?mode=lines, plays its string art on a found run with no hook, and String art. ends the run inside the clip with its hold",
     made && opened.mode === "lines" && opened.rlines === "1" && opened.lns === "64" && opened.s === "700" && !!opened.seed && opened.canvas === opened.seed && opened.cap === null && opened.playing && note === "Finds a run of this mode that ends on time and sets the length, in one press." && ended && run > 10 && run + 1.5 <= opened.clipLength + 0.05 && opened.clipLength - run <= 2.6,
     `(made ${made}, "${note}", opened ${JSON.stringify(opened)}, "${card.slice(0, 80)}")`,
   );
@@ -4065,7 +4065,7 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
   const themeQuery = () => page.url().split("?")[1] || "";
   {
     const cards = await themeGroup.getByRole("button").count();
-    const defaultPressed = await themeGroup.getByRole("button", { name: "Default", exact: true }).getAttribute("aria-pressed");
+    const defaultPressed = await themeGroup.getByRole("button", { name: "Spectrum", exact: true }).getAttribute("aria-pressed");
     const data = await themeCanvasData();
     const corner = await canvasPixel(0.01, 0.01);
     check("theme cards open the Visual section, plain look by default", cards >= 9 && defaultPressed === "true" && data.background === "solid" && data.particleStyle === "confetti" && near(corner, [10, 10, 10], 3), `(${cards} cards, default pressed=${defaultPressed}, bg=${data.background}, particles=${data.particleStyle}, corner ${corner})`);
@@ -4167,7 +4167,7 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
   const themeDlSize = fs.statSync(themeDlPath).size;
   check("portrait export records with a picture background", themeDlSize > 10000, `(${themeDownload.suggestedFilename()}, ${themeDlSize} bytes)`);
   await page.getByRole("button", { name: /Visual Effects/ }).click();
-  await themeGroup.getByRole("button", { name: "Default", exact: true }).click();
+  await themeGroup.getByRole("button", { name: "Spectrum", exact: true }).click();
   await page.waitForTimeout(300);
   {
     const query = themeQuery();
@@ -5151,7 +5151,7 @@ await page.getByRole("button", { name: "8x", exact: true }).click();
   const endScreen = await page.getByRole("button", { name: /Restart Simulation/ }).waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
   const heldMs = Date.now() - outAt;
   const data = await canvasData();
-  check("OUTGREW THE ARENA is held on screen before the end screen", out && !endScreenEarly && endScreen && heldMs >= 1000, `(outgrew=${data.multOutgrew} at size x${data.multSize}, end screen at once=${endScreenEarly}, shown ${heldMs} ms after the finish)`);
+  check("Outgrew the arena. is held on screen before the end screen", out && !endScreenEarly && endScreen && heldMs >= 1000, `(outgrew=${data.multOutgrew} at size x${data.multSize}, end screen at once=${endScreenEarly}, shown ${heldMs} ms after the finish)`);
 }
 // Teams and multipliers together: the stat badges start below the teams' scoreboard in its default top-left corner of the
 // recorded square – live (data-mult-hud-top ≥ data-scoreboard-bottom) and in the export, where the scoreboard sits flush.
@@ -24689,8 +24689,8 @@ await smokeBlock("brick-rebuild", async () => {
 await smokeBlock("drawing-machine", async () => {
 // --- drawing-machine ---
 // Drawing Machines (the loop family's harmonograph and orbit flowers): one full cycle of each machine at 4× – the harmonograph
-// draws its trace, the paper scrolls exactly once (data-dm-scrolls) and the next sheet starts at the seam, the cream serif title
-// is drawn; the Earth and Venus preset's year counter reaches 8.0 (data-dm-peak-year), the five conjunctions are marked, the
+// draws its trace, the paper scrolls exactly once (data-dm-scrolls) and the next sheet starts at the seam, the cream title
+// is drawn in the clip's text face; the Earth and Venus preset's year counter reaches 8.0 (data-dm-peak-year), the five conjunctions are marked, the
 // rewind runs it back to 0.0 (data-dm-rewound-to) with one wash, and the HUD draws "year 8.0" in tabular digits; a link carries the dm… keys into
 // the panel and the cycle, the machine switch moves the page to the orbits' sky, Find Simulation stays hidden (the drawing is the
 // same for every seed), and a fast export with Export whole loops keeps two whole 5 s cycles.
@@ -24729,8 +24729,8 @@ await smokeBlock("drawing-machine", async () => {
   const hHud = await page.evaluate(() => (window.__dmHud || []).filter((t) => t.text === "three pendulums, one pen").map((t) => t.font).slice(-1)[0] ?? null);
   const hFinder = await page.getByRole("button", { name: /Find \d+s Simulation/ }).count();
   check(
-    "Drawing Machines' harmonograph runs a full 24 s cycle at 4×: the trace drawn, the paper scrolls once, the next sheet at the seam, the cream serif title, no finder",
-    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /Georgia/.test(hHud) && hFinder === 0,
+    "Drawing Machines' harmonograph runs a full 24 s cycle at 4×: the trace drawn, the paper scrolls once, the next sheet at the seam, the cream title, no finder",
+    hSection === "harmonograph" && h.dmMachine === "harmonograph" && Math.abs(Number(h.dmCycle) - 24) < 1e-6 && Math.abs(Number(h.loopCycle) - 24) < 1e-3 && hMax.trace >= 22.5 * 240 && hMax.scrollsAtSeam === 1 && Number(h.dmRatchets) >= 1 && Number(h.dmDrones) > 100 && hMax.energyMin < 0.2 && hMax.nan === 0 && h.loopHud === "1" && typeof hHud === "string" && /^(?:bold|700) [\d.]+px "?Archivo"?, sans-serif$/.test(hHud) /* --- plate-redesign --- (the clip's text face: the serif went) */ && hFinder === 0,
     `(${JSON.stringify({ section: hSection, cycle: h.dmCycle, loopCycle: h.loopCycle, ...hMax, ratchets: h.dmRatchets, drones: h.dmDrones, cycleIndex: h.dmCycleIndex, hud: h.loopHud, title: hHud, finder: hFinder })})`,
   );
 

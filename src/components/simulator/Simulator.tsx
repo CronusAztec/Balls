@@ -3049,6 +3049,8 @@ export default function Simulator() {
       await audioRef.current?.start();
       // (the recorder copies the canvas as it is: a frame of the held start must be on it first – at most a few frames' wait)
       if (held) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, drawnBefore, 500);
+      // --- plate-redesign --- (and a frame without the stage's preview of the head block: the clip's block is the compositor's)
+      if (canvasRef.current?.prepareRecording?.()) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, canvasRef.current?.framesDrawn() ?? 0, 500);
     } catch (err) {
       if (held) letGo(); // --- record-tap --- (S4.1: only a hold of its own; a found run's hold is the finder's)
       taps.starting = false; // --- record-tap ---
@@ -4522,6 +4524,13 @@ export default function Simulator() {
       escaped: t("Simulator.canvasEscaped"),
       // --- end-banner --- (the end lines count in the page's language: "1 teleport", "2 teleports", "5 cykli")
       ringsOut: (rings, seconds) => t("Simulator.canvasRingsOut", { rings, time: seconds }),
+      ringsLeft: t("Simulator.canvasRingsLeft"), // --- plate-redesign --- (the head block's label over the ring counter)
+      frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
+      segmentsLeft: t("Simulator.canvasSegmentsLeft"),
+      hitNext: t("Simulator.canvasHitNext"),
+      segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
+      hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
+      locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
       growFull: t("Simulator.canvasGrowFull"), // --- grow-fill-clip ---
       growFullSub: (seconds) => t("Simulator.canvasGrowFullSub", { seconds }),
       swarmFull: (count) => t("Simulator.canvasSwarmFull", { count }), // --- multiply-race ---
@@ -4946,7 +4955,7 @@ export default function Simulator() {
         banner: (count) => t("PerfectFit.bannerLines", { count }).replace("[words]", String(t("PerfectFit.numberWords")).split("|")[count] ?? String(count)),
       },
     };
-  }, [t, pfNumber /* --- perfect-fit --- */]);
+  }, [t, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);
 
   // --- gerald-faces --- what the canvas needs to draw the ball characters, and the cat chirp through the ToneGenerator
   const characterRender = useMemo(
@@ -5179,6 +5188,7 @@ export default function Simulator() {
               backgroundDim={s.backgroundDim}
               backgroundImage={backgroundImage?.url ?? null}
               trailColors={s.trailColors}
+              themeId={s.themeId} /* --- plate-redesign --- (the house look: lib/clipLook.ts isHouseLook()) */
               teams={teamRender} // --- teams ---
               // --- camera ---
               camera={cameraSettingsOf(s)}

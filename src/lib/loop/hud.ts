@@ -1,5 +1,6 @@
 import type { ModeId } from "@/lib/physics/types";
 import { badgeMetrics, badgeZone, exportSquare } from "@/lib/watermark/layout";
+import { TEXT_STACK } from "@/lib/recording/clipText"; // --- plate-redesign --- (the clip's faces: the loop HUD's lines keep the width their layout was made for)
 import { hudPluralText } from "./hudPlural"; // --- ellipse-foci --- (a counter's plural forms)
 import { waveTankTitleAlpha, type WaveTankTitleView } from "@/lib/physics/waveTank"; // --- wave-chapters --- (round two, B8)
 
@@ -650,7 +651,12 @@ export function loopHudFrame(spec: LoopHudSpec, count: number | LoopHudCount | L
 }
 
 /** Draws one line centred at (`x`, `y`), shrunk to `maxWidth` when it is wider (--- drawing-machine --- in `family`). */
-function fitLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: string, maxWidth: number, family = "sans-serif") {
+// --- plate-redesign --- The loop HUD's layout (its sizes, its rule 0.66 title sizes under the title, the room it takes of a
+// square clip) was made for a face of normal width. So its lines are set in the clip's text face, Archivo at its normal
+// width, where they are as wide and as heavy as they always were (measured: 98 % of the old bold). The narrow face is the
+// head block's (lib/recording/headBlock.ts), whose sizes were made for it: at the loop HUD's sizes it is a third narrower
+// and thinner, and raised to the old width its descenders cross the rule.
+function fitLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: string, maxWidth: number, family = TEXT_STACK) {
   ctx.font = `${weight} ${size}px ${family}`;
   const w = ctx.measureText(text).width;
   if (w > maxWidth && w > 0) ctx.font = `${weight} ${Math.max(6, Math.floor((size * maxWidth) / w))}px ${family}`;
@@ -658,8 +664,7 @@ function fitLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 // --- drawing-machine ---
-/** The harmonograph's paper style: the serif family and the cream of its title (on a dark page). */
-export const LOOP_HUD_SERIF = 'Georgia, "Times New Roman", serif';
+/** The harmonograph's paper style: the cream of its title (on a dark page). --- plate-redesign --- (its serif family went: every canvas word is set in the clip's faces) */
 export const LOOP_HUD_CREAM = "#f3ecdc";
 
 /** The widest digit's width in each font (measured once a font): the cell every digit of a tabular line takes. */
@@ -689,12 +694,12 @@ function tabularWidth(ctx: CanvasRenderingContext2D, text: string, cell: number)
 }
 /** `fitLine()` in tabular digits: the line centred at (`x`, `y`), every digit centred in a cell as wide as the widest digit. */
 function fitTabularLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, weight: string, maxWidth: number) {
-  let font = `${weight} ${size}px sans-serif`;
+  let font = `${weight} ${size}px ${TEXT_STACK}`;
   ctx.font = font;
   let cell = tabularCell(ctx, font);
   let w = tabularWidth(ctx, text, cell);
   if (w > maxWidth && w > 0) {
-    font = `${weight} ${Math.max(6, Math.floor((size * maxWidth) / w))}px sans-serif`;
+    font = `${weight} ${Math.max(6, Math.floor((size * maxWidth) / w))}px ${TEXT_STACK}`;
     ctx.font = font;
     cell = tabularCell(ctx, font);
     w = tabularWidth(ctx, text, cell);
@@ -735,7 +740,7 @@ export function drawLoopHud(ctx: CanvasRenderingContext2D, width: number, frame:
     // --- low-findings --- (−1: the live preview's margin has no room for it)
     ctx.fillStyle = frame.light ? LOOP_HUD_TITLE_DARK : frame.serif ? LOOP_HUD_CREAM /* --- drawing-machine --- */ : "#ffffff";
     if (frame.titleAlpha !== undefined) ctx.globalAlpha = frame.titleAlpha; // --- wave-chapters --- (round two, B8)
-    fitLine(ctx, frame.title, cx, layout.titleY, layout.titleSize, frame.serif ? "700" : "800", layout.maxWidth, frame.serif ? LOOP_HUD_SERIF : undefined);
+    fitLine(ctx, frame.title, cx, layout.titleY, layout.titleSize, "700", layout.maxWidth); // --- plate-redesign --- (one face for every title, at the weight the old bold had: the paper style keeps its cream)
     ctx.globalAlpha = 1;
   }
   if (frame.subtitle && layout.subtitleY >= 0) {
@@ -749,7 +754,7 @@ export function drawLoopHud(ctx: CanvasRenderingContext2D, width: number, frame:
     ctx.fillStyle = grey;
     // --- chord-stars --- a subtitle of two lines ("line one / line two"): the second under the first
     const lines = subtitleLines(frame.subtitle);
-    lines.forEach((line, i) => fitLine(ctx, line, cx, layout.subtitleY + i * HUD_SUBTITLE_LEADING * layout.subtitleSize, layout.subtitleSize, frame.serif ? "italic 500" : "500", layout.maxWidth, frame.serif ? LOOP_HUD_SERIF : undefined /* --- drawing-machine --- */));
+    lines.forEach((line, i) => fitLine(ctx, line, cx, layout.subtitleY + i * HUD_SUBTITLE_LEADING * layout.subtitleSize, layout.subtitleSize, "500", layout.maxWidth));
   }
   if (frame.counter && layout.counterY >= 0) {
     ctx.fillStyle = frame.light ? LOOP_HUD_GREY_LIGHT : frame.counterGrey ? LOOP_HUD_GREY /* --- chaos-fan --- (a state label) */ : LOOP_HUD_AMBER;
