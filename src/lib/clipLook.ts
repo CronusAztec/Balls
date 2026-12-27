@@ -144,3 +144,55 @@ export const CLIP_INK_LIGHT: ClipInk = { text: "#121214", quiet: "#5c5c63" };
 export function clipInk(ground: string | null | undefined): ClipInk {
   return typeof ground === "string" && /^#?[0-9a-f]{6}$/i.test(ground.trim()) && clipLuminance(ground) > 0.5 ? CLIP_INK_LIGHT : CLIP_INK_DARK;
 }
+
+// --- plate-redesign --- the last line: where the one ball went in its last seconds, kept by the canvas as it draws (never
+// by the physics) and shown as one 3 px line once the verdict is up, so the last frame is a still of the whole run's end
+
+/** How much of the ball's way the last line keeps, in simulation ms. */
+export const CLIP_PATH_MS = 2500;
+/** The most points the line holds once the verdict is up and it only grows. */
+export const CLIP_PATH_POINTS = 2048;
+
+/** The points of the last line, oldest first: x, y and the simulation ms each was drawn at. */
+export interface ClipPath {
+  x: number[];
+  y: number[];
+  ms: number[];
+}
+
+export function emptyClipPath(): ClipPath {
+  return { x: [], y: [], ms: [] };
+}
+
+/**
+ * Notes where the ball is drawn at `ms`. A clock that went back (a new run) or a leap of more than `leap` px (a portal, a
+ * respawn, a replay) starts the line over; a ball that has not moved a pixel adds nothing; points older than
+ * `CLIP_PATH_MS` before the newest go. With no ball to note the line stays as it is: that is the still.
+ *
+ * `keep` (the verdict is up): the line only grows, so it runs from the run's last seconds to where the ball went after
+ * them; a leap or a clock that went back then adds nothing (a respawned ball is not the one the verdict is about), and
+ * the line holds at most `CLIP_PATH_POINTS` points.
+ */
+export function noteClipPath(path: ClipPath, x: number, y: number, ms: number, leap: number, keep = false): void {
+  const n = path.ms.length;
+  if (n > 0) {
+    const dx = x - path.x[n - 1];
+    const dy = y - path.y[n - 1];
+    if (ms < path.ms[n - 1] || dx * dx + dy * dy > leap * leap) {
+      if (keep) return;
+      path.x.length = path.y.length = path.ms.length = 0;
+    } else if (dx * dx + dy * dy < 1) return;
+  }
+  if (keep && n >= CLIP_PATH_POINTS) return;
+  path.x.push(x);
+  path.y.push(y);
+  path.ms.push(ms);
+  if (keep) return;
+  let old = 0;
+  while (path.ms[old] < ms - CLIP_PATH_MS) old++;
+  if (old > 0) {
+    path.x.splice(0, old);
+    path.y.splice(0, old);
+    path.ms.splice(0, old);
+  }
+}

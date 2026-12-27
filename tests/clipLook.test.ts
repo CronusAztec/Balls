@@ -5,7 +5,7 @@
  * before the theme existed reaches it.
  */
 import { describe, expect, it } from "vitest";
-import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipContrast, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, isHouseLook } from "@/lib/clipLook";
+import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipContrast, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, CLIP_PATH_MS, CLIP_PATH_POINTS, emptyClipPath, noteClipPath, isHouseLook } from "@/lib/clipLook";
 import { everyLookRoute } from "@/lib/lookRoutes";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { THEMES, applyTheme, plainLookPatch, themeById, themeCarryOver } from "@/lib/themes";
@@ -176,5 +176,67 @@ describe("the one predicate: does this run want the house look?", () => {
     // an id the reader does not know is dropped, as "plate" was before the row existed
     expect(isHouseLook(settingsFromSearchParams(new URLSearchParams("mode=classic&theme=plate2")))).toBe(false);
     expect(isHouseLook(presetToSettings({ ...defaultSettings("classic"), themeId: "PLATE" }))).toBe(false);
+  });
+});
+
+describe("the last line: the ball's last seconds", () => {
+  it("keeps the last 2.5 s of the ball's way, oldest first, and drops what is older", () => {
+    expect(CLIP_PATH_MS).toBe(2500);
+    const path = emptyClipPath();
+    for (let i = 0; i <= 300; i++) noteClipPath(path, 10 + 2 * i, 20, (i * 1000) / 60, 200);
+    expect(path.ms[path.ms.length - 1]).toBeCloseTo(5000, 6);
+    expect(path.ms[0]).toBeGreaterThanOrEqual(2500 - 1e-6);
+    expect(path.ms[0]).toBeLessThan(2500 + 1000 / 60);
+    expect(path.x.length).toBe(151);
+    expect(path.y.length).toBe(151);
+    expect(path.ms.length).toBe(151);
+    expect(path.x[path.x.length - 1]).toBe(610);
+    for (let i = 1; i < path.x.length; i++) expect(path.x[i]).toBeGreaterThan(path.x[i - 1]);
+  });
+
+  it("adds nothing for a ball that has not moved a pixel, and keeps the line when there is no ball to note", () => {
+    const path = emptyClipPath();
+    noteClipPath(path, 100, 100, 0, 200);
+    noteClipPath(path, 100.4, 100.2, 16, 200);
+    noteClipPath(path, 100.4, 100.2, 5000, 200);
+    expect(path.x).toEqual([100]);
+    expect(path.ms).toEqual([0]);
+    noteClipPath(path, 103, 100, 32, 200);
+    expect(path.x).toEqual([100, 103]);
+  });
+
+  it("starts over when the clock goes back (a new run) and at a leap (a portal, a respawn)", () => {
+    const path = emptyClipPath();
+    noteClipPath(path, 100, 100, 1000, 200);
+    noteClipPath(path, 110, 100, 1016, 200);
+    noteClipPath(path, 120, 100, 500, 200);
+    expect(path.x).toEqual([120]);
+    expect(path.ms).toEqual([500]);
+    noteClipPath(path, 130, 100, 516, 200);
+    noteClipPath(path, 400, 100, 532, 200);
+    expect(path.x).toEqual([400]);
+    noteClipPath(path, 400, 300, 548, 200);
+    expect(path.x).toEqual([400, 400]);
+    expect(path.y).toEqual([100, 300]);
+  });
+
+  it("only grows once the verdict is up: the run's last seconds stay, a respawned ball adds nothing, and it is bounded", () => {
+    const path = emptyClipPath();
+    for (let i = 0; i <= 150; i++) noteClipPath(path, 10 + 2 * i, 20, (i * 1000) / 60, 200);
+    expect(path.x.length).toBe(151);
+    for (let i = 151; i <= 600; i++) noteClipPath(path, 10 + 2 * i, 20, (i * 1000) / 60, 200, true);
+    expect(path.x.length).toBe(601);
+    expect(path.x[0]).toBe(10);
+    expect(path.ms[0]).toBe(0);
+    expect(path.x[600]).toBe(1210);
+    noteClipPath(path, 100, 900, 10016, 200, true);
+    noteClipPath(path, 1212, 20, 500, 200, true);
+    expect(path.x.length).toBe(601);
+    expect(CLIP_PATH_POINTS).toBe(2048);
+    for (let i = 601; i <= 4000; i++) noteClipPath(path, 10 + 2 * i, 20, (i * 1000) / 60, 200, true);
+    expect(path.x.length).toBe(2048);
+    expect(path.y.length).toBe(2048);
+    expect(path.ms.length).toBe(2048);
+    expect(path.x[0]).toBe(10);
   });
 });

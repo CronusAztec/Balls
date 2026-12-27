@@ -126,7 +126,7 @@ import { DEFAULT_FIGHT_LEAGUE_LABELS, FIGHT_LEAGUE_DATA_KEYS, FightLeagueDataset
 // --- fl-overhaul --- (Stage 3) the fonts the fast export waits for, the page's reduced motion
 import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
-import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, isHouseLook } from "@/lib/clipLook";
+import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
 import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPreview, publishHead, type HeadFrame } from "@/lib/recording/headBlock";
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
@@ -1368,6 +1368,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // --- plate-redesign --- the house look's props: the settings' own, with the glows off and the walls at the look's weight
     const houseProps = { ...propsRef.current };
     const head = headRef.current!;
+    const housePath = emptyClipPath(); // (the one ball's last seconds, for the line under the verdict)
+    let housePathColor = ""; // (the colour that ball was last drawn in)
     // --- end watermark-everywhere ---
 
     // --- slow-motion --- Slow motion off, live: the run plays in real time (lib/simulation/realTime.ts). The clock owes the run
@@ -1520,6 +1522,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // look's weight (8 px at 1080), through the switches the modes' renderers already read; the frame's head block opens
       // here and takes the words the canvas and the renderers hand over while they draw (lib/recording/headBlock.ts)
       const house = houseRef.current;
+      const houseVerdict = house && !!head.verdict; // (the frame before this one drew a verdict: the run is over)
       let p = pIn;
       if (house) {
         Object.assign(houseProps, pIn);
@@ -2655,6 +2658,25 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
       // Balls
       const balls = bdView ? bdLayer.frameBalls(drawnBalls, bdView, bdRender) : drawnBalls; // --- camera: the replayed balls and trails during the escape replay, or the balls between steps in slow motion (--- beat-drop --- the ball where the plan has it at the frame's time)
+      // --- plate-redesign --- the house look's last line: the one ball's last seconds as one 3 px line in its colour, under
+      // the ball, once the verdict is up, and on to where the ball went: the last frame is a still of how the run ended
+      // (lib/clipLook.ts `noteClipPath()`; a run of several balls draws none)
+      if (house) {
+        if (balls.length === 1) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
+        else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
+        if (houseVerdict && housePath.x.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = housePathColor || CLIP.vermilion;
+          ctx.lineWidth = clipHair(Math.min(size.width, size.height));
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(housePath.x[0], housePath.y[0]);
+          for (let i = 1; i < housePath.x.length; i++) ctx.lineTo(housePath.x[i], housePath.y[i]);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       const isColorMatch = engine.isColorMatchMode();
       const matchColor = isColorMatch ? engine.getColorMatchBallColor() : null;
       const rainbowColors: string[] = [];
@@ -2731,6 +2753,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
         const color = isColorMatch && matchColor ? matchColor : teamColor ?? (p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
         if (blueprintView) {
