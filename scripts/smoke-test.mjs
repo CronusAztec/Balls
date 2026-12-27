@@ -945,7 +945,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const hero = await at();
     check(
       "hero shelves (390 px): a chip shows the wall on its shelf in place (?family=battle), Back from a card's studio shows that shelf where it was, and Back once more returns to the hero with every shelf",
-      start.url === "" && shown.url === "?family=battle" && shown.pressed === "Battle" && shown.wall >= 0 && shown.wall <= 120 && shown.cards === row.counts[1] && back.url === shown.url && back.pressed === "Battle" && Math.abs(back.y - shown.y) <= 2 && hero.url === "" && hero.pressed === "All" && Math.abs(hero.y - start.y) <= 4,
+      start.url === "" && shown.url === "?family=battle" && shown.pressed === "Battle" && shown.wall >= 0 && shown.wall <= 120 && shown.cards === row.counts[ids.indexOf("battle")] && back.url === shown.url && back.pressed === "Battle" && Math.abs(back.y - shown.y) <= 2 && hero.url === "" && hero.pressed === "All" && Math.abs(hero.y - start.y) <= 4,
       `(${JSON.stringify({ start, shown, back, hero })})`,
     );
     // (C-g2 review) a keyboard press: the wall shows the shelf and focus follows to its chip there, so the next Tab does not
@@ -962,7 +962,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const keyBack = await at();
     check(
       "hero shelves (390 px): a keyboard press shows the wall on its shelf with focus on that shelf's chip, in view, and Back returns to the hero",
-      keyed.url === "?family=loops" && keyed.wall >= 0 && keyed.wall <= 120 && keyed.inWall && keyed.pressed === "true" && keyed.word === row.words[3] && keyed.seen && keyBack.url === "" && keyBack.pressed === "All",
+      keyed.url === "?family=loops" && keyed.wall >= 0 && keyed.wall <= 120 && keyed.inWall && keyed.pressed === "true" && keyed.word === row.words[ids.indexOf("loops")] && keyed.seen && keyBack.url === "" && keyBack.pressed === "All",
       `(${JSON.stringify({ keyed, keyBack })})`,
     );
   } finally {
