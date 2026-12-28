@@ -1119,6 +1119,12 @@ dialog.ui-dialog[open] {
       white-space: normal;
     }
   }
+  /* --- plate-redesign --- (a phone held sideways: a 9:16 frame of 203 to 240 px) the words above the buttons */
+  @container export-result (width < 20rem) {
+    .export-result-text {
+      flex-basis: 100%;
+    }
+  }
   /* Desktop: rail | stage | panel.
      --- plate-redesign --- From 1024 px (it was 1280 px): the rail is a column at the left, the stage in the middle, the
      inspector at the right, each a zone of its own under the header. The rail is 56 px of icons from 1024 px (44 px
@@ -1734,6 +1740,10 @@ dialog.ui-dialog[open] {
       white-space: nowrap;
       cursor: pointer;
     }
+    /* (the row is as high as its buttons: their focus rings stand inside it, not under the header or the frame) */
+    .stage-row :focus-visible {
+      outline-offset: -2px;
+    }
     .stage-row-time[aria-expanded="true"] > svg {
       rotate: 180deg;
     }
@@ -1923,8 +1933,14 @@ dialog.ui-dialog[open] {
   /* --- plate-redesign --- the sheet layout */
   @media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px) {
     .studio {
-      --studio-sheet-h: calc(min(max(330px, 40svh), 46svh) + var(--studio-rail-h));
+      --studio-sheet-h: calc(min(max(330px, 40svh), 45svh) + var(--studio-rail-h));
       --studio-desk-h: var(--studio-sheet-h);
+    }
+    /* (a whole number of px, so that the sheet's scroll ends on its foot and not a third of a px above it) */
+    @supports (height: round(down, 1.5px, 1px)) {
+      .studio {
+        --studio-sheet-h: calc(round(down, min(max(330px, 40svh), 45svh), 1px) + var(--studio-rail-h));
+      }
     }
     /* (over the on-screen keyboard the rail gives way and the sheet is its head and a few rows, so the frame keeps a place
        above the bar) */
@@ -2092,6 +2108,23 @@ dialog.ui-dialog[open] {
       transform: none;
       margin-bottom: 0;
     }
+    /* (what lies over the bar's second row takes its foot line away, for the keyboard too) */
+    .studio-stage-column:has(.run-dock, .export-result) .studio-footline {
+      visibility: hidden;
+    }
+    /* (the sheet's head says "Mode": the block under it starts with the mode's own name, and Make me a clip with its line
+       shows whole without a scroll) */
+    #studio-block-mode {
+      position: relative;
+    }
+    #studio-block-mode > h2 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     /* (a finished run's dock: over the bar's second row, on the plate. Export stands at the left under Restart Simulation,
        the next mode at the right, and the verdict between them, whole or not at all as before) */
     .run-dock {
@@ -2165,8 +2198,17 @@ dialog.ui-dialog[open] {
     .studio .export-result[data-whole] .export-result-sub {
       white-space: normal;
     }
+    /* (with the sheet open the bar's second row is behind it: the result is one row over the frame's foot, right above the
+       bar, until it is closed) */
+    .studio-sheet-open .stage-foot {
+      position: fixed;
+      bottom: calc(var(--studio-desk-h) + var(--studio-kb) + 60px);
+      padding-bottom: 0;
+    }
     .studio-sheet-open .export-result {
-      display: none;
+      width: 100%;
+      margin: 0;
+      border-block: 1px solid var(--color-line-strong);
     }
     .studio-main:has(.studio:not(.studio-sheet-open) .export-result) {
       padding-bottom: var(--studio-rail-h);
@@ -2193,7 +2235,7 @@ dialog.ui-dialog[open] {
       container-type: normal;
     }
     .studio-stage-column {
-      --frame-w: min(var(--studio-h) * var(--frame-ratio, 0.5625), 100vw - 56px - var(--land-bar) - min(300px, 45vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+      --frame-w: min(var(--studio-h) * var(--frame-ratio, 0.5625), 100vw - 56px - var(--land-bar) - min(290px, 45vw) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
       display: grid;
       height: var(--studio-h);
       grid-template-columns: var(--frame-w) var(--land-bar);
@@ -2266,14 +2308,26 @@ dialog.ui-dialog[open] {
       align-self: start;
       gap: 4px;
     }
+    /* (a finished clip's result: in the frame's own foot, or, under a wide clip's low frame with 84 px or more free below it,
+       at the screen's foot, clear of the picture. On a frame under 20rem its words stand above its buttons,
+       by the card's own container rule) */
+    .stage-foot {
+      --room: calc((100cqh - min(100cqh, 100cqw / var(--frame-ratio, 0.5625))) / 2);
+      bottom: max(0px, min(var(--room), (84px - var(--room)) * 999));
+      padding-bottom: 0;
+    }
     /* (a running fast export's readout: over the frame's foot, where its result comes) */
     .studio-transport [data-fast-export="running"] {
       position: absolute;
-      bottom: 8px;
+      --room: max(0px, (var(--studio-h) - var(--frame-w) / var(--frame-ratio, 0.5625)) / 2);
+      bottom: calc(8px + max(0px, min(var(--room), (84px - var(--room)) * 999)));
       left: calc(56px + 8px);
       z-index: 6;
       width: calc(var(--frame-w) - 16px);
       background: var(--color-bg);
+    }
+    .studio-transport [data-fast-export="running"] > div {
+      width: 100%;
     }
     .studio-transport [data-fast-export="running"] svg {
       display: none;

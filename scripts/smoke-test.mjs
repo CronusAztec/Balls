@@ -15185,9 +15185,21 @@ await smokeBlock("studio-fit", async () => {
     });
     await tabs.filter({ hasText: "Ball & Physics" }).tap();
     await p.waitForTimeout(700);
+    // --- plate-redesign --- (the phone layout) what shows of the frame: with the sheet open it is scaled and cut to the
+    // world's square (a transform and a clip-path, so its box and the canvas keep their size)
+    await p.evaluate(() => {
+      window.shownFrame = () => {
+        const el = document.querySelector(".stage-frame");
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        const scale = cs.transform === "none" ? 1 : new DOMMatrix(cs.transform).a;
+        const [y = 0, x = 0] = (/^inset\((.*)\)$/.exec(cs.clipPath)?.[1] ?? "").split(" ").map((v) => (parseFloat(v) || 0) * scale);
+        return { top: r.top + y, bottom: r.bottom - y, left: r.left + x, right: r.right - x, width: r.width - 2 * x, height: r.height - 2 * y };
+      };
+    });
     const fit = await p.evaluate(() => {
       const rect = (sel) => document.querySelector(sel)?.getBoundingClientRect();
-      const frame = rect(".stage-frame");
+      const frame = shownFrame();
       const transport = rect(".studio-transport");
       const desk = rect(".studio-desk");
       const header = document.querySelector("header").getBoundingClientRect().bottom;
@@ -15198,6 +15210,9 @@ await smokeBlock("studio-fit", async () => {
       return {
         open: document.getElementById("studio-panel")?.hidden === false,
         frame: [Math.round(frame.top), Math.round(frame.bottom), Math.round(frame.width)],
+        square: Math.abs(frame.width - frame.height) <= 2,
+        row: Math.round(document.querySelector(".stage-row, [data-testid='stage-strip']").getBoundingClientRect().bottom),
+        barFoot: Math.round(Math.max(...[...document.querySelectorAll(".studio-transport button")].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== "hidden").map((b) => b.getBoundingClientRect().bottom))),
         transport: [Math.round(transport.top), Math.round(transport.bottom)],
         deskTop: Math.round(desk.top),
         header: Math.round(header),
@@ -15212,8 +15227,8 @@ await smokeBlock("studio-fit", async () => {
     const sizeAfter = await canvasSize();
     await p.screenshot({ path: path.join(outDir, "studio-fit-phone-sheet.png") }).catch(() => {});
     check(
-      "phone: with the sheet open the whole stage is in view above the transport bar and the sheet, not dimmed, Pause in reach, the run going on and the canvas not measured again",
-      fit.open && fit.frame[0] >= fit.header && fit.frame[1] <= fit.transport[0] + 1 && fit.transport[1] <= fit.deskTop + 1 && fit.frame[2] >= 150 && fit.pauseReachable && fit.canvasOnTop && !fit.scrim && t2 > t1 && sizeAfter === sizeBefore,
+      "phone: with the sheet open the world's whole square is in view between the mode's row and the transport bar, 250 px or wider, the bar's buttons whole above the sheet, not dimmed, Pause in reach, the run going on and the canvas not measured again",
+      fit.open && fit.square && fit.frame[0] >= fit.header && fit.frame[0] >= fit.row && fit.frame[1] <= fit.transport[0] + 1 && fit.barFoot <= fit.deskTop + 1 && fit.frame[2] >= 250 && fit.pauseReachable && fit.canvasOnTop && !fit.scrim && t2 > t1 && sizeAfter === sizeBefore,
       `(${JSON.stringify(fit)}, time ${t1} → ${t2}, canvas ${sizeBefore} → ${sizeAfter})`,
     );
     // --- steady-desk --- (round five S3.2) the sheet slides up solid. Before, it also faded in from nothing (opacity 0 on
@@ -15240,7 +15255,7 @@ await smokeBlock("studio-fit", async () => {
     const resized = await p.evaluate(() => {
       const c = document.querySelector("main canvas");
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      return { bitmap: c.width, want: Math.round(c.offsetWidth * dpr), frameBottom: Math.round(document.querySelector(".stage-frame").getBoundingClientRect().bottom), transportTop: Math.round(document.querySelector(".studio-transport").getBoundingClientRect().top), scale: getComputedStyle(document.querySelector(".stage-frame")).transform };
+      return { bitmap: c.width, want: Math.round(c.offsetWidth * dpr), frameBottom: Math.round(shownFrame().bottom), transportTop: Math.round(document.querySelector(".studio-transport").getBoundingClientRect().top), scale: getComputedStyle(document.querySelector(".stage-frame")).transform };
     });
     check("phone: a window resize with the sheet open keeps the canvas' bitmap at its full size and the stage above the sheet", resized.bitmap === resized.want && resized.frameBottom <= resized.transportTop + 1 && resized.scale !== "none", `(${JSON.stringify(resized)})`);
     // an info tip of a row in the middle of the short sheet shows whole (in the panel, or over the stage where the sheet has no room)
@@ -15283,8 +15298,8 @@ await smokeBlock("studio-fit", async () => {
     await p.waitForTimeout(800);
     const last = await p.evaluate(() => { const rail = document.querySelector(".studio-rail").getBoundingClientRect(); const b = document.querySelector('[data-section="presets"]').getBoundingClientRect(); return { pressed: document.querySelector('[data-section="presets"]').getAttribute("aria-pressed"), inView: b.left >= rail.left && b.right <= rail.right - 20 }; });
     check(
-      "phone: the tab strip shows five or more items, each icon over its label, Recording third, fades where it scrolls on, and a pressed item at its end comes into view",
-      strip.order.join() === "mode,ball,recording" && strip.inView >= 5 && strip.labelled && strip.scrolls && strip.fade && last.pressed === "true" && last.inView,
+      "phone: the tab strip shows four or more items whole, each icon over its whole name, Recording third, fades where it scrolls on, and a pressed item at its end comes into view",
+      strip.order.join() === "mode,ball,recording" && strip.inView >= 4 && strip.labelled && strip.scrolls && strip.fade && last.pressed === "true" && last.inView,
       `(${JSON.stringify(strip)}, last ${JSON.stringify(last)})`,
     );
     // the Mode item of the open Mode block opens the picker; a pick puts the sheet away and shows the mode
@@ -15350,8 +15365,8 @@ await smokeBlock("studio-fit", async () => {
       `(${JSON.stringify(phoneNames)})`,
     );
     check(
-      "phone: every label of the tab strip shows whole in en, pl and es, a long one as its short word with the whole name kept on the button",
-      Object.values(railWords).every((w) => w.items >= 12 && w.cut.length === 0 && !!w.arenas.name && w.arenas.name === w.arenas.title && w.arenas.shown.length > 0 && w.arenas.shown.length < w.arenas.name.length && w.arenas.name.startsWith(w.arenas.shown)) && railWords.en.arenas.shown === "Arenas" && railWords.en.arenas.name === "Arenas & Split Screen",
+      "phone: every label of the tab strip shows whole in en, pl and es, a long one too as its whole name, the button's own", // --- plate-redesign --- (it was a short word: the rail scrolls sideways instead)
+      Object.values(railWords).every((w) => w.items >= 12 && w.cut.length === 0 && !!w.arenas.name && w.arenas.name === w.arenas.title && w.arenas.shown.length > 0 && w.arenas.shown === w.arenas.name) && railWords.en.arenas.name === "Arenas & Split Screen",
       `(${JSON.stringify(railWords)})`,
     );
   } catch (err) {
@@ -15489,10 +15504,10 @@ await smokeBlock("studio-fit", async () => {
       if (getComputedStyle(desk).position === "fixed") floor = Math.min(floor, desk.getBoundingClientRect().top);
       if (bar.top > r.top) floor = Math.min(floor, bar.top);
       const ceil = Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
-      return { scrollY: Math.round(scrollY), seen: Math.round(Math.max(0, Math.min(r.bottom, floor) - Math.max(r.top, ceil))), h: Math.round(r.height), frame: `${frame.offsetWidth}x${frame.offsetHeight}`, world: canvas.dataset.world ?? null, sharp: Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2, sheet: !!document.querySelector(".studio-sheet-open"), column: getComputedStyle(document.querySelector(".studio-desk")).position === "sticky", slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null };
+      return { scrollY: Math.round(scrollY), seen: Math.round(Math.max(0, Math.min(r.bottom, floor) - Math.max(r.top, ceil))), h: Math.round(r.height), frame: `${frame.offsetWidth}x${frame.offsetHeight}`, world: canvas.dataset.world ?? null, sharp: Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2, sheet: !!document.querySelector(".studio-sheet-open"), column: (() => { const x = document.querySelector(".studio-panel")?.getBoundingClientRect(); return !!x && x.width > 0 && x.height > 0 && x.left >= frame.getBoundingClientRect().right - 1; })() /* --- plate-redesign --- (the panel beside the frame) */, slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null };
     });
     const tablets = [];
-    for (const [width, height] of [[768, 1024], [820, 1180], [834, 1194], [899, 1200], [900, 1200]]) {
+    for (const [width, height] of [[768, 1024], [820, 1180], [834, 1194], [1023, 1366], [1024, 1366]]) {
       await p.setViewportSize({ width, height });
       await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
       await hydrated(p);
@@ -15509,7 +15524,7 @@ await smokeBlock("studio-fit", async () => {
     }
     const [frameBefore, worldBefore] = [tablets.map((t) => t.first.frame), tablets.map((t) => t.first.world)];
     check(
-      "portrait tablets (768, 820, 834, 899 px): a tap on the tab strip opens the sheet and a slider moved in it leaves the page at its top with 250 px or more of the canvas in view, the frame and its 16:9 world as they were; 900 px keeps the desk column",
+      "portrait tablets (768, 820, 834, 1023 px): a tap on the tab strip opens the sheet and a slider moved in it leaves the page at its top with 250 px or more of the canvas in view, the frame and its 16:9 world as they were; 1024 px keeps the panel beside the frame",
       tablets.length === 5 && tablets.every((t) => t.first.world === "800x450" && t.moved.world === "800x450" && t.moved.frame === t.first.frame && t.moved.sharp && t.moved.scrollY === 0 && t.moved.seen >= 250 && t.moved.slider === true) && tablets.slice(0, 4).every((t) => t.moved.sheet && !t.moved.column) && !tablets[4].moved.sheet && tablets[4].moved.column,
       `(${JSON.stringify(tablets.map((t) => ({ size: t.size, scroll: t.moved.scrollY, seen: t.moved.seen, frame: `${t.first.frame}→${t.moved.frame}`, world: `${t.first.world}→${t.moved.world}`, sharp: t.moved.sharp, sheet: t.moved.sheet, column: t.moved.column, slider: t.moved.slider })))}, frames ${frameBefore.join()}, worlds ${worldBefore.join()})`,
     );
@@ -15521,13 +15536,13 @@ await smokeBlock("studio-fit", async () => {
     await p.getByRole("toolbar").getByRole("button", { name: "Ball & Physics", exact: true }).tap();
     await p.waitForTimeout(500);
     const across = [await look()];
-    for (const [width, height] of [[920, 1180], [860, 1180], [860, 1100]]) {
+    for (const [width, height] of [[1100, 1180], [860, 1180], [860, 1100]]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(500);
       across.push(await look());
     }
     check(
-      "a resize across 900 px with the sheet open (and a shorter window after it) keeps the canvas sharp, its world 16:9, and the sheet only under 900 px",
+      "a resize across 1024 px with the sheet open (and a shorter window after it) keeps the canvas sharp, its world 16:9, and the sheet only under 1024 px",
       across.every((a) => a.sharp && a.world === "800x450" && a.seen >= 250) && across[0].sheet && !across[1].sheet && across[1].column && across[2].sheet && across[3].sheet,
       `(${JSON.stringify(across.map((a) => ({ seen: a.seen, frame: a.frame, world: a.world, sharp: a.sharp, sheet: a.sheet, column: a.column })))})`,
     );
@@ -15550,7 +15565,7 @@ await smokeBlock("studio-fit", async () => {
       sideways.push({ size: `${width}x${height}`, first, moved: await look() });
     }
     check(
-      "held sideways (844×390, 800×600) the desk is a column beside the stage: no sheet, the whole canvas on the first screen, and a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world kept",
+      "held sideways (844×390, 800×600) the panel is a column beside the frame: no sheet, the whole canvas on the first screen, and a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world kept",
       sideways.length === 2 && sideways.every(({ first, moved }) => !first.sheet && first.column && first.world === "800x450" && first.sharp && first.seen >= first.h - 1 && !moved.sheet && moved.column && moved.scrollY === 0 && moved.seen >= moved.h - 1 && moved.frame === first.frame && moved.world === "800x450" && moved.sharp && moved.slider === true),
       `(${JSON.stringify(sideways)})`,
     );
@@ -15883,6 +15898,122 @@ await smokeBlock("studio-fit", async () => {
       "phone (320×568): the page is no wider than the screen before a run and while it plays in en, pl and es, and a tap on the Mode tab opens the sheet",
       !sheets.error && langs.every((l) => { const x = narrow[l]; return !!x && [x.idle, x.playing].every((w) => w.page <= 320 && w.inner === 320) && x.tapped && x.sheet; }),
       `(${JSON.stringify(narrow)}${sheets.error ? `, ${sheets.error}` : ""})`,
+    );
+  }
+  // --- plate-redesign --- (the phone layout) the desktop's notes on a phone, one tap away: the clock in the row opens them as
+  // a sheet with a head and a close button, the focus goes in, Escape and the close button put it away and the focus comes
+  // back to the clock, and the page behind stays. A run that can flash says so in the foot line and at the notes' head, and
+  // beside the frame from 1024 px; Classic says nothing. With the on-screen keyboard up (a shorter visual viewport), the
+  // field being typed in, the bar and the frame stay on the part of the screen that is left.
+  {
+    const seen = { phones: {} };
+    const flash = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8")).SiteRedesign.studio.stateFlash]));
+    const at = () => {
+      const notes = document.getElementById("studio-notes");
+      const box = (el) => { const r = el?.getBoundingClientRect(); return r && r.width > 0 ? [Math.round(r.top), Math.round(r.bottom)] : null; };
+      return {
+        open: !!notes && notes.getClientRects().length > 0,
+        focusIn: !!notes?.contains(document.activeElement),
+        focusClock: document.activeElement?.getAttribute("data-testid") === "stage-time",
+        expanded: document.querySelector('[data-testid="stage-time"]')?.getAttribute("aria-expanded") ?? null,
+        facts: notes ? [...notes.querySelectorAll(".stage-fact")].filter((el) => el.getClientRects().length > 0).length : 0,
+        said: box(document.querySelector('[data-testid="stage-flash"]')) ? document.querySelector('[data-testid="stage-flash"]').textContent.trim() : null,
+        foot: (document.querySelector(".studio-transport .studio-footline")?.textContent ?? "").trim(),
+        notes: box(notes),
+        bar: box(document.querySelector(".studio-transport")),
+        frame: box(document.querySelector(".stage-frame")),
+        y: Math.round(scrollY),
+        wide: document.documentElement.scrollWidth - innerWidth,
+      };
+    };
+    try {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
+      try {
+        const p = await c.newPage();
+        watchFit(p);
+        for (const lang of ["en", "pl", "es"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=territory`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          await p.waitForTimeout(300);
+          const row = { idle: await p.evaluate(at) };
+          await p.getByTestId("stage-time").tap();
+          await p.waitForTimeout(400);
+          row.opened = await p.evaluate(at);
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(400);
+          row.escaped = await p.evaluate(at);
+          await p.getByTestId("stage-time").tap();
+          await p.waitForTimeout(400);
+          await p.locator("#studio-notes button").first().tap();
+          await p.waitForTimeout(400);
+          row.closed = await p.evaluate(at);
+          seen.phones[lang] = row;
+        }
+        await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await hydrated(p);
+        await p.waitForTimeout(300);
+        seen.plain = await p.evaluate(at);
+        await p.locator('.studio-rail-item[data-section="recording"]').tap();
+        await p.waitForTimeout(500);
+        const field = p.locator('#studio-panel-body input[data-number-field]').filter({ visible: true }).first();
+        await field.focus();
+        const covered = 336;
+        const typing = () => {
+          const field = document.activeElement;
+          const f = field.getBoundingClientRect();
+          const hit = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
+          const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+          return { tag: field.tagName, field: [Math.round(f.top), Math.round(f.bottom)], onTop: hit === field, up: document.querySelector(".studio").hasAttribute("data-keyboard"), bar: box(".studio-transport"), frame: box(".stage-frame"), head: box(".studio-panel"), y: Math.round(scrollY) };
+        };
+        await p.evaluate((px) => {
+          const full = innerHeight;
+          Object.defineProperty(visualViewport, "height", { configurable: true, get: () => full - px });
+          visualViewport.dispatchEvent(new Event("resize"));
+        }, covered);
+        await p.waitForTimeout(700);
+        seen.typing = { left: 844 - covered, ...(await p.evaluate(typing)) };
+        await p.evaluate(() => {
+          delete visualViewport.height;
+          visualViewport.dispatchEvent(new Event("resize"));
+        });
+        await p.waitForTimeout(500);
+        seen.typed = await p.evaluate(typing);
+      } finally {
+        await c.close().catch(() => {});
+      }
+      const d = await browser.newContext({ viewport: { width: 1280, height: 800 }, license: null });
+      try {
+        const p = await d.newPage();
+        watchFit(p);
+        await p.goto(`${BASE}/en/simulator/?mode=territory`, { waitUntil: "networkidle" });
+        await hydrated(p);
+        await p.waitForTimeout(300);
+        seen.desk = await p.evaluate(at);
+        await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+        await hydrated(p);
+        await p.waitForTimeout(300);
+        seen.deskPlain = await p.evaluate(at);
+      } finally {
+        await d.close().catch(() => {});
+      }
+    } catch (err) {
+      seen.error = String(err).split("\n")[0].slice(0, 200);
+    }
+    const langs = ["en", "pl", "es"];
+    check(
+      "phone (390×844): the row's clock opens the run's notes as a sheet under the frame and the bar in en, pl and es (the focus inside, the page unmoved), and Escape and its close button each put it away and give the focus back to the clock",
+      !seen.error && langs.every((l) => { const x = seen.phones[l]; return !x.idle.open && x.idle.expanded === "false" && x.opened.open && x.opened.focusIn && x.opened.expanded === "true" && x.opened.facts >= 3 && x.opened.y === 0 && x.opened.wide <= 0 && x.opened.frame[1] <= x.opened.bar[0] + 1 && [x.escaped, x.closed].every((g) => !g.open && g.focusClock && g.expanded === "false" && g.y === 0); }),
+      `(${JSON.stringify(seen)})`,
+    );
+    check(
+      "a run that can flash (Territory) says so on a phone in the foot line and in the notes in en, pl and es, and beside the frame at 1280×800; Classic says nothing",
+      !seen.error && langs.every((l) => seen.phones[l].idle.foot.includes(flash[l]) && seen.phones[l].opened.said === flash[l]) && seen.desk.said === flash.en && !seen.plain.foot.includes(flash.en) && seen.deskPlain.said === null,
+      `(${JSON.stringify({ error: seen.error, foot: langs.map((l) => seen.phones[l]?.idle?.foot), said: langs.map((l) => seen.phones[l]?.opened?.said), desk: seen.desk?.said, plain: seen.plain?.foot, deskPlain: seen.deskPlain?.said })})`,
+    );
+    check(
+      "phone (390×844): with the on-screen keyboard up the field being typed in is whole and on top above it, under the bar and the frame, which stay in view too, the page unmoved; the keyboard gone, the sheet is as it was",
+      !seen.error && seen.typing.tag === "INPUT" && seen.typing.up && seen.typing.onTop && seen.typing.field[1] <= seen.typing.left && seen.typing.field[0] >= seen.typing.head[0] + 44 && seen.typing.bar[0] >= seen.typing.frame[1] - 1 && seen.typing.frame[0] >= 0 && seen.typing.frame[1] - seen.typing.frame[0] >= 100 && seen.typing.y === 0 && !seen.typed.up && seen.typed.onTop,
+      `(${JSON.stringify({ error: seen.error, typing: seen.typing, typed: seen.typed })})`,
     );
   }
   // --- phone-studio --- (S1 review) beside the stage (1280×800, and the desk column of 1024×768) a group opened from the
@@ -16286,8 +16417,8 @@ await smokeBlock("panel-basics", async () => {
       }
     }
     check(
-      "panel basics: the panel's foot is as tall on the Mode block as in Ball & Physics and in Recording, at 1280 px and in the 272 px high panel of a phone held sideways (844 × 390), in en, pl and es",
-      Object.keys(feet).length === 6 && Object.values(feet).every((r) => !r.error && r.mode.h > 0 && r.mode.h === r.ball.h && r.mode.h === r.recording.h && r.mode.group === "mode" && r.ball.group === "ball" && r.recording.group === "recording") && ["en", "pl", "es"].every((lang) => feet[`sideways-${lang}`].mode.panel === 272),
+      "panel basics: the panel's foot is as tall on the Mode block as in Ball & Physics and in Recording, at 1280 px and in the 346 px high panel of a phone held sideways (844 × 390), in en, pl and es",
+      Object.keys(feet).length === 6 && Object.values(feet).every((r) => !r.error && r.mode.h > 0 && r.mode.h === r.ball.h && r.mode.h === r.recording.h && r.mode.group === "mode" && r.ball.group === "ball" && r.recording.group === "recording") && ["en", "pl", "es"].every((lang) => feet[`sideways-${lang}`].mode.panel === 346),
       `(${JSON.stringify(Object.fromEntries(Object.entries(feet).map(([k, r]) => [k, r.error ?? [r.mode.h, r.ball.h, r.recording.h, r.mode.panel]])))})`,
     );
     check(
@@ -26042,6 +26173,15 @@ await smokeBlock("run-end-dock", async () => {
         const hit = y >= 0 && y < innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
         return { name: (b.textContent ?? "").trim().slice(0, 40), onTop: !!hit && b.contains(hit) };
       })(),
+      // --- plate-redesign --- (the phone layout) every shown button of the bar is on the screen and on top at its middle, and
+      // the panel beside the frame on a phone held sideways
+      barClear: [...document.querySelectorAll(".studio-transport button")].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== "hidden").map((b) => {
+        const r = b.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { name: (b.textContent ?? "").trim().slice(0, 24), clear: !!hit && b.contains(hit), w: Math.round(r.width), h: Math.round(r.height) };
+      }),
+      panel: box(document.querySelector(".studio-panel")),
+      railHeight: Math.round(document.querySelector(".studio-rail")?.getBoundingClientRect().height ?? -1),
       stageClear: (() => {
         const f = document.querySelector(".stage-frame");
         if (!f) return null;
@@ -26105,19 +26245,6 @@ await smokeBlock("run-end-dock", async () => {
         await p.waitForTimeout(800);
         seen.closed = await p.evaluate(geometry);
         if (shot) await p.screenshot({ path: path.join(outDir, `run-end-dock-${shot}-closed.png`) });
-      } else if (seen.end.end?.dock) {
-        // the bar's second row scrolls clear of the dock (a sticky bar comes off its place as the page scrolls: a few steps)
-        await p.evaluate(() => {
-          const bar = document.querySelector(".studio-transport");
-          const dock = document.querySelector(".run-dock");
-          for (let i = 0; i < 4 && bar && dock; i++) {
-            const by = bar.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-            if (by <= 0) break;
-            window.scrollBy({ top: Math.ceil(by) + 1, behavior: "instant" });
-          }
-        });
-        await p.waitForTimeout(300);
-        seen.cleared = await p.evaluate(geometry);
       }
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
@@ -26129,7 +26256,9 @@ await smokeBlock("run-end-dock", async () => {
   const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
   const still = (s) => near(s.playing?.y, s.end?.y) && near(s.playing?.frame?.top, s.end?.frame?.top) && near(s.playing?.frame?.bottom, s.end?.frame?.bottom);
   const docked = (g) =>
-    !!g?.end && g.end.dock && g.end.position === "fixed" && g.end.shown && near(g.end.bottom, g.rail?.top) && g.end.top >= g.frame.bottom && g.end.next && g.end.buttons.length >= 3 && g.end.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= g.iw) && g.sw <= g.iw && near(g.pad, g.end.height);
+    !!g?.end && g.end.dock && g.end.position === "fixed" && g.end.shown && near(g.end.bottom, g.rail?.top) && g.end.top >= g.frame.bottom && g.end.next && g.end.buttons.length >= 3 && g.end.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= g.iw) && g.sw <= g.iw && near(g.pad, g.railHeight);
+  // --- plate-redesign --- (the phone layout) the bar's own buttons beside a dock: each on the screen, on top and 44 px
+  const barFree = (g) => !!g && g.barClear.length >= 5 && g.barClear.every((b) => b.clear && b.w >= 44 && b.h >= 44);
   const phones = [
     await finish({ width: 360, height: 740, locale: "pl", shot: "360x740-pl" }),
     await finish({ width: 360, height: 640, shot: "360x640" }),
@@ -26141,9 +26270,9 @@ await smokeBlock("run-end-dock", async () => {
     `(${JSON.stringify(phones.map((s) => ({ error: s.error, ended: s.ended, playing: s.playing && { y: s.playing.y, frame: s.playing.frame }, end: s.end && { y: s.end.y, frame: s.end.frame, rail: s.end.rail, pad: s.end.pad, sw: s.end.sw, end: s.end.end } })))})`,
   );
   check(
-    "run-end-dock: the studio's foot is as tall as the dock, so the bar's second row (Find, Record Video, Fast export, the share link) scrolls clear of it",
-    phones.every((s) => !!s.cleared && s.cleared.transport.bottom <= s.cleared.end.top + 1 && near(s.cleared.pad, s.cleared.end.height)),
-    `(${JSON.stringify(phones.map((s) => s.cleared && { y: s.cleared.y, transport: s.cleared.transport, dock: [s.cleared.end?.top, s.cleared.end?.bottom], pad: s.cleared.pad }))})`,
+    "run-end-dock: the dock takes the bar's second row, so the bar's buttons (Restart, Find, Record Video, Fast export, the share link) all stand clear above it, 44 px, with no scroll",
+    phones.every((s) => !s.error && s.end?.y === 0 && barFree(s.end) && near(s.end.end?.bottom, s.end.transport.bottom) && s.end.end.height < s.end.transport.bottom - s.end.transport.top),
+    `(${JSON.stringify(phones.map((s) => s.end && { y: s.end.y, transport: s.end.transport, dock: [s.end.end?.top, s.end.end?.bottom], bar: s.end.barClear }))})`,
   );
   const pinned = phones[2].end?.end;
   check(
@@ -26163,11 +26292,18 @@ await smokeBlock("run-end-dock", async () => {
     !open.error && open.ended && open.playing?.open && open.end?.open && still(open) && open.end.end && !open.end.end.shown && open.closed && !open.closed.open && docked(open.closed) && near(open.closed.y, open.end.y),
     `(${JSON.stringify({ error: open.error, playing: open.playing && { y: open.playing.y, frame: open.playing.frame, open: open.playing.open }, end: open.end && { y: open.end.y, frame: open.end.frame, end: open.end.end && { shown: open.end.end.shown, dock: open.end.end.dock } }, closed: open.closed && { y: open.closed.y, frame: open.closed.frame, rail: open.closed.rail, end: open.closed.end } })})`,
   );
+  // --- plate-redesign --- (the phone layout) held sideways the bar is a column beside the frame, and the dock is a column of
+  // icons in it: beside the frame and never over it, whole on the screen, with the bar's own buttons clear of it
+  const sideDocked = (s) => {
+    const g = s.end;
+    return !s.error && s.ended && !!g?.end && g.end.dock && g.end.shown && g.end.position === "absolute" && g.y === 0 && still(s) && g.end.left >= g.frame.right && g.end.right <= g.panel.left && g.end.top >= 0 && g.end.bottom <= g.ih && g.end.next && g.end.buttons.length >= 3 && g.end.buttons.every((b) => b.h >= 44 && b.w >= 44) && barFree(g) && g.stageClear === true && g.sw <= g.iw;
+  };
+  const sideBrief = (s) => ({ error: s.error, ended: s.ended, playing: s.playing && { y: s.playing.y, frame: s.playing.frame }, end: s.end && { y: s.end.y, frame: s.end.frame, panel: s.end.panel, transport: s.end.transport, bar: s.end.barClear, stageClear: s.end.stageClear, sw: s.end.sw, end: s.end.end } });
   const side = await finish({ width: 844, height: 390, shot: "844x390" });
   check(
-    "run-end-dock: held sideways at 844 × 390 the card stays beside the desk and the page moves no further than keeps the stage frame's top at or below the header",
-    !side.error && side.ended && !!side.end?.end && !side.end.end.dock && side.end.end.position === "static" && side.end.frame.top >= side.end.header.bottom - 1 && side.end.frame.top < side.end.ih,
-    `(${JSON.stringify({ error: side.error, playing: side.playing && { y: side.playing.y, frame: side.playing.frame }, end: side.end && { y: side.end.y, frame: side.end.frame, header: side.end.header, end: side.end.end } })})`,
+    "run-end-dock: held sideways at 844 × 390 the run's end is a column of 44 px icons in the bar's own column (beside the frame, before the panel), the bar's buttons clear of it, and neither the page nor the frame moves",
+    sideDocked(side),
+    `(${JSON.stringify(sideBrief(side))})`,
   );
   const laptop = await finish({ width: 1280, height: 720, touch: false, shot: "1280x720" });
   check(
@@ -26175,13 +26311,13 @@ await smokeBlock("run-end-dock", async () => {
     !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.left >= laptop.end.frame.right && laptop.end.end.top >= laptop.end.header.bottom && laptop.end.end.bottom <= laptop.end.transport.top + 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
     `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, frame: laptop.end.frame, header: laptop.end.header, transport: laptop.end.transport, end: laptop.end.end } })})`,
   );
-  // --- run-end-dock --- (S2 review) a phone held sideways under 768 px keeps the card under the bar: the dock lay over the
-  // whole sticky transport bar there (740 × 360: the dock 237-298, the bar 227-298), and Restart Simulation could not be pressed
+  // --- run-end-dock --- (S2 review) a phone held sideways under 768 px: the dock lay over the whole sticky transport bar there
+  // once, and Restart Simulation could not be pressed. --- plate-redesign --- It has the sideways layout now, the same column
   const sideways = [await finish({ width: 740, height: 360, shot: "740x360" }), await finish({ width: 667, height: 375, locale: "pl", link: "?mode=classic&wc=3&s=900&seed=7", shot: "667x375-pl-pinned" })];
   check(
-    "run-end-dock: held sideways under 768 px (740 × 360, 667 × 375 pl) the card stays under the bar, the bar's Restart Simulation can be pressed, the stage frame's middle (the run's banner) is uncovered and its top stays at or below the header",
-    sideways.every((s) => !s.error && s.ended && !!s.end?.end && !s.end.end.dock && s.end.end.position === "static" && s.end.bar?.onTop === true && s.end.stageClear === true && s.end.frame.top >= s.end.header.bottom - 1 && s.end.sw <= s.end.iw),
-    `(${JSON.stringify(sideways.map((s) => ({ error: s.error, ended: s.ended, end: s.end && { y: s.end.y, frame: s.end.frame, header: s.end.header, transport: s.end.transport, bar: s.end.bar, stageClear: s.end.stageClear, end: s.end.end && { dock: s.end.end.dock, position: s.end.end.position, top: s.end.end.top } } })))})`,
+    "run-end-dock: held sideways under 768 px (740 × 360, 667 × 375 pl with a pinned run's four buttons) the run's end is the same column beside the frame, the bar's Restart Simulation can be pressed, and the stage frame's middle (the run's banner) is uncovered",
+    sideways.every((s) => sideDocked(s) && s.end.bar?.onTop === true) && sideways[1].end.end.buttons.length === 4,
+    `(${JSON.stringify(sideways.map(sideBrief))})`,
   );
   // the verdict, its tick and its words in one piece, shows whole or not at all: a lone tick stood before the buttons on phones
   const tablet = await finish({ width: 820, height: 1180, shot: "820x1180" });
@@ -26507,15 +26643,15 @@ await smokeBlock("export-result", async () => {
     !!c?.chip && !!c.result && c.chip.bottom <= c.result.top && /[?&]seed=\d+/.test(laptop.link ?? ""),
     `(${JSON.stringify({ chip: c?.chip, result: c?.result && { top: c.result.top, bottom: c.result.bottom }, link: laptop.link })})`,
   );
-  const docked = (s) => s.after.result.position === "fixed" && near(s.after.result.bottom, s.after.rail?.top) && s.after.result.top >= s.after.frame.bottom && near(s.after.pad, s.after.result.height) && s.after.result.buttons.length === 4 && s.after.result.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= s.after.iw);
+  const docked = (s) => s.after.result.position === "fixed" && near(s.after.result.bottom, s.after.rail?.top) && s.after.result.top >= s.after.frame.bottom && near(s.after.pad, s.after.rail.height) && s.after.bar.length >= 5 && s.after.bar.every((b) => b.onTop) /* --- plate-redesign --- (the row is the bar's second one: the bar's buttons stand clear above it) */ && s.after.result.buttons.length === 4 && s.after.result.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= s.after.iw);
   check(
-    "export-result: on a phone and a portrait tablet with the sheet closed the result is one row fixed above the tab rail, clear of the stage frame, its buttons 44 px, and the studio's foot as tall; a Free clip carries the watermark tag",
+    "export-result: on a phone and a portrait tablet with the sheet closed the result is one row fixed above the tab rail, clear of the stage frame, its buttons 44 px and the bar's own clear above it, the studio's foot the rail's alone; a Free clip carries the watermark tag",
     fastShown(tablet) && fastShown(phone) && docked(tablet) && docked(phone) && phone.after.result.tag,
     `(${JSON.stringify([tablet, phone].map((s) => brief(s).after))})`,
   );
   check(
-    "export-result: with the sheet open the result is one row at the stage's foot, above the transport bar and the panel, wholly on the screen",
-    fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.buttons.every((b) => b.h >= 44),
+    "export-result: with the sheet open the result is one row over the frame's foot, right above the transport bar and the panel, wholly on the screen",
+    fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.beside && open.after.result.height <= 56 && open.after.result.buttons.every((b) => b.h >= 44),
     `(${JSON.stringify(brief(open).after)})`,
   );
   check(
@@ -26552,8 +26688,8 @@ await smokeBlock("export-result", async () => {
   const sideways = await clip({ width: 740, height: 360, shot: "740x360" });
   const s = sideways.after;
   check(
-    "export-result: on a phone held sideways (740 × 360) the result is the row above the tab rail, the sticky transport bar stands right above it with every button on top (the row lay over the whole bar), and nothing moves",
-    fastShown(sideways) && s.result.position === "fixed" && near(s.result.bottom, s.rail?.top) && s.transport.bottom <= s.result.top + 1 && s.bar.length >= 3 && s.bar.every((b) => b.onTop) && s.result.buttons.length === 4 && s.result.buttons.every((b) => b.h >= 44 && b.right <= s.iw),
+    "export-result: on a phone held sideways (740 × 360) the result is a card inside the stage frame's foot, beside the bar's column with every button on top, and nothing moves",
+    fastShown(sideways) && s.result.left >= s.frame.left && s.result.right <= s.frame.right && s.result.bottom <= s.frame.bottom && s.result.top >= (s.frame.top + s.frame.bottom) / 2 && s.transport.left >= s.frame.right && s.bar.length >= 4 && s.bar.every((b) => b.onTop) && s.result.buttons.length === 4 && s.result.buttons.every((b) => b.h >= 44 && b.right <= s.frame.right),
     `(${JSON.stringify({ ...brief(sideways).after, bar: s?.bar })})`,
   );
   const scrolled = await clip({ width: 1280, height: 720, touch: false, scroll: 150, copy: true, keys: true, shot: "1280x720-scrolled" });
@@ -26565,8 +26701,8 @@ await smokeBlock("export-result", async () => {
   const short = await clip({ width: 844, height: 390, scroll: "frame", shot: "844x390-scrolled" });
   const narrow = await clip({ width: 900, height: 700, touch: false, shot: "900x700" });
   check(
-    "export-result: a card narrower than 34rem beside the desk (900 × 700, 844 × 390 scrolled until the stage frame meets the header) is one row (it was three or four) inside the stage frame and under the header, and the page does not move",
-    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.bottom <= r.after.frame.bottom) && short.before.y > 0,
+    "export-result: a card narrower than 34rem beside the panel (900 × 700, 844 × 390 scrolled until the stage frame meets the screen's top) is one row (it was three or four), inside the stage frame's foot at 844 × 390 and wholly under the frame at 900 × 700, where there is room (a 1:1 clip), and the page does not move",
+    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.left >= r.after.frame.left && r.after.result.right <= r.after.frame.right) && short.after.result.bottom <= short.after.frame.bottom && narrow.after.result.top >= narrow.after.frame.bottom && narrow.after.result.bottom <= narrow.after.ih && short.before.y > 0,
     `(${JSON.stringify([short, narrow].map(brief))})`,
   );
   // (1.21.1) a phone held sideways beside the desk: the card was no wider than its small stage frame (276 px at 780 × 360), and
@@ -27435,13 +27571,13 @@ await smokeBlock("sideways-phone", async () => {
     };
     const bar = document.querySelector(".studio-transport");
     const shown = [...(bar?.querySelectorAll("button") ?? [])].filter((b) => b.getClientRects().length > 0 && getComputedStyle(b).visibility !== "hidden");
-    const tops = shown.map((b) => b.getBoundingClientRect());
     const canvas = document.querySelector("main canvas");
     const end = document.querySelector('[data-testid="run-end"]');
     const slider = document.activeElement?.matches('input[type="range"]') ? document.activeElement.getBoundingClientRect() : null;
     return {
       y: Math.round(scrollY),
       ih: innerHeight,
+      iw: innerWidth,
       sideways: document.documentElement.scrollWidth - innerWidth,
       header: box(document.querySelector("header")),
       frame: box(document.querySelector(".stage-frame")),
@@ -27449,20 +27585,24 @@ await smokeBlock("sideways-phone", async () => {
       world: canvas?.dataset.world ?? null,
       sharp: !!canvas && Math.abs(canvas.width - canvas.offsetWidth * devicePixelRatio) <= 2 && Math.abs(canvas.height - canvas.offsetHeight * devicePixelRatio) <= 2,
       bar: box(bar),
-      // (one line: every shown button of the bar overlaps every other one up and down)
-      oneLine: tops.length > 1 && Math.max(...tops.map((r) => r.top)) < Math.min(...tops.map((r) => r.bottom)),
       first: box(shown[0]),
       firstName: (shown[0]?.textContent ?? "").trim(),
       fast: box(bar?.querySelector("[data-fast-export] button")),
       sheet: !!document.querySelector(".studio-sheet-open"),
-      desk: getComputedStyle(document.querySelector(".studio-desk")).position,
+      // --- plate-redesign --- (the phone layout) the three zones held sideways, and every shown button of the bar
+      rail: box(document.querySelector(".studio-rail")),
+      panel: box(document.querySelector(".studio-panel")),
+      buttons: shown.map((b) => ({ name: (b.getAttribute("aria-label") || b.textContent || "").trim().slice(0, 30), ...box(b) })),
       slider: slider ? slider.top >= 0 && slider.bottom <= innerHeight : null,
       end: end && { ...box(end), dock: end.classList.contains("run-dock"), position: getComputedStyle(end).position },
     };
   };
-  // the canvas whole on the screen: under the header, above the bar and the screen's foot
-  const whole = (g) => !!g?.canvas && !!g.header && g.canvas.top >= g.header.bottom - 1 && g.canvas.bottom <= Math.min(g.ih, g.bar.top) + 1;
-  const sixteenNine = (g) => !!g?.frame && Math.abs(g.frame.w / g.frame.h - 16 / 9) < 0.02;
+  // --- plate-redesign --- (the phone layout) held sideways: no header, the icon rail on the left, the frame in the clip's 9:16
+  // shape at the screen's full height, the bar a column of 44 px icons beside it, the panel in the rest. The 16:9 world lies
+  // in the frame with its square as wide as the frame, whole on the screen
+  const whole = (g) => !!g?.canvas && !!g.frame && g.canvas.top >= 0 && g.canvas.bottom <= g.ih && Math.abs(g.canvas.h - g.frame.w) <= 3 && Math.abs(g.canvas.w / g.canvas.h - 16 / 9) < 0.03 && Math.abs(g.canvas.left + g.canvas.right - g.frame.left - g.frame.right) <= 3;
+  const zones = (g) => !!g?.frame && g.header?.h === 0 && g.rail.left === 0 && g.rail.w === 56 && g.rail.top === 0 && Math.abs(g.rail.bottom - g.ih) <= 1 && g.frame.left >= g.rail.right && Math.abs(g.frame.w / g.frame.h - 9 / 16) < 0.01 && g.frame.top >= 0 && g.frame.bottom <= g.ih && g.bar.left >= g.frame.right && g.panel.left >= g.bar.right && g.panel.w >= 290 && Math.abs(g.panel.right - g.iw) <= 1;
+  const column = (g) => g.buttons.length >= 5 && g.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.left >= g.bar.left && b.right <= g.bar.right && b.top >= 0 && b.bottom <= g.ih);
   const visit = async ({ locale, width, height }) => {
     const seen = { locale, size: `${width}x${height}` };
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null /* (a free visitor: the video buttons carry the watermark tag, the widest bar) */ });
@@ -27473,7 +27613,7 @@ await smokeBlock("sideways-phone", async () => {
       await p.waitForTimeout(800);
       seen.first = await p.evaluate(look);
       await p.screenshot({ path: path.join(outDir, `sideways-phone-${seen.size}-${locale}.png`) });
-      if (!seen.first.sheet && seen.first.desk === "sticky") {
+      if (!seen.first.sheet) {
         // a tap on the tab strip (Ball & Physics) and a slider moved
         await p.locator(".studio-rail-item").nth(2).tap();
         await p.waitForTimeout(500);
@@ -27501,40 +27641,43 @@ await smokeBlock("sideways-phone", async () => {
   };
   const large = [];
   for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430]]) large.push(await visit({ locale, width, height }));
-  const brief = (r) => ({ locale: r.locale, size: r.size, error: r.error, ended: r.ended, first: r.first && { y: r.first.y, frame: r.first.frame, canvas: r.first.canvas && [r.first.canvas.top, r.first.canvas.bottom], bar: r.first.bar && [r.first.bar.top, r.first.bar.bottom, r.first.bar.h], oneLine: r.first.oneLine, start: r.first.first && [r.first.first.top, r.first.first.bottom], name: r.first.firstName, fast: r.first.fast && [r.first.fast.right, r.first.fast.bottom], world: r.first.world, sharp: r.first.sharp, desk: r.first.desk, sheet: r.first.sheet, sideways: r.first.sideways }, moved: r.moved && { y: r.moved.y, frame: r.moved.frame && [r.moved.frame.w, r.moved.frame.h], world: r.moved.world, sharp: r.moved.sharp, slider: r.moved.slider }, end: r.end && { y: r.end.y, frame: r.end.frame && [r.end.frame.top, r.end.frame.bottom], header: r.end.header?.bottom, restart: r.end.first && [r.end.first.top, r.end.first.bottom], name: r.end.firstName, end: r.end.end } });
+  const brief = (r) => ({ locale: r.locale, size: r.size, error: r.error, ended: r.ended, first: r.first, moved: r.moved && { y: r.moved.y, frame: r.moved.frame, canvas: r.moved.canvas, world: r.moved.world, sharp: r.moved.sharp, slider: r.moved.slider }, end: r.end && { y: r.end.y, frame: r.end.frame, name: r.end.firstName, first: r.end.first, panel: r.end.panel, buttons: r.end.buttons, end: r.end.end } });
+  // (a phone's bar shows icons, their words a screen reader's: the button's own text is still the whole words)
+  const starts = (r) => r.first.firstName === words[r.locale].startSimulator && r.first.first.top >= 0 && r.first.first.bottom <= r.first.ih && !!r.first.fast && r.first.fast.bottom <= r.first.ih && r.first.fast.right <= r.first.bar.right;
+  const settled = (r) => !!r.moved && r.moved.y === 0 && whole(r.moved) && r.moved.frame.w === r.first.frame.w && r.moved.frame.h === r.first.frame.h && r.moved.world === "800x450" && r.moved.sharp && r.moved.slider === true;
+  const finished = (r) => {
+    const g = r.end;
+    return !r.error && r.ended && !!g?.end && g.end.dock && g.end.position === "absolute" && g.y === 0 && whole(g) && g.frame.w === r.first.frame.w && g.frame.h === r.first.frame.h && g.end.left >= g.frame.right && g.end.right <= g.panel.left && g.end.top >= g.first.bottom && g.end.bottom <= g.ih && column(g) && g.firstName === words[r.locale].restartSimulation;
+  };
   check(
-    "sideways-phone: held sideways at 844 × 390 (en, pl, es), 852 × 393, 915 × 412 (es) and 932 × 430 (pl) the desk is a column beside the stage (no sheet), the whole canvas (16:9, its 800 × 450 world, sharp) sits between the header and the transport bar, the bar is one line with Start and Fast export whole on the first screen, and nothing scrolls, sideways or down",
+    "sideways-phone: held sideways at 844 × 390 (en, pl, es), 852 × 393, 915 × 412 (es) and 932 × 430 (pl) there is no header and no sheet: the icon rail, the frame in the clip's 9:16 shape at the screen's full height (its 800 × 450 world sharp, the square whole), the bar as a column of 44 px icons with Start and Fast export whole, and the panel in the rest; nothing scrolls, sideways or down",
     large.every((r) => {
       const g = r.first;
-      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sharp && g.oneLine && g.bar.h <= 72 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && !!g.fast && g.fast.bottom <= g.ih && g.fast.right <= g.bar.right && g.sideways <= 0;
+      return !r.error && !!g && g.y === 0 && !g.sheet && zones(g) && g.frame.h >= g.ih - 1 && whole(g) && g.world === "800x450" && g.sharp && column(g) && starts(r) && g.sideways <= 0;
     }),
     `(${JSON.stringify(large.map(brief))})`,
   );
   check(
-    "sideways-phone: there a tap on the tab strip and a slider moved leave the page at its top with the whole canvas in view, its frame and 16:9 world as they were",
-    large.every((r) => !!r.moved && r.moved.y === 0 && whole(r.moved) && r.moved.frame.w === r.first.frame.w && r.moved.frame.h === r.first.frame.h && r.moved.world === "800x450" && r.moved.sharp && r.moved.slider === true),
+    "sideways-phone: there a tap on the icon rail and a slider moved leave the page at its top with the whole square in view, its frame and 16:9 world as they were",
+    large.every(settled),
     `(${JSON.stringify(large.map((r) => brief(r).moved))})`,
   );
   check(
-    "sideways-phone: there a run's end (the card beside the desk) moves the page no further than the room above the stage frame: the canvas stays whole, its top at or below the header's bottom, and Restart Simulation is in view",
-    large.every((r) => {
-      const g = r.end;
-      return !r.error && r.ended && !!g?.end && !g.end.dock && g.end.position === "static" && g.y <= r.first.frame.top - r.first.header.bottom + 1 && whole(g) && g.firstName === words[r.locale].restartSimulation && g.first.top >= g.header.bottom && g.first.bottom <= g.ih;
-    }),
+    "sideways-phone: there a run's end is a column of icons in the bar's column, under its first button: the page and the frame stay, nothing lies over the picture, and Restart Simulation and every other button of the bar are whole",
+    large.every(finished),
     `(${JSON.stringify(large.map((r) => brief(r).end))})`,
   );
-  // phones under 768 px held sideways: the sheet's layout as before
+  // --- plate-redesign --- (the phone layout) phones under 768 px held sideways have the same layout (they had the sheet's)
   const small = [];
   for (const [locale, width, height] of [["pl", 740, 360], ["es", 667, 375]]) small.push(await visit({ locale, width, height }));
   check(
-    "sideways-phone: under 768 px held sideways (740 × 360 pl, 667 × 375 es) the studio keeps the sheet's layout (the desk fixed at the foot), the stage frame at its 426 px, and a run's end is the card under the bar, not the dock",
-    small.every((r) => !r.error && !!r.first && r.first.desk === "fixed" && r.first.frame?.w === 426 && r.first.world === "800x450" && r.first.sideways <= 0 && r.ended && !!r.end?.end && !r.end.end.dock && r.end.end.position === "static"),
+    "sideways-phone: under 768 px held sideways (740 × 360 pl, 667 × 375 es) the studio has the same three zones: the frame 9:16, 350 px high or more, with its 800 × 450 world whole, the panel beside it, a slider moved and a run's end that move nothing",
+    small.every((r) => !r.error && !!r.first && r.first.y === 0 && !r.first.sheet && zones(r.first) && r.first.frame.h >= 350 && whole(r.first) && r.first.world === "800x450" && r.first.sharp && column(r.first) && starts(r) && r.first.sideways <= 0 && settled(r) && finished(r)),
     `(${JSON.stringify(small.map(brief))})`,
   );
-  // (S3 review) From 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar is too narrow for its
-  // buttons on one line (on one line Fast export lay cut under the fade and Copy share link off the bar): it wraps, as it did,
-  // with every button whole inside it and nothing scrolled sideways, before a run and while one plays, and its first button
-  // (Start, then Pause) on the first screen under the whole canvas.
+  // (S3 review) From 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar was once too narrow for
+  // its buttons on one line. --- plate-redesign --- Its column holds every button whole, with nothing scrolled, before a run
+  // and while one plays (the speeds among them), its first button (Start, then Pause) at its top.
   const barOf = () => {
     const bar = document.querySelector(".studio-transport");
     const b = bar.getBoundingClientRect();
@@ -27584,11 +27727,11 @@ await smokeBlock("sideways-phone", async () => {
     band.push(seen);
   }
   check(
-    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar wraps with every button whole inside it and no sideways scroll, before a run and while one plays; the whole canvas and Start (then Pause) on the first screen, the desk a column; a fast export's Cancel is whole on the bar and the screen, and the page no wider than the screen (not zoomed out)",
+    "sideways-phone: from 768 px to 843 px held sideways (812 × 375 en, 800 × 360 pl, 780 × 360 es) the bar's column holds every button whole with no scroll, before a run and while one plays; the frame's whole square, Start (then Pause) and the panel on the first screen; a fast export's Cancel is whole on the screen and inside the frame's foot, and the page no wider than the screen (not zoomed out)",
     band.every((r) => {
       const g = r.first;
       const x = r.exporting;
-      return !r.error && !!g && g.y === 0 && !g.sheet && g.desk === "sticky" && whole(g) && sixteenNine(g) && g.world === "800x450" && g.sideways <= 0 && g.firstName === words[r.locale].startSimulator && g.first.top >= g.header.bottom && g.first.bottom <= g.ih && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= x.bar.left && x.cancel.right <= x.bar.right && x.cancel.top >= 0 && x.cancel.bottom <= x.ih && x.sideways <= 0 && x.iw === Number(r.size.split("x")[0]);
+      return !r.error && !!g && g.y === 0 && !g.sheet && zones(g) && whole(g) && g.world === "800x450" && g.sideways <= 0 && column(g) && starts(r) && inside(r.idle) && inside(r.run) && !!r.playing && r.playing.y === 0 && whole(r.playing) && r.playing.firstName === words[r.locale].pause && r.playing.first.bottom <= r.playing.ih && !!x?.cancel && x.cancel.left >= g.frame.left && x.cancel.right <= g.frame.right && x.cancel.top >= (g.frame.top + g.frame.bottom) / 2 && x.cancel.bottom <= x.ih && x.sideways <= 0 && x.iw === Number(r.size.split("x")[0]);
     }),
     `(${JSON.stringify(band)})`,
   );
@@ -27626,50 +27769,51 @@ await smokeBlock("sideways-phone", async () => {
     `(${JSON.stringify(keyed)})`,
   );
   // --- ready-row --- / --- sideways-desk-foot --- (round four follow-ups, C and I) Held sideways, before a run, on Bar Jump.
-  // (C) The Ready card was a column 88 px high over a canvas of 197 px (844 × 390): its top at 47 % of the canvas, over the
-  // game's balls (they stand at 58-63 %). There it is one row at the stage's foot, the words beside Make me a clip: its top
-  // at 66 % of the canvas or lower, the card inside the canvas, the button inside the card and 44 px high. (Group 2 review)
-  // A row is what is measured: the card's flex direction, and a height of 52 px at most (48: the button and 2 px above and
-  // below; the one paragraph of words may stand on two lines beside it, as in Polish). On a canvas of 189 px or higher the
-  // row is clear of the watermark badge the canvas draws in the bottom corner of its square (liveLayout.ts: 1.5 % of the
-  // square's side from its foot, 4.5 % of it tall and 18 canvas px at least), which the row half covered from 6 px above
-  // the foot; lower canvases have no room for both, and the row stays at the foot. And a card with no button (today's
-  // challenge, a run Find found) is the column it was, its padding the same on both sides: the row's, sized for the button,
-  // left its words 3 px from the card's edges. (I) On the
+  // (C) The Ready card lay over the picture there (a column 88 px high over a canvas of 197 px, then one row at its foot,
+  // clear of the watermark badge). --- plate-redesign --- Nothing lies over the frame at any width now: the state line in the
+  // run's notes says Ready, or what Find found, and the panel beside the frame holds Make me a clip on the first screen. What
+  // is measured: 25 points over the frame, its foot and its corners among them, are the canvas's own (or the plate's, where
+  // the clip is wider than the world), there is one Make me a clip, 44 px high, whole and on top, and a finished search opens
+  // the notes with the found length. (I) On the
   // sideways desk the panel's foot (the Advanced settings switch) stood under the panel's scroll and left 86 px (pl) to
   // 142 px (en) of settings in a 272 px panel. It is the last thing in the panel's scroll there, as in the sheet: 190 px of
   // settings or more show, and at the scroll's end the foot's bottom is the body's, with the switch in view.
+  const clear = () => {
+    const frame = document.querySelector(".stage-frame").getBoundingClientRect();
+    const canvas = document.querySelector("main canvas").getBoundingClientRect();
+    const covered = [];
+    for (const x of [0.03, 0.25, 0.5, 0.75, 0.97])
+      for (const y of [0.03, 0.25, 0.5, 0.75, 0.97]) {
+        const at = document.elementFromPoint(frame.left + frame.width * x, frame.top + frame.height * y);
+        if (!at?.closest(".stage-frame") || (at.tagName !== "CANVAS" && !at.matches(".stage-frame, .stage-world"))) covered.push([x, y, at?.tagName ?? null]);
+      }
+    // (what lets a press through is not found by a point: no words stand in the frame either)
+    const words = [...document.querySelectorAll(".stage-frame *")].filter((el) => el.tagName !== "CANVAS" && !el.closest("canvas") && el.getClientRects().length > 0 && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((el) => el.textContent.trim().slice(0, 40));
+    const make = [...document.querySelectorAll('[data-testid^="make-clip"]')].filter((el) => el.tagName === "BUTTON" && el.getClientRects().length > 0);
+    const m = make[0]?.getBoundingClientRect();
+    const notes = document.getElementById("studio-notes");
+    return {
+      y: Math.round(scrollY),
+      frame: [Math.round(frame.width), Math.round(frame.height)],
+      canvas: [Math.round(canvas.width), Math.round(canvas.height)],
+      covered,
+      words,
+      makes: make.length,
+      make: m ? { top: Math.round(m.top), bottom: Math.round(m.bottom), h: Math.round(m.height), beside: m.left >= frame.right, onTop: make[0].contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)) } : null,
+      ih: innerHeight,
+      notes: !!notes && notes.getClientRects().length > 0,
+      state: notes && notes.getClientRects().length > 0 ? (notes.querySelector('[data-testid="stage-state"]')?.textContent ?? "").trim() : null,
+    };
+  };
   const stand = async ({ locale, width, height }) => {
     const seen = { locale, size: `${width}x${height}` };
     const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale, serviceWorkers: "block", license: null });
     try {
       const p = await c.newPage();
       await p.goto(`${BASE}/${locale}/simulator/?mode=blueprint&blp=barJump&seed=7`, { waitUntil: "networkidle" });
-      await p.waitForSelector('[data-testid="make-clip-ready"]', { timeout: 30000 });
+      await p.waitForSelector('[data-testid="make-clip"]', { timeout: 30000 });
       await p.waitForTimeout(800);
-      seen.ready = await p.evaluate(() => {
-        const button = document.querySelector('[data-testid="make-clip-ready"]');
-        const card = button?.parentElement; // (the card: the words, then the button)
-        const canvas = document.querySelector("main canvas");
-        if (!button || !card || !canvas) return null;
-        const c = canvas.getBoundingClientRect();
-        const r = card.getBoundingClientRect();
-        const b = button.getBoundingClientRect();
-        const side = Math.min(canvas.width, canvas.height); // (the square the badge stands in, in canvas px)
-        return {
-          y: Math.round(scrollY),
-          top: Math.round(((r.top - c.top) / c.height) * 1000) / 10, // (the card's top, in % of the canvas's height)
-          canvas: [Math.round(c.width), Math.round(c.height)],
-          card: [Math.round(r.width), Math.round(r.height)],
-          direction: getComputedStyle(card).flexDirection,
-          fromFoot: Math.round((c.bottom - r.bottom) * 10) / 10, // (the card's foot above the canvas's, CSS px)
-          badgeTop: Math.round(((Math.max(1, Math.round(0.015 * side)) + Math.max(18, Math.round(0.045 * side))) * c.height * 10) / canvas.height) / 10, // (the badge's top above the canvas's foot, CSS px)
-          button: [Math.round(b.width), Math.round(b.height)],
-          inCanvas: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5,
-          inCard: b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5,
-          words: [...card.querySelectorAll("p")].map((el) => (el.textContent ?? "").trim()),
-        };
-      });
+      seen.ready = await p.evaluate(clear);
       await p.screenshot({ path: path.join(outDir, `sideways-phone-ready-${seen.size}-${locale}.png`) });
       const panel = () => {
         const body = document.getElementById("studio-panel-body");
@@ -27681,7 +27825,7 @@ await smokeBlock("sideways-phone", async () => {
         const m = mark.getBoundingClientRect();
         const footSeen = Math.max(0, Math.min(f.bottom, b.bottom) - Math.max(f.top, b.top));
         return {
-          desk: getComputedStyle(document.querySelector(".studio-desk")).position,
+          beside: document.getElementById("studio-panel").getBoundingClientRect().left >= document.querySelector(".stage-frame").getBoundingClientRect().right,
           feet: document.querySelectorAll(".studio-panel-foot").length,
           last: body.lastElementChild === foot, // (the foot: the last thing in the panel's scroll)
           panel: Math.round(document.getElementById("studio-panel")?.getBoundingClientRect().height ?? 0),
@@ -27709,15 +27853,13 @@ await smokeBlock("sideways-phone", async () => {
   };
   const stood = [];
   for (const [locale, width, height] of [["en", 844, 390], ["pl", 844, 390], ["es", 844, 390], ["en", 852, 393], ["es", 915, 412], ["pl", 932, 430], ["pl", 740, 360], ["es", 667, 375], ["en", 812, 375], ["pl", 800, 360], ["es", 780, 360]]) stood.push(await stand({ locale, width, height }));
-  const roomy = stood.filter((r) => r.ready?.canvas[1] >= 189);
+  const pictureFree = (g) => !!g && g.y === 0 && g.covered.length === 0 && g.words.length === 0;
   check(
-    "sideways-phone: held sideways, at every size above, the Ready card is one row (52 px high at most) at the stage's foot before a run: its top at 66 % of the canvas's height or lower, the card inside the canvas, Make me a clip inside the card and 44 px high or more, the page at its top; on a canvas of 189 px or higher (eight of the sizes) the row is clear of the watermark badge in the canvas's corner",
-    stood.every((r) => !r.error && !!r.ready && r.ready.y === 0 && r.ready.top >= 66 && r.ready.inCanvas && r.ready.inCard && r.ready.button[1] >= 44 && r.ready.words.length === 1 && r.ready.words[0] === words[r.locale].ready && r.ready.direction === "row" && r.ready.card[1] <= 52) &&
-      roomy.length === 8 &&
-      roomy.every((r) => r.ready.fromFoot >= r.ready.badgeTop + 1),
+    "sideways-phone: held sideways, at every size above, nothing lies over the frame before a run (25 points of it are the canvas's or the plate's own, and no words stand in it), and the panel beside it shows the one Make me a clip on the first screen, 44 px high or more, whole and on top, the page at its top",
+    stood.length === 11 && stood.every((r) => !r.error && pictureFree(r.ready) && r.ready.makes === 1 && !!r.ready.make && r.ready.make.beside && r.ready.make.onTop && r.ready.make.h >= 44 && r.ready.make.top >= 0 && r.ready.make.bottom <= r.ready.ih),
     `(${JSON.stringify(stood.map((r) => ({ locale: r.locale, size: r.size, error: r.error, ready: r.ready })))})`,
   );
-  // (group 2 review) the card with no button, at 844 × 390: today's challenge (pl) and a run Find found (Ball Drop, en: every
+  // (group 2 review) the runs whose card had no button, at 844 × 390: today's challenge (pl) and a run Find found (Ball Drop, en: every
   // run of its link base ends at 12.5-17.6 s, so its 14.5 s search is quick)
   const bare = [];
   for (const [kind, locale, query] of [["daily", "pl", "mode=classic&daily=1"], ["found", "en", "mode=drop"]]) {
@@ -27733,26 +27875,12 @@ await smokeBlock("sideways-phone", async () => {
         seen.found = await p.getByText(/Ready to start simulation for [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
         await p.waitForTimeout(400);
       }
-      seen.card = await p.evaluate(() => {
-        const canvas = document.querySelector("main canvas");
-        const overlay = [...document.querySelectorAll(".stage-frame div.absolute.inset-0")].find((el) => el.querySelector(":scope > div > div > p"));
-        const card = overlay?.firstElementChild;
-        if (!canvas || !card) return null;
-        const c = canvas.getBoundingClientRect();
-        const r = card.getBoundingClientRect();
-        const cs = getComputedStyle(card);
-        return {
-          y: Math.round(scrollY),
-          canvas: [Math.round(c.width), Math.round(c.height)],
-          card: [Math.round(r.width), Math.round(r.height)],
-          direction: cs.flexDirection,
-          padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
-          fromFoot: Math.round((c.bottom - r.bottom) * 10) / 10,
-          inCanvas: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.top >= c.top - 0.5 && r.bottom <= c.bottom + 0.5,
-          buttons: card.querySelectorAll("button").length,
-          words: [...card.querySelectorAll("p")].map((el) => (el.textContent ?? "").trim()),
-        };
-      });
+      if (kind === "daily") {
+        // (Find opens the notes by itself: here the clock does)
+        await p.getByTestId("stage-time").tap();
+        await p.waitForTimeout(400);
+      }
+      seen.look = await p.evaluate(clear);
       await p.screenshot({ path: path.join(outDir, `sideways-phone-ready-${kind}-844x390-${locale}.png`) });
     } catch (err) {
       seen.error = String(err).split("\n")[0].slice(0, 200);
@@ -27762,15 +27890,12 @@ await smokeBlock("sideways-phone", async () => {
     bare.push(seen);
   }
   check(
-    "sideways-phone: at 844 × 390 a Ready card with no button (today's challenge in pl: one line; a run Find found on Ball Drop in en: the line and its warning) is the column it was, inside the canvas: its padding the same above and below (8 px) and left and right (12 px), 12 px or more above the canvas's foot, the page at its top",
+    "sideways-phone: at 844 × 390 today's challenge (pl) and a run Find found on Ball Drop (en) leave the frame free too, and the notes in the panel's place say it: Ready on the challenge (a press on the clock), the found run's length once the search ends, by itself",
     bare.length === 2 &&
-      bare.every((r) => !r.error && !!r.card && r.card.y === 0 && r.card.buttons === 0 && r.card.direction === "column" && r.card.inCanvas && r.card.padding[0] === 8 && r.card.padding[2] === 8 && r.card.padding[1] === 12 && r.card.padding[3] === 12 && r.card.fromFoot >= 12) &&
-      bare[0].card.words.length === 1 &&
-      bare[0].card.words[0] === words.pl.ready &&
+      bare.every((r) => !r.error && pictureFree(r.look) && r.look.notes && !!r.look.state) &&
+      bare[0].look.state === JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).SiteRedesign.studio.stateReady &&
       bare[1].found === true &&
-      bare[1].card.words.length === 2 &&
-      /^Ready to start simulation for [\d.]+s$/.test(bare[1].card.words[0]) &&
-      bare[1].card.words[1] === words.en.doNotChangeSettingsWarning,
+      /^Ready to start simulation for 1[45]\.\ds/.test(bare[1].look.state),
     `(${JSON.stringify(bare)})`,
   );
   const desks = stood.filter((r) => Number(r.size.split("x")[0]) >= 768);
@@ -27779,7 +27904,7 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: on the sideways desk (from 768 px) the panel's one foot is the last thing in the panel's scroll, and at the scroll's end its bottom is the body's with the Advanced settings switch in view; from 844 px (844 × 390 en, pl, es, 852 × 393, 915 × 412 es, 932 × 430 pl) 190 px of settings or more show",
     desks.length === 9 &&
       wide.length === 6 &&
-      desks.every((r) => !r.error && !!r.panel && !!r.panelEnd && r.panel.desk === "sticky" && r.panel.feet === 1 && r.panel.last && r.panelEnd.last && r.panelEnd.scroll[1] > 0 && r.panelEnd.scroll[0] >= r.panelEnd.scroll[1] - 1 && Math.abs(r.panelEnd.gap) <= 1 && r.panelEnd.mark && r.panelEnd.y === 0) &&
+      desks.every((r) => !r.error && !!r.panel && !!r.panelEnd && r.panel.beside && r.panel.feet === 1 && r.panel.last && r.panelEnd.last && r.panelEnd.scroll[1] > 0 && r.panelEnd.scroll[0] >= r.panelEnd.scroll[1] - 1 && Math.abs(r.panelEnd.gap) <= 1 && r.panelEnd.mark && r.panelEnd.y === 0) &&
       wide.every((r) => r.panel.settings >= 190),
     `(${JSON.stringify(desks.map((r) => ({ locale: r.locale, size: r.size, error: r.error, panel: r.panel, end: r.panelEnd })))})`,
   );
@@ -28599,7 +28724,8 @@ await smokeBlock("frame-guide", async () => {
           const time = document.querySelector('[data-testid="stage-time"]');
           // --- plate-redesign --- (from 1024 px the mark is the Length row's weight, so there the row's box and the clock's
           // are what must hold; the strip's own '/ 10s' keeps its weight below that as before)
-          const row = document.querySelector('.stage-notes [data-testid="stage-length"]');
+          // (the notes are a closed sheet below 1024 px: its Length row has no box there)
+          const row = [...document.querySelectorAll('.stage-notes [data-testid="stage-length"]')].find((el) => el.getClientRects().length > 0);
           const box = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.left)} ${Math.round(r.top)} ${Math.round(r.width)} ${Math.round(r.height)}`; };
           const read = () => ({ time: time.getBoundingClientRect().width, height: strip.getBoundingClientRect().height, fit: strip.dataset.fit ?? null, scrolls: strip.scrollWidth > strip.clientWidth + 1, weight: row ? box(row) : getComputedStyle(time.querySelector(".stage-clip-len")).fontWeight, notes: !!row });
           const off = read();
@@ -28757,8 +28883,8 @@ await smokeBlock("studio-keyboard", async () => {
     check("studio-keyboard: a mouse click on the hero's Open the studio plays the run and moves no focus to Pause", !!seen && !seen.error && seen.plays && !seen.inBar, `(${JSON.stringify(seen)})`);
   }
 
-  // (c) on a phone with its settings sheet open (390 × 844, and 740 × 360 held sideways) and on a large phone held sideways
-  // (844 × 390, no sheet: its rail's Mode opens the mode picker): Escape on the running export's Cancel cancels it and nothing
+  // (c) on a phone with its settings sheet open (390 × 844) and on phones held sideways (740 × 360 and 844 × 390, no sheet:
+  // the panel stands beside the frame, and the rail's Mode opens the mode picker): Escape on the running export's Cancel cancels it and nothing
   // else: the sheet stays as it was and the focus stays in the bar
   const phones = [];
   for (const viewport of [{ width: 390, height: 844 }, { width: 740, height: 360 }, { width: 844, height: 390 }]) {
@@ -28769,7 +28895,8 @@ await smokeBlock("studio-keyboard", async () => {
       await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
       await p.waitForTimeout(400);
       const rail = p.locator('.studio-rail-item[data-section="mode"]');
-      if (viewport.width < 768 && (await rail.isVisible().catch(() => false))) await rail.tap();
+      // --- plate-redesign --- (the phone layout) held sideways the panel stands beside the frame at every width: no sheet to open
+      if (viewport.height > viewport.width && (await rail.isVisible().catch(() => false))) await rail.tap();
       await p.waitForTimeout(700);
       const sheet = () => p.evaluate(() => !!document.querySelector(".studio-sheet-open"));
       const row = { size: `${viewport.width}x${viewport.height}`, sheetBefore: await sheet(), dialog: await p.evaluate(() => !!document.querySelector("dialog[open]")) };
@@ -28799,8 +28926,8 @@ await smokeBlock("studio-keyboard", async () => {
     }
   }
   check(
-    "studio-keyboard: on a phone with its settings sheet open (390 × 844, 740 × 360) and a large phone held sideways (844 × 390), Escape on the running export's Cancel cancels it, keeps the sheet as it was, the focus in the bar and the page its width",
-    phones.length === 3 && phones[0].sheetBefore === true && phones[1].sheetBefore === true && phones.every((r) => !r.error && !r.dialog && (r.skipped || (r.running && r.onCancel === words.en.cancel && r.cancelled && r.sheetAfter === r.sheetBefore && r.escapes === 0 && r.afterInBar && r.after.startsWith(words.en.fast) && r.sideways <= 0))),
+    "studio-keyboard: on a phone with its settings sheet open (390 × 844) and on phones held sideways (740 × 360, 844 × 390: no sheet, the panel beside the frame), Escape on the running export's Cancel cancels it, keeps the sheet as it was, the focus in the bar and the page its width",
+    phones.length === 3 && phones[0].sheetBefore === true && phones[1].sheetBefore === false && phones[2].sheetBefore === false && phones.every((r) => !r.error && !r.dialog && (r.skipped || (r.running && r.onCancel === words.en.cancel && r.cancelled && r.sheetAfter === r.sheetBefore && r.escapes === 0 && r.afterInBar && r.after.startsWith(words.en.fast) && r.sideways <= 0))),
     `(${JSON.stringify(phones)})`,
   );
 });
