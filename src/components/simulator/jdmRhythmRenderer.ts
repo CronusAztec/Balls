@@ -5,7 +5,7 @@ import { EndBannerLayer } from "./endBanner"; // --- verdict-plate ---
 import { handCounter, handHook } from "@/lib/recording/headBlock";
 import { CLIP } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
-import { drawPaddleHouseBand, drawPaddleHouseWorld } from "./paddleHouseRenderer";
+import { PaddleHouseFlights, PaddleHouseHold, drawPaddleHouseBand, drawPaddleHouseWorld } from "./paddleHouseRenderer";
 import { drawRunnerHouseBody, drawRunnerHouseParticles, drawRunnerHouseRow, drawRunnerHouseWorld } from "./runnerHouseRenderer";
 import { houseFrame } from "./ringHouseRenderer";
 
@@ -671,6 +671,9 @@ export class PaddleLayer {
   private scoreText = "";
   /** --- plate-redesign --- The ball's colour of the frame's `drawWorld()` (the lives are squares of it). */
   private houseBall: string = CLIP.vermilion;
+  /** The house look's flights behind the play, and the ball it holds under the verdict (paddleHouseRenderer.ts). */
+  private readonly houseFlights = new PaddleHouseFlights();
+  readonly houseHold = new PaddleHouseHold();
 
   drawWorld(ctx: CanvasRenderingContext2D, view: PaddleView, o: JdmRhythmRenderOptions) {
     const f = view.field;
@@ -682,7 +685,7 @@ export class PaddleLayer {
     const h = houseFrame();
     if (h) {
       if (view.inPlay) this.houseBall = o.bodyColor; // (between two balls and after the last one the canvas has no ball to take the colour from)
-      drawPaddleHouseWorld(ctx, view, h, o.bodyColor);
+      drawPaddleHouseWorld(ctx, view, h, o.bodyColor, this.houseFlights);
       this.particlesDrawn = 0;
       return;
     }

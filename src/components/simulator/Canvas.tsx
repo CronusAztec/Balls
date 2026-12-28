@@ -2837,7 +2837,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
 
       // Balls
-      const balls = bdView ? bdLayer.frameBalls(drawnBalls, bdView, bdRender) : drawnBalls; // --- camera: the replayed balls and trails during the escape replay, or the balls between steps in slow motion (--- beat-drop --- the ball where the plan has it at the frame's time)
+      const balls = bdView ? bdLayer.frameBalls(drawnBalls, bdView, bdRender) : house && pdView ? pdLayer.houseHold.balls(drawnBalls, pdView, engine.config.gravity) /* --- plate-redesign --- (Paddle Keep-Up: no miss under the verdict) */ : drawnBalls; // --- camera: the replayed balls and trails during the escape replay, or the balls between steps in slow motion (--- beat-drop --- the ball where the plan has it at the frame's time)
       // --- plate-redesign --- the house look's last line: the one ball's last seconds as one 3 px line in its colour, under
       // the ball, once the verdict is up, and on to where the ball went: the last frame is a still of how the run ended
       // (lib/clipLook.ts `noteClipPath()`; a run of several balls draws none)

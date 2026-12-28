@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CTF_HOUSE_HALF, ctfHouseHalf, ctfHouseHalfShare, drawCtfHouseFlag } from "@/components/simulator/ctfHouseRenderer";
 import { HOUSE_START, houseStartWeight } from "@/components/simulator/houseFeed";
 import { MAZE_HOUSE_LIST, MAZE_HOUSE_PATH, mazeHousePath, mazeHouseWall } from "@/components/simulator/mazeHouseRenderer";
-import { PADDLE_HOUSE_LIFE, paddleHouseRoom } from "@/components/simulator/paddleHouseRenderer";
+import { PADDLE_HOUSE_FLIGHTS, PADDLE_HOUSE_LIFE, PaddleHouseFlights, PaddleHouseHold, paddleHouseRoom } from "@/components/simulator/paddleHouseRenderer";
 import { RACE_HOUSE_COLORS, RACE_HOUSE_PODIUM, raceHouseColor, raceHouseShift } from "@/components/simulator/raceHouseRenderer";
 import { ArenaLayer, DEFAULT_ARENA_LABELS, type ArenaRenderOptions } from "@/components/simulator/arenaRenderer";
 import { DEFAULT_JDM_RHYTHM_LABELS, PaddleLayer, type JdmRhythmRenderOptions } from "@/components/simulator/jdmRhythmRenderer";
@@ -13,6 +13,7 @@ import { DEFAULT_RACE_LABELS, RaceLayer, type CanvasRaceOptions, type RaceRender
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { textFont } from "@/components/simulator/clipType";
 import { HOUSE_LIST, drawHouseList, houseListRow, houseSides, type HouseListRow } from "@/components/simulator/sideHouse";
+import { PD_PLATFORM } from "@/lib/physics/modes/paddle";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
@@ -430,6 +431,67 @@ describe("Paddle Keep-Up in the house look", () => {
     // every life lost: three ghost outlines, no square in the ball's colour
     expect(l.rec.drawn.filter((d) => d.name === "fillRect" && d.fill === CLIP.vermilion)).toEqual([]);
     expect(l.rec.drawn.filter((d) => d.name === "strokeRect" && d.stroke === CLIP.ghost)).toHaveLength(3);
+  });
+
+  it("keeps the way to each catch as a ghost line, the newest twenty, and starts over with a new run", () => {
+    const engine = engineOf(START.paddle);
+    const view = engine.getPaddleView();
+    const flights = new PaddleHouseFlights();
+    run(engine, 60, () => { flights.note(engine.getPaddleView()); return engine.getPaddleView().won; });
+    expect(view.hits).toBe(PADDLE_HOUSE_FLIGHTS);
+    expect(flights.done.length).toBeGreaterThan(0);
+    expect(flights.done.length).toBeLessThanOrEqual(PADDLE_HOUSE_FLIGHTS);
+    for (const { xs, ys } of flights.done) {
+      expect(xs.length).toBe(ys.length);
+      // it ends where the ball meets the platform, and never runs below it
+      expect(ys[ys.length - 1]).toBeCloseTo(PD_PLATFORM - view.r, 6);
+      expect(Math.max(...ys)).toBeLessThanOrEqual(PD_PLATFORM);
+    }
+    const h = beginHouse(SIDE);
+    const rec = recorder();
+    expect(flights.draw(rec.g, view, h)).toBe(flights.done.length);
+    expectFlat(rec.ctx, rec.drawn, "flights");
+    expect(new Set(rec.drawn.map((d) => d.width))).toEqual(new Set([h.hair]));
+    expect(rec.drawn[rec.drawn.length - 1].stroke).toBe(CLIP.ghost);
+    // a new run: the clock and the catches went back
+    flights.note({ ...view, timeSec: 0, hits: 0, won: false });
+    expect(flights.done).toEqual([]);
+  });
+
+  it("never drops the ball past the platform under the verdict of a goal reached: it holds it at the top of that flight", () => {
+    let held = 0;
+    let caught = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const engine = engineOf(START.paddle, seed);
+      const hold = new PaddleHouseHold();
+      const view = engine.getPaddleView();
+      const line = view.field.top + PD_PLATFORM * view.field.size;
+      run(engine, 60, () => {
+        const balls = engine.getBalls();
+        if (!view.won) expect(hold.balls(balls, view, engine.config.gravity)).toBe(balls); // (the play itself is untouched)
+        return view.won;
+      });
+      expect(view.won, `seed ${seed}`).toBe(true);
+      let last: number | null = null;
+      let kept = false;
+      for (let i = 0; i < 180; i++) {
+        engine.update(STEP, 0);
+        engine.consumeSoundEvents();
+        const drawn = hold.balls(engine.getBalls(), view, engine.config.gravity);
+        for (const b of drawn) {
+          expect(b.y, `seed ${seed}`).toBeLessThanOrEqual(line);
+          last = b.y;
+        }
+        if (drawn !== engine.getBalls() && drawn.length === 1) kept = true;
+      }
+      expect(last, `seed ${seed}`).not.toBeNull();
+      if (kept) held += 1;
+      else caught += 1;
+      // a run that would have dropped the ball ends with it in the air
+      if (view.phase !== "flight") expect(kept, `seed ${seed}`).toBe(true);
+    }
+    expect(held).toBeGreaterThan(0);
+    expect(caught).toBeGreaterThan(0);
   });
 
   it("stays today's picture outside the look, its words in sentence case and its lives as squares, not glyphs", () => {
