@@ -22,7 +22,7 @@ export default function FreeWatermarkNote({ recording, short = false }: { record
   return (
     <p className="text-xs leading-relaxed text-ink-3" data-testid="free-watermark-note" data-recording={recording ? "1" : "0"} hidden={!free} role="note" title={short && !recording ? t("liveNote", { siteName: SITE_NAME }) : undefined /* --- plate-redesign --- (the short line keeps the whole sentence, the simulator too, as its tooltip) */}>
       <span>{recording ? t("noteRecording", { siteName: SITE_NAME }) : short ? t("footNote") : t("liveNote", { siteName: SITE_NAME }) /* --- watermark-everywhere --- (the simulator too) */}</span>{" "}
-      <button type="button" onClick={() => requestUnlock()} className={short ? "text-link cursor-pointer text-ink-2" : "cursor-pointer font-medium text-accent hover:text-accent-strong"} data-testid="free-watermark-remove">
+      <button type="button" onClick={() => requestUnlock()} className="text-link cursor-pointer text-ink-2" data-testid="free-watermark-remove">
         {t("remove")}
       </button>
     </p>
