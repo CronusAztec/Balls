@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { ColorPicker, Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { ColorPicker, Searchable, Slider, Toggle, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import type { ControlSection } from "../Controls";
 import { MAX_TEAMS, MULTI_BALL_MODES, modeBallCap } from "@/lib/physics/ballStats";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
@@ -66,10 +66,7 @@ export function BallCountControl({ t, search, matches, settings: s, update }: Om
     <div className="space-y-3">
       <Slider t={t} search="" matches={matches} labelKey="ballCount" tipKey="ballCountTip" value={shown} range={range} settingKey="ballCount" /* --- unlimited-sizes --- the mode's team range, widened by name (an inline range) */ onChange={(v) => update((crowd && v > range.max) || v > RANGES.ballCount.max ? { ballCount: v, twoBalls: true } : ballCountPatch(s, v, defaultTeamNames(t)))} display={String(shown)} />
       {count >= 2 && !s.rainbowBall && s.teams.length === 0 && (
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">{t("ballColor2")}</label>
-          <ColorPicker value={s.ballColor2} onChange={(v) => update({ ballColor2: v })} label={t("ballColor2")} />
-        </div>
+        <ColorRow label={t("ballColor2")} value={s.ballColor2} onChange={(v) => update({ ballColor2: v })} />
       )}
     </div>
   );
@@ -81,13 +78,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
   const n = index + 1;
   return (
     <div className="flex items-center gap-2" data-testid="team-row">
-      <input
-        type="color"
-        value={team.color}
-        onChange={(e) => onChange({ color: e.target.value })}
-        aria-label={t("teamColor", { n })}
-        className="w-9 h-9 shrink-0 bg-surface-2 rounded cursor-pointer border border-line-strong"
-      />
+      <ColorPicker value={team.color} onChange={(v) => onChange({ color: v })} label={t("teamColor", { n })} hex={false} />
       <input
         type="text"
         value={team.emoji}
@@ -95,7 +86,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
         list={EMOJI_LIST_ID}
         aria-label={t("teamEmoji", { n })}
         placeholder="🙂"
-        className="w-12 shrink-0 px-1 py-1.5 text-center text-lg bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3"
+        className="h-9 w-12 shrink-0 px-0 text-center text-lg leading-none [&::-webkit-calendar-picker-indicator]:hidden! bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3"
       />
       <input
         type="text"
@@ -104,7 +95,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
         maxLength={2 * MAX_TEAM_NAME_LENGTH}
         placeholder={t("teamNamePlaceholder", { n })}
         aria-label={t("teamName", { n })}
-        className="flex-1 min-w-0 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
+        className="h-9 min-w-0 flex-1 px-3 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         style={{ boxShadow: `inset 3px 0 0 ${team.color}` }}
       />
       <CountryPicker t={t} index={index} team={team} onPick={onChange} /* --- land-claim --- */ />
@@ -178,18 +169,18 @@ export default function TeamsSection({ t, search, matches, settings: s, update }
           {(s.showScoreboard || !!search) && (
             <Searchable search={search} matches={matches} labelKey="scoreboardPosition">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-ink-2">
+                <label className="flex items-center text-md text-ink-2">
                   {t("scoreboardPosition")}
                   <Tooltip text={t("scoreboardPositionTip")} />
                 </label>
-                <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("scoreboardPosition")}>
+                <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("scoreboardPosition")}>
                   {SCOREBOARD_POSITIONS.map((position) => (
                     <button
                       type="button"
                       key={position}
                       onClick={() => update({ scoreboardPosition: position })}
                       aria-pressed={s.scoreboardPosition === position}
-                      className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.scoreboardPosition === position ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                      className={segCell(s.scoreboardPosition === position)}
                     >
                       <span aria-hidden="true">{POSITION_LABELS[position].icon}</span> {t(POSITION_LABELS[position].labelKey)}
                     </button>

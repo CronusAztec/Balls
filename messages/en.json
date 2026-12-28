@@ -7824,6 +7824,7 @@
       "length": "Set Clip Length to {sec} s"
     },
     "pinned": "This run is now pinned.",
+    "lists": "Lists the first sound, the ending and the words on the clip.",
     "footer": "These are this site's own rules. They do not predict views."
   },
   "ClipHooks": {

@@ -7824,6 +7824,7 @@
       "length": "Fijar la duración del clip en {sec} s"
     },
     "pinned": "Esta partida queda fijada.",
+    "lists": "Muestra el primer sonido, el final y las palabras del clip.",
     "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
   },
   "ClipHooks": {

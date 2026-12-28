@@ -7824,6 +7824,7 @@
       "length": "Ustaw długość klipu na {sec} s"
     },
     "pinned": "Ten przebieg jest teraz przypięty.",
+    "lists": "Pokaże pierwszy dźwięk, zakończenie i słowa na klipie.",
     "footer": "To własne zasady tej strony. Nie przewidują wyświetleń."
   },
   "ClipHooks": {

@@ -170,7 +170,14 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
             </div>
           </div>
         </div>
-        <ul className={cx("divide-y divide-line border-y border-line text-sm", stale ? "text-ink-3" : "text-ink-2")} aria-label={controls("clipCheck")} aria-live="polite">
+        {/* --- plate-redesign --- before a check the rows are only room: no rules, and one line that says what will stand there */}
+        <div className="relative">
+          {!result && (
+            <p className="absolute inset-x-0 top-0 text-xs text-ink-3" data-clip-check-lists="">
+              {t("lists")} {t("footer")}
+            </p>
+          )}
+        <ul className={cx("divide-y border-y text-sm", result ? "divide-line border-line" : "divide-transparent border-transparent", stale ? "text-ink-3" : "text-ink-2")} aria-label={controls("clipCheck")} aria-live="polite">
           {ROWS.map((id) => {
             const shown = result?.lines.find((l) => l.id === id) ?? null;
             return (
@@ -189,7 +196,8 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
             );
           })}
         </ul>
-        <p className="text-xs text-ink-3">{t("footer")}</p>
+        </div>
+        <p className={cx("text-xs text-ink-3", !result && "invisible")}>{t("footer")}</p>
       </div>
     </Searchable>
   );

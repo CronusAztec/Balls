@@ -263,7 +263,7 @@ export default function StageStrip({
         <div className="stage-fact">
           <span className="stage-fact-key">{t("studio.length")}</span>
           <span className="stage-fact-value">
-            <button type="button" onClick={() => openSetting("videoDuration")} title={controls("videoDuration")} className="stage-fact-button" data-testid="stage-length">
+            <button type="button" onClick={() => openSetting("videoDuration")} aria-label={`${t("studio.length")} ${clipSec}s`} title={controls("videoDuration")} className="stage-fact-button" data-testid="stage-length">
               <span className="num stage-length-value">{clipSec}s</span>
             </button>
           </span>
@@ -271,7 +271,7 @@ export default function StageStrip({
         <div className="stage-fact">
           <span className="stage-fact-key">{t("studio.format")}</span>
           <span className="stage-fact-value">
-            <button type="button" onClick={() => openSetting("videoResolution")} title={controls("videoResolution")} className="stage-fact-button" data-testid="stage-format">
+            <button type="button" onClick={() => openSetting("videoResolution")} aria-label={[t("studio.format"), ratio, resolution.replace("x", "×")].filter(Boolean).join(" ")} title={controls("videoResolution")} className="stage-fact-button" data-testid="stage-format">
               <span className="num">
                 {ratio && <span data-strip="ratio">{ratio} · </span>}
                 <span className="text-ink-2">{resolution.replace("x", "×")}</span>
