@@ -4,6 +4,13 @@ import { MZ_PALETTE, mazeBallName, mazeProgress, type MazeView } from "@/lib/phy
 import type { TeamEntry } from "@/lib/teams";
 import { inCaptionColumn } from "@/lib/captions";
 import { EndBannerLayer, contrast, drawEndBannerStrip, luminance } from "./endBanner"; // --- end-banner --- (--- maze-own-trails --- round four M1.2: luminance, contrast)
+// --- plate-redesign --- (the house look: mazeHouseRenderer.ts draws the walls, the runners and the row over the maze; every word in the clip's type)
+import { handCounter } from "@/lib/recording/headBlock";
+import { clipFont, sentenceCase } from "./clipType";
+import { houseSeconds } from "./houseEvents";
+import { drawMazeHouseList, drawMazeHouseBodies, drawMazeHouseHits, drawMazeHouseWalls, mazeHouseLeader, mazeHousePath, mazeHouseWall } from "./mazeHouseRenderer";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
+import { houseSideColor, houseSideName, type HouseListRow } from "./sideHouse";
 
 /**
  * Canvas drawing of the Maze escape mode (feature odd-maze; lib/physics/modes/maze.ts), one `MazeLayer` per draw loop,
@@ -42,19 +49,22 @@ export interface MazeLabels {
   caption: string;
   /** Name of an unnamed roster team: "Team 3". */
   team: (n: number) => string;
+  /** --- plate-redesign --- The house look: the label over the head block's count, the leader's passages left ("steps to the exit"). */
+  toExit?: string;
 }
 
 export const DEFAULT_MAZE_LABELS: MazeLabels = {
-  title: "MAZE",
-  badgeTop: "FLASHING LIGHTS",
-  badgeBottom: "THE END GETS INTENSE",
+  title: "Maze",
+  badgeTop: "Flashing lights",
+  badgeBottom: "The end gets intense",
   out: (place) => `#${place}`,
-  wins: (name) => `${name} ESCAPED`,
+  wins: (name) => `${name} escaped`,
   time: (seconds) => `in ${seconds}s`,
-  timeUp: "TIME'S UP",
+  timeUp: "Time's up",
   closest: (name) => `${name} got closest`,
   caption: "first ball out wins", // --- tone-sweep --- (the messages' Maze.canvasCaption)
   team: (n) => `Team ${n}`,
+  toExit: "steps to the exit",
 };
 
 export interface MazeRenderOptions {
@@ -100,6 +110,7 @@ interface HudFit {
 // --- end maze-scoreboard ---
 /** The fog's clear circle around a ball, in cells. */
 const FOG_RADIUS = 2.6;
+const FOG_RGB: [number, number, number] = [3, 6, 5];
 const BANNER_DELAY_MS = 200;
 /**
  * --- end-banner --- The winner's banner covers the middle of the maze for this long (simulation ms from when it shows); then,
@@ -288,6 +299,8 @@ interface Look {
   /** --- maze-own-trails --- The trail it paints with own-colour trails on (`mazeOwnTrailColor()`). */
   trail: string;
   name: string;
+  /** --- plate-redesign --- The name as the canvas writes it: a palette name in sentence case ("Aqua"; decision 16), a roster's as typed. */
+  shown: string;
   /** rgba strings at alpha 0, 0.05 … 1. */
   alpha: string[];
 }
@@ -343,6 +356,10 @@ export class MazeLayer {
   readonly endBanner = new EndBannerLayer();
   private readonly ring: MazeRing = { radius: 0, line: 0, outer: 0 }; // --- maze-racer-ring ---
   private readonly ringClip: number[] = []; // --- maze-racer-ring --- (review) the floor a ring is clipped to, reused
+  /** --- plate-redesign --- The house look's runner pass (mazeHouseRenderer.ts), and whether its list beside the maze was drawn. */
+  private readonly houseBodies = { colorOf: (slot: number) => this.colorOf(slot), nameOf: (slot: number) => this.shownName(slot), showNames: false, named: 0, nowMs: 0 };
+  houseBand = false;
+  private readonly houseRows: HouseListRow[] = [];
   fogDrawn = false;
   /** Paint strokes stamped into the trail layer this run, and wall flares drawn this frame. */
   stamped = 0;
@@ -351,18 +368,25 @@ export class MazeLayer {
   /* ------------------------------------------------------------------ looks */
 
   private refreshLooks(view: MazeView, o: MazeRenderOptions) {
-    let key = `${view.count}|`;
+    // --- plate-redesign --- the house look: a runner without a roster takes the ordered set's colour and that colour's name
+    // (sideHouse.ts), as every contest of sides does; the mode's own palette and its names stay in every other look.
+    const house = houseFrame() !== null;
+    let key = `${view.count}|${house ? `house:${houseSideName(0)}|` : ""}`;
     for (let i = 0; i < Math.min(o.roster.length, view.teamCount); i++) key += `${o.roster[i].color}:${o.roster[i].name};`;
     if (key === this.looksKey) return;
     this.looksKey = key;
     const looks: Look[] = [];
     for (let i = 0; i < view.count; i++) {
       const team = i < o.roster.length && i < view.teamCount ? o.roster[i] : null;
-      const color = team ? team.color : MZ_PALETTE[i % MZ_PALETTE.length].color;
+      const color = house ? houseSideColor(i, team ? team.color : null) : team ? team.color : MZ_PALETTE[i % MZ_PALETTE.length].color;
+      if (house) {
+        looks.push({ color, trail: mazeHousePath(color), alpha: [], name: team ? team.name || o.labels.team(i + 1) : houseSideName(i), shown: team ? team.name || o.labels.team(i + 1) : houseSideName(i) });
+        continue;
+      }
       const rgb = hexRgb(color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(k / 20).toFixed(2)})`);
-      looks.push({ color, trail: mazeOwnTrailColor(color), alpha, name: team ? team.name || o.labels.team(i + 1) : mazeBallName(i) });
+      looks.push({ color, trail: mazeOwnTrailColor(color), alpha, name: team ? team.name || o.labels.team(i + 1) : mazeBallName(i), shown: team ? team.name || o.labels.team(i + 1) : sentenceCase(mazeBallName(i)) });
     }
     this.looks = looks;
   }
@@ -377,9 +401,14 @@ export class MazeLayer {
     return this.looks[slot]?.name ?? mazeBallName(slot);
   }
 
+  /** --- plate-redesign --- The name the canvas writes for a ball: `nameOf()` with a palette name in sentence case (the finder and the canvas's data keep `nameOf()`). */
+  shownName(slot: number): string {
+    return this.looks[slot]?.shown ?? sentenceCase(mazeBallName(slot));
+  }
+
   private rgba(slot: number, a: number): string {
     const look = this.looks[slot];
-    if (!look) return `rgba(255, 255, 255, ${a})`;
+    if (!look || look.alpha.length === 0) return `rgba(255, 255, 255, ${a})`;
     return look.alpha[Math.max(0, Math.min(20, Math.round(a * 20)))];
   }
 
@@ -388,7 +417,7 @@ export class MazeLayer {
     const key = size * 1000 + weight;
     let f = this.fonts.get(key);
     if (!f) {
-      f = `${weight} ${size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      f = clipFont(size, Math.min(800, weight)); // --- plate-redesign --- (the clip's narrow face in every look)
       this.fonts.set(key, f);
     }
     return f;
@@ -451,7 +480,10 @@ export class MazeLayer {
 
   private ensureWalls(view: MazeView, o: MazeRenderOptions) {
     const f = view.field;
-    const key = `${view.generation}|${f.left.toFixed(2)}|${f.top.toFixed(2)}|${f.cell.toFixed(3)}|${o.dpr}|${view.settings.wallColor}`;
+    // --- plate-redesign --- (the house look: flat walls in the frame's colour, at this frame's weight: heavier through the run's start)
+    const h = houseFrame();
+    const houseWeight = h ? Math.round(4 * mazeHouseWall(view, h)) / 4 : 0;
+    const key = `${view.generation}|${f.left.toFixed(2)}|${f.top.toFixed(2)}|${f.cell.toFixed(3)}|${o.dpr}|${h ? `house|${h.color}|${houseWeight}|${h.hair.toFixed(2)}` : view.settings.wallColor}`;
     if (this.walls && this.walls.key === key) return;
     const W = Math.max(1, Math.ceil(this.box.w * o.dpr));
     const H = Math.max(1, Math.ceil(this.box.h * o.dpr));
@@ -463,6 +495,10 @@ export class MazeLayer {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     g.setTransform(o.dpr, 0, 0, o.dpr, -this.box.x * o.dpr, -this.box.y * o.dpr);
+    if (h) {
+      drawMazeHouseWalls(g, view, houseWeight, h.color, Math.max(1, Math.min(h.hair, 0.6 * f.wall)));
+      return;
+    }
     const grid = view.grid;
     const s = f.cell;
     const color = view.settings.wallColor;
@@ -549,12 +585,13 @@ export class MazeLayer {
   }
 
   private trailColor(view: MazeView, slot: number): string {
+    if (houseFrame()) return this.looks[slot]?.trail ?? mazeHousePath(this.colorOf(slot)); // --- plate-redesign --- (the runner's pigment, sunk into the ground)
     return view.settings.trailOwn ? (this.looks[slot]?.trail ?? mazeOwnTrailColor(this.colorOf(slot))) : view.settings.trailColor; // --- maze-own-trails --- (round four M1.2: a shade darker than the racer)
   }
 
   private ensurePaint(view: MazeView, o: MazeRenderOptions) {
     const f = view.field;
-    const key = `${view.generation}|${f.left.toFixed(2)}|${f.top.toFixed(2)}|${f.cell.toFixed(3)}|${o.dpr}|${view.settings.trailOwn ? this.looksKey : view.settings.trailColor}`;
+    const key = `${view.generation}|${f.left.toFixed(2)}|${f.top.toFixed(2)}|${f.cell.toFixed(3)}|${o.dpr}|${houseFrame() || view.settings.trailOwn ? this.looksKey : view.settings.trailColor}`;
     const W = Math.max(1, Math.ceil(this.box.w * o.dpr));
     const H = Math.max(1, Math.ceil(this.box.h * o.dpr));
     if (!this.paint || this.paint.key !== key) {
@@ -608,7 +645,7 @@ export class MazeLayer {
   }
 
   /** The fog: one pixel per cell, alpha over the cells no ball has visited, cleared around every ball; scaled up smoothly. */
-  private drawFog(ctx: CanvasRenderingContext2D, view: MazeView) {
+  private drawFog(ctx: CanvasRenderingContext2D, view: MazeView, h: HouseFrame | null = null) {
     const grid = view.grid;
     const f = view.field;
     const W = grid.cols;
@@ -621,11 +658,12 @@ export class MazeLayer {
     }
     const data = this.fogData!.data;
     const full = Math.round(255 * Math.max(0, Math.min(1, view.settings.fog)));
+    const veil = h ? hexRgb(h.ground) : FOG_RGB; // --- plate-redesign --- (the house look: the fog is the ground's own colour)
     for (let i = 0; i < grid.cells; i++) {
       const p = 4 * i;
-      data[p] = 3;
-      data[p + 1] = 6;
-      data[p + 2] = 5;
+      data[p] = veil[0];
+      data[p + 1] = veil[1];
+      data[p + 2] = veil[2];
       data[p + 3] = view.visitedAny[i] ? 0 : full;
     }
     const R = FOG_RADIUS;
@@ -666,15 +704,18 @@ export class MazeLayer {
     this.mapBalls(view, balls);
     this.updateBox(view);
     const f = view.field;
+    const h = houseFrame(); // --- plate-redesign --- (the house look: the ground is the field, the way is flat, the walls take no glow)
     ctx.save();
     ctx.globalAlpha = 1;
-    ctx.fillStyle = FIELD_FILL;
-    ctx.fillRect(f.left - f.wall, f.top - f.wall, f.width + 2 * f.wall, f.height + 2 * f.wall);
+    if (!h) {
+      ctx.fillStyle = FIELD_FILL;
+      ctx.fillRect(f.left - f.wall, f.top - f.wall, f.width + 2 * f.wall, f.height + 2 * f.wall);
+    }
     // The trail.
     if (view.settings.trail > 0) {
       this.ensurePaint(view, o);
       if (this.paint) {
-        ctx.globalAlpha = Math.min(1, view.settings.trail); // (uncap-all: a trail past 1 is fully opaque – the canvas ignores an alpha past 1)
+        ctx.globalAlpha = h ? 1 : Math.min(1, view.settings.trail); // (uncap-all: a trail past 1 is fully opaque – the canvas ignores an alpha past 1)
         ctx.drawImage(this.paint.canvas, this.box.x, this.box.y, this.box.w, this.box.h);
         ctx.globalAlpha = 1;
       }
@@ -684,10 +725,11 @@ export class MazeLayer {
     if (this.walls) ctx.drawImage(this.walls.canvas, this.box.x, this.box.y, this.box.w, this.box.h);
     // Flares where the walls were just hit.
     this.flares = 0;
-    if (o.showWallGlow) this.drawFlares(ctx, view, o.nowMs);
+    if (h) this.flares = drawMazeHouseHits(ctx, view, o.nowMs, mazeHouseWall(view, h), h.color);
+    else if (o.showWallGlow) this.drawFlares(ctx, view, o.nowMs);
     // The fog over the unvisited cells.
     this.fogDrawn = view.settings.fog > 0;
-    if (this.fogDrawn) this.drawFog(ctx, view);
+    if (this.fogDrawn) this.drawFog(ctx, view, h);
     ctx.restore();
   }
 
@@ -734,6 +776,15 @@ export class MazeLayer {
    * names – the names. Three passes – every halo, every ring, every body – so where two racers meet no ring covers a body.
    */
   drawBodies(ctx: CanvasRenderingContext2D, view: MazeView, o: MazeRenderOptions) {
+    // --- plate-redesign --- the house look: flat discs in their rings, no halo, no gloss (mazeHouseRenderer.ts)
+    const h = houseFrame();
+    if (h) {
+      this.houseBodies.showNames = o.showNames;
+      this.houseBodies.named = Math.min(o.roster.length, view.teamCount);
+      this.houseBodies.nowMs = o.nowMs;
+      drawMazeHouseBodies(ctx, view, this.drawn, h, this.houseBodies, (x, y, out) => mazeRingClip(view.grid, view.field, x, y, out), (r) => mazeRingOf(r, view.field.cell, this.ring), this.ringClip);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     for (let k = 0; k < view.count; k++) {
@@ -787,9 +838,9 @@ export class MazeLayer {
         ctx.textBaseline = "bottom";
         ctx.lineWidth = Math.max(2, 0.18 * fs);
         ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
-        ctx.strokeText(this.nameOf(k), b.x, ny);
+        ctx.strokeText(this.shownName(k), b.x, ny);
         ctx.fillStyle = this.rgba(k, 1);
-        ctx.fillText(this.nameOf(k), b.x, ny);
+        ctx.fillText(this.shownName(k), b.x, ny);
       }
     }
     ctx.restore();
@@ -819,6 +870,44 @@ export class MazeLayer {
     const chuteRight = chuteLeft + f.cell + 2 * air;
     const chuteTop = f.top - f.cell - air;
     const top = sy + frame.inset + margin;
+    // --- plate-redesign --- the house look: the leader's passages left are the head block's counter (with its square), the
+    // end is its verdict ("[square] Red escaped." with the time, or "Time's up." with who got closest), and over the maze
+    // a ruled list beside it names the runners. No badge (nothing flashes in this look), no scoreboard box, no plate and no strip.
+    const h = houseFrame();
+    this.houseBand = false;
+    if (h) {
+      const L = o.labels;
+      this.badgeDrawn = false;
+      this.hudDrawn = false;
+      this.clear = true;
+      this.bannerStrip = false;
+      this.bannerDrawn = false;
+      const phase = mazeBannerPhase(view, o.nowMs);
+      if (phase !== "none" && !(frame.teamBanner && view.finished && view.winner < view.teamCount)) {
+        const winner = view.winner;
+        const name = winner >= 0 ? this.shownName(winner) : "";
+        const words = this.endBanner.text;
+        words.title = view.verdict === "time" ? L.timeUp : L.wins(name);
+        words.sub = view.verdict === "time" ? L.closest(name) : "";
+        words.note = "";
+        words.color = "";
+        words.swatch = winner >= 0 ? this.colorOf(winner) : undefined;
+        words.result = view.verdict === "time" ? undefined : { ...houseSeconds(view.verdictMs / 1000), label: "" };
+        this.endBanner.drawAt(ctx, words, sx + side / 2, sy + 0.46 * side, side, Math.max(0, o.nowMs - view.verdictMs - BANNER_DELAY_MS));
+        this.bannerDrawn = true;
+        this.bannerBox.x = sx + side / 2;
+        this.bannerBox.y = sy + 0.46 * side;
+        this.bannerBox.w = 0;
+        this.bannerBox.h = 0;
+      } else {
+        // (the moment between a runner out and its verdict: the count rests on that runner's nought)
+        const lead = view.verdict === "exit" && view.winner >= 0 ? view.winner : mazeHouseLeader(view);
+        if (lead >= 0) handCounter({ value: String(view.runners[lead].exited ? 0 : view.runners[lead].dist), label: L.toExit ?? DEFAULT_MAZE_LABELS.toExit!, swatch: this.colorOf(lead) });
+      }
+      this.houseBand = drawMazeHouseList(ctx, view, h, this.houseBodies.colorOf, this.houseBodies.nameOf, L.out, this.houseRows, sx + side - margin, sy + 0.8 * side) > 0;
+      this.endBanner.endFrame();
+      return 0;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -940,7 +1029,7 @@ export class MazeLayer {
     for (let pass = 0; pass < 3; pass++) {
       ctx.font = this.font(fs, 800);
       let nameW = 0;
-      for (let i = 0; i < view.count; i++) nameW = Math.max(nameW, ctx.measureText(this.nameOf(i)).width);
+      for (let i = 0; i < view.count; i++) nameW = Math.max(nameW, ctx.measureText(this.shownName(i)).width);
       nameW = Math.min(nameW, this.paletteNameWidth(ctx, fs)); // every palette name (HOTPINK…) fits; a longer roster name is clipped
       ctx.font = this.font(0.85 * fs, 800);
       const tagW = Math.max(ctx.measureText(this.tagText).width, ctx.measureText("000").width);
@@ -1018,7 +1107,7 @@ export class MazeLayer {
       ctx.beginPath();
       ctx.rect(cx, y - (stacked ? 0.65 * fs : rowH / 2), nameW, stacked ? 1.3 * fs : rowH);
       ctx.clip();
-      ctx.fillText(this.nameOf(i), cx, y);
+      ctx.fillText(this.shownName(i), cx, y);
       ctx.restore();
       const barY = stacked ? y + 1.05 * fs : y;
       if (!stacked) cx += nameW + 0.5 * fs;
@@ -1050,7 +1139,7 @@ export class MazeLayer {
   private drawBanner(ctx: CanvasRenderingContext2D, view: MazeView, sx: number, sy: number, side: number, o: MazeRenderOptions, dtMs: number, strip: boolean, portrait: boolean) {
     const L = o.labels;
     const winner = view.winner;
-    const name = winner >= 0 ? this.nameOf(winner) : "";
+    const name = winner >= 0 ? this.shownName(winner) : "";
     const title = view.verdict === "time" ? L.timeUp : L.wins(name);
     const sub = view.verdict === "time" ? L.closest(name) : L.time((view.verdictMs / 1000).toFixed(1));
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
@@ -1072,6 +1161,8 @@ export class MazeLayer {
     // only under a ball that got out, as the caption is now the maze's rule, which a TIME'S UP verdict would contradict)
     words.note = view.verdict === "time" || view.settings.trailOwn ? "" : L.caption;
     words.color = color;
+    words.swatch = undefined; // --- plate-redesign --- (the house look's square and result are not this plate's)
+    words.result = undefined;
     const lay = this.endBanner.layout(ctx, words, side);
     const cy = sy + 0.46 * side;
     this.endBanner.draw(ctx, words, cx, cy, side, dtMs);

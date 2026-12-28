@@ -170,8 +170,11 @@ export function headTick(ageMs: number): number {
   return (1 - k) * (1 - k);
 }
 
-/** A whole count ("7", "1 204"): a time or a decimal ("12.4", "0:07") changes every frame and never ticks. */
-const COUNT = /^\d[\d\u00a0\u202f ]*$/;
+/**
+ * A whole count ("7", "1 204"), or a score of two ("2 : 1", its colon set off by spaces: a point for a side is an event):
+ * a time or a decimal ("12.4", "0:07") changes every frame and never ticks.
+ */
+const COUNT = /^\d[\d\u00a0\u202f ]*(?: : \d+)?$/;
 
 /**
  * Notes the count of the frame on the frame's own memory and says how much of a tick it shows. The first count of a run

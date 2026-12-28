@@ -58,6 +58,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string; swa
   territory: { value: "000", unit: "%", label: "canvasHouseSideLeads", swatch: true },
   stringBattle: { value: "00", unit: "", label: "canvasHouseSbThreads", swatch: true },
   landClaim: { value: "000", unit: "%", label: "canvasHouseSideLeads", swatch: true },
+  ctf: { value: "00 : 00", unit: "", label: "ArenaGames.canvasFirstTo" }, // (the score of two under "first to [n]")
+  maze: { value: "000", unit: "", label: "Maze.canvasToExit", swatch: true }, // (the leader's passages left, its square before the label)
+  race: { value: "100", unit: "%", label: "canvasRaceLeads", swatch: true }, // (a one-lap race's share of the way: wider than "lap" over 00 / 00)
+  paddle: { value: "000", unit: "/ 000", label: "JdmRhythm.canvasCatches" },
 };
 
 const g = headPlace(1080, 1920).geometry;

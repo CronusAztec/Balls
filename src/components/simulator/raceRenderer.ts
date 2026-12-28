@@ -4,6 +4,13 @@ import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import type { Ball } from "@/lib/physics/types";
 import { addRaceToCup, racePoints, rankCup, type RaceCup, type RaceResult } from "@/lib/raceCup";
 import { ACCENT } from "@/lib/site";
+// --- plate-redesign --- (the house look: raceHouseRenderer.ts draws the corridor, the racers, the list and the podium; every word in the clip's type)
+import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
+import { clipFont, textFont } from "./clipType";
+import { houseSeconds } from "./houseEvents";
+import { drawRaceHouseCountdown, drawRaceHouseCup, drawRaceHouseMap, drawRaceHousePodium, drawRaceHouseRacers, drawRaceHouseStandings, drawRaceHouseWorld, raceHouseColor, raceHouseShift, type RaceHouseLook } from "./raceHouseRenderer";
+import { houseFrame } from "./ringHouseRenderer";
+import type { HouseListRow } from "./sideHouse";
 
 /**
  * Canvas drawing of the Square Racing Grand Prix (lib/physics/modes/race.ts). Canvas.tsx scrolls the world by the
@@ -34,6 +41,9 @@ export interface RaceLabels {
   place: (n: number) => string;
   race: (n: number) => string;
   points: string;
+  /** --- plate-redesign --- The house look: the labels over the head block's count ("lap" over 2 / 6, "leads" over a one-lap race's share of the way). */
+  lapWord?: string;
+  leads?: string;
 }
 
 /** What the page tells the canvas about the race (names and looks from the Teams roster, overlays, the cup). */
@@ -68,22 +78,24 @@ export interface RaceRenderOptions {
 }
 
 export const DEFAULT_RACE_LABELS: RaceLabels = {
-  go: "GO!",
-  standings: "STANDINGS",
-  leader: "LEADER",
-  lap: (n, total) => `LAP ${n}/${total}`,
-  finalLap: "FINAL LAP!",
-  finish: "FINISH",
-  swap: "SWAP",
+  go: "Go",
+  standings: "Standings",
+  leader: "Leader",
+  lap: (n, total) => `Lap ${n}/${total}`,
+  finalLap: "Final lap",
+  finish: "Finish",
+  swap: "Swap",
   passes: (a, b) => `${a} passes ${b}`,
-  takesLead: (a) => `${a} takes the lead!`,
-  swapped: (a, b) => `SWAP! ${a} ⇄ ${b}`,
-  wins: (a) => `${a} wins!`,
+  takesLead: (a) => `${a} takes the lead`,
+  swapped: (a, b) => `Swap: ${a} ⇄ ${b}`,
+  wins: (a) => `${a} wins.`,
   dnf: "DNF",
-  podium: "PODIUM",
+  podium: "Podium",
   place: (n) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`,
   race: (n) => `Race ${n}`,
   points: "pts",
+  lapWord: "lap",
+  leads: "leads",
 };
 
 /** The key a finished run is scored under in the cup (see lib/raceCup.ts). */
@@ -266,9 +278,24 @@ export class RaceLayer {
   private saidText = "";
 
   /** Scrolls the world by the race camera (inside the canvas' camera transform, before the world is drawn). */
-  applyCamera(ctx: CanvasRenderingContext2D, view: RaceView) {
-    if (view.cameraY !== 0) ctx.translate(0, -view.cameraY);
+  applyCamera(ctx: CanvasRenderingContext2D, view: RaceView, race: CanvasRaceOptions | null = null) {
+    // --- plate-redesign --- the house look, with the standings and the map both off: the corridor stands in the middle of
+    // the square (the track keeps the left of the square for them), as every other mode's field does
+    this.houseShift = houseFrame() ? raceHouseShift(view, race?.showStandings !== false, race?.showMiniMap !== false) : 0;
+    if (view.cameraY !== 0 || this.houseShift !== 0) ctx.translate(this.houseShift, -view.cameraY);
   }
+
+  /** --- plate-redesign --- How far the house look moved the world sideways this frame (px): the screen-space words over the corridor follow. */
+  houseShift = 0;
+  private readonly houseRows: HouseListRow[] = [];
+  private houseRace: CanvasRaceOptions | null = null;
+  private readonly houseLook: RaceHouseLook = {
+    colorOf: (i) => raceHouseColor(i, this.houseRace?.colors[i]),
+    nameOf: (i) => this.houseRace?.names[i] ?? `#${i + 1}`,
+    spriteOf: (i) => this.emojiSprite(this.houseRace?.emoji[i] ?? ""),
+    showTrails: true,
+    trailThickness: 0.8,
+  };
 
   private lastView: RaceView | null = null;
   private lastRace: CanvasRaceOptions | null = null;
@@ -276,6 +303,7 @@ export class RaceLayer {
   readonly bodyColor = (ball: Ball): string => {
     const v = this.lastView;
     if (!v) return ball.color;
+    if (houseFrame()) return raceHouseColor(ball.id - v.ballIds[0], this.lastRace?.colors[ball.id - v.ballIds[0]] ?? ball.color); // --- plate-redesign ---
     return this.lastRace?.colors[ball.id - v.ballIds[0]] ?? ball.color;
   };
 
@@ -285,6 +313,15 @@ export class RaceLayer {
     const track = view.track;
     if (!track) return;
     const labels = race?.labels ?? DEFAULT_RACE_LABELS;
+    // --- plate-redesign --- the house look: bone walls, lines, discs and rings on the ground (raceHouseRenderer.ts)
+    const house = houseFrame();
+    if (house) {
+      this.houseRace = race;
+      this.houseLook.showTrails = opts.showTrails;
+      this.houseLook.trailThickness = opts.trailThickness;
+      drawRaceHouseWorld(ctx, view, house, this.houseLook, labels, viewTop, viewBottom, !podiumShown(view, view.timeMs), this.ends);
+      return;
+    }
     const S = track.field.size;
     const t = view.timeMs;
     const top = Math.max(track.ceilingY, viewTop);
@@ -345,7 +382,7 @@ export class RaceLayer {
   }
 
   private label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string) {
-    ctx.font = `bold ${Math.max(8, size)}px sans-serif`;
+    ctx.font = textFont(Math.max(8, size), 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -395,7 +432,7 @@ export class RaceLayer {
         ctx.fillRect(track.left + c * cw, track.finishY - ch + row * ch, cw + 0.5, ch);
       }
     }
-    if (text) this.label(ctx, `🏁 ${text}`, track.left + track.width / 2, track.finishY + 0.035 * S, 0.03 * S, "#ffffff");
+    if (text) this.label(ctx, text, track.left + track.width / 2, track.finishY + 0.035 * S, 0.03 * S, "#ffffff"); // --- plate-redesign --- (no flag emoji before the word, in any look: the band is the flag)
   }
 
   private drawRow(ctx: CanvasRenderingContext2D, row: RaceRow, view: RaceView, opts: RaceRenderOptions, race: CanvasRaceOptions | null, labels: RaceLabels, t: number) {
@@ -569,6 +606,15 @@ export class RaceLayer {
     if (!track) return;
     this.lastView = view;
     this.lastRace = race;
+    // --- plate-redesign --- the house look: flat squares, their place in the ground colour (raceHouseRenderer.ts)
+    const house = houseFrame();
+    if (house) {
+      this.houseRace = race;
+      this.houseLook.showTrails = opts.showTrails;
+      this.houseLook.trailThickness = opts.trailThickness;
+      drawRaceHouseRacers(ctx, balls, view, house, this.houseLook);
+      return;
+    }
     const base = view.ballIds[0];
     const t = view.timeMs;
     const square = view.settings.shape === "square";
@@ -628,7 +674,7 @@ export class RaceLayer {
         // The racer's place in the standings.
         const place = k + 1;
         ctx.rotate(square ? -view.roll[i] : 0);
-        ctx.font = `bold ${Math.max(6, 1.05 * h)}px sans-serif`;
+        ctx.font = textFont(Math.max(6, 1.05 * h), 700);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = isLight(color) ? "rgba(0,0,0,0.8)" : "rgba(255,255,255,0.92)";
@@ -648,7 +694,7 @@ export class RaceLayer {
       if (k === 0 && view.place[i] === 0 && view.phase === "racing") this.crown(ctx, ball.x, ball.y - r - 0.35 * r, 0.9 * r);
       if (race && view.phase !== "countdown" && (k < 3 || view.racers <= 6) && view.place[i] >= 0) {
         const fs = Math.max(8, 0.022 * S);
-        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.font = textFont(fs, 700);
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
         ctx.lineJoin = "round";
@@ -726,6 +772,12 @@ export class RaceLayer {
     ctx.save();
     const endScreen = podiumShown(view, t); // (--- finales-in-clip --- review fix: 1.5 s after the third racer home)
     if (endScreen) this.verdictTitle = this.podiumWords(view, race?.names ?? null, labels); // --- run-verdict ---
+    const house = houseFrame();
+    if (house) {
+      this.drawHouseOverlay(ctx, view, race, labels, house, insetTop, endScreen);
+      ctx.restore();
+      return;
+    }
     if (!endScreen) {
       if (race?.showStandings !== false) this.drawStandings(ctx, view, race, labels, insetTop, dtMs);
       if (race?.showMiniMap !== false) this.drawMiniMap(ctx, view, race);
@@ -734,6 +786,50 @@ export class RaceLayer {
     } else if ((view.phase !== "cup" && view.phase !== "done") || !race?.cupEnabled) this.drawPodium(ctx, view, race, labels, t); // (--- finales-in-clip --- review fix: the podium ahead of the race's end is drawn too)
     else this.drawCup(ctx, view, race, labels, t);
     ctx.restore();
+  }
+
+  /**
+   * --- plate-redesign --- The house look's screen space. The head block carries the race: the leader's square before the
+   * count (the lap of a race of several, a one-lap race's share of the way), the newest call ("Red takes the lead") as the
+   * quiet line over the hook, and from the first racer home the verdict ("[square] Red wins." with the time). In the
+   * square: the standings as a ruled list and the map as a hairline, where the visitor has them on; the countdown; at the
+   * end the drawn podium, then the cup's table.
+   */
+  private drawHouseOverlay(ctx: CanvasRenderingContext2D, view: RaceView, race: CanvasRaceOptions | null, labels: RaceLabels, h: NonNullable<ReturnType<typeof houseFrame>>, insetTop: number, endScreen: boolean) {
+    const track = view.track!;
+    const t = view.timeMs;
+    this.houseRace = race;
+    const look = this.houseLook;
+    const name = (i: number) => (i >= 0 ? look.nameOf(i) : "");
+    const winner = view.winner;
+    if (winner >= 0 && view.place[winner] > 0) {
+      handVerdict(labels.wins(name(winner)), { ...houseSeconds(view.finishMs[winner] / 1000), label: "" }, look.colorOf(winner), Math.max(0, Math.min(1, (t - view.winnerAtMs) / 300)));
+    } else if (view.phase !== "countdown") {
+      const lead = view.order[0] ?? 0;
+      if (track.laps > 1) handCounter({ value: String(Math.max(1, Math.min(track.laps, view.lap[lead]))), unit: `/ ${track.laps}`, label: labels.lapWord ?? DEFAULT_RACE_LABELS.lapWord!, swatch: look.colorOf(lead) });
+      else handCounter({ value: String(Math.max(0, Math.min(100, Math.floor((100 * view.progress[lead]) / Math.max(1, track.finishY - track.yStart))))), unit: "%", label: labels.leads ?? DEFAULT_RACE_LABELS.leads!, swatch: look.colorOf(lead) });
+      const c = currentCallout(view, t);
+      if (c && c.kind !== "winner") {
+        handHook("", 1, c.kind === "lead" ? labels.takesLead(name(c.a)) : c.kind === "swap" ? labels.swapped(name(c.a), name(c.b)) : c.kind === "finalLap" ? labels.finalLap : labels.passes(name(c.a), name(c.b)));
+      }
+    }
+    if (!endScreen) {
+      if (race?.showStandings !== false) drawRaceHouseStandings(ctx, view, h, look, labels, this.houseRows, insetTop);
+      if (race?.showMiniMap !== false) drawRaceHouseMap(ctx, view, h, look);
+      drawRaceHouseCountdown(ctx, view, h, labels.go, this.houseShift);
+    } else if ((view.phase !== "cup" && view.phase !== "done") || !race?.cupEnabled) {
+      drawRaceHousePodium(ctx, view, h, look, labels, Math.max(0, t - podiumAtMs(view)), podiumRest(view), this.houseRows, this.houseShift);
+    } else {
+      const key = cupRunKey(race, view);
+      if (this.cupFor !== key || this.cupSource !== race.cup) {
+        this.cupFor = key;
+        this.cupSource = race.cup;
+        this.cupTable = addRaceToCup(race.cup, raceResultOf(view), key);
+        rankCup(this.cupTable, this.cupOrder);
+      }
+      const result = raceResultOf(view);
+      drawRaceHouseCup(ctx, view, h, look, this.cupTable!, this.cupOrder, race.cupTitle, labels.race(this.cupTable!.races), labels.points, (i) => racePoints(result, i), Math.max(0, t - view.cupAtMs), this.houseShift);
+    }
   }
 
   /** --- run-verdict --- `podiumSaid` of the podium on screen, composed again only when its first three, the names or the labels change. */
@@ -771,7 +867,7 @@ export class RaceLayer {
     roundRect(ctx, x0, y0, w, header + n * rh + 0.3 * rh, 0.25 * rh);
     ctx.fill();
     ctx.textBaseline = "middle";
-    ctx.font = `bold ${0.95 * fs}px sans-serif`;
+    ctx.font = textFont(0.95 * fs, 700);
     ctx.textAlign = "left";
     ctx.fillStyle = ACCENT;
     const lead = view.order[0] ?? 0;
@@ -779,7 +875,7 @@ export class RaceLayer {
     ctx.fillText(this.fit(ctx, title, w - 0.4 * rh, 0.95 * fs), x0 + 0.3 * rh, y0 + 0.6 * rh);
     const ease = dtMs > 0 ? 1 - Math.exp(-dtMs / 110) : 0;
     const numW = 1.05 * rh;
-    ctx.font = `${0.8 * fs}px sans-serif`;
+    ctx.font = textFont(0.8 * fs, 500);
     const gapW = Math.max(this.textWidth(ctx, "+88.8"), this.textWidth(ctx, labels.leader), this.textWidth(ctx, labels.dnf));
     // --- end-banner --- Rows that are changing places slide over the others on a card of their own, so two names never
     // print through each other: the rows at rest are drawn first, then the ones on the move, the one that gains a place last.
@@ -816,7 +912,7 @@ export class RaceLayer {
         ctx.fillStyle = "rgba(147, 209, 25, 0.16)";
         ctx.fillRect(x0 + 0.1 * rh, y + 0.05 * rh, w - 0.2 * rh, 0.9 * rh);
       }
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700);
       ctx.textAlign = "right";
       ctx.fillStyle = k < 3 ? "#facc15" : "#d4d4d8";
       ctx.fillText(String(k + 1), x0 + numW - 0.1 * rh, mid);
@@ -831,12 +927,12 @@ export class RaceLayer {
         ctx.fill();
       }
       const place = view.place[i];
-      const gap = place < 0 ? labels.dnf : k === 0 ? (place > 0 ? "🏁" : labels.leader) : formatInterval(view.gapMs[i]);
-      ctx.font = `${0.8 * fs}px sans-serif`;
+      const gap = place < 0 ? labels.dnf : k === 0 ? (place > 0 ? labels.place(1) /* --- plate-redesign --- (was a flag emoji) */ : labels.leader) : formatInterval(view.gapMs[i]);
+      ctx.font = textFont(0.8 * fs, 500);
       ctx.textAlign = "right";
       ctx.fillStyle = place < 0 ? "#f87171" : place > 0 ? "#a3e635" : "#a1a1aa";
       ctx.fillText(gap, x0 + w - 0.25 * rh, mid);
-      ctx.font = `${place > 0 ? "bold " : ""}${fs}px sans-serif`;
+      ctx.font = textFont(fs, place > 0 ? 700 : 500);
       ctx.textAlign = "left";
       ctx.fillStyle = "#ffffff";
       const nameX = cx + cs + 0.25 * rh;
@@ -946,7 +1042,7 @@ export class RaceLayer {
     const fade = age > CALLOUT_MS - 300 ? Math.max(0, (CALLOUT_MS - age) / 300) : 1;
     const color = c.kind === "finalLap" ? ACCENT : (race?.colors[c.a] ?? ACCENT);
     const fs = 0.034 * S * (0.85 + 0.15 * pop);
-    ctx.font = `bold ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     const maxW = (TRACK_X1 - TRACK_X0) * S;
     const shown = this.fit(ctx, text, maxW - 1.6 * fs, fs);
     const tw = ctx.measureText(shown).width;
@@ -992,7 +1088,7 @@ export class RaceLayer {
     const fs = 0.2 * S * scale;
     const x = (track.left + track.right) / 2;
     const y = track.field.cy;
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 800);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -1043,7 +1139,7 @@ export class RaceLayer {
     const ease = 1 - (1 - rise) * (1 - rise);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${0.075 * S}px sans-serif`;
+    ctx.font = clipFont(0.075 * S, 800);
     ctx.fillStyle = "#facc15";
     ctx.shadowColor = "#facc15";
     ctx.shadowBlur = 18;
@@ -1068,17 +1164,17 @@ export class RaceLayer {
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.fillStyle = "#0f172a";
-      ctx.font = `900 ${0.05 * S}px sans-serif`;
+      ctx.font = clipFont(0.05 * S, 800);
       if (h > 0.06 * S) ctx.fillText(labels.place(step.slot + 1), x, baseY - h + 0.045 * S);
       const sy = baseY - h - 0.06 * S;
       this.shapeAt(ctx, view, race, i, x, sy, 0.04 * S);
       if (step.slot === 0) this.crown(ctx, x, sy - 0.055 * S, 0.035 * S);
-      ctx.font = `bold ${0.032 * S}px sans-serif`;
+      ctx.font = textFont(0.032 * S, 700);
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
       const name = this.fit(ctx, race?.names[i] ?? `#${i + 1}`, bw, 0.032 * S);
       ctx.fillText(name, x, baseY + 0.035 * S);
-      ctx.font = `${0.025 * S}px sans-serif`;
+      ctx.font = textFont(0.025 * S, 500);
       ctx.fillStyle = "#a1a1aa";
       const time = step.slot === 0 ? formatTime(view.finishMs[i]) : formatGap(view.finishMs[i] - view.finishMs[order[0]]);
       ctx.fillText(time, x, baseY + 0.07 * S);
@@ -1089,7 +1185,7 @@ export class RaceLayer {
     // PODIUM_REST_BOTTOM of the square, closer together when there are four of them)
     if (rest.length > 0) {
       const { y0, step, fs } = podiumRestRows(rest.length);
-      ctx.font = `600 ${fs * S}px sans-serif`;
+      ctx.font = textFont(fs * S, 600);
       ctx.textAlign = "left";
       rest.forEach((i, k) => {
         const col = k % 2;
@@ -1124,13 +1220,13 @@ export class RaceLayer {
     const age = Math.max(0, t - view.cupAtMs);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${0.06 * S}px sans-serif`;
+    ctx.font = clipFont(0.06 * S, 800);
     ctx.fillStyle = ACCENT;
     ctx.shadowColor = ACCENT;
     ctx.shadowBlur = 16;
-    ctx.fillText(this.fit(ctx, `🏆 ${race.cupTitle}`.toUpperCase(), 0.92 * S, 0.06 * S), f.cx, f.top + 0.08 * S);
+    ctx.fillText(this.fit(ctx, race.cupTitle /* --- plate-redesign --- (as it is typed: no trophy emoji, no capitals) */, 0.92 * S, 0.06 * S), f.cx, f.top + 0.08 * S);
     ctx.shadowBlur = 0;
-    ctx.font = `bold ${0.03 * S}px sans-serif`;
+    ctx.font = textFont(0.03 * S, 700);
     ctx.fillStyle = "#d4d4d8";
     ctx.fillText(labels.race(cup.races), f.cx, f.top + 0.14 * S);
     const n = cup.racers;
@@ -1149,7 +1245,7 @@ export class RaceLayer {
         ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
         ctx.fillRect(x0 - 0.02 * S, y - 0.5 * rh, x1 - x0 + 0.04 * S, rh);
       }
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700);
       ctx.textAlign = "right";
       ctx.fillStyle = k < 3 ? "#facc15" : "#d4d4d8";
       ctx.fillText(String(k + 1), x0 + 1.2 * fs, y);
@@ -1157,14 +1253,14 @@ export class RaceLayer {
       ctx.fillRect(x0 + 1.6 * fs, y - 0.35 * fs, 0.7 * fs, 0.7 * fs);
       ctx.textAlign = "left";
       ctx.fillStyle = "#ffffff";
-      ctx.font = `${fs}px sans-serif`;
+      ctx.font = textFont(fs, 500);
       ctx.fillText(this.fit(ctx, race.names[i] ?? `#${i + 1}`, x1 - x0 - 8 * fs, fs), x0 + 2.7 * fs, y);
       const gained = racePoints(result, i);
       ctx.textAlign = "right";
-      ctx.font = `bold ${0.85 * fs}px sans-serif`;
+      ctx.font = textFont(0.85 * fs, 700);
       ctx.fillStyle = gained > 0 ? "#a3e635" : "#52525b";
       ctx.fillText(gained > 0 ? `+${gained}` : "·", x1 - 3.2 * fs, y);
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = clipFont(fs, 800);
       ctx.fillStyle = "#ffffff";
       ctx.fillText(`${cup.points[i]} ${labels.points}`, x1, y);
     }

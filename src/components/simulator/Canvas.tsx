@@ -132,6 +132,7 @@ import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, ha
 import { DEFAULT_HOUSE_WORDS, houseCount, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { houseDrawsVariant, houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
+import { paddleHouseRoom } from "./paddleHouseRenderer"; // --- plate-redesign --- (Paddle Keep-Up's frame: the launch ring stays inside it)
 import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -1829,7 +1830,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (raceView) {
         ctx.restore();
         ctx.save();
-        raceLayer.applyCamera(ctx, raceView);
+        raceLayer.applyCamera(ctx, raceView, raceRef.current); // (--- plate-redesign --- the options: the house look centres the corridor when the standings and the map are off)
       }
       // --- jdm-rhythm-runner --- the Beat Runner scrolls sideways with the square (its own camera, like the race)
       const rrView = engine.isRunnerMode() ? engine.getRunnerView() : null;
@@ -2412,6 +2413,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         arenaRender.showNames = teamsRef.current?.showNames ?? false;
         arenaRender.numbers = !(characterRef.current && characterRef.current.face !== "none");
         arenaRender.labels = (labelsRef.current ?? DEFAULT_LABELS).arena ?? DEFAULT_ARENA_LABELS;
+        arenaRender.ctfGoal = arenaView.game === "ctf" ? engine.getCtfSettings().scoreToWin : 0; // --- plate-redesign --- (the look's "first to 3" over the score)
+        arenaRender.trailThickness = p.trailThickness;
         arenaLayer.drawStage(ctx, arenaView, arenaRender);
       }
 
@@ -2838,7 +2841,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
-        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
         // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
         // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
         const tailMs = engine.getElapsedMs();
@@ -2852,6 +2855,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const sq = Math.min(size.width, size.height);
           // (Power Layers: the ring stays inside the field's sides and under its bar)
           if (plView) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, Math.min(HOUSE_LAUNCH.reach * sq, launch.x - plView.field.left, plView.field.right - launch.x, launch.y - plView.field.ceiling), houseLook);
+          else if (pdView) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, Math.min(HOUSE_LAUNCH.reach * sq, paddleHouseRoom(pdView, launch.x, launch.y) - houseLook.line), houseLook); // (Paddle Keep-Up: inside its frame)
           else drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, houseRingReach(launch.x, launch.y, launch.radius, HOUSE_LAUNCH.reach * sq, cx, cy, houseLook), houseLook);
         }
       }

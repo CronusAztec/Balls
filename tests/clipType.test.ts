@@ -145,6 +145,13 @@ describe("no system font stack is left in the core's files", () => {
     "src/components/simulator/stringDuelRenderer.ts",
     "src/components/simulator/landClaimRenderer.ts",
     "src/components/simulator/landClaimHouseRenderer.ts",
+    // (the fields with their own lines: A2-field)
+    "src/components/simulator/ctfHouseRenderer.ts",
+    "src/components/simulator/mazeRenderer.ts",
+    "src/components/simulator/mazeHouseRenderer.ts",
+    "src/components/simulator/raceHouseRenderer.ts",
+    "src/components/simulator/jdmRhythmRenderer.ts",
+    "src/components/simulator/paddleHouseRenderer.ts",
   ];
   it("draws every word through the clip's type: no sans-serif, serif, monospace or Georgia literal", () => {
     for (const file of FILES) {
@@ -159,6 +166,14 @@ describe("no system font stack is left in the core's files", () => {
     expect(canvas.match(/px (?:sans-serif|serif|monospace)/g)).toEqual(["px serif"]);
     expect(teams.match(/px (?:sans-serif|serif|monospace)/g)).toEqual(["px serif", "px serif"]);
     expect(teams).not.toMatch(/ui-monospace|Menlo|Consolas/);
+  });
+
+  // --- plate-redesign --- (A2-field) the race draws its words in the clip's type too; a roster's own emoji is its one sprite
+  it("keeps one glyph sprite in a system face in the race: a team's own emoji, and no word", () => {
+    const race = readFileSync(path.join(process.cwd(), "src/components/simulator/raceRenderer.ts"), "utf8");
+    expect(race.match(/px (?:sans-serif|serif|monospace)/g)).toEqual(["px serif"]);
+    expect(race).toMatch(/g\.font = "52px serif";/);
+    expect(race).not.toMatch(/Georgia|ui-monospace|Times New Roman|Menlo|Consolas/);
   });
 });
 

@@ -783,6 +783,16 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     expect(frameAt(grouped, 1000, "1\u00a0205")).toBe(1);
   });
 
+  it("ticks for a score of two when a side scores (\"2 : 1\", its colon set off by spaces), as for a whole count", () => {
+    const score = emptyHead();
+    frameAt(score, 0, "0 : 0");
+    expect(frameAt(score, 500, "0 : 0")).toBe(0);
+    expect(frameAt(score, 1000, "1 : 0")).toBe(1);
+    expect(frameAt(score, 1120, "1 : 0")).toBeCloseTo(0.25, 9);
+    expect(frameAt(score, 3000, "1 : 1")).toBe(1);
+    expect(frameAt(score, 6000, "10 : 1")).toBe(1);
+  });
+
   it("does not tick without a clock (a still, a frame from a test), and a frame with no counter keeps none", () => {
     const frame = emptyHead();
     frameAt(frame, undefined, "7");

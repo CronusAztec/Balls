@@ -11,6 +11,7 @@
  * Draw only, flat: no glow, no gradient, nothing on any clock of its own.
  */
 import { CLIP, CLIP_UNIT, clipSetColor } from "@/lib/clipLook";
+import { fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, type HouseWords } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
 
@@ -173,4 +174,75 @@ export function drawHouseLives(ctx: CanvasRenderingContext2D, x: number, y: numb
     }
   }
   ctx.restore();
+}
+
+/** A ruled list's type, square and row on a 1080 px side (the row in type sizes), and the room it keeps between a name and its number. */
+export const HOUSE_LIST = { words: 28, square: 18, row: 1.75, gap: 0.4 } as const;
+
+export interface HouseListRow {
+  /** The side's colour (its square). */
+  color: string;
+  name: string;
+  /** What it stands at: a count, a gap, a place. Tabular, right-aligned. */
+  value: string;
+  /** The row that leads, or is home: its number in the line colour, not the quiet one. */
+  strong?: boolean;
+}
+
+/** A ruled list's row height (px) on a field whose short side is `side`. */
+export function houseListRow(side: number): number {
+  return HOUSE_LIST.row * Math.max(8, (HOUSE_LIST.words * side) / CLIP_UNIT);
+}
+
+/**
+ * Standings as a ruled list, its top-left corner at (x, y), `width` wide: a row a side (its square, its name, its number
+ * right-aligned in tabular figures) and a hairline under each. No box, no pill, no fill behind a word. The names are left
+ * out for every row when the longest does not fit. It draws the first `count` rows and stops where the next would pass
+ * `bottom`. Returns the rows it drew.
+ */
+export function drawHouseList(ctx: CanvasRenderingContext2D, rows: readonly HouseListRow[], count: number, x: number, y: number, width: number, bottom: number, look: Pick<HouseFrame, "side" | "hair" | "color">): number {
+  const n = Math.min(count, rows.length);
+  if (n <= 0 || !(width > 0)) return 0;
+  const fs = Math.max(8, (HOUSE_LIST.words * look.side) / CLIP_UNIT);
+  const sq = Math.max(5, (HOUSE_LIST.square * look.side) / CLIP_UNIT);
+  const row = HOUSE_LIST.row * fs;
+  const gap = HOUSE_LIST.gap * fs;
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.font = textFont(fs, 500);
+  ctx.textBaseline = "middle";
+  let widest = 0;
+  let longest = 0;
+  for (let i = 0; i < n; i++) {
+    widest = Math.max(widest, tabularWidth(ctx, rows[i].value));
+    longest = Math.max(longest, ctx.measureText(rows[i].name).width);
+  }
+  if (sq + gap + widest > width) {
+    ctx.restore();
+    return 0;
+  }
+  const named = sq + gap + longest + gap + widest <= width;
+  const rule = Math.max(1, look.hair / 3);
+  let drawn = 0;
+  for (let i = 0; i < n; i++) {
+    const top = y + i * row;
+    if (top + row > bottom) break;
+    const mid = top + row / 2;
+    ctx.fillStyle = rows[i].color;
+    ctx.fillRect(x, mid - sq / 2, sq, sq);
+    if (named) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = look.color;
+      ctx.fillText(rows[i].name, x + sq + gap, mid);
+    }
+    ctx.fillStyle = rows[i].strong ? look.color : CLIP.dim;
+    fillTabular(ctx, rows[i].value, x + width, mid, "right");
+    ctx.fillStyle = CLIP.ghost;
+    ctx.fillRect(x, top + row - rule, width, rule);
+    drawn++;
+  }
+  ctx.restore();
+  return drawn;
 }

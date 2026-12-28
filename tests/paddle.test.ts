@@ -480,10 +480,10 @@ describe("Paddle Keep-Up's controller tag", () => {
 
   it("names the Skill the controller plays: 85% as typed, 100% for a Skill of 1 or past it", () => {
     expect([paddleControllerTag("AUTO", 0.85), paddleControllerTag("AUTO", 1), paddleControllerTag("AUTO", 3)]).toEqual(["AUTO · 85%", "AUTO · 100%", "AUTO · 100%"]);
-    expect(overlayTexts({ auto: true, skill: 3 })).toContain("AUTO · 100%");
+    expect(overlayTexts({ auto: true, skill: 3 })).toContain("Auto · 100%");
     expect(overlayTexts({ auto: true, skill: 3 }).some((t) => t.includes("300%"))).toBe(false);
-    expect(overlayTexts({ auto: true, skill: 0.85 })).toContain("AUTO · 85%");
-    expect(overlayTexts({ auto: false, skill: 3 }).some((t) => t.startsWith("AUTO"))).toBe(false);
+    expect(overlayTexts({ auto: true, skill: 0.85 })).toContain("Auto · 85%");
+    expect(overlayTexts({ auto: false, skill: 3 }).some((t) => t.startsWith("Auto"))).toBe(false);
   });
 });
 

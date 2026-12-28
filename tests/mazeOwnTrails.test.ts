@@ -1,6 +1,7 @@
 // Round four (M1.2, D12): Maze Escape's start look – own-colour trails a shade darker than their racers, the banner's caption left to
 // the red trail, and a scoreboard that reads (mazeRenderer.ts). Draw-only.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sentenceCase } from "@/components/simulator/clipType";
 import { DEFAULT_MAZE_LABELS, MAZE_OWN_TRAIL_CONTRAST, MAZE_OWN_TRAIL_MIX, MAZE_OWN_TRAIL_MIX_MAX, MazeLayer, mazeHudFont, mazeOwnTrailColor, type MazeRenderOptions } from "@/components/simulator/mazeRenderer";
 import { contrast, luminance } from "@/components/simulator/endBanner";
 import { MZ_PALETTE, DEFAULT_MAZE_SETTINGS } from "@/lib/physics/modes/maze";
@@ -130,7 +131,7 @@ describe("--- maze-own-trails --- the start look on the canvas", () => {
     const own = drawn(startLook(), 1);
     expect(own.view.verdict).toBe("exit");
     expect(own.layer.bannerDrawn).toBe(true);
-    expect(own.drawn.some((t) => t.endsWith("ESCAPED"))).toBe(true);
+    expect(own.drawn.some((t) => t.endsWith("escaped"))).toBe(true);
     expect(own.drawn).not.toContain(DEFAULT_MAZE_LABELS.caption);
     const red = drawn(redLook(), 1);
     expect(red.drawn).toContain(DEFAULT_MAZE_LABELS.caption);
@@ -167,7 +168,7 @@ describe("--- maze-scoreboard --- the HUD reads", () => {
       // the racers' names drawn at the HUD's font, right of the maze (and its glow)
       const f = run.view.field;
       for (let i = 0; i < run.view.count; i++) {
-        const name = run.texts.find((t) => t.text === MZ_PALETTE[i].name);
+        const name = run.texts.find((t) => t.text === sentenceCase(MZ_PALETTE[i].name)); // --- plate-redesign --- (the canvas writes a palette name in sentence case: "Snow")
         expect(name, `${where} ${MZ_PALETTE[i].name}`).toBeDefined();
         expect(px(name!.font), where).toBeGreaterThanOrEqual(side === 450 ? 10 : 0.95 * mazeHudFont(side));
         expect(name!.x, where).toBeGreaterThan(f.left + f.width);

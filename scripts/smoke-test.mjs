@@ -17743,13 +17743,14 @@ await smokeBlock("code-obfuscation", async () => {
   // found by the director's "near-disaster" string, which survives obfuscation (the string array is off) – sits in a shared
   // numbered chunk of the simulator page, not in its page chunk, and that chunk is obfuscated as well (inverted for OBFUSCATE=0).
   // --- obfuscator-marks --- (round four S1.2) So is the mode drawing's numbered chunk (studio-chunk-split,
-  // scripts/lib/studio-chunks.cjs), found by the renderers' "FLASHING LIGHTS" badge, a string that survives the same way
-  // (with its space written as \x20 once obfuscated).
+  // scripts/lib/studio-chunks.cjs), found by the renderers' "Flashing lights" badge, a string that survives the same way
+  // (with its space written as \x20 once obfuscated). --- plate-redesign --- It was "FLASHING LIGHTS": canvas words are in
+  // sentence case now, and four renderers hold this default label (Maze, Territory, String Battle, Power Layers).
   {
     const shared = [...new Set(simHtml.match(/_next\/static\/chunks\/\d+-[0-9a-f]+\.js/g) || [])];
     const engine = [];
     const drawing = []; // --- obfuscator-marks ---
-    const drawingBadge = /FLASHING(?: |\\x20)LIGHTS/;
+    const drawingBadge = /Flashing(?: |\\x20)lights/;
     for (const rel of shared) {
       const r = await page.request.get(`${BASE}/${rel}`);
       const text = r.ok() ? await r.text() : "";

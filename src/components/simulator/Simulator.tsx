@@ -4700,6 +4700,9 @@ export default function Simulator() {
         ctfSub: (a, b) => fill("ArenaGames.ctfSub", { a, b }),
         zone: t("ArenaGames.zone"),
         names: Array.from({ length: 20 }, (_, i) => t(`ArenaGames.name${i + 1}`)),
+        firstTo: (n) => fill("ArenaGames.canvasFirstTo", { n }), // --- plate-redesign --- (Capture the Flag in the house look: the labels over the score)
+        finalScore: t("ArenaGames.canvasFinalScore"),
+        timeScore: t("ArenaGames.canvasTimeScore"),
       },
       // --- jdm-rhythm-runner ---
       jdmRhythm: {
@@ -4717,6 +4720,8 @@ export default function Simulator() {
         winSub: (best) => fill("JdmRhythm.winSub", { best }),
         streak: (n) => fill("JdmRhythm.streak", { n }),
         moveHint: t("JdmRhythm.moveHint"),
+        catches: t("JdmRhythm.canvasCatches"), // --- plate-redesign --- (Paddle Keep-Up in the house look: the labels over the count and a win's result)
+        bestStreak: t("JdmRhythm.canvasBestStreak"),
       },
       // --- gerald-vortex ---
       vortex: {
@@ -4853,6 +4858,7 @@ export default function Simulator() {
         timeUp: t("Maze.canvasTimeUp"),
         closest: (name) => t("Maze.canvasClosest").replace("[name]", () => name),
         caption: t("Maze.canvasCaption"),
+        toExit: t("Maze.canvasToExit"), // --- plate-redesign --- (Maze in the house look: the label over the leader's count)
         team: (n) => fill("Simulator.canvasTeamFallback", { n }),
       },
       // --- beat-drop ---
@@ -5086,6 +5092,8 @@ export default function Simulator() {
         place: (n) => (n >= 1 && n <= 3 ? t(`Simulator.canvasRacePlace${n}`) : fill("Simulator.canvasRacePlaceN", { n })),
         race: (n) => fill("Simulator.canvasRaceNumber", { n }),
         points: t("Simulator.canvasRacePoints"),
+        lapWord: t("Simulator.canvasRaceLapWord"), // --- plate-redesign --- (the race in the house look: the labels over the head block's count)
+        leads: t("Simulator.canvasRaceLeads"),
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

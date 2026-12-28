@@ -1,6 +1,12 @@
 import { CAMERA_AT, FINISH_HOLD_SEC, MAX_RR_PARTICLES, RR_PARTICLE_GRAVITY, RR_TRAIL, VIEW_UNITS, type RunnerView } from "@/lib/physics/modes/runner";
 import { GAME_OVER_HOLD_SEC, MAX_PD_PARTICLES, PD_ASPECT, PD_CEILING, PD_PLATFORM, PD_THICKNESS, playedSkill, type PaddleView } from "@/lib/physics/modes/paddle"; // (--- uncap-all --- (review fix) playedSkill: the controller's tag)
 import { EndBannerLayer } from "./endBanner"; // --- verdict-plate ---
+// --- plate-redesign --- (Paddle Keep-Up in the house look: paddleHouseRenderer.ts draws it; every word of both modes in the clip's type)
+import { handCounter } from "@/lib/recording/headBlock";
+import { CLIP } from "@/lib/clipLook";
+import { clipFont, textFont } from "./clipType";
+import { drawPaddleHouseBand, drawPaddleHouseWorld } from "./paddleHouseRenderer";
+import { houseFrame } from "./ringHouseRenderer";
 
 /**
  * Canvas side of feature jdm-rhythm-runner (lib/physics/modes/runner.ts and paddle.ts have the physics).
@@ -46,23 +52,28 @@ export interface JdmRhythmLabels {
   winSub?: (best: number) => string;
   streak: (n: number) => string;
   moveHint: string;
+  // --- plate-redesign --- (Paddle Keep-Up in the house look: the labels over the head block's count and over a win's result)
+  catches?: string;
+  bestStreak?: string;
 }
 
 export const DEFAULT_JDM_RHYTHM_LABELS: JdmRhythmLabels = {
   complete: "LEVEL COMPLETE!",
   completeSub: (jumps, onBeat, landings) => `${jumps} jumps · ${onBeat}/${landings} landings on the beat`,
   attempt: (n) => `ATTEMPT ${n}`,
-  auto: "AUTO",
+  auto: "Auto",
   jumpHint: "SPACE to jump",
   bpm: (bpm) => `♩ ${bpm} BPM`,
-  score: "SCORE",
-  miss: "MISS!",
-  gameOver: "GAME OVER",
+  score: "Score",
+  miss: "Miss.",
+  gameOver: "Game over.",
   gameOverSub: (hits, best) => `Score ${hits} · best streak ${best}`,
-  win: (n) => `${n} ${n === 1 ? "CATCH" : "CATCHES"}!`, // --- finales-in-clip --- (review fix: one catch)
+  win: (n) => `${n} ${n === 1 ? "catch" : "catches"}.`, // --- finales-in-clip --- (review fix: one catch)
   winSub: (best) => `Goal reached · best streak ${best}`,
   streak: (n) => `${n} in a row`,
   moveHint: "← → or the pointer moves the platform",
+  catches: "catches",
+  bestStreak: "best streak",
 };
 
 export interface JdmRhythmRenderOptions {
@@ -105,7 +116,7 @@ const GOLD = "#fde047";
 const TWO_PI = Math.PI * 2;
 
 function bannerText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fs: number, color: string) {
-  ctx.font = `900 ${fs}px sans-serif`;
+  ctx.font = clipFont(fs, 800);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -120,7 +131,7 @@ function bannerText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
 }
 
 function subText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fs: number, color = "#f4f4f5") {
-  ctx.font = `700 ${fs}px sans-serif`;
+  ctx.font = textFont(fs, 700);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
@@ -132,8 +143,8 @@ function subText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 /** Fits a font size so `text` is at most `maxWidth` wide (bold). */
-function fitFont(ctx: CanvasRenderingContext2D, text: string, fs: number, maxWidth: number, weight = 900): number {
-  ctx.font = `${weight} ${fs}px sans-serif`;
+function fitFont(ctx: CanvasRenderingContext2D, text: string, fs: number, maxWidth: number, weight = 800): number {
+  ctx.font = weight >= 800 ? clipFont(fs, weight) : textFont(fs, weight); // (the face `bannerText()` and `subText()` then draw in)
   const w = ctx.measureText(text).width;
   return w > maxWidth ? (fs * maxWidth) / Math.max(1, w) : fs;
 }
@@ -531,14 +542,14 @@ export class RunnerLayer {
     ctx.fillStyle = o.wallColor(0);
     ctx.fillRect(bx, by, barW * pct, barH);
     const fs = Math.max(11, 0.032 * side);
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 700);
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#f4f4f5";
     ctx.fillText(`${Math.floor(100 * pct)}%`, bx + barW + 0.6 * fs, by + barH / 2);
     // The tempo badge (and AUTO), top left of the square; the attempt counter top right.
     const bfs = Math.max(10, 0.026 * side);
-    ctx.font = `700 ${bfs}px sans-serif`;
+    ctx.font = textFont(bfs, 600);
     ctx.textAlign = "left";
     ctx.fillStyle = "rgba(244, 244, 245, 0.85)";
     const beatAlpha = 0.45 + 0.55 * view.beatPulse;
@@ -602,6 +613,8 @@ export class PaddleLayer {
   /** --- paddle-look --- The big score's text, made again only when the score changes. */
   private scoreHits = -1;
   private scoreText = "";
+  /** --- plate-redesign --- The ball's colour of the frame's `drawWorld()` (the lives are squares of it). */
+  private houseBall: string = CLIP.vermilion;
 
   drawWorld(ctx: CanvasRenderingContext2D, view: PaddleView, o: JdmRhythmRenderOptions) {
     const f = view.field;
@@ -609,6 +622,14 @@ export class PaddleLayer {
     const X = (x: number) => f.left + x * s;
     const Y = (y: number) => f.top + y * s;
     const t = view.timeSec;
+    // --- plate-redesign --- the house look: a bone frame, a flat bar, the hatch under it (paddleHouseRenderer.ts)
+    const h = houseFrame();
+    if (h) {
+      if (view.inPlay) this.houseBall = o.bodyColor; // (between two balls and after the last one the canvas has no ball to take the colour from)
+      drawPaddleHouseWorld(ctx, view, h, o.bodyColor);
+      this.particlesDrawn = 0;
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     // The field.
@@ -627,7 +648,7 @@ export class PaddleLayer {
       this.scoreText = String(view.hits);
     }
     const big = Math.min(0.62 * f.width, 0.3 * s) * (1 + 0.12 * glow);
-    ctx.font = `900 ${big.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(Number(big.toFixed(1)), 800);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const overFade = view.over ? Math.max(0, 1 - (t - view.overSec) / 0.3) : 1; // (gone under the win card and GAME OVER)
@@ -765,13 +786,45 @@ export class PaddleLayer {
     const cx = f.left + f.width / 2;
     const t = view.timeSec;
     const band = PD_CEILING * s;
+    // --- plate-redesign --- the house look: the catches are the head block's counter ("7 / 20" under "catches"), the end its
+    // verdict ("20 catches." with the best streak, or "Game over." with the catches as the result), and over the frame only
+    // the lives as squares in the ball's colour. No word over the field, no veil.
+    const h = houseFrame();
+    if (h) {
+      const goalOf = view.settings.goal ?? 0;
+      const catches = L.catches ?? DEFAULT_JDM_RHYTHM_LABELS.catches!;
+      if (view.over) {
+        const words = this.endBanner.text;
+        words.title = view.won ? (L.win ?? DEFAULT_JDM_RHYTHM_LABELS.win!)(view.hits) : L.gameOver;
+        words.sub = "";
+        words.color = "";
+        words.swatch = undefined;
+        words.maxWidth = f.width;
+        words.result = view.won
+          ? { value: String(view.bestStreak), label: L.bestStreak ?? DEFAULT_JDM_RHYTHM_LABELS.bestStreak! }
+          : { value: String(view.hits), unit: goalOf > 0 ? `/ ${goalOf}` : "", label: catches };
+        this.endBanner.drawAt(ctx, words, cx, f.top + 0.44 * s, s, 1000 * Math.max(0, t - view.overSec));
+      } else handCounter({ value: String(view.hits), unit: goalOf > 0 ? `/ ${goalOf}` : "", label: catches });
+      drawPaddleHouseBand(ctx, view, h, this.houseBall, !exporting && view.settings.auto ? paddleControllerTag(L.auto, view.settings.skill) : "");
+      if (!view.settings.auto && t < 3) {
+        ctx.save();
+        ctx.font = textFont(Math.max(12, fitFont(ctx, L.moveHint, 0.03 * s, 0.9 * f.width, 500)));
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CLIP.dim;
+        ctx.fillText(L.moveHint, cx, f.top + 0.45 * s);
+        ctx.restore();
+      }
+      this.endBanner.endFrame();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     // Score, big, in the band over the ceiling (it pops on a catch).
     const hitAge = t - view.lastHitSec;
     const pop = hitAge >= 0 && hitAge < 0.2 ? 1 + 0.25 * (1 - hitAge / 0.2) : 1;
     const fs = 0.5 * band * pop;
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 800);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#f4f4f5";
@@ -780,35 +833,34 @@ export class PaddleLayer {
     const goal = view.settings.goal ?? 0;
     if (goal > 0) {
       const w = ctx.measureText(String(view.hits)).width;
-      ctx.font = `800 ${0.26 * band}px sans-serif`;
+      ctx.font = clipFont(0.26 * band, 700);
       ctx.textAlign = "left";
       ctx.fillStyle = view.won ? GOLD : "rgba(244, 244, 245, 0.55)";
       ctx.fillText(`/${goal}`, cx + w / 2 + 0.04 * band, f.top + 0.62 * band);
       ctx.textAlign = "center";
     }
     const lfs = 0.2 * band;
-    ctx.font = `700 ${lfs}px sans-serif`;
+    ctx.font = textFont(lfs, 600);
     ctx.fillStyle = "rgba(244, 244, 245, 0.6)";
     ctx.fillText(L.score, cx, f.top + 0.16 * band);
-    // Lives: one heart per miss still allowed + the ball in play.
+    // Lives: one square per miss still allowed + the ball in play (--- plate-redesign --- they were heart glyphs: no emoji
+    // on a canvas, in any look; the same colours, places and count).
     const lives = view.settings.misses + 1;
     const left = Math.max(0, lives - view.misses);
     const hs = 0.22 * band;
-    ctx.font = `${hs}px sans-serif`;
-    ctx.textAlign = "left";
     for (let i = 0; i < lives && i < 10; i++) {
       ctx.globalAlpha = i < left ? 1 : 0.25;
       ctx.fillStyle = i < left ? "#f43f5e" : "#71717a";
-      ctx.fillText("♥", f.left + 0.03 * f.width + i * 1.05 * hs, f.top + 0.5 * band);
+      ctx.fillRect(f.left + 0.03 * f.width + i * 1.05 * hs + 0.14 * hs, f.top + 0.5 * band - 0.36 * hs, 0.72 * hs, 0.72 * hs);
     }
     ctx.globalAlpha = 1;
     // The streak (right) and the controller (auto) or the controls hint (manual).
     ctx.textAlign = "right";
-    ctx.font = `800 ${(exporting ? 0.24 : 0.18) * band}px sans-serif`; // (--- paddle-look --- review fix: bigger in a clip, where the AUTO tag under it is left out)
+    ctx.font = textFont((exporting ? 0.24 : 0.18) * band, 700); // (--- paddle-look --- review fix: bigger in a clip, where the AUTO tag under it is left out)
     ctx.fillStyle = view.streak >= 10 ? GOLD : "rgba(244, 244, 245, 0.75)";
     if (view.streak >= 2) ctx.fillText(L.streak(view.streak), f.left + 0.97 * f.width, f.top + (exporting ? 0.5 : 0.36) * band);
     ctx.fillStyle = "rgba(244, 244, 245, 0.5)";
-    ctx.font = `600 ${0.15 * band}px sans-serif`;
+    ctx.font = textFont(0.15 * band, 600);
     if (!exporting) ctx.fillText(view.settings.auto ? paddleControllerTag(L.auto, view.settings.skill) : "", f.left + 0.97 * f.width, f.top + 0.68 * band); // --- uncap-all --- (review fix) (the Skill it plays)
     if (!view.settings.auto && t < 3) subText(ctx, L.moveHint, cx, f.top + 0.45 * s, Math.max(12, fitFont(ctx, L.moveHint, 0.035 * s, 0.92 * f.width, 700)), GOLD);
     // MISS!
@@ -832,6 +884,8 @@ export class PaddleLayer {
       words.title = view.won ? (L.win ?? DEFAULT_JDM_RHYTHM_LABELS.win!)(view.hits) : L.gameOver;
       words.sub = view.won ? (L.winSub ?? DEFAULT_JDM_RHYTHM_LABELS.winSub!)(view.bestStreak) : L.gameOverSub(view.hits, view.bestStreak);
       words.color = view.won ? GOLD : "#f87171";
+      words.swatch = undefined; // --- plate-redesign --- (the house look's result is not this plate's)
+      words.result = undefined;
       words.maxWidth = f.width;
       this.endBanner.drawAt(ctx, words, cx, f.top + 0.44 * s, s, 1000 * age);
     }

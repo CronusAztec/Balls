@@ -4,6 +4,7 @@ import { EndBannerLayer } from "./endBanner"; // --- verdict-plate ---
 // --- plate-redesign --- (Square Battle Royale in the house look: battleHouseRenderer.ts draws it; every word in the clip's type)
 import { handCounter } from "@/lib/recording/headBlock";
 import { drawBattleHouseBodies, drawBattleHouseStage } from "./battleHouseRenderer";
+import { drawCtfHouseBand, drawCtfHouseBodies, drawCtfHouseStage } from "./ctfHouseRenderer"; // (Capture the Flag in the look)
 import { clipFont, textFont } from "./clipType";
 import { houseFrame } from "./ringHouseRenderer";
 import { houseSideColor, houseSideName, sideWords } from "./sideHouse";
@@ -51,6 +52,12 @@ export interface ArenaLabels {
   zone: string;
   /** Built-in names of the squares / teams (index = square or team; colour names). */
   names: readonly string[];
+  // --- plate-redesign --- (Capture the Flag in the house look: the labels over the head block's score)
+  /** "first to [n]" with the captures that win filled in. */
+  firstTo?: (n: number) => string;
+  /** Over the final score: a game won on captures, and one the clock ended. */
+  finalScore?: string;
+  timeScore?: string;
 }
 
 export const DEFAULT_ARENA_LABELS: ArenaLabels = {
@@ -58,12 +65,15 @@ export const DEFAULT_ARENA_LABELS: ArenaLabels = {
   wins: (name) => `${name} wins.`,
   draw: "Draw.",
   left: (n) => `${n} left`,
-  capture: "CAPTURE!",
-  time: "TIME!",
+  capture: "Capture.",
+  time: "Time.",
   battleSub: (kos, hp) => `Knockouts: ${kos} · Health: ${hp}`,
   ctfSub: (a, b) => `${a} – ${b}`,
   zone: "zone closing",
   names: ["Red", "Blue", "Green", "Gold", "Purple", "Orange", "Pink", "Cyan", "Lime", "Teal", "Coral", "Indigo", "Mint", "Violet", "Amber", "Sky", "Rose", "Olive", "Navy", "Snow"],
+  firstTo: (n) => `first to ${n}`,
+  finalScore: "final score",
+  timeScore: "when time ran out",
 };
 
 /** A roster entry of the Teams feature (names and colours win over the built-in ones). */
@@ -87,6 +97,11 @@ export interface ArenaRenderOptions {
   /** Draw the HP number inside the squares (off while ball faces cover them). */
   numbers: boolean;
   labels: ArenaLabels;
+  // --- plate-redesign --- (Capture the Flag in the house look)
+  /** The captures that win the game (the label over the score: "first to 3"); 0 or missing: no label. */
+  ctfGoal?: number;
+  /** The Trail Thickness setting (the squares' tails). */
+  trailThickness?: number;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -173,7 +188,7 @@ export class ArenaLayer {
     const teams = view.game === "ctf" ? 2 : view.count;
     // --- plate-redesign --- the house look: a square takes the ordered set's colour and its name (sideHouse.ts), a roster's
     // own colour and name stay (its emoji does not: no emoji in a clip's words)
-    const house = view.game === "battle" && houseFrame() !== null;
+    const house = houseFrame() !== null; // (the battle: battleHouseRenderer.ts; Capture the Flag: ctfHouseRenderer.ts, vermilion against cobalt)
     const sides = house ? sideWords().names : o.labels.names;
     if (view.generation === this.generation && o.roster === this.roster && sides === this.namesSource && house === this.house && this.names.length === teams) return;
     this.generation = view.generation;
@@ -201,10 +216,12 @@ export class ArenaLayer {
     const f = view.field;
     if (!f) return;
     this.beginFrame(view, o);
-    // --- plate-redesign --- the house look: the field, the hatch and the zone's edge, flat (battleHouseRenderer.ts)
-    const h = view.game === "battle" ? houseFrame() : null;
+    // --- plate-redesign --- the house look: the field, the hatch and the zone's edge, flat (battleHouseRenderer.ts); the
+    // halves, the bases and the flags of Capture the Flag (ctfHouseRenderer.ts)
+    const h = houseFrame();
     if (h) {
-      drawBattleHouseStage(ctx, view, h, this.houseColor);
+      if (view.game === "ctf") drawCtfHouseStage(ctx, view, h, this.houseColor);
+      else drawBattleHouseStage(ctx, view, h, this.houseColor);
       return;
     }
     const now = view.timeMs;
@@ -488,9 +505,11 @@ export class ArenaLayer {
   drawBodies(ctx: CanvasRenderingContext2D, balls: readonly Ball[], view: ArenaView, o: ArenaRenderOptions) {
     this.beginFrame(view, o);
     // --- plate-redesign --- the house look: flat tiles, their health a numeral and a hairline, the fallen as ghosts
-    const h = view.game === "battle" ? houseFrame() : null;
+    const h = houseFrame();
     if (h) {
-      this.squaresDrawn = drawBattleHouseBodies(ctx, balls, view, h, this.houseColor, { showTrails: o.showTrails, numbers: o.numbers, nameOf: o.showNames && o.roster && o.roster.length > 0 ? this.houseName : null });
+      const nameOf = o.showNames && o.roster && o.roster.length > 0 ? this.houseName : null;
+      if (view.game === "ctf") this.squaresDrawn = drawCtfHouseBodies(ctx, balls, view, h, this.houseColor, { showTrails: o.showTrails, trailThickness: o.trailThickness ?? 0.8, nameOf });
+      else this.squaresDrawn = drawBattleHouseBodies(ctx, balls, view, h, this.houseColor, { showTrails: o.showTrails, numbers: o.numbers, nameOf });
       return;
     }
     const now = view.timeMs;
@@ -682,6 +701,27 @@ export class ArenaLayer {
         for (let k = 0; k < view.count; k++) if (view.alive[k]) alive++;
         handCounter({ value: String(alive), unit: `/ ${view.count}`, label: W.left });
       }
+      this.endBanner.endFrame();
+      return;
+    }
+    // --- plate-redesign --- Capture the Flag in the look: the score is the head block's counter ("2 : 1" under "first to 3",
+    // the left number the left half's), the winner its verdict with the side's colour as a square and the final score as
+    // the result; over the field only the two names with their squares and the time left. No banner, no confetti.
+    const hc = view.game === "ctf" ? houseFrame() : null;
+    if (hc) {
+      const score = `${view.scores[0] ?? 0} : ${view.scores[1] ?? 0}`;
+      if (view.finished) {
+        const winner = view.winner;
+        const words = this.endBanner.text;
+        words.title = winner >= 0 ? o.labels.wins(this.nameOf(winner)) : o.labels.draw;
+        words.sub = "";
+        words.color = winner >= 0 ? this.colorOf(winner) : "";
+        words.swatch = winner >= 0 ? this.colorOf(winner) : undefined;
+        words.result = { value: score, label: (view.byTime ? o.labels.timeScore : o.labels.finalScore) ?? "" };
+        this.endBanner.drawAt(ctx, words, left + side / 2, top + 0.46 * side, side, view.timeMs - view.finishMs);
+      } else handCounter({ value: score, label: o.ctfGoal && o.ctfGoal > 0 && o.labels.firstTo ? o.labels.firstTo(o.ctfGoal) : "" });
+      const secs = Math.ceil(Math.max(0, view.timeLimitSec - view.timeMs / 1000) - 1e-6);
+      drawCtfHouseBand(ctx, view, hc, this.houseColor, this.houseName, view.timeLimitSec > 0 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : "");
       this.endBanner.endFrame();
       return;
     }

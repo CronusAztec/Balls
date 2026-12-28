@@ -542,7 +542,7 @@ describe("the race's podium", () => {
   it("draws no FINISH label behind the podium and slides a row that changes place over the others on its own card", () => {
     const source = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/raceRenderer.ts"), "utf8");
     expect(source).toMatch(/this\.drawFinish\(ctx, track, endScreen \? "" : labels\.finish\)/);
-    expect(source).toMatch(/if \(text\) this\.label\(ctx, `🏁 \$\{text\}`/);
+    expect(source).toMatch(/if \(text\) this\.label\(ctx, text, track\.left \+ track\.width \/ 2, track\.finishY/);
     expect(source).toMatch(/if \(y === target\) rowOrder\[resting\+\+\] = k;\s+else rowOrder\[--moving\] = k;/);
     expect(source).toMatch(/if \(slot >= resting\) \{\s+ctx\.fillStyle = "#101014";/);
   });
@@ -874,7 +874,7 @@ describe("the verdicts the modes draw themselves, on the plate (round two, B6)",
         layer.drawOverlay(g, PORTRAIT.width, PORTRAIT.height, view, ARENA_OPTIONS);
         const winner = view.winner >= 0 ? DEFAULT_ARENA_LABELS.wins(layer.nameOf(view.winner)) : DEFAULT_ARENA_LABELS.draw;
         expect(layer.endBanner.text.title, `${mode} ${seed}`).toBe(winner);
-        if (mode === "ctf" && view.byTime) expect(layer.endBanner.text.sub).toMatch(/^TIME! /);
+        if (mode === "ctf" && view.byTime) expect(layer.endBanner.text.sub).toMatch(/^Time\. /);
         const order = plateOrder(canvas.ctx.calls, layer.endBanner, 1080, g);
         expect(order.titleAt, `${mode} ${seed}`).toBeGreaterThan(0);
         expect(order.border).toEqual(["stroke", "stroke"]);
@@ -915,7 +915,7 @@ describe("the verdicts the modes draw themselves, on the plate (round two, B6)",
       const pc = fakeCanvas(PORTRAIT.width, PORTRAIT.height);
       const pg = pc.ctx as unknown as CanvasRenderingContext2D;
       pd.drawOverlay(pg, view, DEFAULT_JDM_RHYTHM_LABELS, true);
-      expect(pd.endBanner.text.title).toBe(won ? "20 CATCHES!" : "GAME OVER");
+      expect(pd.endBanner.text.title).toBe(won ? "20 catches." : "Game over.");
       const po = plateOrder(pc.ctx.calls, pd.endBanner, view.field.size, pg);
       expect(po.border).toEqual(["stroke", "stroke"]);
       expect(po.after).toEqual(po.words);

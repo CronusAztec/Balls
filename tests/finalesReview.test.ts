@@ -285,8 +285,8 @@ describe("--- finales-in-clip --- (review fix) the IN PHASE card", () => {
 describe("--- finales-in-clip --- (review fix) Paddle's win card counts in each language", () => {
   it("says one catch and the Polish few and many", () => {
     const fmt = (messages: { JdmRhythm: { win: string } }, locale: string, n: number) => String(new IntlMessageFormat(messages.JdmRhythm.win, locale).format({ n }));
-    expect([fmt(en, "en", 1), fmt(en, "en", 20)]).toEqual(["1 CATCH!", "20 CATCHES!"]);
-    expect([fmt(pl, "pl", 1), fmt(pl, "pl", 22), fmt(pl, "pl", 20), fmt(pl, "pl", 25)]).toEqual(["1 ZŁAPANIE!", "22 ZŁAPANIA!", "20 ZŁAPAŃ!", "25 ZŁAPAŃ!"]);
-    expect([fmt(es, "es", 1), fmt(es, "es", 20)]).toEqual(["¡1 ATRAPADA!", "¡20 ATRAPADAS!"]);
+    expect([fmt(en, "en", 1), fmt(en, "en", 20)]).toEqual(["1 catch.", "20 catches."]);
+    expect([fmt(pl, "pl", 1), fmt(pl, "pl", 22), fmt(pl, "pl", 20), fmt(pl, "pl", 25)]).toEqual(["1 złapanie.", "22 złapania.", "20 złapań.", "25 złapań."]);
+    expect([fmt(es, "es", 1), fmt(es, "es", 20)]).toEqual(["1 atrapada.", "20 atrapadas."]);
   });
 });

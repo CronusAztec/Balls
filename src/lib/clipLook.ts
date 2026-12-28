@@ -64,6 +64,10 @@ export const HOUSE_MODES: readonly string[] = [
   "territory", // (territoryHouseRenderer.ts)
   "stringBattle", // (its web style: stringBattleHouseRenderer.ts)
   "landClaim", // (its wall layout: landClaimHouseRenderer.ts)
+  "ctf", // (the fields with their own lines: ctfHouseRenderer.ts, vermilion against cobalt)
+  "maze", // (mazeHouseRenderer.ts)
+  "race", // (raceHouseRenderer.ts)
+  "paddle", // (paddleHouseRenderer.ts)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

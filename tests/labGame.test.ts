@@ -410,14 +410,14 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
   it("Race's podium in the canvas's own words: the first three home with their places, '#n' without a name, none with no finisher", () => {
     const en: Pick<RaceLabels, "podium" | "place"> = DEFAULT_RACE_LABELS;
     const names = ["Red", "Blue", "Green", "Gold", "Pink"];
-    expect(podiumSaid({ finishOrder: [2, 1, 3, 0, 4] }, names, en)).toBe("PODIUM: 1st Green, 2nd Blue, 3rd Gold");
-    expect(podiumSaid({ finishOrder: [4, 0] }, names, en)).toBe("PODIUM: 1st Pink, 2nd Red");
+    expect(podiumSaid({ finishOrder: [2, 1, 3, 0, 4] }, names, en)).toBe("Podium: 1st Green, 2nd Blue, 3rd Gold");
+    expect(podiumSaid({ finishOrder: [4, 0] }, names, en)).toBe("Podium: 1st Pink, 2nd Red");
     expect(podiumSaid({ finishOrder: [] }, names, en)).toBe("");
     // a racer the roster does not name is "#n", as on the podium; so is every racer without a roster
-    expect(podiumSaid({ finishOrder: [0, 6, 1] }, names, en)).toBe("PODIUM: 1st Red, 2nd #7, 3rd Blue");
-    expect(podiumSaid({ finishOrder: [1, 0, 2] }, null, en)).toBe("PODIUM: 1st #2, 2nd #1, 3rd #3");
+    expect(podiumSaid({ finishOrder: [0, 6, 1] }, names, en)).toBe("Podium: 1st Red, 2nd #7, 3rd Blue");
+    expect(podiumSaid({ finishOrder: [1, 0, 2] }, null, en)).toBe("Podium: 1st #2, 2nd #1, 3rd #3");
     // the page's labels: each locale's podium word and places (Simulator.canvasRace*), as Simulator.tsx hands them to the canvas
-    const said: Record<string, string> = { en: "PODIUM: 1st Green, 2nd Blue, 3rd Gold", pl: "PODIUM: 1. Green, 2. Blue, 3. Gold", es: "PODIO: 1.º Green, 2.º Blue, 3.º Gold" };
+    const said: Record<string, string> = { en: "Podium: 1st Green, 2nd Blue, 3rd Gold", pl: "Podium: 1. Green, 2. Blue, 3. Gold", es: "Podio: 1.º Green, 2.º Blue, 3.º Gold" };
     for (const [locale, messages] of Object.entries(MESSAGES)) {
       const C = messages.Simulator as Record<string, string>;
       const labels = { podium: C.canvasRacePodium, place: (n: number) => (n >= 1 && n <= 3 ? C[`canvasRacePlace${n}`] : C.canvasRacePlaceN.replace("[n]", String(n))) };
@@ -460,13 +460,13 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     expect(view.finishOrder.length).toBeGreaterThanOrEqual(3);
     layer.drawOverlay(ctxOf(), view, race, 0, 16);
     const [a, b, c] = view.finishOrder;
-    expect(layer.verdictTitle).toBe(`PODIUM: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
+    expect(layer.verdictTitle).toBe(`Podium: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
     // without the page's options the canvas draws "#n" and its own labels, and says them
     layer.drawOverlay(ctxOf(), view, null, 0, 16);
-    expect(layer.verdictTitle).toBe(`PODIUM: 1st #${a + 1}, 2nd #${b + 1}, 3rd #${c + 1}`);
+    expect(layer.verdictTitle).toBe(`Podium: 1st #${a + 1}, 2nd #${b + 1}, 3rd #${c + 1}`);
     // the cup's table is the race's end screen too: the region still says the race's podium
     layer.drawOverlay(ctxOf(), { ...view, phase: "cup" }, { ...race, cupEnabled: true }, 0, 16);
-    expect(layer.verdictTitle).toBe(`PODIUM: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
+    expect(layer.verdictTitle).toBe(`Podium: 1st R${a + 1}, 2nd R${b + 1}, 3rd R${c + 1}`);
     // a new run: its first frame has no end screen, and the words go with it
     const fresh = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 2) as PhysicsEngine;
     fresh.update(1000 / 60, 0);
