@@ -197,7 +197,7 @@ export default function RunEndCard({
         </span>
         <WatermarkBadge compact quiet /* --- free-watermark --- (its words stay in the button's name) --- plate-redesign --- (no tag drawn: the bar's foot line says it in words) */ />
       </Button>
-      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
+      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
       {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className={cx("min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11", daily && "@max-[20rem]:hidden")} />}
       {next && mode && (
         <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">

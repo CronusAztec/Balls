@@ -47,8 +47,8 @@ import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-wor
  * (stopImmediatePropagation in the capture phase, before the tag's own handler): the loader never learns of it, React keeps
  * waiting on the skeleton, and the one reload and the studio's card are this watcher's alone. Once the studio has taken
  * over (the skeleton is gone), nothing is stopped: a chunk the studio asks for later fails in the studio's own hands, as
- * before. Not changed: the loader gives up by itself after 120 s, and the error page's card then takes the studio card's
- * place (measured at 124 s, on the build before the redesign too).
+ * before. The loader gives up by itself after 120 s: the layout's boundary (StudioLoadGuard.tsx) keeps the studio's card
+ * then, where the error page's took its place.
  * --- transport-words --- (round two Z1d) The transport bar holds the studio's right-hand buttons unseen (Find, Record Video
  * with its word, Fast export and Copy share link, as icons, each video button with the free watermark's tag), so it wraps
  * onto a second row exactly where the studio's does before a run: a phone (390 px), a phone held sideways (844 × 390) and
@@ -173,8 +173,8 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
                   <style>{"[data-studio-skeleton] .studio-skeleton-bar{display:none}"}</style>
                 </noscript>
                 <div role="alert" className="absolute inset-0 hidden flex-col items-center justify-center gap-3 bg-bg/85 p-4 text-center group-data-[failed]:flex">
-                  <p className="text-md font-medium text-ink">{labels.failed}</p>
-                  <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} data-skeleton-reload="">
+                  <p className="text-base font-semibold text-ink">{labels.failed}</p>
+                  <button type="button" className={buttonClass({ variant: "primary", size: "md" }) /* --- plate-redesign --- the one thing left to do is the solid button (Start is off, without a fill) */} data-skeleton-reload="">
                     {labels.reload}
                   </button>
                 </div>

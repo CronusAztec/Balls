@@ -42,6 +42,24 @@ export const rainbowBtn = "border border-ink bg-surface-1 text-ink bg-[linear-gr
 /** Styling of the <select> pickers in the panel. */
 export { selectClass } from "@/components/ui/Field";
 
+/** --- plate-redesign --- What a row of a list can do, as a text link (44 px tall on a touch screen). */
+export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";
+/** The same for what deletes. */
+export const rowDangerBtn = `${rowBtn} [&:not(:disabled)]:text-danger`;
+/** --- plate-redesign --- An icon alone at a row's end (close, remove, download): 32 px, 44 px on a touch screen. */
+export const rowIconBtn = "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
+/** --- plate-redesign --- A tab among a few: a word, the open one over a 2 px ink line (its row has the hairline). */
+export const tabWord = (on: boolean) => `-mb-px min-h-9 shrink-0 cursor-pointer border-b-2 text-md whitespace-nowrap [@media(pointer:coarse)]:min-h-11 ${on ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`;
+
+/** --- plate-redesign --- Progress: a 2 px line in the ink. */
+export function ProgressLine({ pct, label, className = "" }: { pct: number; label?: string; className?: string }) {
+  return (
+    <div className={`h-0.5 overflow-hidden bg-surface-3 ${className}`} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 /** The neutral card a control stands on of its own (a search result; --- slow-motion --- the Slow motion row). */
 export const controlCard = "border-b border-line pb-3"; // --- plate-redesign --- (a ruled row, no card)
 

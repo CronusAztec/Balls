@@ -12,10 +12,7 @@ import UiChip from "@/components/ui/Chip";
 export const primaryBtn = buttonClass({ variant: "primary", size: "sm", wrap: true });
 export const ghostBtn = buttonClass({ variant: "secondary", size: "sm", wrap: true });
 export const dangerBtn = buttonClass({ variant: "danger", size: "sm", wrap: true });
-/** --- plate-redesign --- What a row of a list can do, as a text link (44 px tall on a touch screen). */
-export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";
-/** The same for what deletes. */
-export const rowDangerBtn = `${rowBtn} [&:not(:disabled)]:text-danger`;
+export { rowBtn, rowDangerBtn } from "../ControlPrimitives";
 export const inputClass = "rounded-md border border-line-strong bg-transparent px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 hover:border-ink focus:border-ink [@media(pointer:coarse)]:min-h-11";
 
 export function Card({ title, children, actions, testId }: { title: string; children: ReactNode; actions?: ReactNode; testId?: string }) {

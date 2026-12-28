@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { useEffect, useRef, useState } from "react";
 import type { Matcher, Translate } from "../ControlPrimitives";
 import type { ProjectPanelProps } from "../useProjectFiles";
@@ -27,7 +28,7 @@ const MEDIUM_LABELS: Record<ProjectAssetKind, string> = {
   beatMedia: "projectMediumBeatMedia", // --- video-beats ---
 };
 
-const TONES = { ok: "text-accent", warn: "text-warn", error: "text-danger" } as const;
+const TONES = { ok: "text-ok", warn: "text-warn", error: "text-danger" } as const;
 
 export default function ProjectSection({ t, search, matches, project }: { t: Translate; search: string; matches: Matcher; project: ProjectPanelProps }) {
   const [open, setOpen] = useState(false);
@@ -55,27 +56,27 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           maxLength={80}
           className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         />
-        <p className="text-xs text-ink-3 font-mono truncate" title={project.fileName}>
+        <p className="text-xs text-ink-3 num truncate" title={project.fileName}>
           {project.fileName}
         </p>
       </div>
-      <div className="px-3 py-2 rounded border border-line space-y-1" data-testid="project-media">
+      <div className="divide-y divide-line border-y border-line" data-testid="project-media">
         {project.media.length === 0 ? (
-          <p className="text-xs text-ink-3">{t("projectMediaNone")}</p>
+          <p className="py-2 text-xs text-ink-3">{t("projectMediaNone")}</p>
         ) : (
           <>
             {project.media.map((m) => (
-              <div key={m.kind} className="flex items-center gap-2 text-xs" data-kind={m.kind}>
+              <div key={m.kind} className="flex items-center gap-2 py-2 text-xs" data-kind={m.kind}>
                 <span className="text-ink-2 shrink-0">{t(MEDIUM_LABELS[m.kind])}</span>
                 <span className="flex-1 min-w-0 truncate text-ink-2" title={m.name}>
                   {m.name}
                 </span>
-                <span className="text-ink-3 font-mono shrink-0">{formatBytes(m.bytes)}</span>
+                <span className="text-ink-3 num shrink-0">{formatBytes(m.bytes)}</span>
               </div>
             ))}
-            <div className="flex justify-between pt-1 border-t border-line text-xs">
+            <div className="flex justify-between py-2 text-xs">
               <span className="text-ink-2">{t("projectMediaTotal")}</span>
-              <span className={`font-mono ${project.totalBytes > project.warnBytes ? "text-warn" : "text-ink-2"}`}>{formatBytes(project.totalBytes)}</span>
+              <span className={`num ${project.totalBytes > project.warnBytes ? "text-warn" : "text-ink-2"}`}>{formatBytes(project.totalBytes)}</span>
             </div>
           </>
         )}
@@ -90,7 +91,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           type="button"
           onClick={project.onExport}
           disabled={busy}
-          className="px-3 py-2 rounded text-sm font-medium transition-colors border border-ink bg-surface-1 text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className={buttonClass({ wrap: true })}
         >
           {t("exportProject")}
         </button>
@@ -99,7 +100,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           onClick={() => inputRef.current?.click()}
           disabled={busy || project.importLocked} // --- review fix (recording-export) --- (not while a batch or a fast export renders)
           title={project.importLocked ? t("projectImportLocked") : undefined}
-          className="px-3 py-2 rounded text-sm font-medium transition-colors bg-surface-2 text-ink hover:bg-surface-3 border border-line-strong disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className={buttonClass({ wrap: true })}
         >
           {t("importProject")}
         </button>
@@ -126,7 +127,6 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
       ) /* --- review fix (recording-export) --- */}
       {busy && (
         <div className="flex items-center gap-2 text-sm text-ink-2" role="status">
-          <div className="w-4 h-4 border-2 border-accent border-t-transparent rounded-full animate-spin" />
           {t(project.busy === "export" ? "projectExporting" : "projectImporting")}
         </div>
       )}
@@ -138,7 +138,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
     </div>
   );
 
-  if (search) return <div className="p-3 rounded border border-line">{body}</div>;
+  if (search) return <div className="border-b border-line pb-3">{body}</div>;
   return (
     <div>
       <button

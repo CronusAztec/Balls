@@ -1,6 +1,7 @@
 import type { Viewport } from "next";
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import StudioLoadGuard from "@/components/simulator/studio/StudioLoadGuard";
 import StudioSkeleton from "@/components/simulator/studio/StudioSkeleton";
 import { SkeletonModeFill, StudioLoadingHeader } from "@/components/simulator/studio/StudioLoading";
 import { BASE_PATH } from "@/lib/site";
@@ -29,18 +30,18 @@ export default async function SimulatorLayout({ children, params }: { children: 
   const t = await getTranslations({ locale });
   const names = Object.fromEntries(MODE_IDS.map((id) => [id, t(`Modes.${id}.name`)]));
   const labels = { mode: t("SiteRedesign.studio.mode"), start: t("Simulator.startSimulator"), record: t("Controls.recordVideo") /* --- transport-words --- (round two Z1d) */, failed: t("SimulatorPage.notLoaded"), reload: t("SimulatorPage.reload"), noScript: t("SimulatorPage.noScript") };
+  const card = (
+    <div data-ground="plate" className="min-h-screen bg-bg text-ink" /* --- plate-redesign --- the plate, as the page it stands in for */>
+      <StudioLoadingHeader />
+      <div id="content">
+        <StudioSkeleton names={names} base={BASE_PATH} labels={labels} fill={<SkeletonModeFill names={names} base={BASE_PATH} />} />
+      </div>
+    </div>
+  );
   return (
-    <Suspense
-      fallback={
-        <div data-ground="plate" className="min-h-screen bg-bg text-ink" /* --- plate-redesign --- the plate, as the page it stands in for */>
-          <StudioLoadingHeader />
-          <div id="content">
-            <StudioSkeleton names={names} base={BASE_PATH} labels={labels} fill={<SkeletonModeFill names={names} base={BASE_PATH} />} />
-          </div>
-        </div>
-      }
-    >
-      {children}
-    </Suspense>
+    // --- plate-redesign --- (the loader's own 120 s timeout no longer swaps the studio's failed card for the error page's)
+    <StudioLoadGuard card={card}>
+      <Suspense fallback={card}>{children}</Suspense>
+    </StudioLoadGuard>
   );
 }
