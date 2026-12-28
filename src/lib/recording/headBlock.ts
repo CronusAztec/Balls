@@ -36,6 +36,8 @@ export interface HeadCounter {
   value: string;
   unit?: string;
   label?: string;
+  /** The colour square before the label: whose count this is, where sides play ("leads" under vermilion's square; never a coloured word). */
+  swatch?: string;
 }
 
 /** A verdict: one or two words and a full stop; `swatch` is the colour square before a name ("Amber wins."). */
@@ -474,6 +476,8 @@ export interface HeadLayout {
 const numeralFont = (k: number) => clipFont(HEAD.numeral * k, 600);
 const unitFont = (k: number) => clipFont(HEAD.unit * k, 500);
 const labelFont = (k: number) => textFont(HEAD.label * k, 500);
+/** The colour square before a counter's label (`HeadCounter.swatch`), in label sizes: its side, and its gap to the label. */
+export const HEAD_LABEL_SWATCH = { side: 0.7, gap: 0.36 } as const;
 
 /** The width of the right side: the numeral with its unit, or the label, whichever is wider. */
 export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry): number {
@@ -483,7 +487,7 @@ export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeom
     // (the running counter's room is its widest value's, so the hook does not change size when the count gains a digit)
     const num = Math.max(tabularWidth(ctx, head.counter.value), head.reserve ? tabularWidth(ctx, head.reserve) : 0);
     const unit = head.counter.unit ? clipWidth(ctx, head.counter.unit, unitFont(k)) + HEAD.unitGap * k : 0;
-    const label = head.counter.label ? clipWidth(ctx, head.counter.label, labelFont(k)) : 0;
+    const label = head.counter.label ? clipWidth(ctx, head.counter.label, labelFont(k)) + (head.counter.swatch ? (HEAD_LABEL_SWATCH.side + HEAD_LABEL_SWATCH.gap) * HEAD.label * k : 0) : 0;
     return Math.max(num + unit, label);
   }
   if (head.note) return Math.min(0.45 * (g.x1 - g.x0), clipWidth(ctx, head.note, labelFont(k)));
@@ -599,6 +603,12 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
       ctx.font = labelFont(k);
       ctx.fillStyle = ink.quiet;
       say(c.label, g.x1, g.base - HEAD.labelRise * k, false, "right");
+      if (c.swatch) {
+        // the side's square before its label, sitting on the label's baseline
+        const side = HEAD_LABEL_SWATCH.side * HEAD.label * k;
+        ctx.fillStyle = c.swatch;
+        ctx.fillRect(g.x1 - ctx.measureText(c.label).width - HEAD_LABEL_SWATCH.gap * HEAD.label * k - side, g.base - HEAD.labelRise * k - side, side, side);
+      }
       top = Math.min(top, g.base - (HEAD.labelRise + HEAD.label) * k);
     }
   } else if (head.note) {

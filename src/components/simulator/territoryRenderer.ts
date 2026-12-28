@@ -22,6 +22,13 @@ import type { TeamEntry } from "@/lib/teams";
 import { inCaptionColumn } from "@/lib/captions";
 import { SHAKE_DECAY_MS, shakeAmplitude, shakeOffset } from "@/lib/simulation/camera";
 import { visualValue } from "@/lib/unlimited"; // uncap-all: a blast's reach drawn no wider than any canvas
+// --- plate-redesign --- (Territory in the house look: territoryHouseRenderer.ts draws it; every word in the clip's type)
+import { handCounter, handVerdict } from "@/lib/recording/headBlock";
+import { clipFont } from "./clipType";
+import { endBannerEntrance } from "./endBanner";
+import { houseFrame } from "./ringHouseRenderer";
+import { houseLead, houseSideColor, houseSideName, sideWords } from "./sideHouse";
+import { drawTerritoryHouseBand, drawTerritoryHouseBodies, drawTerritoryHouseStage, territoryHouseSide, type TerritoryHouseSide } from "./territoryHouseRenderer";
 
 /**
  * Canvas drawing of Territory (feature odd-territory; lib/physics/modes/territory.ts), one `TerritoryLayer` per draw
@@ -65,14 +72,14 @@ export interface TerritoryLabels {
 }
 
 export const DEFAULT_TERRITORY_LABELS: TerritoryLabels = {
-  vs: "VS",
-  pickSide: "PICK A SIDE",
-  badgeTop: "FLASHING LIGHTS",
-  badgeBottom: "THE END GETS INTENSE",
-  powers: { vortex: "VORTEX", bomber: "BOMBER", painter: "PAINTER", ghost: "GHOST" },
-  wins: (name) => `${name} WINS`,
-  draw: "DRAW",
-  share: (pct) => `${pct}% OF THE BOARD`,
+  vs: "vs",
+  pickSide: "Pick a side",
+  badgeTop: "Flashing lights",
+  badgeBottom: "The end gets intense",
+  powers: { vortex: "Vortex", bomber: "Bomber", painter: "Painter", ghost: "Ghost" },
+  wins: (name) => `${name} wins.`,
+  draw: "Draw.",
+  share: (pct) => `${pct}% of the board`,
   team: (n) => `Team ${n}`,
 };
 
@@ -185,6 +192,11 @@ export class TerritoryLayer {
   private lookRoster: readonly TeamEntry[] | null = null;
   private lookTeams = -1;
   private lookLabels: TerritoryLabels | null = null;
+  // --- plate-redesign --- the house look's sides (the ordered set's colours sunk into the ground), and what they were built for
+  private houseSides: TerritoryHouseSide[] = [];
+  private lookHouse = "";
+  private lookNames: readonly string[] | null = null;
+  private gapColor = GAP_COLOR;
   /** The offscreen tile map (device pixels), the copy of the tiles it shows and what it was built for. */
   private tileCanvas: HTMLCanvasElement | null = null;
   private tileCtx: CanvasRenderingContext2D | null = null;
@@ -248,7 +260,7 @@ export class TerritoryLayer {
     const key = px * 1000 + weight;
     let f = this.fonts.get(key);
     if (!f) {
-      f = `${weight} ${px}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      f = clipFont(px, Math.min(800, weight)); // --- plate-redesign --- (the clip's narrow face in every look)
       this.fonts.set(key, f);
     }
     return f;
@@ -262,19 +274,36 @@ export class TerritoryLayer {
 
   /** Rebuilds the team looks when the roster or the team count changed (the same roster object and count: nothing to do). */
   private refreshLooks(view: TerritoryView, o: TerritoryRenderOptions) {
-    if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels) return;
+    // --- plate-redesign --- the house look: a side takes the ordered set's colour (a roster's own stays) and its tiles that
+    // colour sunk into the ground; it goes by its power's name, else the roster's, else its colour's
+    const h = houseFrame();
+    const house = h ? `${h.ground}|${view.settings.powers.join(",")}` : "";
+    const sideNames = h ? sideWords().names : null;
+    if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels && house === this.lookHouse && sideNames === this.lookNames) return;
     this.lookRoster = o.roster;
     this.lookTeams = view.teams;
     this.lookLabels = o.labels;
-    let key = `${view.teams}`;
+    this.lookHouse = house;
+    this.lookNames = sideNames;
+    let key = `${view.teams}|${house}|${sideNames ? sideNames.join(",") : ""}`;
     for (let i = 0; i < Math.min(o.roster.length, view.teams); i++) key += `|${o.roster[i].color}|${o.roster[i].name}`;
     if (key === this.looksKey) return;
     this.looksKey = key;
     this.looks = [];
+    this.houseSides = [];
+    this.gapColor = h ? h.ground : GAP_COLOR;
     for (let t = 0; t < view.teams; t++) {
       const entry = o.roster[t];
-      const color = entry ? entry.color : TY_PALETTE[t % TY_PALETTE.length].color;
-      const name = entry ? entry.name || o.labels.team(t + 1) : TY_PALETTE[t % TY_PALETTE.length].name;
+      const color = h ? houseSideColor(t, entry ? entry.color : null) : entry ? entry.color : TY_PALETTE[t % TY_PALETTE.length].color;
+      const name = entry ? entry.name || o.labels.team(t + 1) : h ? houseSideName(t) : TY_PALETTE[t % TY_PALETTE.length].name;
+      if (h) {
+        const side = territoryHouseSide(color, h.ground, hudName(view, t, name, o.labels));
+        this.houseSides.push(side);
+        const alpha: string[] = [];
+        for (let k = 0; k <= 20; k++) alpha.push(color);
+        this.looks.push({ color, tile: side.tile, alpha, name });
+        continue;
+      }
       const [r, g, b] = hexRgb(color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${r}, ${g}, ${b}, ${(k / 20).toFixed(2)})`);
@@ -292,6 +321,17 @@ export class TerritoryLayer {
     const f = view.field;
     const now = o.nowMs;
     this.paintTiles(view, o.dpr);
+    // --- plate-redesign --- the house look: the same tile map in the look's colours, then the flat stage over it
+    const h = houseFrame();
+    if (h) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      if (this.tileCanvas) ctx.drawImage(this.tileCanvas, f.gx, f.gy, f.gridW, f.gridH);
+      ctx.restore();
+      this.pops = drawTerritoryHouseStage(ctx, view, now, h, this.houseSides, (col, row, flipMs) => blastWaveMs(view, col, row, flipMs), TY_WAVE_MAX_MS, this.whirl);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -360,7 +400,7 @@ export class TerritoryLayer {
     const sy = H / view.rows;
     const gap = Math.max(1, Math.round(0.07 * sx));
     if (full) {
-      g.fillStyle = GAP_COLOR;
+      g.fillStyle = this.gapColor;
       g.fillRect(0, 0, W, H);
     }
     for (let i = 0; i < view.total; i++) {
@@ -374,7 +414,7 @@ export class TerritoryLayer {
       const x1 = Math.round((col + 1) * sx);
       const y1 = Math.round((row + 1) * sy);
       if (!full) {
-        g.fillStyle = GAP_COLOR;
+        g.fillStyle = this.gapColor;
         g.fillRect(x0, y0, x1 - x0, y1 - y0);
       }
       g.fillStyle = this.looks[owner]?.tile ?? "#222";
@@ -565,6 +605,12 @@ export class TerritoryLayer {
   drawBodies(ctx: CanvasRenderingContext2D, view: TerritoryView, balls: readonly Ball[], o: TerritoryRenderOptions) {
     this.refreshLooks(view, o);
     const now = o.nowMs;
+    // --- plate-redesign --- the house look: flat discs with a ground-colour rim, by power
+    const h = houseFrame();
+    if (h) {
+      drawTerritoryHouseBodies(ctx, view, balls, now, h, this.houseSides, { showTrails: o.showTrails, trailThickness: o.trailThickness, names: o.showNames && o.roster.length > 0 });
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -660,6 +706,7 @@ export class TerritoryLayer {
   blastJolt(view: TerritoryView, nowMs: number, minDim: number, out: { x: number; y: number }): boolean {
     out.x = 0;
     out.y = 0;
+    if (houseFrame()) return false; // --- plate-redesign --- (the house look shakes nothing: a blast is its ring and its pieces)
     const shocks = view.shocks;
     if (shocks.length === 0) return false;
     const s = shocks[shocks.length - 1];
@@ -694,6 +741,34 @@ export class TerritoryLayer {
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     tilePercentages(view.counts, view.teams, this.pct);
+    // --- plate-redesign --- the house look: the band a ruled score with the tug bar as a hairline; who leads is the head
+    // block's counter under that side's square, the winner its verdict with the share of the board. No badge, no confetti.
+    const h = houseFrame();
+    if (h) {
+      ctx.restore();
+      const W = sideWords();
+      this.badgeDrawn = false;
+      this.hudDrawn = view.settings.hud;
+      this.bannerDrawn = false;
+      this.verdictTitle = "";
+      this.confetti = 0;
+      if (this.hudDrawn) {
+        const secs = view.finished ? 0 : Math.ceil(Math.max(0, view.durationMs - o.nowMs) / 1000 - 1e-9);
+        drawTerritoryHouseBand(ctx, view, top, h, this.houseSides, this.pct, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
+      }
+      if (view.finished && !frame.teamBanner) {
+        const winner = view.winner;
+        const said = winner >= 0 ? L.wins(this.houseSides[winner]?.name ?? this.nameOf(winner)) : L.draw;
+        this.verdictTitle = said;
+        this.bannerDrawn = true;
+        handVerdict(said, winner >= 0 ? { value: String(this.pct[winner] ?? 0), unit: "%", label: W.board } : "", winner >= 0 ? this.colorOf(winner) : undefined, endBannerEntrance(o.nowMs - view.finishedMs).alpha);
+      } else if (!view.finished) {
+        // (a contested board has no leader: the counter keeps to the side that holds the most)
+        const lead = houseLead(view.counts, view.teams, view.leader);
+        handCounter({ value: String(this.pct[lead.side] ?? 0), unit: "%", label: W.leads, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
+      }
+      return this.hudDrawn ? top + f.hudHeight : 0;
+    }
     // The bar eases toward the counts (at once when a run starts).
     if (view.generation !== this.shownGeneration) {
       this.shownGeneration = view.generation;
@@ -919,7 +994,7 @@ export class TerritoryLayer {
     const winner = view.winner;
     // --- territory-swing --- the side by the HUD's own name (VORTEX WINS, not PINK WINS), on a dark plate over the board
     const said = winner >= 0 ? L.wins(hudName(view, winner, this.nameOf(winner), L)) : L.draw; // --- run-verdict --- (the title without its trophy)
-    const title = winner >= 0 ? `🏆 ${said}` : said;
+    const title = said; // --- plate-redesign --- (no trophy: no emoji in a clip's words, in any look)
     this.verdictTitle = said;
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
     const sub = winner >= 0 ? L.share(this.pct[winner] ?? 0) : "";

@@ -7,6 +7,12 @@ import type { TeamEntry } from "@/lib/teams";
 import { LCP_SOLO_COLOR, LCP_SOLO_NAME } from "@/lib/physics/landClaimPyramid";
 import { LAND_CLAIM_PYRAMID_DATA_KEYS, LandClaimPyramidLayer, lcPyramidBallsOnFloor, writeLandClaimPyramidDataset } from "./landClaimPyramidRenderer";
 import { EndBannerLayer, type EndBannerText } from "./endBanner"; // --- verdict-plate ---
+// --- plate-redesign --- (the wall layout in the house look: landClaimHouseRenderer.ts draws it; every word in the clip's type)
+import { handCounter } from "@/lib/recording/headBlock";
+import { clipFont, sentenceCase } from "./clipType";
+import { drawLandClaimHouseBand, drawLandClaimHouseBodies, landClaimHouseBlocks, LAND_CLAIM_HOUSE_ROWS } from "./landClaimHouseRenderer";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
+import { houseLead, houseSideColor, houseSideName, sideWords } from "./sideHouse";
 
 /**
  * Canvas drawing of Land Claim (feature land-claim; lib/physics/modes/landClaim.ts), one `LandClaimLayer` per draw loop,
@@ -59,17 +65,17 @@ export interface LandClaimLabels {
 }
 
 export const DEFAULT_LAND_CLAIM_LABELS: LandClaimLabels = {
-  title: "LAND CLAIM",
-  domination: "DOMINATION",
-  close: "SUCH A CLOSE BATTLE",
-  claims: (name) => `${name} CLAIMS THE MOST`,
-  wins: (name) => `${name} WINS`,
-  share: (pct) => `${pct}% OF THE LAND`,
-  noLand: "NO LAND CLAIMED",
-  left: (n) => `${n} BLOCKS LEFT`,
-  steals: (n) => `${n} STEALS`,
-  balls: (n) => `${n} BALLS`,
-  more: (n) => `+${n} MORE`,
+  title: "Land claim",
+  domination: "Domination",
+  close: "Such a close battle",
+  claims: (name) => `${name} claims the most`,
+  wins: (name) => `${name} wins.`,
+  share: (pct) => `${pct}% of the land`,
+  noLand: "No land claimed.",
+  left: (n) => `${n} blocks left`,
+  steals: (n) => `${n} steals`,
+  balls: (n) => `${n} balls`,
+  more: (n) => `+${n} more`,
   team: (n) => `Team ${n}`,
 };
 
@@ -107,7 +113,6 @@ const CROWD_BALLS = 1200;
 const TRAIL_BALLS = 200;
 const TRAIL_POINTS = 6;
 const EMOJI_FONT = `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
-const TEXT_FONT = `ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 
 function hexRgb(color: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
@@ -222,6 +227,19 @@ export class LandClaimLayer {
   private lookRoster: readonly TeamEntry[] | null = null;
   private lookTeams = -1;
   private lookLabels: LandClaimLabels | null = null;
+  // --- plate-redesign --- the house look: what the looks were built for, and the block map's floor and neutral tones
+  private lookHouse = "";
+  private lookNames: readonly string[] | null = null;
+  private floorColor = FLOOR;
+  private neutralA = NEUTRAL_A;
+  private neutralB = NEUTRAL_B;
+  private readonly houseColor = (team: number) => this.colorOf(team);
+  private readonly houseName = (team: number) => this.nameOf(team);
+
+  /** The house look's frame when this battle is drawn in it: the wall layout (the pyramid keeps its own picture; Canvas.tsx opens no head block for it). */
+  private houseOf(view: LandClaimView): HouseFrame | null {
+    return view.pyramid ? null : houseFrame();
+  }
   /** The offscreen arena (device pixels): its floor and blocks, what it was built for, and the column versions it shows. */
   private layer: HTMLCanvasElement | null = null;
   private layerCtx: CanvasRenderingContext2D | null = null;
@@ -266,6 +284,7 @@ export class LandClaimLayer {
   private readonly verdictName = (team: number) => this.nameOf(team);
   private readonly verdictColor = (team: number) => this.colorOf(team);
   title = "";
+  private flat = false; // --- plate-redesign --- (the pops and the flying blocks are drawn flat: the house look)
   /** How the balls were drawn last frame: 0 sprites with glows, 1 sprites, 2 plain discs. */
   lod = 0;
   /** The blocks were drawn as runs (too small for their gaps) when the arena was last painted. */
@@ -297,7 +316,7 @@ export class LandClaimLayer {
     const key = px * 1000 + weight;
     let f = this.fonts.get(key);
     if (!f) {
-      f = `${weight} ${px}px ${TEXT_FONT}`;
+      f = clipFont(px, Math.min(800, weight)); // --- plate-redesign --- (the clip's narrow face in every look)
       this.fonts.set(key, f);
     }
     return f;
@@ -311,11 +330,21 @@ export class LandClaimLayer {
 
   /** Rebuilds the competitors' looks when the roster, the competitor count or the labels changed. */
   private refreshLooks(view: LandClaimView, o: LandClaimRenderOptions) {
-    if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels) return;
+    // --- plate-redesign --- (the house look: a side takes the ordered set's colour and its name; a roster's own stay)
+    const h = this.houseOf(view);
+    const house = h ? `${h.ground}|${h.color}` : "";
+    const sideNames = h ? sideWords().names : null;
+    if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels && house === this.lookHouse && sideNames === this.lookNames) return;
     this.lookRoster = o.roster;
     this.lookTeams = view.teams;
     this.lookLabels = o.labels;
-    let key = `${view.teams}${view.pyramid ? "p" : ""}`; // (--- land-claim-pyramid --- a pyramid alone plays yellow)
+    this.lookHouse = house;
+    this.lookNames = sideNames;
+    const blocks = h ? landClaimHouseBlocks(h) : null;
+    this.floorColor = blocks ? blocks.floor : FLOOR;
+    this.neutralA = blocks ? blocks.neutralA : NEUTRAL_A;
+    this.neutralB = blocks ? blocks.neutralB : NEUTRAL_B;
+    let key = `${view.teams}${view.pyramid ? "p" : ""}|${house}|${sideNames ? sideNames.join(",") : ""}`; // (--- land-claim-pyramid --- a pyramid alone plays yellow)
     for (let i = 0; i < Math.min(o.roster.length, view.teams); i++) key += `|${o.roster[i].color}|${o.roster[i].name}|${o.roster[i].emoji}`;
     if (key === this.looksKey) return;
     this.looksKey = key;
@@ -323,14 +352,15 @@ export class LandClaimLayer {
     for (let t = 0; t < view.teams; t++) {
       const entry = t < o.roster.length ? o.roster[t] : null;
       const solo = !!view.pyramid && view.teams === 1; // --- land-claim-pyramid --- (one competitor alone: the clip's yellow)
-      const color = entry ? entry.color : solo ? LCP_SOLO_COLOR : lcPaletteColor(t);
-      const name = entry ? entry.name || o.labels.team(t + 1) : solo ? LCP_SOLO_NAME : lcPaletteName(t) || o.labels.team(t + 1);
+      const color = h ? houseSideColor(t, entry ? entry.color : null) : entry ? entry.color : solo ? LCP_SOLO_COLOR : lcPaletteColor(t);
+      // (the palette's names are set in capitals where the physics keeps them: a clip says "Green", in any look)
+      const name = entry ? entry.name || o.labels.team(t + 1) : h ? houseSideName(t) : solo ? sentenceCase(LCP_SOLO_NAME) : sentenceCase(lcPaletteName(t)) || o.labels.team(t + 1);
       const emoji = entry ? entry.emoji : "";
       const [r, g, b] = hexRgb(color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${r}, ${g}, ${b}, ${(k / 20).toFixed(2)})`);
       const dim = (c: number) => Math.round(0.78 * c);
-      this.looks.push({ color, shade: `rgb(${dim(r)}, ${dim(g)}, ${dim(b)})`, name, emoji, code: flagCodeOf(emoji), alpha });
+      this.looks.push({ color, shade: blocks ? blocks.shade(color) : `rgb(${dim(r)}, ${dim(g)}, ${dim(b)})`, name, emoji, code: flagCodeOf(emoji), alpha });
     }
     if (this.shown.length < view.teams) this.shown = new Float64Array(view.teams);
     if (this.labelled.length < view.teams) this.labelled = new Uint8Array(view.teams);
@@ -359,10 +389,34 @@ export class LandClaimLayer {
       const pad = 1 / o.dpr;
       ctx.drawImage(this.layer, f.cx - R - pad, f.cy - R - pad, this.layerW / o.dpr, this.layerW / o.dpr);
     } else {
-      ctx.fillStyle = FLOOR;
+      ctx.fillStyle = this.floorColor;
       ctx.beginPath();
       wallPath(ctx, f, f.cx, f.cy, f.apothem);
       ctx.fill();
+    }
+    // --- plate-redesign --- the house look: the wall one bone line (the run's start is on it), the taken and the knocked
+    // blocks flat (drawPops() and drawFlying() read `flat`)
+    const h = this.houseOf(view);
+    this.flat = !!h;
+    if (h) {
+      ctx.beginPath();
+      wallPath(ctx, f, f.cx, f.cy, f.apothem + 0.5 * h.line);
+      ctx.lineJoin = "miter";
+      ctx.lineWidth = h.line;
+      ctx.strokeStyle = h.color;
+      ctx.stroke();
+      if ((view.rule !== "knock" && view.popCount > 0) || view.flyCount > 0) {
+        ctx.beginPath();
+        wallPath(ctx, f, f.cx, f.cy, f.apothem);
+        ctx.clip();
+        this.drawPops(ctx, view, now);
+        this.drawFlying(ctx, view, now);
+      } else {
+        this.pops = 0;
+        this.flying = 0;
+      }
+      ctx.restore();
+      return;
     }
     // The wall: light grey, flashing in the winner's colour at the verdict.
     const since = view.finished ? now - view.finishedMs : Infinity;
@@ -428,7 +482,7 @@ export class LandClaimLayer {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, W, W);
       g.restore();
-      g.fillStyle = FLOOR;
+      g.fillStyle = this.floorColor;
       g.beginPath();
       wallPath(g, f, 0, 0, f.apothem);
       g.fill();
@@ -507,13 +561,13 @@ export class LandClaimLayer {
       this.appendCell(this.bucketPath(cur < 0 || cur >= view.teams ? 0 : 2 + 2 * cur), f, c, start, height, insetC, 0);
     }
     if (clear) {
-      g.fillStyle = FLOOR;
+      g.fillStyle = this.floorColor;
       g.fill(clear);
     }
     for (let b = 0; b < buckets; b++) {
       const path = this.paths[b];
       if (!path) continue;
-      g.fillStyle = b === 0 ? NEUTRAL_A : b === 1 ? NEUTRAL_B : (b & 1) === 0 ? this.colorOf((b - 2) >> 1) : (this.looks[(b - 2) >> 1]?.shade ?? this.colorOf((b - 2) >> 1));
+      g.fillStyle = b === 0 ? this.neutralA : b === 1 ? this.neutralB : (b & 1) === 0 ? this.colorOf((b - 2) >> 1) : (this.looks[(b - 2) >> 1]?.shade ?? this.colorOf((b - 2) >> 1));
       g.fill(path);
       this.paths[b] = null;
     }
@@ -592,7 +646,7 @@ export class LandClaimLayer {
       blockCorners(f, col, row, q);
       const mx = 0.25 * (q[0] + q[2] + q[4] + q[6]);
       const my = 0.25 * (q[1] + q[3] + q[5] + q[7]);
-      const grow = 1 + 0.16 * (1 - u) + 0.06 * wobbleEnvelope(age / 1000);
+      const grow = this.flat ? 1 : 1 + 0.16 * (1 - u) + 0.06 * wobbleEnvelope(age / 1000); // --- plate-redesign --- (flat: the block itself, bone as it is taken)
       ctx.beginPath();
       for (let j = 0; j < 4; j++) {
         const x = f.cx + mx + (q[2 * j] - mx) * grow;
@@ -601,6 +655,14 @@ export class LandClaimLayer {
         else ctx.lineTo(x, y);
       }
       ctx.closePath();
+      if (this.flat) {
+        if (u < 0.4) {
+          ctx.fillStyle = this.neutralA;
+          ctx.fill();
+        }
+        this.pops++;
+        continue;
+      }
       ctx.fillStyle = this.rgba(team, 0.75 * (1 - u));
       ctx.fill();
       if (u < 0.25) {
@@ -639,12 +701,12 @@ export class LandClaimLayer {
       const x = f.cx + m.x + view.flyVx[k] * dist;
       const y = f.cy + m.y + view.flyVy[k] * dist + 0.3 * f.apothem * sec * sec;
       const angle = Math.atan2(f.colY1[col] - f.colY0[col], f.colX1[col] - f.colX0[col]) + view.flySpin[k] * sec;
-      const s = 1 - 0.45 * u;
+      const s = this.flat ? 1 - u * u : 1 - 0.45 * u; // --- plate-redesign --- (flat: the brick shrinks to nothing, it does not fade)
       const hw = 0.5 * w * s;
       const hh = 0.5 * h * s;
       const cs = Math.cos(angle);
       const sn = Math.sin(angle);
-      ctx.globalAlpha = Math.pow(1 - u, 1.4);
+      ctx.globalAlpha = this.flat ? 1 : Math.pow(1 - u, 1.4);
       ctx.beginPath();
       ctx.moveTo(x - hw * cs + hh * sn, y - hw * sn - hh * cs);
       ctx.lineTo(x + hw * cs + hh * sn, y + hw * sn - hh * cs);
@@ -653,7 +715,7 @@ export class LandClaimLayer {
       ctx.closePath();
       ctx.fillStyle = this.colorOf(view.flyTeam[k]);
       ctx.fill();
-      if (u < 0.35 && hw > 2) {
+      if (!this.flat && u < 0.35 && hw > 2) {
         ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
         ctx.lineWidth = Math.max(0.6, 0.12 * Math.min(hw, hh));
         ctx.stroke();
@@ -712,7 +774,7 @@ export class LandClaimLayer {
       g.lineWidth = 6;
       g.stroke();
       if (kind === "c") {
-        g.font = `900 50px ${TEXT_FONT}`;
+        g.font = clipFont(50, 800);
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.lineJoin = "round";
@@ -759,6 +821,13 @@ export class LandClaimLayer {
     const n = balls.length;
     const teams = Math.max(1, view.teams);
     this.lod = n > CROWD_BALLS ? 2 : n > MANY_BALLS ? 1 : 0;
+    // --- plate-redesign --- the house look: flat discs, a path a side
+    const h = this.houseOf(view);
+    if (h) {
+      this.lod = 2;
+      drawLandClaimHouseBodies(ctx, balls, teams, h, this.houseColor);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -861,7 +930,46 @@ export class LandClaimLayer {
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     this.easeBars(view, frame.dtMs);
-    this.title = (view.settings.title || o.labels.title).toUpperCase();
+    this.title = view.settings.title || o.labels.title; // --- plate-redesign --- (as it is written: no capitals in a clip's words, in any look)
+    // --- plate-redesign --- the house look: the band a ruled score, a row a side; who leads is the head block's counter under
+    // that side's square, the winner its verdict with its share of the land. No title, no confetti.
+    const h = this.houseOf(view);
+    if (h) {
+      ctx.restore();
+      const W = sideWords();
+      this.hudDrawn = view.settings.hud;
+      this.bannerDrawn = false;
+      this.confetti = 0;
+      const total = Math.max(1, view.total);
+      const pct = (t: number) => Math.round((100 * Math.max(0, view.land[t] ?? 0)) / total);
+      if (this.hudDrawn) {
+        const teams = view.teams;
+        const more = teams > LAND_CLAIM_HOUSE_ROWS ? teams - (LAND_CLAIM_HOUSE_ROWS - 1) : 0;
+        const listed = more > 0 ? LAND_CLAIM_HOUSE_ROWS - 1 : teams;
+        if (this.order.length < HUD_ROWS) this.order = new Int32Array(HUD_ROWS);
+        if (more > 0) this.leaders(view, listed);
+        else for (let i = 0; i < listed; i++) this.order[i] = i;
+        drawLandClaimHouseBand(ctx, view, top, h, this.order, listed, this.houseName, this.houseColor, more > 0 ? o.labels.more(more) : "");
+      }
+      if (landClaimVerdictShows(view)) {
+        const winner = view.verdict.winner;
+        const words = this.endBanner.text;
+        words.title = winner >= 0 ? o.labels.wins(this.nameOf(winner)) : o.labels.noLand;
+        words.sub = "";
+        words.note = "";
+        words.color = winner >= 0 ? this.colorOf(winner) : "";
+        words.swatch = winner >= 0 ? this.colorOf(winner) : undefined;
+        words.result = winner >= 0 ? { value: String(pct(winner)), unit: "%", label: W.land } : undefined;
+        this.bannerDrawn = true;
+        // (the shared end banner's layer hands it to the head block and keeps `shown` for the page's run status)
+        this.endBanner.drawAt(ctx, words, f.sqLeft + S / 2, f.cy, S, o.nowMs - view.finishedMs);
+      } else if (!view.finished) {
+        const lead = houseLead(view.land, view.teams, view.leader);
+        handCounter({ value: String(pct(lead.side)), unit: "%", label: W.leads, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
+      }
+      this.endBanner.endFrame();
+      return this.hudDrawn ? top + f.hudHeight : 0;
+    }
     this.hudDrawn = view.settings.hud;
     if (this.hudDrawn) {
       if (frame.inset > 0) {
@@ -1132,6 +1240,8 @@ export function landClaimVerdictWords(view: Pick<LandClaimView, "verdict" | "lan
   const winner = v.winner;
   out.note = "";
   out.maxWidth = undefined;
+  out.swatch = undefined; // --- plate-redesign --- (the house look's square and result are not this plate's)
+  out.result = undefined;
   if (winner < 0) {
     out.title = L.noLand;
     out.sub = "";
@@ -1140,10 +1250,10 @@ export function landClaimVerdictWords(view: Pick<LandClaimView, "verdict" | "lan
   }
   const total = Math.max(1, view.total);
   const pct = (t: number) => Math.round((100 * Math.max(0, view.land[t] ?? 0)) / total);
-  const name = nameOf(winner).toUpperCase();
+  const name = nameOf(winner); // --- plate-redesign --- (as it is written: no capitals in a clip's words)
   out.title = L.wins(name);
   out.color = colorOf(winner);
-  if (v.kind === "close" && v.second >= 0) out.sub = `${name} ${pct(winner)}% · ${nameOf(v.second).toUpperCase()} ${pct(v.second)}%`;
+  if (v.kind === "close" && v.second >= 0) out.sub = `${name} ${pct(winner)}% · ${nameOf(v.second)} ${pct(v.second)}%`;
   else out.sub = L.share(pct(winner));
   if (v.kind === "domination") out.note = L.domination;
   else if (v.kind === "close") out.note = L.close;

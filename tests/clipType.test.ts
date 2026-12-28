@@ -133,6 +133,18 @@ describe("no system font stack is left in the core's files", () => {
     "src/components/simulator/starChordsRenderer.ts",
     "src/components/simulator/hoopsRenderer.ts",
     "src/components/simulator/ellipseFociRenderer.ts",
+    // (the battle modes: A1-battle)
+    "src/components/simulator/sideHouse.ts",
+    "src/components/simulator/arenaRenderer.ts",
+    "src/components/simulator/battleHouseRenderer.ts",
+    "src/components/simulator/territoryRenderer.ts",
+    "src/components/simulator/territoryHouseRenderer.ts",
+    "src/components/simulator/stringBattleRenderer.ts",
+    "src/components/simulator/stringBattleHouseRenderer.ts",
+    "src/components/simulator/stringCircleRenderer.ts",
+    "src/components/simulator/stringDuelRenderer.ts",
+    "src/components/simulator/landClaimRenderer.ts",
+    "src/components/simulator/landClaimHouseRenderer.ts",
   ];
   it("draws every word through the clip's type: no sans-serif, serif, monospace or Georgia literal", () => {
     for (const file of FILES) {

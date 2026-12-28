@@ -131,6 +131,7 @@ import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } fro
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
+import { houseDrawsVariant, houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
 import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
@@ -1586,7 +1587,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // look's weight (8 px at 1080), through the switches the modes' renderers already read; the frame's head block opens
       // here and takes the words the canvas and the renderers hand over while they draw (lib/recording/headBlock.ts)
       // (a mode whose renderer does not draw the look yet plays its own look in the theme's colours: lib/clipLook.ts HOUSE_MODES)
-      const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());
+      // (String Battle is drawn in it in its web style; its neon and circle styles keep their own picture: sideHouse.ts)
+      const house = houseRef.current && houseLookDraws(engine.getCurrentModeName()) && houseDrawsVariant(engine); // (a mode of the look, in a layout the look draws: sideHouse.ts)
       const houseVerdict = house && !!head.verdict; // (the frame before this one drew a verdict: the run is over)
       let p = pIn;
       if (house) {
@@ -1620,6 +1622,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const houseRing = house && isHouseRingMode(engine.getCurrentModeName());
       const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;
       if (!house) endHouse();
+      else houseSides(labelsRef.current?.houseWords); // --- plate-redesign --- (the contests between sides: the page's words for their colours' names and labels, sideHouse.ts)
       // (Grow, Lines, Paint and Portal in the look: their renderers read the same frame; growRenderer.ts, linesRenderer.ts, paintRenderer.ts, portalRenderer.ts)
       const houseEscape = house && (engine.isGrowMode() || engine.isLinesMode() || engine.isPaintMode() || engine.isPortalMode());
       if (houseRing && cam.settings.screenShake > 0) {
@@ -1812,7 +1815,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- odd-territory --- a bomber's blast jolts the board (the camera's own Screen Shake shakes it instead while that is on)
       if (engine.isTerritoryMode() && !(cam.settings.screenShake > 0) && tyLayer.blastJolt(engine.getTerritoryView(), engine.getElapsedMs(), Math.min(size.width, size.height), tyJolt)) ctx.translate(tyJolt.x, tyJolt.y);
       // --- string-battle-alive --- every cut of the duel punches the camera 4 px away from the cutter
-      if (engine.isStringBattleMode() && duelLayer.punch(engine.getStringBattleView(), engine.getElapsedMs(), duelPunch)) ctx.translate(duelPunch.x, duelPunch.y);
+      if (engine.isStringBattleMode() && !house /* --- plate-redesign --- (the house look punches nothing) */ && duelLayer.punch(engine.getStringBattleView(), engine.getElapsedMs(), duelPunch)) ctx.translate(duelPunch.x, duelPunch.y);
       // --- gerald-glass --- Glass Smash scrolls the world down the shaft with its own camera: the view Camera Follow or the
       // cinematic camera set up above is dropped (back to the state saved before it, saved again for the camera restore).
       const glassView = engine.isGlassMode() ? engine.getGlassView() : null;
@@ -2339,7 +2342,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           scRender.height = size.height;
           scLayer.drawStage(ctx, sbView, drawnBalls, scRender);
         } else sbLayer.drawStage(ctx, sbView, drawnBalls, sbRender);
-        duelLayer.drawStage(ctx, sbView, sbView.circle ? scSlotColor : sbSlotColor, simNow); // --- string-battle-alive --- the ring's flash, the comet trails
+        if (!house) duelLayer.drawStage(ctx, sbView, sbView.circle ? scSlotColor : sbSlotColor, simNow); // --- string-battle-alive --- the ring's flash, the comet trails (--- plate-redesign --- not in the house look: no flash, and the balls carry no comet)
       }
       // --- odd-territory --- Territory: the tile map, the pops of flipped tiles, the pegs, the frame, the blasts and the whirls.
       const tyView = engine.isTerritoryMode() ? engine.getTerritoryView() : null;
@@ -2835,7 +2838,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
-        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
         // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
         // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
         const tailMs = engine.getElapsedMs();
@@ -3444,7 +3447,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         modeTopHud = Math.max(modeTopHud, sbLayer.drawOverlay(ctx, sbView, sbRender, { inset: teamInset, dtMs: !p.isPaused && p.isStarted ? frameMs : 0, teamBanner: teamLayer.crownsBattleWinner(sbView), badgeRight: boardLeft }));
       }
       // --- string-battle-alive --- the FINAL DUEL banner, centred in the exported square (clear of the watermark's corners)
-      if (sbView) {
+      if (sbView && house) {
+        // --- plate-redesign --- (the house look: the last two are the quiet line over the hook, not a banner over the picture)
+        duelLayer.bannerOn = false;
+        if (sbView.duel && !sbView.finished) handHook("", 1, (labelsRef.current?.houseWords ?? DEFAULT_HOUSE_WORDS).sbDuel ?? "");
+      } else if (sbView) {
         const duelSide = Math.min(size.width, size.height);
         duelLayer.drawBanner(ctx, sbView, sbView.circle ? scSlotColor : sbSlotColor, engine.getElapsedMs(), (size.width - duelSide) / 2, (size.height - duelSide) / 2, duelSide, (labelsRef.current ?? DEFAULT_LABELS).stringDuel ?? DEFAULT_STRING_DUEL_LABELS);
       } else duelLayer.bannerOn = false;

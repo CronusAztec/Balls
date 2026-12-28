@@ -115,7 +115,7 @@ describe("--- string-battle-first-look --- String Battle's winner banner on its 
     const steady = overlayTexts(start, 1);
     const oneStep = overlayTexts({ ...start, sbSteady: false }, 1);
     const px = (font: string) => Number(/(\d+)px/.exec(font)?.[1]);
-    const nameFont = (r: typeof steady) => r.texts.find((t) => t.text === "VIOLET")!.font;
+    const nameFont = (r: typeof steady) => r.texts.find((t) => t.text === "Violet")!.font; // --- plate-redesign --- (the palette's name in sentence case, in every look)
     const fs = Math.max(8, 0.018 * PHONE.width);
     expect([px(nameFont(oneStep)), px(nameFont(steady))]).toEqual([Math.round(fs), Math.round(SB_HUD_STEADY_ROW * PHONE.width)]);
     // the pips (radius 0.26 × the HUD's type): three a row with the kills, none under the steady verdict
@@ -123,7 +123,7 @@ describe("--- string-battle-first-look --- String Battle's winner banner on its 
     expect([pips(oneStep), pips(steady)]).toEqual([3 * 4, 0]);
     // the same box: the title at its left edge, the figures at its right one, the WEB line at its foot
     const at = (r: typeof steady, text: string | RegExp) => r.texts.find((t) => (typeof text === "string" ? t.text === text : text.test(t.text)))!;
-    expect([at(steady, "STRING BATTLE").x, at(steady, "STRING BATTLE").y, at(steady, /^WEB \d+$/).y]).toEqual([at(oneStep, "STRING BATTLE").x, at(oneStep, "STRING BATTLE").y, at(oneStep, /^WEB \d+$/).y]);
+    expect([at(steady, "String battle").x, at(steady, "String battle").y, at(steady, /^Web \d+$/).y]).toEqual([at(oneStep, "String battle").x, at(oneStep, "String battle").y, at(oneStep, /^Web \d+$/).y]);
     const figureX = (r: typeof steady) => new Set(r.texts.filter((t) => /^\d+$/.test(t.text) && t.x > PHONE.width / 2).map((t) => t.x));
     expect([...figureX(steady)]).toEqual([...figureX(oneStep)]);
     expect(figureX(steady).size).toBe(1);

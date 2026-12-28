@@ -6833,7 +6833,7 @@ await smokeBlock("odd-string-battle", async () => {
   }
   check(
     "Find Simulation follows a nine-life string battle to its end: the found battle is really ACID's, recorded whole",
-    /last one standing/.test(hint) && /Found! ACID wins/.test(text) && foundSec > 0 && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "ACID" && data.sbAlive === "1" && dur >= Math.min(120, foundSec + 3 - 0.05) && dur < foundSec + 4.05,
+    /last one standing/.test(hint) && /Found! ACID wins/.test(text) && foundSec > 0 && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "Acid" /* --- plate-redesign --- (the canvas names a side in sentence case; the page's finder line keeps the palette's) */ && data.sbAlive === "1" && dur >= Math.min(120, foundSec + 3 - 0.05) && dur < foundSec + 4.05,
     `("${text}", dur=${dur}, played: ${JSON.stringify({ seed: data.seed, finished: data.sbFinished, winner: data.sbWinner, name: data.sbWinnerName, alive: data.sbAlive, lives: data.sbLives, kills: data.sbKills })}, hint="${hint}")`, // (the seed: a failure replays)
   );
 }
@@ -19220,7 +19220,7 @@ await smokeBlock("land-claim", async () => {
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.lcFinished === "1", null, { timeout: 60_000 }).catch(() => {});
     data = await canvasData();
   }
-  check("Find Simulation finds a land claim battle the chosen colour wins, and it plays back", labelled && /Found! BLUE wins/.test(text) && data.lcFinished === "1" && data.lcWinner === "1" && data.lcWinnerName === "BLUE", `("${text}", played: ${JSON.stringify({ finished: data.lcFinished, winner: data.lcWinner, name: data.lcWinnerName })})`);
+  check("Find Simulation finds a land claim battle the chosen colour wins, and it plays back", labelled && /Found! BLUE wins/.test(text) && data.lcFinished === "1" && data.lcWinner === "1" && data.lcWinnerName === "Blue" /* --- plate-redesign --- (as above) */, `("${text}", played: ${JSON.stringify({ finished: data.lcFinished, winner: data.lcWinner, name: data.lcWinnerName })})`);
   await page.goto(`${BASE}/en/simulator/?mode=landClaim&lcb=1&lce=16`, { waitUntil: "networkidle" });
   await page.locator("#find-outcome").selectOption("duration").catch(() => {});
   await page.locator("#find-duration").evaluate(setRangeValue, "30");
@@ -19368,7 +19368,7 @@ await smokeBlock("string-circle", async () => {
   const sum = (list) => (list || "").split(",").map(Number).reduce((a, b) => a + b, 0);
   await timingCheck(
     "a four-flag string circle battle grows its fans, claims the rim (data-sb-coverage rising) and runs at 30+ fps",
-    later.sbStyle === "circle" && later.sbArena === "circle" && later.sbBalls === "4" && later.sbNames === "TR|IN|US|IR" && /^[fc]{4}$/.test(later.sbBadges || "") && Number(later.sbAnchors) > Number(first.sbAnchors) && sum(later.sbFans) > sum(first.sbFans) && sum(later.sbCoverage) > sum(first.sbCoverage) && sum(later.sbCoverage) >= 30 && Number(later.sbRimArcs) > 0 && later.sbTitle === "STRING CIRCLE" && later.sbStripDrawn === "1" && later.sbHud === "1" && later.sbInArena === "1" && later.sbRule === "cut",
+    later.sbStyle === "circle" && later.sbArena === "circle" && later.sbBalls === "4" && later.sbNames === "TR|IN|US|IR" && /^[fc]{4}$/.test(later.sbBadges || "") && Number(later.sbAnchors) > Number(first.sbAnchors) && sum(later.sbFans) > sum(first.sbFans) && sum(later.sbCoverage) > sum(first.sbCoverage) && sum(later.sbCoverage) >= 30 && Number(later.sbRimArcs) > 0 && later.sbTitle === "String circle" /* --- plate-redesign --- (sentence case in every look) */ && later.sbStripDrawn === "1" && later.sbHud === "1" && later.sbInArena === "1" && later.sbRule === "cut",
     fpsOk(fps, 4, 30),
     `(${JSON.stringify({ anchors: [first.sbAnchors, later.sbAnchors], fans: [first.sbFans, later.sbFans], coverage: [first.sbCoverage, later.sbCoverage], arcs: later.sbRimArcs, badges: later.sbBadges, glyphs: later.sbFlagGlyphs, names: later.sbNames, segments: later.sbSegments })}, ${fpsNote(fps)}, floor 30${loadNote()})`,
     fpsRetry(3000, 4, 30),

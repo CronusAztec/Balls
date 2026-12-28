@@ -60,6 +60,10 @@ export const HOUSE_MODES: readonly string[] = [
   "starChords",
   "hoops",
   "ellipseFoci",
+  "battle", // (the contests between sides: sideHouse.ts; battleHouseRenderer.ts)
+  "territory", // (territoryHouseRenderer.ts)
+  "stringBattle", // (its web style: stringBattleHouseRenderer.ts)
+  "landClaim", // (its wall layout: landClaimHouseRenderer.ts)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

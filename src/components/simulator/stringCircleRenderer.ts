@@ -5,6 +5,7 @@ import type { TeamEntry } from "@/lib/teams";
 import { flagGlyphsSupported } from "./landClaimRenderer";
 import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battle-alive ---
 import { SB_FINALE_PULSE } from "./stringBattleRenderer"; // --- calm-finale ---
+import { clipFont } from "./clipType"; // --- plate-redesign --- (every word in the clip's type)
 
 /**
  * --- string-circle --- Canvas drawing of the String Battle's circle style (lib/physics/modes/stringCircle.ts), one
@@ -41,10 +42,10 @@ export interface StringCircleLabels {
 }
 
 export const DEFAULT_STRING_CIRCLE_LABELS: StringCircleLabels = {
-  title: "STRING CIRCLE",
-  wins: (name) => `${name} WINS`,
-  rim: (pct) => `${pct}% OF THE RIM`,
-  draw: "DRAW",
+  title: "String circle",
+  wins: (name) => `${name} wins.`,
+  rim: (pct) => `${pct}% of the rim`,
+  draw: "Draw.",
   more: (n) => `+${n}`,
   team: (n) => `Team ${n}`,
 };
@@ -70,7 +71,6 @@ export type ScBadgeKind = "f" | "c" | "e" | "d";
 
 const TWO_PI = Math.PI * 2;
 const EMOJI_FONT = `"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
-const TEXT_FONT = `ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
 const SPRITE_CACHE_MAX = 96;
 const CONFETTI_MAX = 140;
 const SHARDS = 16;
@@ -313,7 +313,7 @@ export class StringCircleLayer {
     const key = size * 1000 + weight;
     let f = this.fonts.get(key);
     if (!f) {
-      f = `${weight} ${size}px ${TEXT_FONT}`;
+      f = clipFont(size, Math.min(800, weight)); // --- plate-redesign --- (the clip's narrow face)
       this.fonts.set(key, f);
     }
     return f;
@@ -366,7 +366,7 @@ export class StringCircleLayer {
         g.arc(64, 64, 56, 0, TWO_PI);
         g.fill();
         if (kind === "c") {
-          g.font = `900 50px ${TEXT_FONT}`;
+          g.font = clipFont(50, 800);
           g.textAlign = "center";
           g.textBaseline = "middle";
           g.lineJoin = "round";
@@ -963,7 +963,7 @@ export class StringCircleLayer {
     const look = winner >= 0 ? this.looks[winner] : undefined;
     const flag = look && look.emoji && (!look.code || flagGlyphsSupported()) ? `${look.emoji} ` : "";
     const said = winner >= 0 ? L.wins(this.nameOf(winner)) : L.draw; // --- run-verdict --- (the title without its trophy and flag)
-    const title = winner >= 0 ? `🏆 ${flag}${said}` : said;
+    const title = winner >= 0 ? `${flag}${said}` : said; // --- plate-redesign --- (no trophy: a win is the verdict's words; the winner's own flag stays)
     this.verdictTitle = said;
     const color = look ? look.fan : "#ffffff";
     const pct = winner >= 0 && view.circle ? Math.round(100 * (verdictShares(view)[winner] ?? 0)) : -1; // --- verdict-freeze --- (one number through the hold)

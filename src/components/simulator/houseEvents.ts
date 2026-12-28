@@ -237,6 +237,22 @@ export interface HouseWords {
   efMeetings: string;
   efDone: string;
   orbs: string;
+  /**
+   * The contests between sides (sideHouse.ts): the names of the ordered set's colours in its order, the label after the
+   * leading side's square and the one over the sides still in; then the labels over a winner's result: a square's health,
+   * a side's share of the board or of the land, a ball's threads, and the quiet line of String Battle's last two.
+   */
+  /** (one message, a comma between two names: "Red, Blue, Amber, Green, White, Violet, Rose, Teal") */
+  sideNames?: string;
+  sideLeads?: string;
+  sideLeft?: string;
+  battleHealth?: string;
+  tyBoard?: string;
+  lcLand?: string;
+  sbThreads?: string;
+  sbHeld?: string;
+  sbCuts?: string;
+  sbDuel?: string;
 }
 
 /** The English words (the messages' own), for a canvas without a page. */
@@ -259,6 +275,16 @@ export const DEFAULT_HOUSE_WORDS: HouseWords = {
   efMeetings: "meetings",
   efDone: "On the dot.",
   orbs: "bouncing orbs",
+  sideNames: "Red, Blue, Amber, Green, White, Violet, Rose, Teal",
+  sideLeads: "leads",
+  sideLeft: "left",
+  battleHealth: "health left",
+  tyBoard: "of the board",
+  lcLand: "of the land",
+  sbThreads: "most threads",
+  sbHeld: "threads held",
+  sbCuts: "knocked out",
+  sbDuel: "Final duel",
 };
 
 const countFormats = new Map<string, Intl.NumberFormat | null>();

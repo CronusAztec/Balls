@@ -5,6 +5,13 @@ import type { TeamEntry } from "@/lib/teams";
 import { WobbleLayer } from "./wobbleRenderer";
 import { inCaptionColumn } from "@/lib/captions";
 import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battle-alive ---
+// --- plate-redesign --- (the web style in the house look: stringBattleHouseRenderer.ts draws it; every word in the clip's type)
+import { handCounter, handVerdict } from "@/lib/recording/headBlock";
+import { clipFont, sentenceCase } from "./clipType";
+import { endBannerEntrance } from "./endBanner";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
+import { houseSideColor, houseSideName, sideWords } from "./sideHouse";
+import { drawStringBattleHouseBodies, drawStringBattleHouseStage, type StringBattleHouseBodies } from "./stringBattleHouseRenderer";
 
 /**
  * Canvas drawing of the String Battle (feature odd-string-battle; lib/physics/modes/stringBattle.ts), one
@@ -50,16 +57,16 @@ export interface StringBattleLabels {
 }
 
 export const DEFAULT_STRING_BATTLE_LABELS: StringBattleLabels = {
-  title: "STRING BATTLE",
-  web: (n) => `WEB ${n}`,
-  badgeTop: "FLASHING LIGHTS",
-  badgeBottom: "THE END GETS INTENSE",
-  wins: (name) => `${name} WINS`,
+  title: "String battle",
+  web: (n) => `Web ${n}`,
+  badgeTop: "Flashing lights",
+  badgeBottom: "The end gets intense",
+  wins: (name) => `${name} wins.`,
   kills: (n) => `${n} kill${n !== 1 ? "s" : ""}`,
-  draw: "DRAW",
+  draw: "Draw.",
   team: (n) => `Team ${n}`,
-  threads: "THREADS", // --- string-battle-alive ---
-  held: "MOST THREADS HELD", // --- string-battle-first-look ---
+  threads: "Threads", // --- string-battle-alive ---
+  held: "Most threads held", // --- string-battle-first-look ---
 };
 
 export interface StringBattleRenderOptions {
@@ -257,19 +264,27 @@ export class StringBattleLayer {
 
   /* ------------------------------------------------------------------ looks */
 
+  /** --- plate-redesign --- The house look's frame when this battle is drawn in it: the web style (the neon and circle styles keep their own picture; Canvas.tsx opens no head block for them). */
+  private houseOf(view: StringBattleView): HouseFrame | null {
+    return view.settings.style === "web" ? houseFrame() : null;
+  }
+
   private refreshLooks(view: StringBattleView, o: StringBattleRenderOptions) {
-    let key = `${view.count}|`;
+    // --- plate-redesign --- (the house look: a ball takes the ordered set's colour and its name; a roster's own stay)
+    const house = this.houseOf(view) ? sideWords().names : null;
+    let key = `${view.count}|${house ? house.join(",") : ""}|`;
     for (let i = 0; i < Math.min(o.roster.length, view.count); i++) key += `${o.roster[i].color}:${o.roster[i].name};`;
     if (key === this.looksKey) return;
     this.looksKey = key;
     const looks: SlotLook[] = [];
     for (let i = 0; i < view.count; i++) {
       const team = i < o.roster.length ? o.roster[i] : null;
-      const color = team ? team.color : SB_PALETTE[i % SB_PALETTE.length].color;
+      const color = house ? houseSideColor(i, team ? team.color : null) : team ? team.color : SB_PALETTE[i % SB_PALETTE.length].color;
       const rgb = hexRgb(color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(k / 20).toFixed(2)})`);
-      const name = team ? team.name || o.labels.team(i + 1) : stringBattleBallName(i);
+      // (the palette's names are set in capitals where the physics keeps them: a clip says "Hotpink", in any look)
+      const name = team ? team.name || o.labels.team(i + 1) : house ? houseSideName(i) : sentenceCase(stringBattleBallName(i));
       looks.push({ color, rgb, alpha, name, ink: luminance(rgb) > 0.35 ? "#0b0b0f" : "#ffffff" });
     }
     this.looks = looks;
@@ -282,7 +297,7 @@ export class StringBattleLayer {
 
   /** The name a slot goes by (the roster's or the palette's). */
   nameOf(slot: number): string {
-    return this.looks[slot]?.name ?? stringBattleBallName(slot);
+    return this.looks[slot]?.name ?? sentenceCase(stringBattleBallName(slot));
   }
 
   private rgba(slot: number, a: number): string {
@@ -296,7 +311,7 @@ export class StringBattleLayer {
     const key = size * 1000 + weight;
     let f = this.fonts.get(key);
     if (!f) {
-      f = `${weight} ${size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      f = clipFont(size, Math.min(800, weight)); // --- plate-redesign --- (the clip's narrow face in every look)
       this.fonts.set(key, f);
     }
     return f;
@@ -393,6 +408,11 @@ export class StringBattleLayer {
   private at(slot: number): Ball | null {
     return this.drawn[slot] ?? null;
   }
+  // --- plate-redesign --- (the same, and the colour and the name, as the functions the house drawing is handed)
+  private readonly houseAt = (slot: number): Ball | null => this.at(slot);
+  private readonly houseColor = (slot: number): string => this.colorOf(slot);
+  private readonly houseName = (slot: number): string => this.nameOf(slot);
+  private readonly houseBodies: StringBattleHouseBodies = { figures: [], shielded: "" };
 
   private shielded(view: StringBattleView, slot: number, nowMs: number): boolean {
     const f = view.fighters[slot];
@@ -404,6 +424,13 @@ export class StringBattleLayer {
     this.beginFrame(view, balls, o);
     const neon = view.settings.style === "neon";
     const now = o.nowMs;
+    // --- plate-redesign --- the house look: the ring, the threads and their knots, flat (stringBattleHouseRenderer.ts)
+    const h = this.houseOf(view);
+    if (h) {
+      this.wobbling = 0;
+      drawStringBattleHouseStage(ctx, view, now, h, this.houseColor, this.houseAt);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -606,6 +633,14 @@ export class StringBattleLayer {
   drawBodies(ctx: CanvasRenderingContext2D, view: StringBattleView, o: StringBattleRenderOptions) {
     const now = o.nowMs;
     const neon = view.settings.style === "neon";
+    // --- plate-redesign --- the house look: flat discs with their figure, the shield's ring, the knockouts
+    const h = this.houseOf(view);
+    if (h) {
+      const drawn = drawStringBattleHouseBodies(ctx, view, now, h, this.houseColor, this.houseAt, (slot) => this.shielded(view, slot, now), o.showNames && o.roster.length > 0 ? this.houseName : null, this.houseBodies);
+      this.numbers = Array.from(drawn.figures, (x) => x ?? "-").join(",");
+      this.shieldedSlots = drawn.shielded;
+      return;
+    }
     const strobe = view.finale && !view.finished && !this.reduced;
     if (strobe && o.simDtMs > 0) this.strobeFrames++;
     ctx.save();
@@ -713,6 +748,39 @@ export class StringBattleLayer {
     const sx = (o.width - side) / 2;
     const sy = (o.height - side) / 2;
     const margin = Math.max(6, 0.018 * side);
+    // --- plate-redesign --- the house look: the most threads a ball holds is the head block's counter, under that ball's
+    // square while one ball leads (the balls still in under the lives rule); the winner its verdict with what crowned it.
+    // No badge, no panel, no confetti.
+    if (this.houseOf(view)) {
+      const W = sideWords();
+      this.badgeDrawn = false;
+      this.hudDrawn = false;
+      this.bannerDrawn = false;
+      this.verdictTitle = "";
+      this.confetti = 0;
+      if (view.finished && !frame.teamBanner) {
+        const winner = view.winner;
+        const said = winner >= 0 ? o.labels.wins(this.nameOf(winner)) : o.labels.draw;
+        const w = view.fighters[winner];
+        this.verdictTitle = said;
+        this.bannerDrawn = true;
+        handVerdict(said, !w ? "" : sbHeldVerdict(view) ? { value: String(w.strings.length), label: W.held } : { value: String(w.kills), label: W.cuts }, winner >= 0 ? this.colorOf(winner) : undefined, endBannerEntrance(o.nowMs - view.finishedMs).alpha);
+      } else if (!view.finished && sbHudShown(view.settings)) {
+        if (view.settings.life === "strings") {
+          let most = -1;
+          let lead = -1;
+          for (const f of view.fighters) {
+            if (!f.alive) continue;
+            if (f.strings.length > most) {
+              most = f.strings.length;
+              lead = f.slot;
+            } else if (f.strings.length === most) lead = -1;
+          }
+          handCounter({ value: String(Math.max(0, most)), label: W.threads, swatch: lead >= 0 ? this.colorOf(lead) : undefined });
+        } else handCounter({ value: String(view.alive), unit: `/ ${view.count}`, label: W.left });
+      }
+      return 0;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -922,7 +990,7 @@ export class StringBattleLayer {
     const pop = k >= 1 ? 1 : 0.6 + 0.4 * k + 0.15 * Math.sin(k * Math.PI);
     const winner = view.winner;
     const said = winner >= 0 ? L.wins(this.nameOf(winner)) : L.draw; // --- run-verdict --- (the title without its trophy)
-    const title = winner >= 0 ? `🏆 ${said}` : said;
+    const title = said; // --- plate-redesign --- (no trophy: no emoji in a clip's words, in any look)
     this.verdictTitle = said;
     const color = winner >= 0 ? this.colorOf(winner) : "#ffffff";
     // (--- string-battle-first-look --- round four M1.1: a clip-limit verdict of the steady threads names them, `sbHeldVerdict()`)

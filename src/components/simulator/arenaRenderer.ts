@@ -1,6 +1,12 @@
 import { WALL_BOTTOM, WALL_LEFT, WALL_RIGHT, WALL_TOP, arenaColor, type ArenaView } from "@/lib/physics/modes/arenaGames";
 import type { Ball } from "@/lib/physics/types";
 import { EndBannerLayer } from "./endBanner"; // --- verdict-plate ---
+// --- plate-redesign --- (Square Battle Royale in the house look: battleHouseRenderer.ts draws it; every word in the clip's type)
+import { handCounter } from "@/lib/recording/headBlock";
+import { drawBattleHouseBodies, drawBattleHouseStage } from "./battleHouseRenderer";
+import { clipFont, textFont } from "./clipType";
+import { houseFrame } from "./ringHouseRenderer";
+import { houseSideColor, houseSideName, sideWords } from "./sideHouse";
 
 /**
  * Canvas drawing of the arena games (feature jdm-arena-games: Bouncing Square Battle Royale and Capture the Flag, see
@@ -48,15 +54,15 @@ export interface ArenaLabels {
 }
 
 export const DEFAULT_ARENA_LABELS: ArenaLabels = {
-  ko: "KO!",
-  wins: (name) => `${name} WINS!`,
-  draw: "DRAW!",
-  left: (n) => `${n} LEFT`,
+  ko: "Out.",
+  wins: (name) => `${name} wins.`,
+  draw: "Draw.",
+  left: (n) => `${n} left`,
   capture: "CAPTURE!",
   time: "TIME!",
-  battleSub: (kos, hp) => `${kos} KO${kos !== 1 ? "s" : ""} · ${hp} HP left`,
+  battleSub: (kos, hp) => `Knockouts: ${kos} · Health: ${hp}`,
   ctfSub: (a, b) => `${a} – ${b}`,
-  zone: "ZONE CLOSING",
+  zone: "zone closing",
   names: ["Red", "Blue", "Green", "Gold", "Purple", "Orange", "Pink", "Cyan", "Lime", "Teal", "Coral", "Indigo", "Mint", "Violet", "Amber", "Sky", "Rose", "Olive", "Navy", "Snow"],
 };
 
@@ -141,6 +147,7 @@ export class ArenaLayer {
   private names: string[] = [];
   private colors: string[] = [];
   private namesSource: readonly string[] = [];
+  private house = false; // --- plate-redesign --- (the colours and names above are the house look's)
   /** The body colour of a square for the ball faces (by engine ball). */
   readonly bodyColor = (ball: { id: number }): string => this.colorOf(ball.id - this.firstId);
   private firstId = 0;
@@ -156,19 +163,32 @@ export class ArenaLayer {
   colorOf(index: number): string {
     return this.colors[index] ?? arenaColor(index);
   }
+  // --- plate-redesign --- (the same, as the functions the house drawing is handed)
+  private readonly houseColor = (index: number): string => this.colorOf(index);
+  private readonly houseName = (index: number): string => this.nameOf(index);
 
   /** Once per frame, before drawing: picks up a new run, a new roster or new labels. */
   beginFrame(view: ArenaView, o: ArenaRenderOptions) {
     this.firstId = view.firstId;
     const teams = view.game === "ctf" ? 2 : view.count;
-    if (view.generation === this.generation && o.roster === this.roster && o.labels.names === this.namesSource && this.names.length === teams) return;
+    // --- plate-redesign --- the house look: a square takes the ordered set's colour and its name (sideHouse.ts), a roster's
+    // own colour and name stay (its emoji does not: no emoji in a clip's words)
+    const house = view.game === "battle" && houseFrame() !== null;
+    const sides = house ? sideWords().names : o.labels.names;
+    if (view.generation === this.generation && o.roster === this.roster && sides === this.namesSource && house === this.house && this.names.length === teams) return;
     this.generation = view.generation;
     this.roster = o.roster;
-    this.namesSource = o.labels.names;
+    this.namesSource = sides;
+    this.house = house;
     this.names = [];
     this.colors = [];
     for (let i = 0; i < teams; i++) {
       const entry = o.roster && i < o.roster.length ? o.roster[i] : null;
+      if (house) {
+        this.names.push(entry && entry.name ? entry.name : houseSideName(i));
+        this.colors.push(houseSideColor(i, entry ? entry.color : null));
+        continue;
+      }
       const name = entry && entry.name ? entry.name : (o.labels.names[i] ?? `#${i + 1}`);
       this.names.push(entry && entry.emoji ? `${entry.emoji} ${name}` : name);
       this.colors.push(entry ? entry.color : arenaColor(i));
@@ -181,6 +201,12 @@ export class ArenaLayer {
     const f = view.field;
     if (!f) return;
     this.beginFrame(view, o);
+    // --- plate-redesign --- the house look: the field, the hatch and the zone's edge, flat (battleHouseRenderer.ts)
+    const h = view.game === "battle" ? houseFrame() : null;
+    if (h) {
+      drawBattleHouseStage(ctx, view, h, this.houseColor);
+      return;
+    }
     const now = view.timeMs;
     const thickness = Math.max(1.5, o.wallThickness);
     ctx.save();
@@ -461,6 +487,12 @@ export class ArenaLayer {
 
   drawBodies(ctx: CanvasRenderingContext2D, balls: readonly Ball[], view: ArenaView, o: ArenaRenderOptions) {
     this.beginFrame(view, o);
+    // --- plate-redesign --- the house look: flat tiles, their health a numeral and a hairline, the fallen as ghosts
+    const h = view.game === "battle" ? houseFrame() : null;
+    if (h) {
+      this.squaresDrawn = drawBattleHouseBodies(ctx, balls, view, h, this.houseColor, { showTrails: o.showTrails, numbers: o.numbers, nameOf: o.showNames && o.roster && o.roster.length > 0 ? this.houseName : null });
+      return;
+    }
     const now = view.timeMs;
     const first = view.firstId;
     let drawn = 0;
@@ -537,7 +569,7 @@ export class ArenaLayer {
       if (o.showNames && o.roster && o.roster.length > team) {
         const fs = Math.max(9, 0.42 * h);
         ctx.globalAlpha = 0.9;
-        ctx.font = `600 ${fs}px sans-serif`;
+        ctx.font = textFont(fs, 600);
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
         ctx.fillStyle = "#f4f4f5";
@@ -563,7 +595,7 @@ export class ArenaLayer {
     if (o.numbers) {
       const fs = Math.max(9, 0.9 * h);
       ctx.globalAlpha = 1;
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = clipFont(fs, 700);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineWidth = Math.max(2, 0.12 * fs);
@@ -607,7 +639,7 @@ export class ArenaLayer {
       const pop = t < 0.15 ? t / 0.15 : 1;
       const fs = Math.max(16, 1.1 * ko.half) * (0.6 + 0.6 * pop);
       ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = clipFont(fs, 800);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineWidth = Math.max(3, 0.14 * fs);
@@ -632,6 +664,27 @@ export class ArenaLayer {
     const side = Math.min(width, height);
     const left = (width - side) / 2;
     const top = (height - side) / 2;
+    // --- plate-redesign --- the house look: the squares still in are the head block's counter ("5 / 12" under "left"), and
+    // the winner its verdict with the side's colour as a square and its health as the result. No strip, no confetti.
+    if (view.game === "battle" && houseFrame()) {
+      const W = sideWords();
+      if (view.finished) {
+        const winner = view.winner;
+        const words = this.endBanner.text;
+        words.title = winner >= 0 ? o.labels.wins(this.nameOf(winner)) : o.labels.draw;
+        words.sub = "";
+        words.color = winner >= 0 ? this.colorOf(winner) : "";
+        words.swatch = winner >= 0 ? this.colorOf(winner) : undefined;
+        words.result = winner >= 0 ? { value: String(Math.ceil(view.hp[winner] - 1e-6)), unit: `/ ${Math.ceil(view.maxHp - 1e-6)}`, label: W.health } : undefined;
+        this.endBanner.drawAt(ctx, words, left + side / 2, top + 0.46 * side, side, view.timeMs - view.finishMs);
+      } else {
+        let alive = 0;
+        for (let k = 0; k < view.count; k++) if (view.alive[k]) alive++;
+        handCounter({ value: String(alive), unit: `/ ${view.count}`, label: W.left });
+      }
+      this.endBanner.endFrame();
+      return;
+    }
     ctx.save();
     if (view.game === "battle") this.drawBattleHud(ctx, view, o, left, top, side);
     else this.drawCtfHud(ctx, view, left, top, side);
@@ -642,7 +695,7 @@ export class ArenaLayer {
       const pop = t < 0.12 ? t / 0.12 : 1;
       const fs = 0.068 * side * (0.7 + 0.3 * pop);
       ctx.globalAlpha = t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25;
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = clipFont(fs, 800);
       const fit = Math.min(fs, (0.6 * side * fs) / Math.max(1, ctx.measureText(o.labels.capture).width));
       this.bannerText(ctx, o.labels.capture, left + side / 2, top + 0.145 * side, fit, this.colorOf(view.lastCaptureTeam));
       ctx.globalAlpha = 1;
@@ -653,7 +706,7 @@ export class ArenaLayer {
   }
 
   private bannerText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, fs: number, color: string) {
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 800);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
@@ -674,7 +727,7 @@ export class ArenaLayer {
     for (let k = 0; k < view.count; k++) alive += view.alive[k];
     const fs = 0.34 * band;
     ctx.globalAlpha = 1;
-    ctx.font = `800 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#f4f4f5";
@@ -717,7 +770,7 @@ export class ArenaLayer {
     const fs = 0.42 * band;
     ctx.globalAlpha = 1;
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = clipFont(fs, 800);
     ctx.textAlign = "center";
     ctx.fillStyle = "#f4f4f5";
     ctx.fillText(":", cx, y);
@@ -737,7 +790,7 @@ export class ArenaLayer {
       ctx.restore();
     }
     const nfs = 0.28 * band;
-    ctx.font = `700 ${nfs}px sans-serif`;
+    ctx.font = textFont(nfs, 600);
     ctx.textAlign = "right";
     ctx.fillStyle = this.colorOf(0);
     ctx.fillText(this.nameOf(0), cx - 1.4 * fs, y);
@@ -746,7 +799,7 @@ export class ArenaLayer {
     ctx.fillText(this.nameOf(1), cx + 1.4 * fs, y);
     const remaining = Math.max(0, view.timeLimitSec - view.timeMs / 1000);
     const secs = Math.ceil(remaining - 1e-6);
-    ctx.font = `600 ${0.24 * band}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.font = clipFont(0.24 * band, 600);
     ctx.textAlign = "center";
     ctx.fillStyle = secs <= 5 && !view.finished ? "#f87171" : "#a1a1aa";
     ctx.fillText(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`, cx, top + 0.82 * band);
@@ -790,6 +843,8 @@ export class ArenaLayer {
     words.title = title;
     words.sub = sub;
     words.color = color;
+    words.swatch = undefined; // --- plate-redesign --- (the house look's square and result are not this plate's)
+    words.result = undefined;
     this.endBanner.drawAt(ctx, words, left + side / 2, top + 0.46 * side, side, view.timeMs - view.finishMs);
   }
 }

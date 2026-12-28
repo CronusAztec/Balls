@@ -230,7 +230,7 @@ describe("the look", () => {
     expect(TY_TILE_LIGHT).toBeGreaterThan(0.5);
   });
 
-  it("names the winner as the HUD does, on a plate: VORTEX WINS, not PINK WINS", () => {
+  it("names the winner as the HUD does, on a plate: Vortex wins., not Pink wins.", () => {
     const engine = pageEngine(7);
     while (!engine.isSimulationFinished() && engine.getElapsedMs() < 40_000) {
       engine.update(STEP, 0);
@@ -244,8 +244,10 @@ describe("the look", () => {
     layer.drawOverlay(canvas.ctx as unknown as CanvasRenderingContext2D, view, o, { inset: 0, dtMs: 16, teamBanner: false });
     const texts = canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
     const name = DEFAULT_TERRITORY_LABELS.powers[view.settings.powers[view.winner] as "vortex" | "bomber"];
-    expect(texts).toContain(`🏆 ${DEFAULT_TERRITORY_LABELS.wins(name)}`);
-    expect(texts.some((t) => /PINK|CYAN/.test(t))).toBe(false);
+    // --- plate-redesign --- (no trophy: no emoji in a clip's words, in any look)
+    expect(texts).toContain(DEFAULT_TERRITORY_LABELS.wins(name));
+    expect(texts.some((t) => t.includes("🏆"))).toBe(false);
+    expect(texts.some((t) => /PINK|CYAN/i.test(t))).toBe(false);
     expect(canvas.ctx.calls.some((c) => c.name === "roundRect" || c.name === "arcTo")).toBe(true);
   });
 });

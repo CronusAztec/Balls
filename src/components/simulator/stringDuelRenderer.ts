@@ -1,5 +1,6 @@
 import type { StringBattleView } from "@/lib/physics/modes/stringBattle";
 import { SB_DUEL_BANNER_MS, SB_DUEL_DIP_FACTOR, SB_DUEL_DIP_MS, SB_DUEL_FINAL_DIP_MS, SB_DUEL_FLASH_MS, SB_DUEL_PUNCH_MS, SB_DUEL_PUNCH_PX, SB_DUEL_TRAIL, trailPoint } from "@/lib/physics/modes/stringDuel";
+import { clipFont } from "./clipType"; // --- plate-redesign --- (every word in the clip's type)
 
 /**
  * --- string-battle-alive --- The FINAL DUEL's drawing (lib/physics/modes/stringDuel.ts; the mode keeps the state), one
@@ -23,7 +24,7 @@ export interface StringDuelLabels {
   banner: string;
 }
 
-export const DEFAULT_STRING_DUEL_LABELS: StringDuelLabels = { banner: "FINAL DUEL" };
+export const DEFAULT_STRING_DUEL_LABELS: StringDuelLabels = { banner: "Final duel" };
 
 /** What the camera should do this frame: a slow-motion dip of `dipMs` (0: none) at `factor`. */
 export interface DuelCameraCue {
@@ -73,7 +74,7 @@ export class StringDuelLayer {
     const size = Math.max(8, Math.round(px));
     let f = this.fonts.get(size);
     if (!f) {
-      f = `900 ${size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+      f = clipFont(size, 800); // --- plate-redesign --- (the clip's narrow face)
       this.fonts.set(size, f);
     }
     return f;

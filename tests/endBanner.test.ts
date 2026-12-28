@@ -955,17 +955,17 @@ describe("the verdicts the modes draw themselves, on the plate (round two, B6)",
     const out = { title: "", sub: "", note: "", color: "" };
     const of = (v: ReturnType<typeof view>, L: LandClaimLabels = DEFAULT_LAND_CLAIM_LABELS) => ({ ...landClaimVerdictWords(v, L, (t) => names[t], (t) => colours[t], out) });
     // the photo finish: the winner's name is the title now, the two shares and SUCH A CLOSE BATTLE under it
-    expect(of(view("close", 1, 2))).toEqual({ title: "BRAZIL WINS", sub: "BRAZIL 35% · SPAIN 33%", note: "SUCH A CLOSE BATTLE", color: "#009c3b", maxWidth: undefined });
-    expect(of(view("domination", 1, 2))).toEqual({ title: "BRAZIL WINS", sub: "35% OF THE LAND", note: "DOMINATION", color: "#009c3b", maxWidth: undefined });
-    expect(of(view("plain", 3, 1))).toMatchObject({ title: "COLOMBIA WINS", sub: "21% OF THE LAND", note: "", color: "#fcd116" });
-    expect(of(view("plain", -1, -1))).toMatchObject({ title: "NO LAND CLAIMED", sub: "", note: "" });
+    expect(of(view("close", 1, 2))).toEqual({ title: "Brazil wins.", sub: "Brazil 35% · Spain 33%", note: "Such a close battle", color: "#009c3b", maxWidth: undefined });
+    expect(of(view("domination", 1, 2))).toEqual({ title: "Brazil wins.", sub: "35% of the land", note: "Domination", color: "#009c3b", maxWidth: undefined });
+    expect(of(view("plain", 3, 1))).toMatchObject({ title: "Colombia wins.", sub: "21% of the land", note: "", color: "#fcd116" });
+    expect(of(view("plain", -1, -1))).toMatchObject({ title: "No land claimed.", sub: "", note: "" });
     // the page's own words, as Simulator.tsx fills them from the messages
     const labels = (locale: "pl" | "es"): LandClaimLabels => {
       const m = CATALOGS[locale].LandClaim as Record<string, string>;
       return { ...DEFAULT_LAND_CLAIM_LABELS, domination: m.canvasDomination, close: m.canvasClose, wins: (n) => m.canvasWins.replace("[name]", n), share: (p) => m.canvasShare.replace("[pct]", String(p)), noLand: m.canvasNoLand };
     };
-    expect(of(view("close", 1, 2), labels("pl"))).toMatchObject({ title: "BRAZIL WYGRYWA", note: "CO ZA WYRÓWNANA BITWA" });
-    expect(of(view("domination", 3, 1), labels("es"))).toMatchObject({ title: "GANA COLOMBIA", sub: "21% DEL TERRENO", note: "DOMINACIÓN" });
+    expect(of(view("close", 1, 2), labels("pl"))).toMatchObject({ title: "Wygrywa: Brazil.", note: "Co za wyrównana bitwa" });
+    expect(of(view("domination", 3, 1), labels("es"))).toMatchObject({ title: "Gana Colombia.", sub: "21% del terreno", note: "Dominación" });
     // a ball that ate the arena, or a pyramid of one: no verdict, so the teams' card is not held back either
     expect(landClaimVerdictShows({ finished: true, ate: false, pyramid: null, teams: 4 })).toBe(true);
     expect(landClaimVerdictShows({ finished: true, ate: true, pyramid: null, teams: 4 })).toBe(false);
@@ -990,8 +990,8 @@ describe("the verdicts the modes draw themselves, on the plate (round two, B6)",
       lc.drawOverlay(g, view, e.getBalls().length, lcOptions(e.getElapsedMs(), DEFAULT_LAND_CLAIM_LABELS, roster), { inset: 0, dtMs: 1000 / 60 });
       canvas.ctx.calls.length = 0;
       lc.drawOverlay(g, view, e.getBalls().length, lcOptions(e.getElapsedMs(), DEFAULT_LAND_CLAIM_LABELS, roster), { inset: 0, dtMs: 1000 / 60 });
-      const name = roster[view.verdict.winner].name.toUpperCase();
-      expect(lc.endBanner.text.title, `seed ${seed} (${view.verdict.kind})`).toBe(`${name} WINS`);
+      const name = roster[view.verdict.winner].name; // --- plate-redesign --- (as the roster writes it: no capitals in a clip's words)
+      expect(lc.endBanner.text.title, `seed ${seed} (${view.verdict.kind})`).toBe(`${name} wins.`);
       expect(lc.bannerDrawn).toBe(true);
       const order = plateOrder(canvas.ctx.calls, lc.endBanner, view.field.side, g);
       expect(order.border).toEqual(["stroke", "stroke"]);

@@ -875,7 +875,7 @@ describe("string circle: finder, teams banner and drawing", () => {
     expect(layer.segments).toBe(view.liveStrings);
     expect(layer.arcs).toBeGreaterThan(0);
     const bottom = layer.drawOverlay(ctx, view, { ...o, labels: { ...DEFAULT_STRING_CIRCLE_LABELS } }, { inset: 0, dtMs: 16, teamBanner: false });
-    expect(layer.title).toBe("STRING CIRCLE");
+    expect(layer.title).toBe("String circle"); // --- plate-redesign --- (sentence case in every look)
     expect(bottom).toBeGreaterThan(0);
     expect(bottom).toBeLessThan(450 / 2 - view.radius); // above the arena
     const data: Record<string, string> = {};

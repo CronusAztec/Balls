@@ -398,7 +398,7 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
       const layer = new TerritoryLayer();
       layer.drawOverlay(g, view, o, frame(false));
       expect(layer.bannerDrawn).toBe(true);
-      expect(layer.verdictTitle).toMatch(view.winner >= 0 ? /\S WINS$/ : /^DRAW/);
+      expect(layer.verdictTitle).toMatch(view.winner >= 0 ? /\S wins\.$/ : /^Draw\./); // --- plate-redesign --- (sentence case in every look)
       expect(layer.verdictTitle).not.toContain("🏆");
       layer.drawOverlay(g, view, o, frame(true));
       expect([layer.bannerDrawn, layer.verdictTitle]).toEqual([false, ""]);

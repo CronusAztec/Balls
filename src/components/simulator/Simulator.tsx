@@ -4638,6 +4638,16 @@ export default function Simulator() {
         efMeetings: t("Simulator.canvasHouseEfMeetings"),
         efDone: t("Simulator.canvasHouseEfDone"),
         orbs: t("Simulator.canvasHouseOrbs"),
+        sideNames: t("Simulator.canvasHouseSideNames"), // --- plate-redesign --- (the contests between sides: sideHouse.ts)
+        sideLeads: t("Simulator.canvasHouseSideLeads"),
+        sideLeft: t("Simulator.canvasHouseSideLeft"),
+        battleHealth: t("Simulator.canvasHouseBattleHealth"),
+        tyBoard: t("Simulator.canvasHouseTyBoard"),
+        lcLand: t("Simulator.canvasHouseLcLand"),
+        sbThreads: t("Simulator.canvasHouseSbThreads"),
+        sbHeld: t("Simulator.canvasHouseSbHeld"),
+        sbCuts: t("Simulator.canvasHouseSbCuts"),
+        sbDuel: t("Simulator.canvasHouseSbDuel"),
       },
       // --- jdm-illusions ---
       illusionRevealed: t("Simulator.canvasIllusionRevealed"),

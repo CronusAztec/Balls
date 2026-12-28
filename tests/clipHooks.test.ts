@@ -27,7 +27,7 @@ const messages = Object.fromEntries(LOCALES.map((locale) => [locale, JSON.parse(
  * The widest counter each mode shows beside its hook while it runs: the numeral at its widest (`counterReserve()` keeps
  * that room), the unit, and the label's message in the `Simulator` namespace (or, written `Namespace.key`, in the mode's own; none for a counter that shows no label).
  */
-const COUNTERS: Record<string, { value: string; unit: string; label: string }> = {
+const COUNTERS: Record<string, { value: string; unit: string; label: string; swatch?: boolean }> = {
   classic: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
   accumulation: { value: "000", unit: "", label: "canvasFrozenLabel" },
   multiply: { value: "000", unit: "/ 200", label: "canvasBalls" },
@@ -54,6 +54,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   starChords: { value: "0", unit: "/ 0", label: "canvasHouseStarsClosing" },
   hoops: { value: "00", unit: "/ 00", label: "canvasHouseHoopsUp" },
   ellipseFoci: { value: "000", unit: "", label: "canvasHouseEfMeetings" },
+  battle: { value: "00", unit: "/ 00", label: "canvasHouseSideLeft" },
+  territory: { value: "000", unit: "%", label: "canvasHouseSideLeads", swatch: true },
+  stringBattle: { value: "00", unit: "", label: "canvasHouseSbThreads", swatch: true },
+  landClaim: { value: "000", unit: "%", label: "canvasHouseSideLeads", swatch: true },
 };
 
 const g = headPlace(1080, 1920).geometry;
@@ -93,7 +97,7 @@ describe("the default hooks (ClipHooks)", () => {
         const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
         const label = row.label ? messages[locale][space][key] : ""; // (a counter may stand without a label: the seconds of the loop modes)
         expect(typeof label, `${locale} ${space}.${key}`).toBe("string");
-        const counter: HeadCounter = { value: row.value, unit: row.unit, label };
+        const counter: HeadCounter = { value: row.value, unit: row.unit, label, swatch: row.swatch ? "#ffffff" : undefined }; // (a side's square before the label takes room too)
         const head: HeadContent = { hook, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null };
         const lay = headLayout(faces(), head, g);
         const at = `${locale} ClipHooks.${mode}: ${hook} -> ${JSON.stringify(lay.lines)} at ${lay.size}`;

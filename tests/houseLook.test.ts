@@ -181,7 +181,9 @@ describe("the canvas' wiring of the house look", () => {
   });
 
   it("draws the look only on a mode whose renderer has it, so the head block's bands never frame a picture that is not in the look", () => {
-    expect(canvas).toContain("const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());");
+    // (and, of such a mode, only a layout the look draws: String Battle's web style, Land Claim's wall)
+    expect(canvas).toContain("const house = houseRef.current && houseLookDraws(engine.getCurrentModeName()) && houseDrawsVariant(engine);");
+    expect(canvas.match(/const house = /g)).toHaveLength(1);
     expect(canvas).not.toContain("const house = houseRef.current;");
     // every switch of the frame reads that one flag: the head block is opened and published by it
     expect(canvas).toContain("publishHead(canvas, house ? head : null);");

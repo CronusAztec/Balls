@@ -1,0 +1,176 @@
+/*
+ * --- plate-redesign --- The contests between sides in the house look (lib/clipLook.ts): what Square Battle Royale, String
+ * Battle, Territory and Land Claim share. A side is a colour of the ordered set, always in its order (vermilion against
+ * cobalt first, then amber, viridian, bone, violet, rose, teal), and a name that says that colour: a word is never
+ * coloured, the name gets its colour as a square (the head block's verdict, "Amber wins.", and the square before a
+ * counter's label). Lost ground is hatched, a life is a small square, a bar is a hairline.
+ *
+ * The physics keep their own palettes (a ball's colour is set where it is made, under lib/physics/): the house look maps
+ * a side by its index here, at draw time. A roster's colours and names are a visitor's own and stay.
+ *
+ * Draw only, flat: no glow, no gradient, nothing on any clock of its own.
+ */
+import { CLIP, CLIP_UNIT, clipSetColor } from "@/lib/clipLook";
+import { DEFAULT_HOUSE_WORDS, type HouseWords } from "./houseEvents";
+import type { HouseFrame } from "./ringHouseRenderer";
+
+/** The words the four modes say in the look (the page's `HouseWords`, each with its English default). */
+export interface SideWords {
+  /** The names of the ordered set's colours, in its order. */
+  names: readonly string[];
+  /** The label over the leading side's number, after its square. */
+  leads: string;
+  /** The label over the sides still in. */
+  left: string;
+  /** The labels over a winner's result. */
+  health: string;
+  board: string;
+  land: string;
+  threads: string;
+  held: string;
+  cuts: string;
+  /** The quiet line while two are left. */
+  duel: string;
+}
+
+/** The list the names were last cut from (one message: "Red, Blue, Amber, …"), and the names. */
+let namesOf = "";
+let names: string[] = [];
+
+const words: SideWords = { names: [], leads: "", left: "", health: "", board: "", land: "", threads: "", held: "", cuts: "", duel: "" };
+
+/** Takes the page's words for the frame that follows (null: the English ones). Called by the canvas as it opens the look. */
+export function houseSides(from?: HouseWords | null): SideWords {
+  const D = DEFAULT_HOUSE_WORDS;
+  const list = from?.sideNames || D.sideNames || "";
+  if (list !== namesOf) {
+    namesOf = list;
+    names = list.split(",").map((name) => name.trim()).filter(Boolean);
+  }
+  words.names = names;
+  words.leads = from?.sideLeads ?? D.sideLeads ?? "";
+  words.left = from?.sideLeft ?? D.sideLeft ?? "";
+  words.health = from?.battleHealth ?? D.battleHealth ?? "";
+  words.board = from?.tyBoard ?? D.tyBoard ?? "";
+  words.land = from?.lcLand ?? D.lcLand ?? "";
+  words.threads = from?.sbThreads ?? D.sbThreads ?? "";
+  words.held = from?.sbHeld ?? D.sbHeld ?? "";
+  words.cuts = from?.sbCuts ?? D.sbCuts ?? "";
+  words.duel = from?.sbDuel ?? D.sbDuel ?? "";
+  return words;
+}
+
+/** The words of the frame being drawn (the English ones before any frame took the page's). */
+export function sideWords(): SideWords {
+  if (words.names.length === 0) houseSides(null);
+  return words;
+}
+
+/** Whether String Battle's `style` is drawn in the look: its web style (the neon style's paint and the circle style's flags and fans keep their own picture). */
+export function houseDrawsStringBattle(style: string | null | undefined): boolean {
+  return style === "web";
+}
+
+/** What `houseDrawsVariant()` reads of the engine. */
+export interface HouseVariantSource {
+  isStringBattleMode(): boolean;
+  getStringBattleView(): { settings: { style: string } };
+  isLandClaimMode(): boolean;
+  getLandClaimView(): { pyramid: unknown };
+}
+
+/**
+ * Whether the layout now playing is one the look draws. A mode of `HOUSE_MODES` may keep a layout of its own: String
+ * Battle its neon and circle styles, Land Claim its pyramid. Canvas.tsx opens no head block for those, so they play
+ * today's picture in the theme's colours, as a mode outside the list does.
+ */
+export function houseDrawsVariant(engine: HouseVariantSource): boolean {
+  if (engine.isStringBattleMode()) return houseDrawsStringBattle(engine.getStringBattleView().settings.style);
+  if (engine.isLandClaimMode()) return !engine.getLandClaimView().pyramid;
+  return true;
+}
+
+/** The colour of side `index`: the visitor's own where a roster gives one, else the ordered set's. */
+export function houseSideColor(index: number, own?: string | null): string {
+  return own || clipSetColor(index);
+}
+
+/** The name of side `index` of the ordered set ("Red", "Blue", "Amber" …; it starts over with the colours). */
+export function houseSideName(index: number, from: SideWords = sideWords()): string {
+  const n = from.names.length;
+  if (n === 0) return "";
+  return from.names[((Math.trunc(Number.isFinite(index) ? index : 0) % n) + n) % n];
+}
+
+/**
+ * The side a contest's counter shows: `leader` where the mode names one, else the side that holds the most (the earlier of
+ * two level). `alone` is false while another side holds as much: nobody leads then, so the counter stands without a square.
+ */
+export function houseLead(held: ArrayLike<number>, sides: number, leader = -1): { side: number; alone: boolean } {
+  const n = Math.max(1, Math.min(Math.trunc(sides) || 1, held.length || 1));
+  let side = leader >= 0 && leader < n ? leader : 0;
+  if (!(leader >= 0 && leader < n)) for (let t = 1; t < n; t++) if (held[t] > held[side]) side = t;
+  let alone = (held[side] ?? 0) > 0;
+  for (let t = 0; t < n && alone; t++) if (t !== side && held[t] >= held[side]) alone = false;
+  return { side, alone };
+}
+
+/** A hatch line's distance from the next, at 1080. */
+export const HOUSE_HATCH_STEP = 22;
+
+/**
+ * Lost ground: hairlines falling to the left, HOUSE_HATCH_STEP apart at 1080, over the rectangle (x, y, w, h), in the
+ * hatch colour. The caller clips to the ground that was lost. The lines hang on the world's own grid (their offset is
+ * taken from the origin, not from the rectangle), so a hatch that grows does not crawl.
+ */
+export function drawHouseHatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, look: Pick<HouseFrame, "side" | "hair">, color: string = CLIP.hatch): number {
+  if (!(w > 0) || !(h > 0)) return 0;
+  const step = Math.max(4, (HOUSE_HATCH_STEP * look.side) / CLIP_UNIT);
+  let lines = 0;
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = look.hair;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  // a line is x + y = c: from the top edge (c - y, y) down and left to the bottom edge
+  const first = Math.ceil((x + y) / step) * step;
+  for (let c = first; c <= x + y + w + h; c += step) {
+    ctx.moveTo(c - y, y);
+    ctx.lineTo(c - y - h, y + h);
+    lines++;
+  }
+  ctx.stroke();
+  ctx.restore();
+  return lines;
+}
+
+/**
+ * Lives as small squares in a row centred on (x, y): `left` of `total` in `color`, the lost ones as outlines in the ghost
+ * colour. `size` is a square's side; the gap between two is 0.45 of it.
+ */
+export function drawHouseLives(ctx: CanvasRenderingContext2D, x: number, y: number, total: number, left: number, size: number, color: string, look: Pick<HouseFrame, "hair">): void {
+  const n = Math.max(0, Math.trunc(total));
+  if (n === 0 || !(size > 0)) return;
+  const step = 1.45 * size;
+  const x0 = x - ((n - 1) * step) / 2 - size / 2;
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  const hair = Math.min(look.hair, 0.3 * size);
+  for (let i = 0; i < n; i++) {
+    const sx = x0 + i * step;
+    if (i < left) {
+      ctx.fillStyle = color;
+      ctx.fillRect(sx, y - size / 2, size, size);
+    } else {
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.lineWidth = hair;
+      ctx.strokeRect(sx + hair / 2, y - size / 2 + hair / 2, size - hair, size - hair);
+    }
+  }
+  ctx.restore();
+}
