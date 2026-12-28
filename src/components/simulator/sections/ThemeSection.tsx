@@ -65,7 +65,7 @@ function ThemeCard({ label, selected, edited, onClick, children }: { label: stri
       aria-pressed={selected}
       aria-label={label}
       title={label}
-      className={`flex flex-col items-stretch gap-1 p-1 rounded-lg transition-all cursor-pointer bg-surface-2/60 hover:bg-surface-3/70 ${selected ? (edited ? "ring-2 ring-accent/50" : "ring-2 ring-accent") : "ring-1 ring-transparent"}`}
+      className={`flex flex-col items-stretch gap-1 p-1 rounded transition-colors cursor-pointer bg-surface-2/60 hover:bg-surface-3/70 ${selected ? (edited ? "ring-2 ring-accent/50" : "ring-2 ring-accent") : "ring-1 ring-transparent"}`}
     >
       {children}
       {/* --- one-name --- (round two, C5) a name takes a second line rather than an ellipsis ("Zachód słońca" on the first
@@ -140,7 +140,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 key={type}
                 onClick={() => update({ backgroundType: type })}
                 aria-pressed={s.backgroundType === type}
-                className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.backgroundType === type ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.backgroundType === type ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {t(BACKGROUND_LABELS[type])}
               </button>
@@ -161,7 +161,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
           )}
           {s.backgroundType === "image" &&
             (image.image ? (
-              <div className="flex items-center gap-3 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="theme-bg-image">
+              <div className="flex items-center gap-3 px-3 py-2 rounded border border-line" data-testid="theme-bg-image">
                 <div className="flex-shrink-0 rounded-md" style={{ width: 48, height: 32, backgroundImage: `url(${image.image.url})`, backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
                 <p className="flex-1 min-w-0 text-sm text-ink truncate" title={image.image.name}>
                   {image.image.name}
@@ -183,7 +183,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                   const file = e.dataTransfer.files?.[0];
                   if (file) image.onUpload(file);
                 }}
-                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                   drag ? "bg-accent/10 border-accent text-accent scale-[1.02]" : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
                 }`}
               >
@@ -226,7 +226,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 aria-pressed={s.particleStyle === style}
                 aria-label={t(PARTICLE_LABELS[style][1])}
                 title={t(PARTICLE_LABELS[style][1])}
-                className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.particleStyle === style ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.particleStyle === style ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 <span className="text-base leading-none" aria-hidden="true">
                   {PARTICLE_LABELS[style][0]}
@@ -252,7 +252,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                   type="button"
                   onClick={() => update({ trailColors: [] })}
                   aria-pressed={!customTrail}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${!customTrail ? rainbowBtn : offBtn}`}
+                  className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${!customTrail ? rainbowBtn : offBtn}`}
                 >
                   {t("themeTrailRainbow")}
                 </button>
@@ -262,7 +262,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                     if (!customTrail) update({ trailColors: [hex(s.ballColor), hex(s.circleColor)] });
                   }}
                   aria-pressed={customTrail}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${customTrail ? onBtn : offBtn}`}
+                  className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${customTrail ? onBtn : offBtn}`}
                 >
                   {t("themeTrailCustom")}
                 </button>

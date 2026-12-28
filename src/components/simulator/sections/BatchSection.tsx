@@ -50,7 +50,7 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
   return (
     <div className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={`px-2 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${value === o.id ? onBtn : offBtn}`}>
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={`px-2 py-2 rounded text-xs font-medium transition-colors cursor-pointer ${value === o.id ? onBtn : offBtn}`}>
           {o.label}
         </button>
       ))}
@@ -79,7 +79,7 @@ function JobRow({ job, index, current, progress, t, b, games, onDownload }: { jo
     tone = "text-danger";
   } else status = b(job.status);
   return (
-    <li className={`rounded-lg px-2.5 py-2 text-xs ${current ? "bg-surface-2 border border-accent/40" : "bg-surface-2/50 border border-transparent"}`} data-batch-job={job.status} data-batch-file={job.fileName ?? undefined} data-batch-seed={job.seed}>
+    <li className={`rounded px-2.5 py-2 text-xs ${current ? "bg-surface-2 border border-accent/40" : "bg-surface-2/50 border border-transparent"}`} data-batch-job={job.status} data-batch-file={job.fileName ?? undefined} data-batch-seed={job.seed}>
       <div className="flex items-center gap-2">
         <span className="text-ink-3 tabular-nums w-5 shrink-0">{index + 1}.</span>
         <span className="flex-1 min-w-0 truncate text-ink" title={job.link ?? undefined}>
@@ -155,7 +155,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                   placeholder={b("listPlaceholder")}
                   rows={4}
                   spellCheck={false}
-                  className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-xs font-mono leading-relaxed resize-y"
+                  className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-xs font-mono leading-relaxed resize-y"
                 />
                 <p className="text-xs text-ink-3 leading-snug" data-batch-list={list.entries.length}>
                   {b("listRead", { count: list.entries.length })}
@@ -179,10 +179,10 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                 <div className="flex items-center justify-between text-xs text-ink-3">
                   <span>{b("modesPicked", { count: picked.length, total: MODE_CARD_ORDER.length })}</span>
                   <span className="flex gap-1">
-                    <button type="button" onClick={() => set({ modes: [...MODE_CARD_ORDER] })} className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer">
+                    <button type="button" onClick={() => set({ modes: [...MODE_CARD_ORDER] })} className="px-2 py-0.5 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer">
                       {b("modesAll")}
                     </button>
-                    <button type="button" onClick={() => set({ modes: [] })} className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer">
+                    <button type="button" onClick={() => set({ modes: [] })} className="px-2 py-0.5 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer">
                       {b("modesClear")}
                     </button>
                   </span>
@@ -242,7 +242,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               type="button"
               onClick={batch.onStart}
               disabled={!canStart}
-              className="w-full px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer border border-accent/60 text-accent bg-surface-1/40 hover:bg-accent/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full px-4 py-2.5 rounded font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {b("start")}
               <WatermarkBadge /* --- free-watermark --- */ />
@@ -284,12 +284,12 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                     type="button"
                     onClick={batch.onDownloadAll}
                     disabled={batch.zipping}
-                    className="flex-1 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-50 disabled:cursor-wait"
+                    className="flex-1 px-3 py-2 rounded text-xs font-bold cursor-pointer border border-ink bg-surface-1 text-ink hover:bg-surface-2 disabled:opacity-50 disabled:cursor-wait"
                   >
                     {batch.zipping ? b("zipping") : `${b("downloadAll")}`}
                   </button>
                 )}
-                <button type="button" onClick={batch.onClear} className="px-3 py-2 rounded-lg text-xs font-medium cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3">
+                <button type="button" onClick={batch.onClear} className="px-3 py-2 rounded text-xs font-medium cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink">
                   {b("clear")}
                 </button>
               </div>

@@ -32,7 +32,7 @@ export const FIGHT_LEAGUE_SHOW_KEYS = ["flPresetGallery", "flSurprise", "flShows
 
 const SEEDING_LABELS: Record<FlSeeding, string> = { rating: "flSeedingRating", random: "flSeedingRandom", listed: "flSeedingListed" };
 
-const chip = (active: boolean) => `shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const chip = (active: boolean) => `shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 export interface FightLeagueShowsProps {
   t: Translate;
@@ -65,7 +65,7 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
             {t("flPresetGallery")}
             <Tooltip text={t("flPresetGalleryTip")} />
           </p>
-          <button type="button" onClick={surprise} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="fl-surprise" title={t("flSurpriseTip")}>
+          <button type="button" onClick={surprise} className="px-2.5 py-1 rounded text-xs font-medium border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="fl-surprise" title={t("flSurpriseTip")}>
             {t("flSurprise")}
           </button>
         </div>
@@ -86,14 +86,14 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
                 key={p.id}
                 onClick={() => update(flPresetPatch(p, s))}
                 aria-pressed={active}
-                className={`snap-start shrink-0 w-36 rounded-xl border p-2 text-left transition-all cursor-pointer ${active ? "border-accent bg-accent/10" : "border-line bg-surface-2 hover:bg-surface-3"}`}
+                className={`snap-start shrink-0 w-36 rounded border p-2 text-left transition-colors cursor-pointer ${active ? "border-accent bg-accent/10" : "border-line bg-surface-2 hover:bg-surface-3"}`}
                 data-testid={`fl-preset-card-${p.id}`}
               >
                 <span className="flex items-center gap-0.5" aria-hidden="true">
                   {balls.map((id, i) => (
                     <MiniBall key={`${id}-${i}`} row={FL_BY_ID.get(id) ?? null} size={16} />
                   ))}
-                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-[10px] font-bold text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
+                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-xs font-bold text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
                 </span>
                 <span className="mt-1 block text-xs leading-snug text-ink-2 line-clamp-2">{p.label}</span>
               </button>
@@ -128,7 +128,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
   return (
     <div className="space-y-3" data-testid="fl-shows" data-fl-show-kind={kind}>
       <Searchable search={search} matches={matches} labelKey="flShows">
-        <p className="pt-1 text-xs font-bold uppercase tracking-wide text-ink-3">
+        <p className="pt-1 text-sm font-medium text-ink-3">
           {t("flShows")}
           <Tooltip text={t("flShowsTip")} />
         </p>
@@ -151,7 +151,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitEntrants();
               }}
-              className="w-full rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink"
+              className="w-full rounded border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink"
               data-testid="fl-entrants"
               spellCheck={false}
             />
@@ -169,7 +169,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
               </label>
               <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("flSeeding")}>
                 {FL_SEEDINGS.map((sd) => (
-                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.flSeeding === sd ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`} data-testid={`fl-seeding-${sd}`}>
+                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.flSeeding === sd ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`} data-testid={`fl-seeding-${sd}`}>
                     {t(SEEDING_LABELS[sd])}
                   </button>
                 ))}

@@ -27,7 +27,7 @@ export const RING_ESCAPE_KEYS = ["reSpiralPreset", "gapLayout", "gapSpiralStep",
 const LAYOUT_LABELS: Record<GapLayout, string> = { even: "gapLayoutEven", random: "gapLayoutRandom", aligned: "gapLayoutAligned", spiral: "gapLayoutSpiral" };
 const SPIN_LABELS: Record<RingSpin, string> = { alternate: "ringSpinAlternate", together: "ringSpinTogether" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 export default function RingEscapeSection({ t, search, matches, settings: s, update }: RingEscapeSectionProps) {
   const all = !!search;

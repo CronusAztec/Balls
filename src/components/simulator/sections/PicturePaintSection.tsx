@@ -82,7 +82,7 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{t("picturePaintDesc")}</p>
           {picture ? (
-            <div className="flex items-center gap-3 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="paint-picture">
+            <div className="flex items-center gap-3 px-3 py-2 rounded border border-line" data-testid="paint-picture">
               <div
                 className="flex-shrink-0 rounded-full"
                 style={{ width: 40, height: 40, backgroundImage: `url(${picture.url})`, backgroundSize: "cover", backgroundPosition: "center", boxShadow: "0 0 8px rgba(147, 209, 25, 0.35)" }}
@@ -108,7 +108,7 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
                 const file = e.dataTransfer.files?.[0];
                 if (file) onUpload(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                 drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
               }`}
             >
@@ -155,7 +155,7 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
                     key={source}
                     onClick={() => update({ paintBeatSource: source })}
                     aria-pressed={s.paintBeatSource === source}
-                    className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.paintBeatSource === source ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                    className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.paintBeatSource === source ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {source === "song" ? `${t("paintBeatSourceSong")}` : `${t("paintBeatSourceBpm")}`}
                   </button>

@@ -61,7 +61,7 @@ function KeyframeRow({ t, keyframe, index, unused, onChange, onRemove }: { t: Tr
   const n = index + 1;
   const range = RANGES[keyframe.key];
   return (
-    <div className="flex items-center gap-1.5 rounded-lg border border-line-strong/60 bg-surface-2/40 px-2 py-1.5" data-testid="timeline-row" data-key={keyframe.key} data-time={keyframe.time}>
+    <div className="flex items-center gap-1.5 rounded border border-line bg-surface-2/40 px-2 py-1.5" data-testid="timeline-row" data-key={keyframe.key} data-time={keyframe.time}>
       <span className="w-2 h-2 shrink-0 rotate-45 rounded-[1px]" style={{ background: TIMELINE_KEY_COLORS[keyframe.key] }} aria-hidden="true" />
       <span className={`flex-1 min-w-0 truncate text-xs ${unused ? "text-ink-3 line-through" : "text-ink"}`} title={unused ?? t(timelineKeyLabel(keyframe.key))}>
         {t(timelineKeyLabel(keyframe.key))}
@@ -166,7 +166,7 @@ export default function TimelineSection({ t, search, matches, settings: s, updat
             disabled={full}
             title={t("timelineAddTip")}
             data-testid="timeline-add"
-            className="w-full px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed tabular-nums"
+            className="w-full px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed tabular-nums"
           >
             <AddLabel t={t} />
           </button>

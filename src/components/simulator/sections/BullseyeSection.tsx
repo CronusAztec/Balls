@@ -33,7 +33,7 @@ export default function BullseyeSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2" data-testid="bullseye">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("byTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("byTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("byDesc")}</p>
           {/* --- slow-motion --- (review fix) the block's slow motion has no toggle of its own: on, where to turn it off */}
           <SlowMotionPointer settings={s} testId="bullseye-slow-motion-on" messageKey="bullseyePointer" />

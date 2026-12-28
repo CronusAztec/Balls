@@ -16,7 +16,7 @@ export interface SongRingSectionProps {
 /** Search keys of the controls rendered here (added to SECTION_KEYS.ball in Controls.tsx so the search box finds them). */
 export const SONG_RING_KEYS = ["srSong", "srLapSec", "srSpeed", "srBalls", "srHelp", "srLive"];
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Song Ring" controls (feature song-ring), shown in the Mode row while Song Ring is the mode (and in the Ball section
@@ -30,7 +30,7 @@ export default function SongRingSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2" data-testid="song-ring">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("srTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("srTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("srDesc")}</p>
         </div>
       )}

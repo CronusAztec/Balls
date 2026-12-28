@@ -277,13 +277,13 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
 
   const selected = fromLink || unreadable ? "" : resolved.catalogId;
   const gamesLabel = useId();
-  const gameButton = "w-full text-left px-2.5 py-1.5 rounded-lg transition-all cursor-pointer bg-surface-2/60 hover:bg-surface-3/70";
+  const gameButton = "w-full text-left px-2.5 py-1.5 rounded transition-colors cursor-pointer bg-surface-2/60 hover:bg-surface-3/70";
 
   return (
     <div className="space-y-3 pt-2" data-testid="blueprint" data-blueprint-catalog={resolved.catalogId} data-blueprint-link={fromLink ? "1" : "0"}>
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("blTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("blTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("blDesc")}</p>
         </div>
       )}
@@ -320,7 +320,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
         </div>
       </Searchable>
       {!search && (
-        <div className="space-y-1 rounded-lg bg-surface-2/50 border border-line-strong/40 px-2.5 py-2" data-testid="blueprint-about">
+        <div className="space-y-1 rounded bg-surface-2/50 border border-line-strong/40 px-2.5 py-2" data-testid="blueprint-about">
           <p className="text-sm font-semibold text-ink">{name}</p>
           {description && <p className="text-xs text-ink-2 leading-relaxed">{description}</p>}
           {fromLink && <p className="text-xs text-ink-3">{t("blLinkNote")}</p>}
@@ -358,7 +358,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       {/* --- How it plays: the arena, the start, every rule and the ending, in plain words */}
       {!search && (
         <div className="space-y-1" data-testid="blueprint-how">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("blHow")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("blHow")}</p>
           <ul className="space-y-1 wrap-anywhere">
             {summary.map((line, i) => (
               <li key={i} className="text-xs text-ink-2 leading-relaxed">
@@ -370,10 +370,10 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       )}
       {!search && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button type="button" onClick={running ? stopCheck : runCheck} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="blueprint-check" data-running={running ? "1" : "0"}>
+          <button type="button" onClick={running ? stopCheck : runCheck} className="px-2 py-1 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="blueprint-check" data-running={running ? "1" : "0"}>
             {running ? t("blCheckStop") : t("blCheck")}
           </button>
-          <button type="button" onClick={() => void copyLink()} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="blueprint-copy">
+          <button type="button" onClick={() => void copyLink()} className="px-2 py-1 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="blueprint-copy">
             {copy === "copied" ? t("blCopied") : t("blCopyLink")}
           </button>
           <span role="status" aria-live="polite" className="text-ink-3" data-testid="blueprint-check-progress">

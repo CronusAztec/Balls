@@ -28,7 +28,7 @@ export const GROW_FILL_KEYS = ["growPresets", "growLaw", "growOnFill", "growStep
 const LAW_LABELS: Record<GrowLaw, string> = { approach: "growLawApproach", multiply: "growLawMultiply", add: "growLawAdd" };
 const FILL_LABELS: Record<GrowOnFill, string> = { stay: "growFillStay", loop: "growFillLoop", finish: "growFillFinish" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 export default function GrowFillSection({ t, search, matches, settings: s, update }: GrowFillSectionProps) {
   const lawId = useId();

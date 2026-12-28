@@ -33,7 +33,7 @@ const PRESET_LABELS: Record<ScPresetId, string> = {
   classic5: "scPresetClassic5",
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * --- string-circle --- The String Battle's circle style (lib/physics/modes/stringCircle.ts), shown in the String Battle block
@@ -128,7 +128,7 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
             maxLength={2 * SC_TITLE_LENGTH}
             placeholder={t("scTitlePlaceholder")}
             onChange={(e) => update({ sbTitle: sanitizeScTitle(e.target.value) })}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
             data-testid="sc-title"
           />
         </div>
@@ -142,7 +142,7 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
             type="button"
             disabled={hasCaption || s.captions.length >= MAX_CAPTIONS}
             onClick={() => update({ captions: [...s.captions, defaultCaption("question", { text: t("scCaptionQuestion"), answer: CAPTION_WINNER_TOKEN })] })}
-            className="w-full px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             data-testid="sc-caption"
           >
             ＋ {t("scCaption")}

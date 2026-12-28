@@ -48,7 +48,7 @@ const LAYOUT_OPTIONS: Record<DpStringLayout, { labelKey: string }> = {
   radial: { labelKey: "dpStringLayoutRadial" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** Percent of its speed the pendulum keeps losing per second for a per-step velocity loss `d` (60 steps a second). */
 export function dampingPerSecond(d: number): number {
@@ -56,7 +56,7 @@ export function dampingPerSecond(d: number): number {
 }
 
 function GroupTitle({ children }: { children: string }) {
-  return <p className="pt-1 text-xs font-bold uppercase tracking-[0.16em] text-ink-3">{children}</p>;
+  return <p className="pt-1 text-sm font-medium text-ink-3">{children}</p>;
 }
 
 /**

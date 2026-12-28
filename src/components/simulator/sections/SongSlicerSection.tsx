@@ -47,7 +47,7 @@ export default function SongSlicerSection({ t, search, matches, showAdvanced, se
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{t("sliceSongDesc")}</p>
           {songName ? (
-            <div className="flex items-center gap-2 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="slice-song-file">
+            <div className="flex items-center gap-2 px-3 py-2 rounded border border-line" data-testid="slice-song-file">
               <IconWave size={18} className="text-ink-3" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-ink truncate" title={songName}>
@@ -72,7 +72,7 @@ export default function SongSlicerSection({ t, search, matches, showAdvanced, se
                 const file = e.dataTransfer.files?.[0];
                 if (file) onUpload(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                 drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
               } ${loading ? "opacity-60 pointer-events-none" : ""}`}
             >

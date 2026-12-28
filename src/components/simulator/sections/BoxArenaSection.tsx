@@ -61,7 +61,7 @@ export default function BoxArenaSection({ t, search, matches, settings: s, updat
                 key={shape}
                 onClick={() => update({ boxShape: shape })}
                 aria-pressed={s.boxShape === shape}
-                className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.boxShape === shape ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.boxShape === shape ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {t(SHAPE_OPTIONS[shape].labelKey)}
               </button>
@@ -83,7 +83,7 @@ export default function BoxArenaSection({ t, search, matches, settings: s, updat
                 key={ratio}
                 onClick={() => update({ boxSpeedRatio: ratio })}
                 aria-pressed={s.boxSpeedRatio === ratio}
-                className={`px-1 py-1.5 rounded-lg text-xs font-medium tabular-nums transition-all cursor-pointer ${s.boxSpeedRatio === ratio ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`px-1 py-1.5 rounded text-xs font-medium tabular-nums transition-colors cursor-pointer ${s.boxSpeedRatio === ratio ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {ratio}
               </button>

@@ -46,7 +46,7 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-ink-2">{t("lineColor")}</span>
-          <button type="button" onClick={() => update({ rainbowLines: !s.rainbowLines })} className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.rainbowLines ? rainbowBtn : offBtn}`}>
+          <button type="button" onClick={() => update({ rainbowLines: !s.rainbowLines })} className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowLines ? rainbowBtn : offBtn}`}>
             {t("rainbowSettings")}
           </button>
         </div>
@@ -115,7 +115,7 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
                 </label>
                 <div className="grid grid-cols-6 gap-1" role="group" aria-label={t(key)}>
                   {choices.map((count) => (
-                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === count ? onBtn : offBtn}`} data-portal-option={count}>
+                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${value === count ? onBtn : offBtn}`} data-portal-option={count}>
                       {count}
                     </button>
                   ))}
@@ -152,7 +152,7 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
                     key={count}
                     onClick={() => update({ colorMatchSegments: count })}
                     aria-pressed={s.colorMatchSegments === count}
-                    className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.colorMatchSegments === count ? onBtn : offBtn}`}
+                    className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.colorMatchSegments === count ? onBtn : offBtn}`}
                     data-cm-segments-option={count}
                   >
                     {count}
@@ -181,7 +181,7 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
                 </label>
                 <div className="grid grid-cols-5 gap-1" role="group" aria-label={t(key)}>
                   {choices.map((count) => (
-                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === count ? onBtn : offBtn}`} data-shatter-option={count}>
+                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${value === count ? onBtn : offBtn}`} data-shatter-option={count}>
                       {count}
                     </button>
                   ))}

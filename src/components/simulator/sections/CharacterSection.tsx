@@ -154,7 +154,7 @@ function FacePreview({ settings, ballImage, ballEmoji, label }: { settings: Simu
         data-testid="face-preview"
         data-face={settings.ballFace}
         aria-hidden="true"
-        className="rounded-xl bg-bg border border-line-strong/70"
+        className="rounded bg-bg border border-line-strong/70"
         style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}
       />
       {label && <span className="text-xs font-semibold text-ink-2 max-w-[76px] truncate">{label}</span>}
@@ -198,7 +198,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
                   key={style}
                   onClick={() => update({ ballFace: style })}
                   aria-pressed={s.ballFace === style}
-                  className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer truncate ${s.ballFace === style ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                  className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer truncate ${s.ballFace === style ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                 >
                   {t(FACE_OPTIONS[style].labelKey)}
                 </button>
@@ -214,7 +214,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
             type="button"
             onClick={() => update(geraldPersonaPatch(s))}
             aria-pressed={s.ballFace === GERALD_PERSONA.ballFace && s.ballName === GERALD_PERSONA.ballName}
-            className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-accent/40 hover:bg-surface-3"
+            className="shrink-0 px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer bg-surface-2 text-accent border border-accent/40 hover:bg-surface-3"
           >
             {t("geraldPersona")}
           </button>
@@ -233,7 +233,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
             onChange={(e) => update({ ballName: e.target.value.slice(0, MAX_NAME_LENGTH) })}
             placeholder={t("ballNamePlaceholder")}
             maxLength={MAX_NAME_LENGTH}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
           />
         </div>
       </Searchable>

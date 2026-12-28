@@ -56,7 +56,7 @@ function RowSlider({ label, ariaLabel, value, range, display, onChange, signed =
   return (
     <label className="flex items-center gap-2 text-xs text-ink-2">
       <span className="w-14 shrink-0 truncate">{label}</span>
-      <SliderTrack settingKey={`obstacle:${label}`} label={ariaLabel ?? label} value={value} range={range} onChange={onChange} className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded-lg appearance-none cursor-pointer" /* --- unlimited-sizes --- */ />
+      <SliderTrack settingKey={`obstacle:${label}`} label={ariaLabel ?? label} value={value} range={range} onChange={onChange} className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded appearance-none cursor-pointer" /* --- unlimited-sizes --- */ />
       <span className="w-14 shrink-0 text-right font-mono tabular-nums text-ink-3">{display}</span>
       <NumberField value={value} onCommit={onChange} label={label} range={range} rules={signed ? {} : { min: range.min }} settingKey={`obstacle:${label}`} className="w-16" /* --- uncap-all --- */ />
     </label>
@@ -69,7 +69,7 @@ function ObstacleRow({ t, obstacle: o, index, onChange, onRemove }: { t: Transla
   const { icon, labelKey } = OBSTACLE_KIND_LABELS[o.kind];
   const circle = isCircleKind(o.kind);
   return (
-    <div className="rounded-lg bg-surface-2/60 border border-line-strong/60 px-2.5 py-2 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
+    <div className="rounded bg-surface-2/60 border border-line px-2.5 py-2 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
       <div className="flex items-center gap-2 text-xs">
         <span aria-hidden="true" className="text-accent w-3 text-center">
           {icon}
@@ -133,7 +133,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
               type="button"
               onClick={() => setList(addObstacle(s.obstacles, kind))}
               disabled={full}
-              className="shrink-0 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="shrink-0 px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {t("obstacleAdd")}
             </button>
@@ -162,7 +162,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
           type="button"
           onClick={() => setList([])}
           disabled={s.obstacles.length === 0}
-          className="w-full px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {t("obstacleClear")}
         </button>

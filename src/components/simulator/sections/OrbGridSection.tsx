@@ -56,7 +56,7 @@ const SOUND_LABELS: Record<OgSound, string> = { notes: "ogSndNotes", sleep: "ogS
 /** An option's translation key (a plain string for the typed translator). */
 const labelOf = <T extends string>(labels: Record<T, string>, id: T): string => labels[id];
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A row of option buttons (a few short options). */
 function OptionButtons<T extends string>({ t, labelKey, tipKey, options, labels, value, onChange, testId, cols }: { t: Translate; labelKey: string; tipKey: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void; testId: string; cols: number }) {
@@ -170,12 +170,12 @@ export default function OrbGridSection({ t, search, matches, settings: s, update
     <div className="space-y-3 pt-2" data-testid="orb-grid">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("ogTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("ogTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("ogDesc")}</p>
         </div>
       )}
       <OrbModelSwitch t={t} search={search} matches={matches} settings={s} update={update} /* --- orb-rhythm --- */ />
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogFieldHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogFieldHeading")}</p>}
       <Slider t={t} search={search} matches={matches} labelKey="ogColumns" tipKey="ogColumnsTip" value={s.ogColumns} range={RANGES.ogColumns} onChange={(v) => update({ ogColumns: v })} display={String(s.ogColumns)} />
       <Slider t={t} search={search} matches={matches} labelKey="ogRows" tipKey="ogRowsTip" value={s.ogRows} range={RANGES.ogRows} onChange={(v) => update({ ogRows: v })} display={String(s.ogRows)} />
       {summary.full && (
@@ -189,7 +189,7 @@ export default function OrbGridSection({ t, search, matches, settings: s, update
       {(rhythm || !!search) && <OrbRhythmSection t={t} search={search} matches={matches} settings={s} update={update} /* --- orb-rhythm --- */ />}
       {decay && ( /* --- orb-rhythm --- the variation: the decay model's */
       <>
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogVariationHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogVariationHeading")}</p>}
       <Searchable search={search} matches={matches} labelKey="ogVaried">
         <OptionSelect t={t} labelKey="ogVaried" tipKey="ogVariedTip" options={OG_PROPERTIES} labels={PROPERTY_LABELS} value={s.ogVaried} onChange={(v) => update({ ogVaried: v })} testId="orb-grid-varied" />
       </Searchable>
@@ -209,7 +209,7 @@ export default function OrbGridSection({ t, search, matches, settings: s, update
       </Searchable>
       </>
       )}
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogLookHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogLookHeading")}</p>}
       <Searchable search={search} matches={matches} labelKey="ogMaterial">
         <OptionButtons t={t} labelKey="ogMaterial" tipKey="ogMaterialTip" options={OG_MATERIALS} labels={MATERIAL_LABELS} value={s.ogMaterial} onChange={(v) => update({ ogMaterial: v })} testId="orb-grid-material" cols={4} />
       </Searchable>
@@ -227,7 +227,7 @@ export default function OrbGridSection({ t, search, matches, settings: s, update
       <Searchable search={search} matches={matches} labelKey="ogHud">
         <Toggle t={t} labelKey="ogHud" tipKey="ogHudTip" value={s.ogHud} onChange={(v) => update({ ogHud: v })} />
       </Searchable>
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogSoundHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogSoundHeading")}</p>}
       <Searchable search={search} matches={matches} labelKey="ogSound">
         <OptionButtons t={t} labelKey="ogSound" tipKey="ogSoundTip" options={OG_SOUNDS} labels={SOUND_LABELS} value={s.ogSound} onChange={(v) => update({ ogSound: v })} testId="orb-grid-sound" cols={5} />
       </Searchable>
@@ -253,7 +253,7 @@ export function orbGridPresetActive(preset: OrbGridPreset, settings: Partial<Orb
 export function OrbGridPresets({ t, settings, onPick }: { t: Translate; settings: SimulatorSettings; onPick: (fields: OrbGridFields) => void }) {
   return (
     <div className="space-y-2" data-testid="orb-grid-presets">
-      <p className="text-xs font-bold uppercase tracking-wider text-ink-2">
+      <p className="text-sm font-medium text-ink-3">
         {t("ogPresetsTitle")}
         <Tooltip text={t("ogPresetsTip")} />
       </p>

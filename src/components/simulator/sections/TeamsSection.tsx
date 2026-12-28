@@ -73,7 +73,7 @@ export function BallCountControl({ t, search, matches, settings: s, update }: Om
       )}
     </div>
   );
-  return search ? <div className="p-3 bg-surface-2/40 rounded-xl border border-line-strong/50 shadow-sm">{body}</div> : body;
+  return search ? <div className="p-3 rounded border border-line">{body}</div> : body;
 }
 
 /** One roster row: colour, emoji (a text field with suggestions) and name, plus a remove button. */
@@ -86,7 +86,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
         value={team.color}
         onChange={(e) => onChange({ color: e.target.value })}
         aria-label={t("teamColor", { n })}
-        className="w-9 h-9 shrink-0 bg-surface-2 rounded-lg cursor-pointer border border-line-strong"
+        className="w-9 h-9 shrink-0 bg-surface-2 rounded cursor-pointer border border-line-strong"
       />
       <input
         type="text"
@@ -95,7 +95,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
         list={EMOJI_LIST_ID}
         aria-label={t("teamEmoji", { n })}
         placeholder="🙂"
-        className="w-12 shrink-0 px-1 py-1.5 text-center text-lg bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3"
+        className="w-12 shrink-0 px-1 py-1.5 text-center text-lg bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3"
       />
       <input
         type="text"
@@ -104,7 +104,7 @@ function TeamRow({ t, team, index, onChange, onRemove }: { t: Translate; team: T
         maxLength={2 * MAX_TEAM_NAME_LENGTH}
         placeholder={t("teamNamePlaceholder", { n })}
         aria-label={t("teamName", { n })}
-        className="flex-1 min-w-0 px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+        className="flex-1 min-w-0 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         style={{ boxShadow: `inset 3px 0 0 ${team.color}` }}
       />
       <CountryPicker t={t} index={index} team={team} onPick={onChange} /* --- land-claim --- */ />
@@ -160,7 +160,7 @@ export default function TeamsSection({ t, search, matches, settings: s, update }
               type="button"
               onClick={() => update(ballCountPatch(s, s.teams.length + 1, names))}
               disabled={s.teams.length >= maxTeams}
-              className="w-full px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             >
               ＋ {t("teamAdd")}
             </button>
@@ -189,7 +189,7 @@ export default function TeamsSection({ t, search, matches, settings: s, update }
                       key={position}
                       onClick={() => update({ scoreboardPosition: position })}
                       aria-pressed={s.scoreboardPosition === position}
-                      className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.scoreboardPosition === position ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                      className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.scoreboardPosition === position ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                     >
                       <span aria-hidden="true">{POSITION_LABELS[position].icon}</span> {t(POSITION_LABELS[position].labelKey)}
                     </button>

@@ -41,7 +41,7 @@ const ARC_STYLE_LABELS: Record<PolyArcStyle, string> = { chords: "prArcChords", 
 const TEMPO_LABELS: Record<PolyTempos, string> = { harmonic: "prTemposHarmonic", arithmetic: "prTemposArithmetic", custom: "prTemposCustom" };
 const PITCH_LABELS: Record<PolyPitchBy, string> = { index: "prPitchIndex", ratio: "prPitchRatio" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** Seconds for the readout: whole seconds as they are, otherwise one decimal. */
 function formatSeconds(sec: number) {
@@ -140,7 +140,7 @@ export default function PolyrhythmSection({ t, search, matches, settings: s, upd
               value={s.prCustom}
               placeholder="3,4,5,7"
               onChange={(e) => update({ prCustom: sanitizeCustomRatios(e.target.value) })}
-              className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm tabular-nums"
+              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm tabular-nums"
             />
           </div>
         </Searchable>

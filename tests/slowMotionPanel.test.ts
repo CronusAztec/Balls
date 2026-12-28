@@ -205,7 +205,7 @@ describe("the Slow motion row stands on its own card (--- slow-motion --- review
         cards.add(cardClass);
       }
     }
-    expect([...cards]).toEqual(["rounded-lg border border-line bg-surface-2/60 p-3"]);
+    expect([...cards]).toEqual(["border-b border-line pb-3"]); // --- plate-redesign --- (a ruled row: the panel has no cards)
     // the search view's card for it is the same card
     const searched = section(UnlimitedSection, settingsOf("classic"), "slow motion");
     expect(classOf(openingTag(searched, 'data-search-key="slowMotion"'))).toBe([...cards][0]);
@@ -316,7 +316,7 @@ describe("overridden controls stay readable and say why (--- slow-motion --- rev
     const { camera, fl } = overridden();
     for (const [name, html, label] of [["camera", camera, "Slow-Mo on Near Miss"], ["fl", fl, "KO Slow Motion"]] as const) {
       const labelSpan = new RegExp(`<span class="([^"]*)"><span id="[^"]+">${escapeRe(label)}</span>`).exec(html);
-      expect([name, labelSpan?.[1]]).toEqual([name, "flex min-w-0 items-center text-sm font-medium text-ink-3"]);
+      expect([name, labelSpan?.[1]]).toEqual([name, "flex min-w-0 items-center text-md text-ink-3"]); // --- plate-redesign --- (the house row's 14 px label)
     }
     expect(classOf(/<label[^>]*>(?:(?!<\/label>).)*Slow-Mo Speed/.exec(camera)?.[0] ?? "")).toContain("text-ink-3");
     // undimmed with the switch on: the labels as they always were

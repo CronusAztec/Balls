@@ -49,7 +49,7 @@ const COLOR_OPTIONS: Record<BeatDropColorMode, { labelKey: string }> = {
   team: { labelKey: "bdColorTeam" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Beat Drop" controls (feature beat-drop), shown in the Mode row while Beat Drop is the mode (and in the Ball section while
@@ -72,7 +72,7 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2" data-testid="beat-drop">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("bdTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("bdTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("bdDesc")}</p>
         </div>
       )}

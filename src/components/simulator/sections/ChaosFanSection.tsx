@@ -33,7 +33,7 @@ export const SPREAD_PICKS = [0.000001, 0.0001, 0.001, 0.01, 0.1] as const;
 
 const COLOUR_LABELS: Record<DpColourBy, string> = { index: "dpColourByIndex", single: "dpColourBySingle" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A spread in degrees as the panel shows it: plain decimals down to a millionth ("0.001°"), exponent notation below. */
 export function formatSpreadDeg(deg: number): string {

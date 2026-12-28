@@ -26,7 +26,7 @@ export const VIDEO_BEATS_KEYS = ["vbSource", "vbMedia", "vbMarkers", "vbVideoBg"
 export const VIDEO_BEATS_ADVANCED_KEYS = ["vbOnBeatRange"] as const;
 
 const SOURCE_LABELS: Record<BeatSourceKind, string> = { bpm: "sourceBpm", song: "sourceSong", media: "sourceMedia", manual: "sourceManual" };
-const smallBtn = "px-2 py-1 rounded-md text-xs font-medium transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+const smallBtn = "px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 
 interface WaveformEditorProps {
   peaks: Float32Array | null;
@@ -188,7 +188,7 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
 
   return (
     <div className="space-y-1.5">
-      <div ref={wrapRef} className="w-full rounded-md overflow-hidden border border-line-strong/60">
+      <div ref={wrapRef} className="w-full rounded-md overflow-hidden border border-line">
         <canvas
           ref={canvasRef}
           role="img"
@@ -295,7 +295,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 key={kind}
                 onClick={() => update({ beatSource: kind })}
                 aria-pressed={s.beatSource === kind}
-                className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.beatSource === kind ? onBtn : offBtn}`}
+                className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.beatSource === kind ? onBtn : offBtn}`}
               >
                 {vb(SOURCE_LABELS[kind])}
               </button>
@@ -315,7 +315,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
             <Tooltip text={t("vbMediaTip")} />
           </label>
           {media ? (
-            <div className="flex items-center gap-2 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="vb-media">
+            <div className="flex items-center gap-2 px-3 py-2 rounded border border-line" data-testid="vb-media">
               {media.isVideo ? <IconVideo size={18} className="text-ink-3" /> : <IconWave size={18} className="text-ink-3" />}
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-ink truncate" title={media.name}>
@@ -342,7 +342,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 const file = e.dataTransfer.files?.[0];
                 if (file) panel.onImport(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                 drag ? "bg-accent/10 border-accent text-accent scale-[1.02]" : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
               } ${busy ? "opacity-60 pointer-events-none" : ""}`}
             >
@@ -373,7 +373,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 </button>
               </div>
               <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden" role="progressbar" aria-label={vb("progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * status.progress)}>
-                <div className="h-1.5 rounded-full bg-accent transition-all duration-150" style={{ width: `${Math.round(100 * Math.max(0.03, status.progress))}%` }} />
+                <div className="h-1.5 rounded-full bg-accent transition-colors duration-150" style={{ width: `${Math.round(100 * Math.max(0.03, status.progress))}%` }} />
               </div>
               {status.phase === "capturing" && <p className="text-xs text-ink-3 leading-relaxed">{vb("captureNote")}</p>}
             </div>

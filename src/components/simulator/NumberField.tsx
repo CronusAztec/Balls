@@ -124,12 +124,12 @@ export default function NumberField({ value, onCommit, onClear, placeholder, lab
         data-beyond={display.beyond ? "1" : undefined}
         data-changed={changedTip !== undefined ? "1" : undefined}
         /* --- review fix (site-redesign) --- a 32 px field (44 px on touch), the kit's control height */
-        className={`${className ?? "w-20"} h-8 px-2 text-right font-mono text-xs rounded-md border disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 ${
-          error ? "border-danger bg-danger/8 text-danger" : warn ? "border-warn/60 bg-warn/10 text-warn focus:border-warn" : "border-line-strong bg-surface-2 text-ink focus:border-accent-dim"
+        className={`${className ?? "w-20"} num h-8 px-2 text-right text-sm rounded border bg-transparent disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3 [@media(pointer:coarse)]:min-h-11 ${
+          error ? "border-danger text-danger" : warn ? "border-warn text-warn focus:border-warn" : "border-line-strong text-ink hover:border-ink focus:border-ink"
         }`}
       />
       {message && (
-        <span id={errorId} role="alert" className="absolute right-0 top-full z-20 mt-0.5 w-44 rounded-md border border-danger/36 bg-surface-1 px-1.5 py-0.5 text-right text-xs leading-tight text-danger shadow">
+        <span id={errorId} role="alert" className="absolute right-0 top-full z-20 mt-0.5 w-44 rounded border border-danger bg-surface-1 px-1.5 py-0.5 text-right text-xs leading-tight text-danger">
           {message}
         </span>
       )}

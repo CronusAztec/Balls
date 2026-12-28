@@ -78,7 +78,7 @@ type StatField = `fl${"Speed" | "Damage" | "Attack" | "Cast"}${(typeof SLOT_LETT
 const MATCH_LABELS: Record<FlMatch, string> = { "1v1": "flMatch1v1", "2v2": "flMatch2v2", ffa3: "flMatchFfa3", ffa4: "flMatchFfa4", "3v3": "flMatch3v3" /* --- fl-overhaul --- (Stage 5) */, bracket: "flMatchBracket", boss: "flMatchBoss" };
 const ARENA_LABELS: Record<FlArena, string> = { square: "flArenaSquare", circle: "flArenaCircle" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** The preset whose fighters and match the settings hold (null: a custom matchup) – --- fl-overhaul --- (Stage 5) its series length, entrants and a rework's handicaps too. */
 function currentPreset(s: SimulatorSettings): string | null {
@@ -174,7 +174,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
                 writeListView(!listView);
                 setListView(!listView);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${listView ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+              className={`px-2.5 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${listView ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               data-testid="fl-picker-list-toggle"
             >
               {t("flPickerList")}
@@ -298,7 +298,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       </Searchable>
       {/* --- fl-overhaul --- (Stage 3) the Spectacle: how the fight looks, never what happens in it (each applies live) */}
       <Searchable search={search} matches={matches} labelKey="flSpectacle">
-        <p className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-3" data-testid="fl-spectacle">
+        <p className="pt-2 text-sm font-medium text-ink-3" data-testid="fl-spectacle">
           {t("flSpectacle")}
           <Tooltip text={t("flSpectacleTip")} />
         </p>
@@ -368,7 +368,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       {/* --- end fl-overhaul --- */}
       {/* --- fl-overhaul --- (Stage 4) the Sound: how the fight sounds (each applies live, never a restart) */}
       <Searchable search={search} matches={matches} labelKey="flSoundGroup">
-        <p className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-3" data-testid="fl-sound">
+        <p className="pt-2 text-sm font-medium text-ink-3" data-testid="fl-sound">
           {t("flSoundGroup")}
           <Tooltip text={t("flSoundGroupTip")} />
         </p>

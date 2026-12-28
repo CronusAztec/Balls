@@ -28,7 +28,7 @@ export const HOOPS_KEYS = ["hpPresets", "hpCount", "hpRadiusMax", "hpRadiusMin",
 
 const SHAPE_LABELS: Record<HoopsRampShape, string> = { linear: "hpShapeLinear", ease: "hpShapeEase", steps: "hpShapeSteps" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** The spins (turns a second) the outer and the inner bead lift past, and how many beads the fastest spin never lifts. */
 export function hoopsLiftRange(s: SimulatorSettings): { outer: number; inner: number; never: number; count: number } {

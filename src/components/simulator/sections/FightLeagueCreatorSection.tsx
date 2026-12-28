@@ -111,7 +111,7 @@ export default function FightLeagueCreatorSection({ t, search, matches, settings
   return (
     <div className="space-y-3" data-testid="fl-creator">
       <Searchable search={search} matches={matches} labelKey="flCreator">
-        <p className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-3">
+        <p className="pt-2 text-sm font-medium text-ink-3">
           {t("flCreator")}
           <Tooltip text={t("flCreatorTip")} />
         </p>
@@ -148,7 +148,7 @@ export default function FightLeagueCreatorSection({ t, search, matches, settings
             type="button"
             onClick={() => flClipBridge.request({ bucket, story })}
             disabled={busy}
-            className="w-full px-3 py-2 rounded-lg text-sm font-semibold bg-accent text-accent-ink hover:brightness-110 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full px-3 py-2 rounded text-sm font-semibold border border-ink bg-surface-1 text-ink hover:bg-surface-2 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             data-testid="fl-make-clip"
           >
             {busy ? t("flClipBusy") : t("flMakeClip")}
@@ -187,10 +187,10 @@ export default function FightLeagueCreatorSection({ t, search, matches, settings
             </optgroup>
           </select>
           <div className="grid grid-cols-2 gap-1">
-            <button type="button" onClick={() => void makeTier("post")} disabled={tierBusy} className="px-2 py-1.5 rounded-lg text-xs font-medium bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer disabled:opacity-60" data-testid="fl-tier-list">
+            <button type="button" onClick={() => void makeTier("post")} disabled={tierBusy} className="px-2 py-1.5 rounded text-xs font-medium border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer disabled:opacity-60" data-testid="fl-tier-list">
               {t("flTierPost")}
             </button>
-            <button type="button" onClick={() => void makeTier("story")} disabled={tierBusy} className="px-2 py-1.5 rounded-lg text-xs font-medium bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer disabled:opacity-60" data-testid="fl-tier-story">
+            <button type="button" onClick={() => void makeTier("story")} disabled={tierBusy} className="px-2 py-1.5 rounded text-xs font-medium border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer disabled:opacity-60" data-testid="fl-tier-story">
               {t("flTierStory")}
             </button>
           </div>

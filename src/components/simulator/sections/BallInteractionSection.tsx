@@ -47,7 +47,7 @@ export default function BallInteractionSection({ t, search, matches, settings: s
                 key={mode}
                 onClick={() => update({ ballInteraction: mode })}
                 aria-pressed={s.ballInteraction === mode}
-                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.ballInteraction === mode ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.ballInteraction === mode ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {t(OPTIONS[mode].labelKey)}
               </button>

@@ -6,7 +6,6 @@ import type { Locale } from "@/i18n/routing";
 import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
 import { activeLook, lookPatch, lookRow } from "@/lib/studioLooks";
-import Chip from "@/components/ui/Chip";
 import { cx } from "@/components/ui/cx";
 
 /*
@@ -15,6 +14,9 @@ import { cx } from "@/components/ui/cx";
  * lib/studioLooks.ts). A chip puts its look on through the panel's own update path, so Undo takes it back; the chip of the look
  * the page shows is pressed, and none is once the visitor changes one of the fields the row sets. On a narrow panel the row
  * scrolls sideways like the modes wall's chips, a fade on the right saying there are more.
+ * --- plate-redesign --- The looks are small plates, three in the row's width: an outlined box with the look's name on up to
+ * two lines, the one the page shows with the ink's edge on the raised ground (no filled chip: the stage holds the one solid
+ * button). More than three scroll sideways as before.
  */
 export default function LooksRow({ mode, settings, update, label, disabled = false }: { mode: ModeId; settings: SimulatorSettings; update: (patch: Partial<SimulatorSettings>) => void; label: string; disabled?: boolean }) {
   const locale = useLocale() as Locale;
@@ -47,7 +49,7 @@ export default function LooksRow({ mode, settings, update, label, disabled = fal
   if (row.looks.length < 2) return null;
   return (
     <div data-testid="studio-looks" data-look-active={active ?? ""}>
-      <h3 id="studio-looks-title" className="eyebrow mb-2 text-ink-3">
+      <h3 id="studio-looks-title" className="mb-2 text-sm font-medium text-ink-3">
         {label}
       </h3>
       <div
@@ -57,19 +59,23 @@ export default function LooksRow({ mode, settings, update, label, disabled = fal
         className={cx("-mx-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", fade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_2.5rem),transparent)]")}
       >
         {row.looks.map((look) => (
-          <Chip
+          <button
             key={look.id}
-            pressed={active === look.id}
+            type="button"
+            aria-pressed={active === look.id}
             disabled={disabled}
             onClick={() => {
               const patch = lookPatch(row, look, settings);
               if (Object.keys(patch).length > 0) update(patch);
             }}
             data-look={look.id}
-            className="shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+            className={cx(
+              "flex min-h-11 shrink-0 basis-[calc((100%-1rem)/3)] items-center rounded border px-2 py-1 text-left text-sm leading-tight cursor-pointer transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40",
+              active === look.id ? "border-ink bg-surface-1 font-semibold text-ink" : "border-line-strong text-ink-2 hover:border-ink hover:text-ink",
+            )}
           >
-            {look.name[locale] ?? look.name.en}
-          </Chip>
+            <span className="line-clamp-2 min-w-0 break-words">{look.name[locale] ?? look.name.en}</span>
+          </button>
         ))}
       </div>
     </div>

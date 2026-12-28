@@ -38,7 +38,7 @@ function AudioDropZone({ inputId, idleText, dragText, onFile }: { inputId?: stri
         const file = e.dataTransfer.files?.[0];
         if (file) onFile(file);
       }}
-      className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+      className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
         drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
       }`}
     >

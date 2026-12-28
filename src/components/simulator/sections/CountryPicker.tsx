@@ -26,7 +26,7 @@ export default function CountryPicker({ t, index, team, onPick }: { t: Translate
       }}
       aria-label={t("teamCountry", { n })}
       title={current ? nameOf(current.code, current.name) : t("teamCountryTip")}
-      className="w-10 shrink-0 h-9 px-1 bg-surface-2 text-ink text-center text-base rounded-lg border border-line-strong focus:border-accent-dim cursor-pointer"
+      className="w-10 shrink-0 h-9 px-1 bg-surface-2 text-ink text-center text-base rounded border border-line-strong focus:border-ink cursor-pointer"
       data-testid="team-country"
     >
       <option value="">🌍</option>

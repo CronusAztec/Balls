@@ -21,14 +21,14 @@ export default function FoldRow({ id, label, tip, open, onToggle, children }: { 
   if (open && !seen) setSeen(true);
   return (
     <div className="border-t border-line pt-1" data-fold-row={id}>
-      <div className="relative -mx-2 flex w-[calc(100%+1rem)] items-center gap-1 rounded-md px-2 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+      <div className="relative flex min-h-10 w-full items-center gap-1 text-md text-ink-2 hover:text-ink">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
           data-recording-row={id}
-          className="min-w-0 text-left cursor-pointer after:absolute after:inset-0 after:rounded-md after:content-['']"
+          className="min-w-0 text-left cursor-pointer after:absolute after:inset-0 after:content-['']"
         >
           {label}
         </button>

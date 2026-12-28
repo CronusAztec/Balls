@@ -58,7 +58,7 @@ export function ExitBehaviorControls({ t, search, matches, settings: s, update }
                 data-exit={value}
                 onClick={() => update({ exitBehavior: value })}
                 aria-pressed={behavior === value}
-                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${behavior === value ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${behavior === value ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {t(OPTIONS[value].labelKey)}
               </button>

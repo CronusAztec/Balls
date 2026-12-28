@@ -34,7 +34,7 @@ export interface JourneySectionProps {
 export const JOURNEY_KEYS = ["journeyStages", "journeyStagesCode", "journeyAutoStages", "journeyHud" /* --- templates --- (AI studio step 4b) */];
 
 const SIZE_KEYS = { s: "journeySizeSmall", m: "journeySizeMedium", l: "journeySizeLarge" } as const;
-const iconBtn = "w-7 h-7 rounded-md text-xs font-bold transition-colors cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 disabled:opacity-30 disabled:cursor-not-allowed";
+const iconBtn = "w-7 h-7 rounded-md text-xs font-bold transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed";
 
 /**
  * "Journey" controls (feature gerald-journey), shown in the Mode row while the Journey is the mode (and in the Ball
@@ -65,7 +65,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
     <div className="space-y-3 pt-2" data-testid="journey">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("journeyTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("journeyTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("journeyDesc")}</p>
         </div>
       )}
@@ -91,7 +91,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
               {stages.map((stage, i) => {
                 const home = i === last;
                 return (
-                  <li key={`${i}-${stage.kind}`} className="flex items-center gap-1.5 bg-surface-2/50 rounded-lg px-2 py-1.5" data-stage={stage.kind} data-size={stage.size}>
+                  <li key={`${i}-${stage.kind}`} className="flex items-center gap-1.5 bg-surface-2/50 rounded px-2 py-1.5" data-stage={stage.kind} data-size={stage.size}>
                     <span className="text-xs tabular-nums text-ink-3 w-4 text-right">{i + 1}</span>
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: STAGE_COLORS[stage.kind] }} aria-hidden="true" />
                     <span className="text-xs font-semibold text-ink flex-1 truncate">{names(`stage_${stage.kind}`)}</span>
@@ -141,7 +141,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                 type="button"
                 disabled={last >= JOURNEY_STAGE_CEILING /* --- uncap-all --- */}
                 onClick={() => setStages(addJourneyStage(s.journeyStages, addKind))}
-                className={`px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${onBtn}`}
+                className={`px-3 py-2 rounded text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${onBtn}`}
               >
                 + {t("journeyAdd")}
               </button>
@@ -168,7 +168,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                 if (e.key === "Enter") commitCode();
               }}
               aria-label={t("journeyStagesCode")}
-              className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim font-mono text-xs"
+              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink font-mono text-xs"
             />
           </div>
         </Searchable>

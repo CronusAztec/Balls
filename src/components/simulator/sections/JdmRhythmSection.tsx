@@ -40,7 +40,7 @@ const SOURCE_OPTIONS: Record<RunnerBeatSource, { labelKey: string }> = {
   bpm: { labelKey: "rrBeatBpm" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** The run in numbers for the summary line: obstacles, tempo and about how long an auto run lasts (a mid seed's course). */
 export function runnerRunInfo(s: SimulatorSettings, beat?: PaintBeatInfo | null): { obstacles: number; bpm: number; seconds: number } {
@@ -64,7 +64,7 @@ export function RunnerSection({ t, search, matches, settings: s, update, beat }:
     <div className="space-y-3 pt-2" data-testid="runner-section">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("rrTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("rrTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("rrDesc")}</p>
         </div>
       )}
@@ -125,7 +125,7 @@ export function PaddleSection({ t, search, matches, settings: s, update }: JdmRh
     <div className="space-y-3 pt-2" data-testid="paddle-section">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("pdTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("pdTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("pdDesc")}</p>
         </div>
       )}

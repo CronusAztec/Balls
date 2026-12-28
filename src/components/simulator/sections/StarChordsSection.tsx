@@ -51,7 +51,7 @@ const VOICE_LABELS: Record<ScVoice, string> = { pluck: "scVoicePluck", chime: "s
 /** The run's stars shown as chips at most (a bigger run says how many more). */
 const CHIPS_MAX = 12;
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A seed for the random coprime set (the button is the page's, not the simulation's: any seed will do). */
 function randomSeed(): number {
@@ -121,7 +121,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
               placeholder="5/2, 7/3, 8/3, 9/4, 12/5"
               spellCheck={false}
               autoComplete="off"
-              className="min-w-0 flex-1 px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm font-mono"
+              className="min-w-0 flex-1 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm font-mono"
               data-testid="sc-stars"
             />
             <button type="button" onClick={randomize} className={`${pick(false)} shrink-0 px-2.5`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
@@ -130,12 +130,12 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
           </div>
           <div className="flex flex-wrap gap-1" aria-label={t("scStarsRun")} data-testid="sc-stars-run">
             {run.map((star, i) => (
-              <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-mono text-ink-2">
+              <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-mono text-ink-2">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: ballColorOf(i, balls, s.scPalette, s.ballColor) }} aria-hidden="true" />
                 {star.n}/{star.k}
               </span>
             ))}
-            {balls > shownCount && <span className="px-1 text-[11px] text-ink-3">{t("scStarsMore", { count: balls - shownCount })}</span>}
+            {balls > shownCount && <span className="px-1 text-xs text-ink-3">{t("scStarsMore", { count: balls - shownCount })}</span>}
           </div>
           {balls > typed.length && <p className="text-xs text-ink-3 leading-relaxed">{t("scStarsExtended", { typed: typed.length })}</p>}
         </div>

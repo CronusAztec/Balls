@@ -70,7 +70,7 @@ function ButtonRow<T extends string>({ t, values, labels, value, onChange, ariaL
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={value === v}
-          className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === v ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+          className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${value === v ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
         >
           {t(labels[v])}
         </button>
@@ -114,7 +114,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
           maxLength={MAX_CAPTION_TEXT_LENGTH}
           placeholder={t(field.placeholderKey)}
           aria-label={t("captionTextOf", { n })}
-          className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+          className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         />
       </div>
       {caption.type === "question" && (
@@ -131,7 +131,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
             maxLength={MAX_CAPTION_ANSWER_LENGTH}
             placeholder={t("captionDefaultAnswer")}
             aria-label={t("captionAnswerOf", { n })}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
           />
         </div>
       )}
@@ -155,7 +155,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-ink-2">{t("captionColor")}</label>
-          <input type="color" value={caption.style.color} onChange={(e) => setStyle({ color: e.target.value })} aria-label={t("captionColorOf", { n })} className="w-full h-9 bg-surface-2 rounded-lg cursor-pointer border border-line-strong" />
+          <input type="color" value={caption.style.color} onChange={(e) => setStyle({ color: e.target.value })} aria-label={t("captionColorOf", { n })} className="w-full h-9 bg-surface-2 rounded cursor-pointer border border-line-strong" />
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-ink-2 flex items-center justify-between">
@@ -168,7 +168,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
               onClick={() => setStyle({ background: caption.style.background ? "" : "#000000" })}
               aria-pressed={!!caption.style.background}
               aria-label={t("captionBackgroundOf", { n })}
-              className={`px-2 py-0.5 rounded-md text-xs font-medium transition-all cursor-pointer ${caption.style.background ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+              className={`px-2 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${caption.style.background ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
             >
               {caption.style.background ? t("onTextCase") : t("offTextCase")}
             </button>
@@ -179,7 +179,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
             disabled={!caption.style.background}
             onChange={(e) => setStyle({ background: e.target.value })}
             aria-label={t("captionBackgroundColorOf", { n })}
-            className="w-full h-9 bg-surface-2 rounded-lg cursor-pointer border border-line-strong disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-full h-9 bg-surface-2 rounded cursor-pointer border border-line-strong disabled:opacity-30 disabled:cursor-not-allowed"
           />
         </div>
       </div>
@@ -223,7 +223,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
           const label = TYPE_LABELS[caption.type] ?? TYPE_LABELS.text;
           const preview = caption.type === "question" || caption.type === "text" ? caption.text : "";
           return (
-            <div key={i} className="rounded-xl border border-line-strong/60 bg-surface-2/40 px-3 py-2" data-testid="caption-row" data-caption-type={caption.type}>
+            <div key={i} className="rounded border border-line bg-surface-2/40 px-3 py-2" data-testid="caption-row" data-caption-type={caption.type}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -261,7 +261,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
                 onClick={() => add(type)}
                 disabled={captions.length >= MAX_CAPTIONS}
                 data-testid={`caption-add-${type}`}
-                className="px-2 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed text-left"
+                className="px-2 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed text-left"
               >
                 {t(TYPE_LABELS[type].labelKey)}
               </button>

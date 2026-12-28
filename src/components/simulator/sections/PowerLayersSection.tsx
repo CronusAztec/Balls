@@ -26,7 +26,7 @@ const SEQUENCE_OPTIONS: Record<PlSequence, { labelKey: string }> = {
 
 const BADGE_LABELS: Record<PlBadge, string> = { sound: "plBadgeSound", warning: "plBadgeWarning", both: "plBadgeBoth", none: "plBadgeNone" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** The run in numbers for the summary line: hits and seconds (null for chaos, whose hit count the seed decides). */
 export function powerLayersRunInfo(s: SimulatorSettings): { hits: number; seconds: number; period: number } | null {
@@ -52,7 +52,7 @@ export default function PowerLayersSection({ t, search, matches, settings: s, up
     <div className="space-y-3 pt-2" data-testid="power-layers">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("plTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("plTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("plDesc")}</p>
         </div>
       )}

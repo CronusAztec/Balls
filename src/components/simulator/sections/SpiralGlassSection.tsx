@@ -27,7 +27,7 @@ export default function SpiralGlassSection({ t, search, matches, settings: s, up
     <div className="space-y-3 pt-2" data-testid="spiral-glass">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("sgTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("sgTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("sgDesc")}</p>
         </div>
       )}

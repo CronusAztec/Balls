@@ -40,8 +40,8 @@ const EDITOR_KEYS = SPLIT_SCREEN_KEYS.slice(3);
 const LAYOUT_LABELS: Record<ArenaLayout, { key: string }> = { row: { key: "splitLayoutRow" }, grid: { key: "splitLayoutGrid" } };
 const SOUND_LABELS: Record<SoundArena, { key: string }> = { first: { key: "splitSoundFirst" }, all: { key: "splitSoundAll" } };
 
-const pick = (active: boolean) => `px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
-const smallBtn = "px-2 py-1 rounded-md text-xs font-medium cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 border border-line-strong";
+const pick = (active: boolean) => `px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
+const smallBtn = "px-2 py-1 rounded-md text-xs font-medium cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink border border-line-strong";
 
 function Heading({ t, labelKey, tipKey }: { t: Translate; labelKey: string; tipKey?: string }) {
   return (
@@ -155,7 +155,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
           {arenas.map((arena, i) => {
             const color = arena.ballColor ?? s.ballColor;
             return (
-              <div key={i} className="rounded-xl border border-line-strong/60 bg-surface-1/40 p-3 space-y-3" data-testid={`split-arena-${i}`}>
+              <div key={i} className="rounded border border-line bg-surface-1/40 p-3 space-y-3" data-testid={`split-arena-${i}`}>
                 <div className="flex items-center gap-2">
                   <span className="inline-block w-3 h-3 rounded-full border border-line-strong" style={{ background: color }} aria-hidden="true" />
                   <span className="text-xs font-semibold text-ink">{t("splitArenaN", { n: i + 1 })}</span>
@@ -169,7 +169,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                       maxLength={MAX_ARENA_LABEL}
                       placeholder={DEFAULT_ARENA_LABELS[i]}
                       onChange={(e) => setArena(i, { label: e.target.value })}
-                      className="w-32 px-2 py-1 bg-surface-2 text-ink text-sm rounded-md border border-line-strong focus:border-accent-dim"
+                      className="w-32 px-2 py-1 bg-surface-2 text-ink text-sm rounded-md border border-line-strong focus:border-ink"
                       aria-label={`${t("splitArenaN", { n: i + 1 })} – ${t("splitArenaLabel")}`}
                     />
                   </label>
@@ -215,7 +215,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                           const n = Number(raw);
                           setArena(i, { seed: raw === "" || !Number.isFinite(n) ? undefined : Math.round(n) | 0 });
                         }}
-                        className="w-28 px-2 py-1 bg-surface-2 text-ink text-sm rounded-md border border-line-strong focus:border-accent-dim tabular-nums"
+                        className="w-28 px-2 py-1 bg-surface-2 text-ink text-sm rounded-md border border-line-strong focus:border-ink tabular-nums"
                         aria-label={`${t("splitArenaN", { n: i + 1 })} – ${t("splitArenaSeed")}`}
                       />
                       <button type="button" className={smallBtn} title={t("splitArenaSeedDice")} aria-label={t("splitArenaSeedDice")} onClick={() => setArena(i, { seed: Math.floor(Math.random() * 0x7fffffff) })}>

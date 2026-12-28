@@ -40,7 +40,7 @@ const ARENA_OPTIONS: Record<ConveyorArena, { icon: string; labelKey: string; hin
   pegs: { icon: "⁘", labelKey: "cvArenaPegs", hintKey: "cvHintPegs" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Conveyor Belt" controls (feature gerald-conveyor), shown in the Mode row while the Conveyor Belt is the mode (and in the
@@ -56,7 +56,7 @@ export default function ConveyorSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2" data-testid="conveyor">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("cvTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("cvTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("cvDesc")}</p>
         </div>
       )}

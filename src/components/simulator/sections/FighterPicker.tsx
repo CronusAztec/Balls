@@ -159,11 +159,11 @@ export default function FighterPicker({ t, slot, value, onChange }: FighterPicke
         aria-label={`${[name, scopeChip].filter(Boolean).join(" ")}. ${t("flPickerOpen", { slot: letter })}`}
         data-testid={`fl-fighter-${letter}`}
         data-value={value}
-        className="flex w-full min-h-11 items-center gap-2.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 py-1.5 text-left cursor-pointer hover:bg-surface-3 focus-visible:border-accent"
+        className="flex w-full min-h-11 items-center gap-2.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1.5 text-left cursor-pointer hover:bg-surface-3 focus-visible:border-accent"
       >
         <MiniBall row={row} size={24} />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{name}</span>
-        {scopeChip && <span className="max-w-[45%] shrink truncate rounded-full bg-surface-3 px-2 py-0.5 text-[11px] text-ink-2">{scopeChip}</span>}
+        {scopeChip && <span className="max-w-[45%] shrink truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs text-ink-2">{scopeChip}</span>}
         {row && <RoleGlyph role={row.role} title={fl(`role_${row.role}`)} className="text-ink-3" />}
       </button>
       {open && (
@@ -330,12 +330,12 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
         data-testid={`fl-picker-tile-${it.value}`}
         onMouseMove={() => setIndex(i)}
         onClick={() => onPick(it.value)}
-        className={cx("relative flex min-h-[84px] cursor-pointer flex-col items-center gap-1 rounded-lg border p-1.5 text-center", on ? "border-accent bg-surface-3" : "border-line bg-surface-2 hover:border-line-strong", it.value === value && "ring-1 ring-accent")}
+        className={cx("relative flex min-h-[84px] cursor-pointer flex-col items-center gap-1 rounded border p-1.5 text-center", on ? "border-accent bg-surface-3" : "border-line bg-surface-2 hover:border-line-strong", it.value === value && "ring-1 ring-accent")}
       >
         <MiniBall row={it.row} />
-        <span className="line-clamp-2 text-[11px] font-medium leading-tight text-ink">{it.label}</span>
-        {it.row && <span className="text-[10px] leading-none text-ink-3">{fl(`role_${it.row.role}`)}</span>}
-        {it.row?.isNew && <span className="absolute right-1 top-1 rounded bg-accent px-1 text-[9px] font-bold leading-4 text-accent-ink">{t("flPickerNew")}</span>}
+        <span className="line-clamp-2 text-xs font-medium leading-tight text-ink">{it.label}</span>
+        {it.row && <span className="text-xs leading-none text-ink-3">{fl(`role_${it.row.role}`)}</span>}
+        {it.row?.isNew && <span className="absolute right-1 top-1 rounded bg-accent px-1 text-xs font-bold leading-4 text-accent-ink">{t("flPickerNew")}</span>}
       </div>
     );
   };
@@ -363,13 +363,13 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
           autoComplete="off"
           spellCheck={false}
           data-testid="fl-picker-search"
-          className="h-10 w-full rounded-lg border border-line-strong bg-surface-2 px-3 text-sm text-ink placeholder:text-ink-3 outline-none focus:border-accent"
+          className="h-10 w-full rounded border border-line-strong bg-surface-2 px-3 text-sm text-ink placeholder:text-ink-3 outline-none focus:border-accent"
         />
         <div role="tablist" aria-label={t("flFighters")} className="flex gap-1.5 overflow-x-auto pb-1">
           {tabButton("all")}
           {FL_CONFERENCE_IDS.map((c) => (
             <div key={c} role="presentation" className="flex shrink-0 items-center gap-1.5 border-l border-line pl-1.5">
-              <span aria-hidden="true" className="eyebrow shrink-0 text-[10px] text-ink-3">
+              <span aria-hidden="true" className="text-sm font-medium shrink-0 text-xs text-ink-3">
                 {fl(`conference_${c}`)}
               </span>
               {FL_CONFERENCES[c].map((d) => tabButton(d))}
@@ -381,9 +381,9 @@ function PickerDialog({ t, letter, value, onClose, onPick, tokenLabel }: { t: Tr
         </div>
         {!query.trim() && recentItems.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto" data-testid="fl-picker-recent">
-            <span className="shrink-0 text-[11px] font-medium text-ink-3">{t("flPickerRecent")}</span>
+            <span className="shrink-0 text-xs font-medium text-ink-3">{t("flPickerRecent")}</span>
             {recentItems.map((it) => (
-              <button key={it.value} type="button" onClick={() => onPick(it.value)} title={it.label} aria-label={it.label} data-testid={`fl-picker-recent-${it.value}`} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-1.5 py-0.5 text-[11px] text-ink-2 cursor-pointer hover:border-line-strong hover:text-ink">
+              <button key={it.value} type="button" onClick={() => onPick(it.value)} title={it.label} aria-label={it.label} data-testid={`fl-picker-recent-${it.value}`} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-1.5 py-0.5 text-xs text-ink-2 cursor-pointer hover:border-line-strong hover:text-ink">
                 <MiniBall row={it.row} size={16} />
                 <span className="max-w-24 truncate">{it.label}</span>
               </button>

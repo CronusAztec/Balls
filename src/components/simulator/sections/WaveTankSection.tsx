@@ -33,7 +33,7 @@ export const WAVE_TANK_KEYS = ["wtPreset", "wtModel", "wtSource", "wtGaps", "wtW
 const MODEL_LABELS: Record<WtModel, string> = { grid: "modelGrid", huygens: "modelHuygens" };
 const SOURCE_LABELS: Record<WtSource, string> = { line: "sourceLine", points: "sourcePoints" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {

@@ -43,7 +43,7 @@ export const FUNNEL_SPIN_KEYS = ["vxPreset", "vxRelease", "vxView", "vxWaves", "
 const RELEASE_LABELS = { stagger: "vxReleaseStagger", rings: "vxReleaseRings" } as const;
 const VIEW_LABELS = { top: "vxViewTop", perspective: "vxViewPerspective" } as const;
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -90,7 +90,7 @@ export default function FunnelSpinSection({ search, matches, settings: s, update
     >
       {!search && (
         <div className="space-y-1 border-t border-line pt-3">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("vxFunnelTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("vxFunnelTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("vxFunnelDesc")}</p>
         </div>
       )}
@@ -190,7 +190,7 @@ function WavesField({ search, matches, value, onChange }: { search: string; matc
             id="fs-waves"
             type="text"
             inputMode="numeric"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm text-ink num"
+            className="min-w-0 flex-1 rounded border border-line bg-surface-2 px-2 py-1.5 text-sm text-ink num"
             value={draft ?? value}
             aria-label={t("vxWaves")}
             onChange={(e) => setDraft(e.target.value)}

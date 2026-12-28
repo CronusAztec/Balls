@@ -52,7 +52,7 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
                 onChange={(e) => set(e.target.value)}
                 placeholder={t("loopHudPlaceholder")}
                 maxLength={LOOP_HUD_TEXT_MAX}
-                className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+                className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
                 data-testid={key}
               />
             </div>

@@ -3,7 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { ControlOverride, Searchable, Slider, controlCard, offBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { ControlOverride, Searchable, Slider, SwitchTrack, controlCard, switchButton, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 
 export interface UnlimitedSectionProps {
@@ -39,7 +39,7 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
   const wide = (
     <>
       <div className="flex items-center justify-between">
-        <span className="flex items-center text-sm font-semibold text-ink">
+        <span className="flex items-center text-md text-ink-2">
           <span id={wideLabelId}>{u("label")}</span>
           <Tooltip text={u("tip")} />
         </span>
@@ -50,9 +50,13 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
           aria-checked={on}
           aria-labelledby={wideLabelId}
           data-testid="unlimited-toggle"
-          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer [@media(pointer:coarse)]:min-w-11 ${on ? "bg-warn text-accent-ink" : offBtn}`} /* --- touch-targets --- (round five sweep: ON was 41 px wide on a phone) */
+          title={on ? u("on") : u("off")}
+          className={switchButton} /* --- plate-redesign --- the house switch (the word is its title; the amber track says the warning is live) */
         >
-          <span aria-hidden="true">{on ? u("on") : u("off")}</span>
+          <span className="sr-only">
+            <span aria-hidden="true">{on ? u("on") : u("off")}</span>
+          </span>
+          <SwitchTrack on={on} onClass="bg-warn" />
         </button>
       </div>
       <p className={`text-xs ${on ? "text-warn" : "text-ink-2"}`}>{u("warning")}</p>
@@ -61,8 +65,8 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
   // --- slow-motion --- (no value of the camera, Fight League or Bullseye is touched: their sections say they are overridden)
   const slow = s.slowMotion;
   const slowRow = (
-    <div className="flex items-center justify-between" data-testid="slow-motion-row">
-      <span className="flex items-center text-sm font-semibold text-ink">
+    <div className="flex min-h-10 items-center justify-between" data-testid="slow-motion-row">
+      <span className="flex items-center text-md text-ink-2">
         <span id={slowLabelId}>{u("slowMotion")}</span>
         <Tooltip text={u("slowMotionTip")} />
       </span>
@@ -73,18 +77,22 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
         aria-checked={slow}
         aria-labelledby={slowLabelId}
         data-testid="slow-motion-toggle"
-        className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer [@media(pointer:coarse)]:min-w-11 ${slow ? "bg-accent text-accent-ink" : offBtn}`} /* --- touch-targets --- (round five sweep) */
+        title={slow ? u("on") : u("off")}
+        className={switchButton} /* --- plate-redesign --- the house switch */
       >
-        <span aria-hidden="true">{slow ? u("on") : u("off")}</span>
+        <span className="sr-only">
+          <span aria-hidden="true">{slow ? u("on") : u("off")}</span>
+        </span>
+        <SwitchTrack on={slow} />
       </button>
     </div>
   );
-  const box = on ? "border-warn/60 bg-warn/10" : "border-line-strong/60 bg-surface-1/40";
+  const box = "border-line"; // --- plate-redesign --- (a ruled block: the warning's own colour says it is on)
   if (search)
     return (
       <>
         <Searchable search={search} matches={matches} labelKey="unlimited">
-          <div className={`space-y-2 rounded-xl border p-3 ${box}`} data-testid="unlimited-section">
+          <div className={`space-y-1.5 border-y py-3 ${box}`} data-testid="unlimited-section">
             {wide}
           </div>
         </Searchable>
@@ -96,7 +104,7 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
   // --- slow-motion --- (review fix) the next item of Ball & Physics, on the card a search result stands on
   return (
     <>
-      <div className={`space-y-2 rounded-xl border p-3 ${box}`} data-testid="unlimited-section">
+      <div className={`space-y-1.5 border-y py-3 ${box}`} data-testid="unlimited-section">
         {wide}
       </div>
       <div className={controlCard} data-testid="slow-motion-card">

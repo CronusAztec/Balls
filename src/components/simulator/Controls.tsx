@@ -22,7 +22,7 @@ import { BALL_PHYSICS_EXTRA_KEYS, BallPhysicsExtras, WALL_PHYSICS_EXTRA_KEYS, Wa
 import PicturePaintSection, { PICTURE_PAINT_KEYS, type PaintBeatInfo, type PaintPictureInfo } from "./sections/PicturePaintSection";
 import PolyrhythmSection, { POLYRHYTHM_KEYS } from "./sections/PolyrhythmSection"; // --- jdm-polyrhythm ---
 import SongSlicerSection, { SONG_SLICER_KEYS } from "./sections/SongSlicerSection";
-import ThemeSection, { THEME_KEYS, ThemeCards, type ThemeImageProps } from "./sections/ThemeSection"; // --- themes (--- panel-basics --- ThemeCards: the starter block's too)
+import ThemeSection, { THEME_KEYS, type ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import CameraSection, { CAMERA_KEYS } from "./sections/CameraSection"; // --- camera ---
 // --- jdm-collisions ---
 import CollisionPlaygroundSection, { COLLISION_PLAYGROUND_KEYS } from "./sections/CollisionPlaygroundSection";
@@ -128,7 +128,7 @@ import Kbd from "@/components/ui/Kbd";
 import { cx } from "@/components/ui/cx";
 import { useModifierKey } from "@/components/ui/useModifierKey";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
-import { IconBall, IconBookmark, IconCaptions, IconChevronDown, IconClose, IconGrid, IconInfo, IconKeyframes, IconObstacle, IconReset, IconRings, IconSearch, IconSparkle, IconSplit, IconUndo, IconUpload, IconUsers, IconVideo, IconWave } from "@/components/ui/icons";
+import { IconBall, IconBookmark, IconCaptions, IconChevronDown, IconClose, IconGrid, IconInfo, IconKeyframes, IconObstacle, IconRings, IconSearch, IconSparkle, IconSplit, IconUndo, IconUpload, IconUsers, IconVideo, IconWave } from "@/components/ui/icons";
 import CommandPalette from "./studio/CommandPalette";
 import { StageModeContext } from "./studio/StageStrip"; // --- studio-fit --- the strip's mode arrows read the mode from here
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
@@ -139,7 +139,7 @@ import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingSearchWords, w
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
-import { ballRowsOf, starterThemeCards } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1) the rows a mode leaves out
+import { ballRowsOf } from "@/lib/panelRows"; // --- dead-controls --- (round three S3.1) the rows a mode leaves out
 import { assetPath } from "@/lib/site"; // --- mode-pages ---
 import MakeClipButton, { type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip ---
 import { UNDO_SETTLE_MS, isBareStudioQuery, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
@@ -665,7 +665,7 @@ export default function Controls(props: ControlsProps) {
             <button
               type="button"
               onClick={() => update({ rainbowBall: !s.rainbowBall })}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.rainbowBall ? rainbowBtn : offBtn}`}
+              className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowBall ? rainbowBtn : offBtn}`}
             >
               {t("rainbowSettings")}
             </button>
@@ -714,7 +714,7 @@ export default function Controls(props: ControlsProps) {
             onChange={(e) => update(key === "topText" ? { topText: e.target.value } : { bottomText: e.target.value })}
             placeholder={t(placeholder)}
             maxLength={60}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
           />
         </div>
       </Searchable>
@@ -837,7 +837,7 @@ export default function Controls(props: ControlsProps) {
                 key={emoji}
                 onClick={() => props.onBallEmojiChange(props.ballEmoji === emoji ? null : emoji)}
                 aria-label={emoji}
-                className={`flex items-center justify-center w-full aspect-square rounded-lg text-xl transition-all cursor-pointer ${
+                className={`flex items-center justify-center w-full aspect-square rounded text-xl transition-colors cursor-pointer ${
                   props.ballEmoji === emoji
                     ? `bg-accent/30 border-2 border-accent scale-110`
                     : "bg-surface-2 border border-line-strong hover:bg-surface-3 hover:border-ink-3"
@@ -876,7 +876,7 @@ export default function Controls(props: ControlsProps) {
                 </button>
               </div>
             ) : (
-              <label className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-sm cursor-pointer border border-dashed bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3">
+              <label className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-sm cursor-pointer border border-dashed bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3">
                 <span>{t("chooseImageFile")}</span>
                 <input
                   type="file"
@@ -934,7 +934,7 @@ export default function Controls(props: ControlsProps) {
                       value={s.rotationSpeed}
                       range={RANGES.rotationSpeed}
                       onChange={(v) => update({ rotationSpeed: v })}
-                      className="w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer"
+                      className="w-full h-2 bg-surface-2 rounded appearance-none cursor-pointer"
                       ariaLabel={t("rotationSpeed")}
                     />
                   </>
@@ -954,7 +954,7 @@ export default function Controls(props: ControlsProps) {
               <button
                 type="button"
                 onClick={() => update({ rainbowWalls: !s.rainbowWalls })}
-                className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.rainbowWalls ? rainbowBtn : offBtn}`}
+                className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowWalls ? rainbowBtn : offBtn}`}
               >
                 {t("rainbowSettings")}
               </button>
@@ -966,7 +966,7 @@ export default function Controls(props: ControlsProps) {
                     type="button"
                     key={mode}
                     onClick={() => update({ rainbowWallMode: mode })}
-                    className={`flex-1 px-2 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.rainbowWallMode === mode ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                    className={`flex-1 px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowWallMode === mode ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {t(mode)}
                   </button>
@@ -1000,7 +1000,7 @@ export default function Controls(props: ControlsProps) {
               key={key}
               onClick={toggle}
               aria-pressed={value}
-              className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all text-xs cursor-pointer ${value ? onBtn : offBtn}`}
+              className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${value ? onBtn : offBtn}`}
             >
               {t(key)}
               <Tooltip text={t(tip)} />
@@ -1014,7 +1014,7 @@ export default function Controls(props: ControlsProps) {
             type="button"
             onClick={() => update({ colorTrail: !s.colorTrail })}
             aria-pressed={s.colorTrail}
-            className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all text-xs cursor-pointer ${s.colorTrail ? rainbowBtn : offBtn}`}
+            className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.colorTrail ? rainbowBtn : offBtn}`}
           >
             {t("colorTrail")}
             <Tooltip text={t("colorTrailTip")} />
@@ -1023,7 +1023,7 @@ export default function Controls(props: ControlsProps) {
             type="button"
             onClick={() => update({ reactiveBackground: !s.reactiveBackground })}
             aria-pressed={s.reactiveBackground}
-            className={`flex-1 px-4 py-2 rounded-lg font-medium transition-all text-xs cursor-pointer ${s.reactiveBackground ? onBtn : offBtn}`}
+            className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.reactiveBackground ? onBtn : offBtn}`}
           >
             {t("reactiveBg")}
             <Tooltip text={t("reactiveBgTip")} />
@@ -1035,7 +1035,7 @@ export default function Controls(props: ControlsProps) {
           type="button"
           onClick={() => update({ cameraFollow: !s.cameraFollow })}
           aria-pressed={s.cameraFollow}
-          className={`w-full px-4 py-2 rounded-lg font-medium transition-all text-xs cursor-pointer ${s.cameraFollow ? onBtn : offBtn}`}
+          className={`w-full px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.cameraFollow ? onBtn : offBtn}`}
         >
           {t("cameraFollow")}
           <Tooltip text={t("cameraFollowTip")} />
@@ -1079,7 +1079,7 @@ export default function Controls(props: ControlsProps) {
                 type="button"
                 key={value}
                 onClick={() => update({ wallBreakStyle: value })}
-                className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.wallBreakStyle === value ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.wallBreakStyle === value ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
               >
                 {t(key)}
               </button>
@@ -1110,7 +1110,7 @@ export default function Controls(props: ControlsProps) {
                   key={mode}
                   onClick={() => update({ hitSoundMode: mode })}
                   aria-pressed={s.hitSoundMode === mode}
-                  className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.hitSoundMode === mode ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                  className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.hitSoundMode === mode ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                 >
                   {mode === "tones" ? `${t("hitSoundModeTones")}` : `${t("hitSoundModeSample")}`}
                 </button>
@@ -1200,7 +1200,7 @@ export default function Controls(props: ControlsProps) {
                       const file = e.dataTransfer.files?.[0];
                       if (file) props.onCustomMidiUpload(file);
                     }}
-                    className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+                    className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                       midiDrag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
                     }`}
                   >
@@ -1267,7 +1267,7 @@ export default function Controls(props: ControlsProps) {
                     key={name}
                     onClick={() => update({ rootNote: index })}
                     aria-pressed={s.rootNote === index}
-                    className={`px-1 py-1 rounded-md text-xs font-mono font-medium transition-all cursor-pointer ${s.rootNote === index ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                    className={`px-1 py-1 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer ${s.rootNote === index ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {name}
                   </button>
@@ -1307,7 +1307,7 @@ export default function Controls(props: ControlsProps) {
                     key={grid}
                     onClick={() => update({ quantizeGrid: grid })}
                     aria-pressed={s.quantizeGrid === grid}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-all cursor-pointer ${s.quantizeGrid === grid ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                    className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors cursor-pointer ${s.quantizeGrid === grid ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {grid}
                   </button>
@@ -1380,7 +1380,7 @@ export default function Controls(props: ControlsProps) {
                   const file = e.dataTransfer.files?.[0];
                   if (file) props.onWallBreakSoundUpload(file);
                 }}
-                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
+                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
                   wallBreakDrag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
                 }`}
               >
@@ -1430,7 +1430,7 @@ export default function Controls(props: ControlsProps) {
             value={s.recordingResolution}
             onChange={(e) => update({ recordingResolution: e.target.value })}
             disabled={props.isRecording}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {RESOLUTIONS.map((r) => (
               <option key={r} value={r}>
@@ -1488,7 +1488,7 @@ export default function Controls(props: ControlsProps) {
               onChange={(e) => update({ watermarkText: e.target.value })}
               placeholder={t("enterWatermark")}
               maxLength={50}
-              className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
             />
           </div>
         </Searchable>
@@ -2119,7 +2119,7 @@ export default function Controls(props: ControlsProps) {
                 setPresetName("");
               }
             }}
-            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-accent-dim"
+            className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-1 px-3 text-md text-ink placeholder:text-ink-3 hover:border-line-strong focus:border-ink"
           />
           <Button
             variant="secondary"
@@ -2143,7 +2143,7 @@ export default function Controls(props: ControlsProps) {
       {props.savedPresetNames.length === 0 ? (
         <p className="py-2 text-center text-sm text-ink-3">{t("noSavedPresets")}</p>
       ) : (
-        <ul className="divide-y divide-line rounded-lg border border-line">
+        <ul className="divide-y divide-line rounded border border-line">
           {props.savedPresetNames.map((name) => (
             <li key={name} className="group flex items-center gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">
@@ -2189,7 +2189,7 @@ export default function Controls(props: ControlsProps) {
   const makeRow = () =>
     props.makeClip && (
       <div className="space-y-1.5">
-        <MakeClipButton make={props.makeClip} block testId="make-clip" />
+        <MakeClipButton make={props.makeClip} variant="secondary" block testId="make-clip" /* --- plate-redesign --- (outlined: the stage holds the one solid button) */ />
         {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
             finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
         <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
@@ -2207,17 +2207,18 @@ export default function Controls(props: ControlsProps) {
   // (--- mode-order --- round four S4.2, owner decision D3: the block is the fold alone, Make It Yours, and stands last in the
   // Mode block, after the mode's own controls; the three steps and Continue are starterSteps() below.)
   const starterBlock = () => {
+    // --- plate-redesign --- a ruled group, not a card: the fold's title is a group label, its rows the house rows. The theme
+    // cards left it (they stand once, in Visual Effects, where the theme lives)
     return (
-      <section className="rounded-lg border border-line" aria-labelledby="studio-starter-title" data-testid="studio-starter">
+      <section className="border-t border-line" aria-labelledby="studio-starter-title" data-testid="studio-starter">
         <h3 id="studio-starter-title" className="m-0">
-          <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-surface-2 cursor-pointer">
+          <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm font-medium text-ink-3 hover:text-ink cursor-pointer">
             <span>{howItWorks("step2.title")}</span>
             <IconChevronDown size={16} className={cx("text-ink-3 transition-transform duration-150", starterOpen && "rotate-180")} />
           </button>
         </h3>
         {starterOpen && (
-          <div id="studio-starter-body" className="space-y-4 border-t border-line px-3 pb-4 pt-3">
-            {starterThemeCards(s.mode, s) && <ThemeCards t={t} search="" matches={matches} settings={s} update={update} /> /* --- dead-controls --- (not where a card changes nothing: the Visual group keeps them) */}
+          <div id="studio-starter-body" className="space-y-3 pb-2 pt-1">
             {ballColorControl()}
             {ballSizeControl()}
             {ballSpeedControl()}
@@ -2229,51 +2230,24 @@ export default function Controls(props: ControlsProps) {
     );
   };
 
-  // --- mode-order --- (round four S4.2, owner decision D3) The three steps (pick a mode, make it yours, export and share) and,
-  // on the bare studio address, Continue where you left off, in a row of their own under the Looks row: the mode's own
-  // controls follow them straight away, in the first screen of a laptop's panel, and Make It Yours folds away last. Step 2
-  // opens the fold and brings it into view, wherever the mode's own block leaves it.
-  const starterSteps = () => {
+  // --- mode-order --- (round four S4.2, owner decision D3) On the bare studio address, Continue where you left off, in a row
+  // of its own under the Looks row: the mode's own controls follow it straight away, and Make It Yours folds away last.
+  // --- plate-redesign --- The three step cards left the panel: Change mode stands in the block's head, Make It Yours is the
+  // fold below and Recording is a tab of the rail. Continue is a line of text with its link.
+  const continueRow = () => {
     const resumeMode = lastVisit ? studioQueryMode(lastVisit) : null;
     // --- lab-stage-name --- (round four follow-ups) a remembered Mode Lab game by its own name, as the strip names it once the
     // visit is open ("Bar Jump", where Continue said "Mode Lab"); a Blueprint of a link and every other mode keep the mode's name
     const resumeGame = lastVisit ? studioQueryGame(lastVisit, (game) => words.has(`Blueprints.${game}.name`)) : null;
     const resumeGameName = resumeGame !== null && words.has(`Blueprints.${resumeGame}.name`) ? words(`Blueprints.${resumeGame}.name`) : null;
-    const step = (n: number, label: string, onClick: () => void) => (
-      <li className="min-w-0">
-        <button type="button" onClick={onClick} className="flex h-full w-full flex-col items-start gap-1 rounded-md border border-line bg-surface-2 px-2.5 py-2 text-left text-xs font-medium leading-tight text-ink-2 hover:border-line-strong hover:text-ink cursor-pointer">
-          <span className="num flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[11px] text-ink">{n}</span>
-          <span className="min-w-0">{label}</span>
-        </button>
-      </li>
-    );
+    if (!(lastVisit && resumeMode && resumeMode in modeNames)) return null;
     return (
-      <div className="space-y-3" data-testid="studio-steps-row">
-        <ol className="grid grid-cols-3 gap-1.5" data-testid="studio-steps">
-          {step(1, howItWorks("step1.title"), () => props.onOpenModePicker?.())}
-          {step(2, howItWorks("step2.title"), () => {
-            setStarterOpen(true);
-            window.setTimeout(() => document.getElementById("studio-starter-body")?.scrollIntoView({ block: "nearest" }), 0);
-          })}
-          {step(3, howItWorks("step3.title"), () => {
-            focusBlock.current = "recording"; // --- review fix (panel-basics) --- (the starter block and this chip go: the focus moves to the group)
-            openGroup("recording");
-          })}
-        </ol>
-        {lastVisit && resumeMode && resumeMode in modeNames && (
-          <a
-            href={`${window.location.pathname}${lastVisit}`}
-            className="flex items-center justify-between gap-3 rounded-md border border-accent-dim/60 bg-accent/10 px-3 py-2 text-sm text-ink hover:bg-accent/15"
-            data-testid="studio-continue"
-          >
-            <span className="min-w-0">
-              <span className="block font-medium">{site("studio.continueLast")}</span>
-              <span className="block truncate text-xs text-ink-2">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>
-            </span>
-            <IconChevronDown size={16} className="-rotate-90 text-ink-3" />
-          </a>
-        )}
-      </div>
+      <p className="text-sm text-ink-2" data-testid="studio-steps-row">
+        <a href={`${window.location.pathname}${lastVisit}`} className="text-link text-ink" data-testid="studio-continue">
+          {site("studio.continueLast")}
+        </a>{" "}
+        <span className="text-ink-3">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>
+      </p>
     );
   };
 
@@ -2282,29 +2256,37 @@ export default function Controls(props: ControlsProps) {
   // said "Last One In". A Blueprint of a link and every other mode keep the panel's own name of the mode.
   const labWords = labGameWordsKey(s, words.has);
   const modeTitle = labWords !== null ? words(`${labWords}.name`) : modeNames[s.mode];
+  // --- plate-redesign --- one sentence under the name: the mode's own description (a Mode Lab game's own)
+  const modeLineKey = labWords !== null ? `${labWords}.description` : `Modes.${s.mode}.description`;
+  const modeLine = words.has(modeLineKey) ? words(modeLineKey) : null;
   const modePanel = (own = modeSpecific()) => (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2.5">
-        {/* --- mode-pages --- (Lane E, E3) under the name, the way to the mode's own page (what it is, its looks, what to change):
-            a plain link, the page loads afresh (the router's Link would bring next/navigation into every module that imports
-            this panel, the panel's unit tests among them), and Back opens the studio from its address as it was */}
-        <span className="flex min-w-0 flex-col">
-          <span className="min-w-0 truncate text-md font-medium text-ink" data-testid="studio-mode-name">
+      {/* --- plate-redesign --- the block's head: the name, Change mode as the outlined small button, one sentence and the
+          way to the mode's own page. No card */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-lg font-semibold text-ink" data-testid="studio-mode-name">
             {modeTitle /* --- lab-stage-name --- (round four M3-R4) */}
           </span>
-          <a href={assetPath(`/${locale}${modePagePath(s.mode)}/`)} className="self-start text-xs font-medium text-ink-3 underline-offset-2 hover:text-ink-2 hover:underline [@media(pointer:coarse)]:py-1" data-testid="studio-mode-about">
+          {/* --- review fix (site-redesign) --- the kit's small button: a 32 px target (44 px on touch), not a 20 px line of text */}
+          <Button variant="secondary" size="sm" onClick={props.onOpenModePicker} aria-haspopup="dialog" className="shrink-0">
+            {t("modeDisplay")}
+          </Button>
+        </div>
+        {/* --- mode-pages --- (Lane E, E3) the way to the mode's own page (what it is, its looks, what to change): a plain
+            link, the page loads afresh (the router's Link would bring next/navigation into every module that imports this
+            panel, the panel's unit tests among them), and Back opens the studio from its address as it was */}
+        <p className="text-sm leading-snug text-ink-2">
+          {modeLine}{" "}
+          <a href={assetPath(`/${locale}${modePagePath(s.mode)}/`)} className="text-link whitespace-nowrap text-ink-2 hover:text-ink [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-1" data-testid="studio-mode-about">
             {site("studio.aboutMode")}
           </a>
-        </span>
-        {/* --- review fix (site-redesign) --- the kit's small button: a 32 px target (44 px on touch), not a 20 px line of text */}
-        <Button variant="ghost" size="sm" onClick={props.onOpenModePicker} aria-haspopup="dialog" className="-my-1 -mr-2 shrink-0">
-          {t("modeDisplay")}
-        </Button>
+        </p>
       </div>
       {!section && makeRow() /* --- phone-studio --- (round three S1.2) Make me a clip first, in view without a scroll */}
       {/* --- studio-looks --- the mode's looks, a press away (Undo takes one back) */}
       <LooksRow mode={s.mode} settings={s} update={update} label={site("studio.looks")} disabled={!!props.batchRunning} />
-      {!section && starterSteps() /* --- mode-order --- (round four S4.2, D3) the three steps, then the mode's own controls */}
+      {!section && continueRow() /* --- mode-order --- (round four S4.2, D3) Continue, then the mode's own controls */}
       {own && <div id="studio-mode-own">{own}</div> /* --- panel-basics --- (the palette looks for a mode's control here, not in the starter block) */}
       {!section && starterBlock() /* --- panel-basics --- --- mode-order --- (D3: Make It Yours last) */}
     </div>
@@ -2321,8 +2303,8 @@ export default function Controls(props: ControlsProps) {
       return (
         <div className="space-y-4 animate-fadeIn">
           <div className="flex items-center justify-between">
-            <span className="eyebrow text-ink-3">{t("searchResults")}</span>
-            <button type="button" onClick={() => setSearch("")} className="rounded-sm text-sm font-medium text-accent hover:text-accent-strong cursor-pointer">
+            <span className="text-sm font-medium text-ink-3">{t("searchResults")}</span>
+            <button type="button" onClick={() => setSearch("")} className="text-link text-sm cursor-pointer">
               {t("clearSearch")}
             </button>
           </div>
@@ -2332,7 +2314,7 @@ export default function Controls(props: ControlsProps) {
               groupFound(id) && (
                 <div key={id} id={`studio-results-${id}`} /* --- review fix (site-redesign) --- (the palette looks for a section's control among its own results) */>
                   {/* --- panel-basics --- the group's name over its results: a found control says where it lives */}
-                  <h2 className="eyebrow mb-3 text-ink-3" data-results-group={id}>
+                  <h2 className="mb-3 text-sm font-medium text-ink-3" data-results-group={id}>
                     {groupLabels[id]}
                   </h2>
                   {renderSection(id)}
@@ -2344,7 +2326,7 @@ export default function Controls(props: ControlsProps) {
       );
     const block = (id: StudioSection, label: string, body: ReactNode) => (
       <section key={id} id={`studio-block-${id}`} className="scroll-mt-4 border-t border-line pt-4 first:border-t-0 first:pt-0 animate-fadeIn">
-        <h2 className="eyebrow mb-4 text-ink-3" tabIndex={-1} /* --- review fix (panel-basics) --- (the starter's step 3 moves the focus here) */>
+        <h2 className="mb-3 text-sm font-medium text-ink-3" tabIndex={-1} /* --- review fix (panel-basics) --- (the starter's step 3 moves the focus here) */>
           {label}
         </h2>
         {body}
@@ -2361,11 +2343,11 @@ export default function Controls(props: ControlsProps) {
           focusAdvanced.current = (sectionItem?.id as ControlSection | undefined) ?? null; // --- review fix (panel-basics) --- (the row goes: the focus moves on)
           setAdvancedPersist(true);
         }}
-        className="mt-4 flex w-full items-center justify-between gap-3 rounded-md border border-dashed border-line px-3 py-2 text-left text-sm text-ink-3 hover:border-line-strong hover:text-ink-2 cursor-pointer"
+        className="mt-4 flex min-h-10 w-full items-center justify-between gap-3 border-t border-line text-left text-sm text-ink-3 hover:text-ink cursor-pointer"
         data-advanced-row={hidden}
       >
-        <span>{t("showAdvancedOptions")}</span>
-        <span className="num rounded-full bg-surface-2 px-2 text-xs text-ink-2">{hidden}</span>
+        <span className="text-link">{t("showAdvancedOptions")}</span>
+        <span className="num text-sm text-ink-2">{hidden}</span>
       </button>
     );
     return (
@@ -2422,18 +2404,24 @@ export default function Controls(props: ControlsProps) {
   // --- sideways-desk-foot --- (round four follow-ups, I) On the sideways desk it is the last thing in the scroll too
   // (footInScroll): under the scroll it took 61 px (en) to 117 px (pl, es) of a 272 px panel at 844 × 390 and left 142 px
   // and 86 px of settings; in the scroll 203 px show.
+  // --- plate-redesign --- the panel's foot, fixed: Show Advanced Options with its switch on one line, the two resets as text
+  // links under it. The same names, test ids and handlers
+  const footLink = "text-link text-sm cursor-pointer disabled:cursor-not-allowed disabled:text-ink-3 disabled:decoration-transparent [@media(pointer:coarse)]:min-h-11";
   const panelFoot = (
     <div className="studio-panel-foot flex-wrap">
-      {/* --- studio-undo --- Reset All beside the group's reset (the switch goes to a line of its own where both do not fit) */}
-      <div className="-ml-2 flex flex-wrap items-center gap-x-1">
+      <label className="flex min-h-8 w-full cursor-pointer items-center justify-between gap-3 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
+        <span>{t("showAdvancedOptions")}</span>
+        <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
+      </label>
+      {/* --- studio-undo --- Reset All beside the group's reset */}
+      <div className="flex min-h-8 flex-wrap items-center gap-x-4">
         {/* --- panel-foot --- (round five S3.3) Reset Category stands in the foot on the Mode block too, off, with a title that
             says what turns it on: it came and went with the group, so the foot was 49 px on the Mode block and 93 px in a
             group (1280 px, en) and the panel's end moved with every change of group. In a group it resets that group alone */}
         {!search && (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<IconReset size={16} />}
+          <button
+            type="button"
+            className={footLink}
             disabled={!resettable}
             title={resettable ? undefined : t("resetSectionNone")}
             onClick={() => {
@@ -2444,18 +2432,14 @@ export default function Controls(props: ControlsProps) {
             data-testid="studio-reset-section"
           >
             {t("resetSection")}
-          </Button>
+          </button>
         )}
         {props.onApplySettings && !search && (
-          <Button variant="ghost" size="sm" icon={<IconReset size={16} />} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
+          <button type="button" className={footLink} onClick={resetAll} disabled={props.batchRunning} title={t("resetAllTip")} data-testid="studio-reset-all">
             {t("resetAll")}
-          </Button>
+          </button>
         )}
       </div>
-      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11">
-        <input ref={advancedSwitchRef} type="checkbox" className="switch" checked={advanced} onChange={(e) => setAdvancedPersist(e.target.checked)} />
-        <span>{t("showAdvancedOptions")}</span>
-      </label>
     </div>
   );
 
@@ -2481,7 +2465,7 @@ export default function Controls(props: ControlsProps) {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label={t("searchSettings")}
-                  className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-accent-dim cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
+                  className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
                 />
                 {search && (
                   <button type="button" onClick={() => setSearch("")} aria-label={t("clearSearch")} className="absolute right-0.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">

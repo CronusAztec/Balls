@@ -47,7 +47,7 @@ export default function MultipliersModeSection({ t, search, matches, settings: s
     <div className="space-y-3 pt-2" data-testid="multipliers-board">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("mpBoardTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("mpBoardTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("mpBoardDesc")}</p>
         </div>
       )}
@@ -71,7 +71,7 @@ export default function MultipliersModeSection({ t, search, matches, settings: s
                     {label}
                   </span>
                   {/* (past 9 the plain track pins at its end, like every slider's; --- unlimited-sizes --- the wide track goes on past it) */}
-                  <SliderTrack settingKey={`mpGateMix:${kind}`} label={label} value={weight} range={GATE_WEIGHT_RANGE} onChange={(v) => setWeight(i, v)} className={`flex-1 h-1.5 bg-surface-2 rounded-lg appearance-none cursor-pointer ${beyond ? "ring-1 ring-warn/40" : ""}`} />
+                  <SliderTrack settingKey={`mpGateMix:${kind}`} label={label} value={weight} range={GATE_WEIGHT_RANGE} onChange={(v) => setWeight(i, v)} className={`flex-1 h-1.5 bg-surface-2 rounded appearance-none cursor-pointer ${beyond ? "ring-1 ring-warn/40" : ""}`} />
                   <NumberField value={weight} onCommit={(v) => setWeight(i, v)} label={label} range={GATE_WEIGHT_RANGE} rules={{ min: 0 }} settingKey={`mpGateMix:${kind}`} className="w-16 font-normal" />
                 </div>
               );

@@ -53,13 +53,13 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           onChange={(e) => project.onNameChange(e.target.value)}
           placeholder={t("projectNamePlaceholder")}
           maxLength={80}
-          className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+          className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         />
         <p className="text-xs text-ink-3 font-mono truncate" title={project.fileName}>
           {project.fileName}
         </p>
       </div>
-      <div className="px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60 space-y-1" data-testid="project-media">
+      <div className="px-3 py-2 rounded border border-line space-y-1" data-testid="project-media">
         {project.media.length === 0 ? (
           <p className="text-xs text-ink-3">{t("projectMediaNone")}</p>
         ) : (
@@ -73,7 +73,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
                 <span className="text-ink-3 font-mono shrink-0">{formatBytes(m.bytes)}</span>
               </div>
             ))}
-            <div className="flex justify-between pt-1 border-t border-line-strong/60 text-xs">
+            <div className="flex justify-between pt-1 border-t border-line text-xs">
               <span className="text-ink-2">{t("projectMediaTotal")}</span>
               <span className={`font-mono ${project.totalBytes > project.warnBytes ? "text-warn" : "text-ink-2"}`}>{formatBytes(project.totalBytes)}</span>
             </div>
@@ -90,7 +90,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           type="button"
           onClick={project.onExport}
           disabled={busy}
-          className="px-3 py-2 rounded-lg text-sm font-medium transition-all bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="px-3 py-2 rounded text-sm font-medium transition-colors border border-ink bg-surface-1 text-ink hover:bg-surface-2 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {t("exportProject")}
         </button>
@@ -99,7 +99,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
           onClick={() => inputRef.current?.click()}
           disabled={busy || project.importLocked} // --- review fix (recording-export) --- (not while a batch or a fast export renders)
           title={project.importLocked ? t("projectImportLocked") : undefined}
-          className="px-3 py-2 rounded-lg text-sm font-medium transition-all bg-surface-2 text-ink hover:bg-surface-3 border border-line-strong disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="px-3 py-2 rounded text-sm font-medium transition-colors bg-surface-2 text-ink hover:bg-surface-3 border border-line-strong disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {t("importProject")}
         </button>
@@ -138,14 +138,14 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
     </div>
   );
 
-  if (search) return <div className="p-3 bg-surface-2/40 rounded-xl border border-line-strong/50 shadow-sm">{body}</div>;
+  if (search) return <div className="p-3 rounded border border-line">{body}</div>;
   return (
     <div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-ink-2 hover:text-ink hover:bg-surface-2 transition-all cursor-pointer border border-transparent hover:border-line-strong"
+        className="w-full flex items-center gap-3 px-4 py-3 rounded text-sm font-medium text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer border border-transparent hover:border-line-strong"
       >
         <IconFolder size={18} />
         <span>{t("projectFiles")}</span>

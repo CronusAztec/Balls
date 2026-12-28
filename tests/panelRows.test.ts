@@ -165,8 +165,11 @@ describe("the starter's theme cards", () => {
   it("are drawn behind that rule in the starter only: the Visual group keeps its theme block", () => {
     const code = source("src/components/simulator/Controls.tsx");
     const starter = code.slice(code.indexOf("const starterBlock = () => {"), code.indexOf("const modePanel = "));
-    expect(starter).toMatch(/\{starterThemeCards\(s\.mode, s\) && <ThemeCards t=\{t\} search="" /);
-    expect(starter.match(/<ThemeCards /g)).toHaveLength(1);
+    // --- plate-redesign --- the theme grid stands once, in the Visual group: Make It Yours held a second copy of it, which
+    // left the Mode block (the panel draws the cards nowhere itself, the Visual group's section does)
+    expect(starter).not.toMatch(/<ThemeCards /);
+    expect(code).not.toMatch(/<ThemeCards /);
+    expect(source("src/components/simulator/sections/ThemeSection.tsx").match(/<ThemeCards /g)).toHaveLength(1);
     expect(sectionKeyShown("theme", { ...PANEL, mode: "drawingMachine" }, false)).toBe(true);
     expect(sectionKeyShown("theme", { ...PANEL, mode: "fightLeague" }, false)).toBe(true);
   });
@@ -175,25 +178,28 @@ describe("the starter's theme cards", () => {
   it("fold away last in the Mode block (D3): the card, Make me a clip, the Looks row, the three steps with Continue, the mode's own controls, then Make It Yours", () => {
     const code = source("src/components/simulator/Controls.tsx");
     const panel = code.slice(code.indexOf("const modePanel = "), code.indexOf("const panelBody = "));
-    const order = ['t("modeDisplay")', "makeRow()", "<LooksRow ", "starterSteps()", 'id="studio-mode-own"', "starterBlock()"].map((piece) => [piece, panel.indexOf(piece), panel.split(piece).length - 1] as const);
+    const order = ['t("modeDisplay")', "makeRow()", "<LooksRow ", "continueRow()", 'id="studio-mode-own"', "starterBlock()"].map((piece) => [piece, panel.indexOf(piece), panel.split(piece).length - 1] as const);
     for (const [piece, at, count] of order) {
       expect(at, piece).toBeGreaterThan(0);
       expect(count, piece).toBe(1);
     }
     expect(order.map(([, at]) => at)).toEqual(order.map(([, at]) => at).sort((a, b) => a - b));
     // the steps row holds the three steps and Continue, the fold the theme cards and the six settings
-    const steps = code.slice(code.indexOf("const starterSteps = () => {"), code.indexOf("const modePanel = "));
-    const fold = code.slice(code.indexOf("const starterBlock = () => {"), code.indexOf("const starterSteps = () => {"));
-    expect(code.indexOf("const starterBlock = () => {")).toBeLessThan(code.indexOf("const starterSteps = () => {"));
-    for (const id of ['data-testid="studio-steps-row"', 'data-testid="studio-steps"', 'data-testid="studio-continue"']) {
+    // --- plate-redesign --- the three step cards left the panel (Change mode heads the block, Make It Yours is the fold,
+    // Recording a tab of the rail): the row under the looks holds Continue alone
+    const steps = code.slice(code.indexOf("const continueRow = () => {"), code.indexOf("const modePanel = "));
+    const fold = code.slice(code.indexOf("const starterBlock = () => {"), code.indexOf("const continueRow = () => {"));
+    expect(code.indexOf("const starterBlock = () => {")).toBeLessThan(code.indexOf("const continueRow = () => {"));
+    for (const id of ['data-testid="studio-steps-row"', 'data-testid="studio-continue"']) {
       expect(steps, id).toContain(id);
       expect(fold, id).not.toContain(id);
     }
+    expect(code).not.toContain('data-testid="studio-steps"');
     expect(steps).not.toContain("<ThemeCards ");
     expect(steps).not.toContain('id="studio-starter-title"');
     expect(fold).toContain('data-testid="studio-starter"');
     expect(fold).toContain('id="studio-starter-title"');
-    expect(fold.match(/<ThemeCards /g)).toHaveLength(1);
+    expect(fold).not.toContain("<ThemeCards ");
     expect(fold).toContain('bannerTextControl("topText", "starter-")');
   });
 });

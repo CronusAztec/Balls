@@ -34,14 +34,16 @@ export function sliderStyle(value: number, min: number, max: number) {
  * --- site-redesign --- the panel's choice buttons on the tokens: the chosen one in the accent, the others quiet surfaces;
  * the rainbow choice is the one place a spectrum shows in the chrome, as a thin underline rather than a fill.
  */
-export const onBtn = "bg-accent text-accent-ink";
-export const offBtn = "bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-ink";
-export const rainbowBtn = "bg-surface-3 text-ink bg-[linear-gradient(90deg,var(--color-danger),var(--color-warn),var(--color-accent),#5ac8f0,#a78bfa)] bg-[length:100%_2px] bg-bottom bg-no-repeat";
+// --- plate-redesign --- a choice among a few: outlined boxes, the chosen one with the ink's edge on the raised ground (no fill:
+// the stage holds the one solid button)
+export const onBtn = "border border-ink bg-surface-1 text-ink";
+export const offBtn = "border border-line-strong text-ink-2 hover:border-ink hover:text-ink";
+export const rainbowBtn = "border border-ink bg-surface-1 text-ink bg-[linear-gradient(90deg,var(--color-danger),var(--color-warn),var(--color-accent),#5ac8f0,#a78bfa)] bg-[length:100%_2px] bg-bottom bg-no-repeat";
 /** Styling of the <select> pickers in the panel. */
 export { selectClass } from "@/components/ui/Field";
 
 /** The neutral card a control stands on of its own (a search result; --- slow-motion --- the Slow motion row). */
-export const controlCard = "rounded-lg border border-line bg-surface-2/60 p-3";
+export const controlCard = "border-b border-line pb-3"; // --- plate-redesign --- (a ruled row, no card)
 
 /** Wraps a control so the search box can show it on its own (or hide it) by its label key. */
 export function Searchable({ search, matches, labelKey, children }: { search: string; matches: Matcher; labelKey: string; children: ReactNode }) {
@@ -173,15 +175,20 @@ export function Slider({
   );
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
-      <div className="space-y-2" data-uncap-slider={settingKey ?? labelKey}>
-        <label className={`flex items-center justify-between gap-3 text-sm font-medium ${overridden ? "text-ink-3" : "text-ink-2"}`}>
+      {/* --- plate-redesign --- the house slider row: the label and its number field on one line, the 2 px track under them.
+          The words beside the label say only what the field does not (a keyframed value, a value past the track's end) */}
+      <div className="space-y-0.5" data-uncap-slider={settingKey ?? labelKey}>
+        <div className="flex min-h-8 items-center justify-between gap-3">
+        <label className={`flex min-w-0 flex-1 items-center justify-between gap-3 text-md ${overridden ? "text-ink-3" : "text-ink-2"}`}>
           <span className="flex min-w-0 items-center">
             {label}
             {tipKey && <Tooltip text={t(tipKey)} />}
           </span>
-          <span className={`num shrink-0 text-xs ${beyond ? "font-medium text-warn" : "text-ink-3"}`}>{live ? <TimelineSliderValue t={t} live={live} fallback={null} /> : beyond ? (displayBeyond && display !== undefined ? display : formatCompact(value)) : (display ?? value)}</span>
+          <span className={`num shrink-0 text-xs ${beyond ? "font-medium text-warn" : live ? "text-ink-3" : "sr-only"}`}>{live ? <TimelineSliderValue t={t} live={live} fallback={null} /> : beyond ? (displayBeyond && display !== undefined ? display : formatCompact(value)) : (display ?? value)}</span>
         </label>
-        <div className="flex items-center gap-3">
+          <NumberField value={shown} onCommit={onChange} label={label} range={range} rules={rules ?? rulesForRange(range, settingKey)} disabled={disabled || !!live} settingKey={settingKey ?? labelKey} describedBy={describedBy} changedTip={changed} />
+        </div>
+        <div className="flex h-5 items-center">
           {overridden ? (
             <span className={`flex w-full items-center ${overriddenTrack}`} data-overridden-track="">
               {track}
@@ -189,7 +196,6 @@ export function Slider({
           ) : (
             track
           )}
-          <NumberField value={shown} onCommit={onChange} label={label} range={range} rules={rules ?? rulesForRange(range, settingKey)} disabled={disabled || !!live} settingKey={settingKey ?? labelKey} describedBy={describedBy} changedTip={changed} />
         </div>
         {ceiling < value && <p className="text-xs text-warn">{u("memoryCeiling", { value: formatBound(ceiling, locale) /* --- unlimited-sizes --- (review fix) (1,024, never 1.02K) */ })}</p>}
         {changed && (
@@ -265,13 +271,24 @@ export function TrackEnds({ settingKey, range, min, max, tip, top }: { settingKe
   );
 }
 
+// --- plate-redesign --- The house switch, 36 x 20: an outlined track with the third ink's knob, the ink with the ground's
+// knob when on. No ON / OFF word beside it. Drawn inside a role="switch" button (the panel's Toggle, Wide sliders, Slow motion).
+export const switchButton = "group/sw inline-flex shrink-0 items-center rounded-full py-1 cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-end";
+export function SwitchTrack({ on, onClass = "bg-ink", overridden = false }: { on: boolean; onClass?: string; overridden?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-150 ${on ? `border-transparent ${onClass}` : "border-line-strong group-hover/sw:border-ink"}${overridden ? ` ${overriddenTrack}` : ""}`} data-overridden-track={overridden ? "" : undefined}>
+      <span className={`absolute left-[3px] h-3 w-3 rounded-full transition-transform duration-150 ${on ? "translate-x-4 bg-accent-ink" : "bg-ink-3"}`} />
+    </span>
+  );
+}
+
 export function Toggle({
   t,
   labelKey,
   tipKey,
   value,
   onChange,
-  onClass = onBtn,
+  onClass = "bg-ink",
   caseStyle = "upper",
 }: {
   t: Translate;
@@ -286,12 +303,12 @@ export function Toggle({
   const labelId = useId();
   const overridden = useContext(ControlOverride); // --- slow-motion --- (review fix) dimmed label and graphic, the note named
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className={`flex min-w-0 items-center text-sm font-medium ${overridden ? "text-ink-3" : "text-ink-2"}`}>
+    <div className="flex min-h-10 items-center justify-between gap-3">
+      <span className={`flex min-w-0 items-center text-md ${overridden ? "text-ink-3" : "text-ink-2"}`}>
         <span id={labelId}>{t(labelKey)}</span>
         {tipKey && <Tooltip text={t(tipKey)} />}
       </span>
-      {/* --- site-redesign --- a track-and-knob switch; the ON / OFF word stays beside it for the eye (hidden from the name) */}
+      {/* --- site-redesign --- a track-and-knob switch (--- plate-redesign --- the house switch, SwitchTrack above) */}
       <button
         type="button"
         role="switch"
@@ -300,14 +317,14 @@ export function Toggle({
         aria-labelledby={labelId}
         aria-describedby={overridden?.describedBy}
         data-on={value ? "" : undefined}
-        className="group/sw inline-flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-0.5 cursor-pointer [@media(pointer:coarse)]:min-h-11"
+        title={value ? t(caseStyle === "upper" ? "onText" : "onTextCase") : t(caseStyle === "upper" ? "offText" : "offTextCase")}
+        className={switchButton}
       >
-        <span className={`num text-xs tracking-[0.08em] ${value && !overridden ? "text-ink" : "text-ink-3"}`}>
+        {/* (the ON / OFF word stays in the markup, out of sight and out of the name: the switch says it, and its title) */}
+        <span className="sr-only">
           <span aria-hidden="true">{value ? t(caseStyle === "upper" ? "onText" : "onTextCase") : t(caseStyle === "upper" ? "offText" : "offTextCase")}</span>
         </span>
-        <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-150 ${value ? onClass : "bg-surface-3 group-hover/sw:bg-[rgb(242_242_237/0.16)]"}${overridden ? ` ${overriddenTrack}` : ""}`} data-overridden-track={overridden ? "" : undefined}>
-          <span className={`absolute left-0.5 h-4 w-4 rounded-full shadow-sm transition-transform duration-150 ${value ? "translate-x-4 bg-accent-ink" : "bg-ink-2"}`} />
-        </span>
+        <SwitchTrack on={value} onClass={onClass} overridden={!!overridden} />
       </button>
     </div>
   );
@@ -320,7 +337,7 @@ export function ColorPicker({ value, onChange, label }: { value: string; onChang
       value={value}
       onChange={(e) => onChange(e.target.value)}
       aria-label={label}
-      className="h-9 w-full cursor-pointer rounded-md border border-line bg-surface-2 p-1 transition-colors duration-150 hover:border-line-strong"
+      className="h-8 w-full cursor-pointer rounded border border-line-strong bg-transparent p-0.5 transition-colors duration-150 hover:border-ink"
     />
   );
 }
