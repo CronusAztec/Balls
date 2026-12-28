@@ -6268,7 +6268,10 @@
       "statePlaying": "Playing.",
       "statePaused": "Paused.",
       "stateRecording": "Recording. {now} of {total}.",
-      "footFormat": "MP4 where the browser supports it, otherwise WebM."
+      "stateFlash": "This run can have flashing lights.",
+      "footFormat": "MP4 where the browser supports it, otherwise WebM.",
+      "runNotes": "This run",
+      "closeNotes": "Close the run's notes"
     },
     "dialog": {
       "close": "Close"

@@ -182,7 +182,9 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     // while a run plays: Pause, Restart, the speeds; otherwise the room, unseen, with Start or Restart Simulation over it
     const playing = bar.slice(bar.indexOf("{runPlays ? ("), bar.indexOf(") : ("));
     // --- plate-redesign --- (from 1024 px the bar's buttons are Button md: Pause's min width is Resume's in the longest language there)
-    expect(playing).toMatch(/className=\{wide \? "min-w-\[7\.625rem\]" \/\*[^*]*\*\/ : "min-w-\[6\.5rem\]"\}/);
+    // (the phone layout: below 1024 px Pause and Resume are their icons, 44 px targets, the words a screen reader's)
+    expect(playing).toMatch(/className=\{wide \? "min-w-\[7\.625rem\]" \/\*[^*]*\*\/ : undefined\}/);
+    expect(playing).toContain('<span data-bar-word="">{isPaused ? t("Simulator.resume") : t("Simulator.pause")}</span>');
     expect(playing).toContain("<Segmented label={t(\"SiteRedesign.studio.speed\")}");
     const idle = bar.slice(bar.indexOf(") : ("), bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(idle).toContain('<div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">');
@@ -267,10 +269,12 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(sim).toContain('const barSize = wide ? "md" : "sm";');
     expect(sim).toContain('const wide = useMediaQuery("(min-width: 1024px)");');
     expect(right).toMatch(/<Button variant="secondary" size=\{barSize\} onClick=\{isSearching \? cancelFinder : runFinder\}/);
-    expect(right).toMatch(/<Button\s+variant=\{isRecording \? \(wide \? "primary" [^:]*: "danger"\) : "secondary"\}\s+size=\{barSize\}/);
+    // (the phone layout: the solid button follows the state at every width, so Stop is the one solid button below 1024 px too)
+    expect(right).toMatch(/<Button\s+variant=\{isRecording \? "primary" \/\*[^*]*\*\/ : "secondary"\}\s+size=\{barSize\}/);
     expect(right).toContain("<span data-word-wide=\"record\">{isRecording ? t(\"Controls.stopExport\") : t(\"Controls.recordVideo\")}</span>");
     expect(right).toMatch(/<Button variant="ghost" size=\{barSize\} onClick=\{\(\) => void copyShareLink\(\)\}/);
-    expect(right).toMatch(/<FastExportButton \{\.\.\.fastExportPanel\} size=\{barSize\} badge=\{!wide\}/);
+    // (the phone layout: no tag drawn on the bar at any width; the foot line says it in words, and the name keeps them)
+    expect(right).toMatch(/<FastExportButton \{\.\.\.fastExportPanel\} size=\{barSize\} badge=\{false\}/);
     const fast = read("src/components/simulator/sections/FastExportSection.tsx");
     expect(fast).toMatch(/<div\s+className="flex items-center"\s+data-fast-export=/);
     expect(fast).toMatch(/className=\{buttonClass\(\{ variant: "secondary", size \}\)\}>\s*<IconBolt size=\{16\} \/>/);
@@ -310,8 +314,8 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{!wide && afterRun}") /* --- plate-redesign --- (what follows a finished run is placed after the bar by width) */);
     const idleBlock = bar.slice(bar.indexOf(") : ("), bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     // Start itself: before a run, outside a search; its room: before a run, during one. One or the other, never both
-    const start = /\{!isStarted && !isSearching && \(\s*<Button variant="primary" size=\{barSize\} onClick=\{start\} icon=\{<IconPlay size=\{16\} \/>\}>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/Button>\s*\)\}/;
-    const room = /\{!isStarted && isSearching && \(\s*<span aria-hidden="true" data-start-room="" className=\{buttonClass\(\{ variant: "primary", size: barSize, className: "invisible" \}\)\}>\s*<IconPlay size=\{16\} \/>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/span>\s*\)\}/;
+    const start = /\{!isStarted && !isSearching && \(\s*<Button variant="primary" size=\{barSize\} onClick=\{start\} icon=\{<IconPlay size=\{16\} \/>\}>\s*<span data-start-word="">\{t\("Simulator\.startSimulator"\)\}<\/span>\s*<\/Button>\s*\)\}/;
+    const room = /\{!isStarted && isSearching && \(\s*<span aria-hidden="true" data-start-room="" className=\{buttonClass\(\{ variant: "primary", size: barSize, className: "invisible" \}\)\}>\s*<IconPlay size=\{16\} \/>\s*<span data-start-word="">\{t\("Simulator\.startSimulator"\)\}<\/span>\s*<\/span>\s*\)\}/;
     expect(idleBlock).toMatch(start);
     expect(idleBlock).toMatch(room);
     // in Start's cell (the grid's first), after Start and before Restart Simulation, the run's room and Find's room

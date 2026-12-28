@@ -31,10 +31,11 @@ import { useTransportWords } from "./studio/transportWords"; // --- transport-wo
 import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
 import { clipRunNoted, clipRunOf, clipRunSeenAnew, recordStartPlan, type ClipRun } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does; --- clip-run --- (round four follow-ups) which run a clip shows
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
+import { runCanFlash } from "@/lib/flashNotice"; // --- plate-redesign --- the state line's sentence about flashing lights
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
-import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconTarget, IconWarning } from "@/components/ui/icons";
 import { PhysicsEngine } from "@/lib/physics/engine"; // --- teams --- (the two-ball switch became the ball count: MULTI_BALL_MODES below)
 import { physicsExtrasOf } from "@/lib/physics/extras";
 import { ballInteractionOf } from "@/lib/physics/interactions";
@@ -166,7 +167,7 @@ import { clipFindTarget, clipPacingFindSec, clipStartSettings, isBareStudioVisit
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
-import MakeClipButton, { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
+import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
 import type { SplitScreenCanvasOptions, SplitScreenLabels } from "./splitScreenCanvas";
 import { vortexSettingsOf } from "@/lib/physics/modes/vortex"; // --- gerald-vortex ---
 import { FUNNEL_SPIN_RESTART_FIELDS } from "@/lib/physics/funnelSpin"; // --- funnel-spin ---
@@ -2968,9 +2969,13 @@ export default function Simulator() {
   // --- export-result --- (round four S2.2) the last clip's result over the stage (studio/ExportResult.tsx): a recording's, set
   // where it is saved (below), or a fast export's (startFastExport), until it is closed or the next clip starts; never a batch's
   const [exportResult, setExportResult] = useState<ExportResultState | null>(null);
-  // --- plate-redesign --- from 1024 px the stage is the frame in the export format's shape with the notes column beside
-  // it (globals.css); below, the strip above the stage and the blocks under the transport bar, as before
+  // --- plate-redesign --- the stage is the frame in the export format's shape at every width (globals.css). From 1024 px the
+  // notes column stands beside it; below, a 44 px row above it names the mode and the time, and the notes are a sheet the
+  // row's clock opens (Controls.tsx draws it: `stageNotes`)
   const wide = useMediaQuery("(min-width: 1024px)");
+  // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
+  // room for the foot line, which is the notes sheet's last line there)
+  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
   const worldBoxRef = useRef<HTMLDivElement>(null);
   // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
   useEffect(() => {
@@ -4042,9 +4047,6 @@ export default function Simulator() {
   // switch, read in the first render like the link's seed (the URL mirror drops it), only sets it up.
   const makeBlocked = viralBot.disabled || dailyOn || viralBot.planning !== null || viralBot.rerolling !== null;
   const madeOn = !!viralBot.lastMade && pinnedSeed === viralBot.lastMade.seed && settings.mode === viralBot.lastMade.mode;
-  // --- make-clip --- the ready screen's button (not over a found run, which a new clip would replace, nor where none can be made;
-  // --- make-clip-start --- A-g4 review: over the run a press found for its clip, as Another clip, and while it makes one)
-  const stageMakeShown = (!searchResult?.found || madeOn || viralBot.making) && !makeBlocked;
   const makeClip = useCallback(
     async (play: boolean) => {
       if (makeBlocked) return;
@@ -4064,32 +4066,10 @@ export default function Simulator() {
   const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start --- (A-g4 review) a fixed loop
   // (--- make-clip-start --- a start clip's own Find makes the page search: the press stays busy, not disabled, so the button keeps its focus)
   const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs };
-  // --- make-clip-start --- (A-g4 review) a press of the ready screen's button from the keyboard keeps the focus: the ready screen
-  // goes while a start clip's Find searches, so the focus moves to the search's Cancel, back to the button once the ready screen
-  // is back (it shows over the clip it made, as Another clip), and to Pause once the made clip plays (the ready screen goes)
-  const stageMakeRef = useRef<HTMLButtonElement>(null);
+  // --- plate-redesign --- (the ready screen's own button went with the card over the frame: Make me a clip is the panel's.
+  // The two refs stay: a search's Cancel and Pause take the focus the bar loses, below)
   const finderCancelRef = useRef<HTMLButtonElement>(null);
   const pauseButtonRef = useRef<HTMLButtonElement>(null);
-  const stageMakeFocus = useRef(false);
-  const stageMakeProps: MakeClipProps = {
-    ...makeClipProps,
-    onMake: () => {
-      stageMakeFocus.current = !!stageMakeRef.current && document.activeElement === stageMakeRef.current;
-      void makeClip(true);
-    },
-  };
-  useEffect(() => {
-    if (!stageMakeFocus.current) return;
-    const active = document.activeElement;
-    const lost = !active || active === document.body || !active.isConnected;
-    if (isSearching) {
-      if (lost) finderCancelRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    if (lost) (isStarted ? pauseButtonRef.current : stageMakeRef.current)?.focus({ preventScroll: true });
-    if (!viralBot.making && isStarted) stageMakeFocus.current = false; // (the press is over once its clip plays)
-  }, [isSearching, viralBot.making, isStarted]);
-  // --- end make-clip-start ---
   const [makeAtLoad] = useState(() => wantsMadeClip(searchParams.toString()));
   const madeAtLoad = useRef(false);
   useEffect(() => {
@@ -5187,7 +5167,7 @@ export default function Simulator() {
   const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
   // --- plate-redesign --- the stage's parts, placed by width below: the strip, what follows a finished run, the Find block
-  // and the notes. From 1024 px they are the notes column beside the frame; below, they stand where they stood
+  // and the notes. From 1024 px they are the notes column beside the frame; below, the notes sheet
   const stripProps = {
     modeName: t(`${stageWordsKey(s, t.has)}.name`), // --- lab-stage-name --- (round four M3.3: a Mode Lab game by its own name)
     onOpenModePicker: openModePicker,
@@ -5213,12 +5193,22 @@ export default function Simulator() {
   ) : (
     t("SiteRedesign.studio.statePlaying")
   );
+  // --- plate-redesign --- the notice about flashing lights as a sentence, before a run that can flash and while it plays
+  // (lib/flashNotice.ts: the notes' state block; on the sheet layout the bar's foot line says it before a run too)
+  const flashLine = runCanFlash(s) && !isRecording && !(isStarted && finished) ? t("SiteRedesign.studio.stateFlash") : null;
+  // --- plate-redesign --- (the sheet layout's bar says what Find is doing and what it found in its second row, in the foot
+  // line's place: the notes with the whole of it are one tap away, on the row's clock)
+  const findLine = !isStarted && !isRecording && (isSearching || !!searchResult);
+  // (a notice of the notes that a visitor has to see – a recording that could not start, a share code that could not be read,
+  // a link too long to shorten, a fast export that failed, and on the sideways layout the end of a search – brings the notes
+  // sheet up below 1024 px: its key, new for each notice)
+  const notesAlert = recordingError ? "recording" : shareCode.notice ? `code-${shareCode.notice}` : shareTooLarge ? "long-link" : fastExport.status === "error" ? "fast-export" : sideways && !isStarted && !isSearching && searchResult ? `find-${searchResult.found ? searchResult.seed : "miss"}` : null;
   const finderRow = "flex min-h-10 items-center justify-between gap-3";
-  const finderLabel = wide ? "shrink-0 text-ink-2" : "eyebrow shrink-0 text-ink-3";
+  const finderLabel = "shrink-0 text-ink-2";
   const afterRun = (
     <>
       {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
-      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} notes={wide} />}
+      {isStarted && finished && !isRecording && daily.result && wide && <DailyResultPanel result={daily.result} />}
       {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
       {isStarted && finished && !isRecording && runEnd && (
         <RunEndCard
@@ -5238,14 +5228,14 @@ export default function Simulator() {
       {finderShown && (
         <div className="studio-finder" data-testid="finder-strip">
           {/* --- plate-redesign --- in the notes column (from 1024 px) Find is a group label and rows of label and field */}
-          <div className={wide ? "flex flex-col" : "flex flex-wrap items-center gap-x-4 gap-y-2"}>
-            <span className={wide ? "mb-1.5 flex items-center text-sm font-medium text-ink-3" : "eyebrow flex items-center text-ink-3"}>
+          <div className="flex flex-col">
+            <span className="mb-1.5 flex items-center text-sm font-medium text-ink-3">
               {t("Controls.findSimulation")}
               <Tooltip text={t("Controls.findSimulationTip")} />
             </span>
             {/* --- rigged --- the outcome to search for */}
-            {finderOutcome !== null && <FinderOutcomeSelect outcomes={finderOutcomes} outcome={finderOutcome} onOutcome={setFindOutcome} rows={wide} disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ />}
-            <div className={wide ? finderRow : "flex min-w-[16rem] flex-1 items-center gap-2"}>
+            {finderOutcome !== null && <FinderOutcomeSelect outcomes={finderOutcomes} outcome={finderOutcome} onOutcome={setFindOutcome} rows disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ />}
+            <div className={finderRow}>
               <label className={finderLabel} htmlFor="find-duration">
                 {t("Controls.duration")}
               </label>
@@ -5256,14 +5246,14 @@ export default function Simulator() {
             {/* --- unlimited-sizes --- how close a found run must come (±s, any tolerance above 0) and how many seeds the search tries (any count)
                 (review fix) each label stays with its field, and the pairs wrap: on a phone (360-390 px, the Polish and Spanish
                 labels the longest) Max seeds goes onto its own line instead of widening the page */}
-            <div className={wide ? "contents" : "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2"} data-testid="finder-limits">
-              <span className={wide ? finderRow : "flex items-center gap-2"}>
+            <div className="contents" data-testid="finder-limits">
+              <span className={finderRow}>
                 <label className={finderLabel} htmlFor="find-tolerance">
                   {t("Controls.tolerance")}
                 </label>
                 <NumberField id="find-tolerance" value={findTolerance} onCommit={setFindTolerance} label={t("Controls.tolerance")} range={FIND_TOLERANCE_RANGE} rules={{ min: 0, above: true }} disabled={isSearching} settingKey="findTolerance" className="w-16" />
               </span>
-              <span className={wide ? finderRow : "flex items-center gap-2"}>
+              <span className={finderRow}>
                 <label className={finderLabel} htmlFor="find-max-seeds">
                   {t("Controls.maxSeeds")}
                 </label>
@@ -5274,7 +5264,7 @@ export default function Simulator() {
           {/* --- rigged --- an outcome search's explanation and fields */}
           {finderOutcome !== null && <FinderOutcomeFields outcome={finderOutcome} escapeAt={findEscapeAt} onEscapeAt={setFindEscapeAt} winner={findWinnerTeam} onWinner={setFindWinner} teamNames={winnerNames} disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ count={findCount} onCount={(n) => setFindCount(Math.max(1, Math.round(n)))} /* --- fl-overhaul --- (Stage 5) */ divergeLatestSec={divergeLatestSec} forwardSec={fanForwardSteps(settings.dpForwardSec) / FAN_STEPS_PER_SEC} /* --- low-findings-2 --- */ />}
           {isSearching && searchProgress && (
-            <div className={wide ? "mt-3 space-y-1.5" : "space-y-1.5"} data-search-arena={searchProgress.arena ?? 0 /* --- split-screen --- */}>
+            <div className="mt-3 space-y-1.5" data-search-arena={searchProgress.arena ?? 0 /* --- split-screen --- */}>
               <div className="h-0.5 w-full overflow-hidden bg-surface-3">
                 <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
               </div>
@@ -5285,7 +5275,7 @@ export default function Simulator() {
             </div>
           )}
           {!isSearching && searchResult && !searchResult.found && (
-            <div className={wide ? "mt-3 flex items-start gap-2 border-t border-line pt-3" : "flex items-start gap-2 rounded-md border border-danger/25 bg-danger/5 px-3 py-2"}>
+            <div className="mt-3 flex items-start gap-2 border-t border-line pt-3">
               <IconWarning size={16} className="mt-0.5 shrink-0 text-danger" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-danger">{t("Controls.didNotFind")}</p>
@@ -5330,15 +5320,16 @@ export default function Simulator() {
           )}
           {/* --- plate-redesign --- a found run's note in the notes column: under the Found box, as quiet as it is over the
               canvas below 1024 px. The rows above it (the clock, the state line, the run's facts) stand where they stood */}
-          {wide && !isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+          {!isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
           {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
               its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
               globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
           {/* --- plate-redesign --- in the notes column this worded button repeats the bar's Find for the eye and the pointer:
-              the bar's stays the one Find button a screen reader and the Tab key meet, as below 1024 px the bar's is the one in
-              view (so it is out of the accessibility tree and the tab order here, never a second button of the same name) */}
+              the bar's stays the one Find button a screen reader and the Tab key meet (so it is out of the accessibility tree
+              and the tab order there, never a second button of the same name). In the notes sheet below 1024 px it is a
+              button like any other: the bar's Find is an icon there, and the sheet may cover it */}
           <div className="studio-finder-go" aria-hidden={wide || undefined}>
-            <Button tabIndex={wide ? -1 : undefined} variant={wide ? "secondary" /* --- plate-redesign --- (outlined in the notes column: Start is the solid one) */ : "primary"} size={barSize} block={wide} onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+            <Button tabIndex={wide ? -1 : undefined} variant="secondary" /* --- plate-redesign --- (outlined: Start is the solid one) */ size="md" block onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
               {finderGoWords}
             </Button>
           </div>
@@ -5348,9 +5339,7 @@ export default function Simulator() {
       <div className="studio-notes">
         {/* --- fast-render --- how the last fast export went (or why it is off) */}
         <FastExportStatus state={fastExport} supported={fastSupported} handPlay={handPlayed} />
-        {/* --- plate-redesign --- (from 1024 px both are the foot line's, under the bar) */}
-        {!wide && <p className="text-xs text-ink-3">{recordingSupported ? t("Simulator.exportFormatNote") : t("Simulator.recordingUnsupported")}</p>}
-        {!wide && <FreeWatermarkNote recording={isRecording} /* --- free-watermark --- videos without Pro carry the watermark */ />}
+        {/* --- plate-redesign --- (the format's sentence and the watermark's are the foot line's, with the bar) */}
         {/* --- project-files --- a ?c= share code that could not be read */}
         <ShareCodeNotice t={t} notice={shareCode.notice} onDismiss={shareCode.dismiss} />
         {/* --- unlimited-sizes --- settings too big for a short link: the long one was copied */}
@@ -5363,7 +5352,7 @@ export default function Simulator() {
           </p>
         )}
         {/* --- daily-gallery --- the daily challenge on the page and the Play today's seed button */}
-        <DailyBar notes={wide} active={daily.active} busy={daily.busy} disabled={isRecording || isSearching || fastRunning || batchRender.running || !engineReady} onPlay={() => void daily.playToday()} />
+        <DailyBar active={daily.active} busy={daily.busy} disabled={isRecording || isSearching || fastRunning || batchRender.running || !engineReady} onPlay={() => void daily.playToday()} />
         {/* --- obstacle-editor --- how the obstacles are edited on the canvas */}
         {obstacleEditing && (
           <p className="text-xs leading-relaxed text-ink-2" data-testid="obstacle-canvas-hint">
@@ -5385,13 +5374,44 @@ export default function Simulator() {
       </div>
     </>
   );
-  // --- plate-redesign --- the export format's shape (width over height): the frame takes it from 1024 px (globals.css)
+  // --- plate-redesign --- the export format's shape (width over height): the frame takes it at every width (globals.css)
   const [frameW, frameH] = s.recordingResolution.split("x").map(Number);
   const frameRatio = frameW > 0 && frameH > 0 ? frameW / frameH : 9 / 16;
+  const formatLine = recordingSupported ? t("SiteRedesign.studio.footFormat") : t("Simulator.recordingUnsupported");
+  const footLine = (
+    <div className="studio-footline">
+      <FreeWatermarkNote recording={isRecording} short /* --- free-watermark --- videos without Pro carry the watermark */ />
+      <p className="studio-foot-format">{!wide && !sideways && flashLine ? flashLine : formatLine}</p>
+    </div>
+  );
+  // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
+  // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
+  const notesBlock = (
+    <div className="stage-notes">
+      <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
+        {stateLine && (
+          <p className="stage-state" data-testid="stage-state" data-state={isRecording ? "recording" : undefined}>
+            {stateLine}
+          </p>
+        )}
+        {flashLine && (
+          <p className="stage-flash-note text-sm" data-testid="stage-flash">
+            {flashLine}
+          </p>
+        )}
+        {wide ? afterRun : isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} /> /* (below 1024 px the run's end is the dock's, by the bar) */}
+      </StageStrip>
+      {underBar}
+      {!wide && sideways && footLine}
+      {/* (where the bar's foot line says that the run can flash, the format's sentence is the notes sheet's last line) */}
+      {!wide && !sideways && flashLine && <p className="studio-footline">{formatLine}</p>}
+    </div>
+  );
   const stage = (
     <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": s.backgroundColors[0] } as CSSProperties}>
       <div className="stage-work">
-        {!wide && <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />} />}
+        {/* --- plate-redesign --- below 1024 px: the row with the mode and the clock (the clock opens the notes sheet) */}
+        {!wide && <StageStrip {...stripProps} fpsReadout={null} recording={isRecording} />}
       {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page
           (--- lab-stage-name --- round four M3-R4: named as the strip names the page, a Mode Lab game by its own name) */}
       <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} name={t(`${stageWordsKey(s, t.has)}.name`)} />
@@ -5412,9 +5432,10 @@ export default function Simulator() {
           {exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} />}
         </div>
         <div className="stage-frame relative overflow-hidden">
-          {/* --- plate-redesign --- the canvas's own box. Below 1024 px it is the frame. From 1024 px the frame is the export
-              format's shape and this box keeps the 16:9 the world is measured from (lib/simulation/world.ts), as high as the
-              frame's short side and centred: the frame shows the centred square the recorder keeps, where the clip puts it */}
+          {/* --- plate-redesign --- the canvas's own box. The frame is the export format's shape and this box keeps the shape
+              the world is measured from (lib/simulation/world.ts: 16:9 from 640 px, a square on a narrower screen, as it
+              always was), as high as the frame's short side and centred: the frame shows the centred square the recorder
+              keeps, where the clip puts it */}
           <div ref={worldBoxRef} className="stage-world">
           {engineReady && engineRef.current && (
             <Canvas
@@ -5480,17 +5501,8 @@ export default function Simulator() {
             />
           )}
           </div>
-          {isRecording && !wide /* --- plate-redesign --- (from 1024 px the bar's solid Stop & Export, the clock's dot and the state line say it) */ && (
-            <button
-              type="button"
-              onClick={toggleRecording}
-              className="absolute left-3 top-3 z-10 inline-flex h-8 items-center gap-2 rounded-full bg-bg/80 pl-2.5 pr-3 text-xs font-medium text-ink ring-1 ring-danger/60 hover:bg-bg cursor-pointer" /* --- frame-guide --- (review fix) over the guide's dimming */
-              aria-label={t("Simulator.stopRecordingTooltip")}
-            >
-              <span className="h-2.5 w-2.5 rounded-full bg-danger animate-[var(--animate-rec)]" />
-              <span className="num">{t("Simulator.stopRecording")}</span>
-            </button>
-          )}
+          {/* --- plate-redesign --- (no REC pill over the frame: the bar's solid button with the red dot, the clock's dot and the
+              state line say that a clip is recorded) */}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
           {isSearching && (
@@ -5527,42 +5539,12 @@ export default function Simulator() {
               </div>
             </div>
           )}
-          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's).
-              --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
-              same words, with Resume as the bar's primary button */}
-          {/* --- plate-redesign --- from 1024 px there is no card over the frame: the notes' state line says it, and Make me a
-              clip is the inspector's */}
-          {!wide && (!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
-            <div className={`pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5 [@media(orientation:landscape)_and_(max-height:500px)]:[container-type:size]" : ""}`} /* --- frame-guide --- (review fix) over the guide's dimming */>
-              {/* --- ready-row --- (round four follow-ups, C) On a phone held sideways the canvas is 197 px high (844 × 390) and
-                  the card, a column 88 px high, began at 47 % of it, over Bar Jump's balls (they stand at 58-63 %). There it is
-                  one row at the stage's foot, the words beside the button, 48 px high (the 44 px button and 2 px above and
-                  below it) and 6 px above the foot: its top at 68 % of the 167 px canvas of a 780-800 × 360 phone, where a
-                  52 px row began at 65 %. The words are the same, and so is the card on every other screen (the wrapper is
-                  no box of its own there).
-                  (Group 2 review) Only a card that holds the button is that row. Without one (today's challenge, a run Find
-                  found, a clip being planned) the row's padding, sized for the button, left the words 3 px from the card's
-                  edges: that card is the column it was. And the row over a run not yet found stands 16 px above the foot,
-                  as the column did, on a canvas of 189 px or higher (the overlay is a size container for that, 177 px
-                  inside its padding): clear of the watermark badge the canvas draws in its bottom corner, 3 to 14 px
-                  above the foot, which the row at 6 px half covered. Its top is then at 67.5 % of the 197 px canvas. A
-                  lower canvas has no room for both, and a made clip's taller card would climb further over the stage:
-                  those stay 6 px above the foot. */}
-              <div className={`flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left" : ""}${stageMakeShown && !searchResult?.found ? " [@container_(min-height:177px)]:mb-2.5" : ""}`}>
-                <div className={`contents${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col" : ""}`}>
-                  <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
-                  {/* --- steady-desk --- (round five S3.2) quiet text (it was the warning colour: nothing is wrong, the found run holds while the settings stay) */}
-                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
-                </div>
-                {/* --- make-clip --- (stageMakeShown: not over a found run, nor where no clip can be made) */}
-                {stageMakeShown && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
-              </div>
-            </div>
-          )}
+          {/* --- plate-redesign --- no card over the frame at any width: the state line says that the run is ready (the notes
+              column, the notes sheet below 1024 px), and Make me a clip is the panel's */}
           {/* --- obstacle-editor --- with a layout in play the ready screen shrinks to a bar at the top, so the obstacles stay visible and draggable */}
           {!isStarted && !isSearching && !(searchResult && !searchResult.found) && obstacleEditing && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-3" data-testid="obstacle-ready-bar">
-              <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 ${wide ? "rounded border border-line" /* --- plate-redesign --- (a ruled plate, radius 4) */ : "rounded-lg ring-1 ring-line"}`}>
+              <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 rounded border border-line`} /* --- plate-redesign --- (a ruled plate, radius 4) */>
                 <span className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
                 {/* A found seed holds only while nothing changes – moving an obstacle included (it drops the seed). */}
                 {searchResult?.found && (
@@ -5577,23 +5559,11 @@ export default function Simulator() {
       </div>
         {/* --- plate-redesign --- the notes column beside the frame: the clock, the state line, a finished run's actions, the
             run's facts, Find, the notes and today's run at its foot */}
-        {wide && (
-          <div className="stage-notes">
-            <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
-              {stateLine && (
-                <p className="stage-state" data-testid="stage-state" data-state={isRecording ? "recording" : undefined}>
-                  {stateLine}
-                </p>
-              )}
-              {afterRun}
-            </StageStrip>
-            {underBar}
-          </div>
-        )}
+        {wide && notesBlock}
       </div>
       {/* --- timeline --- the keyframe markers and the playhead above the transport bar */}
       {s.keyframes.length > 0 && (
-        <div className="shrink-0 px-3 sm:px-4">
+        <div className="stage-timeline shrink-0 px-3 sm:px-4">
           <TimelineBar keyframes={s.keyframes} clipSec={s.recordingDuration} getEngine={getTimelineEngine} />
         </div>
       )}
@@ -5605,11 +5575,16 @@ export default function Simulator() {
             after a run (studio/transportWords.ts), they never move when a run starts or ends, and the bar keeps its height.
             Where a run's controls do not fit on the line with the rest (a phone, whose bar wraps while a run plays) the fitter
             lets the room go, as before. Restart's word comes last: only while a run plays, in what room is left */}
+        {/* --- plate-redesign --- Below 1024 px the bar is a row of 44 px targets (a column of them on a sideways screen): Start
+            Simulator in words, every other button its icon with its name for a screen reader (globals.css hides the words of
+            data-word, data-word-wide and data-bar-word there), and under it a second row of the same height in every
+            state: the foot line before a run, the speeds while it plays (with the state line while a clip is recorded),
+            and a finished run's dock over it (studio/RunEndCard.tsx). So the frame never moves when a run starts or ends */}
         {runPlays ? (
           <>
             <div className="flex items-center gap-1.5">
-              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size={barSize} className={wide ? "min-w-[7.625rem]" /* --- plate-redesign --- (the 40 px button: Resume in the longest of the three languages, so Pause and Resume are one width) */ : "min-w-[6.5rem]"} onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
-                {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size={barSize} className={wide ? "min-w-[7.625rem]" /* --- plate-redesign --- (the 40 px button: Resume in the longest of the three languages, so Pause and Resume are one width; below 1024 px Pause is its icon) */ : undefined} onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+                <span data-bar-word="">{isPaused ? t("Simulator.resume") : t("Simulator.pause")}</span>
               </Button>
               {!isRecording && (
                 <Button variant="ghost" size={barSize} onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
@@ -5617,8 +5592,14 @@ export default function Simulator() {
                 </Button>
               )}
             </div>
-            <div className="flex items-center">
+            <div className="stage-speeds flex items-center">
               <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+              {/* --- plate-redesign --- (below 1024 px, while a clip is recorded: the state line beside the speeds) */}
+              {!wide && isRecording && (
+                <p className="stage-bar-state" data-state="recording">
+                  <RecordingLine clipSec={s.recordingDuration} />
+                </p>
+              )}
             </div>
           </>
         ) : (
@@ -5627,7 +5608,7 @@ export default function Simulator() {
               {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
               {!isStarted && !isSearching && (
                 <Button variant="primary" size={barSize} onClick={start} icon={<IconPlay size={16} />}>
-                  {t("Simulator.startSimulator")}
+                  <span data-start-word="">{t("Simulator.startSimulator")}</span>
                 </Button>
               )}
               {/* --- steady-desk --- (round five S3.2) while Find searches before a run, Start's room stays, unseen: a
@@ -5639,13 +5620,13 @@ export default function Simulator() {
               {!isStarted && isSearching && (
                 <span aria-hidden="true" data-start-room="" className={buttonClass({ variant: "primary", size: barSize, className: "invisible" })}>
                   <IconPlay size={16} />
-                  {t("Simulator.startSimulator")}
+                  <span data-start-word="">{t("Simulator.startSimulator")}</span>
                 </span>
               )}
               {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
               {isStarted && finished && !isRecording && (
-                <Button ref={restartButtonRef} variant={wide ? "secondary" /* --- plate-redesign --- (the notes' Export this run is the one solid button of a finished run) */ : "primary"} size={barSize} onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-                  {t("Simulator.restartSimulation")}
+                <Button ref={restartButtonRef} variant="secondary" /* --- plate-redesign --- (Export this run is the one solid button of a finished run: the notes' from 1024 px, the dock's below) */ size={barSize} onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  <span data-bar-word="">{t("Simulator.restartSimulation")}</span>
                 </Button>
               )}
             </div>
@@ -5678,31 +5659,35 @@ export default function Simulator() {
           )}
           {/* --- studio-play --- Record always says what it does, Fast export where the bar has room; both have a title */}
           <Button
-            variant={isRecording ? (wide ? "primary" /* --- plate-redesign --- (the one solid button while a clip is recorded, with the red dot) */ : "danger") : "secondary"}
+            variant={isRecording ? "primary" /* --- plate-redesign --- (the one solid button while a clip is recorded, with the red dot) */ : "secondary"}
             size={barSize}
             onClick={toggleRecording}
             disabled={!(recordingSupported && !fastRunning && !batchRender.running) /* --- fast-render --- (not while a fast export runs) --- batch-render --- (or a batch) */}
-            icon={isRecording && !wide ? <IconStop size={16} /> : <IconRecord size={16} className="text-danger" />}
+            icon={<IconRecord size={16} className="text-danger" />}
             title={isRecording ? t("Simulator.stopRecordingTooltip") : t("Simulator.recordTooltip")}
           >
             <span data-word-wide="record">{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
-            {!isRecording && <WatermarkBadge compact quiet={wide} /* --- plate-redesign --- (from 1024 px the foot line under the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
+            {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
-          <FastExportButton {...fastExportPanel} size={barSize} badge={!wide} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
+          <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
           <Button variant="ghost" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
             <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>
+        {/* --- plate-redesign --- (below 1024 px the foot line is the bar's second row; on the sideways layout the notes' last line) */}
+        {!wide &&
+          !sideways &&
+          (findLine ? (
+            <p className="studio-footline stage-bar-find" data-testid="stage-find-line">
+              {stateLine}
+            </p>
+          ) : (
+            footLine
+          ))}
       </div>
       {!wide && afterRun}
-      {!wide && underBar}
       {/* --- plate-redesign --- the foot line under the bar (from 1024 px): the watermark sentence with its way out, and the format's */}
-      {wide && (
-        <div className="studio-footline">
-          <FreeWatermarkNote recording={isRecording} short /* --- free-watermark --- videos without Pro carry the watermark */ />
-          <p className="studio-foot-format">{recordingSupported ? t("SiteRedesign.studio.footFormat") : t("Simulator.recordingUnsupported")}</p>
-        </div>
-      )}
+      {wide && footLine}
     </div>
   );
 
@@ -5770,6 +5755,7 @@ export default function Simulator() {
           bounceMath={bounceMathPanel} // --- bounce-math ---
           batchRunning={batchActive} // --- review fix (recording-export) --- (no preset loads while a batch runs)
           stage={stage} // --- site-redesign ---
+          stageNotes={wide ? null : notesBlock} stageNotesAlert={wide ? null : notesAlert} // --- plate-redesign --- (below 1024 px the notes are a sheet of the panel's)
           onOpenModePicker={openModePicker} // --- site-redesign ---
           onOrbGridPreset={applyOrbGridPreset} // --- orb-grid ---
           onApplySettings={loadPresetSettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)

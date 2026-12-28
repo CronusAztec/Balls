@@ -153,11 +153,12 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
             {/* the stage strip: the mode's name (the script fills it in), the load bar along its foot. (--- strip-names --- round
                 two C6) the eyebrow and the name as the studio's strip draws them (StageStrip.tsx), so the name keeps its size and
                 its place when the studio takes over: no eyebrow below 46rem, where the name may take two lines of small text
-                (--- strip-fit --- C-g4 review: below 42.5rem with a mouse) */}
-            <div className="relative flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 sm:px-4 lg:order-2 lg:h-auto lg:max-w-[288px] lg:flex-1 lg:shrink lg:flex-col lg:items-start lg:justify-start lg:gap-3 lg:self-start lg:border-b-0 lg:px-0 lg:pb-3 [@media(pointer:coarse)]:h-12 lg:[@media(pointer:coarse)]:h-auto">
+                (--- strip-fit --- C-g4 review: below 42.5rem with a mouse)
+                --- plate-redesign --- below 1024 px it is the studio's 44 px row (globals.css: stage-row; over the panel's zone
+                on the sideways layout), the name in the row's own type and no eyebrow */}
+            <div className="stage-row shrink-0 gap-2 px-3 lg:relative lg:order-2 lg:flex lg:h-auto lg:max-w-[288px] lg:flex-1 lg:shrink lg:flex-col lg:items-start lg:justify-start lg:gap-3 lg:self-start lg:border-b-0 lg:px-0 lg:pb-3" data-skeleton-row="">
               <span aria-hidden="true" className="stage-clock hidden lg:flex">0.0s</span>
-              <span className="eyebrow hidden shrink-0 text-ink-3 @[46rem]:inline lg:hidden! [@media(pointer:fine)]:@[42.5rem]:inline">{labels.mode}</span>
-              <span className="line-clamp-2 min-w-0 break-words text-xs leading-tight font-medium text-ink @[46rem]:line-clamp-1 @[46rem]:text-sm @[46rem]:leading-5 [@media(pointer:fine)]:@[42.5rem]:line-clamp-1 [@media(pointer:fine)]:@[42.5rem]:text-sm [@media(pointer:fine)]:@[42.5rem]:leading-5" data-skeleton-name="" />
+              <span className="line-clamp-2 min-w-0 break-words text-md leading-[1.15] font-semibold text-ink lg:text-xs lg:leading-tight lg:font-medium lg:@[46rem]:line-clamp-1 lg:@[46rem]:text-sm lg:@[46rem]:leading-5 lg:[@media(pointer:fine)]:@[42.5rem]:line-clamp-1 lg:[@media(pointer:fine)]:@[42.5rem]:text-sm lg:[@media(pointer:fine)]:@[42.5rem]:leading-5" data-skeleton-name="" />
               <span aria-hidden="true" className="studio-skeleton-bar absolute inset-x-0 -bottom-px h-0.5 bg-accent group-data-[failed]:hidden" />
             </div>
             {/* the stage frame at the studio's size, at the top of the column, where the studio puts it (globals.css) */}
@@ -210,10 +211,11 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
         </div>
         {/* the desk's places, empty: the rail (the phone's tab strip, the desk column's, the column from 1280 px; --- tablet-sheet ---
             C-g4 review: 768-899 px held sideways has the desk column too) and the panel (none where it is the closed sheet: under
-            768 px, and --- tablet-sheet --- round two C7 768-899 px held upright) */}
+            768 px, and --- tablet-sheet --- round two C7 768-899 px held upright; --- plate-redesign --- the sheet layout below
+            1024 px, by globals.css, and the sideways layout's rail at the left with the panel in the rest of the width) */}
         <div className="studio-desk" aria-hidden="true">
           <div className="studio-rail" />
-          <div className="studio-panel max-md:hidden max-[900px]:portrait:hidden" />
+          <div className="studio-panel" />
         </div>
       </div>
       {fill ?? <script dangerouslySetInnerHTML={{ __html: skeletonScript(names, base) }} />}

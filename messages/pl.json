@@ -6268,7 +6268,10 @@
       "statePlaying": "Odtwarzanie.",
       "statePaused": "Wstrzymano.",
       "stateRecording": "Nagrywanie. {now} z {total}.",
-      "footFormat": "MP4, jeśli przeglądarka to obsługuje. W przeciwnym razie WebM."
+      "stateFlash": "Ten przebieg może mieć migające światła.",
+      "footFormat": "MP4, jeśli przeglądarka to obsługuje. W przeciwnym razie WebM.",
+      "runNotes": "Ten przebieg",
+      "closeNotes": "Zamknij notatki przebiegu"
     },
     "dialog": {
       "close": "Zamknij"

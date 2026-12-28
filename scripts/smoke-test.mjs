@@ -28383,9 +28383,6 @@ await smokeBlock("frame-guide", async () => {
         world: document.querySelector(".stage-frame canvas")?.getAttribute("data-world") ?? null,
       };
     });
-  // the square inside the frame, as tall as it (less its border)
-  const inFrame = (g) => !!g.square && !!g.frame && g.square[0] <= g.frame[0] && Math.abs(g.square[0] - g.square[1]) <= 1 && g.square[1] <= g.frame[1] && g.square[1] >= g.frame[1] - 3;
-
   // --- plate-redesign --- (a) 1280 × 720: the stage frame itself has the clip's shape, so the dashed guide and its toggle are
   // gone there. The canvas keeps its 16:9 box behind the frame, so the engine's world is the page's 800 × 450 for every format
   const shapeIs = (g, ratio) => !!g?.frame && Math.abs(g.frame[0] / g.frame[1] - ratio) < 0.01;
@@ -28415,8 +28412,10 @@ await smokeBlock("frame-guide", async () => {
     !desk.error && shapeIs(desk.first, 9 / 16) && shapeIs(desk.wide, 16 / 9) && shapeIs(desk.hd, 16 / 9) && shapeIs(desk.square, 1) && plain(desk.first) && plain(desk.wide) && plain(desk.hd) && plain(desk.square) && desk.first.frame[1] >= 480,
     `(${JSON.stringify(desk)})`,
   );
-  // the toggle where it lives now: an 820 × 1180 tablet (a stage of 38rem and wider under 1024 px). Never chosen: on at 9:16;
-  // a press turns it off, a reload keeps it off, a press back on stores "on"
+  // --- plate-redesign --- (the phone layout) below 1024 px too the stage frame itself has the clip's shape, so the dashed
+  // guide and its toggle are gone at every width: an 820 × 1180 tablet (where the toggle lived), nothing stored, and an old
+  // stored "on" draws nothing. The canvas keeps the world its box always gave: 16:9 from 640 px, a square below
+  const plainAt = (g, world) => !!g && g.attr === null && g.pressed === null && !g.toggle && !g.shown && g.world === world;
   const tablet = {};
   {
     const c = await open({ width: 820, height: 1180 }, true);
@@ -28424,14 +28423,12 @@ await smokeBlock("frame-guide", async () => {
       const p = await c.newPage();
       await studio(p, "mode=classic");
       tablet.first = await guideOf(p);
-      await p.getByTestId("stage-frame-guide").click();
-      await p.waitForTimeout(200);
-      tablet.pressed = await guideOf(p);
+      tablet.buttons = await p.getByTestId("stage-frame-guide").count();
       await p.reload({ waitUntil: "networkidle" });
       await studio(p, "mode=classic");
       tablet.reloaded = await guideOf(p);
-      await p.getByTestId("stage-frame-guide").click();
-      await p.waitForTimeout(200);
+      await p.evaluate(() => localStorage.setItem("jumpingballslive_frame_guide", "on"));
+      await studio(p, "mode=classic");
       tablet.backOn = await guideOf(p);
       await studio(p, "mode=classic&res=1920x1080");
       tablet.onWide = await guideOf(p);
@@ -28442,18 +28439,18 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: on an 820 × 1180 tablet a visitor who never chose sees the frame guide at 9:16 (data-frame-guide auto, the toggle pressed, the square inside the stage frame)",
-    !tablet.error && tablet.first?.attr === "auto" && tablet.first.pressed === "true" && tablet.first.toggle && tablet.first.shown && inFrame(tablet.first) && tablet.first.stored === null,
-    `(${JSON.stringify({ error: tablet.error, first: tablet.first })})`,
+    "frame-guide: on an 820 × 1180 tablet the stage frame itself has the clip's shape (9:16 by default), with no dashed guide, no toggle and nothing stored, and the canvas keeps its 800 × 450 world",
+    !tablet.error && shapeIs(tablet.first, 9 / 16) && plainAt(tablet.first, "800x450") && tablet.first.stored === null && tablet.buttons === 0,
+    `(${JSON.stringify({ error: tablet.error, first: tablet.first, buttons: tablet.buttons })})`,
   );
   check(
-    "frame-guide: a press turns it off and stores off, a reload keeps it off (a stored off wins), and a press back on stores on, which shows it on a 1920 × 1080 clip too",
-    !tablet.error && tablet.pressed?.pressed === "false" && !tablet.pressed.shown && tablet.pressed.stored === "off" && tablet.reloaded?.pressed === "false" && !tablet.reloaded.shown && tablet.reloaded.attr === null && tablet.backOn?.pressed === "true" && tablet.backOn.shown && tablet.backOn.stored === "on" && tablet.backOn.attr === "on" && tablet.onWide?.attr === "on" && tablet.onWide.shown,
-    `(${JSON.stringify({ error: tablet.error, pressed: tablet.pressed, reloaded: tablet.reloaded, backOn: tablet.backOn, onWide: tablet.onWide })})`,
+    "frame-guide: a reload stores nothing, and a stored on from before the redesign draws no guide and no toggle, at 9:16 and on a 1920 × 1080 clip, whose frame is 16:9",
+    !tablet.error && plainAt(tablet.reloaded, "800x450") && tablet.reloaded.stored === null && shapeIs(tablet.reloaded, 9 / 16) && plainAt(tablet.backOn, "800x450") && tablet.backOn.stored === "on" && shapeIs(tablet.backOn, 9 / 16) && plainAt(tablet.onWide, "800x450") && shapeIs(tablet.onWide, 16 / 9),
+    `(${JSON.stringify({ error: tablet.error, reloaded: tablet.reloaded, backOn: tablet.backOn, onWide: tablet.onWide })})`,
   );
 
-  // (b) a 1920 × 1080 clip, never chosen: no guide (the tablet again: the toggle there, not pressed); a phone: none, its stored
-  // "on" neither
+  // (b) a 1920 × 1080 clip, never chosen: the frame is 16:9 (the tablet again); a phone: the frame 9:16 around its square
+  // world, with or without a stored "on"
   const other = {};
   {
     const c = await open({ width: 820, height: 1180 }, true);
@@ -28483,12 +28480,12 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: a 1920 × 1080 clip shows no guide to a visitor who never chose (the toggle there, not pressed: an 820 × 1180 tablet), and a 390 × 844 phone none, with or without a stored on (it has no toggle)",
-    !other.error && other.wide?.attr === null && other.wide.pressed === "false" && other.wide.toggle && !other.wide.shown && other.phone && !other.phone.toggle && !other.phone.shown && other.phoneOn && other.phoneOn.attr === "on" && !other.phoneOn.toggle && !other.phoneOn.shown,
+    "frame-guide: a 1920 × 1080 clip's frame is 16:9 on an 820 × 1180 tablet (no guide, no toggle, nothing stored), and a 390 × 844 phone's is 9:16 around its 450 × 450 world, with or without a stored on (it has no toggle)",
+    !other.error && plainAt(other.wide, "800x450") && other.wide.stored === null && shapeIs(other.wide, 16 / 9) && plainAt(other.phone, "450x450") && other.phone.stored === null && shapeIs(other.phone, 9 / 16) && plainAt(other.phoneOn, "450x450") && other.phoneOn.stored === "on" && shapeIs(other.phoneOn, 9 / 16),
     `(${JSON.stringify(other)})`,
   );
 
-  // (c) phones held sideways and portrait tablets: the guide where its toggle is, inside the frame
+  // (c) phones held sideways and portrait tablets: the frame in the clip's shape, as high as the screen lets it be
   const sizes = [
     { width: 740, height: 360 },
     { width: 667, height: 375 },
@@ -28501,7 +28498,7 @@ await smokeBlock("frame-guide", async () => {
   const held = [];
   for (const size of sizes) {
     const c = await open(size, true);
-    const seen = { size: `${size.width}x${size.height}` };
+    const seen = { size: `${size.width}x${size.height}`, height: size.height, sideways: size.width > size.height };
     try {
       const p = await c.newPage();
       await studio(p, "mode=classic");
@@ -28515,8 +28512,8 @@ await smokeBlock("frame-guide", async () => {
     held.push(seen);
   }
   check(
-    "frame-guide: on phones held sideways (740 × 360 to 915 × 412) and an 820 × 1180 tablet the default guide shows exactly where its toggle does (a stage of 38rem and wider), inside the stage frame",
-    held.every((g) => !g.error && g.toggle === g.shown && (g.toggle === g.stage >= 608) && (!g.shown || (g.attr === "auto" && g.pressed === "true" && inFrame(g)))) && held.some((g) => g.shown),
+    "frame-guide: on phones held sideways (740 × 360 to 915 × 412) and an 820 × 1180 tablet the frame has the clip's 9:16 shape with no guide and no toggle, the world 800 × 450; held sideways it is as high as the screen",
+    held.every((g) => !g.error && plainAt(g, "800x450") && g.stored === null && shapeIs(g, 9 / 16) && (!g.sideways || Math.abs(g.frame[1] - g.height) <= 1)),
     `(${JSON.stringify(held)})`,
   );
 

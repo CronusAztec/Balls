@@ -130,13 +130,15 @@ describe("the run-end card", () => {
   // --- run-end-dock --- (round four S2.1) and on a phone it scrolled the stage 60 px and still ended under the tab rail: there
   // the run's end is a dock fixed above the rail, and the page never moves
   it("never moves the page in the sheet's layout (the dock), and beside the stage moves it no further than keeps the stage frame under the header", () => {
-    const query = "(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)";
-    // the sheet's own query (the panel's bottom sheet of a phone or a portrait tablet), the same literal in both files
+    // --- plate-redesign --- (the phone layout) the dock at every width below 1024 px, the two layouts of Controls.tsx: the
+    // sheet layout (a phone or a tablet held upright, a window under 768 px taller than 500 px) and the sideways one
+    const query = "(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px)";
     expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
-    expect(card).toContain(`const sheet = useMediaQuery("${query}");`);
-    // (S2 review) ...but a phone held sideways keeps the card: there the dock lay over the whole sticky bar and the end banner
-    expect(card).toContain('const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");');
-    expect(card).toContain("const dock = sheet && !sideways;");
+    expect(card).toContain('const narrow = useMediaQuery("(max-width: 1023.98px)");');
+    // ...and a phone held sideways has the dock too, as a column of icons in the bar's own column (it lay over the whole
+    // sticky bar there: the bar is beside the frame now, and nothing lies over the end banner)
+    expect(read("src/components/simulator/Controls.tsx")).toContain('const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");');
+    expect(card).toContain("const dock = narrow;");
     // the dock scrolls nothing: the effect stops there, before any measure
     expect(card).toContain("if (!el || dock) return;");
     expect(card.indexOf("if (!el || dock) return;")).toBeLessThan(card.indexOf("window.scrollBy("));
@@ -170,6 +172,14 @@ describe("the run-end card", () => {
     expect(rule(".studio-sheet-open .run-dock")).toContain("display: none;");
     expect(rule(".studio-main:has(.studio:not(.studio-sheet-open) .run-dock)")).toContain("padding-bottom: var(--run-dock-h);");
     expect(rule(".run-dock")).toContain("height: var(--run-dock-h);");
+    // --- plate-redesign --- (the phone layout) on the sheet layout the dock lies over the bar's second row, which is as tall
+    // as the dock in every state, so the page's foot is the rail's alone; on the sideways one it is a column beside the frame
+    const sheetLayout = css.slice(css.indexOf("  /* --- plate-redesign --- the sheet layout */"), css.indexOf("  /* --- plate-redesign --- the sideways layout */"));
+    expect(sheetLayout).toMatch(/\.studio-main:has\(\.studio:not\(\.studio-sheet-open\) \.run-dock\) \{\s*padding-bottom: var\(--studio-rail-h\);/);
+    expect(sheetLayout).toMatch(/\.studio-transport > :is\(\.studio-footline, \.stage-speeds\) \{[^}]*height: 52px;/);
+    expect(css).toMatch(/\.studio-main \{\s*--run-dock-h: 52px;/);
+    const sidewaysLayout = css.slice(css.indexOf("  /* --- plate-redesign --- the sideways layout */"));
+    expect(sidewaysLayout).toMatch(/\.run-dock \{\s*position: absolute;[^}]*flex-direction: column;/);
   });
 });
 

@@ -83,11 +83,12 @@ export default function RunEndCard({
   const next = mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";
   const fast = useTranslations("FastExport"); // --- run-end-dock --- (a namespace only the studio page carries: no page's HTML grows)
-  // --- run-end-dock --- (round four S2.1) the sheet's layout, where the tab rail covers the page's foot: the dock, not the card
-  const sheet = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
-  // --- run-end-dock --- (S2 review) ...but not on a phone held sideways, where the dock lay over the whole transport bar
-  const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");
-  const dock = sheet && !sideways;
+  // --- run-end-dock --- (round four S2.1) the dock, not a card: one row by the bar
+  // --- plate-redesign --- at every width below 1024 px (the sheet layout and the sideways one, globals.css): the row over the
+  // bar's second row on the first, a column of icons beside the bar's on the second. Never a card over or under the picture
+  // (the card below is what stands only where the browser answers neither width query)
+  const narrow = useMediaQuery("(max-width: 1023.98px)");
+  const dock = narrow;
   // --- plate-redesign --- from 1024 px the run's end is a block of the notes column beside the stage: the verdict as the
   // state line, Export this run as the one solid button, and the other ways on as text links under it
   const notes = useMediaQuery("(min-width: 1024px)");
@@ -194,7 +195,7 @@ export default function RunEndCard({
         <span aria-hidden="true" data-dock-word="">
           {fast("runEndExport")}
         </span>
-        <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (its words stay in the button's name) */ />
+        <WatermarkBadge compact quiet /* --- free-watermark --- (its words stay in the button's name) --- plate-redesign --- (no tag drawn: the bar's foot line says it in words) */ />
       </Button>
       <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
       {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className={cx("min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11", daily && "@max-[20rem]:hidden")} />}

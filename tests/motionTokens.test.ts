@@ -113,7 +113,9 @@ describe("the desk holds still (--- steady-desk ---)", () => {
   });
 
   it("the note over a found run is quiet text with the same words", () => {
-    expect(sim).toContain('{searchResult?.found && <p className="text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}');
+    // --- plate-redesign --- (the phone layout) the card over the canvas is gone at every width: the note is the notes' own,
+    // under the state line, beside the frame and in the notes sheet
+    expect(sim).toContain('{!isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}');
     for (const l of ["en", "pl", "es"]) expect(JSON.parse(read(`messages/${l}.json`)).Simulator.doNotChangeSettingsWarning.length, l).toBeGreaterThan(20);
     // (the words stay: two smoke checks quote them)
     expect(JSON.parse(read("messages/en.json")).Simulator.doNotChangeSettingsWarning).toBe("Please do not change settings during playback to ensure simulation accuracy.");
@@ -121,11 +123,13 @@ describe("the desk holds still (--- steady-desk ---)", () => {
 
   it("the strip keeps a slot for the pinned seed's dot: the dot shows and is named only while the seed is pinned", () => {
     const strip = read("src/components/simulator/studio/StageStrip.tsx");
-    const seed = strip.slice(strip.indexOf('<span className={`${fitReadout} relative`} data-strip="seed"'), strip.indexOf('data-testid="stage-time">'));
+    // --- plate-redesign --- (the phone layout) the seed is the notes' Seed row at every width (beside the frame, and in the
+    // notes sheet below 1024 px): its key, then the dot, the number and New run in the value
+    const seed = strip.slice(strip.indexOf('<div className="stage-fact" data-strip="seed"'), strip.indexOf('data-testid="stage-new-run">'));
     expect(seed.length).toBeGreaterThan(200);
-    // (S3 review) and takes no room in the row: placed in the gap after the number (absolute, from the readout's right edge),
-    // so the readout is as wide as its words and the strip's fit is measured as before the dot had a place
-    expect(seed).toContain('<span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`absolute top-1/2 left-full ml-1.5 h-1.5 w-1.5 -translate-y-1/2 rounded-full${seed?.pinned ? " bg-accent" : ""}`} />');
+    // (S3 review) and the number never moves with the pin: the dot's box is always there, before the number, and New run
+    // always after it
+    expect(seed).toContain('<span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-ink" : ""}`} />');
     expect(seed.match(/<span /g)?.length).toBe(4);
     // (no dot that comes and goes with the pin: it moved the time and the format 14 px)
     expect(seed).not.toMatch(/\{seed\?\.pinned && </);

@@ -130,7 +130,7 @@ import { useModifierKey } from "@/components/ui/useModifierKey";
 import { useMediaQuery } from "@/components/ui/useMediaQuery";
 import { IconBall, IconBookmark, IconCaptions, IconChevronDown, IconClose, IconGrid, IconInfo, IconKeyframes, IconObstacle, IconRings, IconSearch, IconSparkle, IconSplit, IconUndo, IconUpload, IconUsers, IconVideo, IconWave } from "@/components/ui/icons";
 import CommandPalette from "./studio/CommandPalette";
-import { StageModeContext } from "./studio/StageStrip"; // --- studio-fit --- the strip's mode arrows read the mode from here
+import { StageModeContext, StageNotesContext } from "./studio/StageStrip"; // --- studio-fit --- the strip's mode arrows read the mode from here --- plate-redesign --- (and the row's clock the notes sheet's state)
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
@@ -225,6 +225,10 @@ export interface ControlsProps {
   bounceMath?: BounceMathPanelProps;
   /** --- site-redesign --- the stage (strip, canvas, transport), laid out between the rail and the panel. */
   stage?: ReactNode;
+  /** --- plate-redesign --- The run's notes below 1024 px (the page's: the state line, the run's facts, Find, the notes): the panel draws them as a sheet the stage row's clock opens. Null from 1024 px, where they stand beside the frame. */
+  stageNotes?: ReactNode;
+  /** --- plate-redesign --- The key of a notice in the notes that the visitor has to see (null: none): a new one brings the notes sheet up. */
+  stageNotesAlert?: string | null;
   /** --- site-redesign --- opens the mode picker (the page owns the dialog). */
   onOpenModePicker?: () => void;
   // --- orb-grid ---
@@ -445,6 +449,13 @@ export default function Controls(props: ControlsProps) {
   const [section, setSection] = useState<ControlSection | null>(null);
   const [presetsOpen, setPresetsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // --- plate-redesign --- the run's notes as a sheet (below 1024 px): open or not, the item the settings' sheet was last
+  // opened for (its head names it), and where the focus goes back to when a sheet closes
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [sheetItem, setSheetItem] = useState<StudioSection>("mode");
+  const sheetOpener = useRef<HTMLElement | null>(null);
+  const sheetFocus = useRef<"panel" | "notes" | null>(null);
+  const [sheetFocusTick, setSheetFocusTick] = useState(0);
   const scrollTo = useRef<StudioSection | null>(null);
   const panelTop = useRef(false); // --- phone-studio --- (round three S1.2) the panel's scroll (a phone's sheet) goes to its top with the next tick
   const [scrollTick, setScrollTick] = useState(0);
@@ -460,17 +471,18 @@ export default function Controls(props: ControlsProps) {
    */
   const pendingFocus = useRef<{ label: string; key: string; block: string; results: string | null; searched: boolean } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
-  // --- tablet-sheet --- (round two C7) the bottom sheet up to 899.98 px held upright too (globals.css): a portrait tablet
-  // (768, 810, 820, 834 px wide) keeps its canvas in view above the open sheet, where the panel under the stage scrolled it
-  // off the screen. A phone held sideways (844 × 390) has no sheet: the sheet's tab strip and bar would cover 100 px of its
-  // canvas there, so (C-g4 review) its desk is the column beside the stage it has from 900 px.
-  const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
-  // --- sideways-desk-foot --- (round four follow-ups, I) a large phone held sideways, or a window 500 px tall or less, from 768
-  // to 1279 px wide (the sideways-phone block of globals.css): the desk is the column beside the stage, 272-294 px of panel
-  const shortDesk = useMediaQuery("(orientation: landscape) and (max-height: 500px) and (min-width: 768px) and (max-width: 1023.98px)"); // --- plate-redesign --- (up to 1023.98 px: the three zones stand from 1024 px)
-  const footInScroll = phone || shortDesk; // (the panel's foot at the end of the panel's scroll: panelFoot below)
-  const railBare = useMediaQuery("(min-width: 1024px) and (max-width: 1279.98px)"); // --- plate-redesign --- (the rail as a column of pictures: a hover label names each)
-  const railColumn = useMediaQuery("(min-width: 1024px)"); // --- site-nav --- the rail is a column (globals.css): its toolbar says so --- plate-redesign --- (from 1024 px: it was 1280 px)
+  // --- plate-redesign --- The two layouts below 1024 px (globals.css has the same two queries).
+  // The sheet layout (`phone`): a phone or a tablet held upright, and any window under 768 px that is taller than 500 px. One
+  // screen: the row, the frame, the bar, and the rail at the bottom. A group opens as a sheet over the foot of the screen.
+  // The sideways layout (`side`): a phone held sideways (500 px tall or less) and a tablet or a window from 768 px held
+  // sideways. The icon rail at the left, the frame at full height, the bar as a column of icons, the panel in the rest.
+  const phone = useMediaQuery("(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px)");
+  const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  const footInScroll = phone || side; // (the panel's foot at the end of the panel's scroll: panelFoot below)
+  const threeZones = useMediaQuery("(min-width: 1024px)");
+  const bareZones = useMediaQuery("(min-width: 1024px) and (max-width: 1279.98px)");
+  const railBare = bareZones || side; // --- plate-redesign --- (the rail as a column of pictures: a hover label names each)
+  const railColumn = threeZones || side; // --- site-nav --- the rail is a column (globals.css): its toolbar says so --- plate-redesign --- (from 1024 px, and on the sideways layout)
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
   const howItWorks = useTranslations("HowItWorks"); // --- panel-basics --- (the starter block's steps)
@@ -1677,7 +1689,12 @@ export default function Controls(props: ControlsProps) {
   const isOpen = (id: StudioSection) => (id === "mode" ? modeOpen : id === "presets" ? presetsOpen : section === id);
   const openIds = railItems.filter((item) => isOpen(item.id)).map((item) => item.id);
   const resettable = section && railItems.some((item) => item.id === section) ? section : null;
+  // --- plate-redesign --- the tab the narrow layouts mark as the current one: the item the sheet was opened for, or the open
+  // group (the Mode block may stay open above it)
+  const current: StudioSection = phone ? sheetItem : (section ?? (modeOpen ? "mode" : "presets"));
   const panelOpen = !phone || sheetOpen;
+  // --- plate-redesign --- the notes sheet shows (the page hands the notes in below 1024 px only)
+  const notesUp = !!props.stageNotes && notesOpen;
   /** Opens a block (never closes it) and brings it into view in the panel. */
   const openGroup = (id: StudioSection) => {
     if (id === "mode") setModeOpen(true);
@@ -1686,6 +1703,8 @@ export default function Controls(props: ControlsProps) {
     scrollTo.current = id;
     setScrollTick((n) => n + 1);
     setSheetOpen(true);
+    setSheetItem(id); // --- plate-redesign --- (the sheet's head names it)
+    setNotesOpen(false); // (one sheet at a time: a setting opened from the notes takes their place)
   };
   const select = (id: string) => {
     const item = id as StudioSection;
@@ -1694,6 +1713,13 @@ export default function Controls(props: ControlsProps) {
     // shows its group instead of closing it
     const searching = !!search;
     setSearch("");
+    // --- plate-redesign --- a rail press that brings up the sheet (below 1024 px) takes the focus into it, and the sheet's
+    // close hands it back to the pressed item
+    if (phone && (!sheetOpen || notesOpen)) {
+      sheetOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      sheetFocus.current = "panel";
+      setSheetFocusTick((n) => n + 1);
+    }
     // --- phone-studio --- (round three S1.2) in the sheet of a phone or an upright tablet the Mode item, pressed while a
     // group is open, puts the group away and shows the Mode block from its top, with Make me a clip and the three steps:
     // a press on an open tab only puts the sheet away there (below), so a group, once opened, kept the starter off the
@@ -1703,16 +1729,21 @@ export default function Controls(props: ControlsProps) {
       setSection(null);
       setModeOpen(true);
       setSheetOpen(true);
+      setSheetItem("mode");
+      setNotesOpen(false);
       panelTop.current = true;
       setScrollTick((n) => n + 1);
       return;
     }
-    if (searching || !panelOpen || !isOpen(item)) return openGroup(item);
+    if (searching || !panelOpen || notesUp || !isOpen(item)) return openGroup(item); // --- plate-redesign --- (notesUp: the notes cover the panel, so a press shows its group)
     // --- studio-fit --- the Mode item of a Mode block already shown opens the mode picker (it used to hide the block)
     if (item === "mode" && props.onOpenModePicker) return props.onOpenModePicker();
     // --- review fix (site-redesign) --- on a phone a press on an open tab puts the sheet away and keeps its blocks (the next
     // press brings them back): with the Mode block open from the start, the sheet used to stay up over the transport bar
-    if (phone) return setSheetOpen(false);
+    if (phone) {
+      sheetFocus.current = null; // (the press stays where it is: the item keeps the focus)
+      return setSheetOpen(false);
+    }
     if (item === "mode") setModeOpen(false);
     else if (item === "presets") setPresetsOpen(false);
     else {
@@ -1767,19 +1798,23 @@ export default function Controls(props: ControlsProps) {
   // --- studio-fit --- a mode picked anywhere (the picker, the strip's arrows, the palette: the event they all send) is seen
   // at once: on a phone the sheet goes down
   useEffect(() => {
-    const onPick = () => setSheetOpen(false);
+    const onPick = () => {
+      setSheetOpen(false);
+      setNotesOpen(false); // --- plate-redesign ---
+    };
     window.addEventListener("jumpingballslive:select-mode", onPick);
     return () => window.removeEventListener("jumpingballslive:select-mode", onPick);
   }, []);
 
-  // --- studio-fit --- on a phone the open sheet leaves the whole stage in view, not dimmed, with the transport bar between
-  // them: the page goes to the studio's top, the bar stays on one line (it scrolls sideways), and the stage frame scales
-  // down until the strip, the frame and the bar fit above the sheet. A transform, so the canvas keeps its size: the run goes
-  // on and a found seed stays (Canvas.tsx measures itself on a window resize only). The empty part of the frame's box is
-  // taken back with a negative margin, so the bar follows the picture.
+  // --- studio-fit --- on a phone the open sheet leaves the stage in view, not dimmed, with the transport bar between them.
+  // --- plate-redesign --- The screen is one screen and stays as it is laid out: the frame keeps its box, so the canvas keeps
+  // its size, the run goes on and a found seed stays (Canvas.tsx measures itself on a window resize only). What shows of the
+  // frame above the sheet is the world's part of it, the centred square a phone's world is (the 16:9 box from 640 px), cut
+  // out of the frame with a clip and scaled down with a transform until it fits between the row and the bar, which stands
+  // right above the sheet (globals.css). The page behind the sheet does not scroll.
   const studioRef = useRef<HTMLDivElement>(null);
-  const sheetUp = phone && sheetOpen;
-  const [stageFit, setStageFit] = useState<{ scale: number; shrink: number } | null>(null);
+  const sheetUp = phone && (sheetOpen || notesUp);
+  const [stageFit, setStageFit] = useState<{ scale: number; shrink: number; cutX: number; cutY: number } | null>(null);
   useLayoutEffect(() => {
     const root = studioRef.current;
     if (!sheetUp || !root) {
@@ -1788,40 +1823,137 @@ export default function Controls(props: ControlsProps) {
     }
     root.closest("main")?.scrollIntoView({ block: "start" });
     const measure = () => {
-      const column = root.querySelector<HTMLElement>(".studio-stage-column");
       const frame = root.querySelector<HTMLElement>(".stage-frame");
+      const world = root.querySelector<HTMLElement>(".stage-world");
       const transport = root.querySelector<HTMLElement>(".studio-transport");
       const desk = root.querySelector<HTMLElement>(".studio-desk");
       const area = frame?.parentElement;
-      if (!column || !frame || !transport || !desk || !area || !frame.offsetHeight) return;
-      const header = document.querySelector("header")?.getBoundingClientRect().height ?? 56;
-      const frameRect = frame.getBoundingClientRect(); // (scaled from its top: the top is where it was)
-      const above = frameRect.top - column.getBoundingClientRect().top;
-      // below the picture: the rest of its area, then whatever stands between it and the bar (the timeline's markers)
-      let below = area.getBoundingClientRect().bottom - frameRect.bottom;
-      for (let el = area.nextElementSibling; el && el !== transport; el = el.nextElementSibling) below += (el as HTMLElement).offsetHeight;
-      const room = Math.min(window.innerHeight, document.documentElement.clientHeight) - header - desk.offsetHeight - transport.offsetHeight - above - below;
-      const scale = Math.min(1, Math.max(0.3, Math.floor((room / frame.offsetHeight) * 100) / 100));
-      const shrink = Math.round(frame.offsetHeight * (1 - scale));
-      setStageFit((fit) => (fit && fit.scale === scale && fit.shrink === shrink ? fit : { scale, shrink }));
+      if (!frame || !world || !transport || !desk || !area || !frame.offsetHeight) return;
+      // (what the frame shows of the world: no wider and no taller than the world's own box)
+      const seenW = Math.min(frame.offsetWidth, world.offsetWidth || frame.offsetWidth);
+      const seenH = Math.min(frame.offsetHeight, world.offsetHeight || frame.offsetHeight);
+      const cutX = Math.max(0, Math.round((frame.offsetWidth - seenW) / 2));
+      const cutY = Math.max(0, Math.round((frame.offsetHeight - seenH) / 2));
+      const pad = parseFloat(getComputedStyle(area).paddingTop) || 0;
+      const timeline = root.querySelector<HTMLElement>(".stage-timeline")?.offsetHeight ?? 0;
+      // (the sheet's top: the desk is fixed to the foot of what the on-screen keyboard leaves of the screen)
+      const view = window.visualViewport;
+      const foot = view ? Math.min(view.height + view.offsetTop, window.innerHeight) : Math.min(window.innerHeight, document.documentElement.clientHeight);
+      const bar = transport.querySelector<HTMLElement>(":scope > :first-child")?.offsetHeight ?? 44;
+      const room = foot - desk.offsetHeight - (bar + 16) - timeline - (area.getBoundingClientRect().top + pad) - pad;
+      const scale = Math.min(1, Math.max(0.2, Math.floor((room / seenH) * 100) / 100));
+      const shrink = Math.round(frame.offsetHeight - seenH * scale);
+      setStageFit((fit) => (fit && fit.scale === scale && fit.shrink === shrink && fit.cutX === cutX && fit.cutY === cutY ? fit : { scale, shrink, cutX, cutY }));
     };
     measure();
     const watch = new ResizeObserver(measure);
-    for (const sel of [".stage-frame", ".studio-transport", ".studio-desk"]) {
+    for (const sel of [".stage-frame", ".stage-world", ".studio-transport", ".studio-desk"]) {
       const el = root.querySelector(sel);
       if (el) watch.observe(el);
     }
     window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
     scaledStudio = root; // --- review fix (studio-fit) --- (see unscaleForResize())
     return () => {
       watch.disconnect();
       window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
       if (scaledStudio === root) scaledStudio = null;
       cancelAnimationFrame(settleFrame);
       root.removeAttribute("data-stage-measure");
     };
   }, [sheetUp]);
-  const stageFitStyle = stageFit ? ({ "--studio-stage-scale": String(stageFit.scale), "--studio-stage-shrink": `${stageFit.shrink}px` } as CSSProperties) : undefined;
+  // --- plate-redesign --- the notes sheet: the row's clock opens and closes it (StageNotesContext). Opening it puts the
+  // settings' sheet away on the sheet layout (one sheet at a time) and takes the focus into the notes; closing hands the
+  // focus back to the clock.
+  const closeSheets = useCallback((refocus: boolean) => {
+    setNotesOpen(false);
+    if (phone) setSheetOpen(false);
+    const opener = sheetOpener.current;
+    sheetOpener.current = null;
+    sheetFocus.current = null;
+    if (refocus && opener?.isConnected) opener.focus({ preventScroll: true });
+  }, [phone]);
+  const toggleNotes = useCallback(() => {
+    if (notesOpen) return closeSheets(true);
+    sheetOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    sheetFocus.current = "notes";
+    setSheetFocusTick((n) => n + 1);
+    setNotesOpen(true);
+    if (phone) setSheetOpen(false);
+  }, [notesOpen, phone, closeSheets]);
+  const notesSheet = useMemo(() => ({ open: notesUp, toggle: toggleNotes }), [notesUp, toggleNotes]);
+  // (the focus goes into the sheet that a press brought up: the sheet itself, so a screen reader says its name and the Tab
+  // key goes on with its first control)
+  useEffect(() => {
+    const want = sheetFocus.current;
+    if (!want) return;
+    sheetFocus.current = null;
+    document.getElementById(want === "notes" ? "studio-notes" : "studio-panel")?.focus({ preventScroll: true });
+  }, [sheetFocusTick]);
+  // (Escape closes the open sheet, and the notes over the sideways panel: not under a dialog, the palette or a menu that
+  // took the key itself)
+  const sheetShown = (phone && sheetOpen) || notesUp;
+  useEffect(() => {
+    if (!sheetShown) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      const desk = studioRef.current?.querySelector(".studio-desk");
+      const inSheet = e.target instanceof Node && !!desk?.contains(e.target);
+      e.preventDefault();
+      closeSheets(inSheet || document.activeElement === document.body);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetShown, closeSheets]);
+  // (a layout without the notes sheet, from 1024 px, forgets that it was open)
+  useEffect(() => {
+    if (!props.stageNotes) setNotesOpen(false);
+  }, [props.stageNotes]);
+  // (a notice the visitor has to see brings the notes up, once for each notice: the focus stays where it is, the notice is
+  // an alert or a status of its own)
+  const notesAlert = props.stageNotes ? (props.stageNotesAlert ?? null) : null;
+  useEffect(() => {
+    if (!notesAlert) return;
+    setNotesOpen(true);
+    if (phone) setSheetOpen(false);
+    // (the key alone: a layout change with the notice still standing does not bring a closed sheet back)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesAlert]);
+  // --- plate-redesign --- the on-screen keyboard: what it covers of the screen's foot (visualViewport), as --studio-kb on the
+  // studio. The open sheet stands on the keyboard then, the rail gives way under it and the frame fits what is left
+  // (globals.css), and the field that has the focus is brought into view inside the sheet's own scroll.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view || !(phone || side)) {
+      setKeyboard(0);
+      return;
+    }
+    const read = () => {
+      const covered = Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop));
+      // (a browser bar that comes and goes is no keyboard: 120 px and more, with a text field in the studio's desk focused)
+      const field = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".studio-desk") && document.activeElement.matches("input, textarea, select, [contenteditable='true']");
+      setKeyboard(covered >= 120 && field ? covered : 0);
+    };
+    read();
+    view.addEventListener("resize", read);
+    view.addEventListener("scroll", read);
+    window.addEventListener("focusin", read);
+    window.addEventListener("focusout", read);
+    return () => {
+      view.removeEventListener("resize", read);
+      view.removeEventListener("scroll", read);
+      window.removeEventListener("focusin", read);
+      window.removeEventListener("focusout", read);
+    };
+  }, [phone, side]);
+  useEffect(() => {
+    if (!keyboard) return;
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && field.closest(".studio-desk")) field.scrollIntoView({ block: "nearest" });
+  }, [keyboard]);
+  const stageFitStyle = stageFit || keyboard ? ({ ...(stageFit ? { "--studio-stage-scale": String(stageFit.scale), "--studio-stage-shrink": `${stageFit.shrink}px`, "--studio-stage-cut-x": `${stageFit.cutX}px`, "--studio-stage-cut-y": `${stageFit.cutY}px` } : null), ...(keyboard ? { "--studio-kb": `${keyboard}px` } : null) } as CSSProperties) : undefined;
 
   // The command palette: every group, and the controls this mode's panel shows in them. --- review fix (site-redesign) --- the
   // mode's own block under the Mode group, the other groups without the other modes' blocks and without the controls the
@@ -2388,7 +2520,7 @@ export default function Controls(props: ControlsProps) {
         <Kbd className="ml-auto max-[1439.98px]:hidden">{mod} K</Kbd>
       </button>
       <TabStrip
-        items={railItems}
+        items={phone || side ? railItems.map((item) => (item.id === current ? item : { ...item, className: cx(item.className, "studio-rail-under") })) : railItems /* --- plate-redesign --- (below 1024 px one tab is marked: the group the panel shows) */}
         active={panelOpen && !search ? openIds : null}
         onSelect={select}
         label={site("studio.rail")}
@@ -2448,62 +2580,88 @@ export default function Controls(props: ControlsProps) {
     </div>
   );
 
+  // --- plate-redesign --- the panel's search row (the field with Undo): above the panel's scroll beside the stage, the first
+  // row inside the sheet's scroll on the sheet layout (its head is the group's name and the close button)
+  const panelSearch = (
+    <div className="studio-panel-search">
+      <div className="relative min-w-0 flex-1">
+        <IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+        <input
+          type="text"
+          placeholder={t("searchSettings")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label={t("searchSettings")}
+          className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
+        />
+        {search && (
+          <button type="button" onClick={() => setSearch("")} aria-label={t("clearSearch")} className="absolute right-0.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
+            <IconClose size={16} />
+          </button>
+        )}
+      </div>
+      {/* --- panel-basics --- Undo (Ctrl/Cmd+Z where the focus is not in a text field), at the top of the panel beside its
+          search: in a 340 px panel the foot holds Reset Category and the switch's label on one line, no more. After
+          Reset Category it stands out for a moment. */}
+      <button
+        type="button"
+        onClick={undo}
+        disabled={!undoable || props.simulationFound /* --- review fix (panel-basics) --- */}
+        aria-label={customContent("undo")}
+        title={`${customContent("undo")} (${mod} Z)`}
+        className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11", resetFlash && undoable && "text-accent ring-1 ring-accent/60")}
+        data-testid="studio-undo"
+      >
+        <IconUndo size={18} />
+      </button>
+    </div>
+  );
+
   return (
     <UnlimitedProvider on={s.unlimited /* --- unlimited --- */}>
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
           screen: rail, stage, panel; below that it heads the desk (the tab strip over the panel, or the sheet's peek). The
           open sheet of a phone no longer dims the stage behind a scrim: the stage stays in view and in use. */}
-      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")}>
+      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")} data-keyboard={keyboard ? "" : undefined}>
         {railColumn && rail}
         <StageModeContext.Provider value={s.mode}>
-          <div className="studio-stage">{props.stage}</div>
+          <StageNotesContext.Provider value={props.stageNotes ? notesSheet : null}>
+            <div className="studio-stage">{props.stage}</div>
+          </StageNotesContext.Provider>
         </StageModeContext.Provider>
-        <div className={cx("studio-desk", sheetOpen && "studio-desk-open")}>
+        <div className={cx("studio-desk", (sheetOpen || notesUp) && "studio-desk-open")}>
           {!railColumn && rail}
-          <aside id="studio-panel" className="studio-panel" aria-label={t("controlsTitle")} hidden={phone && !sheetOpen}>
-            <div className="studio-panel-search">
-              <div className="relative min-w-0 flex-1">
-                <IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-                <input
-                  type="text"
-                  placeholder={t("searchSettings")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  aria-label={t("searchSettings")}
-                  className="h-9 w-full rounded-md border border-line bg-surface-2 pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-line-strong focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
-                />
-                {search && (
-                  <button type="button" onClick={() => setSearch("")} aria-label={t("clearSearch")} className="absolute right-0.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
-                    <IconClose size={16} />
-                  </button>
-                )}
-              </div>
-              {/* --- panel-basics --- Undo (Ctrl/Cmd+Z where the focus is not in a text field), at the top of the panel beside its
-                  search: in a 340 px panel the foot holds Reset Category and the switch's label on one line, no more. After
-                  Reset Category it stands out for a moment. */}
-              <button
-                type="button"
-                onClick={undo}
-                disabled={!undoable || props.simulationFound /* --- review fix (panel-basics) --- */}
-                aria-label={customContent("undo")}
-                title={`${customContent("undo")} (${mod} Z)`}
-                className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11", resetFlash && undoable && "text-accent ring-1 ring-accent/60")}
-                data-testid="studio-undo"
-              >
-                <IconUndo size={18} />
-              </button>
-              {phone && (
-                <button type="button" onClick={() => setSheetOpen(false)} aria-label={site("studio.closeSettings")} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11">
+          {/* --- plate-redesign --- on the sheet layout the panel is a sheet with a 44 px head: the name of the group the rail
+              opened it for, and the close button. The search field with Undo is the first row of the sheet's own scroll there.
+              The notes sheet, when open, stands in the panel's place (on the sideways layout over the panel's zone) */}
+          <aside id="studio-panel" className="studio-panel" aria-label={t("controlsTitle")} hidden={(phone && !sheetOpen) || notesUp} tabIndex={-1}>
+            {phone && (
+              <div className="studio-sheet-head">
+                <p className="studio-sheet-title">{search ? t("searchSettings") : (railItems.find((item) => item.id === sheetItem)?.label ?? t("controlsTitle"))}</p>
+                <button type="button" onClick={() => closeSheets(true)} aria-label={site("studio.closeSettings")} className="studio-sheet-close">
                   <IconClose />
                 </button>
-              )}
-            </div>
+              </div>
+            )}
+            {!phone && panelSearch}
             <div id="studio-panel-body" className="studio-panel-body">
+              {phone && panelSearch}
               {panelBody()}
               {footInScroll && panelFoot /* --- phone-studio --- (round three S1.1) in the sheet: at the end of its scroll --- sideways-desk-foot --- (and on the sideways desk) */}
             </div>
             {!footInScroll && panelFoot}
           </aside>
+          {props.stageNotes && (
+            <section id="studio-notes" className="studio-panel studio-notes-sheet" aria-label={site("studio.runNotes")} hidden={!notesUp} tabIndex={-1}>
+              <div className="studio-sheet-head">
+                <p className="studio-sheet-title">{site("studio.runNotes")}</p>
+                <button type="button" onClick={() => closeSheets(true)} aria-label={site("studio.closeNotes")} className="studio-sheet-close">
+                  <IconClose />
+                </button>
+              </div>
+              <div className="studio-panel-body">{props.stageNotes}</div>
+            </section>
+          )}
         </div>
       </div>
       {paletteOpen && <CommandPalette entries={paletteEntries} icons={railIcons} onChoose={choosePalette} onClose={() => setPaletteOpen(false)} />}

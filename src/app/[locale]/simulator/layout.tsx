@@ -9,7 +9,9 @@ import { PWA_BACKGROUND_COLOR } from "@/lib/pwa";
 
 // --- plate-redesign --- the studio is a plate: the browser's own bar is the plate's colour here (the installed app's splash
 // colour, the same near-black), where every other page says the paper's
-export const viewport: Viewport = { themeColor: PWA_BACKGROUND_COLOR };
+// --- plate-redesign --- (the studio's page reaches the screen's edges on a phone with a notch or a home bar, and keeps clear
+// of them itself: globals.css, env(safe-area-inset-*) on the page's sides, the rail's foot and the sideways layout's height)
+export const viewport: Viewport = { themeColor: PWA_BACKGROUND_COLOR, viewportFit: "cover" };
 
 /*
  * --- review fix (studio-first-open) --- The studio's layout: a Suspense boundary around the simulator page, whose fallback
