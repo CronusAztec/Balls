@@ -949,7 +949,8 @@ export class LandClaimLayer {
         if (this.order.length < HUD_ROWS) this.order = new Int32Array(HUD_ROWS);
         if (more > 0) this.leaders(view, listed);
         else for (let i = 0; i < listed; i++) this.order[i] = i;
-        drawLandClaimHouseBand(ctx, view, top, h, this.order, listed, this.houseName, this.houseColor, more > 0 ? o.labels.more(more) : "");
+        // (at the field's own top, live too: the head block's strip has moved the picture clear of the page's buttons)
+        drawLandClaimHouseBand(ctx, view, f.sqTop, h, this.order, listed, this.houseName, this.houseColor, more > 0 ? o.labels.more(more) : "");
       }
       if (landClaimVerdictShows(view)) {
         const winner = view.verdict.winner;
@@ -968,7 +969,7 @@ export class LandClaimLayer {
         handCounter({ value: String(pct(lead.side)), unit: "%", label: W.leads, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
       }
       this.endBanner.endFrame();
-      return this.hudDrawn ? top + f.hudHeight : 0;
+      return this.hudDrawn ? f.sqTop + f.hudHeight : 0;
     }
     this.hudDrawn = view.settings.hud;
     if (this.hudDrawn) {

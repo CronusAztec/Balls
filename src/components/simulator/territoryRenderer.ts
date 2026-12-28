@@ -754,7 +754,8 @@ export class TerritoryLayer {
       this.confetti = 0;
       if (this.hudDrawn) {
         const secs = view.finished ? 0 : Math.ceil(Math.max(0, view.durationMs - o.nowMs) / 1000 - 1e-9);
-        drawTerritoryHouseBand(ctx, view, top, h, this.houseSides, this.pct, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
+        // (at the field's own top, live too: the head block's strip has moved the picture clear of the page's buttons)
+        drawTerritoryHouseBand(ctx, view, f.sqTop, h, this.houseSides, this.pct, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`);
       }
       if (view.finished && !frame.teamBanner) {
         const winner = view.winner;
@@ -767,7 +768,7 @@ export class TerritoryLayer {
         const lead = houseLead(view.counts, view.teams, view.leader);
         handCounter({ value: String(this.pct[lead.side] ?? 0), unit: "%", label: W.leads, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
       }
-      return this.hudDrawn ? top + f.hudHeight : 0;
+      return this.hudDrawn ? f.sqTop + f.hudHeight : 0;
     }
     // The bar eases toward the counts (at once when a run starts).
     if (view.generation !== this.shownGeneration) {

@@ -113,9 +113,9 @@ function expectOwnLook(ctx: FakeContext, drawn: Drawn[], label: string) {
 }
 
 /** The engine of a link at its start settings, on a square page. */
-function engineOf(query: string, seed = 2): PhysicsEngine {
+function engineOf(query: string, seed = 2, side = SIDE): PhysicsEngine {
   const s = settingsFromSearchParams(new URLSearchParams(query));
-  return createEngineForSettings(physicsConfigOfSettings(s, { width: SIDE, height: SIDE }), s.mode, modeSettingsOfSettings(s), seed);
+  return createEngineForSettings(physicsConfigOfSettings(s, { width: side, height: side }), s.mode, modeSettingsOfSettings(s), seed);
 }
 
 function run(engine: PhysicsEngine, seconds: number, until?: () => boolean) {
@@ -127,8 +127,8 @@ function run(engine: PhysicsEngine, seconds: number, until?: () => boolean) {
 }
 
 /** Opens the look and the head block for one frame; `shut()` closes both and gives the block's words back. */
-function frameOpen(runMs = Infinity): { head: HeadFrame; shut: () => HeadFrame } {
-  beginHouse(SIDE, CLIP.bone, CLIP.ground, runMs);
+function frameOpen(runMs = Infinity, side = SIDE): { head: HeadFrame; shut: () => HeadFrame } {
+  beginHouse(side, CLIP.bone, CLIP.ground, runMs);
   houseSides(null);
   const head = beginHead(emptyHead());
   return {
@@ -434,6 +434,25 @@ describe("Territory in the house look", () => {
     endHead();
     expectOwnLook(rec.ctx, rec.drawn, "territory, another look");
     expect([head.counter, head.verdict]).toEqual([null, null]);
+  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const PHONE = 364;
+    for (const query of [START.territory, "mode=territory&tye=4"]) {
+      const engine = engineOf(query, 2, PHONE);
+      run(engine, 2);
+      const view = engine.getTerritoryView();
+      const rec = recorder(PHONE);
+      const frame = frameOpen(engine.getElapsedMs(), PHONE);
+      const bottom = new TerritoryLayer().drawOverlay(rec.g, view, territoryOptions(engine.getElapsedMs()), { ...FRAME, inset: 52 });
+      frame.shut();
+      const f = view.field;
+      const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
+      expect(low.some((y) => y > f.sqTop), query).toBe(true);
+      expect(Math.max(...low), query).toBeLessThanOrEqual(f.gy);
+      expect(bottom, query).toBeLessThanOrEqual(f.gy);
+    }
+  });
+
     for (const word of words(rec.drawn)) expect(word, word).not.toMatch(/\p{Lu}{3}/u);
   });
 });
@@ -585,6 +604,25 @@ describe("Land Claim's wall in the house look", () => {
     layer.drawStage(rec.g, view, o);
     layer.drawBodies(rec.g, view, engine.getBalls(), o);
     layer.drawOverlay(rec.g, view, engine.getBalls().length, o, { inset: 0, dtMs: STEP });
+  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
+    vi.stubGlobal("document", fakeDocument());
+    vi.stubGlobal("Path2D", FakePath);
+    const PHONE = 364;
+    const engine = engineOf(START.landClaim, 2, PHONE);
+    run(engine, 2);
+    const view = engine.getLandClaimView();
+    const rec = recorder(PHONE);
+    const frame = frameOpen(engine.getElapsedMs(), PHONE);
+    const bottom = new LandClaimLayer().drawOverlay(rec.g, view, engine.getBalls().length, landOptions(engine.getElapsedMs()), { inset: 52, dtMs: STEP });
+    frame.shut();
+    const f = view.field;
+    const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
+    expect(low.some((y) => y > f.sqTop)).toBe(true);
+    const arena = f.cy - f.apothem + 1e-6;
+    expect(Math.max(...low)).toBeLessThanOrEqual(arena);
+    expect(bottom).toBeLessThanOrEqual(arena);
+  });
+
     endHead();
     expectOwnLook(rec.ctx, rec.drawn, "land claim, another look");
     expect([head.counter, head.verdict]).toEqual([null, null]);
