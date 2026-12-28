@@ -1,4 +1,9 @@
 import { CLEAR_HOLD_MS, POP_MS, TILES_PER_TURN, TILE_FLASH_MS, bandInner, bandOuter, lineHue, linePoint, pointOf, type SpiralGlassView } from "@/lib/physics/modes/spiralGlass";
+import { clipLine, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type: Archivo, not the system's sans-serif)
+import { drawHouseWiden, houseNoteColor, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
+import { houseStartWeight } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Spiral Glass (feature spiral-glass, lib/physics/modes/spiralGlass.ts). The canvas calls, per frame:
@@ -9,6 +14,13 @@ import { CLEAR_HOLD_MS, POP_MS, TILES_PER_TURN, TILE_FLASH_MS, bandInner, bandOu
  * (the title and the tiles left in the top-left corner, the progress ring in the top-right one, the caption over the
  * spiral). Everything animates on the mode's clock (`view.timeMs`), so a pause freezes it and a recording replays it;
  * nothing is allocated per frame (strings cached).
+ *
+ * --- plate-redesign --- In the house look (the theme "plate": ringHouseRenderer.ts `houseFrame()`) the spiral is one bone
+ * line at the look's weight that never changes colour, the glass a flat dim tint of it that a hit lights in full bone for
+ * a moment, the shards flat bone pieces and a multiply one 3 px ring; the balls are flat discs on the ramp, the first
+ * vermilion (`spiralGlassHouseBall()`). The badge, the title, the tiles, the donut and the caption are not drawn: the
+ * tiles left are the head block's counter and GLASS CLEARED its verdict (Canvas.tsx). In every other look the drawing is
+ * as it was, in the shared type.
  */
 
 export interface SpiralGlassRenderOptions {
@@ -32,17 +44,20 @@ export interface SpiralGlassLabels {
   clearedSub: (count: number, seconds: string) => string;
   timeoutTitle: string;
   timeoutSub: (tilesLeft: number) => string;
+  /** --- plate-redesign --- The label over the house look's counter: "tiles left" over 150 / 216. */
+  tilesLeft?: string;
 }
 
 export const DEFAULT_SPIRAL_GLASS_LABELS: SpiralGlassLabels = {
-  title: "SPIRAL GLASS",
+  title: "Spiral glass",
   caption: "Will the ball multiply?",
-  tiles: (left, total) => `TILES ${left}/${total}`,
+  tiles: (left, total) => `Tiles ${left}/${total}`,
   count: (n) => `x${n}`,
-  clearedTitle: "GLASS CLEARED",
+  clearedTitle: "Glass cleared.",
   clearedSub: (count, seconds) => `x${count} in ${seconds}s`,
-  timeoutTitle: "TIME'S UP",
+  timeoutTitle: "Time's up.",
   timeoutSub: (tilesLeft) => `${tilesLeft} tiles left`,
+  tilesLeft: "tiles left",
 };
 
 /** Points per turn the line is drawn with, the clear flash and the badge's size (× the pitch). */
@@ -84,6 +99,39 @@ export function glassLeft(view: Pick<SpiralGlassView, "hpLeft" | "hpTotal">): nu
 
 const fillCache = new Map<number, string>();
 
+// --- plate-redesign --- the house look's glass and balls
+/** How much of the line's colour a whole tile is mixed into the ground with, and a tile on its last hit point: a dim tint, told from the cleared band at a phone's width. */
+export const HOUSE_GLASS = { whole: 0.26, last: 0.14, steps: 4 } as const;
+/** The balls the ramp is spread over: the first vermilion, the ninth bone, the tenth vermilion again. */
+export const HOUSE_SPIRAL_BALLS = 9;
+/** How far a multiply's ring widens (× the ball's radius). */
+export const HOUSE_POP_REACH = 3.8;
+/** The share of the pitch the start's strike measures the line's room on (houseFeed.ts `houseStartWeight()` takes 0.6 of it: a line a third of the band at most). */
+export const HOUSE_SPIRAL_ROOM = 0.6;
+
+/** The house look's colour of ball `index` (its place among the run's balls): the ramp, one step a ball, so a new ball never recolours an old one. */
+export function spiralGlassHouseBall(index: number): string {
+  const k = Number.isFinite(index) ? Math.max(0, Math.floor(index)) % HOUSE_SPIRAL_BALLS : 0;
+  return houseNoteColor(k / (HOUSE_SPIRAL_BALLS - 1));
+}
+
+const houseGlass = new Map<string, string[]>();
+
+/** The house look's glass at `hp` of `maxHp` hit points: the line's colour mixed into the ground, a step dimmer a hit (kept: no colour is built in a frame). */
+export function houseGlassFill(h: Pick<HouseFrame, "color" | "ground">, hp: number, maxHp: number): string {
+  const frac = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp || 0)) : 1;
+  const step = Math.round(frac * HOUSE_GLASS.steps);
+  const key = `${h.color}|${h.ground}`;
+  let row = houseGlass.get(key);
+  if (!row) {
+    if (houseGlass.size > 32) houseGlass.clear();
+    row = [];
+    houseGlass.set(key, row);
+  }
+  return (row[step] ??= clipMix(h.ground, h.color, HOUSE_GLASS.last + ((HOUSE_GLASS.whole - HOUSE_GLASS.last) * step) / HOUSE_GLASS.steps));
+}
+// --- end plate-redesign ---
+
 export class SpiralGlassLayer {
   private tilesKey = -1;
   private tilesText = "";
@@ -96,6 +144,8 @@ export class SpiralGlassLayer {
   drawWorld(ctx: CanvasRenderingContext2D, view: SpiralGlassView, opts: SpiralGlassRenderOptions) {
     const L = view.layout;
     if (!L) return;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseWorld(ctx, view, house);
     const now = view.timeMs;
     const hue = view.settings.rainbow ? lineHue(now) : 0;
     const maxHp = view.settings.glassHp;
@@ -177,10 +227,94 @@ export class SpiralGlassLayer {
     ctx.restore();
   }
 
+  // --- plate-redesign --- the house look, under the balls: the glass as a flat dim tint (a tile just hit in full bone,
+  // settling to what is left of it, or to the ground where it broke), then the spiral as one bone line at the look's
+  // weight, struck with the run's start (`h.line` carries it) and never another colour
+  private drawHouseWorld(ctx: CanvasRenderingContext2D, view: SpiralGlassView, h: HouseFrame) {
+    const L = view.layout!;
+    const now = view.timeMs;
+    const maxHp = view.settings.glassHp;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    const sector = TWO_PI / TILES_PER_TURN;
+    const STEPS = 3;
+    for (let c = 0; c < L.turns; c++) {
+      for (let i = 0; i < TILES_PER_TURN; i++) {
+        const t = c * TILES_PER_TURN + i;
+        const hp = view.hp[t];
+        const struck = houseStruck(now - view.hitMs[t]);
+        if (hp <= 0 && struck <= 0) continue;
+        const rest = hp > 0 ? houseGlassFill(h, hp, maxHp) : h.ground;
+        const p0 = i * sector;
+        ctx.beginPath();
+        for (let k = 0; k <= STEPS; k++) {
+          const phi = p0 + (sector * k) / STEPS;
+          const q = pointOf(L, bandOuter(L, c, phi), phi);
+          if (k === 0) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+        }
+        for (let k = STEPS; k >= 0; k--) {
+          const phi = p0 + (sector * k) / STEPS;
+          const q = pointOf(L, bandInner(L, c, phi), phi);
+          ctx.lineTo(q.x, q.y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = struck > 0 ? houseSettle(h.color, rest, struck) : rest;
+        ctx.fill();
+      }
+    }
+    // (the start's strike: the turns stand a pitch apart, and the glass between them stays in sight)
+    ctx.lineWidth = houseStartWeight(clipLine(h.side), h.struck, HOUSE_SPIRAL_ROOM * L.pitch);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = h.color;
+    const total = L.turns + L.tail;
+    const n = Math.ceil(total * LINE_POINTS_PER_TURN);
+    ctx.beginPath();
+    for (let k = 0; k <= n; k++) {
+      const q = linePoint(L, (total * k) / n);
+      if (k === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // --- plate-redesign --- the house look, over the balls: the shards as flat bone pieces and each multiply as one 3 px
+  // ring out of the ball that lapped (no "x n" beside it and no badge at the entrance: the head block counts)
+  private drawHouseEffects(ctx: CanvasRenderingContext2D, view: SpiralGlassView, h: HouseFrame) {
+    const L = view.layout!;
+    const now = view.timeMs;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = h.color;
+    for (let i = 0; i < view.shardCount; i++) {
+      const size = view.shardSize[i];
+      const life = view.shardMaxLife[i] > 0 ? view.shardLife[i] / view.shardMaxLife[i] : 0;
+      const c = Math.cos(view.shardRot[i]) * size;
+      const s = Math.sin(view.shardRot[i]) * size;
+      const x = view.shardX[i];
+      const y = view.shardY[i];
+      ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 * life));
+      ctx.beginPath();
+      ctx.moveTo(x + c, y + s);
+      ctx.lineTo(x - 0.6 * s, y + 0.6 * c);
+      ctx.lineTo(x - c, y - s);
+      ctx.lineTo(x + 0.4 * s, y - 0.4 * c);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    for (let i = 0; i < view.popMs.length; i++) drawHouseWiden(ctx, view.popX[i], view.popY[i], now - view.popMs[i], L.ballRadius, HOUSE_POP_REACH * L.ballRadius, h.color, h.hair, POP_MS);
+  }
+
   /** Over the balls: the shards, the pops of the multiplies and the entrance badge. */
   drawEffects(ctx: CanvasRenderingContext2D, view: SpiralGlassView, labels: SpiralGlassLabels) {
     const L = view.layout;
     if (!L) return;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseEffects(ctx, view, house);
     const now = view.timeMs;
     ctx.save();
     // The shards: small quads flying off the face, fading.
@@ -216,7 +350,7 @@ export class SpiralGlassLayer {
       ctx.beginPath();
       ctx.arc(view.popX[i], view.popY[i], L.ballRadius * p.scale, 0, TWO_PI);
       ctx.stroke();
-      ctx.font = `800 ${pfs.toFixed(1)}px sans-serif`;
+      ctx.font = textFont(pfs, 800);
       ctx.fillStyle = "#ffffff";
       ctx.fillText(labels.count(view.popCount[i]), view.popX[i], view.popY[i] - L.ballRadius * p.scale - 0.6 * pfs);
     }
@@ -241,7 +375,7 @@ export class SpiralGlassLayer {
       this.countKey = view.count;
       this.countText = labels.count(view.count);
     }
-    ctx.font = `800 ${(this.countText.length > 3 ? 0.62 : 0.78) * br}px sans-serif`;
+    ctx.font = textFont((this.countText.length > 3 ? 0.62 : 0.78) * br, 800);
     ctx.fillStyle = "#ffffff";
     ctx.fillText(this.countText, at.x, at.y + 0.04 * br);
     ctx.restore();
@@ -253,7 +387,7 @@ export class SpiralGlassLayer {
    */
   drawOverlay(ctx: CanvasRenderingContext2D, view: SpiralGlassView, labels: SpiralGlassLabels, inset = 0) {
     const L = view.layout;
-    if (!L) return;
+    if (!L || houseFrame()) return; // (--- plate-redesign --- the house look: the head block says it)
     const side = L.side;
     const fs = Math.max(11, 0.03 * side);
     const top = L.top + 0.02 * side + inset;
@@ -264,14 +398,14 @@ export class SpiralGlassLayer {
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.textAlign = "left";
-    ctx.font = `800 ${(0.8 * fs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(0.8 * fs, 800);
     ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
     ctx.fillText(labels.title, L.left + pad, top + 0.5 * fs);
     if (view.tilesLeft !== this.tilesKey) {
       this.tilesKey = view.tilesLeft;
       this.tilesText = labels.tiles(view.tilesLeft, view.tilesTotal);
     }
-    ctx.font = `700 ${(0.75 * fs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(0.75 * fs, 700);
     ctx.fillStyle = "#e879f9";
     ctx.fillText(this.tilesText, L.left + pad, top + 1.6 * fs);
     // The progress ring: the glass left, as an arc that empties clockwise.
@@ -291,12 +425,12 @@ export class SpiralGlassLayer {
       ctx.stroke();
     }
     ctx.textAlign = "center";
-    ctx.font = `700 ${(0.55 * fs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(0.55 * fs, 700);
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.fillText(`${Math.round(100 * left)}%`, rx, ry);
     // The caption over the spiral.
     const cfs = Math.max(11, 0.034 * side);
-    ctx.font = `600 ${cfs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(cfs, 600);
     ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
     ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
     ctx.shadowBlur = 6;

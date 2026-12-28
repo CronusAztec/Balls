@@ -139,10 +139,11 @@
     "canvasTeamTie": "It's a tie.",
     "canvasTeamFallback": "Team [n]",
     "canvasReplay": "REPLAY",
-    "canvasGlassStage": "STAGE [n]",
-    "canvasGlassHome": "HOME",
+    "canvasGlassStage": "Stage [n]",
+    "canvasGlassHome": "Home",
     "canvasGlassHomeTitle": "Home.",
     "canvasGlassHomeSub": "{panes, plural, one {# pane} other {# panes}} smashed in {stages, plural, one {# stage} other {# stages}}",
+    "canvasGlassPanes": "panes smashed",
     "canvasMpSpeed": "speed",
     "canvasMpSize": "size",
     "canvasMpDamage": "damage",
@@ -4555,13 +4556,15 @@
   },
   "MergeRing": {
     "caption": "Will it merge into its final form?",
-    "canvasTitle": "MERGE RING",
-    "canvasMerges": "MERGES [count]",
-    "canvasTop": "TOP",
-    "canvasFinal": "FINAL FORM",
+    "canvasTitle": "Merge ring",
+    "canvasMerges": "Merges [count]",
+    "canvasTop": "Top",
+    "canvasFinal": "Final form.",
     "canvasFinalSub": "{merges, plural, one {# merge} other {# merges}} in {seconds}s",
-    "canvasOverflow": "OVERFLOW",
+    "canvasOverflow": "Overflow.",
     "canvasOverflowSub": "Top tier {top} after {merges, plural, one {# merge} other {# merges}}",
+    "canvasTopTier": "top tier",
+    "canvasMergesLabel": "merges",
     "tier1": "Dot",
     "tier2": "Ring",
     "tier3": "Triangle",
@@ -4575,13 +4578,14 @@
   },
   "SpiralGlass": {
     "caption": "Will the ball multiply?",
-    "canvasTitle": "SPIRAL GLASS",
-    "canvasTiles": "TILES [left]/[total]",
+    "canvasTitle": "Spiral glass",
+    "canvasTiles": "Tiles [left]/[total]",
     "canvasCount": "x[count]",
-    "canvasCleared": "GLASS CLEARED",
+    "canvasCleared": "Glass cleared.",
     "canvasClearedSub": "x[count] in [seconds]s",
-    "canvasTimeout": "TIME'S UP",
-    "canvasTimeoutSub": "{tiles, plural, one {# tile left} other {# tiles left}}"
+    "canvasTimeout": "Time's up.",
+    "canvasTimeoutSub": "{tiles, plural, one {# tile left} other {# tiles left}}",
+    "canvasTilesLeft": "tiles left"
   },
   "SongRing": {
     "caption": "Name the tune",
@@ -7423,6 +7427,9 @@
     "canvasTitleTetris": "every piece fits",
     "canvasSubtitleTetris": "{count} pieces, not one out of place",
     "canvasLines": "{count, plural, one {# line cleared} other {# lines cleared}}",
+    "canvasPiecesIn": "pieces in",
+    "canvasLinesLabel": "lines cleared",
+    "canvasFits": "It fits.",
     "bannerLines": "{count, plural, one {[words] line} other {[words] lines}}",
     "numberWords": "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty"
   },
@@ -7842,6 +7849,10 @@
     "orbGrid": "When do they land as one?",
     "starChords": "Do all the stars close at once?",
     "hoops": "Which bead climbs last?",
-    "ellipseFoci": "Do they all meet at one dot?"
+    "ellipseFoci": "Do they all meet at one dot?",
+    "mergeRing": "Will it reach its final form?",
+    "perfectFit": "Does every piece fit?",
+    "spiralGlass": "Can it break all the glass?",
+    "glass": "Will it smash its way home?"
   }
 }

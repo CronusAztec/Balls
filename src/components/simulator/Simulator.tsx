@@ -4592,6 +4592,7 @@ export default function Simulator() {
       glassHome: t("Simulator.canvasGlassHome"),
       glassHomeTitle: t("Simulator.canvasGlassHomeTitle"),
       glassHomeSub: (panes, stages) => t("Simulator.canvasGlassHomeSub", { panes, stages }),
+      glassPanes: t("Simulator.canvasGlassPanes"), // --- plate-redesign --- (Glass Smash's counter in the head block)
       // --- gerald-multipliers ---
       multipliers: {
         speed: t("Simulator.canvasMpSpeed"),
@@ -4756,6 +4757,8 @@ export default function Simulator() {
         finalSub: (merges, seconds) => t("MergeRing.canvasFinalSub", { merges, seconds }),
         overflowTitle: t("MergeRing.canvasOverflow"),
         overflowSub: (top, merges) => t("MergeRing.canvasOverflowSub", { top, merges }),
+        topTier: t("MergeRing.canvasTopTier"), // --- plate-redesign --- (the head block's counter and result)
+        mergesLabel: t("MergeRing.canvasMergesLabel"),
       },
       // --- spiral-glass ---
       spiralGlass: {
@@ -4767,6 +4770,7 @@ export default function Simulator() {
         clearedSub: (count, seconds) => fill("SpiralGlass.canvasClearedSub", { count, seconds }),
         timeoutTitle: t("SpiralGlass.canvasTimeout"),
         timeoutSub: (tiles) => t("SpiralGlass.canvasTimeoutSub", { tiles }),
+        tilesLeft: t("SpiralGlass.canvasTilesLeft"), // --- plate-redesign --- (the head block's counter)
       },
       // --- song-ring ---
       songRing: {
@@ -4991,6 +4995,9 @@ export default function Simulator() {
         noTiling: t("PerfectFit.canvasNoTiling"),
         lines: (count) => t("PerfectFit.canvasLines", { count }),
         banner: (count) => t("PerfectFit.bannerLines", { count }).replace("[words]", String(t("PerfectFit.numberWords")).split("|")[count] ?? String(count)),
+        piecesIn: t("PerfectFit.canvasPiecesIn"), // --- plate-redesign --- (the head block's counter and verdict)
+        linesLabel: t("PerfectFit.canvasLinesLabel"),
+        fits: t("PerfectFit.canvasFits"),
       },
     };
   }, [t, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);

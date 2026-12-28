@@ -2,7 +2,11 @@ import { BANNER_MS, CRACK_GROW_MS, paneDamage, stageHue, type GlassPane, type Gl
 import { ACCENT } from "@/lib/site";
 // --- gerald-multipliers --- the gate rows speak the board's language (colours, labels)
 import { MULTIPLIER_COLORS } from "@/lib/physics/multipliers";
-import { DEFAULT_MULTIPLIER_LABELS, gateLabel, type MultiplierLabels } from "./multiplierRenderer";
+import { DEFAULT_MULTIPLIER_LABELS, gateHouseParts, gateLabel, type MultiplierLabels } from "./multiplierRenderer";
+import { CLIP, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the shared type: Archivo, not the system's sans-serif)
+import { drawHouseWiden, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Glass Smash mode (lib/physics/modes/glass.ts): the panes – thin translucent rectangles with a
@@ -18,6 +22,15 @@ import { DEFAULT_MULTIPLIER_LABELS, gateLabel, type MultiplierLabels } from "./m
  * with a pale blue halo and a white star at the impact, a burst of light and tinted dust where a pane shatters, shards in the
  * pane's colour, and a warm halo round the ball. Every one of these reads the simulation clock (`GlassView.timeMs`) and the
  * pane's own numbers, so a frame is the same live, in the fast export and in the render queue.
+ *
+ * --- plate-redesign --- In the house look (the theme "plate": ringHouseRenderer.ts `houseFrame()`) a pane is a bone
+ * outline round a flat dim tint that lightens a step with the damage; a hit lights it in full bone for a moment and a
+ * shatter leaves its place in bone for a moment more. Cracks are flat bone lines, shards flat bone pieces, a rail and a
+ * stage's line thin and grey. No wash, no halo, no glint, no glow, no stage dots and no "STAGE n" banner: the panes
+ * smashed are the head block's counter and "Home." its verdict (Canvas.tsx), and the one label left on the picture is the
+ * sign over the door, in bone. The door is an outline that fills amber once the ball is home. The Journey's glass stage
+ * draws through the same functions and takes the look with them. In every other look the drawing is as it was, in the
+ * shared type.
  */
 
 export interface GlassRenderOptions {
@@ -89,6 +102,224 @@ export const GLINT_MS = 2600;
 /** --- glass-real --- How long the light and the dust of a shatter last, and the white star of a hit (simulation ms). */
 export const SHATTER_PUFF_MS = 450;
 export const IMPACT_STAR_MS = 260;
+
+// --- plate-redesign --- the house look's glass
+/** How much of the line's colour an untouched pane is mixed into the ground with, how much one about to break, and the steps between. */
+export const HOUSE_PANE = { whole: 0.2, cracked: 0.42, steps: 4 } as const;
+/** How long a shattered pane's place stays lit (simulation ms), and how far a hit's ring widens (× the pane's thickness). */
+export const HOUSE_SHATTER_MS = 420;
+export const HOUSE_IMPACT_REACH = 1.8;
+
+const housePanes = new Map<string, string[]>();
+
+/** The house look's glass at `damage` (0 whole … 1 about to break): the line's colour mixed into the ground, lighter a step with the damage (kept: no colour is built in a frame). */
+export function housePaneFill(h: Pick<HouseFrame, "color" | "ground">, damage: number): string {
+  const step = Math.round(Math.max(0, Math.min(1, damage || 0)) * HOUSE_PANE.steps);
+  const key = `${h.color}|${h.ground}`;
+  let row = housePanes.get(key);
+  if (!row) {
+    if (housePanes.size > 32) housePanes.clear();
+    row = [];
+    housePanes.set(key, row);
+  }
+  return (row[step] ??= clipMix(h.ground, h.color, HOUSE_PANE.whole + ((HOUSE_PANE.cracked - HOUSE_PANE.whole) * step) / HOUSE_PANE.steps));
+}
+
+/** One stretch of a pane in the house look, from x0 to x1: the flat tint and its bone outline (never heavier than a third of the glass). */
+function drawHousePanePart(ctx: CanvasRenderingContext2D, pane: GlassPane, x0: number, x1: number, y0: number, fill: string, h: HouseFrame) {
+  const w = x1 - x0;
+  if (w <= 0) return;
+  const T = pane.thickness;
+  const weight = Math.min(h.hair, T / 3, w / 3);
+  ctx.fillStyle = fill;
+  ctx.fillRect(x0, y0, w, T);
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = weight;
+  ctx.strokeRect(x0 + weight / 2, y0 + weight / 2, w - weight, T - weight);
+}
+
+/** The world in the house look (see the head of this file): stage lines, gates, rails, panes, cracks, the door. */
+function drawGlassWorldHouse(ctx: CanvasRenderingContext2D, view: GlassView, opts: GlassRenderOptions, viewTop: number, viewBottom: number, h: HouseFrame) {
+  const level = view.level!;
+  const f = level.field;
+  const now = view.timeMs;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  // where each stage begins: a thin dashed grey line, no name
+  ctx.setLineDash(STAGE_DASH);
+  ctx.lineWidth = Math.max(1, 0.5 * h.hair);
+  ctx.strokeStyle = CLIP.ghost;
+  for (let s = 1; s < level.stages.length; s++) {
+    const y = level.stages[s].top;
+    if (y < viewTop - 20 || y > viewBottom + 20) continue;
+    ctx.beginPath();
+    ctx.moveTo(f.left, y);
+    ctx.lineTo(f.right, y);
+    ctx.stroke();
+  }
+  ctx.setLineDash(NO_DASH);
+  if (level.gates.length > 0) drawGlassGatesHouse(ctx, view, opts, viewTop, viewBottom, h);
+  // the panes
+  for (const pane of level.panes) {
+    const half = pane.thickness / 2;
+    if (pane.y + half < viewTop || pane.y - half > viewBottom) continue;
+    const y0 = pane.y - half;
+    if (pane.shattered) {
+      // (its place in bone for a moment: the event a thumb-scroller sees)
+      const gone = houseStruck(now - pane.shatteredAtMs, HOUSE_SHATTER_MS);
+      if (gone > 0) {
+        ctx.fillStyle = houseSettle(h.color, h.ground, gone);
+        ctx.fillRect(pane.x - pane.halfWidth, y0, 2 * pane.halfWidth, pane.thickness);
+      }
+      continue;
+    }
+    if (pane.kind === "moving") {
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.lineWidth = Math.max(1, 0.5 * h.hair);
+      ctx.beginPath();
+      ctx.moveTo(f.left, pane.y);
+      ctx.lineTo(f.right, pane.y);
+      ctx.stroke();
+    }
+    const rest = housePaneFill(h, paneDamage(pane));
+    const struck = houseStruck(now - pane.lastHitMs);
+    const fill = struck > 0 ? houseSettle(h.color, rest, struck) : rest;
+    const left = pane.x - pane.halfWidth;
+    const right = pane.x + pane.halfWidth;
+    if (pane.kind === "hole" && pane.holeHalf > 0) {
+      drawHousePanePart(ctx, pane, left, pane.x + pane.holeX - pane.holeHalf, y0, fill, h);
+      drawHousePanePart(ctx, pane, pane.x + pane.holeX + pane.holeHalf, right, y0, fill, h);
+    } else drawHousePanePart(ctx, pane, left, right, y0, fill, h);
+  }
+  // the cracks: one flat bone line each, grown to its length
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  let any = false;
+  for (const pane of level.panes) {
+    if (pane.shattered || pane.cracks.length === 0) continue;
+    if (pane.y + pane.thickness < viewTop || pane.y - pane.thickness > viewBottom) continue;
+    for (const crack of pane.cracks) {
+      const grow = Math.max(0, Math.min(1, (now - crack.atMs) / CRACK_GROW_MS));
+      const grown = crack.length * grow;
+      const segs = crack.segs;
+      for (let i = 0; i < crack.count; i++) {
+        const o = 5 * i;
+        const x1 = segs[o];
+        const y1 = segs[o + 1];
+        const x2 = segs[o + 2];
+        const y2 = segs[o + 3];
+        const end = segs[o + 4];
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const start = end - len;
+        if (start >= grown) continue;
+        const t = end <= grown || len <= 0 ? 1 : (grown - start) / len;
+        ctx.moveTo(pane.x + x1, pane.y + y1);
+        ctx.lineTo(pane.x + x1 + (x2 - x1) * t, pane.y + y1 + (y2 - y1) * t);
+        any = true;
+      }
+    }
+  }
+  if (any) {
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = Math.max(1, 0.5 * h.hair);
+    ctx.stroke();
+  }
+  // a hit: one thin ring out of the impact
+  for (const pane of level.panes) {
+    if (pane.shattered || pane.cracks.length === 0) continue;
+    if (pane.y + 4 * pane.thickness < viewTop || pane.y - 4 * pane.thickness > viewBottom) continue;
+    const c = pane.cracks[pane.cracks.length - 1];
+    drawHouseWiden(ctx, pane.x + c.x, pane.y + c.y, now - pane.lastHitMs, 0.35 * pane.thickness, HOUSE_IMPACT_REACH * pane.thickness, h.color, h.hair, IMPACT_STAR_MS + 120);
+  }
+  // HOME: the door as a bone outline (amber once the ball is home), its roof and its sign, the one label on the picture
+  const home = level.home;
+  if (home.groundY - home.doorHeight * 2 < viewBottom && home.groundY > viewTop - 40) {
+    const w = home.doorWidth;
+    const dh = home.doorHeight;
+    const x0 = home.doorX - w / 2;
+    const y0 = home.groundY - dh;
+    const since = view.homeReached ? now - view.homeAtMs : -1;
+    const arrive = since >= 0 ? houseStruck(since) : 0;
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(x0, home.groundY);
+    ctx.lineTo(x0, y0 + w / 2);
+    ctx.arc(home.doorX, y0 + w / 2, w / 2, Math.PI, 0);
+    ctx.lineTo(x0 + w, home.groundY);
+    ctx.closePath();
+    ctx.fillStyle = since >= 0 ? CLIP.amber : h.ground;
+    ctx.fill();
+    ctx.lineWidth = h.line * houseSwell(arrive, 0.8);
+    ctx.strokeStyle = h.color;
+    ctx.stroke();
+    if (since < 0) {
+      ctx.fillStyle = h.color;
+      ctx.beginPath();
+      ctx.arc(x0 + 0.76 * w, y0 + 0.62 * dh, Math.max(1.5, 0.06 * w), 0, TWO_PI);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x0 - 0.3 * w, y0 + 0.02 * dh);
+    ctx.lineTo(home.doorX, y0 - 0.45 * w);
+    ctx.lineTo(x0 + 1.3 * w, y0 + 0.02 * dh);
+    ctx.lineWidth = h.line;
+    ctx.stroke();
+    const fs = Math.max(10, 0.34 * w);
+    ctx.font = clipFont(Number(fs.toFixed(1)));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = h.color;
+    ctx.fillText(opts.homeLabel, home.doorX, y0 - 0.5 * w - 0.5 * h.line - 4);
+  }
+  ctx.restore();
+}
+
+/** The gate rows in the house look: a bone line a slot (struck as the ball goes through, grey once another slot was taken) and its plain words under it. */
+function drawGlassGatesHouse(ctx: CanvasRenderingContext2D, view: GlassView, opts: GlassRenderOptions, viewTop: number, viewBottom: number, h: HouseFrame) {
+  const level = view.level!;
+  const f = level.field;
+  const labels = opts.multLabels ?? DEFAULT_MULTIPLIER_LABELS;
+  const bandH = Math.max(14, 0.04 * f.height);
+  const fs = Math.max(10, 0.028 * f.height);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineCap = "butt";
+  for (const row of level.gates) {
+    if (row.y + bandH < viewTop || row.y - bandH > viewBottom) continue;
+    const pass = houseStruck(view.timeMs - row.passedAtMs, GATE_FLASH_MS);
+    for (let i = 0; i < row.slots.length; i++) {
+      const slot = row.slots[i];
+      const taken = row.passedSlot === i;
+      const dim = row.passedSlot >= 0 && !taken;
+      const x0 = slot.x0 + 3;
+      const w = slot.x1 - slot.x0 - 6;
+      if (w <= 0) continue;
+      const color = dim ? CLIP.ghost : h.color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = taken ? h.hair * houseSwell(pass, 1.6) : h.hair;
+      ctx.beginPath();
+      ctx.moveTo(x0, row.y);
+      ctx.lineTo(x0 + w, row.y);
+      ctx.stroke();
+      const parts = gateHouseParts(slot.kind, slot.factor, labels);
+      const text = parts.word ? `${parts.numeral} ${parts.word}` : parts.numeral;
+      let size = fs;
+      ctx.font = clipFont(Number(size.toFixed(1)));
+      const tw = ctx.measureText(text).width;
+      if (tw > w - 6) {
+        size *= Math.max(0.3, (w - 6) / tw);
+        ctx.font = clipFont(Number(size.toFixed(1)));
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(text, (slot.x0 + slot.x1) / 2, row.y + 0.5 * bandH);
+    }
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
 
 /** Scrolls the world by the Glass Smash camera (call inside the canvas' camera transform, before the world is drawn). */
 export function applyGlassCamera(ctx: CanvasRenderingContext2D, view: GlassView) {
@@ -184,6 +415,8 @@ export function glassLabelX(field: { left: number; width: number; cx: number; he
 export function drawGlassWorld(ctx: CanvasRenderingContext2D, view: GlassView, opts: GlassRenderOptions, viewTop: number, viewBottom: number, ball?: { x: number; y: number; radius: number } | null) {
   const level = view.level;
   if (!level) return;
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawGlassWorldHouse(ctx, view, opts, viewTop, viewBottom, house);
   const f = level.field;
   const now = view.timeMs;
   const tint = opts.stageTints ? glassStageTint : sameHue; // --- glass-real --- (E4 review)
@@ -215,7 +448,7 @@ export function drawGlassWorld(ctx: CanvasRenderingContext2D, view: GlassView, o
   ctx.setLineDash(STAGE_DASH);
   ctx.lineWidth = 1;
   const labelSize = Math.max(9, 0.022 * f.height);
-  ctx.font = `600 ${labelSize}px sans-serif`;
+  ctx.font = textFont(labelSize, 600);
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
   for (let s = 1; s < level.stages.length; s++) {
@@ -402,7 +635,7 @@ export function drawGlassWorld(ctx: CanvasRenderingContext2D, view: GlassView, o
     ctx.lineWidth = Math.max(2, opts.wallThickness);
     ctx.stroke();
     const fs = Math.max(10, 0.3 * w);
-    ctx.font = `bold ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 700);
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
     ctx.fillStyle = ACCENT;
@@ -459,11 +692,11 @@ function drawGlassGates(ctx: CanvasRenderingContext2D, view: GlassView, opts: Gl
       ctx.shadowBlur = 0;
       const text = gateLabel(slot.kind, slot.factor, labels);
       let size = fs;
-      ctx.font = `900 ${size.toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number(size.toFixed(1)), 900);
       const tw = ctx.measureText(text).width;
       if (tw > w - 6) {
         size *= Math.max(0.3, (w - 6) / tw);
-        ctx.font = `900 ${size.toFixed(1)}px sans-serif`;
+        ctx.font = textFont(Number(size.toFixed(1)), 900);
       }
       const lx = (slot.x0 + slot.x1) / 2;
       const ly = row.y + 0.5 * bandH;
@@ -481,6 +714,7 @@ function drawGlassGates(ctx: CanvasRenderingContext2D, view: GlassView, opts: Gl
 /** The flying shards (world space, drawn over the ball). */
 export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, viewTop: number, viewBottom: number, stageTints = false /* --- glass-real --- (E4 review) */) {
   if (view.shardCount === 0) return;
+  const house = houseFrame(); // --- plate-redesign --- (the house look: flat bone pieces, no edge)
   ctx.save();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "rgba(255, 255, 255, 0.85)"; // --- glass-real --- (a brighter edge on the tinted shards)
@@ -492,7 +726,7 @@ export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, 
     if (y + size < viewTop || y - size > viewBottom) continue;
     const life = view.shardMaxLife[i] > 0 ? view.shardLife[i] / view.shardMaxLife[i] : 0;
     ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 * life));
-    ctx.fillStyle = shardFill(stageTints ? glassStageTint(view.shardHue[i]) : view.shardHue[i]);
+    ctx.fillStyle = house ? house.color : shardFill(stageTints ? glassStageTint(view.shardHue[i]) : view.shardHue[i]);
     const c = Math.cos(view.shardRot[i]) * size;
     const s = Math.sin(view.shardRot[i]) * size;
     const o = 8 * i;
@@ -507,7 +741,7 @@ export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, 
     }
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+    if (!house) ctx.stroke();
   }
   ctx.restore();
 }
@@ -518,7 +752,7 @@ export function drawGlassShards(ctx: CanvasRenderingContext2D, view: GlassView, 
  */
 export function drawGlassOverlay(ctx: CanvasRenderingContext2D, view: GlassView, opts: GlassRenderOptions): number {
   const level = view.level;
-  if (!level) return 0;
+  if (!level || houseFrame()) return 0; // (--- plate-redesign --- the house look: no dots, no banner: the head block counts)
   const f = level.field;
   const n = level.stages.length;
   let topBottom = 0; // --- review fix (modes-gerald-odd) --- the dots' bottom, for the captions
@@ -555,7 +789,7 @@ export function drawGlassOverlay(ctx: CanvasRenderingContext2D, view: GlassView,
     const text = opts.stageLabel(view.bannerStage + 1);
     const y = f.top + 0.15 * f.height;
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 900);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";

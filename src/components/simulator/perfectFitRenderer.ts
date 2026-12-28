@@ -1,5 +1,10 @@
 import type { PerfectFitView } from "@/lib/physics/modes/perfectFit";
 import { PF_FALL, PF_LIFT, PF_REF_SEC, PF_SCATTER_G, PF_SQUASH, PF_TRAVEL, puzzleAt, type PfPiece, type PfPuzzle } from "@/lib/simulation/polyominoPlan";
+import { CLIP, CLIP_SET, clipLine, clipMix, clipSetColor } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the shared type: Archivo, not the system's sans-serif)
+import { houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseStartWeight } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- perfect-fit --- Perfect Fit's picture (lib/physics/modes/perfectFit.ts runs it), drawn in world px inside the page's centred
@@ -18,6 +23,15 @@ import { PF_FALL, PF_LIFT, PF_REF_SEC, PF_SCATTER_G, PF_SQUASH, PF_TRAVEL, puzzl
  *
  * The pieces are glossy rounded cells (about 20 % of a cell), a lighter top bevel and a soft offset shadow – one cached Path2D per
  * orientation and nothing allocated per frame once they are built.
+ *
+ * --- plate-redesign --- In the house look (the theme "plate": ringHouseRenderer.ts `houseFrame()`) a piece is flat: square
+ * cells with a hair of ground between them, in the ordered set's colour of its kind and, from the ninth kind on, that
+ * colour's tint (`perfectFitHouseColor()`: the plan's own colours are the old look's). The box and the well are a bone
+ * outline at the look's weight on the ground with a faint grid, and the fit is the event: as the last piece lands the
+ * outline is struck and every block is lit towards bone and settles into its colour, the head block says so (Canvas.tsx)
+ * and the squares fly out flat. No shadow, no bevel, no glow, no sweep, no band. The words under the box stay, in the look's type; the
+ * lines cleared are the head block's counter, so the well has no line under it and a clear no words over it. In every
+ * other look the drawing is as it was, in the shared type.
  */
 
 /** What the canvas hands the layer each frame. */
@@ -40,6 +54,10 @@ export interface PerfectFitLabels {
   /** Tetris: "28 lines cleared" and a clear's banner, "four lines". */
   lines: (count: number) => string;
   banner: (count: number) => string;
+  /** --- plate-redesign --- The house look's head block: "pieces in" over 7 / 12, "lines cleared" over 28, and the verdict as a box fills, "It fits.". */
+  piecesIn?: string;
+  linesLabel?: string;
+  fits?: string;
 }
 
 const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
@@ -52,6 +70,9 @@ export const PERFECT_FIT_ENGLISH: PerfectFitLabels = {
   noTiling: "the 12 pieces cannot fill it",
   lines: (count) => `${count} ${count === 1 ? "line" : "lines"} cleared`,
   banner: (count) => `${NUMBER_WORDS[count] ?? count} ${count === 1 ? "line" : "lines"}`,
+  piecesIn: "pieces in",
+  linesLabel: "lines cleared",
+  fits: "It fits.",
 };
 
 /** The page's look: the box's fill and border, the grid, the label colours, the Tetris well's border, the banners. */
@@ -135,6 +156,50 @@ function roundRect(ctx: CanvasRenderingContext2D | Path2D, x: number, y: number,
   ctx.closePath();
 }
 
+// --- plate-redesign --- the house look's blocks and the fit
+/** How far a ninth kind's colour is mixed into bone (the tint of the set's colour); how far the blocks are lit towards bone as the box fills; a cell's inset and corner (× the cell); the room (× the square) the start's heavy outline has before the words under the box, and around the well, which has no words under it. */
+export const PF_HOUSE = { tint: 0.5, lit: 0.7, cellInset: 0.035, cellRadius: 0.06, room: 0.03, wellRoom: 0.06 } as const;
+
+const houseTints: string[] = [];
+
+/** The house look's colour of a piece of kind `kind` (its index in its set, lib/simulation/polyominoPlan.ts): the ordered set, then the set's tints. */
+export function perfectFitHouseColor(kind: number): string {
+  const n = CLIP_SET.length;
+  const k = Number.isFinite(kind) ? ((Math.trunc(kind) % (2 * n)) + 2 * n) % (2 * n) : 0;
+  return k < n ? clipSetColor(k) : (houseTints[k - n] ??= clipMix(clipSetColor(k - n), CLIP.bone, PF_HOUSE.tint));
+}
+
+/** What the head block says of the run at `t` s (Canvas.tsx): the pieces in the box of the puzzle's, or the lines cleared, and whether the box has just been filled. */
+export interface PerfectFitHouseState {
+  tetris: boolean;
+  /** The pieces landed in the box on show, and the puzzle's. */
+  landed: number;
+  total: number;
+  /** Tetris: the lines cleared so far. */
+  lines: number;
+  /** The box is full and still on show (the rectangles), or the last clear is flashing (Tetris): the verdict. */
+  fits: boolean;
+}
+
+const HOUSE_STATE: PerfectFitHouseState = { tetris: false, landed: 0, total: 0, lines: 0, fits: false };
+
+/** The head block's numbers at `t` (null before the plan has a puzzle; the same object every call). */
+export function perfectFitHouseState(view: PerfectFitView, t: number): PerfectFitHouseState | null {
+  const { index, local } = puzzleAt(view.plan, t);
+  if (index < 0) return null;
+  const p = view.plan.puzzles[index];
+  const out = HOUSE_STATE;
+  out.tetris = p.variant === "tetris";
+  out.total = p.pieces.length;
+  let landed = 0;
+  for (const piece of p.pieces) if (local >= piece.tLand) landed++;
+  out.landed = landed;
+  out.lines = out.tetris ? linesShown(p, local) : 0;
+  out.fits = out.tetris ? p.final && local >= p.tDone && local < p.tDone + p.flashSec : p.status === "ok" && p.pieces.length > 0 && local >= p.tDone && local < p.tEnd - p.fadeSec;
+  return out;
+}
+// --- end plate-redesign ---
+
 export class PerfectFitLayer {
   /** What the last frame drew (data-pf-*): pieces, scatter squares, the banner and the label lines. */
   piecesDrawn = 0;
@@ -160,15 +225,16 @@ export class PerfectFitLayer {
 
   /** The cached paths of a piece's orientation (rounded cells inset 4 %, corners 20 %; the bevel the cells' top quarter). */
   private pathsOf(piece: PfPiece, tetris: boolean): PiecePaths {
-    const key = `${tetris ? "t" : "p"}:${piece.orientation.key}`;
+    const house = !!houseFrame(); // --- plate-redesign --- (the house look's cells: square, a hair of ground between them)
+    const key = `${house ? "h" : tetris ? "t" : "p"}:${piece.orientation.key}`;
     let hit = this.paths.get(key);
     if (hit) return hit;
     hit = { body: null, bevel: null };
     if (typeof Path2D !== "undefined") {
       const body = new Path2D();
       const bevel = new Path2D();
-      const inset = tetris ? 0.03 : 0.045;
-      const radius = tetris ? 0.1 : 0.2;
+      const inset = house ? PF_HOUSE.cellInset : tetris ? 0.03 : 0.045;
+      const radius = house ? PF_HOUSE.cellRadius : tetris ? 0.1 : 0.2;
       const o = piece.orientation;
       for (const [x, y] of o.cells) {
         const top = o.height - 1 - y;
@@ -211,14 +277,22 @@ export class PerfectFitLayer {
     const S = view.frame.side;
     const top = view.frame.cy - S / 2;
     const px = 1 / Math.max(1e-6, opts.dpr);
+    const house = houseFrame(); // --- plate-redesign ---
     if (p.variant === "tetris") {
       const g = this.layout(view, p, L1);
+      if (house) {
+        // --- plate-redesign --- the well as a bone outline on the ground (struck with the last clear), and no line under it:
+        // the lines cleared are the head block's counter
+        this.drawHouseBox(ctx, g, p.w, p.h, 1, house, p.final ? houseStruck(1000 * (local - p.tDone)) : 0, S, PF_HOUSE.wellRoom);
+        this.label = labels.lines(linesShown(p, local));
+        return;
+      }
       this.drawWell(ctx, g, p, px);
       // the counter under the well
       const lines = linesShown(p, local);
       const size = Math.max(9, 0.036 * S);
       ctx.save();
-      ctx.font = `600 ${size}px sans-serif`;
+      ctx.font = textFont(size, 600); // (--- plate-redesign --- the shared type)
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = PF_LOOK.counter;
@@ -238,6 +312,20 @@ export class PerfectFitLayer {
     LM.height = L1.height + (L2.height - L1.height) * k;
     LM.left = view.frame.cx - LM.width / 2;
     LM.bottom = L1.bottom;
+    if (house) {
+      // --- plate-redesign --- the box as a bone outline on the ground with a faint grid, struck as its last piece lands
+      ctx.save();
+      if (k < 1) this.drawGrid(ctx, L1, p.w, p.h, 1 - k, CLIP.hatch);
+      if (k > 0) this.drawGrid(ctx, L2, next.w, next.h, k, CLIP.hatch);
+      ctx.restore();
+      this.drawHouseBox(ctx, LM, 0, 0, 0, house, p.status === "ok" ? houseStruck(1000 * (local - p.tDone)) : 0, S);
+      const titleSize = Math.max(10, 0.052 * S);
+      const waysSize = Math.max(8, 0.032 * S);
+      const wide = Math.max(this.drawWords(ctx, view, p, 1 - k, titleSize, waysSize, labels, house), k > 0 ? this.drawWords(ctx, view, next, k, titleSize, waysSize, labels, house) : 0);
+      this.noteLabel(view, wide, top + PF_LABEL_Y * S - 0.6 * titleSize, top + PF_WAYS_Y * S + 0.6 * waysSize);
+      this.label = boxWords(k >= 0.5 ? next : p, labels);
+      return;
+    }
     ctx.save();
     ctx.fillStyle = PF_LOOK.box;
     ctx.fillRect(LM.left, LM.bottom - LM.height, LM.width, LM.height);
@@ -255,6 +343,24 @@ export class PerfectFitLayer {
     const wide = Math.max(this.drawWords(ctx, view, p, 1 - k, titleSize, waysSize, labels), k > 0 ? this.drawWords(ctx, view, next, k, titleSize, waysSize, labels) : 0);
     this.noteLabel(view, wide, top + PF_LABEL_Y * S - 0.6 * titleSize, top + PF_WAYS_Y * S + 0.6 * waysSize);
     this.label = boxWords(k >= 0.5 ? next : p, labels);
+  }
+
+  /**
+   * --- plate-redesign --- The house look's box or well `g`: its grid (with `w` × `h` cells and `alpha` > 0) and its bone
+   * outline just outside the cells, `struck` (0–1) heavier. The start's heavy line keeps clear of the words under the box
+   * (`side`: the square's; `room` × it is the line's room).
+   */
+  private drawHouseBox(ctx: CanvasRenderingContext2D, g: Layout, w: number, h: number, alpha: number, house: HouseFrame, struck: number, side: number, room: number = PF_HOUSE.room) {
+    ctx.save();
+    ctx.shadowBlur = 0;
+    if (alpha > 0) this.drawGrid(ctx, g, w, h, alpha, CLIP.hatch);
+    ctx.globalAlpha = 1;
+    const weight = Math.max(houseStartWeight(clipLine(house.side), house.struck, room * side), clipLine(house.side) * houseSwell(struck));
+    ctx.strokeStyle = house.color;
+    ctx.lineWidth = weight;
+    ctx.lineJoin = "miter";
+    ctx.strokeRect(g.left - weight / 2, g.bottom - g.height - weight / 2, g.width + weight, g.height + weight);
+    ctx.restore();
   }
 
   private drawGrid(ctx: CanvasRenderingContext2D, g: Layout, w: number, h: number, alpha: number, color: string) {
@@ -278,7 +384,7 @@ export class PerfectFitLayer {
   }
 
   /** The words of `p` under the box; returns the widest line's width (px, 0 when nothing was drawn). */
-  private drawWords(ctx: CanvasRenderingContext2D, view: PerfectFitView, p: PfPuzzle, alpha: number, titleSize: number, waysSize: number, labels: PerfectFitLabels): number {
+  private drawWords(ctx: CanvasRenderingContext2D, view: PerfectFitView, p: PfPuzzle, alpha: number, titleSize: number, waysSize: number, labels: PerfectFitLabels, house: HouseFrame | null = null): number {
     if (alpha <= 0.001) return 0;
     const S = view.frame.side;
     const top = view.frame.cy - S / 2;
@@ -286,15 +392,16 @@ export class PerfectFitLayer {
     ctx.globalAlpha = alpha;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = PF_LOOK.label;
-    ctx.font = `800 ${titleSize}px sans-serif`;
+    // (--- plate-redesign --- the shared type; the house look sets the box in the clip face, in the line's colour)
+    ctx.fillStyle = house ? house.color : PF_LOOK.label;
+    ctx.font = house ? clipFont(titleSize) : textFont(titleSize, 800);
     const title = labels.box(p.h, p.w);
     ctx.fillText(title, view.frame.cx, top + PF_LABEL_Y * S, 0.9 * S);
     let wide = this.measure(ctx, title);
     const second = p.status === "ok" ? (p.ways !== null ? labels.ways(p.ways) : "") : p.status === "size" || p.w * p.h !== 60 || Math.min(p.w, p.h) <= 2 ? labels.noTiling : labels.noDrop;
     if (second) {
-      ctx.fillStyle = PF_LOOK.ways;
-      ctx.font = `500 ${waysSize}px sans-serif`;
+      ctx.fillStyle = house ? CLIP.dim : PF_LOOK.ways;
+      ctx.font = textFont(waysSize, 500);
       ctx.fillText(second, view.frame.cx, top + PF_WAYS_Y * S, 0.9 * S);
       wide = Math.max(wide, this.measure(ctx, second));
     }
@@ -365,6 +472,8 @@ export class PerfectFitLayer {
       return;
     }
     const trayCell = this.trayCell(view, p, g.cell);
+    // --- plate-redesign --- (the house look's fit: as the last piece lands every block is lit towards bone and settles)
+    const lit = houseFrame() && p.status === "ok" && local >= p.tDone ? PF_HOUSE.lit * houseStruck(1000 * (local - p.tDone)) : 0;
     for (let k = 0; k < p.pieces.length; k++) {
       const piece = p.pieces[k];
       if (local < piece.tLift) continue;
@@ -417,10 +526,11 @@ export class PerfectFitLayer {
         sy = 1 - 0.12 * s;
         sx = 1 + 0.06 * s;
       }
-      this.drawPiece(ctx, paths, piece, x, y, g.cell * scale, sx, sy, 1);
+      this.drawPiece(ctx, paths, piece, x, y, g.cell * scale, sx, sy, 1, false, lit);
     }
     // the completion's flash over the full box (--- finales-in-clip --- a short flash, then the full box held in a glow while a
     // band of light sweeps across it: the payoff on screen for the whole hold, drawn from the plan's clock alone)
+    if (houseFrame()) return; // --- plate-redesign --- (the house look's fit is the struck outline and the lit blocks: no flash over the box, no glow, no sweep)
     if (local >= p.tDone && local < scatterAt && p.flashSec > 0) {
       const age = local - p.tDone;
       const flash = Math.min(PF_HOLD_FLASH_SEC, p.flashSec);
@@ -497,10 +607,11 @@ export class PerfectFitLayer {
     if (tau >= p.scatterSec || p.scatter.length === 0) return;
     const alpha = 1 - tau / p.scatterSec;
     const size = 0.86 * g.cell;
+    const house = !!houseFrame(); // --- plate-redesign --- (flat squares in the look's colours)
     ctx.save();
     let i = 0;
     for (const piece of p.pieces) {
-      ctx.fillStyle = piece.color;
+      ctx.fillStyle = house ? perfectFitHouseColor(piece.kind) : piece.color;
       for (let c = 0; c < piece.cells.length; c += 2, i += 3) {
         const vx = p.scatter[i];
         const vy = p.scatter[i + 1];
@@ -512,7 +623,7 @@ export class PerfectFitLayer {
         ctx.translate(x, y);
         ctx.rotate(spin * tau);
         ctx.beginPath();
-        roundRect(ctx, -size / 2, -size / 2, size, size, 0.2 * size);
+        roundRect(ctx, -size / 2, -size / 2, size, size, (house ? PF_HOUSE.cellRadius : 0.2) * size);
         ctx.fill();
         ctx.restore();
         this.scatterDrawn++;
@@ -523,6 +634,7 @@ export class PerfectFitLayer {
 
   private drawTetris(ctx: CanvasRenderingContext2D, view: PerfectFitView, p: PfPuzzle, local: number, opts: PerfectFitRenderOptions, labels: PerfectFitLabels) {
     const g = this.layout(view, p, L1);
+    const house = houseFrame(); // --- plate-redesign ---
     const cleared = p.final ? p.tDone + p.flashSec : p.tDone + p.clearSec;
     if (local >= cleared) return;
     const spawnTop = g.bottom - g.height;
@@ -547,7 +659,7 @@ export class PerfectFitLayer {
         ctx.translate(targetX, y);
         ctx.scale(g.cell, g.cell);
         ctx.globalAlpha = (opts.showGlow ? 0.55 : 0.4) * v;
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = house ? house.color : "#ffffff"; // (--- plate-redesign --- a landed piece lit flat, in the line's colour)
         ctx.fill(paths.body);
         ctx.restore();
       }
@@ -557,6 +669,17 @@ export class PerfectFitLayer {
     const span = p.final ? p.flashSec : p.clearSec;
     const v = clamp01((local - p.tDone) / Math.max(1e-6, span));
     const rowsTop = g.bottom - p.lines * g.cell;
+    if (house) {
+      // --- plate-redesign --- the house look's clear: the rows lit flat in the line's colour, fading; no band and no words
+      // over the well (the head block counts the lines)
+      ctx.save();
+      ctx.globalAlpha = (p.final ? 0.7 : 0.5) * (1 - v) * (1 - v);
+      ctx.fillStyle = house.color;
+      ctx.fillRect(g.left, rowsTop, g.width, p.lines * g.cell);
+      ctx.restore();
+      this.banner = labels.banner(p.lines);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = p.final ? 0.55 + 0.35 * Math.abs(Math.sin(Math.PI * 3 * v)) : 0.45 * (1 - v);
     ctx.fillStyle = p.final ? PF_LOOK.cream : "#ffffff";
@@ -568,7 +691,7 @@ export class PerfectFitLayer {
     ctx.fillRect(g.left - 0.04 * view.frame.side, bandY, g.width + 0.08 * view.frame.side, bandH);
     this.banner = labels.banner(p.lines);
     const size = Math.max(10, Math.min(0.62 * bandH, 0.075 * view.frame.side));
-    ctx.font = `900 ${size}px sans-serif`;
+    ctx.font = textFont(size, 900); // (--- plate-redesign --- the shared type)
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = PF_LOOK.bannerText;
@@ -579,7 +702,7 @@ export class PerfectFitLayer {
   }
 
   /** One piece at (x, y) – its top-left corner – with cells `cell` px, squashed by (sx, sy) about its bottom centre. */
-  private drawPiece(ctx: CanvasRenderingContext2D, paths: PiecePaths, piece: PfPiece, x: number, y: number, cell: number, sx: number, sy: number, alpha: number, tetris = false) {
+  private drawPiece(ctx: CanvasRenderingContext2D, paths: PiecePaths, piece: PfPiece, x: number, y: number, cell: number, sx: number, sy: number, alpha: number, tetris = false, lit = 0) {
     const w = piece.orientation.width;
     const h = piece.orientation.height;
     ctx.save();
@@ -588,7 +711,15 @@ export class PerfectFitLayer {
     ctx.translate(x + (w * cell) / 2, y + h * cell);
     ctx.scale(sx * cell, sy * cell);
     ctx.translate(-w / 2, -h);
-    if (paths.body && paths.bevel) {
+    const house = houseFrame();
+    if (house) {
+      // --- plate-redesign --- the house look's piece: flat, in its kind's colour of the ordered set (`lit` towards the
+      // line's colour while the fit is struck); no shadow, no bevel
+      const color = perfectFitHouseColor(piece.kind);
+      ctx.fillStyle = lit > 0 ? houseSettle(house.color, color, lit) : color;
+      if (paths.body) ctx.fill(paths.body);
+      else for (const [cx, cy] of piece.orientation.cells) ctx.fillRect(cx + PF_HOUSE.cellInset, h - 1 - cy + PF_HOUSE.cellInset, 1 - 2 * PF_HOUSE.cellInset, 1 - 2 * PF_HOUSE.cellInset);
+    } else if (paths.body && paths.bevel) {
       ctx.translate(0.05, 0.08);
       ctx.fillStyle = PF_LOOK.shadow;
       ctx.fill(paths.body);

@@ -11,7 +11,7 @@ import { BEAT_MACHINE_DATA_KEYS, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, 
 import { WAVE_TANK_DATA_KEYS, WaveTankLayer, waveTankExtentPx, writeWaveTankDataset, type WaveTankRenderOptions } from "./waveTankRenderer"; // --- wave-tank ---
 import { BRICK_REBUILD_DATA_KEYS, BrickRebuildLayer, brickRebuildExtentPx, writeBrickRebuildDataset, type BrickRebuildRenderOptions } from "./brickRebuildRenderer"; // --- brick-rebuild ---
 import { DRAWING_MACHINE_DATA_KEYS, DrawingMachineLayer, drawingMachineExtentPx, writeDrawingMachineDataset, type DrawingMachineRenderOptions } from "./drawingMachineRenderer"; // --- drawing-machine ---
-import { PERFECT_FIT_DATA_KEYS, PERFECT_FIT_ENGLISH, PerfectFitLayer, perfectFitExtentPx, writePerfectFitDataset, type PerfectFitLabels, type PerfectFitRenderOptions } from "./perfectFitRenderer"; // --- perfect-fit ---
+import { PERFECT_FIT_DATA_KEYS, PERFECT_FIT_ENGLISH, PerfectFitLayer, perfectFitExtentPx, perfectFitHouseState, writePerfectFitDataset, type PerfectFitLabels, type PerfectFitRenderOptions } from "./perfectFitRenderer"; // --- perfect-fit ---
 // --- jdm-polyrhythm ---
 import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, type PolyrhythmRenderOptions } from "./polyrhythmRenderer";
 import { PolyrhythmHoldClock, polyrhythmBannerAt, polyrhythmBannerWidth } from "./polyrhythmRenderer"; // --- poly-hold --- --- poly-banner ---
@@ -91,7 +91,7 @@ import { DEFAULT_MERGE_RING_LABELS, MERGE_RING_DATA_KEYS, MergeRingDataset, Merg
 import { plainTransform } from "./mergeRingGlow";
 import { FINAL_BANNER_DELAY_MS } from "@/lib/physics/modes/mergeRing"; // --- merge-ring-staged ---
 // --- spiral-glass --- Spiral Glass: the glass tiles, the rainbow line, the shards, the pops, the badge, the caption and the HUD
-import { DEFAULT_SPIRAL_GLASS_LABELS, SPIRAL_GLASS_DATA_KEYS, SpiralGlassDataset, SpiralGlassLayer, clearedSeconds, type SpiralGlassLabels, type SpiralGlassRenderOptions } from "./spiralGlassRenderer";
+import { DEFAULT_SPIRAL_GLASS_LABELS, SPIRAL_GLASS_DATA_KEYS, SpiralGlassDataset, SpiralGlassLayer, clearedSeconds, spiralGlassHouseBall, type SpiralGlassLabels, type SpiralGlassRenderOptions } from "./spiralGlassRenderer";
 // --- song-ring --- Song Ring: the note tiles, the wall, the hub, the playhead, the sparks, the count and the end banner
 import { DEFAULT_SONG_RING_LABELS, SONG_RING_DATA_KEYS, SongRingDataset, SongRingLayer, completeSeconds, type SongRingLabels, type SongRingRenderOptions } from "./songRingRenderer";
 import { DEFAULT_SAND_PLATE_LABELS, SAND_PLATE_DATA_KEYS, SandPlateDataset, SandPlateLayer, sandPlateBannerShows, type SandPlateLabels } from "./sandPlateRenderer"; // --- sand-plate ---
@@ -241,6 +241,8 @@ export interface CanvasLabels {
   glassHome?: string;
   glassHomeTitle?: string;
   glassHomeSub?: (panes: number, stages: number) => string;
+  /** --- plate-redesign --- The label over the house look's counter: "panes smashed" over 12. */
+  glassPanes?: string;
   // --- gerald-multipliers ---
   /** Stat words, RELEASE, HOME and SLOW-MO of the multipliers HUD, gates and orbs. */
   multipliers?: MultiplierLabels;
@@ -595,10 +597,11 @@ const DEFAULT_LABELS: CanvasLabels = {
   collideEmptySub: (n) => `All ${n} orbs poured out`,
   replay: "REPLAY", // --- camera ---
   // --- gerald-glass ---
-  glassStage: (n) => `STAGE ${n}`,
-  glassHome: "HOME",
+  glassStage: (n) => `Stage ${n}`,
+  glassHome: "Home",
   glassHomeTitle: "Home.",
   glassHomeSub: (panes, stages) => `${panes} panes smashed in ${stages} stage${stages !== 1 ? "s" : ""}`,
+  glassPanes: "panes smashed", // --- plate-redesign ---
   // --- gerald-multipliers ---
   multipliers: DEFAULT_MULTIPLIER_LABELS,
   outgrew: "Outgrew the arena.",
@@ -2828,7 +2831,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // the ball, once the verdict is up, and on to where the ball went: the last frame is a still of how the run ended
       // (lib/clipLook.ts `noteClipPath()`; a run of several balls draws none)
       if (house) {
-        if (balls.length === 1) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
+        if (balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
@@ -2843,7 +2846,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (balls.length === 1 && !replay) houseTail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, tailMs, 0.25 * tailSide, houseTailReach(balls[0].radius, tailSide, tailRoom));
         else houseTail.rest(tailMs, balls.length > 1);
         const launch = houseTail.launch;
-        if (launch && houseLook) {
+        if (launch && houseLook && !pfView /* (Perfect Fit's anchor ball is not drawn: no launch ring in the box) */) {
           const sq = Math.min(size.width, size.height);
           // (Power Layers: the ring stays inside the field's sides and under its bar)
           if (plView) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, tailMs - launch.atMs, Math.min(HOUSE_LAUNCH.reach * sq, launch.x - plView.field.left, plView.field.right - launch.x, launch.y - plView.field.ceiling), houseLook);
@@ -2937,7 +2940,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
         // (--- plate-redesign --- Colour Sort in the house look: a ball's colour is its colour's place in the ordered set)
-        const color = houseBrush ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) : cvHouseColor ? cvHouseColor : dropHouse ? dropHouseBallColor(ball, dropSpread) /* --- plate-redesign --- (Ball Drop: the ball in its note's colour, by the ramp) */ : house && vortexView ? vortexLayer.houseBallColor(vortexView, ball.x, ball.y) /* --- plate-redesign --- (the Sound Vortex: by its depth) */ : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        const color = houseBrush ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) : cvHouseColor ? cvHouseColor : dropHouse ? dropHouseBallColor(ball, dropSpread) /* --- plate-redesign --- (Ball Drop: the ball in its note's colour, by the ramp) */ : house && vortexView ? vortexLayer.houseBallColor(vortexView, ball.x, ball.y) /* --- plate-redesign --- (the Sound Vortex: by its depth) */ : house && spiralGlassView ? spiralGlassHouseBall(index) /* --- plate-redesign --- (Spiral Glass: the ramp, a step a ball) */ : house && mergeRingView && mergeRingLayer.houseBallColor(mergeRingView, ball) ? mergeRingLayer.houseBallColor(mergeRingView, ball)! /* --- plate-redesign --- (Merge Ring: its tier's place on the ramp) */ : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
         if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
@@ -3795,6 +3798,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (--- plate-redesign --- the house look: the share of the ring the ball fills is the head block's counter, not a number over the ball)
         if (growView && house && !replay && growShowsShare(growView) && !(growView.phase === "done" && growView.firstFillMs >= 0)) handCounter({ value: String(Math.floor(100 * Math.min(1, growMeterShare(growView, engine.getBalls())) + 1e-9)), unit: "%", label: L.growShare ?? DEFAULT_LABELS.growShare! });
         if (growView && growView.phase === "done" && growView.firstFillMs >= 0) bigBanner(L.growFull ?? DEFAULT_LABELS.growFull!, (L.growFullSub ?? DEFAULT_LABELS.growFullSub!)((growView.firstFillMs / 1000).toFixed(1)), "#facc15");
+        // --- plate-redesign --- the house look: the top tier of all the tiers is the head block's counter, the merges the
+        // result under "Final form.", and the tier the run reached the result under "Overflow."
+        if (mergeRingView && house) {
+          const MR = L.mergeRing ?? DEFAULT_MERGE_RING_LABELS;
+          const top: HeadCounter = { value: String(Math.max(1, mergeRingView.topTier)), unit: `/ ${mergeRingView.settings.tiers}`, label: MR.topTier ?? DEFAULT_MERGE_RING_LABELS.topTier! };
+          if (mergeRingView.finalMs >= 0 && mergeRingView.timeMs >= mergeRingView.finalMs + FINAL_BANNER_DELAY_MS - 1e-6) houseResult = { value: houseCount(mergeRingView.merges, L.locale), label: MR.mergesLabel ?? DEFAULT_MERGE_RING_LABELS.mergesLabel! };
+          else if (mergeRingView.finalMs < 0 && mergeRingView.overflowMs >= 0) houseResult = top;
+          else if (!replay) handCounter(top);
+        }
         if (mergeRingView && (mergeRingView.finalMs >= 0 || mergeRingView.overflowMs >= 0)) {
           const MR = L.mergeRing ?? DEFAULT_MERGE_RING_LABELS;
           // (--- merge-ring-staged --- the final form's banner a beat after its merge: the slow motion and the flash first)
@@ -3803,11 +3815,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           } else bigBanner(MR.overflowTitle, MR.overflowSub(MR.tier(Math.max(1, mergeRingView.topTier)), mergeRingView.merges), "#fb7185");
         }
         // --- spiral-glass --- Spiral Glass: GLASS CLEARED (from the last tile, through the hold) or the TIMEOUT
+        // --- plate-redesign --- the house look: the tiles left are the head block's counter (with the mode's own HUD, which
+        // the Simple look switches off), the balls it took the result under "Glass cleared." and the tiles left under "Time's up."
         if (spiralGlassView && (spiralGlassView.clearedMs >= 0 || spiralGlassView.timeoutMs >= 0)) {
           const SG = L.spiralGlass ?? DEFAULT_SPIRAL_GLASS_LABELS;
+          if (house && spiralGlassView.clearedMs >= 0) houseResult = { value: houseCount(spiralGlassView.count, L.locale), label: L.ballsLabel };
+          else if (house) houseResult = { value: String(spiralGlassView.tilesLeft), unit: `/ ${spiralGlassView.tilesTotal}`, label: SG.tilesLeft ?? DEFAULT_SPIRAL_GLASS_LABELS.tilesLeft! };
           if (spiralGlassView.clearedMs >= 0) bigBanner(SG.clearedTitle, SG.clearedSub(spiralGlassView.count, clearedSeconds(spiralGlassView)), "#f8fafc", 0.82); // --- end-banner --- (under the spiral's centre, where the last glass breaks)
           else bigBanner(SG.timeoutTitle, SG.timeoutSub(spiralGlassView.tilesLeft), "#fb7185");
-        }
+        } else if (spiralGlassView && house && !replay && p.sgHud) handCounter({ value: String(spiralGlassView.tilesLeft), unit: `/ ${spiralGlassView.tilesTotal}`, label: (L.spiralGlass ?? DEFAULT_SPIRAL_GLASS_LABELS).tilesLeft ?? DEFAULT_SPIRAL_GLASS_LABELS.tilesLeft! });
         // --- song-ring --- Song Ring: the tune's name, only now (from the final chord, through the hold), or the TIMEOUT
         if (songRingView && (songRingView.chordMs >= 0 || songRingView.timeoutMs >= 0)) {
           const SR = L.songRing ?? DEFAULT_SONG_RING_LABELS;
@@ -3883,6 +3899,23 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           bigBanner(BD.done, BD.doneSub(bdView.landed, bdView.maxErrorMs), "#a3e635", (height) => bdLayer.bannerAt(bdView, height));
         } else if (bdView && house) handCounter({ value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat }); // --- plate-redesign --- (the landings on the beat: the head block's counter)
         // --- gerald-glass --- Glass Smash: Gerald is HOME.
+        // --- plate-redesign --- Perfect Fit in the house look: the pieces in the box (or the lines cleared) are the head
+        // block's counter, and a box just filled is the verdict, with that count under it, until the next box comes in
+        if (pfView && house && !replay) {
+          const fit = perfectFitHouseState(pfView, pfT);
+          const PF = L.perfectFit ?? PERFECT_FIT_ENGLISH;
+          if (fit) {
+            const count: HeadCounter = fit.tetris ? { value: houseCount(fit.lines, L.locale), label: PF.linesLabel ?? PERFECT_FIT_ENGLISH.linesLabel! } : { value: String(fit.landed), unit: `/ ${fit.total}`, label: PF.piecesIn ?? PERFECT_FIT_ENGLISH.piecesIn! };
+            if (fit.fits) handVerdict(PF.fits ?? PERFECT_FIT_ENGLISH.fits!, count);
+            else handCounter(count);
+          }
+        }
+        // --- plate-redesign --- the house look: the panes smashed are the head block's counter, and the result under "Home."
+        if (glassView && house) {
+          const panes: HeadCounter = { value: String(engine.getGlassProgress().shattered), label: L.glassPanes ?? DEFAULT_LABELS.glassPanes! };
+          if (glassView.homeReached) houseResult = panes;
+          else if (!replay) handCounter(panes);
+        }
         if (glassView && glassView.homeReached) {
           const prog = engine.getGlassProgress();
           bigBanner(L.glassHomeTitle ?? DEFAULT_LABELS.glassHomeTitle!, (L.glassHomeSub ?? DEFAULT_LABELS.glassHomeSub!)(prog.shattered, prog.stages), "#a3e635");
@@ -4731,10 +4764,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (bullseyeView) noteTitleBlock(hud, liveSquare, titleInset, 2, "both");
         if (mergeRingView) {
           // --- merge-ring --- the corners, and the caption under the ring and the ladder as the layer drew them this frame
-          noteTitleBlock(hud, liveSquare, titleInset, 2, "both");
+          if (!house) noteTitleBlock(hud, liveSquare, titleInset, 2, "both"); // (--- plate-redesign --- the house look has no corners)
           mergeRingLayer.noteHud(hud);
         }
-        if (spiralGlassView && p.sgHud) noteTitleBlock(hud, liveSquare, titleInset, 2, "both"); // --- spiral-glass --- (--- templates --- AI studio step 4b: none switched off)
+        if (spiralGlassView && p.sgHud && !house) noteTitleBlock(hud, liveSquare, titleInset, 2, "both"); // --- spiral-glass --- (--- templates --- AI studio step 4b: none switched off)
         if (songRingView) songRingLayer.noteHud(hud); // --- song-ring --- (the count in the hub; the mode has no title block)
         if (sandPlateView) sandPlateLayer.noteHud(hud); // --- sand-plate --- (the note dots under the plate; the mode has no title block)
         if (blueprintView) blueprintLayer.noteHud(hud, liveSquare, titleInset); // --- blueprint --- (the title, the HUD counters, the clock and ARENA FULL)

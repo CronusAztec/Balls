@@ -139,10 +139,11 @@
     "canvasTeamTie": "Empate.",
     "canvasTeamFallback": "Equipo [n]",
     "canvasReplay": "REPETICIÓN",
-    "canvasGlassStage": "ETAPA [n]",
-    "canvasGlassHome": "CASA",
+    "canvasGlassStage": "Etapa [n]",
+    "canvasGlassHome": "Casa",
     "canvasGlassHomeTitle": "En casa.",
     "canvasGlassHomeSub": "{panes, plural, one {# panel roto} other {# paneles rotos}} en {stages, plural, one {# etapa} other {# etapas}}",
+    "canvasGlassPanes": "paneles rotos",
     "canvasMpSpeed": "velocidad",
     "canvasMpSize": "tamaño",
     "canvasMpDamage": "daño",
@@ -4555,13 +4556,15 @@
   },
   "MergeRing": {
     "caption": "¿Se fusionará en su forma final?",
-    "canvasTitle": "ANILLO DE FUSIÓN",
-    "canvasMerges": "FUSIONES [count]",
-    "canvasTop": "CIMA",
-    "canvasFinal": "FORMA FINAL",
+    "canvasTitle": "Anillo de fusión",
+    "canvasMerges": "Fusiones [count]",
+    "canvasTop": "Cima",
+    "canvasFinal": "Forma final.",
     "canvasFinalSub": "{merges, plural, one {# fusión} other {# fusiones}} en {seconds} s",
-    "canvasOverflow": "DESBORDE",
+    "canvasOverflow": "Desborde.",
     "canvasOverflowSub": "Nivel más alto {top} tras {merges, plural, one {# fusión} other {# fusiones}}",
+    "canvasTopTier": "nivel más alto",
+    "canvasMergesLabel": "fusiones",
     "tier1": "Punto",
     "tier2": "Anillo",
     "tier3": "Triángulo",
@@ -4575,13 +4578,14 @@
   },
   "SpiralGlass": {
     "caption": "¿Se multiplicará la bola?",
-    "canvasTitle": "ESPIRAL DE CRISTAL",
-    "canvasTiles": "LOSETAS [left]/[total]",
+    "canvasTitle": "Espiral de cristal",
+    "canvasTiles": "Losetas [left]/[total]",
     "canvasCount": "x[count]",
-    "canvasCleared": "CRISTAL LIMPIO",
+    "canvasCleared": "Cristal limpio.",
     "canvasClearedSub": "x[count] en [seconds] s",
-    "canvasTimeout": "SE ACABÓ EL TIEMPO",
-    "canvasTimeoutSub": "{tiles, plural, one {Queda # loseta} other {Quedan # losetas}}"
+    "canvasTimeout": "Se acabó el tiempo.",
+    "canvasTimeoutSub": "{tiles, plural, one {Queda # loseta} other {Quedan # losetas}}",
+    "canvasTilesLeft": "losetas restantes"
   },
   "SongRing": {
     "caption": "Adivina la melodía",
@@ -7423,6 +7427,9 @@
     "canvasTitleTetris": "cada pieza encaja",
     "canvasSubtitleTetris": "{count} piezas, ni una fuera de sitio",
     "canvasLines": "{count, plural, one {# línea completada} other {# líneas completadas}}",
+    "canvasPiecesIn": "piezas colocadas",
+    "canvasLinesLabel": "líneas completadas",
+    "canvasFits": "Encaja.",
     "bannerLines": "{count, plural, one {[words] línea} other {[words] líneas}}",
     "numberWords": "cero|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciséis|diecisiete|dieciocho|diecinueve|veinte"
   },
@@ -7842,6 +7849,10 @@
     "orbGrid": "¿Cuándo caen juntas?",
     "starChords": "¿Se cierran todas a la vez?",
     "hoops": "¿Qué bolita sube la última?",
-    "ellipseFoci": "¿Llegan todas al mismo punto?"
+    "ellipseFoci": "¿Llegan todas al mismo punto?",
+    "mergeRing": "¿Llegará a su forma final?",
+    "perfectFit": "¿Encaja cada pieza?",
+    "spiralGlass": "¿Romperá todo el cristal?",
+    "glass": "¿Se abrirá paso hasta casa?"
   }
 }

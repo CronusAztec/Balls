@@ -139,10 +139,11 @@
     "canvasTeamTie": "Remis.",
     "canvasTeamFallback": "Drużyna [n]",
     "canvasReplay": "POWTÓRKA",
-    "canvasGlassStage": "ETAP [n]",
-    "canvasGlassHome": "DOM",
+    "canvasGlassStage": "Etap [n]",
+    "canvasGlassHome": "Dom",
     "canvasGlassHomeTitle": "W domu.",
     "canvasGlassHomeSub": "{panes, plural, one {# rozbita tafla} few {# rozbite tafle} many {# rozbitych tafli} other {# rozbitej tafli}} w {stages, plural, one {# etapie} few {# etapach} many {# etapach} other {# etapu}}",
+    "canvasGlassPanes": "rozbite tafle",
     "canvasMpSpeed": "prędkość",
     "canvasMpSize": "rozmiar",
     "canvasMpDamage": "obrażenia",
@@ -4555,13 +4556,15 @@
   },
   "MergeRing": {
     "caption": "Czy połączy się w ostateczną formę?",
-    "canvasTitle": "PIERŚCIEŃ FUZJI",
-    "canvasMerges": "FUZJE [count]",
-    "canvasTop": "SZCZYT",
-    "canvasFinal": "OSTATECZNA FORMA",
+    "canvasTitle": "Pierścień fuzji",
+    "canvasMerges": "Fuzje [count]",
+    "canvasTop": "Szczyt",
+    "canvasFinal": "Ostateczna forma.",
     "canvasFinalSub": "{merges, plural, one {# fuzja} few {# fuzje} many {# fuzji} other {# fuzji}} w {seconds} s",
-    "canvasOverflow": "PRZEPEŁNIENIE",
+    "canvasOverflow": "Przepełnienie.",
     "canvasOverflowSub": "Najwyższy poziom {top} po {merges, plural, one {# fuzji} other {# fuzjach}}",
+    "canvasTopTier": "najwyższy poziom",
+    "canvasMergesLabel": "fuzje",
     "tier1": "Kropka",
     "tier2": "Pierścień",
     "tier3": "Trójkąt",
@@ -4575,13 +4578,14 @@
   },
   "SpiralGlass": {
     "caption": "Czy kulka się pomnoży?",
-    "canvasTitle": "SZKLANA SPIRALA",
-    "canvasTiles": "PŁYTKI [left]/[total]",
+    "canvasTitle": "Szklana spirala",
+    "canvasTiles": "Płytki [left]/[total]",
     "canvasCount": "x[count]",
-    "canvasCleared": "SZKŁO ZBITE",
+    "canvasCleared": "Szkło zbite.",
     "canvasClearedSub": "x[count] w [seconds] s",
-    "canvasTimeout": "KONIEC CZASU",
-    "canvasTimeoutSub": "Zostało płytek: {tiles}"
+    "canvasTimeout": "Koniec czasu.",
+    "canvasTimeoutSub": "Zostało płytek: {tiles}",
+    "canvasTilesLeft": "płytki do końca"
   },
   "SongRing": {
     "caption": "Zgadnij melodię",
@@ -7423,6 +7427,9 @@
     "canvasTitleTetris": "każdy klocek pasuje",
     "canvasSubtitleTetris": "{count} klocków, każdy na swoim miejscu",
     "canvasLines": "{count, plural, one {# linia zbita} few {# linie zbite} many {# linii zbitych} other {# linii zbitych}}",
+    "canvasPiecesIn": "ułożone klocki",
+    "canvasLinesLabel": "zbite linie",
+    "canvasFits": "Pasuje.",
     "bannerLines": "{count, plural, one {[words] linia} few {[words] linie} many {[words] linii} other {[words] linii}}",
     "numberWords": "zero|jedna|dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć|jedenaście|dwanaście|trzynaście|czternaście|piętnaście|szesnaście|siedemnaście|osiemnaście|dziewiętnaście|dwadzieścia"
   },
@@ -7842,6 +7849,10 @@
     "orbGrid": "Kiedy spadną razem?",
     "starChords": "Czy gwiazdy zamkną się razem?",
     "hoops": "Który koralik wejdzie ostatni?",
-    "ellipseFoci": "Czy wszystkie trafią w kropkę?"
+    "ellipseFoci": "Czy wszystkie trafią w kropkę?",
+    "mergeRing": "Czy osiągnie ostateczną formę?",
+    "perfectFit": "Czy każdy klocek pasuje?",
+    "spiralGlass": "Czy zbije całe szkło?",
+    "glass": "Czy przebije się do domu?"
   }
 }

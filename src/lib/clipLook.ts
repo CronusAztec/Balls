@@ -60,6 +60,10 @@ export const HOUSE_MODES: readonly string[] = [
   "starChords",
   "hoops",
   "ellipseFoci",
+  "mergeRing", // (mergeRingRenderer.ts)
+  "perfectFit", // (perfectFitRenderer.ts)
+  "glass", // (glassRenderer.ts)
+  "spiralGlass", // (spiralGlassRenderer.ts)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

@@ -2093,7 +2093,7 @@ describe("the overlay switches: the Journey and Spiral Glass, their overlays off
       expect([where, bot.captionRoles.includes("payoff"), bot.payoff.text]).toEqual([where, false, ""]);
     }
     expect(planTemplate("smash-spiral-glass", 2, "reels", { copy, search: false }).hook).toBe("Can it clear all the glass?");
-    expect([messages.en.SpiralGlass.canvasCleared, messages.pl.SpiralGlass.canvasCleared]).toEqual(["GLASS CLEARED", "SZKŁO ZBITE"]);
+    expect([messages.en.SpiralGlass.canvasCleared, messages.pl.SpiralGlass.canvasCleared]).toEqual(["Glass cleared.", "Szkło zbite."]); // (--- plate-redesign --- canvas words in sentence case)
   });
 
   it("keeps no stage banner on the Journey's action track with its overlay off, so its hook takes the top, clear of nothing it would cover", () => {

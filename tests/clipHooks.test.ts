@@ -54,6 +54,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   starChords: { value: "0", unit: "/ 0", label: "canvasHouseStarsClosing" },
   hoops: { value: "00", unit: "/ 00", label: "canvasHouseHoopsUp" },
   ellipseFoci: { value: "000", unit: "", label: "canvasHouseEfMeetings" },
+  mergeRing: { value: "00", unit: "/ 00", label: "MergeRing.canvasTopTier" },
+  perfectFit: { value: "000", unit: "", label: "PerfectFit.canvasLinesLabel" }, // (the Tetris well's lines, the wider of its two: the rectangles show 00 / 12 over "pieces in")
+  glass: { value: "000", unit: "", label: "canvasGlassPanes" },
+  spiralGlass: { value: "000", unit: "/ 000", label: "SpiralGlass.canvasTilesLeft" },
 };
 
 /**
