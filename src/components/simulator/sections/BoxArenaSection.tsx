@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BOX_SHAPES, BOX_SPEED_RATIOS, type BoxShape } from "@/lib/physics/modes/box";
 
@@ -50,18 +50,18 @@ export default function BoxArenaSection({ t, search, matches, settings: s, updat
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("boxDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="boxShape">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("boxShape")}
             <Tooltip text={t("boxShapeTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("boxShape")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("boxShape")}>
             {BOX_SHAPES.map((shape) => (
               <button
                 type="button"
                 key={shape}
                 onClick={() => update({ boxShape: shape })}
                 aria-pressed={s.boxShape === shape}
-                className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.boxShape === shape ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                className={segCell(s.boxShape === shape)}
               >
                 {t(SHAPE_OPTIONS[shape].labelKey)}
               </button>
@@ -72,18 +72,18 @@ export default function BoxArenaSection({ t, search, matches, settings: s, updat
       <Slider t={t} search={search} matches={matches} labelKey="boxShapeCount" tipKey="boxShapeCountTip" value={s.boxShapeCount} range={RANGES.boxShapeCount} onChange={(v) => update({ boxShapeCount: v })} display={String(s.boxShapeCount)} />
       <Searchable search={search} matches={matches} labelKey="boxSpeedRatio">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("boxSpeedRatio")}
             <Tooltip text={t("boxSpeedRatioTip")} />
           </label>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("boxSpeedRatio")}>
+          <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("boxSpeedRatio")}>
             {BOX_SPEED_RATIOS.map((ratio) => (
               <button
                 type="button"
                 key={ratio}
                 onClick={() => update({ boxSpeedRatio: ratio })}
                 aria-pressed={s.boxSpeedRatio === ratio}
-                className={`px-1 py-1.5 rounded text-xs font-medium tabular-nums transition-colors cursor-pointer ${s.boxSpeedRatio === ratio ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                className={`tabular-nums ${segCell(s.boxSpeedRatio === ratio)}`}
               >
                 {ratio}
               </button>

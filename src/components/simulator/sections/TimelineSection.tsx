@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, selectClass, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import type { ControlSection } from "../Controls";
-import { TimelineSliderValue, timelineLive, useTimelineSlider, useTimelineTime, useTimelineValue } from "../timelineLive";
+import { TimelineSliderValue, timelineLive, useTimelineTime, useTimelineValue } from "../timelineLive";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { supportsObstacles } from "@/lib/physics/obstacleEditor";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -82,17 +82,8 @@ function ValueControl({ t, settingKey, value, onChange }: { t: Translate; settin
   const live = useTimelineValue(settingKey);
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-medium text-ink-2 flex items-center justify-between" htmlFor="timeline-value-slider">
-        <span>
-          {t("timelineValue")}
-          <Tooltip text={t("timelineValueTip")} />
-        </span>
-        <span className="text-ink-2 tabular-nums">{formatTimelineValue(settingKey, value)}</span>
-      </label>
-      <div className="flex items-center gap-2">
-        <SliderTrack id="timeline-value-slider" settingKey={settingKey} label={t("timelineValue")} value={value} range={range} onChange={onChange} testId="timeline-value-slider" namedByLabel /* --- unlimited-sizes --- (the keyframed setting's wide track; its <label> names it, as before) */ />
-        <UncapNumberField value={value} onCommit={onChange} label={t("timelineValue")} range={range} rules={rulesForRange(range, settingKey)} settingKey={`keyframe:${settingKey}`} /* --- uncap-all --- (--- unlimited-sizes --- from the setting's meaningful floor) */ />
-      </div>
+      {/* --- plate-redesign --- the house slider row; the field's setting key stays the keyframe's own */}
+      <SliderRow id="timeline-value-slider" settingKey={settingKey} fieldKey={`keyframe:${settingKey}`} label={t("timelineValue")} tip={t("timelineValueTip")} value={value} range={range} display={formatTimelineValue(settingKey, value)} onChange={onChange} testId="timeline-value-slider" />
       {live !== null && (
         <p className="text-xs text-ink-3 text-right">
           {t("timelineNow")} <TimelineSliderValue t={t} live={{ key: settingKey, value: live }} fallback={null} />
@@ -143,7 +134,7 @@ export default function TimelineSection({ t, search, matches, settings: s, updat
       <Searchable search={search} matches={matches} labelKey="timelineSetting">
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-ink-2" htmlFor="timeline-setting">
+            <label className="flex items-center text-md text-ink-2" htmlFor="timeline-setting">
               {t("timelineSetting")}
               <Tooltip text={t("timelineSettingTip")} />
             </label>
@@ -175,7 +166,7 @@ export default function TimelineSection({ t, search, matches, settings: s, updat
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="timelineKeyframes">
         <div className="space-y-1.5" data-testid="timeline-list">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center gap-1 text-md text-ink-2">
             {t("timelineKeyframes")} <span className="text-ink-3 text-xs">({keyframes.length})</span>
           </label>
           {keyframes.length === 0 && <p className="text-xs text-ink-3 text-center py-2">{t("timelineEmpty")}</p>}
@@ -198,28 +189,5 @@ export default function TimelineSection({ t, search, matches, settings: s, updat
         </div>
       </Searchable>
     </div>
-  );
-}
-
-/** The value text of a slider the panel draws by hand (the rotation speed): the live value with the AUTO badge while automated. */
-export function TimelineValueText({ t, labelKey, fallback }: { t: Translate; labelKey: string; fallback: string }) {
-  const live = useTimelineSlider(labelKey);
-  return (
-    <span className="text-ink-3">
-      <TimelineSliderValue t={t} live={live} fallback={fallback} />
-    </span>
-  );
-}
-
-/** A range input the panel draws by hand (the rotation speed) that follows the keyframes like `Slider` does: the live value, locked while automated. */
-export function TimelineRangeInput({ labelKey, value, range, onChange, className, ariaLabel }: { labelKey: string; value: number; range: { min: number; max: number; step: number }; onChange: (v: number) => void; className: string; ariaLabel: string }) {
-  const live = useTimelineSlider(labelKey);
-  const shown = live ? live.value : value;
-  return (
-    <span className="flex w-full items-center gap-2">
-      <SliderTrack settingKey={labelKey} label={ariaLabel} value={shown} range={range} onChange={onChange} disabled={!!live} className={`${className} disabled:opacity-50 disabled:cursor-not-allowed`} /* --- unlimited-sizes --- (the wide track with Wide sliders on) */ />
-      {/* --- uncap-all --- the number field (any value; the track pins at its end beyond it) */}
-      <UncapNumberField value={shown} onCommit={onChange} label={ariaLabel} range={range} rules={rulesForRange(range, labelKey)} disabled={!!live} settingKey={labelKey} />
-    </span>
   );
 }

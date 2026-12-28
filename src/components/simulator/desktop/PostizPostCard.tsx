@@ -33,6 +33,7 @@ import {
 import { LIMITS } from "@/lib/publish/platforms";
 import { platformLabel } from "./AccountsPanel";
 import { Bar, Card, errorText, formatBytes, formatSeconds, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 import ScoreChip from "./ScoreChip"; // --- insights --- (C6) the clip's playbook score: advice, never a gate on Approve
 
 /*
@@ -586,7 +587,7 @@ function GenericForm({ fields, settings, locked, onChange }: { fields: GenericFi
           {f.type === "boolean" ? (
             <input type="checkbox" checked={settings[f.name] === true} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.checked })} />
           ) : f.type === "enum" ? (
-            <select className={inputClass} value={typeof settings[f.name] === "string" ? (settings[f.name] as string) : ""} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.value })}>
+            <select className={selectClass} value={typeof settings[f.name] === "string" ? (settings[f.name] as string) : ""} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.value })}>
               <option value="">…</option>
               {f.options.map((o) => (
                 <option key={o} value={o}>

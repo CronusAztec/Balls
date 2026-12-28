@@ -8,7 +8,8 @@ import type { DesktopAiApi } from "./useDesktopAi";
 import type { CustomContentApi } from "./useCustomContent"; // --- custom-content ---
 import { weaponLabel } from "@/lib/physics/modes/fightLeagueRoster";
 import type { DesktopPageHooks } from "./pageHooks";
-import { Bar, Card, Chip, formatBytes, ghostBtn, inputClass, primaryBtn, rowBtn } from "./ui";
+import { Bar, Card, Chip, Segment, Segments, formatBytes, ghostBtn, inputClass, primaryBtn, rowBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 import { applyCopyToPublish } from "@/lib/publish/desktopTargets"; // --- desktop-exe --- the copy goes into the Publish block's draft
 // --- desktop-ai-fix --- the AI status panel, the first-run card, the run's progress and timings
 import AiStatusPanel from "./AiStatusPanel";
@@ -79,14 +80,14 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
       <div className="xl:col-span-2 space-y-5">
         {needsSetup(ai) && <AiSetupCard ai={ai} />}
         <Card title={t("aiModelTitle")}>
-          <div className="flex gap-2">
-            <Chip on={prefs.aiProvider === "local"} onClick={() => ai.useProvider("local")} testId="ai-provider-local">
+          <Segments label={t("aiModelTitle")}>
+            <Segment on={prefs.aiProvider === "local"} onClick={() => ai.useProvider("local")} testId="ai-provider-local">
               {t("aiLocal")}
-            </Chip>
-            <Chip on={prefs.aiProvider === "cloud"} onClick={() => ai.useProvider("cloud")} testId="ai-provider-cloud">
+            </Segment>
+            <Segment on={prefs.aiProvider === "cloud"} onClick={() => ai.useProvider("cloud")} testId="ai-provider-cloud">
               {t("aiCloud")}
-            </Chip>
-          </div>
+            </Segment>
+          </Segments>
           {prefs.aiProvider === "local" ? (
             <>
               <p className="text-xs text-ink-3">{t("aiLocalHint")}</p>
@@ -161,7 +162,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
             >
               <p className="text-xs text-ink-3">{t("aiCloudHint")}</p>
               <select
-                className={`${inputClass} w-full`}
+                className={`${selectClass} w-full`}
                 value={provider}
                 onChange={(e) => {
                   const p = e.target.value as CloudProvider;
@@ -196,14 +197,14 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
 
       <div className="xl:col-span-3 space-y-5">
         <Card title={t("aiStudioTitle")}>
-          <div className="flex gap-2 flex-wrap">
+          <Segments label={t("aiStudioTitle")}>
             {/* --- old-bridge --- the jobs this app can do */}
             {ai.tasks.map((k) => (
-              <Chip key={k} on={ai.task === k} onClick={() => ai.setTask(k)} testId={`ai-task-${k}`}>
+              <Segment key={k} on={ai.task === k} onClick={() => ai.setTask(k)} testId={`ai-task-${k}`}>
                 {t(`aiTask.${k}`)}
-              </Chip>
+              </Segment>
             ))}
-          </div>
+          </Segments>
           <p className="text-xs text-ink-3">{t(`aiTaskHint.${ai.task}`)}</p>
           <textarea className={`${inputClass} w-full h-20`} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t(`aiPlaceholder.${ai.task}`)} aria-label={t("aiPrompt")} data-testid="ai-prompt" />
           {(ai.task === "videos" || ai.task === "copy") && (

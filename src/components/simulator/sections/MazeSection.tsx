@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { ColorPicker, Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { mazeRowsFor } from "@/lib/physics/mazeGrid";
 import { DEFAULT_MAZE_SETTINGS, MZ_BRAINS, MZ_HANDS, MZ_PALETTE, type MazeBrain, type MazeHand } from "@/lib/physics/modes/maze";
@@ -25,7 +25,6 @@ const BRAIN_OPTIONS: Record<MazeBrain, { icon: string; labelKey: string; hintKey
 
 const HAND_OPTIONS: Record<MazeHand, string> = { left: "mzHandLeft", right: "mzHandRight", alternate: "mzHandAlternate" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Maze" controls (feature odd-maze), shown in the Mode row while the Maze is the mode (and in the Ball section while the
@@ -45,13 +44,13 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("mzDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="mzBrain">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("mzBrain")}
             <Tooltip text={t("mzBrainTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("mzBrain")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("mzBrain")}>
             {MZ_BRAINS.map((id) => (
-              <button type="button" key={id} onClick={() => update({ mzBrain: id })} aria-pressed={s.mzBrain === id} className={pick(s.mzBrain === id)}>
+              <button type="button" key={id} onClick={() => update({ mzBrain: id })} aria-pressed={s.mzBrain === id} className={segCell(s.mzBrain === id)}>
                 <span aria-hidden="true">{BRAIN_OPTIONS[id].icon}</span> {t(BRAIN_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -66,13 +65,13 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
       {(s.mzBrain === "wallFollow" || all) && (
         <Searchable search={search} matches={matches} labelKey="mzHand">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("mzHand")}
               <Tooltip text={t("mzHandTip")} />
             </label>
-            <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("mzHand")}>
+            <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("mzHand")}>
               {MZ_HANDS.map((id) => (
-                <button type="button" key={id} onClick={() => update({ mzHand: id })} aria-pressed={s.mzHand === id} className={pick(s.mzHand === id)}>
+                <button type="button" key={id} onClick={() => update({ mzHand: id })} aria-pressed={s.mzHand === id} className={segCell(s.mzHand === id)}>
                   {t(HAND_OPTIONS[id])}
                 </button>
               ))}
@@ -97,33 +96,26 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
           </Searchable>
           {(!s.mzTrailOwn || all) && (
             <Searchable search={search} matches={matches} labelKey="mzTrailColor">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-ink-2">
-                  {t("mzTrailColor")}
-                  <Tooltip text={t("mzTrailColorTip")} />
-                </label>
-                <ColorPicker value={s.mzTrailColor} onChange={(v) => update({ mzTrailColor: v })} label={t("mzTrailColor")} />
-              </div>
+              <ColorRow label={t("mzTrailColor")} tip={t("mzTrailColorTip")} value={s.mzTrailColor} onChange={(v) => update({ mzTrailColor: v })} />
             </Searchable>
           )}
         </>
       )}
       <Slider t={t} search={search} matches={matches} labelKey="mzFog" tipKey="mzFogTip" value={s.mzFog} range={RANGES.mzFog} onChange={(v) => update({ mzFog: v })} display={s.mzFog === 0 ? t("mzFogOff") : `${Math.round(100 * s.mzFog)}%`} />
       <Searchable search={search} matches={matches} labelKey="mzWallColor">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-ink-2">
-              {t("mzWallColor")}
-              <Tooltip text={t("mzWallColorTip")} />
-            </label>
-            {s.mzWallColor !== DEFAULT_MAZE_SETTINGS.wallColor && (
-              <button type="button" onClick={() => update({ mzWallColor: DEFAULT_MAZE_SETTINGS.wallColor })} className="text-link text-xs cursor-pointer">
+        <ColorRow
+          label={t("mzWallColor")}
+          tip={t("mzWallColorTip")}
+          value={s.mzWallColor}
+          onChange={(v) => update({ mzWallColor: v })}
+          aside={
+            s.mzWallColor !== DEFAULT_MAZE_SETTINGS.wallColor && (
+              <button type="button" onClick={() => update({ mzWallColor: DEFAULT_MAZE_SETTINGS.wallColor })} className="text-link cursor-pointer text-xs">
                 {t("mzWallColorReset")}
               </button>
-            )}
-          </div>
-          <ColorPicker value={s.mzWallColor} onChange={(v) => update({ mzWallColor: v })} label={t("mzWallColor")} />
-        </div>
+            )
+          }
+        />
       </Searchable>
       <Slider t={t} search={search} matches={matches} labelKey="mzDuration" tipKey="mzDurationTip" value={s.mzDuration} range={RANGES.mzDuration} onChange={(v) => update({ mzDuration: v })} display={`${s.mzDuration}s`} />
       {/* --- finales-in-clip --- the run ends at the first ball out */}

@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import type { PaintBeatInfo } from "./PicturePaintSection";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { RUNNER_BEAT_SOURCES, RUNNER_MIXES, buildRunnerCourse, runnerSettingsOf, type RunnerBeatSource, type RunnerMix } from "@/lib/physics/modes/runner";
@@ -40,7 +40,6 @@ const SOURCE_OPTIONS: Record<RunnerBeatSource, { labelKey: string }> = {
   bpm: { labelKey: "rrBeatBpm" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** The run in numbers for the summary line: obstacles, tempo and about how long an auto run lasts (a mid seed's course). */
 export function runnerRunInfo(s: SimulatorSettings, beat?: PaintBeatInfo | null): { obstacles: number; bpm: number; seconds: number } {
@@ -77,13 +76,13 @@ export function RunnerSection({ t, search, matches, settings: s, update, beat }:
       <Slider t={t} search={search} matches={matches} labelKey="rrDensity" tipKey="rrDensityTip" value={s.runnerDensity} range={RANGES.runnerDensity} onChange={(v) => update({ runnerDensity: v })} display={`${Math.round(100 * s.runnerDensity)}%`} />
       <Searchable search={search} matches={matches} labelKey="rrMix">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rrMix")}
             <Tooltip text={t("rrMixTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rrMix")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rrMix")}>
             {RUNNER_MIXES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ runnerMix: id })} aria-pressed={s.runnerMix === id} className={pick(s.runnerMix === id)}>
+              <button type="button" key={id} onClick={() => update({ runnerMix: id })} aria-pressed={s.runnerMix === id} className={segCell(s.runnerMix === id)}>
                 {t(MIX_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -92,13 +91,13 @@ export function RunnerSection({ t, search, matches, settings: s, update, beat }:
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="rrBeatSource">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rrBeatSource")}
             <Tooltip text={t("rrBeatSourceTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rrBeatSource")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rrBeatSource")}>
             {RUNNER_BEAT_SOURCES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ runnerBeatSource: id })} aria-pressed={s.runnerBeatSource === id} className={pick(s.runnerBeatSource === id)}>
+              <button type="button" key={id} onClick={() => update({ runnerBeatSource: id })} aria-pressed={s.runnerBeatSource === id} className={segCell(s.runnerBeatSource === id)}>
                 {t(SOURCE_OPTIONS[id].labelKey)}
               </button>
             ))}

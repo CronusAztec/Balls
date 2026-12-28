@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Searchable, Slider, Toggle, offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, offBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import Tooltip from "../Tooltip";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
@@ -83,7 +83,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
       {!auto && (
         <Searchable search={search} matches={matches} labelKey="journeyStages">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("journeyStages")}
               <Tooltip text={t("journeyStagesTip")} />
             </label>
@@ -95,7 +95,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                     <span className="text-xs tabular-nums text-ink-3 w-4 text-right">{i + 1}</span>
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: STAGE_COLORS[stage.kind] }} aria-hidden="true" />
                     <span className="text-xs font-semibold text-ink flex-1 truncate">{names(`stage_${stage.kind}`)}</span>
-                    <span className="flex gap-0.5" role="group" aria-label={t("journeySize")}>
+                    <span className={`${segBox} flex`} role="group" aria-label={t("journeySize")}>
                       {JOURNEY_SIZES.map((size) => (
                         <button
                           key={size}
@@ -104,7 +104,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                           aria-label={`${names(`stage_${stage.kind}`)} ${i + 1}: ${t(SIZE_KEYS[size])}`}
                           aria-pressed={stage.size === size}
                           onClick={() => setStages(resizeJourneyStage(s.journeyStages, i, size))}
-                          className={`w-6 h-6 rounded text-xs font-medium uppercase transition-colors cursor-pointer ${stage.size === size ? onBtn : offBtn}`}
+                          className={`uppercase ${segCell(stage.size === size)}`}
                         >
                           {size}
                         </button>
@@ -141,7 +141,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                 type="button"
                 disabled={last >= JOURNEY_STAGE_CEILING /* --- uncap-all --- */}
                 onClick={() => setStages(addJourneyStage(s.journeyStages, addKind))}
-                className={`px-3 py-2 rounded text-sm font-medium whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${onBtn}`}
+                className={`px-3 py-2 rounded text-sm font-medium whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${offBtn}`}
               >
                 + {t("journeyAdd")}
               </button>
@@ -152,7 +152,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
       {!auto && (
         <Searchable search={search} matches={matches} labelKey="journeyStagesCode">
           <div className="space-y-1">
-            <label className="text-sm font-medium text-ink-2" htmlFor="journey-code">
+            <label className="flex items-center text-md text-ink-2" htmlFor="journey-code">
               {t("journeyStagesCode")}
               <Tooltip text={t("journeyStagesCodeTip")} />
             </label>

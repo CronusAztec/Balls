@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack: the wide track)
+import { Searchable, selectClass, segBox, segCell, SliderRow, actBtn, ColorPicker, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack: the wide track)
 import type { ControlSection } from "../Controls";
 import type { SimulatorSettings } from "@/lib/settings";
 import { MODE_IDS, isModeId, type ModeId } from "@/lib/physics/types";
@@ -19,7 +19,6 @@ import {
   type ArenaOverride,
   type SoundArena,
 } from "@/lib/splitScreen";
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
 import { rulesForRange } from "../unlimitedSlider"; // --- uncap-all ---
 
 export interface ArenasSectionProps {
@@ -40,12 +39,11 @@ const EDITOR_KEYS = SPLIT_SCREEN_KEYS.slice(3);
 const LAYOUT_LABELS: Record<ArenaLayout, { key: string }> = { row: { key: "splitLayoutRow" }, grid: { key: "splitLayoutGrid" } };
 const SOUND_LABELS: Record<SoundArena, { key: string }> = { first: { key: "splitSoundFirst" }, all: { key: "splitSoundAll" } };
 
-const pick = (active: boolean) => `px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
-const smallBtn = "px-2 py-1 rounded-md text-xs font-medium cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink border border-line-strong";
+const smallBtn = `shrink-0 whitespace-nowrap ${actBtn}`;
 
 function Heading({ t, labelKey, tipKey }: { t: Translate; labelKey: string; tipKey?: string }) {
   return (
-    <span className="text-sm font-medium text-ink-2 flex items-center">
+    <span className="text-md text-ink-2 flex items-center">
       {t(labelKey)}
       {tipKey && <Tooltip text={t(tipKey)} />}
     </span>
@@ -71,30 +69,32 @@ function OverrideSlider({
   testId: string;
 }) {
   return (
-    <div className="space-y-1" data-testid={testId}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-ink-2">{t(labelKey)}</span>
-        {value === undefined ? (
+    <div data-testid={testId}>
+      {value === undefined ? (
+        <div className="flex min-h-10 items-center justify-between gap-3">
+          <span className="text-md text-ink-2">{t(labelKey)}</span>
           <span className="flex items-center gap-2">
-            <span className="text-xs text-ink-3">{t("splitShared", { value: shared })}</span>
+            <span className="text-sm text-ink-3">{t("splitShared", { value: shared })}</span>
             <button type="button" className={smallBtn} onClick={() => onChange(shared)}>
               {t("splitOverride")}
             </button>
           </span>
-        ) : (
-          <span className="flex items-center gap-2">
-            <span className="text-xs text-ink-2 tabular-nums">{value}</span>
+        </div>
+      ) : (
+        // --- plate-redesign --- the house slider row, the way back to the shared value before its field
+        <SliderRow
+          settingKey={`arena:${labelKey}`}
+          label={t(labelKey)}
+          value={value}
+          range={range}
+          rules={rulesForRange(range)}
+          onChange={onChange}
+          aside={
             <button type="button" className={smallBtn} onClick={() => onChange(undefined)}>
               {t("splitUseShared")}
             </button>
-          </span>
-        )}
-      </div>
-      {value !== undefined && (
-        <div className="flex items-center gap-2">
-          <SliderTrack settingKey={`arena:${labelKey}`} label={t(labelKey)} value={value} range={range} onChange={onChange} /* --- unlimited-sizes --- (the wide track with Wide sliders on) */ />
-          <NumberField value={value} onCommit={onChange} label={t(labelKey)} range={range} rules={rulesForRange(range)} settingKey={`arena:${labelKey}`} /* --- uncap-all --- */ />
-        </div>
+          }
+        />
       )}
     </div>
   );
@@ -116,9 +116,9 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
       <Searchable search={search} matches={matches} labelKey="splitArenaCount">
         <div className="space-y-2">
           <Heading t={t} labelKey="splitArenaCount" tipKey="splitArenaCountTip" />
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("splitArenaCount")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("splitArenaCount")}>
             {ARENA_COUNTS.map((n) => (
-              <button type="button" key={n} onClick={() => update({ arenaCount: n })} aria-pressed={s.arenaCount === n} className={pick(s.arenaCount === n)}>
+              <button type="button" key={n} onClick={() => update({ arenaCount: n })} aria-pressed={s.arenaCount === n} className={segCell(s.arenaCount === n)}>
                 {n}
               </button>
             ))}
@@ -128,9 +128,9 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
       <Searchable search={search} matches={matches} labelKey="splitLayout">
         <div className="space-y-2">
           <Heading t={t} labelKey="splitLayout" tipKey="splitLayoutTip" />
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("splitLayout")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("splitLayout")}>
             {ARENA_LAYOUTS.map((id) => (
-              <button type="button" key={id} disabled={s.arenaCount < 2} onClick={() => update({ arenaLayout: id })} aria-pressed={s.arenaLayout === id} className={pick(s.arenaLayout === id)}>
+              <button type="button" key={id} disabled={s.arenaCount < 2} onClick={() => update({ arenaLayout: id })} aria-pressed={s.arenaLayout === id} className={segCell(s.arenaLayout === id)}>
                 {t(LAYOUT_LABELS[id].key)}
               </button>
             ))}
@@ -140,9 +140,9 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
       <Searchable search={search} matches={matches} labelKey="splitSound">
         <div className="space-y-2">
           <Heading t={t} labelKey="splitSound" tipKey="splitSoundTip" />
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("splitSound")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("splitSound")}>
             {SOUND_ARENAS.map((id) => (
-              <button type="button" key={id} disabled={s.arenaCount < 2} onClick={() => update({ soundArena: id })} aria-pressed={s.soundArena === id} className={pick(s.soundArena === id)}>
+              <button type="button" key={id} disabled={s.arenaCount < 2} onClick={() => update({ soundArena: id })} aria-pressed={s.soundArena === id} className={segCell(s.soundArena === id)}>
                 {t(SOUND_LABELS[id].key)}
               </button>
             ))}
@@ -162,7 +162,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                 </div>
                 <Searchable search={search} matches={matches} labelKey="splitArenaLabel">
                   <label className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink-2">{t("splitArenaLabel")}</span>
+                    <span className="text-md text-ink-2">{t("splitArenaLabel")}</span>
                     <input
                       type="text"
                       value={s.arenas[i]?.label ?? ""}
@@ -179,7 +179,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                     <p className="text-xs text-ink-3 leading-snug">{t("splitArenaModeFirst")}</p>
                   ) : (
                     <label className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-ink-2">{t("splitArenaMode")}</span>
+                      <span className="text-md text-ink-2">{t("splitArenaMode")}</span>
                       <select
                         value={arena.mode ?? ""}
                         onChange={(e) => setArena(i, { mode: isModeId(e.target.value) ? e.target.value : undefined })}
@@ -198,7 +198,7 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                 </Searchable>
                 <Searchable search={search} matches={matches} labelKey="splitArenaSeed">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink-2 flex items-center">
+                    <span className="text-md text-ink-2 flex items-center">
                       {t("splitArenaSeed")}
                       <Tooltip text={t("splitArenaSeedTip")} />
                     </span>
@@ -237,15 +237,9 @@ export default function ArenasSection({ t, search, matches, settings: s, update,
                 </Searchable>
                 <Searchable search={search} matches={matches} labelKey="splitArenaBallColor">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-ink-2">{t("splitArenaBallColor")}</span>
+                    <span className="text-md text-ink-2">{t("splitArenaBallColor")}</span>
                     <span className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={color}
-                        onChange={(e) => setArena(i, { ballColor: e.target.value.toLowerCase() })}
-                        className="w-10 h-7 bg-surface-2 rounded-md cursor-pointer border border-line-strong"
-                        aria-label={`${t("splitArenaN", { n: i + 1 })} – ${t("splitArenaBallColor")}`}
-                      />
+                      <ColorPicker value={color} onChange={(v) => setArena(i, { ballColor: v.toLowerCase() })} label={`${t("splitArenaN", { n: i + 1 })} – ${t("splitArenaBallColor")}`} />
                       {arena.ballColor !== undefined ? (
                         <button type="button" className={smallBtn} onClick={() => setArena(i, { ballColor: undefined })}>
                           {t("splitUseShared")}

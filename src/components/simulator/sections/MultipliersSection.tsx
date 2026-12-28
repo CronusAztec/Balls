@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CLONE_MODES, MULTIPLIER_COLORS, PICKUP_FACTORS, PICKUP_KINDS, PICKUP_MODES, SMASH_MODES, parsePickupTypes, type PickupKind } from "@/lib/physics/multipliers";
 import { SlowMotionOffNote } from "./UnlimitedSection"; // --- slow-motion ---
@@ -68,7 +68,7 @@ export default function MultipliersSection({ t, search, matches, settings: s, up
           <Slider t={t} search={search} matches={matches} labelKey="pickupRate" tipKey="pickupRateTip" value={s.pickupRate} range={RANGES.pickupRate} onChange={(v) => update({ pickupRate: v })} display={t("pickupRateValue", { rate: s.pickupRate.toFixed(1) })} />
           <Searchable search={search} matches={matches} labelKey="pickupTypes">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("pickupTypes")}
                 <Tooltip text={t("pickupTypesTip")} />
               </label>
@@ -84,7 +84,7 @@ export default function MultipliersSection({ t, search, matches, settings: s, up
                       aria-pressed={on}
                       disabled={unavailable}
                       title={unavailable ? t("pickupBallsUnavailable") : undefined}
-                      className={`px-1 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${on ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                      className={chipBtn(on)}
                       style={on ? { boxShadow: `inset 0 0 0 2px ${MULTIPLIER_COLORS[kind]}` } : undefined}
                     >
                       x{PICKUP_FACTORS[kind]} {t(KIND_OPTIONS[kind].labelKey)}

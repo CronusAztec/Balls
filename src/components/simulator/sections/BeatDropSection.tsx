@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import type { PaintBeatInfo } from "./PicturePaintSection";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BEAT_DROP_COLOR_MODES, BEAT_DROP_SOUNDS, beatDropRunInfo, beatDropSettingsOf, parseBeatDropKinds, toggleBeatDropKind, type BeatDropColorMode, type BeatDropSound } from "@/lib/physics/modes/beatDrop";
@@ -49,7 +49,6 @@ const COLOR_OPTIONS: Record<BeatDropColorMode, { labelKey: string }> = {
   team: { labelKey: "bdColorTeam" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Beat Drop" controls (feature beat-drop), shown in the Mode row while Beat Drop is the mode (and in the Ball section while
@@ -78,7 +77,7 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
       )}
       <Searchable search={search} matches={matches} labelKey="bdKinds">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("bdKinds")}
             <Tooltip text={t("bdKindsTip")} />
           </label>
@@ -86,7 +85,7 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
             {BEAT_DROP_KINDS.map((id) => {
               const on = kinds.includes(id);
               return (
-                <button type="button" key={id} onClick={() => update({ bdKinds: toggleBeatDropKind(s.bdKinds, id) })} aria-pressed={on} className={pick(on)}>
+                <button type="button" key={id} onClick={() => update({ bdKinds: toggleBeatDropKind(s.bdKinds, id) })} aria-pressed={on} className={chipBtn(on)}>
                   {t(KIND_OPTIONS[id].labelKey)}
                 </button>
               );
@@ -97,13 +96,13 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
       <Slider t={t} search={search} matches={matches} labelKey="bdDrift" tipKey="bdDriftTip" value={s.bdDrift} range={RANGES.bdDrift} onChange={(v) => update({ bdDrift: v })} display={`${Math.round(100 * s.bdDrift)}%`} />
       <Searchable search={search} matches={matches} labelKey="bdScroll">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("bdScroll")}
             <Tooltip text={t("bdScrollTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("bdScroll")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("bdScroll")}>
             {BEAT_DROP_SCROLLS.map((id) => (
-              <button type="button" key={id} onClick={() => update({ bdScroll: id })} aria-pressed={s.bdScroll === id} className={pick(s.bdScroll === id)}>
+              <button type="button" key={id} onClick={() => update({ bdScroll: id })} aria-pressed={s.bdScroll === id} className={segCell(s.bdScroll === id)}>
                 {t(SCROLL_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -114,13 +113,13 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
       <Slider t={t} search={search} matches={matches} labelKey="bdAnticipation" tipKey="bdAnticipationTip" value={s.bdAnticipation} range={RANGES.bdAnticipation} onChange={(v) => update({ bdAnticipation: v })} display={t("bdBeats", { value: s.bdAnticipation.toFixed(2) })} plays={anticipation} playsDisplay={t("bdBeats", { value: anticipation.toFixed(2) })} />
       <Searchable search={search} matches={matches} labelKey="bdSound">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("bdSound")}
             <Tooltip text={t("bdSoundTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("bdSound")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("bdSound")}>
             {BEAT_DROP_SOUNDS.map((id) => (
-              <button type="button" key={id} onClick={() => update({ bdSound: id })} aria-pressed={s.bdSound === id} className={pick(s.bdSound === id)}>
+              <button type="button" key={id} onClick={() => update({ bdSound: id })} aria-pressed={s.bdSound === id} className={segCell(s.bdSound === id)}>
                 {t(SOUND_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -129,13 +128,13 @@ export default function BeatDropSection({ t, search, matches, settings: s, updat
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="bdColorMode">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("bdColorMode")}
             <Tooltip text={t("bdColorModeTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("bdColorMode")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("bdColorMode")}>
             {BEAT_DROP_COLOR_MODES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ bdColorMode: id })} aria-pressed={s.bdColorMode === id} className={pick(s.bdColorMode === id)}>
+              <button type="button" key={id} onClick={() => update({ bdColorMode: id })} aria-pressed={s.bdColorMode === id} className={segCell(s.bdColorMode === id)}>
                 {t(COLOR_OPTIONS[id].labelKey)}
               </button>
             ))}

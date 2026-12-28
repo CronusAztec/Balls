@@ -110,7 +110,7 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
 
   return (
     <div className={`space-y-2 rounded border border-line p-2 ${enabled ? "" : "opacity-70"}`} data-testid="fl-custom-sounds" data-fl-clips={keys} data-fl-clip-played={played}>
-      <p className="text-sm font-medium text-ink-2">
+      <p className="text-sm font-medium text-ink-3">
         {t("flClipPanel")}
         <Tooltip text={t("flClipPanelTip")} />
       </p>

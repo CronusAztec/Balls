@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { stripIpcPrefix } from "@/lib/desktop/errors"; // --- desktop-ai-fix ---
 import { buttonClass } from "@/components/ui/Button";
 import UiChip from "@/components/ui/Chip";
+import { segBox, segCell } from "../ControlPrimitives";
 
 /* --- desktop-exe --- Small building blocks of the Desktop group.
    --- plate-redesign --- The kit's own (components/ui): the solid button for a tab's one main action, outlined buttons beside
@@ -46,6 +47,23 @@ export function Chip({ on, onClick, children, testId }: { on: boolean; onClick: 
     <UiChip pressed={on} onClick={onClick} data-testid={testId}>
       {children}
     </UiChip>
+  );
+}
+
+/** --- plate-redesign --- One of a few: the settings panel's joined box, its chosen cell filled. (A Chip is one of several that may be on together.) */
+export function Segments({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className={`${segBox} inline-flex max-w-full flex-wrap`}>
+      {children}
+    </div>
+  );
+}
+
+export function Segment({ on, onClick, children, testId }: { on: boolean; onClick: () => void; children: ReactNode; testId?: string }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={`min-h-8 px-2.5! whitespace-nowrap [@media(pointer:coarse)]:min-h-11 ${segCell(on)}`} data-testid={testId}>
+      {children}
+    </button>
   );
 }
 

@@ -8,6 +8,7 @@ import { aboutText, installKind, updatesMode } from "@/lib/desktop/aboutText"; /
 import { buildLabel } from "@/lib/buildInfo"; // --- build-identity ---
 import { SITE_NAME, pageUrl } from "@/lib/site"; // --- build-identity ---
 import { Card, errorText, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 import { updateReadyKey, updateWaitKey } from "@/lib/desktop/updateButton"; // --- manual-update --- the wait note and the ready line follow the preference
 
 /*
@@ -200,7 +201,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
           </details>
         )}
         <div className="flex gap-2 items-center">
-          <select className={inputClass} value={prefs.encoderOverride} onChange={(e) => onPrefs({ encoderOverride: e.target.value })} aria-label={t("encoderOverride")}>
+          <select className={selectClass} value={prefs.encoderOverride} onChange={(e) => onPrefs({ encoderOverride: e.target.value })} aria-label={t("encoderOverride")}>
             <option value="">{t("encoderAuto")}</option>
             {probe?.encoders
               .filter((e) => e.listed && e.codec === "h264")
@@ -210,7 +211,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
                 </option>
               ))}
           </select>
-          <span className="text-xs text-ink-3">{t("encoderOverride")}</span>
+          <span className="shrink-0 text-xs whitespace-nowrap text-ink-3">{t("encoderOverride")}</span>
         </div>
         <div className="flex gap-2">
           <input className={`${inputClass} flex-1`} value={ffmpegPath} placeholder={t("ffmpegPathPlaceholder")} onChange={(e) => setFfmpegPath(e.target.value)} aria-label={t("ffmpegPath")} />

@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CAPTION_WINNER_TOKEN, MAX_CAPTIONS, defaultCaption } from "@/lib/captions";
 import { rosterPatch } from "@/lib/teams";
@@ -61,7 +61,6 @@ const PRESET_LABELS: Record<LcPresetId, string> = {
 // --- land-claim-pyramid ---
 const PYRAMID_PRESET_LABELS: Record<LcpPresetId, string> = { pyramid1144: "lcPresetPyramid1144" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Land Claim" controls (feature land-claim), shown in the Mode row while the mode is active (and in the Ball section while
@@ -93,7 +92,7 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("lcDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="lcPreset">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("lcPreset")}
             <Tooltip text={t("lcPresetTip")} />
           </label>
@@ -126,13 +125,13 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
       {wall /* --- land-claim-pyramid --- (the rule and the arena are the wall's: a pyramid knocks) */ && (
       <Searchable search={search} matches={matches} labelKey="lcRule">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("lcRule")}
             <Tooltip text={t("lcRuleTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("lcRule")} data-testid="lc-rule">
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("lcRule")} data-testid="lc-rule">
             {LC_RULES.map((rule) => (
-              <button type="button" key={rule} onClick={() => update({ lcRule: rule })} aria-pressed={s.lcRule === rule} className={pick(s.lcRule === rule)} data-rule={rule}>
+              <button type="button" key={rule} onClick={() => update({ lcRule: rule })} aria-pressed={s.lcRule === rule} className={segCell(s.lcRule === rule)} data-rule={rule}>
                 <span aria-hidden="true">{RULE_OPTIONS[rule].icon}</span> {t(RULE_OPTIONS[rule].labelKey)}
               </button>
             ))}
@@ -144,13 +143,13 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
       {wall && (
       <Searchable search={search} matches={matches} labelKey="lcArena">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("lcArena")}
             <Tooltip text={t("lcArenaTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("lcArena")} data-testid="lc-arena">
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("lcArena")} data-testid="lc-arena">
             {LC_ARENAS.map((arena) => (
-              <button type="button" key={arena} onClick={() => update({ lcArena: arena })} aria-pressed={s.lcArena === arena} className={pick(s.lcArena === arena)} data-arena={arena}>
+              <button type="button" key={arena} onClick={() => update({ lcArena: arena })} aria-pressed={s.lcArena === arena} className={segCell(s.lcArena === arena)} data-arena={arena}>
                 <span aria-hidden="true">{ARENA_OPTIONS[arena].icon}</span> {t(ARENA_OPTIONS[arena].labelKey)}
               </button>
             ))}
@@ -187,7 +186,7 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
       />
       <Searchable search={search} matches={matches} labelKey="lcTitle">
         <div className="space-y-2">
-          <label htmlFor={titleId} className="text-sm font-medium text-ink-2">
+          <label htmlFor={titleId} className="text-md text-ink-2">
             {t("lcTitle")}
             <Tooltip text={t("lcTitleTip")} />
           </label>

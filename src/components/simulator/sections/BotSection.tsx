@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { offBtn, onBtn, ProgressLine, rowBtn, Searchable, selectClass, SliderTrack, switchButton, SwitchTrack, type Matcher, type Translate } from "../ControlPrimitives";
+import { ProgressLine, rowBtn, Searchable, selectClass, switchButton, SwitchTrack, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { CLIP_CEILING } from "@/lib/uncap"; // --- unlimited-sizes --- (the wide track of a clip count ends at its ceiling)
 import { BOT_FAMILIES, BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, recipeById, type BotFamily, type EndingChoice, type LengthBucket } from "@/lib/bot/playbook";
@@ -14,7 +14,6 @@ import { TEMPLATE_FORMAT_IDS, TEMPLATE_FORMATS, endingsAlternate, templateById, 
 import type { ModeId } from "@/lib/physics/types";
 import { modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
 import type { BotClarity, BotPanelProps } from "../useViralBot";
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
 export type { BotPanelProps } from "../useViralBot";
@@ -187,28 +186,22 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
   return (
     <Searchable search={search} matches={matches} labelKey="viralBot">
       <div className="space-y-3 border-t border-line pt-3" data-bot={status} data-bot-clips={plan?.clips.length ?? 0} data-bot-rendered={bot.render.done} data-bot-watermarked={bot.render.watermarked /* --- bot-templates --- the last render's watermarked clips */}>
-        <span className="flex items-center text-md font-semibold text-ink">
+        <span className="flex items-center text-sm font-medium text-ink-3">
           {t("viralBot")}
           <Tooltip text={t("viralBotTip")} />
         </span>
         <p className="text-xs text-ink-3 leading-snug">{b("intro")}</p>
 
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label={b("platform")}>
+        <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={b("platform")}>
           {BOT_PLATFORMS.map((p) => (
-            <button key={p} type="button" aria-pressed={o.platform === p} disabled={busy} onClick={() => bot.setOptions(platformSwitched(o, p)) /* --- bot-templates --- (studio2 review round 2, 1) */} className={`min-h-9 rounded-md px-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 ${o.platform === p ? onBtn : offBtn}`}>
+            <button key={p} type="button" aria-pressed={o.platform === p} disabled={busy} onClick={() => bot.setOptions(platformSwitched(o, p)) /* --- bot-templates --- (studio2 review round 2, 1) */} className={segCell(o.platform === p)}>
               {b(`platforms.${p}`)}
             </button>
           ))}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="flex items-center justify-between text-sm text-ink-2" htmlFor="bot-count">
-            <span>{b("count")}</span>
-            <span className="text-ink-3 tabular-nums">{o.count}</span>
-          </label>
-          <SliderTrack id="bot-count" settingKey="botCount" label={b("count")} value={o.count} range={BOT_COUNT_RANGE} onChange={(v) => bot.setOptions({ count: v })} disabled={busy} top={CLIP_CEILING} /* --- unlimited-sizes --- (a plan renders at most its clips' ceiling: the wide track ends there) */ />
-          <NumberField value={o.count} onCommit={(v) => bot.setOptions({ count: v })} label={b("count")} range={BOT_COUNT_RANGE} rules={{ min: BOT_COUNT_RANGE.min, integer: true }} disabled={busy} settingKey="botCount" /* --- uncap-all --- */ />
-        </div>
+        {/* --- unlimited-sizes --- (a plan renders at most its clips' ceiling: the wide track ends there) */}
+        <SliderRow id="bot-count" settingKey="botCount" label={b("count")} value={o.count} range={BOT_COUNT_RANGE} rules={{ min: BOT_COUNT_RANGE.min, integer: true }} onChange={(v) => bot.setOptions({ count: v })} disabled={busy} top={CLIP_CEILING} />
 
         {/* --- planner-selects --- (round five sweep) one select a row: three abreast in the panel's column cut their chosen
             words at 1280 px in English, Polish and Spanish */}

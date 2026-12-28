@@ -41,7 +41,7 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
         ] as const).map(([key, id, value, set]) => (
           <Searchable key={key} search={search} matches={matches} labelKey={key}>
             <div className="space-y-1.5">
-              <label htmlFor={id} className="text-sm font-medium text-ink-2 flex items-center">
+              <label htmlFor={id} className="text-md text-ink-2 flex items-center">
                 {t(key)}
                 <Tooltip text={t(`${key}Tip`)} />
               </label>

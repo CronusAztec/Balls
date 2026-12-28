@@ -84,7 +84,7 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
     <>
       <Searchable search={search} matches={matches} labelKey="musicBed">
         <div className="space-y-3 border-t border-line pt-3">
-          <label className="text-sm font-medium text-ink-2 flex items-center justify-between">
+          <label className="text-md text-ink-2 flex items-center justify-between">
             <span>
               {t("musicBed")}
               <Tooltip text={t("musicBedTip")} />

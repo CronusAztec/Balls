@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CS_LOOK, CS_PRESET_IDS, CS_PRESET_LABELS, colourSortPastCeiling, colourSortPresetFields, colourSortTotal, type CsPresetId } from "@/lib/physics/colourSortSettings";
 import { CS_BALL_CEILING, CS_RULES, colourSortCounts, type CsRule } from "@/lib/physics/modes/colourSort";
@@ -26,7 +26,6 @@ const RULE_OPTIONS: Record<CsRule, { labelKey: string; hintKey: string }> = {
   bothWaysNotOwn: { labelKey: "csRuleBothWaysNotOwn", hintKey: "csHintBothWaysNotOwn" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * The section's translator: a key of the `ColourSort` namespace (this block's labels, tips and presets), else the Controls
@@ -65,7 +64,7 @@ export default function ColourSortSection({ t: controls, search, matches, settin
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("csDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="csPreset">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("csPreset")}
             <Tooltip text={t("csPresetTip")} />
           </label>
@@ -90,13 +89,13 @@ export default function ColourSortSection({ t: controls, search, matches, settin
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="csRule">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("csRule")}
             <Tooltip text={t("csRuleTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("csRule")} data-testid="cs-rule">
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("csRule")} data-testid="cs-rule">
             {CS_RULES.map((rule) => (
-              <button type="button" key={rule} onClick={() => update({ csRule: rule })} aria-pressed={s.csRule === rule} className={pick(s.csRule === rule)} data-rule={rule}>
+              <button type="button" key={rule} onClick={() => update({ csRule: rule })} aria-pressed={s.csRule === rule} className={segCell(s.csRule === rule)} data-rule={rule}>
                 {t(RULE_OPTIONS[rule].labelKey)}
               </button>
             ))}

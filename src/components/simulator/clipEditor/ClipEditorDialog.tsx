@@ -17,8 +17,7 @@ import { clipEditErrorKey, liveProgress, openSourceVideo, renderClipEdit, seekVi
 import { genesOfEditorCut } from "@/lib/insights/genes"; // --- insights ---
 import { shownHookOf } from "@/lib/insights/score"; // --- insights --- (review fix) the hook the clip shows: its cut is told apart from that
 import { CLIP_EDIT_OUTPUT, CLIP_EDIT_RANGES, CLIP_EDIT_TEXT_MAX, DEFAULT_CLIP_EDIT, clipEditTrack, clipTimeline, editFileName, fitClipEdit, hasStoredClipEdit, loadClipEdit, localClipEdit, parseClipEdit, saveClipEdit, sourceTimeAt, type ClipEditNumberKey, type ClipEditSpec } from "@/lib/clipEdit/spec";
-import { SliderTrack } from "@/components/simulator/ControlPrimitives"; // --- review fix (unlimited-sizes) --- (the wide tracks)
-import NumberField from "@/components/simulator/NumberField"; // --- review fix (unlimited-sizes) --- (any start, length, crop-in or card)
+import { SliderRow } from "@/components/simulator/ControlPrimitives"; // --- review fix (unlimited-sizes) --- (the wide tracks)
 
 /*
  * --- clip-editor --- The Clip editor: a finished video (a fast export, a recording, a file, the Windows app's Library)
@@ -316,17 +315,11 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     // crop-in; the number field takes any value from the spec's floor up (parseClipEdit())
     const { range, top } = clipEditTrack(key, sourceTop);
     const waits = unread && (key === "startSec" || key === "lengthSec"); // (1.21.1) their room stays, so nothing moves as they come
+    // --- plate-redesign --- (the studio's own slider row: the name, its value with the unit in the field, the track under them)
+    // --- clip-a11y --- the track's name is the label alone (it does not change on every step) and the value is said as it is shown
     return (
-      <div className="block text-sm text-ink-2 space-y-1.5">
-        <span className={`flex justify-between${waits ? " [&>:last-child]:invisible" : ""}`}>
-          <span>{label}</span>
-          <span className="tabular-nums text-ink">{format(fitted[key])}</span>
-        </span>
-        <div className={`flex items-center gap-2${waits ? " invisible" : ""}`}>
-          {/* --- clip-a11y --- the name is the label alone (it does not change on every step) and the value is said as it is shown */}
-          <SliderTrack settingKey={`clipEdit:${key}`} label={label} value={fitted[key]} range={range} top={top} onChange={(v) => set(key, v)} disabled={busy} valueText={format(fitted[key])} className="flex-1 min-w-0 accent-accent" testId={`clip-edit-${key}`} />
-          <NumberField value={fitted[key]} onCommit={(v) => set(key, v)} label={label} range={range} rules={{ min: CLIP_EDIT_RANGES[key].min }} disabled={busy} settingKey={`clipEdit:${key}`} className="w-16" testId={`clip-edit-${key}-value`} />
-        </div>
+      <div className={waits ? "[&_[data-field-unit]]:invisible [&_input]:invisible [&_label>:last-child]:invisible" : undefined}>
+        <SliderRow settingKey={`clipEdit:${key}`} label={label} value={fitted[key]} range={range} top={top} display={format(fitted[key])} valueText={format(fitted[key])} onChange={(v) => set(key, v)} rules={{ min: CLIP_EDIT_RANGES[key].min }} disabled={busy} testId={`clip-edit-${key}`} fieldTestId={`clip-edit-${key}-value`} />
       </div>
     );
   };

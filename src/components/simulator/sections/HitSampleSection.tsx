@@ -71,7 +71,7 @@ export default function HitSampleSection({ t, search, matches, settings: s, upda
     <>
       <Searchable search={search} matches={matches} labelKey="hitSample">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="hit-sample-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="hit-sample-select">
             {t("hitSample")}
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{t("hitSampleDesc")}</p>
@@ -98,7 +98,7 @@ export default function HitSampleSection({ t, search, matches, settings: s, upda
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="importHitSample">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">{t("importHitSample")}</label>
+          <label className="flex items-center text-md text-ink-2">{t("importHitSample")}</label>
           <AudioDropZone inputId="hit-sample-input" idleText={t("chooseHitSampleFile")} dragText={t("dropHitSampleHere")} onFile={onUpload} />
         </div>
       </Searchable>

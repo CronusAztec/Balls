@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { MAX_CUP_TITLE_LENGTH, RACE_CAMERAS, RACE_SHAPES, type RaceCamera, type RaceShape } from "@/lib/physics/modes/race";
 import { RACE_FEATURES, resolveRaceTrackSettings, type RaceFeature } from "@/lib/physics/raceTrack";
@@ -41,7 +41,6 @@ const FEATURE_LABELS: Record<RaceFeature, string> = {
   gates: "rcFeatureGates",
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 function GroupTitle({ children }: { children: string }) {
   return <p className="pt-1 text-sm font-medium text-ink-3">{children}</p>;
@@ -88,13 +87,13 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       <Slider t={t} search={search} matches={matches} labelKey="rcRacers" tipKey="rcRacersTip" value={s.rcRacers} range={RANGES.rcRacers} onChange={(v) => update({ rcRacers: v, rcWinner: s.rcWinner >= v ? -1 : s.rcWinner })} display={String(s.rcRacers)} />
       <Searchable search={search} matches={matches} labelKey="rcShape">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rcShape")}
             <Tooltip text={t("rcShapeTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rcShape")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rcShape")}>
             {RACE_SHAPES.map((shape) => (
-              <button type="button" key={shape} onClick={() => update({ rcShape: shape })} aria-pressed={s.rcShape === shape} className={pick(s.rcShape === shape)}>
+              <button type="button" key={shape} onClick={() => update({ rcShape: shape })} aria-pressed={s.rcShape === shape} className={segCell(s.rcShape === shape)}>
                 {t(SHAPE_OPTIONS[shape].labelKey)}
               </button>
             ))}
@@ -118,7 +117,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       <Slider t={t} search={search} matches={matches} labelKey="rcLaps" tipKey="rcLapsTip" value={s.rcLaps} range={RANGES.rcLaps} onChange={(v) => update({ rcLaps: v })} display={String(s.rcLaps)} />
       <Searchable search={search} matches={matches} labelKey="rcFeature">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="race-feature">
+          <label className="flex items-center text-md text-ink-2" htmlFor="race-feature">
             {t("rcFeature")}
             <Tooltip text={t("rcFeatureTip")} />
           </label>
@@ -134,13 +133,13 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && <GroupTitle>{t("rcGroupView")}</GroupTitle>}
       <Searchable search={search} matches={matches} labelKey="rcCamera">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rcCamera")}
             <Tooltip text={t("rcCameraTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rcCamera")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rcCamera")}>
             {RACE_CAMERAS.map((camera) => (
-              <button type="button" key={camera} onClick={() => update({ rcCamera: camera })} aria-pressed={s.rcCamera === camera} className={pick(s.rcCamera === camera)}>
+              <button type="button" key={camera} onClick={() => update({ rcCamera: camera })} aria-pressed={s.rcCamera === camera} className={segCell(s.rcCamera === camera)}>
                 {t(CAMERA_OPTIONS[camera].labelKey)}
               </button>
             ))}
@@ -161,7 +160,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
         <>
           <Searchable search={search} matches={matches} labelKey="rcCupTitle">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2" htmlFor="race-cup-title">
+              <label className="flex items-center text-md text-ink-2" htmlFor="race-cup-title">
                 {t("rcCupTitle")}
                 <Tooltip text={t("rcCupTitleTip")} />
               </label>
@@ -192,7 +191,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && <GroupTitle>{t("rcGroupRig")}</GroupTitle>}
       <Searchable search={search} matches={matches} labelKey="rcWinner">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="race-winner">
+          <label className="flex items-center text-md text-ink-2" htmlFor="race-winner">
             {t("rcWinner")}
             <Tooltip text={t("rcWinnerTip")} />
           </label>

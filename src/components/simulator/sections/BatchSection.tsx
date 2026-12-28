@@ -2,8 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { offBtn, onBtn, ProgressLine, rowBtn, rowIconBtn, Searchable, selectClass, SliderTrack, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
-import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign --- // --- unlimited-sizes --- (SliderTrack)
+import { ProgressLine, rowBtn, rowIconBtn, Searchable, selectClass, Toggle, segBox, segCell, SliderRow, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { CLIP_CEILING } from "@/lib/uncap"; // --- unlimited-sizes --- (the wide track of a clip count ends at its ceiling)
 import { BATCH_COUNT_RANGE, MAX_BATCH_JOBS, SWEEP_KEYS, SWEEP_STEPS_LIMIT, SWEEP_STEPS_RANGE, formatElapsed, isSweepKey, sweepDefaults, sweepRange, sweepValues, type BatchSource, type BatchVariantKind } from "@/lib/recording/batch";
 import { MODE_CARD_ORDER } from "@/lib/modes";
@@ -49,9 +49,9 @@ function SweepField({ label, ...field }: { label: string } & Omit<NumberFieldPro
 
 function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={label}>
+    <div className={`${segBox} grid ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={`px-2 py-2 rounded text-xs font-medium transition-colors cursor-pointer ${value === o.id ? onBtn : offBtn}`}>
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={segCell(value === o.id)}>
           {o.label}
         </button>
       ))}
@@ -116,7 +116,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
   return (
     <Searchable search={search} matches={matches} labelKey="batchRender">
       <div className="space-y-3 border-t border-line pt-3" data-batch={run.status} data-batch-done={done} data-batch-total={run.jobs.length}>
-        <span className="flex items-center text-md font-semibold text-ink">
+        <span className="flex items-center text-sm font-medium text-ink-3">
           {t("batchRender")}
           <Tooltip text={t("batchRenderTip")} />
         </span>
@@ -133,14 +133,8 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               ]}
             />
             {d.source === "random" ? (
-              <div className="space-y-1.5">
-                <label className="text-xs text-ink-2 flex items-center justify-between" htmlFor="batch-count">
-                  <span>{b("count")}</span>
-                  <span className="text-ink-3 tabular-nums">{b("countValue", { count: d.count })}</span>
-                </label>
-                <SliderTrack id="batch-count" settingKey="batchCount" label={b("count")} value={d.count} range={BATCH_COUNT_RANGE} onChange={(v) => set({ count: v })} top={CLIP_CEILING} /* --- unlimited-sizes --- (a batch holds at most its clips' ceiling: the track ends there) */ />
-                <UncapNumberField value={d.count} onCommit={(v) => set({ count: v })} label={b("count")} range={BATCH_COUNT_RANGE} rules={{ min: BATCH_COUNT_RANGE.min, integer: true }} settingKey="batchCount" /* --- uncap-all --- */ />
-              </div>
+              // --- unlimited-sizes --- (a batch holds at most its clips' ceiling: the track ends there)
+              <SliderRow id="batch-count" settingKey="batchCount" label={b("count")} valueText={b("countValue", { count: d.count })} value={d.count} range={BATCH_COUNT_RANGE} rules={{ min: BATCH_COUNT_RANGE.min, integer: true }} onChange={(v) => set({ count: v })} top={CLIP_CEILING} />
             ) : (
               <div className="space-y-1.5">
                 <label className="text-xs text-ink-2 flex items-center" htmlFor="batch-list">
@@ -195,7 +189,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                         type="button"
                         aria-pressed={on}
                         onClick={() => set({ modes: on ? d.modes.filter((m) => m !== mode) : [...d.modes, mode] })}
-                        className={`px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${on ? onBtn : offBtn}`}
+                        className={chipBtn(on)}
                       >
                         {modeLabel(t, mode)}
                       </button>

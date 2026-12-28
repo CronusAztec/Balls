@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, SliderTrack, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, Slider, selectClass, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import type { ControlSection } from "../Controls";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -18,7 +18,6 @@ import {
   type EditorObstacle,
   type ObstacleKind,
 } from "@/lib/physics/obstacleEditor";
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
 import { formatCompact } from "@/lib/uncap"; // --- review fix (uncap-all) ---
 
 export interface ObstaclesSectionProps {
@@ -54,12 +53,8 @@ function coordinate(v: number): string {
  */
 function RowSlider({ label, ariaLabel, value, range, display, onChange, signed = false }: { label: string; ariaLabel?: string; value: number; range: { min: number; max: number; step: number }; display: string; onChange: (v: number) => void; signed?: boolean }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-ink-2">
-      <span className="w-14 shrink-0 truncate">{label}</span>
-      <SliderTrack settingKey={`obstacle:${label}`} label={ariaLabel ?? label} value={value} range={range} onChange={onChange} className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded appearance-none cursor-pointer" /* --- unlimited-sizes --- */ />
-      <span className="w-14 shrink-0 text-right num text-ink-3">{display}</span>
-      <NumberField value={value} onCommit={onChange} label={label} range={range} rules={signed ? {} : { min: range.min }} settingKey={`obstacle:${label}`} className="w-16" /* --- uncap-all --- */ />
-    </label>
+    // --- plate-redesign --- the house slider row
+    <SliderRow settingKey={`obstacle:${label}`} label={label} name={ariaLabel} value={value} range={range} display={display} onChange={onChange} rules={signed ? {} : { min: range.min }} />
   );
 }
 
@@ -117,7 +112,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
       {!plays && <p className="text-xs text-warn/90 leading-relaxed">{t("obstaclesModeNote")}</p>}
       <Searchable search={search} matches={matches} labelKey="obstacleAdd">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="obstacle-kind-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="obstacle-kind-select">
             {t("obstacles")}
             <Tooltip text={t("obstaclesTip")} />
           </label>

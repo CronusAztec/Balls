@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { dropZone, offBtn, onBtn, Searchable, Slider, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, offBtn, onBtn, Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import type { VideoBeatsPanelProps } from "../useVideoBeats";
 import { MEDIA_ACCEPT } from "@/lib/audio/mediaImport";
 import { formatSongTime } from "@/lib/audio/slicer";
@@ -283,21 +283,21 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
     >
       <Searchable search={search} matches={matches} labelKey="vbSource">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2 flex items-center justify-between">
+          <label className="text-md text-ink-2 flex items-center justify-between">
             <span>
               {t("vbSource")}
               <Tooltip text={t("vbSourceTip")} />
             </span>
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{vb("desc")}</p>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("vbSource")}>
+          <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("vbSource")}>
             {BEAT_SOURCE_KINDS.map((kind) => (
               <button
                 type="button"
                 key={kind}
                 onClick={() => update({ beatSource: kind })}
                 aria-pressed={s.beatSource === kind}
-                className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.beatSource === kind ? onBtn : offBtn}`}
+                className={segCell(s.beatSource === kind)}
               >
                 {vb(SOURCE_LABELS[kind])}
               </button>
@@ -312,7 +312,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
 
       <Searchable search={search} matches={matches} labelKey="vbMedia">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("vbMedia")}
             <Tooltip text={t("vbMediaTip")} />
           </label>
@@ -402,7 +402,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
 
       <Searchable search={search} matches={matches} labelKey="vbMarkers">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2 flex items-center justify-between">
+          <label className="text-md text-ink-2 flex items-center justify-between">
             <span>
               {t("vbMarkers")}
               <Tooltip text={t("vbMarkersTip")} />

@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { SB_PALETTE, SB_RULES, SB_STYLES, type SbRule, type SbStyle } from "@/lib/physics/modes/stringBattle";
 import StringCircleSection, { STRING_CIRCLE_KEYS } from "./StringCircleSection"; // --- string-circle ---
@@ -38,7 +38,6 @@ const STYLE_OPTIONS: Record<SbStyle, { labelKey: string; hintKey: string }> = {
   circle: { labelKey: "sbStyleCircle", hintKey: "sbHintCircle" }, // --- string-circle ---
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "String Battle" controls (feature odd-string-battle), shown in the Mode row while the mode is active (and in the Ball
@@ -60,13 +59,13 @@ export default function StringBattleSection({ t, search, matches, settings: s, u
       {/* --- string-battle-alive --- the life rule: the strings (default) or the counted lives */}
       <Searchable search={search} matches={matches} labelKey="sbLife">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("sbLife")}
             <Tooltip text={t("sbLifeTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("sbLife")} data-testid="string-battle-life">
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("sbLife")} data-testid="string-battle-life">
             {SB_LIFE_RULES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ sbLife: id })} aria-pressed={s.sbLife === id} className={pick(s.sbLife === id)} data-life={id}>
+              <button type="button" key={id} onClick={() => update({ sbLife: id })} aria-pressed={s.sbLife === id} className={segCell(s.sbLife === id)} data-life={id}>
                 {t(LIFE_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -81,13 +80,13 @@ export default function StringBattleSection({ t, search, matches, settings: s, u
       {(!circle || all) && (
       <Searchable search={search} matches={matches} labelKey="sbRule">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("sbRule")}
             <Tooltip text={t("sbRuleTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("sbRule")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("sbRule")}>
             {SB_RULES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ sbRule: id })} aria-pressed={s.sbRule === id} className={pick(s.sbRule === id)}>
+              <button type="button" key={id} onClick={() => update({ sbRule: id })} aria-pressed={s.sbRule === id} className={segCell(s.sbRule === id)}>
                 {t(RULE_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -102,13 +101,13 @@ export default function StringBattleSection({ t, search, matches, settings: s, u
       )}
       <Searchable search={search} matches={matches} labelKey="sbStyle">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("sbStyle")}
             <Tooltip text={t("sbStyleTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("sbStyle")} /* --- string-circle --- (three styles) */>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("sbStyle")} /* --- string-circle --- (three styles) */>
             {SB_STYLES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ sbStyle: id })} aria-pressed={s.sbStyle === id} className={pick(s.sbStyle === id)}>
+              <button type="button" key={id} onClick={() => update({ sbStyle: id })} aria-pressed={s.sbStyle === id} className={segCell(s.sbStyle === id)}>
                 {t(STYLE_OPTIONS[id].labelKey)}
               </button>
             ))}

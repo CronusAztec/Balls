@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Tooltip from "./Tooltip";
-import { ColorPicker, dropZone, offBtn, onBtn, rainbowBtn, Searchable, selectClass, Slider, sliderStyle, SliderTrack, Toggle, TrackEnds } from "./ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack, TrackEnds: the hand-written tracks widen too)
+import { dropZone, Searchable, selectClass, Slider, sliderStyle, Toggle, segBox, segCell, SliderRow, chipBtn, ColorRow, SwitchRow } from "./ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack, TrackEnds: the hand-written tracks widen too)
 import BallDropSection, { BALL_DROP_KEYS } from "./sections/BallDropSection";
 import EscapeModeSection, { ESCAPE_MODE_KEYS_BY_MODE } from "./sections/EscapeModeSection"; // --- review fix (ui-i18n) ---
 import BallInteractionSection, { BALL_INTERACTION_KEYS } from "./sections/BallInteractionSection";
@@ -47,7 +47,7 @@ import { MUSIC_ADVANCED_KEYS } from "./sections/MusicSection"; // --- panel-basi
 import { SONG_SLICER_ADVANCED_KEYS } from "./sections/SongSlicerSection"; // --- panel-basics ---
 import { VIDEO_BEATS_ADVANCED_KEYS } from "./sections/VideoBeatsSection"; // --- panel-basics ---
 import { riggedConfigOf } from "@/lib/physics/rigged"; // --- rigged ---
-import TimelineSection, { TIMELINE_SECTION_KEYS, TimelineRangeInput, TimelineValueText } from "./sections/TimelineSection"; // --- timeline ---
+import TimelineSection, { TIMELINE_SECTION_KEYS } from "./sections/TimelineSection"; // --- timeline ---
 import { defaultTimelineSettings } from "@/lib/simulation/timeline"; // --- timeline ---
 // --- jdm-illusions --- the Circle Illusion block of the Mode row and the Wobbly Walls slider of the Visual section
 import IllusionSection, { ILLUSION_KEYS } from "./sections/IllusionSection";
@@ -119,8 +119,6 @@ import { defaultBounceMathFields } from "@/lib/simulation/bounceMath"; // --- bo
 
 // The Slider / Toggle / Searchable building blocks live in ControlPrimitives.tsx so feature sections can share them.
 export { sliderStyle };
-import NumberField from "./NumberField"; // --- uncap-all --- a number field next to every numeric control
-import { rulesForRange } from "./unlimitedSlider"; // --- uncap-all ---
 // --- site-redesign --- the studio's rail, panel and command palette
 import TabStrip, { type TabStripItem } from "@/components/ui/Tabs";
 import Button from "@/components/ui/Button";
@@ -672,19 +670,17 @@ export default function Controls(props: ControlsProps) {
     !props.ballEmoji &&
     ballRowsOf(s.mode, s).color && (
       <Searchable search={search} matches={matches} labelKey="ballColor">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-ink-2">{t("ballColor")}</span>
-            <button
-              type="button"
-              onClick={() => update({ rainbowBall: !s.rainbowBall })}
-              className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowBall ? rainbowBtn : offBtn}`}
-            >
+        <ColorRow
+          label={t("ballColor")}
+          value={s.ballColor}
+          onChange={(v) => update({ ballColor: v })}
+          open={!s.rainbowBall}
+          aside={
+            <button type="button" onClick={() => update({ rainbowBall: !s.rainbowBall })} aria-pressed={s.rainbowBall} className={chipBtn(s.rainbowBall)}>
               {t("rainbowSettings")}
             </button>
-          </div>
-          {!s.rainbowBall && <ColorPicker value={s.ballColor} onChange={(v) => update({ ballColor: v })} label={t("ballColor")} />}
-        </div>
+          }
+        />
       </Searchable>
     );
   const ballSpeedControl = () => ballRowsOf(s.mode, s).speed && <Slider t={t} search={search} matches={matches} labelKey="ballSpeed" tipKey="ballSpeedTip" value={s.ballSpeed} range={RANGES.ballSpeed} onChange={(v) => update({ ballSpeed: v })} />;
@@ -692,20 +688,8 @@ export default function Controls(props: ControlsProps) {
   const durationControl = () =>
     !props.simulationFound && (
       <Searchable search={search} matches={matches} labelKey="videoDuration">
-        <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2 flex items-center justify-between">
-            <span>
-              {t("durationSpan")}
-              <Tooltip text={t("durationTip")} />
-            </span>
-            <span className="text-ink-3">{s.recordingDuration}s</span>
-          </label>
-          <div className="flex items-center gap-2">
-            <SliderTrack settingKey="recordingDuration" label={t("durationSpan")} value={s.recordingDuration} range={RANGES.recordingDuration} onChange={(v) => update({ recordingDuration: v })} disabled={props.isRecording} /* --- unlimited-sizes --- */ />
-            <NumberField value={s.recordingDuration} onCommit={(v) => update({ recordingDuration: v })} label={t("durationSpan")} range={RANGES.recordingDuration} rules={rulesForRange(RANGES.recordingDuration, "recordingDuration")} disabled={props.isRecording} settingKey="recordingDuration" /* --- uncap-all --- (--- unlimited-sizes --- any length above 0) */ />
-          </div>
-          <TrackEnds settingKey="recordingDuration" range={RANGES.recordingDuration} min={t("minDuration")} max={t("maxDuration")} tip={t("comfortMarkTip")} /* --- unlimited-sizes --- (120s: a comfort mark on the wide track) */ />
-        </div>
+        {/* --- plate-redesign --- the house slider row (SliderRow): any length above 0 in its field, the comfort range's end a tick on the wide track */}
+        <SliderRow settingKey="recordingDuration" label={t("durationSpan")} tip={t("durationTip")} value={s.recordingDuration} range={RANGES.recordingDuration} display={`${s.recordingDuration}s`} onChange={(v) => update({ recordingDuration: v })} disabled={props.isRecording} />
       </Searchable>
     );
   const bannerTextControl = (key: "topText" | "bottomText", id = "") => {
@@ -713,7 +697,7 @@ export default function Controls(props: ControlsProps) {
     return (
       <Searchable key={key} search={search} matches={matches} labelKey={key}>
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2 flex items-center justify-between" htmlFor={`${id}${key}-input`}>
+          <label className="text-md text-ink-2 flex items-center justify-between" htmlFor={`${id}${key}-input`}>
             <span>
               {t(key)}
               <Tooltip text={t(tip)} />
@@ -842,7 +826,7 @@ export default function Controls(props: ControlsProps) {
       <BounceMathSection t={t} search={search} matches={matches} settings={s} update={update} panel={props.bounceMath} />
       <Searchable search={search} matches={matches} labelKey="ballEmoji">
         <div className="space-y-3">
-          <label className="text-sm font-medium text-ink-2">{t("ballEmoji")}</label>
+          <label className="flex items-center text-md text-ink-2">{t("ballEmoji")}</label>
           <div className="grid grid-cols-6 gap-1.5">
             {EMOJIS.map((emoji) => (
               <button
@@ -870,7 +854,7 @@ export default function Controls(props: ControlsProps) {
       {shows("customBallImage") && (
         <Searchable search={search} matches={matches} labelKey="customBallImage">
           <div className="space-y-3">
-            <label className="text-sm font-medium text-ink-2">{t("customBallImage")}</label>
+            <label className="flex items-center text-md text-ink-2">{t("customBallImage")}</label>
             {props.ballImage ? (
               <div className="flex items-center justify-between mt-1">
                 <div
@@ -936,21 +920,9 @@ export default function Controls(props: ControlsProps) {
               <div className="space-y-2">
                 <Toggle t={t} labelKey="rotation" tipKey="rotationTip" value={s.rotationEnabled} onChange={(v) => update({ rotationEnabled: v })} />
                 {s.rotationEnabled && (
-                  <>
-                    <label className="text-sm font-medium text-ink-2 flex items-center justify-between mt-2">
-                      <span>{t("rotationSpeed")}</span>
-                      {/* --- timeline --- the live value with the AUTO badge while keyframes drive the rotation speed */}
-                      <TimelineValueText t={t} labelKey="rotationSpeed" fallback={s.rotationSpeed.toFixed(1)} />
-                    </label>
-                    <TimelineRangeInput
-                      labelKey="rotationSpeed"
-                      value={s.rotationSpeed}
-                      range={RANGES.rotationSpeed}
-                      onChange={(v) => update({ rotationSpeed: v })}
-                      className="w-full h-2 bg-surface-2 rounded appearance-none cursor-pointer"
-                      ariaLabel={t("rotationSpeed")}
-                    />
-                  </>
+                  // --- timeline --- while keyframes drive the speed the row shows its live value, locked (Slider's own)
+                  // (--- plate-redesign --- the house slider row: no search of its own, the Searchable around it answers)
+                  <Slider t={t} search="" matches={matches} labelKey="rotationSpeed" value={s.rotationSpeed} range={RANGES.rotationSpeed} onChange={(v) => update({ rotationSpeed: v })} display={s.rotationSpeed.toFixed(1)} />
                 )}
               </div>
             </Searchable>
@@ -962,31 +934,25 @@ export default function Controls(props: ControlsProps) {
         {s.mode === "classic" && <RingEscapeSection t={t} search={search} matches={matches} settings={s} update={update} />}
         <Searchable search={search} matches={matches} labelKey="wallColor">
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-ink-2">{t("wallColor")}</span>
-              <button
-                type="button"
-                onClick={() => update({ rainbowWalls: !s.rainbowWalls })}
-                className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowWalls ? rainbowBtn : offBtn}`}
-              >
-                {t("rainbowSettings")}
-              </button>
-            </div>
-            {s.rainbowWalls ? (
-              <div className="flex gap-1 mt-1">
+            <ColorRow
+              label={t("wallColor")}
+              value={s.circleColor}
+              onChange={(v) => update({ circleColor: v })}
+              open={!s.rainbowWalls}
+              aside={
+                <button type="button" onClick={() => update({ rainbowWalls: !s.rainbowWalls })} aria-pressed={s.rainbowWalls} className={chipBtn(s.rainbowWalls)}>
+                  {t("rainbowSettings")}
+                </button>
+              }
+            />
+            {s.rainbowWalls && (
+              <div className={`${segBox} flex`} role="group" aria-label={t("wallColor")}>
                 {(["pulse", "gradient"] as const).map((mode) => (
-                  <button
-                    type="button"
-                    key={mode}
-                    onClick={() => update({ rainbowWallMode: mode })}
-                    className={`flex-1 px-2 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${s.rainbowWallMode === mode ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
-                  >
+                  <button type="button" key={mode} onClick={() => update({ rainbowWallMode: mode })} aria-pressed={s.rainbowWallMode === mode} className={`flex-1 ${segCell(s.rainbowWallMode === mode)}`}>
                     {t(mode)}
                   </button>
                 ))}
               </div>
-            ) : (
-              <ColorPicker value={s.circleColor} onChange={(v) => update({ circleColor: v })} label={t("wallColor")} />
             )}
           </div>
         </Searchable>
@@ -1000,7 +966,8 @@ export default function Controls(props: ControlsProps) {
       {/* --- themes: theme cards, background, particle style and trail colours at the top of the Visual section */}
       <ThemeSection t={t} search={search} matches={matches} settings={s} update={update} image={props.themeImage} />
       <Searchable search={search} matches={matches} labelKey="trails">
-        <div className="flex gap-2">
+        {/* --- plate-redesign --- on or off, as every other on/off setting: a switch at the row's end (the whole row is its button) */}
+        <div>
           {(
             [
               ["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails })],
@@ -1008,51 +975,18 @@ export default function Controls(props: ControlsProps) {
               ["wallGlow", "wallGlowTip", s.showWallGlow, () => update({ showWallGlow: !s.showWallGlow })],
             ] as const
           ).map(([key, tip, value, toggle]) => (
-            <button
-              type="button"
-              key={key}
-              onClick={toggle}
-              aria-pressed={value}
-              className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${value ? onBtn : offBtn}`}
-            >
-              {t(key)}
-              <Tooltip text={t(tip)} />
-            </button>
+            <SwitchRow key={key} label={t(key)} tip={t(tip)} on={value} onToggle={toggle} />
           ))}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="colorTrail">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => update({ colorTrail: !s.colorTrail })}
-            aria-pressed={s.colorTrail}
-            className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.colorTrail ? rainbowBtn : offBtn}`}
-          >
-            {t("colorTrail")}
-            <Tooltip text={t("colorTrailTip")} />
-          </button>
-          <button
-            type="button"
-            onClick={() => update({ reactiveBackground: !s.reactiveBackground })}
-            aria-pressed={s.reactiveBackground}
-            className={`flex-1 px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.reactiveBackground ? onBtn : offBtn}`}
-          >
-            {t("reactiveBg")}
-            <Tooltip text={t("reactiveBgTip")} />
-          </button>
+        <div>
+          <SwitchRow label={t("colorTrail")} tip={t("colorTrailTip")} on={s.colorTrail} onToggle={() => update({ colorTrail: !s.colorTrail })} />
+          <SwitchRow label={t("reactiveBg")} tip={t("reactiveBgTip")} on={s.reactiveBackground} onToggle={() => update({ reactiveBackground: !s.reactiveBackground })} />
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="cameraFollow">
-        <button
-          type="button"
-          onClick={() => update({ cameraFollow: !s.cameraFollow })}
-          aria-pressed={s.cameraFollow}
-          className={`w-full px-4 py-2 rounded font-medium transition-colors text-xs cursor-pointer ${s.cameraFollow ? onBtn : offBtn}`}
-        >
-          {t("cameraFollow")}
-          <Tooltip text={t("cameraFollowTip")} />
-        </button>
+        <SwitchRow label={t("cameraFollow")} tip={t("cameraFollowTip")} on={s.cameraFollow} onToggle={() => update({ cameraFollow: !s.cameraFollow })} />
       </Searchable>
       {/* --- camera --- the Camera group: zoom toward the ball, screen shake, slow motion on near misses, escape replay */}
       <CameraSection t={t} search={search} matches={matches} settings={s} update={update} />
@@ -1074,11 +1008,11 @@ export default function Controls(props: ControlsProps) {
       )}
       <Searchable search={search} matches={matches} labelKey="wallBreakEffect">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("wallBreakEffect")}
             <Tooltip text={t("wallBreakEffectTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1">
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("wallBreakEffect")}>
             {(
               [
                 ["confetti", "effectConfetti"],
@@ -1092,7 +1026,8 @@ export default function Controls(props: ControlsProps) {
                 type="button"
                 key={value}
                 onClick={() => update({ wallBreakStyle: value })}
-                className={`px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.wallBreakStyle === value ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                aria-pressed={s.wallBreakStyle === value}
+                className={segCell(s.wallBreakStyle === value)}
               >
                 {t(key)}
               </button>
@@ -1112,18 +1047,18 @@ export default function Controls(props: ControlsProps) {
       <div className="space-y-4">
         <Searchable search={search} matches={matches} labelKey="hitSoundMode">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("hitSoundMode")}
               <Tooltip text={t("hitSoundModeTip")} />
             </label>
-            <div className="flex gap-1" role="group" aria-label={t("hitSoundMode")}>
+            <div className={`${segBox} flex`} role="group" aria-label={t("hitSoundMode")}>
               {HIT_SOUND_MODES.map((mode) => (
                 <button
                   type="button"
                   key={mode}
                   onClick={() => update({ hitSoundMode: mode })}
                   aria-pressed={s.hitSoundMode === mode}
-                  className={`flex-1 px-2 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.hitSoundMode === mode ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                  className={`flex-1 ${segCell(s.hitSoundMode === mode)}`}
                 >
                   {mode === "tones" ? `${t("hitSoundModeTones")}` : `${t("hitSoundModeSample")}`}
                 </button>
@@ -1134,7 +1069,7 @@ export default function Controls(props: ControlsProps) {
         {showToneControls && (
           <Searchable search={search} matches={matches} labelKey="instrument">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2" htmlFor="instrument-select">
+              <label className="flex items-center text-md text-ink-2" htmlFor="instrument-select">
                 {t("instrument")}
               </label>
               <p className="text-xs text-ink-3 leading-relaxed">{t("instrumentDesc")}</p>
@@ -1155,7 +1090,7 @@ export default function Controls(props: ControlsProps) {
           <>
             <Searchable search={search} matches={matches} labelKey="song">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-ink-2" htmlFor="song-select">
+                <label className="flex items-center text-md text-ink-2" htmlFor="song-select">
                   {t("song")}
                 </label>
                 <p className="text-xs text-ink-3 leading-relaxed">{t("customSoundDesc")}</p>
@@ -1183,7 +1118,7 @@ export default function Controls(props: ControlsProps) {
             {(props.customSoundId || search) && (
               <Searchable search={search} matches={matches} labelKey="melodyInstrument">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-ink-2" htmlFor="melody-instrument-select">
+                  <label className="flex items-center text-md text-ink-2" htmlFor="melody-instrument-select">
                     {t("melodyInstrument")}
                   </label>
                   <p className="text-xs text-ink-3 leading-relaxed">{t("melodyInstrumentDesc")}</p>
@@ -1200,7 +1135,7 @@ export default function Controls(props: ControlsProps) {
             {shows("importMidi") && (
               <Searchable search={search} matches={matches} labelKey="importMidi">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-ink-2">{t("importMidi")}</label>
+                  <label className="flex items-center text-md text-ink-2">{t("importMidi")}</label>
                   <label
                     onDragOver={(e) => {
                       e.preventDefault();
@@ -1252,7 +1187,7 @@ export default function Controls(props: ControlsProps) {
         )}
         <Searchable search={search} matches={matches} labelKey="scale">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2" htmlFor="scale-select">
+            <label className="flex items-center text-md text-ink-2" htmlFor="scale-select">
               {t("scale")}
             </label>
             <p className="text-xs text-ink-3 leading-relaxed">{t("scaleDesc")}</p>
@@ -1268,17 +1203,17 @@ export default function Controls(props: ControlsProps) {
         {(s.scale !== "chromatic" || search) && (
           <Searchable search={search} matches={matches} labelKey="rootNote">
             <div className="space-y-2">
-              <span id="root-note-label" className="text-sm font-medium text-ink-2">
+              <span id="root-note-label" className="text-md text-ink-2">
                 {t("rootNote")}
               </span>
-              <div className="grid grid-cols-6 gap-1" role="group" aria-labelledby="root-note-label">
+              <div className={`${segBox} grid grid-cols-6`} role="group" aria-labelledby="root-note-label">
                 {NOTE_NAMES.map((name, index) => (
                   <button
                     type="button"
                     key={name}
                     onClick={() => update({ rootNote: index })}
                     aria-pressed={s.rootNote === index}
-                    className={`px-1 py-1 rounded-md text-xs num font-medium transition-colors cursor-pointer ${s.rootNote === index ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                    className={`num ${segCell(s.rootNote === index)}`}
                   >
                     {name}
                   </button>
@@ -1293,14 +1228,7 @@ export default function Controls(props: ControlsProps) {
             <p className="text-xs text-ink-3 leading-relaxed">{t("beatLockDesc")}</p>
             {s.quantizeToBeat && (
               <>
-                <label className="text-sm font-medium text-ink-2 flex items-center justify-between mt-2">
-                  <span>{t("bpm")}</span>
-                  <span className="text-ink-3">{s.bpm}</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <SliderTrack settingKey="bpm" label={t("bpm")} value={s.bpm} range={RANGES.bpm} onChange={(v) => update({ bpm: v })} /* --- unlimited-sizes --- */ />
-                  <NumberField value={s.bpm} onCommit={(v) => update({ bpm: v })} label={t("bpm")} range={RANGES.bpm} rules={rulesForRange(RANGES.bpm)} settingKey="bpm" /* --- uncap-all --- */ />
-                </div>
+                <SliderRow settingKey="bpm" label={t("bpm")} value={s.bpm} range={RANGES.bpm} onChange={(v) => update({ bpm: v })} />
               </>
             )}
           </div>
@@ -1308,17 +1236,17 @@ export default function Controls(props: ControlsProps) {
         {(s.quantizeToBeat || search) && (
           <Searchable search={search} matches={matches} labelKey="quantizeGrid">
             <div className="flex items-center justify-between gap-2">
-              <span id="quantize-grid-label" className="text-sm font-medium text-ink-2">
+              <span id="quantize-grid-label" className="text-md text-ink-2">
                 {t("quantizeGrid")}
               </span>
-              <div className="flex gap-1" role="group" aria-labelledby="quantize-grid-label">
+              <div className={`${segBox} flex`} role="group" aria-labelledby="quantize-grid-label">
                 {QUANTIZE_GRIDS.map((grid) => (
                   <button
                     type="button"
                     key={grid}
                     onClick={() => update({ quantizeGrid: grid })}
                     aria-pressed={s.quantizeGrid === grid}
-                    className={`px-2.5 py-1 rounded text-xs num font-medium transition-colors cursor-pointer ${s.quantizeGrid === grid ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                    className={`num ${segCell(s.quantizeGrid === grid)}`}
                   >
                     {grid}
                   </button>
@@ -1359,7 +1287,7 @@ export default function Controls(props: ControlsProps) {
         {props.loopClips && <LoopClipsSection t={t} search={search} matches={matches} panel={props.loopClips} /> /* --- loop-foundation --- */}
         <Searchable search={search} matches={matches} labelKey="wallBreakSound">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2" htmlFor="wallbreak-select">
+            <label className="flex items-center text-md text-ink-2" htmlFor="wallbreak-select">
               {t("wallBreakSound")}
             </label>
             <p className="text-xs text-ink-3 leading-relaxed">{t("wallBreakSoundDesc")}</p>
@@ -1378,7 +1306,7 @@ export default function Controls(props: ControlsProps) {
         {shows("importWallBreak") && (
           <Searchable search={search} matches={matches} labelKey="importWallBreak">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">{t("importWallBreak")}</label>
+              <label className="flex items-center text-md text-ink-2">{t("importWallBreak")}</label>
               <label
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -1431,7 +1359,7 @@ export default function Controls(props: ControlsProps) {
       {!search && <AccountRow /> /* --- paywall-gate --- */}
       <Searchable search={search} matches={matches} labelKey="videoResolution">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="resolution-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="resolution-select">
             {t("resolutionTitle")}
           </label>
           <select
@@ -1439,7 +1367,7 @@ export default function Controls(props: ControlsProps) {
             value={s.recordingResolution}
             onChange={(e) => update({ recordingResolution: e.target.value })}
             disabled={props.isRecording}
-            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink disabled:opacity-50 disabled:cursor-not-allowed"
+            className={selectClass}
           >
             {RESOLUTIONS.map((r) => (
               <option key={r} value={r}>
@@ -1464,26 +1392,13 @@ export default function Controls(props: ControlsProps) {
       {bannerTextControl("bottomText")}
       {(s.topText || s.bottomText) && shows("textSize") && (
         <Searchable search={search} matches={matches} labelKey="textSize">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2 flex items-center justify-between">
-              <span>
-                {t("textSize")}
-                <Tooltip text={t("textSizeTip")} />
-              </span>
-              <span className="text-ink-3">{s.textSize.toFixed(1)}×</span>
-            </label>
-            <div className="flex items-center gap-2">
-              <SliderTrack settingKey="textSize" label={t("textSize")} value={s.textSize} range={RANGES.textSize} onChange={(v) => update({ textSize: v })} /* --- unlimited-sizes --- */ />
-              <NumberField value={s.textSize} onCommit={(v) => update({ textSize: v })} label={t("textSize")} range={RANGES.textSize} rules={rulesForRange(RANGES.textSize)} settingKey="textSize" /* --- uncap-all --- */ />
-            </div>
-            <TrackEnds settingKey="textSize" range={RANGES.textSize} min={t("minSize")} max={t("maxSize")} tip={t("comfortMarkTip")} /* --- unlimited-sizes --- */ />
-          </div>
+          <SliderRow settingKey="textSize" label={t("textSize")} tip={t("textSizeTip")} value={s.textSize} range={RANGES.textSize} display={`${s.textSize.toFixed(1)}×`} onChange={(v) => update({ textSize: v })} />
         </Searchable>
       )}
       {shows("customWatermark") && (
         <Searchable search={search} matches={matches} labelKey="customWatermark">
           <div className="space-y-2 border-t border-line pt-3">
-            <label className="text-sm font-medium text-ink-2 flex items-center justify-between" htmlFor="watermark-input">
+            <label className="text-md text-ink-2 flex items-center justify-between" htmlFor="watermark-input">
               <span>
                 {t("customWatermark")}
                 <Tooltip text={t("watermarkTip")} />

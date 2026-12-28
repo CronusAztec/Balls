@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { PHASE_SPIRAL_PRESET, POLY_PALETTES, effectiveArms, orbitLayout, type PolyPalette } from "@/lib/physics/phaseSpiral";
 
@@ -25,7 +25,6 @@ export const PHASE_SPIRAL_KEYS = ["prSpiralPreset", "prArms", "prAlignMeter", "p
 
 const PALETTE_LABELS: Record<PolyPalette, string> = { rainbow: "prPaletteRainbow", spiral: "prPaletteSpiral" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 export default function PhaseSpiralSection({ t, search, matches, settings: s, update }: PhaseSpiralSectionProps) {
   const all = !!search;
@@ -36,11 +35,11 @@ export default function PhaseSpiralSection({ t, search, matches, settings: s, up
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("prSpiralDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="prSpiralPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("prSpiralPreset")}
             <Tooltip text={t("prSpiralPresetTip")} />
           </span>
-          <button type="button" onClick={() => update({ ...PHASE_SPIRAL_PRESET, backgroundColors: [...PHASE_SPIRAL_PRESET.backgroundColors] })} className={`w-full ${pick(false)}`} data-ps-preset="phaseSpiral">
+          <button type="button" onClick={() => update({ ...PHASE_SPIRAL_PRESET, backgroundColors: [...PHASE_SPIRAL_PRESET.backgroundColors] })} className={`w-full ${actBtn}`} data-ps-preset="phaseSpiral">
             {t("prSpiralPresetButton")}
           </button>
         </div>
@@ -57,13 +56,13 @@ export default function PhaseSpiralSection({ t, search, matches, settings: s, up
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="prPalette">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("prPalette")}
             <Tooltip text={t("prPaletteTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("prPalette")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("prPalette")}>
             {POLY_PALETTES.map((palette) => (
-              <button type="button" key={palette} onClick={() => update({ prPalette: palette })} aria-pressed={s.prPalette === palette} className={pick(s.prPalette === palette)}>
+              <button type="button" key={palette} onClick={() => update({ prPalette: palette })} aria-pressed={s.prPalette === palette} className={segCell(s.prPalette === palette)}>
                 {t(PALETTE_LABELS[palette])}
               </button>
             ))}

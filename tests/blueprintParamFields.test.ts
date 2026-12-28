@@ -718,9 +718,10 @@ describe("Mode Lab: an arrow press steps out of a link's value past a strict bou
 });
 
 describe("Mode Lab: a slider's value past its range keeps its unit and the page's number format", () => {
-  /** The value a slider's label shows, and whether it is tinted as past the range. */
+  /** The value a slider's label says, and whether it is tinted as past the range (inside it the field draws the unit, and the
+   * whole value stays in the label for a screen reader). */
   const labelOf = (html: string, i: number) => {
-    const m = html.slice(html.indexOf(`data-uncap-slider="blParam${i}"`)).match(/<span class="num shrink-0 text-xs([^"]*)">([^<]*)<\/span>/);
+    const m = html.slice(html.indexOf(`data-uncap-slider="blParam${i}"`)).match(/<span class="num (?:shrink-0 text-xs|sr-only)([^"]*)">([^<]*)<\/span>/);
     return { text: m?.[2] ?? "", warn: /text-warn/.test(m?.[1] ?? "") };
   };
   const shown = (game: BlueprintCatalogId, id: string, value: string, locale: Locale = "en") => {

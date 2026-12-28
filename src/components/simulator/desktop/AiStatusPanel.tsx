@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AiCheck, AiDiagnosis, AiStatus, DesktopApi, DesktopPrefs } from "@/lib/desktop/contract";
-import { Card, Chip, ghostBtn, primaryBtn } from "./ui";
+import { Card, Segment, Segments, ghostBtn, primaryBtn } from "./ui";
 import { aiErrorText } from "./useDesktopAi";
 
 /*
@@ -113,12 +113,14 @@ export default function AiStatusPanel({ bridge, prefs, status, onGpu }: { bridge
       <p className="text-xs text-ink-3">{tx("statusHint")}</p>
       <div className="flex gap-2 flex-wrap items-center">
         <span className="text-xs text-ink-2">{tx("runOn")}</span>
-        <Chip on={prefs.aiGpu !== "off"} onClick={() => onGpu("auto")} testId="ai-gpu-auto">
-          {tx("runOnAuto")}
-        </Chip>
-        <Chip on={prefs.aiGpu === "off"} onClick={() => onGpu("off")} testId="ai-gpu-off">
-          {tx("runOnCpu")}
-        </Chip>
+        <Segments label={tx("runOn")}>
+          <Segment on={prefs.aiGpu !== "off"} onClick={() => onGpu("auto")} testId="ai-gpu-auto">
+            {tx("runOnAuto")}
+          </Segment>
+          <Segment on={prefs.aiGpu === "off"} onClick={() => onGpu("off")} testId="ai-gpu-off">
+            {tx("runOnCpu")}
+          </Segment>
+        </Segments>
         <span className="text-xs text-ink-3">{tx("runOnHint")}</span>
       </div>
       {!available && <p className="text-xs text-warn">{tx("notAvailable")}</p>}

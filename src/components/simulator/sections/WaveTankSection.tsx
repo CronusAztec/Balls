@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { inputClass } from "@/components/ui/Field";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { WT_GAPS_MAX, WT_MODELS, WT_PRESET_IDS, WT_PRESET_LABELS, WT_SOURCES, parseWaveSections, sectionChangeTimes, waveSchedule, waveTankPresetPatch, type WtModel, type WtPresetId, type WtSource } from "@/lib/physics/waveTank";
@@ -33,7 +33,6 @@ export const WAVE_TANK_KEYS = ["wtPreset", "wtModel", "wtSource", "wtGaps", "wtW
 const MODEL_LABELS: Record<WtModel, string> = { grid: "modelGrid", huygens: "modelHuygens" };
 const SOURCE_LABELS: Record<WtSource, string> = { line: "sourceLine", points: "sourcePoints" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -69,13 +68,13 @@ export default function WaveTankSection({ t: controls, search, matches, settings
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("desc")}</p>}
       <Searchable search={search} matches={matches} labelKey="wtPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("wtPreset")}
             <Tooltip text={t("wtPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="wt-presets">
             {WT_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-wt-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-wt-preset={id}>
                 {t(WT_PRESET_LABELS[id])}
               </button>
             ))}
@@ -86,7 +85,7 @@ export default function WaveTankSection({ t: controls, search, matches, settings
       <ButtonRow t={t} search={search} matches={matches} labelKey="wtSource" tipKey="wtSourceTip" values={WT_SOURCES} labels={SOURCE_LABELS} value={s.wtSource} onChange={(wtSource) => update({ wtSource })} />
       <Searchable search={search} matches={matches} labelKey="wtGaps">
         <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("wtGaps")}
             <Tooltip text={t("wtGapsTip")} />
           </span>
@@ -126,13 +125,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className="grid grid-cols-2 gap-1" role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-wt-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-wt-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

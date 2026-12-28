@@ -39,7 +39,7 @@ export default function RiggedSection({ t, search, matches: matchesOwn, settings
     <>
       {(!search || group) && (
         <div className="space-y-1">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-sm font-medium text-ink-3">
             {t("riggedGroup")}
             <Tooltip text={t("riggedGroupTip")} />
           </label>
@@ -56,7 +56,7 @@ export default function RiggedSection({ t, search, matches: matchesOwn, settings
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="forcedWinner">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="forced-winner-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="forced-winner-select">
             {t("forcedWinner")}
             <Tooltip text={t("forcedWinnerTip")} />
           </label>

@@ -2,9 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import NumberField from "../NumberField"; // --- unlimited-sizes ---
-import { Searchable, Slider, SliderTrack, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
-import { rulesForRange } from "../unlimitedSlider"; // --- unlimited-sizes ---
+import { Searchable, Slider, Toggle, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CHAIN_LINK_CEILING, formatCompact, memoryCeiling } from "@/lib/uncap"; // --- unlimited-sizes ---
 import { DP_STRING_LAYOUTS, doublePendulumPastCeiling, resolveDoublePendulumSettings, type DpStringLayout } from "@/lib/physics/modes/doublePendulum";
@@ -48,7 +46,6 @@ const LAYOUT_OPTIONS: Record<DpStringLayout, { labelKey: string }> = {
   radial: { labelKey: "dpStringLayoutRadial" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** Percent of its speed the pendulum keeps losing per second for a per-step velocity loss `d` (60 steps a second). */
 export function dampingPerSecond(d: number): number {
@@ -89,21 +86,14 @@ export default function DoublePendulumSection({ t, search, matches, settings: s,
       {!fan && (
         <Searchable search={search} matches={matches} labelKey="dpSegments">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
-              {t("dpSegments")}
-              <Tooltip text={t("dpSegmentsTip", { max: CHAIN_LINK_CEILING })} />
-            </label>
-            <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("dpSegments")}>
+            {/* --- unlimited-sizes --- any number of arms: from 4 up to CHAIN_LINK_CEILING they swing as one chain (ARENA FULL past it) */}
+            <SliderRow settingKey="dpSegments" label={t("dpSegments")} tip={t("dpSegmentsTip", { max: CHAIN_LINK_CEILING })} value={s.dpSegments} range={RANGES.dpSegments} onChange={(v) => update({ dpSegments: v })} />
+            <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("dpSegments")}>
               {[2, 3].map((n) => (
-                <button type="button" key={n} onClick={() => update({ dpSegments: n })} aria-pressed={s.dpSegments === n} className={pick(s.dpSegments === n)}>
+                <button type="button" key={n} onClick={() => update({ dpSegments: n })} aria-pressed={s.dpSegments === n} className={segCell(s.dpSegments === n)}>
                   {t(n === 2 ? "dpSegmentsDouble" : "dpSegmentsTriple")}
                 </button>
               ))}
-            </div>
-            {/* --- unlimited-sizes --- any number of arms: from 4 up to CHAIN_LINK_CEILING they swing as one chain (ARENA FULL past it) */}
-            <div className="flex items-center gap-2">
-              <SliderTrack settingKey="dpSegments" label={t("dpSegments")} value={s.dpSegments} range={RANGES.dpSegments} onChange={(v) => update({ dpSegments: v })} />
-              <NumberField value={s.dpSegments} onCommit={(v) => update({ dpSegments: v })} label={t("dpSegments")} range={RANGES.dpSegments} rules={rulesForRange(RANGES.dpSegments, "dpSegments")} settingKey="dpSegments" />
             </div>
             {armsBuilt < s.dpSegments && <p className="text-xs text-warn">{u("memoryCeiling", { value: formatCompact(armsBuilt) })}</p>}
           </div>
@@ -142,13 +132,13 @@ export default function DoublePendulumSection({ t, search, matches, settings: s,
         <>
           <Searchable search={search} matches={matches} labelKey="dpStringLayout">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("dpStringLayout")}
                 <Tooltip text={t("dpStringLayoutTip")} />
               </label>
-              <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("dpStringLayout")}>
+              <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("dpStringLayout")}>
                 {DP_STRING_LAYOUTS.map((layout) => (
-                  <button type="button" key={layout} onClick={() => update({ dpStringLayout: layout })} aria-pressed={s.dpStringLayout === layout} className={pick(s.dpStringLayout === layout)}>
+                  <button type="button" key={layout} onClick={() => update({ dpStringLayout: layout })} aria-pressed={s.dpStringLayout === layout} className={segCell(s.dpStringLayout === layout)}>
                     {t(LAYOUT_OPTIONS[layout].labelKey)}
                   </button>
                 ))}

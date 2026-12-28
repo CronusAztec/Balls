@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { flPanelValue, flShowKind } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_PRESET_FORMATS, fightersOf, type FlPresetFormat } from "@/lib/physics/modes/fightLeagueRoster";
@@ -32,7 +32,7 @@ export const FIGHT_LEAGUE_SHOW_KEYS = ["flPresetGallery", "flSurprise", "flShows
 
 const SEEDING_LABELS: Record<FlSeeding, string> = { rating: "flSeedingRating", random: "flSeedingRandom", listed: "flSeedingListed" };
 
-const chip = (active: boolean) => `shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
+const chip = (active: boolean) => `shrink-0 ${chipBtn(active)}`; // --- plate-redesign --- the panel's chip
 
 export interface FightLeagueShowsProps {
   t: Translate;
@@ -61,7 +61,7 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
     <Searchable search={search} matches={matches} labelKey="flPresetGallery">
       <div className="space-y-2" data-testid="fl-preset-gallery">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-ink-2">
+          <p className="text-sm font-medium text-ink-3">
             {t("flPresetGallery")}
             <Tooltip text={t("flPresetGalleryTip")} />
           </p>
@@ -69,7 +69,7 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
             {t("flSurprise")}
           </button>
         </div>
-        <div className="flex gap-1 overflow-x-auto pb-1" role="group" aria-label={t("flPresetGallery")}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("flPresetGallery")}>
           {(["all", ...FL_PRESET_FORMATS] as const).map((f) => (
             <button type="button" key={f} onClick={() => setFormat(f)} aria-pressed={format === f} className={chip(format === f)} data-testid={`fl-preset-format-${f}`}>
               {t(`flPresetFormat_${f}`)}
@@ -137,7 +137,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
       {pool && (
         <Searchable search={search} matches={matches} labelKey="flEntrants">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-ink-2" htmlFor="fl-entrants">
+            <label className="flex items-center text-md text-ink-2" htmlFor="fl-entrants">
               {t("flEntrants")}
               <Tooltip text={t("flEntrantsTip")} />
             </label>
@@ -163,13 +163,13 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
           <Slider t={t} search={search} matches={matches} labelKey="flBracketSize" tipKey="flBracketSizeTip" value={s.flBracketSize} range={RANGES.flBracketSize} onChange={num("flBracketSize")} display={String(s.flBracketSize)} />
           <Searchable search={search} matches={matches} labelKey="flSeeding">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("flSeeding")}
                 <Tooltip text={t("flSeedingTip")} />
               </label>
-              <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("flSeeding")}>
+              <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("flSeeding")}>
                 {FL_SEEDINGS.map((sd) => (
-                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={`px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${s.flSeeding === sd ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`} data-testid={`fl-seeding-${sd}`}>
+                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={segCell(s.flSeeding === sd)} data-testid={`fl-seeding-${sd}`}>
                     {t(SEEDING_LABELS[sd])}
                   </button>
                 ))}

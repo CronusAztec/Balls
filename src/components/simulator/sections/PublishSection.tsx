@@ -619,7 +619,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
 
   return (
     <div className={`space-y-3 border-t border-line pt-3 ${search ? "pb-3" : ""}`} data-publish={status} data-publish-clips={s.clips.length}>
-      <span className="flex items-center text-md font-semibold text-ink">
+      <span className="flex items-center text-sm font-medium text-ink-3">
         {t("publish")}
         <Tooltip text={t("publishTip")} />
       </span>

@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CAPTION_WINNER_TOKEN, MAX_CAPTIONS, defaultCaption } from "@/lib/captions";
 import { rosterPatch } from "@/lib/teams";
@@ -33,7 +33,6 @@ const PRESET_LABELS: Record<ScPresetId, string> = {
   classic5: "scPresetClassic5",
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * --- string-circle --- The String Battle's circle style (lib/physics/modes/stringCircle.ts), shown in the String Battle block
@@ -61,7 +60,7 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("scDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="scPreset">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("scPreset")}
             <Tooltip text={t("scPresetTip")} />
           </label>
@@ -86,13 +85,13 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="scArena">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("scArena")}
             <Tooltip text={t("scArenaTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("scArena")} data-testid="sc-arena">
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("scArena")} data-testid="sc-arena">
             {SC_ARENAS.map((arena) => (
-              <button type="button" key={arena} onClick={() => update({ sbArena: arena })} aria-pressed={s.sbArena === arena} className={pick(s.sbArena === arena)} data-arena={arena}>
+              <button type="button" key={arena} onClick={() => update({ sbArena: arena })} aria-pressed={s.sbArena === arena} className={segCell(s.sbArena === arena)} data-arena={arena}>
                 <span aria-hidden="true">{ARENA_OPTIONS[arena].icon}</span> {t(ARENA_OPTIONS[arena].labelKey)}
               </button>
             ))}
@@ -117,7 +116,7 @@ export default function StringCircleSection({ t, search, matches, settings: s, u
       )}
       <Searchable search={search} matches={matches} labelKey="scTitle">
         <div className="space-y-2">
-          <label htmlFor={titleId} className="text-sm font-medium text-ink-2">
+          <label htmlFor={titleId} className="text-md text-ink-2">
             {t("scTitle")}
             <Tooltip text={t("scTitleTip")} />
           </label>

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
 import { IconBolt } from "@/components/ui/icons"; // --- site-redesign ---
-import { Searchable, offBtn, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { FAST_EXPORT_FPS, FAST_EXPORT_RANGES, realtimeFactor, resolveFastExportFps, type FastExportPhase } from "@/lib/recording/fastRenderPlan";
 import NumberField from "../NumberField"; // --- uncap-all ---
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
@@ -230,12 +230,12 @@ export function FastExportFpsControl({ t, search, matches, settings: s, update, 
   return (
     <Searchable search={search} matches={matches} labelKey="fastExportFps">
       <div className="space-y-2">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t("fastExportFps")}
           <Tooltip text={t("fastExportFpsTip")} />
         </span>
         <div className="flex items-center gap-2">
-          <div className="grid flex-1 grid-cols-2 gap-2" role="group" aria-label={t("fastExportFps")}>
+          <div className={`${segBox} grid flex-1 grid-cols-2`} role="group" aria-label={t("fastExportFps")}>
             {FAST_EXPORT_FPS.map((value) => (
               <button
                 key={value}
@@ -243,7 +243,7 @@ export function FastExportFpsControl({ t, search, matches, settings: s, update, 
                 disabled={disabled}
                 onClick={() => update({ fastExportFps: value })}
                 aria-pressed={fps === value}
-                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${fps === value ? onBtn : offBtn}`}
+                className={segCell(fps === value)}
               >
                 {t(value === 30 ? "fastExportFps30" : "fastExportFps60")}
               </button>

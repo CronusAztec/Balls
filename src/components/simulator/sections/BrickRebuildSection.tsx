@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { inputClass } from "@/components/ui/Field";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BR_ORDERS, BR_PICTURES, BR_PRESET_IDS, BR_PRESET_LABELS, BR_SYMMETRY_MODES, BRICK_REBUILD_LOOK, brickRebuildBallsShown, brickRebuildPresetFields, type BrOrder, type BrPicture, type BrPresetId, type BrSymmetryMode } from "@/lib/physics/brickRebuildSettings";
@@ -37,7 +37,6 @@ const PICTURE_LABELS: Record<BrPicture, string> = { emblem: "pictureEmblem", upl
 const ORDER_LABELS: Record<BrOrder, string> = { layers: "orderLayers", random: "orderRandom", rows: "orderRows" };
 const SYMMETRY_LABELS: Record<BrSymmetryMode, string> = { mirror: "symmetryMirror", rotate: "symmetryRotate" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -90,13 +89,13 @@ export default function BrickRebuildSection({ t: controls, search, matches, sett
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("desc")}</p>}
       <Searchable search={search} matches={matches} labelKey="brPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("brPreset")}
             <Tooltip text={t("brPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="br-presets">
             {BR_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-br-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-br-preset={id}>
                 {t(BR_PRESET_LABELS[id])}
               </button>
             ))}
@@ -107,16 +106,16 @@ export default function BrickRebuildSection({ t: controls, search, matches, sett
       {showUpload && (
         <Searchable search={search} matches={matches} labelKey="brUpload">
           <div className="space-y-1.5" data-testid="br-upload">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("brUpload")}
               <Tooltip text={t("brUploadTip")} />
             </span>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => fileRef.current?.click()} className={pick(false)} data-testid="br-upload-button">
+              <button type="button" onClick={() => fileRef.current?.click()} className={actBtn} data-testid="br-upload-button">
                 {upload ? t("uploadReplace") : t("uploadChoose")}
               </button>
               {upload && (
-                <button type="button" onClick={() => brickUploadStore.set(null)} className={pick(false)} data-testid="br-upload-remove">
+                <button type="button" onClick={() => brickUploadStore.set(null)} className={actBtn} data-testid="br-upload-remove">
                   {t("uploadRemove")}
                 </button>
               )}
@@ -131,7 +130,7 @@ export default function BrickRebuildSection({ t: controls, search, matches, sett
       {(s.brPicture === "text" || (!!search && matches("brText"))) && (
         <Searchable search={search} matches={matches} labelKey="brText">
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("brText")}
               <Tooltip text={t("brTextTip")} />
             </span>
@@ -193,13 +192,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className={`grid ${columns === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1`} role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid ${columns === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-br-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-br-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

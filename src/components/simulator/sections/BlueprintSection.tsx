@@ -290,7 +290,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       {/* --- the catalog: every game with its one-line pitch (a game of a link sits on top while it plays) */}
       <Searchable search={search} matches={matches} labelKey="blPreset">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink-2" id={gamesLabel}>
+          <p className="text-sm font-medium text-ink-3" id={gamesLabel}>
             {t("blPreset")}
           </p>
           <div role="group" aria-labelledby={gamesLabel} className="grid gap-1" data-testid="blueprint-catalog" data-value={selected}>

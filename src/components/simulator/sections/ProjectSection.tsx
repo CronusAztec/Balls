@@ -44,7 +44,7 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
     <div className="space-y-3" data-testid="project-section">
       <p className="text-xs text-ink-3 leading-relaxed">{t("projectFilesDesc")}</p>
       <div className="space-y-1.5">
-        <label className="text-sm font-medium text-ink-2" htmlFor="project-name">
+        <label className="flex items-center text-md text-ink-2" htmlFor="project-name">
           {t("projectName")}
         </label>
         <input

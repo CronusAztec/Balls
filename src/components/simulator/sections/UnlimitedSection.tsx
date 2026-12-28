@@ -24,7 +24,7 @@ export const UNLIMITED_KEYS = ["unlimited", "slowMotion" /* --- slow-motion --- 
  * stays as typed, the track pins at its end.
  * --- slow-motion --- The next item is the Slow motion switch (`slowMotion`, link `smo=0`): on, the default, every
  * automatic slow motion plays as always; off, the run plays in real time (see lib/simulation/realTime.ts). (review fix) It
- * stands on its own neutral card under the Wide sliders box, searching or not: the box's warning and its warn colours are
+ * stands on its own neutral card under the Wide sliders box, searching or not: the box's warning is
  * Wide sliders' alone. Both are switches named by their labels, as the panel's Toggle is: a screen reader hears
  * "Wide sliders, switch, on" and "Slow motion, switch, on", never two bare "ON"s in a row.
  */
@@ -51,15 +51,15 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
           aria-labelledby={wideLabelId}
           data-testid="unlimited-toggle"
           title={on ? u("on") : u("off")}
-          className={switchButton} /* --- plate-redesign --- the house switch (the word is its title; the amber track says the warning is live) */
+          className={switchButton} /* --- plate-redesign --- the house switch (the word is its title). It is on by default, so nothing here is amber: a value past its track is, on its own row */
         >
           <span className="sr-only">
             <span aria-hidden="true">{on ? u("on") : u("off")}</span>
           </span>
-          <SwitchTrack on={on} onClass="bg-warn" />
+          <SwitchTrack on={on} />
         </button>
       </div>
-      <p className={`text-xs ${on ? "text-warn" : "text-ink-2"}`}>{u("warning")}</p>
+      <p className="text-xs text-ink-3">{u("warning")}</p>
     </>
   );
   // --- slow-motion --- (no value of the camera, Fight League or Bullseye is touched: their sections say they are overridden)
@@ -87,7 +87,7 @@ export default function UnlimitedSection({ search, matches, settings: s, update 
       </button>
     </div>
   );
-  const box = "border-line"; // --- plate-redesign --- (a ruled block: the warning's own colour says it is on)
+  const box = "border-line"; // --- plate-redesign --- (a ruled block)
   if (search)
     return (
       <>

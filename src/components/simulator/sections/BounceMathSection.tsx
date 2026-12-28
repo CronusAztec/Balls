@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, Toggle, onBtn, offBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, SliderTrack, Toggle, selectClass, chipBtn, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import type { SimulatorSettings } from "@/lib/settings";
 import { bounceParamApplies, bounceTriggerApplies, type BounceMathView } from "@/lib/physics/bounceMathRuntime";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -134,7 +134,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
         )}
       </div>
       <div className="flex items-center gap-1.5">
-        <select value={rule.op} onChange={(e) => isBounceOp(e.target.value) && onChange({ op: e.target.value })} aria-label={b("opOf", { n })} data-testid="bm-op" className={`${miniSelect} max-w-[46%]`}>
+        <select value={rule.op} onChange={(e) => isBounceOp(e.target.value) && onChange({ op: e.target.value })} aria-label={b("opOf", { n })} data-testid="bm-op" className={miniSelect}>
           {BOUNCE_OPS.map((op) => (
             <option key={op} value={op}>
               {b(`op.${op}`)}
@@ -147,7 +147,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
         <FormulaField value={rule.formula ?? ""} n={n} onCommit={(formula) => onChange({ formula })} b={b} />
       ) : (
         // --- unlimited-sizes --- the wide track with Wide sliders on (the plain track pins at its ends, as it did)
-        <SliderTrack settingKey="bmAmount" label={b("amountSliderOf", { n })} value={rule.amount} range={comfort} onChange={(v) => onChange({ amount: v })} testId="bm-amount-slider" className="w-full h-1.5 bg-surface-2 rounded appearance-none cursor-pointer" />
+        <SliderTrack settingKey="bmAmount" label={b("amountSliderOf", { n })} value={rule.amount} range={comfort} onChange={(v) => onChange({ amount: v })} testId="bm-amount-slider" className="w-full cursor-pointer" />
       )}
       <div className="flex items-center gap-1.5 text-xs text-ink-2">
         <span>{b("min")}</span>
@@ -160,7 +160,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
           aria-pressed={rule.scope === "all"}
           title={b("scopeTip")}
           data-testid="bm-scope"
-          className={`ml-auto ${smallBtn} ${rule.scope === "all" ? onBtn : offBtn}`}
+          className={`ml-auto ${chipBtn(rule.scope === "all")}`}
         >
           {b(rule.scope === "all" ? "scopeAll" : "scopeBall")}
         </button>
@@ -203,7 +203,7 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
     <div className="space-y-3 border-t border-line pt-3" data-testid="bm-section">
       <Searchable search={search} matches={matches} labelKey="bounceMath">
         <div className="space-y-1">
-          <label className="text-sm font-semibold text-ink flex items-center gap-1">
+          <label className="flex items-center text-sm font-medium text-ink-3">
             {t("bounceMath")}
             <Tooltip text={t("bounceMathTip")} />
           </label>
@@ -245,7 +245,7 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="bounceMathPreset">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-ink-2" htmlFor="bm-preset">
+          <label className="flex items-center text-md text-ink-2" htmlFor="bm-preset">
             {t("bounceMathPreset")}
             <Tooltip text={b("presetTip")} />
           </label>

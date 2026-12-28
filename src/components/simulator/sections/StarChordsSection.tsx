@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   SC_ENVELOPES,
@@ -51,7 +51,6 @@ const VOICE_LABELS: Record<ScVoice, string> = { pluck: "scVoicePluck", chime: "s
 /** The run's stars shown as chips at most (a bigger run says how many more). */
 const CHIPS_MAX = 12;
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A seed for the random coprime set (the button is the page's, not the simulation's: any seed will do). */
 function randomSeed(): number {
@@ -87,13 +86,13 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("scStarDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="scStarPresets">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("scStarPresets")}
             <Tooltip text={t("scStarPresetsTip")} />
           </span>
           <div className="grid grid-cols-3 gap-1.5">
             {SC_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-sc-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-sc-preset={id}>
                 {t(SC_PRESET_LABELS[id])}
               </button>
             ))}
@@ -103,7 +102,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
       <Slider t={t} search={search} matches={matches} labelKey="scBalls" tipKey="scBallsTip" value={s.scBalls} range={RANGES.scBalls} onChange={(v) => update({ scBalls: v })} display={String(s.scBalls)} />
       <Searchable search={search} matches={matches} labelKey="scStars">
         <div className="space-y-1.5">
-          <label htmlFor="sc-stars" className="text-sm font-medium text-ink-2 flex items-center">
+          <label htmlFor="sc-stars" className="text-md text-ink-2 flex items-center">
             {t("scStars")}
             <Tooltip text={t("scStarsTip")} />
           </label>
@@ -124,7 +123,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
               className="min-w-0 flex-1 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm num"
               data-testid="sc-stars"
             />
-            <button type="button" onClick={randomize} className={`${pick(false)} shrink-0 px-2.5`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
+            <button type="button" onClick={randomize} className={`${actBtn} shrink-0`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
               {t("scStarsRandom")}
             </button>
           </div>
@@ -165,13 +164,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className={`grid gap-1 ${values.length > 3 ? "grid-cols-4" : "grid-cols-3"}`} role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid ${values.length > 3 ? "grid-cols-4" : "grid-cols-3"}`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-sc-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-sc-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

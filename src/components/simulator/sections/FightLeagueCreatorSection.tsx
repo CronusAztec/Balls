@@ -118,7 +118,7 @@ export default function FightLeagueCreatorSection({ t, search, matches, settings
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flMakeClip">
         <div className="space-y-2" data-testid="fl-clip-block" data-fl-clip-plan={planAttr} data-fl-clip-state={status.state} data-fl-clip-ko={status.koFraction !== null ? status.koFraction.toFixed(3) : ""} data-fl-clip-sec={status.recordingSec ?? ""}>
-          <p className="text-sm font-medium text-ink-2">
+          <p className="text-sm font-medium text-ink-3">
             {t("flMakeClip")}
             <Tooltip text={t("flMakeClipTip")} />
           </p>
@@ -162,7 +162,7 @@ export default function FightLeagueCreatorSection({ t, search, matches, settings
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flTierList">
         <div className="space-y-2" data-testid="fl-tier-block" data-fl-tier={lastTier?.group ?? ""} data-fl-tier-size={lastTier?.size ?? ""}>
-          <label className="text-sm font-medium text-ink-2" htmlFor="fl-tier-group">
+          <label className="flex items-center text-md text-ink-2" htmlFor="fl-tier-group">
             {t("flTierList")}
             <Tooltip text={t("flTierListTip")} />
           </label>

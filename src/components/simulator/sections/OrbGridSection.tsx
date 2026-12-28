@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   OG_ARRANGEMENTS,
@@ -56,19 +56,18 @@ const SOUND_LABELS: Record<OgSound, string> = { notes: "ogSndNotes", sleep: "ogS
 /** An option's translation key (a plain string for the typed translator). */
 const labelOf = <T extends string>(labels: Record<T, string>, id: T): string => labels[id];
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /** A row of option buttons (a few short options). */
 function OptionButtons<T extends string>({ t, labelKey, tipKey, options, labels, value, onChange, testId, cols }: { t: Translate; labelKey: string; tipKey: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void; testId: string; cols: number }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-ink-2">
+      <label className="flex items-center text-md text-ink-2">
         {t(labelKey)}
         <Tooltip text={t(tipKey)} />
       </label>
-      <div className={`grid gap-1 ${cols === 5 ? "grid-cols-5" : cols === 3 ? "grid-cols-3" : "grid-cols-4"}`} role="group" aria-label={t(labelKey)}>
+      <div className={`${segBox} grid ${cols === 5 ? "grid-cols-5" : cols === 3 ? "grid-cols-3" : "grid-cols-4"}`} role="group" aria-label={t(labelKey)}>
         {options.map((id) => (
-          <button type="button" key={id} onClick={() => onChange(id)} aria-pressed={value === id} className={pick(value === id)} data-testid={`${testId}-${id}`}>
+          <button type="button" key={id} onClick={() => onChange(id)} aria-pressed={value === id} className={segCell(value === id)} data-testid={`${testId}-${id}`}>
             {t(labelOf(labels, id))}
           </button>
         ))}
@@ -81,7 +80,7 @@ function OptionButtons<T extends string>({ t, labelKey, tipKey, options, labels,
 function OptionSelect<T extends string>({ t, labelKey, tipKey, options, labels, value, onChange, testId }: { t: Translate; labelKey: string; tipKey: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void; testId: string }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-ink-2" htmlFor={testId}>
+      <label className="flex items-center text-md text-ink-2" htmlFor={testId}>
         {t(labelKey)}
         <Tooltip text={t(tipKey)} />
       </label>
@@ -257,11 +256,11 @@ export function OrbGridPresets({ t, settings, onPick }: { t: Translate; settings
         {t("ogPresetsTitle")}
         <Tooltip text={t("ogPresetsTip")} />
       </p>
-      <div className="grid grid-cols-2 gap-1">
+      <div className={`${segBox} grid grid-cols-2`}>
         {ORB_GRID_PRESETS.map((preset) => {
           const active = settings.mode === "orbGrid" && orbGridPresetActive(preset, settings);
           return (
-            <button type="button" key={preset.id} onClick={() => onPick(orbGridPresetFields(preset))} aria-pressed={active} className={pick(active)} data-testid={`og-preset-${preset.id}`}>
+            <button type="button" key={preset.id} onClick={() => onPick(orbGridPresetFields(preset))} aria-pressed={active} className={segCell(active)} data-testid={`og-preset-${preset.id}`}>
               {t(preset.labelKey)}
             </button>
           );

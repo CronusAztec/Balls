@@ -9,6 +9,7 @@ import type { CardPrefill } from "./PostizPostCard";
 import type { AutopilotApi } from "./useAutopilot"; // --- social-autopilot ---
 import { platformLabel } from "./AccountsPanel";
 import { Card, errorText, ghostBtn, inputClass, rowBtn, rowDangerBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 
 /*
  * --- social-postiz --- The Posts tab (phase 2 of docs/SOCIAL-AUTOPILOT.md): what became of the posts the user approved, as
@@ -271,7 +272,7 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
             </label>
             <label className="flex items-center gap-2">
               {t("postizAutopilotLanguage")}
-              <select className={inputClass} value={s.language} disabled={busy} onChange={(e) => onChange({ language: e.target.value as AutopilotSettings["language"] })} data-testid="postiz-autopilot-language">
+              <select className={selectClass} value={s.language} disabled={busy} onChange={(e) => onChange({ language: e.target.value as AutopilotSettings["language"] })} data-testid="postiz-autopilot-language">
                 {AUTOPILOT_LANGUAGES.map((l) => (
                   <option key={l} value={l}>
                     {t(`postizAutopilotLang.${l}`)}

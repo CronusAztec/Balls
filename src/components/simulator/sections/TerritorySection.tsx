@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { TY_PALETTE, TY_POWERS, parseTyPowers, serializeTyPowers, territoryClipSec, territoryRows, type TyPower } from "@/lib/physics/modes/territory";
 
@@ -24,7 +24,6 @@ const POWER_OPTIONS: Record<TyPower, { icon: string; labelKey: string; hintKey: 
   ghost: { icon: "👻", labelKey: "tyPowerGhost", hintKey: "tyHintGhost" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${active ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 
 /**
  * "Territory" controls (feature odd-territory), shown in the Mode row while the mode is active (and in the Ball section
@@ -50,13 +49,13 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("tyDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="tyTeams">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("tyTeams")}
             <Tooltip text={t("tyTeamsTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("tyTeams")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("tyTeams")}>
             {[2, 4].map((n) => (
-              <button type="button" key={n} onClick={() => update({ tyTeams: n })} aria-pressed={teams === n} className={pick(teams === n)}>
+              <button type="button" key={n} onClick={() => update({ tyTeams: n })} aria-pressed={teams === n} className={segCell(teams === n)}>
                 {t(n === 2 ? "tyTeams2" : "tyTeams4")}
               </button>
             ))}
@@ -71,7 +70,7 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
       <Slider t={t} search={search} matches={matches} labelKey="tyBallsPerTeam" tipKey="tyBallsPerTeamTip" value={s.tyBallsPerTeam} range={RANGES.tyBallsPerTeam} onChange={(v) => update({ tyBallsPerTeam: v })} display={String(s.tyBallsPerTeam)} />
       <Searchable search={search} matches={matches} labelKey="tyPowers">
         <div className="space-y-2" data-testid="territory-powers">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("tyPowers")}
             <Tooltip text={t("tyPowersTip")} />
           </label>

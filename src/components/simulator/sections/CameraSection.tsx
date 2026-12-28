@@ -43,7 +43,7 @@ export default function CameraSection({ t, search, matches, settings: s, update 
     <>
       {!search && (
         <div className="space-y-1">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-sm font-medium text-ink-3">
             {t("cameraGroup")}
             <Tooltip text={t("cameraGroupTip")} />
           </label>

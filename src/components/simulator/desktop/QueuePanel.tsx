@@ -13,7 +13,7 @@ import { loadBotState } from "@/lib/bot/store";
 import { SITE_NAME } from "@/lib/site";
 import type { RenderQueueApi } from "./useRenderQueue";
 import type { DesktopPageHooks } from "./pageHooks";
-import { Bar, Card, Chip, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, GroupLabel, inputClass, primaryBtn, rowBtn } from "./ui";
+import { Bar, Card, Chip, Segment, Segments, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, GroupLabel, inputClass, primaryBtn, rowBtn } from "./ui";
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: the queue renders for everyone, watermarked without Pro)
 import ScoreChip from "./ScoreChip"; // --- insights --- (C6) a job's playbook score: a plan's from the start, a link's once it is rendered
 
@@ -97,13 +97,13 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
     <div className="grid grid-cols-1 xl:grid-cols-5 gap-x-8 gap-y-5" data-testid="desktop-queue" data-queue-count={queue.state.jobs.length} data-queue-running={queue.state.running ? "true" : "false"}>
       <div className="xl:col-span-2 space-y-5">
         <Card title={t("queueAddTitle")}>
-          <div className="flex gap-2 flex-wrap">
+          <Segments label={t("queueAddTitle")}>
             {(["seeds", "random", "bot"] as const).map((k) => (
-              <Chip key={k} on={source === k} onClick={() => setSource(k)} testId={`queue-source-${k}`}>
+              <Segment key={k} on={source === k} onClick={() => setSource(k)} testId={`queue-source-${k}`}>
                 {t(`queueSource.${k}`)}
-              </Chip>
+              </Segment>
             ))}
-          </div>
+          </Segments>
           {source === "seeds" && (
             <>
               <textarea className={`${inputClass} w-full h-20 num`} value={list} onChange={(e) => setList(e.target.value)} placeholder={t("queueListPlaceholder")} aria-label={t("queueListLabel")} data-testid="queue-list" />

@@ -41,7 +41,7 @@ export default function SongSlicerSection({ t, search, matches, showAdvanced, se
     <>
       <Searchable search={search} matches={matches} labelKey="sliceSong">
         <div className="space-y-3 border-t border-line pt-3">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("sliceSong")}
             <Tooltip text={t("sliceSongTip")} />
           </label>
