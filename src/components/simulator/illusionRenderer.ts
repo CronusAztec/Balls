@@ -57,6 +57,20 @@ export const ILLUSION_HOUSE_SWELL = { ball: 0.45, spoke: 1.6, wall: 0.8 } as con
 export const ILLUSION_HOUSE_TOUCH = 0.2;
 /** How far the reveal's one ring widens off the big circle, as a share of the room to the edge of the square. */
 export const ILLUSION_HOUSE_REACH = 0.8;
+
+/**
+ * The hook of a type that hides nothing (the rings, the nested circles) in place of the mode's own, "What is hiding here?",
+ * which the lines answer with their circle and the white spaces with their picture; "" for those two.
+ */
+export function illusionHouseHook(type: IllusionView["type"], labels: { illusionHookRings?: string; illusionHookNested?: string }): string {
+  return (type === "rings" ? labels.illusionHookRings : type === "nested" ? labels.illusionHookNested : "") ?? "";
+}
+
+/** The rings' counter: the seconds until every ball is back in line (a whole cycle at the start and at each line-up). */
+export function illusionHouseSecondsToLine(view: Pick<IllusionView, "cycleSec" | "timeSec">): number {
+  if (!(view.cycleSec > 0)) return 0;
+  return view.cycleSec - (Math.max(0, view.timeSec) % view.cycleSec);
+}
 // --- end plate-redesign ---
 // --- illusion-stage ---
 /** The staged build: a joining ball's pop (s), its burst ring (s), the reveal's fade-in of the rolling circle (s) and its burst (s). */

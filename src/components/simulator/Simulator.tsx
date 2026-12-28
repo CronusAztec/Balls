@@ -4653,6 +4653,8 @@ export default function Simulator() {
       illusionCircleSub: t("Simulator.canvasIllusionCircleSub"),
       illusionLinesLabel: t("Simulator.canvasIllusionLinesLabel"), // --- plate-redesign --- (the house look's labels over the numeral)
       illusionCyclesLabel: t("Simulator.canvasIllusionCyclesLabel"),
+      illusionHookRings: t("Simulator.canvasIllusionHookRings"),
+      illusionHookNested: t("Simulator.canvasIllusionHookNested"),
       waveGaps: t("WaveTank.canvasGapsLabel"), // --- plate-redesign --- (Wave Tank's counter in the head block)
       waveSources: t("WaveTank.canvasSourcesLabel"),
       // --- odd-string-battle ---

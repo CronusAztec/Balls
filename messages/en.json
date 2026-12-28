@@ -201,6 +201,8 @@
     "canvasIllusionCircleSub": "Every ball only moved in a straight line",
     "canvasIllusionLinesLabel": "straight lines",
     "canvasIllusionCyclesLabel": "cycles",
+    "canvasIllusionHookRings": "When are they back in line?",
+    "canvasIllusionHookNested": "Circles trapped in circles",
     "finderFixedIllusion": "The Circle Illusion always lasts exactly {duration}s with these settings (the cycles × the cycle length), whatever the seed. Change the speed or the number of cycles in the Mode row to hit the target – or try the white spaces, whose length depends on the seed.",
     "finderFixedSandPlate": "A Sand Plate run always lasts exactly {duration}s with these settings, whatever the seed. Change Notes or Note Length in the Mode row to hit the target.",
     "canvasSbTitle": "STRING BATTLE",

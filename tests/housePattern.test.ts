@@ -3,7 +3,7 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DM_HARMONOGRAPH_LOOK, DM_ORBITS_LOOK, DrawingMachineLayer } from "@/components/simulator/drawingMachineRenderer";
 import { houseNoteColor } from "@/components/simulator/houseEvents";
-import { IllusionLayer, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
+import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
 import { WT_HOUSE_BELL_LIT, WT_HOUSE_SOURCE_RADIUS, WT_WATER, WaveTankLayer, waveTankHouseColors } from "@/components/simulator/waveTankRenderer";
@@ -19,6 +19,7 @@ import en from "../messages/en.json";
 import es from "../messages/es.json";
 import pl from "../messages/pl.json";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+import { HOOK_LINE_MAX, HOOK_SIZE_MIN, hookFit } from "./houseHookFit";
 
 /*
  * --- plate-redesign --- The four pattern modes in the house look: Circle Illusion, Wave Tank, Sand Plate and Drawing
@@ -597,6 +598,40 @@ describe("the head block's words", () => {
         expect(verdictWords(line, locale).replace(/\.$/, ""), locale).toBe(line.replace(/\.$/, ""));
       }
     }
+  });
+
+  it("asks what is hidden only where something is: the rings and the nested circles have hooks of their own", () => {
+    const counters = { rings: { value: "00.0", unit: "s", label: "" }, nested: { value: "000", unit: "", label: "canvasCollideCount" } };
+    for (const [locale, m] of Object.entries(LOCALES)) {
+      const labels = { illusionHookRings: m.Simulator.canvasIllusionHookRings, illusionHookNested: m.Simulator.canvasIllusionHookNested };
+      expect(illusionHouseHook("lines", labels)).toBe("");
+      expect(illusionHouseHook("whitespace", labels)).toBe("");
+      expect(new Set([illusionHouseHook("rings", labels), illusionHouseHook("nested", labels), m.ClipHooks.illusion]).size).toBe(3);
+      for (const type of ["rings", "nested"] as const) {
+        const hook = illusionHouseHook(type, labels);
+        expect(hook, `${locale} ${type}`).toMatch(/^[¿]?\p{Lu}[^!¡\d]+$/u);
+        const { label, ...count } = counters[type];
+        const fit = hookFit(hook, { ...count, label: label ? (m.Simulator as Record<string, string>)[label] : "" });
+        expect(fit.lines.join(" "), locale).toBe(hook);
+        expect(fit.lines.length, locale).toBeLessThanOrEqual(2);
+        expect(fit.size, locale).toBeGreaterThanOrEqual(HOOK_SIZE_MIN);
+        for (const line of fit.lines) expect(line.length, `${locale} ${line}`).toBeLessThanOrEqual(HOOK_LINE_MAX);
+      }
+    }
+    expect(illusionHouseHook("rings", {})).toBe("");
+    // (a typed title is the visitor's: the spec has no house words then)
+    expect(canvasSource).toContain("if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS));");
+  });
+
+  it("counts the rings down to the moment their balls are back in line", () => {
+    expect(illusionHouseSecondsToLine({ cycleSec: 24, timeSec: 0 })).toBe(24);
+    expect(illusionHouseSecondsToLine({ cycleSec: 24, timeSec: 23.5 })).toBe(0.5);
+    expect(illusionHouseSecondsToLine({ cycleSec: 24, timeSec: 30 })).toBe(18);
+    expect(illusionHouseSecondsToLine({ cycleSec: 0, timeSec: 5 })).toBe(0);
+    const e = engineOf("mode=illusion&ilt=rings");
+    run(e, 60, () => e.getIllusionView().cyclesDone >= 1);
+    expect(e.getIllusionView().timeSec).toBeCloseTo(e.getIllusionView().cycleSec, 1); // (the line-up it counts to is the mode's own cycle)
+    expect(canvasSource).toMatch(/illusionView\.type === "rings"\) handCounter\(houseSeconds\(illusionHouseSecondsToLine\(illusionView\)\)\);/);
   });
 
   it("splits the painted share and the orbits' year into a numeral and its label", () => {

@@ -52,7 +52,7 @@ import { writeRigDataset } from "./riggedRenderer"; // --- rigged ---
 import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "./doublePendulumRenderer";
 // --- jdm-illusions --- wobbly walls (every ring mode and the Circle Illusion) and the Circle Illusion's own drawing
 import { WobbleLayer } from "./wobbleRenderer";
-import { IllusionLayer, stageReveal /* --- plate-redesign --- */, type IllusionLabels, type IllusionRenderOptions } from "./illusionRenderer";
+import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal /* --- plate-redesign --- */, type IllusionLabels, type IllusionRenderOptions } from "./illusionRenderer";
 import { drawLinesArt } from "./linesRenderer"; // --- string-art ---
 import { PaintHouseLayer, drawPaintFull, drawPaintHouseMoment, drawPaintProgressRing, drawTopPill, paintShownShare } from "./paintRenderer"; // --- paint-full --- (--- plate-redesign --- and the house look's painting)
 import { drawPortalGhost, drawPortals } from "./portalRenderer"; // --- portal-charges ---
@@ -278,6 +278,9 @@ export interface CanvasLabels {
   /** --- plate-redesign --- The house look's labels over the head block's numeral: the staged build's result, and the cycles of a lines / rings run. */
   illusionLinesLabel?: string;
   illusionCyclesLabel?: string;
+  /** --- plate-redesign --- The hooks of the two types where nothing is hidden (the mode's own hook asks what is). */
+  illusionHookRings?: string;
+  illusionHookNested?: string;
   /** --- plate-redesign --- Wave Tank's labels over the head block's numeral: the section's gaps, or its point sources. */
   waveGaps?: string;
   waveSources?: string;
@@ -641,6 +644,8 @@ const DEFAULT_LABELS: CanvasLabels = {
   illusionCircleSub: "Every ball only moved in a straight line",
   illusionLinesLabel: "straight lines", // --- plate-redesign ---
   illusionCyclesLabel: "cycles",
+  illusionHookRings: "When are they back in line?",
+  illusionHookNested: "Circles trapped in circles",
   waveGaps: "gaps", // --- plate-redesign ---
   waveSources: "sources",
   powerLayers: DEFAULT_POWER_LAYERS_LABELS, // --- odd-power-layers ---
@@ -3804,7 +3809,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (--- end-banner --- over the lower half: the figure starts, and so ends, with its bodies in the upper one)
         // (--- illusion-stage --- the staged build's card names the trick: the circle was made of straight lines)
         // --- plate-redesign --- the house look: the count is the head block's (the balls that have joined a staged build, the
-        // collisions of the nested circles, the cycles of the lines and the rings, the hidden picture's painted share), and a
+        // collisions of the nested circles, the cycles of the lines, the rings' seconds to the next line-up, the hidden picture's painted share), and a
         // reveal is its verdict from the moment it lands: "It was a circle." as the rolling circle comes in, "Revealed." as
         // the picture turns. The staged build's result is the count of its lines, under a label of its own.
         if (house && illusionView && !replay) {
@@ -3820,6 +3825,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! });
           else if (illusionView.finished) resultInParts(illusionView.cyclesDone, cyclesLabel);
           else handCounter(illusionView.settings.cycles > 0 ? { value: String(illusionView.cyclesDone), unit: `/ ${illusionView.settings.cycles}`, label: cyclesLabel } : { value: houseCount(illusionView.cyclesDone, L.locale), label: cyclesLabel });
+          else if (illusionView.type === "rings") handCounter(houseSeconds(illusionHouseSecondsToLine(illusionView))); // (a cycle is 24 s and more: the seconds left until the balls are back in line)
         }
         if (illusionView && illusionView.finished && illusionView.staged) bigBanner(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, L.illusionCircleSub ?? DEFAULT_LABELS.illusionCircleSub!, "#a3e635", 0.75);
         else if (illusionView && illusionView.finished && illusionView.type !== "whitespace") bigBanner(L.complete, (L.illusionCycles ?? DEFAULT_LABELS.illusionCycles!)(illusionView.cyclesDone), "#a3e635", 0.75);
@@ -4166,6 +4172,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
+        if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own)
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside
       // the recorded square, so the clips carry it), "out in t s" once the ball is out; data-ring-* for tools and the smoke test
       {
