@@ -25,6 +25,7 @@ import {
   drawCollideBodies,
   drawCollideOverlay,
   type CollideLabelPlate,
+  reserveCollideHouseCounter,
   type CollideRenderOptions,
 } from "@/components/simulator/collideRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
@@ -35,9 +36,11 @@ import { BRICK_REBUILD_LOOK, BR_COLOURS } from "@/lib/physics/brickRebuildSettin
 import { KIND_WALL, SHOT_LANDED } from "@/lib/physics/modes/bullseye";
 import type { ObstacleHit } from "@/lib/physics/types";
 import { settingsFromSearchParams } from "@/lib/settings";
+import { beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headOpen, headPlace } from "@/lib/recording/headBlock";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
 
+import { hookFaces } from "./houseHookFit";
 /*
  * --- plate-redesign --- Bullseye, Brick Smash, Bouncing Shapes and Collision Playground in the house look
  * (bullseyeRenderer.ts, brickRebuildRenderer.ts, boxRenderer.ts, collideRenderer.ts): flat shapes of the look's two weights
@@ -481,6 +484,39 @@ describe("Collision Playground in the house look", () => {
     for (const d of drawn) expect(ofTheLook(inkOf(d)), JSON.stringify(d)).toBe(true);
     const stage = drawn.find((d) => d.name === "stroke")!;
     expect([stage.stroke, stage.width, stage.alpha]).toEqual([h.color, h.line, 1]);
+  it("keeps the room of a five-digit count from the first frame, so the hook beside it never changes its lines", () => {
+    const run = { antiActive: false, pourActive: false, empty: false, left: 300, count: 300 };
+    for (const locale of LOCALES) {
+      const m = messages[locale];
+      for (const [width, height] of [[1080, 1920], [500, 500], [1280, 720], [1080, 1350]] as const) {
+        const { geometry } = headPlace(width, height);
+        const at = (view: typeof run & { collisions: number }) => {
+          beginHead(emptyHead(), undefined, locale);
+          handHook(m.ClipHooks.collide);
+          handCounter(collideHouseCounter(view, m.Simulator.canvasCollideCount, m.Simulator.canvasCollideLeft, locale));
+          reserveCollideHouseCounter(headOpen(), view, locale);
+          const lay = headLayout(hookFaces(), endHead()!, geometry);
+          return [lay.size, ...lay.lines];
+        };
+        const first = at({ ...run, collisions: 0 });
+        expect(first.slice(1).join(" "), locale).toBe(m.ClipHooks.collide);
+        for (const collisions of [7, 999, 1000, 9_999, 10_000, 40_650, 99_999]) expect(at({ ...run, collisions }), `${locale} ${width}x${height} ${collisions}`).toEqual(first);
+      }
+    }
+    // the pour counts of a total and keeps its own room; a verdict and a frame outside the look are left alone
+    const pour = { ...run, pourActive: true, collisions: 40_650 };
+    beginHead(emptyHead(), undefined, "en");
+    handCounter(collideHouseCounter(pour, "collisions", "orbs left", "en"));
+    reserveCollideHouseCounter(headOpen(), pour, "en");
+    expect(endHead()!.reserve).toBe(counterReserve({ value: "300", unit: "/ 300" }));
+    beginHead(emptyHead(), undefined, "en");
+    handVerdict("Empty.", { value: "300", label: "orbs poured out" });
+    reserveCollideHouseCounter(headOpen(), run, "en");
+    expect(endHead()!.reserve).toBeUndefined();
+    expect(() => reserveCollideHouseCounter(null, run)).not.toThrow();
+    expect(canvasSource).toContain("reserveCollideHouseCounter(headOpen(), cpView, L.locale);");
+  });
+
     // the orbs: solid, one fill a size bucket, each a colour of the ramp
     const fills = drawn.filter((d) => d.name === "fill");
     expect(fills.length).toBeGreaterThan(3);

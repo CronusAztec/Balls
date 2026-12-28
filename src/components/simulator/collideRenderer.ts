@@ -6,6 +6,7 @@ import { CLIP, clipRamp } from "@/lib/clipLook";
 import { textFont } from "./clipType";
 import { HOUSE_CROWD_TAILS, HOUSE_PULSE_MS, drawHouseRimPulse, drawHouseTail, houseTailFrom } from "./houseFeed";
 import { drawHousePieces, drawHouseWiden, houseCount, houseStruck } from "./houseEvents";
+import type { HeadFrame } from "@/lib/recording/headBlock";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 
 /**
@@ -482,6 +483,17 @@ export function collideHouseChapter(view: Pick<CollideView, "antiActive" | "pour
 export function collideHouseCounter(view: Pick<CollideView, "antiActive" | "pourActive" | "empty" | "collisions" | "left" | "count">, collisionsLabel: string, leftLabel: string, locale?: string): { value: string; unit: string; label: string } {
   if (collideHouseChapter(view) >= 2) return { value: String(Math.max(0, view.left)), unit: `/ ${view.count}`, label: leftLabel };
   return { value: houseCount(view.collisions, locale), unit: "", label: collisionsLabel };
+}
+
+/**
+ * Gives the counter of the open frame (`head`: headBlock.ts `headOpen()`) the room of a count in five digits ("40,650") from
+ * the first frame on. The head block keeps three digits for a plain count, and this one passes a thousand within the first
+ * second: the hook beside it would go from one line to two while it is read. The pour's count of a total keeps its own room.
+ */
+export function reserveCollideHouseCounter(head: Pick<HeadFrame, "counter" | "reserve" | "verdict"> | null, view: Pick<CollideView, "antiActive" | "pourActive" | "empty">, locale?: string): void {
+  if (!head || !head.counter || head.verdict || collideHouseChapter(view) >= 2) return;
+  const room = houseCount(10_000, locale).replace(/\d/g, "0");
+  if (head.counter.value.length <= room.length) head.reserve = room;
 }
 
 /** The stage in the house look, under the orbs. */
