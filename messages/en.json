@@ -5466,7 +5466,7 @@
       "queued": "waiting",
       "uploading": "uploading",
       "processing": "processing",
-      "published": "published ✓",
+      "published": "published",
       "failed": "failed",
       "needsAuth": "sign-in expired"
     },

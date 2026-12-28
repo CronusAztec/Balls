@@ -429,7 +429,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
           <p className="text-xs text-ink-3 leading-relaxed">{vb("editHint")}</p>
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={panel.onPreviewToggle} disabled={!media} className={`${smallBtn} ${panel.previewPlaying ? onBtn : offBtn}`}>
-              {panel.previewPlaying ? `${vb("pause")}` : `▶ ${vb("play")}`}
+              {panel.previewPlaying ? vb("pause") : vb("play")}
             </button>
             <button type="button" onClick={panel.onTap} className={`${smallBtn} ${offBtn}`} title={vb("tapTip")} data-testid="vb-tap">
               {vb("tap")}

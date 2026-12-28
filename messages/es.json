@@ -5466,7 +5466,7 @@
       "queued": "en espera",
       "uploading": "subiendo",
       "processing": "procesando",
-      "published": "publicado ✓",
+      "published": "publicado",
       "failed": "error",
       "needsAuth": "sesión caducada"
     },

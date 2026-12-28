@@ -5466,7 +5466,7 @@
       "queued": "czeka",
       "uploading": "wysyłanie",
       "processing": "przetwarzanie",
-      "published": "opublikowano ✓",
+      "published": "opublikowano",
       "failed": "błąd",
       "needsAuth": "logowanie wygasło"
     },
