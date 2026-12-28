@@ -726,6 +726,20 @@ dialog.ui-dialog[open] {
   .stage-frame {
     aspect-ratio: 1 / 1;
     width: min(calc(100cqw - 24px), max(240px, calc(var(--studio-h) - var(--studio-chrome))));
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-stage);
+    background: #000;
+  }
+  /* --- plate-redesign --- the canvas's own box (Simulator.tsx): the whole frame here, the 16:9 box inside the format's frame
+     from 1024 px (below) */
+  .stage-world {
+    position: absolute;
+    inset: 0;
+  }
+  /* (below 1024 px the two wrappers of the stage's new layout are no boxes: the strip, the stage and the blocks under the bar
+     stand in the column as they did) */
+  .stage-work {
+    display: contents;
   }
   /* --- transport-words --- (C-g3 review) the bar is as tall as its 1x-8x speeds' row (38 px, 50 px on a touch screen, with
      the padding and the top line) with the speeds and without them: before a run, after it and in the studio's skeleton, so
@@ -1593,6 +1607,271 @@ dialog.ui-dialog[open] {
     }
   }
 
+  /* --- plate-redesign --- The stage from 1024 px: one screen high, never scrolled. The frame is the chosen export format's
+     own shape (Simulator.tsx hands its ratio in as --frame-ratio) with a 1 px control-border edge, as high as the room over
+     the bar or as wide as the room beside the notes column, whichever comes first: 397 x 705 for 9:16 at 1440 x 900,
+     340 x 605 at 1280 x 800. The canvas keeps the 16:9 box its world is measured from (lib/simulation/world.ts), as high as
+     the frame's short side and centred in it, so the frame shows the centred square the recorder keeps exactly where the clip
+     has it, on the clip's own ground (--frame-ground: the first background colour), and a seed plays as it always did.
+     Beside it stands the notes column: the clock in narrow 72 px figures, one state line, a finished run's actions, the run's
+     facts as ruled rows, Find as rows of label and field, the notes, and today's run at the foot. Under both the transport
+     bar on one 59 px line, then one foot line. Nothing here has a card, a badge or a label in capitals. */
+  @media (width >= 1024px) {
+    .studio-stage-column {
+      height: var(--studio-h);
+      min-height: 560px;
+      padding: 32px 24px 0;
+    }
+    .stage-work {
+      --notes-w: 248px; /* (the least the notes column takes: it grows to 288 px where the frame leaves room) */
+      --work-gap: 24px;
+      display: flex;
+      flex: 1 1 0;
+      min-height: 0;
+      justify-content: center;
+      gap: var(--work-gap);
+      container-type: size;
+    }
+    .studio-stage-area.stage-vignette {
+      --frame-w: min(100cqw - var(--notes-w) - var(--work-gap), 100cqh * var(--frame-ratio, 0.5625));
+      flex: none;
+      width: var(--frame-w);
+      height: calc(var(--frame-w) / var(--frame-ratio, 0.5625));
+      padding: 0;
+      background: none;
+    }
+    .stage-frame {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+      border-color: var(--color-line-strong);
+      border-radius: 0;
+      background: var(--frame-ground, #000);
+      container-type: size;
+    }
+    .stage-world {
+      --side: min(100cqw, 100cqh);
+      inset: auto;
+      top: calc((100cqh - var(--side)) / 2);
+      left: calc((100cqw - var(--side) * 16 / 9) / 2);
+      width: calc(var(--side) * 16 / 9);
+      height: var(--side);
+    }
+    /* (a finished clip's result and the "Link copied!" chip lie over the frame's foot, no wider than the frame) */
+    .export-result {
+      width: calc(100% - 24px);
+    }
+    .stage-notes {
+      display: flex;
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 288px;
+      flex-direction: column;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      font-size: var(--text-md);
+      line-height: 1.4;
+    }
+    .stage-notes > * {
+      flex: none;
+    }
+    .stage-clock {
+      display: flex;
+      align-items: center;
+      color: var(--color-ink);
+      font-size: 72px;
+      font-stretch: 62%;
+      font-variant-numeric: tabular-nums lining-nums;
+      font-weight: 600;
+      letter-spacing: 0;
+      line-height: 0.9;
+      white-space: nowrap;
+    }
+    .stage-clock-dot {
+      width: 14px;
+      height: 14px;
+      flex: none;
+      margin-right: 12px;
+      border-radius: 50%;
+      background: var(--color-danger);
+      animation: var(--animate-rec);
+    }
+    .stage-state {
+      margin-top: 10px;
+      color: var(--color-ink-2);
+    }
+    .stage-state[data-state="recording"] {
+      color: var(--color-danger);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+    .run-end-notes > .stage-state {
+      color: var(--color-ink);
+    }
+    .run-end-notes > button {
+      margin-top: 14px;
+    }
+    .run-end-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      margin-top: 10px;
+    }
+    .stage-facts {
+      margin-top: 18px;
+      border-top: 1px solid var(--color-line);
+    }
+    .stage-fact {
+      display: flex;
+      min-height: 34px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .stage-fact-key {
+      flex: none;
+      color: var(--color-ink-3);
+    }
+    .stage-fact-value {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      color: var(--color-ink);
+    }
+    .stage-fact-button {
+      display: inline-flex;
+      min-height: 32px;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .stage-fact-button:hover .num,
+    .stage-fact-button:hover [data-testid="stage-mode-name"] {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+    /* --- clip-end-mark --- the clip has ended at this second of the run: the Length row says so, in the ink at weight 600 */
+    .stage-notes:has([data-clip-past]) .stage-length-value {
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    .stage-notes .studio-finder {
+      gap: 0;
+      margin-top: 22px;
+      border-top: 0;
+      padding: 0;
+    }
+    .stage-notes .studio-finder-go {
+      display: block;
+      margin-top: 12px;
+    }
+    /* (the notes take the room that is left, so today's run stands at the column's foot) */
+    .stage-notes .studio-notes {
+      flex: 1 0 auto;
+      gap: 8px;
+      padding: 16px 0 0;
+    }
+    .stage-today {
+      order: 1;
+      margin-top: auto;
+      padding-block: 12px 2px;
+      color: var(--color-ink-2);
+      font-size: var(--text-sm);
+    }
+    .studio-transport {
+      min-height: 59px;
+      flex-wrap: nowrap;
+      margin-top: 16px;
+      padding: 9px 0;
+    }
+    /* (the bar's Find is its icon here: the Find block of the notes column has the button with its words. The last word,
+       Copy share link, shows from 1440 px, and the two export buttons keep theirs from 1280 px) */
+    .studio-transport [data-word="find"],
+    .studio-transport [data-word="share"] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* (a fixed height: the frame above never changes size with the foot's words, least of all while a clip is recorded.
+       One line from 1280 px, two below it, where the stage is 600 px wide; while a clip is recorded the watermark sentence
+       is longer and stands alone) */
+    .studio-footline {
+      display: flex;
+      height: 44px;
+      flex: none;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      justify-content: center;
+      gap: 0 24px;
+      overflow: hidden;
+      color: var(--color-ink-3);
+      font-size: var(--text-xs);
+      line-height: 1.5;
+    }
+    .studio-footline:has([data-recording="1"]:not([hidden])) > .studio-foot-format {
+      display: none;
+    }
+  }
+  @media (width >= 1280px) {
+    .studio-footline {
+      height: 32px;
+      flex-wrap: nowrap;
+    }
+    .studio-footline > * {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .studio-footline > [data-testid="free-watermark-note"] {
+      flex: none;
+    }
+  }
+  @media (1024px <= width < 1280px) {
+    .studio-transport :is([data-word="fast"], [data-word-wide="record"]) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @media (width >= 1440px) {
+    .studio-stage-column {
+      padding-inline: 32px;
+    }
+    .stage-work {
+      --work-gap: 32px;
+    }
+    .studio-transport [data-word="share"]:not([data-word-off]) {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+  }
+  /* (a low window: the clock gives way first, as the design does at 800 px) */
+  @media (width >= 1024px) and (height <= 820px) {
+    .stage-clock {
+      font-size: 60px;
+    }
+    .stage-facts {
+      margin-top: 12px;
+    }
+    .stage-notes .studio-finder {
+      margin-top: 14px;
+    }
+  }
+
   /* --- review fix (site-redesign) --- hit targets: every button of the panel is at least 32 px tall – the choice rows
      (Face, Rainbow, the modes' option buttons), the small list and icon buttons – and an icon-only one as wide; on touch
      screens 44 px, the panel's pickers and fields too, and the rail's and the tab strip's items (the phone's strip grows
@@ -2090,4 +2369,21 @@ dialog.ui-dialog[open] {
    foot until the page arrives. Static, as above. */
 header:has([inert] [data-pending]) {
   box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+
+/* --- plate-redesign --- Unlayered on purpose, so it wins over the utilities of markup that the layouts below 1024 px share:
+   the canvas has no corner radius inside the format's frame (its box is clipped by the frame, and a 16:9 frame shows it whole). */
+@media (width >= 1024px) {
+  .stage-world > canvas {
+    border-radius: 0;
+  }
+  /* (the Found box of the notes column: a ruled block, not a tinted card; the same markup as below 1024 px) */
+  .stage-notes .studio-finder-found {
+    margin-top: 12px;
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    border-radius: 0;
+    background: none;
+    padding: 12px 0 0;
+  }
 }

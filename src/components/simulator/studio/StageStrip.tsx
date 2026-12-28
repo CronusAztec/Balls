@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { OPEN_SETTING_EVENT, aspectRatioLabel, modeNeighbours } from "@/lib/siteDesign";
 import { rememberRecentMode } from "@/lib/modeRecent";
 import type { ModeId } from "@/lib/physics/types";
-import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components/ui/icons";
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconShuffle } from "@/components/ui/icons";
 
 /*
  * --- site-redesign --- The stage's top strip: the mode (a button that opens the mode picker), then mono readouts like a
@@ -44,6 +44,12 @@ import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components
  * rate), so a readout never comes or goes during a run, only with the mode, the clip length, the format, the strip's width
  * or the fonts. With a mouse the MODE word and the one-line name come from 42.5rem (a 1024 px window), where a touch
  * screen's 44 px buttons leave them room only from 46rem.
+ * --- plate-redesign --- From 1024 px (`notes`) the strip is the head of the notes column beside the stage frame, not a row
+ * above it: the run's clock in narrow 72 px figures (the same span, the page's own timer; a red dot before it while a clip
+ * is recorded), whatever the page puts under it (the state line, a finished run's Export), then the run's facts as ruled
+ * rows: the mode with Change mode and the two arrows, the seed, the clip length and the format (each opens its setting, as
+ * the strip's TIME and FORMAT did), and the frame rate. Sentence case, no caps labels. The frame is the format's own shape
+ * there, so there is no guide to switch and no guide is drawn (the stored choice is kept for the strip below 1024 px).
  */
 
 const FRAME_GUIDE_KEY = "jumpingballslive_frame_guide";
@@ -152,6 +158,10 @@ export default function StageStrip({
   clipSec,
   resolution,
   fpsReadout,
+  notes = false,
+  recording = false,
+  onNewRun,
+  children,
 }: {
   modeName: string;
   onOpenModePicker: () => void;
@@ -162,6 +172,14 @@ export default function StageStrip({
   resolution: string;
   /** The FPS number (Simulator's FpsReadout: it re-renders only itself, twice a second). */
   fpsReadout: ReactNode;
+  /** --- plate-redesign --- The head of the notes column (from 1024 px) instead of the strip above the stage. */
+  notes?: boolean;
+  /** --- plate-redesign --- A clip is being recorded: the notes' clock carries the red dot. */
+  recording?: boolean;
+  /** --- plate-redesign --- Another run with the same settings, offered in the notes' Seed row beside a pinned seed. */
+  onNewRun?: () => void;
+  /** --- plate-redesign --- What stands between the notes' clock and the facts: the state line, a finished run's actions. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("SiteRedesign");
   const sim = useTranslations("Simulator");
@@ -193,7 +211,7 @@ export default function StageStrip({
     }
     setChoice(stored === "on" || stored === "off" ? stored : null);
   }, []);
-  const guide = choice === undefined ? null : frameGuideOf(choice, resolution);
+  const guide = choice === undefined || notes /* --- plate-redesign --- (the frame is the format's shape: nothing to guide) */ ? null : frameGuideOf(choice, resolution);
   useLayoutEffect(() => {
     const studio = stripRef.current?.closest(".studio");
     if (!studio) return;
@@ -206,7 +224,7 @@ export default function StageStrip({
   // pinned seed's dot, the arrows)
   useLayoutEffect(() => {
     const strip = stripRef.current;
-    if (!strip) return;
+    if (!strip || notes) return; // --- plate-redesign --- (the notes' rows have nothing to fit)
     const fit = () => fitStrip(strip, timeLabelRef.current);
     const name = strip.querySelector('[data-testid="stage-mode-name"]');
     const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(fit);
@@ -224,12 +242,12 @@ export default function StageStrip({
       renamed?.disconnect();
       fonts?.removeEventListener?.("loadingdone", fit);
     };
-  }, [timeLabelRef]);
+  }, [timeLabelRef, notes]);
   const pinned = !!seed?.pinned;
   const hasArrows = !!near;
   useLayoutEffect(() => {
-    if (stripRef.current) fitStrip(stripRef.current, timeLabelRef.current);
-  }, [modeName, clipSec, resolution, pinned, hasArrows, timeLabelRef]);
+    if (stripRef.current && !notes) fitStrip(stripRef.current, timeLabelRef.current);
+  }, [modeName, clipSec, resolution, pinned, hasArrows, timeLabelRef, notes]);
   // --- clip-end-mark --- a new clip length marks the time shown again (a paused or finished run's clock is not rewritten)
   useLayoutEffect(() => {
     const el = timeLabelRef.current;
@@ -253,7 +271,8 @@ export default function StageStrip({
   const arrow = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"; // --- strip-names --- (44 px on touch: was 36)
   const step = (to: ModeId) => stepToMode(to, mode); // --- run-end-next --- (the run-end card's Next mode takes the same step)
   const openSetting = (key: "videoDuration" | "videoResolution") => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: key }));
-  return (
+  // (the strip, below 1024 px)
+  const strip = () => (
     <div ref={stripRef} className="stage-strip flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-line px-3 sm:gap-5 sm:px-4 [@media(pointer:coarse)]:h-12" data-testid="stage-strip">
       {/* --- studio-fit --- the mode button stays the strip's first button (the picker's way in), the arrows follow it */}
       {/* --- review fix (studio-fit) --- a long mode name gives way (it ends in an ellipsis, its title the whole name): the
@@ -340,5 +359,82 @@ export default function StageStrip({
         <span className="eyebrow text-ink-3">{sim("fps")}</span>
       </span>
     </div>
+  );
+  if (!notes) return strip();
+  // --- plate-redesign --- the notes column's head (from 1024 px)
+  const factArrow = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-surface-2 hover:text-ink cursor-pointer";
+  return (
+    <>
+      {/* (the clock: the page's own timer writes into the span, the first `.tabular-nums` of the page as it always was) */}
+      <p className="stage-clock" data-testid="stage-time">
+        {recording && <span className="stage-clock-dot" aria-hidden="true" />}
+        <span className="sr-only">{t("studio.time")} </span>
+        <span ref={timeLabelRef} className="tabular-nums">
+          0.0s
+        </span>
+        {/* --- clip-end-mark --- (the clip length is the Length row's here: these words are a screen reader's) */}
+        <span className="stage-clip-len sr-only"> / {clipSec}s</span>
+      </p>
+      {children}
+      <div ref={stripRef} className="stage-facts" data-testid="stage-strip">
+        <div className="stage-fact">
+          <span className="stage-fact-key">{t("studio.mode")}</span>
+          <span className="stage-fact-value">
+            {/* (the strip's first button, as it always was: the picker's way in) */}
+            <button type="button" onClick={onOpenModePicker} aria-haspopup="dialog" className="stage-fact-button group min-w-0 text-left" title={t("studio.changeMode")}>
+              <span className="min-w-0 truncate font-medium text-ink" title={modeName} data-testid="stage-mode-name">{modeName}</span>
+              <span className="text-link shrink-0 text-sm">{t("studio.changeMode")}</span>
+            </button>
+            {near && (
+              <span className="-mr-1.5 flex shrink-0 items-center">
+                <button type="button" onClick={() => step(near.prev)} aria-label={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} title={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} className={factArrow} data-testid="stage-mode-prev">
+                  <IconChevronLeft size={16} />
+                </button>
+                <button type="button" onClick={() => step(near.next)} aria-label={t("studio.nextMode", { name: modes(`${near.next}.name`) })} title={t("studio.nextMode", { name: modes(`${near.next}.name`) })} className={factArrow} data-testid="stage-mode-next">
+                  <IconChevronRight size={16} />
+                </button>
+              </span>
+            )}
+          </span>
+        </div>
+        <div className="stage-fact" data-strip="seed" title={seed?.pinned ? t("studio.seedPinned") : undefined}>
+          <span className="stage-fact-key">{t("studio.seed")}</span>
+          <span className="stage-fact-value">
+            {/* (a pinned seed's dot: drawn and named only when the seed is pinned, in the row's own gap) */}
+            <span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-ink" : ""}`} />
+            <span className="num text-ink">{seed ? seed.seed : "—"}</span>
+            {/* (a pinned seed replays: New run lets it go, as the run-end block's link does) */}
+            {seed?.pinned && onNewRun && (
+              <button type="button" onClick={onNewRun} aria-label={sim("newRun")} title={sim("newRunTip")} className={`-mr-1.5 ${factArrow}`} data-testid="stage-new-run">
+                <IconShuffle size={16} />
+              </button>
+            )}
+          </span>
+        </div>
+        <div className="stage-fact">
+          <span className="stage-fact-key">{t("studio.length")}</span>
+          <span className="stage-fact-value">
+            <button type="button" onClick={() => openSetting("videoDuration")} title={controls("videoDuration")} className="stage-fact-button" data-testid="stage-length">
+              <span className="num stage-length-value">{clipSec}s</span>
+            </button>
+          </span>
+        </div>
+        <div className="stage-fact">
+          <span className="stage-fact-key">{t("studio.format")}</span>
+          <span className="stage-fact-value">
+            <button type="button" onClick={() => openSetting("videoResolution")} title={controls("videoResolution")} className="stage-fact-button" data-testid="stage-format">
+              <span className="num">
+                {ratio && <span data-strip="ratio">{ratio} · </span>}
+                <span className="text-ink-2">{resolution.replace("x", "×")}</span>
+              </span>
+            </button>
+          </span>
+        </div>
+        <div className="stage-fact" data-strip="fps">
+          <span className="stage-fact-key">{sim("fps")}</span>
+          <span className="stage-fact-value">{fpsReadout}</span>
+        </div>
+      </div>
+    </>
   );
 }

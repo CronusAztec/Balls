@@ -662,16 +662,25 @@ describe("the verdict's hold", () => {
     const barAt = simulator.indexOf('className="studio-transport');
     expect(frameAt).toBeGreaterThan(0);
     expect(barAt).toBeGreaterThan(frameAt);
-    const frame = simulator.slice(frameAt, barAt);
-    expect(frame).not.toMatch(/restartSimulation|RunEndCard/);
+    // --- plate-redesign --- from 1024 px what follows a finished run stands in the notes column beside the frame, below that
+    // under the bar as before: one block (afterRun), placed by width, and never inside the frame
+    const notesAt = simulator.indexOf('className="stage-notes"');
+    expect(notesAt).toBeGreaterThan(frameAt);
+    expect(barAt).toBeGreaterThan(notesAt);
+    const frame = simulator.slice(frameAt, notesAt);
+    expect(frame).not.toMatch(/restartSimulation|RunEndCard|afterRun/);
     expect(frame).not.toMatch(/finished && !isRecording|DailyResultPanel/);
-    expect(simulator.slice(at)).toMatch(/\{isStarted && finished && !isRecording && daily\.result && <DailyResultPanel/);
+    expect(simulator).toMatch(/const afterRun = \(\s*<>[\s\S]{0,400}?\{isStarted && finished && !isRecording && daily\.result && <DailyResultPanel/);
+    expect(simulator.slice(at)).toContain("{!wide && afterRun}");
+    expect(simulator.slice(notesAt, barAt)).toContain("{afterRun}");
     expect(at).toBeGreaterThan(barAt);
     const overlay = simulator.slice(simulator.lastIndexOf("{isStarted && finished && !isRecording && (", at), at);
-    expect(overlay).toMatch(/<Button ref=\{restartButtonRef\} variant="primary" size="sm" onClick=\{restart\}/); // (a run that ends hands the keyboard focus to it)
+    // --- plate-redesign --- (outlined from 1024 px, where the notes' Export this run is the finished run's one solid button)
+    expect(overlay).toMatch(/<Button ref=\{restartButtonRef\} variant=\{wide \? "secondary" [^:]*: "primary"\} size=\{barSize\} onClick=\{restart\}/); // (a run that ends hands the keyboard focus to it)
     expect(overlay).not.toMatch(/className=\{scrim\}/);
     expect(overlay).not.toMatch(/absolute|inset-/);
-    expect(simulator.slice(at)).toMatch(/\{isStarted && finished && !isRecording && runEnd && \(\s*<RunEndCard/);
+    // (the run-end block is afterRun's too: after the daily result, placed with it)
+    expect(simulator).toMatch(/const afterRun = \(\s*<>[\s\S]{0,900}?\{isStarted && finished && !isRecording && runEnd && \(\s*<RunEndCard/);
   });
 });
 

@@ -173,7 +173,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
 
   it("the page marks the bar's four words and nothing else decides them: no container widths; before and after a run Start and Restart Simulation stand over the room of a run's controls", () => {
     const sim = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
-    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{/* --- run-end --- what to do next once the run is over"));
+    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{!wide && afterRun}") /* --- plate-redesign --- (what follows a finished run is placed after the bar by width) */);
     expect(bar.length).toBeGreaterThan(1000);
     for (const word of ["restart", "find", "share"]) expect(bar).toContain(`<span data-word="${word}" className="data-[word-off]:sr-only">`);
     expect(bar).toContain('labelClassName="data-[word-off]:sr-only" labelWord="fast"');
@@ -188,7 +188,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     // (the room is Pause's min width and Restart's without its word: Button sm's px-3 around a 16 px icon, 2.5rem)
     expect(idle).toMatch(/<span className="w-\[6\.5rem\]" \/>\s*<span className="w-10" \/>/);
     expect(fs.readFileSync(path.join(process.cwd(), "src/components/ui/Button.tsx"), "utf8")).toContain('sm: "h-8 px-3 text-sm');
-    expect(playing).toMatch(/<Button variant="ghost" size="sm" onClick=\{restart\} title=\{t\("Simulator\.restartTooltip"\)\} icon=\{<IconRestart size=\{16\} \/>\}>/);
+    expect(playing).toMatch(/<Button variant="ghost" size=\{barSize\} onClick=\{restart\} title=\{t\("Simulator\.restartTooltip"\)\} icon=\{<IconRestart size=\{16\} \/>\}>/);
     expect(idle).toContain("<Segmented label={t(\"SiteRedesign.studio.speed\")}");
     expect(idle).toContain('<div className="col-start-1 row-start-1 flex items-center gap-1.5">');
     expect(idle).toContain('{t("Simulator.startSimulator")}');
@@ -231,7 +231,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
     const skeleton = read("src/components/simulator/studio/StudioSkeleton.tsx");
     const sim = read("src/components/simulator/Simulator.tsx");
-    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{/* --- run-end --- what to do next once the run is over"));
+    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{!wide && afterRun}") /* --- plate-redesign --- (what follows a finished run is placed after the bar by width) */);
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     const held = skeleton.slice(skeleton.indexOf("data-skeleton-buttons"), skeleton.indexOf("{/* the desk's places, empty"));
     expect(held.length).toBeGreaterThan(200);
@@ -258,13 +258,19 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(tokens(buttonClass({ variant: "secondary", size: "sm" }))).toContain("border");
     expect(tokens(buttonClass({ variant: "ghost", size: "sm" }))).not.toContain("border");
     for (const c of ["inline-flex", "h-8", "px-3", "gap-2", "text-sm", "font-medium", "whitespace-nowrap", "[@media(pointer:coarse)]:min-h-11"]) expect(tokens(SKELETON_BUTTON_CLASS), c).toContain(c);
-    expect(right).toMatch(/<Button variant="secondary" size="sm" onClick=\{isSearching \? cancelFinder : runFinder\}/);
-    expect(right).toMatch(/<Button\s+variant=\{isRecording \? "danger" : "secondary"\}\s+size="sm"/);
-    expect(right).toContain("<span>{isRecording ? t(\"Controls.stopExport\") : t(\"Controls.recordVideo\")}</span>");
-    expect(right).toMatch(/<Button variant="ghost" size="sm" onClick=\{\(\) => void copyShareLink\(\)\}/);
+    // --- plate-redesign --- the bar's buttons take one size from the page: sm, the skeleton's, below 1024 px, and md (40 px)
+    // from 1024 px, where the bar is one line that never wraps and the fast export's button is told the same size
+    expect(sim).toContain('const barSize = wide ? "md" : "sm";');
+    expect(sim).toContain('const wide = useMediaQuery("(min-width: 1024px)");');
+    expect(right).toMatch(/<Button variant="secondary" size=\{barSize\} onClick=\{isSearching \? cancelFinder : runFinder\}/);
+    expect(right).toMatch(/<Button\s+variant=\{isRecording \? \(wide \? "primary" [^:]*: "danger"\) : "secondary"\}\s+size=\{barSize\}/);
+    expect(right).toContain("<span data-word-wide=\"record\">{isRecording ? t(\"Controls.stopExport\") : t(\"Controls.recordVideo\")}</span>");
+    expect(right).toMatch(/<Button variant="ghost" size=\{barSize\} onClick=\{\(\) => void copyShareLink\(\)\}/);
+    expect(right).toMatch(/<FastExportButton \{\.\.\.fastExportPanel\} size=\{barSize\} badge=\{!wide\}/);
     const fast = read("src/components/simulator/sections/FastExportSection.tsx");
     expect(fast).toMatch(/<div\s+className="flex items-center"\s+data-fast-export=/);
-    expect(fast).toMatch(/className=\{buttonClass\(\{ variant: "secondary", size: "sm" \}\)\}>\s*<IconBolt size=\{16\} \/>/);
+    expect(fast).toMatch(/className=\{buttonClass\(\{ variant: "secondary", size \}\)\}>\s*<IconBolt size=\{16\} \/>/);
+    expect(fast).toMatch(/labelWord, size = "sm", badge = true \}/);
     // the tag's box: what sizes WatermarkBadge's compact tag (its border and padding, an 11 px drop, nothing else in its flow)
     const badge = read("src/components/billing/WatermarkBadge.tsx");
     const badgeClass = badge.match(/"(inline-flex shrink-0 items-center [^"]+)"/)?.[1] ?? "";
@@ -280,8 +286,8 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     // Record Video's word, from the same message on the page and in the layout's skeleton
     for (const file of ["src/app/[locale]/simulator/page.tsx", "src/app/[locale]/simulator/layout.tsx"]) expect(read(file), file).toContain('record: t("Controls.recordVideo")');
     // the studio: Find, or its room unseen (its box and its icon), never nothing
-    expect(right).toMatch(/\{finderShown \? \(\s*<Button variant="secondary" size="sm"/);
-    expect(right).toMatch(/\) : \([\s\S]*?<span aria-hidden="true" data-find-room="" className=\{buttonClass\(\{ variant: "secondary", size: "sm", className: "invisible" \}\)\}>\s*<IconTarget size=\{16\} \/>\s*<\/span>\s*\)\}/);
+    expect(right).toMatch(/\{finderShown \? \(\s*<Button variant="secondary" size=\{barSize\}/);
+    expect(right).toMatch(/\) : \([\s\S]*?<span aria-hidden="true" data-find-room="" className=\{buttonClass\(\{ variant: "secondary", size: barSize, className: "invisible" \}\)\}>\s*<IconTarget size=\{16\} \/>\s*<\/span>\s*\)\}/);
     expect(right).not.toContain("{finderShown && (");
     // the first group is as tall as the speeds' row (38 px, 50 px on a touch screen), in the studio and the skeleton
     const css = read("src/app/globals.css");
@@ -297,11 +303,11 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
   // with Start's own box, icon and words, so the bar a search shows is the bar that stood there before it
   it("while Find searches before a run the idle block holds Start's room unseen (a span with Start's box, icon and words, never a button), so the bar keeps its lines and its words", () => {
     const sim = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Simulator.tsx"), "utf8");
-    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{/* --- run-end --- what to do next once the run is over"));
+    const bar = sim.slice(sim.indexOf('className="studio-transport'), sim.indexOf("{!wide && afterRun}") /* --- plate-redesign --- (what follows a finished run is placed after the bar by width) */);
     const idleBlock = bar.slice(bar.indexOf(") : ("), bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     // Start itself: before a run, outside a search; its room: before a run, during one. One or the other, never both
-    const start = /\{!isStarted && !isSearching && \(\s*<Button variant="primary" size="sm" onClick=\{start\} icon=\{<IconPlay size=\{16\} \/>\}>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/Button>\s*\)\}/;
-    const room = /\{!isStarted && isSearching && \(\s*<span aria-hidden="true" data-start-room="" className=\{buttonClass\(\{ variant: "primary", size: "sm", className: "invisible" \}\)\}>\s*<IconPlay size=\{16\} \/>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/span>\s*\)\}/;
+    const start = /\{!isStarted && !isSearching && \(\s*<Button variant="primary" size=\{barSize\} onClick=\{start\} icon=\{<IconPlay size=\{16\} \/>\}>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/Button>\s*\)\}/;
+    const room = /\{!isStarted && isSearching && \(\s*<span aria-hidden="true" data-start-room="" className=\{buttonClass\(\{ variant: "primary", size: barSize, className: "invisible" \}\)\}>\s*<IconPlay size=\{16\} \/>\s*\{t\("Simulator\.startSimulator"\)\}\s*<\/span>\s*\)\}/;
     expect(idleBlock).toMatch(start);
     expect(idleBlock).toMatch(room);
     // in Start's cell (the grid's first), after Start and before Restart Simulation, the run's room and Find's room

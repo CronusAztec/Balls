@@ -13,9 +13,20 @@ import type { DailyResult } from "./useDailyChallenge";
  */
 
 /** The bar under the canvas: which challenge is on the page, and the button that loads today's. */
-export function DailyBar({ active, busy, disabled, onPlay }: { active: DailyChallenge | null; busy: boolean; disabled: boolean; onPlay: () => void }) {
+// --- plate-redesign --- `notes`: the foot of the notes column beside the stage (from 1024 px), "Today's run." and its
+// link as one line, or the challenge being played
+export function DailyBar({ active, busy, disabled, onPlay, notes = false }: { active: DailyChallenge | null; busy: boolean; disabled: boolean; onPlay: () => void; notes?: boolean }) {
   const t = useTranslations("Daily");
   const modes = useTranslations("Modes");
+  if (notes)
+    return (
+      <p className="stage-today" data-testid="daily-bar" data-daily-active={active ? active.date : ""}>
+        <span className={active ? "text-ink-2" : "font-semibold text-ink"}>{active ? t("barActive", { number: active.number, mode: modes(`${active.mode}.name`), seed: active.seed }) : t("homeLabel")}</span>{" "}
+        <button type="button" onClick={onPlay} disabled={disabled || busy} className="text-link cursor-pointer text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline">
+          {t("play")}
+        </button>
+      </p>
+    );
   return (
     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs" data-testid="daily-bar" data-daily-active={active ? active.date : ""}>
       <span className={active ? "text-accent/90 font-medium" : "text-ink-3"}>

@@ -112,6 +112,7 @@ export function skeletonScript(names: Readonly<Record<string, string>>, base: st
   return `(function(){var root=document.currentScript&&document.currentScript.parentNode;if(!root||!root.hasAttribute||!root.hasAttribute("data-studio-skeleton"))return;var d=${data};
 var q=new URLSearchParams(location.search),id=q.get("mode");if(!(id&&Object.prototype.hasOwnProperty.call(d.names,id)))id=q.get("c")||q.get("daily")?null:"classic";
 var img=root.querySelector("[data-skeleton-poster]"),name=root.querySelector("[data-skeleton-name]");if(id){img.setAttribute("fetchpriority","high");img.src=d.base+"/modes/"+id+".webp";name.textContent=d.names[id];}
+var res=/^(\\d+)x(\\d+)$/.exec(q.get("res")||"");if(res&&+res[2]&&root.style)root.style.setProperty("--frame-ratio",String(res[1]/res[2]));
 var over=false,timer=0,watch=0;function stop(){over=true;clearTimeout(timer);}
 function fail(){if(over||!root.isConnected)return;stop();root.setAttribute("data-failed","");root.setAttribute("aria-busy","false");}
 function chunkFailed(){if(over||!root.isConnected)return;var again=false;try{if(!sessionStorage.getItem(d.key)){sessionStorage.setItem(d.key,"1");again=true;}}catch(e){}if(again){stop();location.reload();}else fail();}
@@ -145,18 +146,23 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
       <div className="studio">
         <div className="studio-stage">
           <div className="studio-stage-column">
+            {/* --- plate-redesign --- from 1024 px the studio's stage is the frame in the export format's shape (9:16 unless
+                the address names another: the script sets --frame-ratio) with the notes column beside it (globals.css:
+                stage-work), and the strip below is that column's head: the clock's place, then the mode's name */}
+            <div className="stage-work">
             {/* the stage strip: the mode's name (the script fills it in), the load bar along its foot. (--- strip-names --- round
                 two C6) the eyebrow and the name as the studio's strip draws them (StageStrip.tsx), so the name keeps its size and
                 its place when the studio takes over: no eyebrow below 46rem, where the name may take two lines of small text
                 (--- strip-fit --- C-g4 review: below 42.5rem with a mouse) */}
-            <div className="relative flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 sm:px-4 [@media(pointer:coarse)]:h-12">
-              <span className="eyebrow hidden shrink-0 text-ink-3 @[46rem]:inline [@media(pointer:fine)]:@[42.5rem]:inline">{labels.mode}</span>
+            <div className="relative flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 sm:px-4 lg:order-2 lg:h-auto lg:max-w-[288px] lg:flex-1 lg:shrink lg:flex-col lg:items-start lg:justify-start lg:gap-3 lg:self-start lg:border-b-0 lg:px-0 lg:pb-3 [@media(pointer:coarse)]:h-12 lg:[@media(pointer:coarse)]:h-auto">
+              <span aria-hidden="true" className="stage-clock hidden lg:flex">0.0s</span>
+              <span className="eyebrow hidden shrink-0 text-ink-3 @[46rem]:inline lg:hidden! [@media(pointer:fine)]:@[42.5rem]:inline">{labels.mode}</span>
               <span className="line-clamp-2 min-w-0 break-words text-xs leading-tight font-medium text-ink @[46rem]:line-clamp-1 @[46rem]:text-sm @[46rem]:leading-5 [@media(pointer:fine)]:@[42.5rem]:line-clamp-1 [@media(pointer:fine)]:@[42.5rem]:text-sm [@media(pointer:fine)]:@[42.5rem]:leading-5" data-skeleton-name="" />
               <span aria-hidden="true" className="studio-skeleton-bar absolute inset-x-0 -bottom-px h-0.5 bg-accent group-data-[failed]:hidden" />
             </div>
             {/* the stage frame at the studio's size, at the top of the column, where the studio puts it (globals.css) */}
             <div className="studio-stage-area stage-vignette relative">
-              <div className="stage-frame relative overflow-hidden rounded-[var(--radius-stage)] border border-line bg-black">
+              <div className="stage-frame relative overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element -- the poster the script names, in the frame's centred square (none: no picture, not a broken one's outline) */}
                 <img data-skeleton-poster="" alt="" width={360} height={360} decoding="async" className="absolute inset-0 h-full w-full object-contain [&:not([src])]:hidden" />
                 <noscript>
@@ -173,10 +179,11 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
                 </div>
               </div>
             </div>
+            </div>
             <div className="studio-transport">
               {/* (in a group of its own, as the studio's Start: the bar's first group is as tall as the speeds' row, globals.css) */}
               <div className="flex items-center">
-                <button type="button" disabled className={buttonClass({ variant: "primary", size: "sm" })}>
+                <button type="button" disabled className={buttonClass({ variant: "primary", size: "sm", className: "lg:h-10 lg:px-4 lg:text-md" /* --- plate-redesign --- (the bar's buttons are 40 px high from 1024 px) */ })}>
                   <IconPlay size={16} />
                   {labels.start}
                 </button>
@@ -197,6 +204,8 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
                 <span className={SKELETON_BUTTON_CLASS}>{icon}</span>
               </div>
             </div>
+            {/* --- plate-redesign --- (the foot line's room under the bar, from 1024 px) */}
+            <div aria-hidden="true" className="studio-footline hidden lg:flex" />
           </div>
         </div>
         {/* the desk's places, empty: the rail (the phone's tab strip, the desk column's, the column from 1280 px; --- tablet-sheet ---

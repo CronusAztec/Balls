@@ -88,6 +88,9 @@ export default function RunEndCard({
   // --- run-end-dock --- (S2 review) ...but not on a phone held sideways, where the dock lay over the whole transport bar
   const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");
   const dock = sheet && !sideways;
+  // --- plate-redesign --- from 1024 px the run's end is a block of the notes column beside the stage: the verdict as the
+  // state line, Export this run as the one solid button, and the other ways on as text links under it
+  const notes = useMediaQuery("(min-width: 1024px)");
   const [copied, setCopied] = useState(false);
   // --- run-end-focus --- (round five sweep) Export this run is off while its export runs, so a press from the keyboard left
   // the focus on the page: it goes on to the export's Cancel in the transport bar, as the bar's own Fast export does, and
@@ -148,6 +151,8 @@ export default function RunEndCard({
       </span>
     </p>
   );
+  // --- plate-redesign --- (from 1024 px: a block of the notes column, RunEndNotes below)
+  if (notes) return <RunEndNotes seconds={seconds} exportRun={exportRun} exportDisabled={exportDisabled} onCopyLink={onCopyLink} pinned={pinned} onNewRun={onNewRun} next={next && mode ? () => stepToMode(next, mode) : null} nextLabel={nextLabel} />;
   if (!dock)
     return (
       <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
@@ -198,6 +203,38 @@ export default function RunEndCard({
           <span className="min-w-0 truncate">{modes(`${next}.name`)}</span>
         </Button>
       )}
+    </div>
+  );
+}
+
+// --- plate-redesign --- The finished run in the notes column beside the frame (from 1024 px): the state line, the solid
+// Export this run (the one solid button in view then) and the other three as text links. The same handlers as the card's.
+function RunEndNotes({ seconds, exportRun, exportDisabled, onCopyLink, pinned, onNewRun, next, nextLabel }: { seconds: number; exportRun: (e: { currentTarget: HTMLElement }) => void; exportDisabled: boolean | "busy"; onCopyLink: () => void; pinned: boolean; onNewRun: () => void; next: (() => void) | null; nextLabel: string }) {
+  const t = useTranslations("Simulator");
+  const link = "text-link cursor-pointer text-left text-sm";
+  return (
+    <div className="run-end-notes" data-testid="run-end">
+      <p className="stage-state">
+        <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
+      </p>
+      <Button variant="primary" size="md" block onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
+        {t("exportThisRun")}
+      </Button>
+      <div className="run-end-links">
+        <button type="button" onClick={onCopyLink} className={link}>
+          {t("copyRunLink")}
+        </button>
+        {pinned && (
+          <button type="button" onClick={onNewRun} title={t("newRunTip")} className={link}>
+            {t("newRun")}
+          </button>
+        )}
+        {next && (
+          <button type="button" onClick={next} className={link} data-testid="run-end-next">
+            {nextLabel}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -6262,7 +6262,13 @@
       "makeClipStartNote": "Con un toque encuentra una partida de este modo que termina a tiempo y ajusta la duración.",
       "makeClipLoopNote": "Con un toque reproduce el bucle propio de este modo desde el inicio, listo para grabar.",
       "makeClipReady": "Clip listo: {mode}, {seconds, plural, one {# segundo} other {# segundos}}",
-      "aboutMode": "Sobre este modo"
+      "aboutMode": "Sobre este modo",
+      "length": "Duración",
+      "stateReady": "Listo. Pulsa Iniciar o Espacio.",
+      "statePlaying": "En marcha.",
+      "statePaused": "En pausa.",
+      "stateRecording": "Grabando. {now} de {total}.",
+      "footFormat": "MP4 si el navegador lo admite. Si no, WebM."
     },
     "dialog": {
       "close": "Cerrar"
@@ -6856,6 +6862,7 @@
   "Watermark": {
     "tag": "Marca de agua",
     "noteRecording": "Grabando en el plan gratuito: este vídeo lleva la marca de agua de {siteName}.",
+    "footNote": "Los clips gratuitos llevan una pequeña marca de agua.",
     "remove": "Quitar la marca de agua",
     "liveTagTip": "Plan gratuito: las simulaciones y los vídeos llevan una pequeña marca de agua. Pro la quita.",
     "liveNote": "Plan gratuito: el simulador y los vídeos que grabes o exportes aquí llevan una pequeña marca de agua de {siteName}."

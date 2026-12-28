@@ -6262,7 +6262,13 @@
       "makeClipStartNote": "Finds a run of this mode that ends on time and sets the length, in one press.",
       "makeClipLoopNote": "Plays this mode's own loop from the start, ready to record, in one press.",
       "makeClipReady": "Clip ready: {mode}, {seconds, plural, one {# second} other {# seconds}}",
-      "aboutMode": "About this mode"
+      "aboutMode": "About this mode",
+      "length": "Length",
+      "stateReady": "Ready. Press Start, or Space.",
+      "statePlaying": "Playing.",
+      "statePaused": "Paused.",
+      "stateRecording": "Recording. {now} of {total}.",
+      "footFormat": "MP4 where the browser supports it, otherwise WebM."
     },
     "dialog": {
       "close": "Close"
@@ -6856,6 +6862,7 @@
   "Watermark": {
     "tag": "Watermark",
     "noteRecording": "Recording on Free: this video carries the {siteName} watermark.",
+    "footNote": "Free clips carry a small watermark.",
     "remove": "Remove the watermark",
     "liveTagTip": "Free: simulations and videos carry a small watermark. Pro removes it.",
     "liveNote": "Free: the simulator and the videos you record or export here carry a small {siteName} watermark."
