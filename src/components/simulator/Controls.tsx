@@ -467,9 +467,9 @@ export default function Controls(props: ControlsProps) {
   const phone = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
   // --- sideways-desk-foot --- (round four follow-ups, I) a large phone held sideways, or a window 500 px tall or less, from 768
   // to 1279 px wide (the sideways-phone block of globals.css): the desk is the column beside the stage, 272-294 px of panel
-  const shortDesk = useMediaQuery("(orientation: landscape) and (max-height: 500px) and (min-width: 768px) and (max-width: 1279.98px)");
+  const shortDesk = useMediaQuery("(orientation: landscape) and (max-height: 500px) and (min-width: 768px) and (max-width: 1023.98px)"); // --- plate-redesign --- (up to 1023.98 px: the three zones stand from 1024 px)
   const footInScroll = phone || shortDesk; // (the panel's foot at the end of the panel's scroll: panelFoot below)
-  const railColumn = useMediaQuery("(min-width: 1280px)"); // --- site-nav --- the rail is a column from 1280 px (globals.css): its toolbar says so
+  const railColumn = useMediaQuery("(min-width: 1024px)"); // --- site-nav --- the rail is a column (globals.css): its toolbar says so --- plate-redesign --- (from 1024 px: it was 1280 px)
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
   const howItWorks = useTranslations("HowItWorks"); // --- panel-basics --- (the starter block's steps)
@@ -1664,9 +1664,13 @@ export default function Controls(props: ControlsProps) {
   // --- studio-fit --- below 1280 px the rail is a strip that scrolls sideways: Recording (the clip's length and format) comes
   // third there, after Mode and Ball & Physics, instead of a few swipes along (the order of the DOM, so the arrow keys agree)
   const stripOrder = railColumn ? sections : [...sections.slice(0, 1), ...sections.filter((item) => item.id === "recording"), ...sections.slice(1).filter((item) => item.id !== "recording")];
+  // --- plate-redesign --- the column's three groups: set up (Mode, Ball & Physics, Wall Settings), the scene (Visual Effects
+  // to Arenas & Split Screen) and output (Recording, Saved Presets). The first item of the second and of the third carries
+  // the space and the hairline before it (globals.css: studio-rail-sep); the strip below 1024 px has no groups
+  const groupStart = (id: StudioSection) => (railColumn && (id === "visual" || id === "recording") ? "studio-rail-sep" : undefined);
   const railItems: (TabStripItem & { id: StudioSection })[] = [
     { id: "mode", label: t("modeSpan"), icon: <IconGrid /> },
-    ...stripOrder,
+    ...stripOrder.map((item) => ({ ...item, className: groupStart(item.id) })),
     { id: "presets", label: t("savedPresetsSpan"), icon: <IconBookmark /> },
   ];
   const isOpen = (id: StudioSection) => (id === "mode" ? modeOpen : id === "presets" ? presetsOpen : section === id);
@@ -2394,7 +2398,7 @@ export default function Controls(props: ControlsProps) {
       <button type="button" onClick={openPalette} className="studio-rail-item studio-rail-search" aria-label={site("studio.search")} title={`${site("studio.search")} (${mod} K)`}>
         <IconSearch />
         <span className="studio-rail-label" aria-hidden="true">{site("studio.search")}</span>
-        <Kbd className="ml-auto max-2xl:hidden">{mod} K</Kbd>
+        <Kbd className="ml-auto max-[1439.98px]:hidden">{mod} K</Kbd>
       </button>
       <TabStrip
         items={railItems}
@@ -2405,6 +2409,7 @@ export default function Controls(props: ControlsProps) {
         className="studio-rail-items"
         itemClassName="studio-rail-item"
         labelClassName="studio-rail-label"
+        tooltipClassName={railColumn ? "studio-rail-tip" /* --- plate-redesign --- (the icon rail's names, 1024 to 1279 px: globals.css hides them beside the words) */ : undefined}
         orientation={railColumn ? "vertical" : undefined}
       />
     </div>

@@ -1328,7 +1328,7 @@ dialog.ui-dialog[open] {
      and bar would cover 100 px of its first screen. The frame keeps its 16:9 (its world 800 × 450). The column keeps its
      340 px: at 300 px a Spanish Fight League's sound rows stuck out of it by 18 px, and a sideways phone's canvas is the
      same 426 × 240 with either */
-  @media (900px <= width < 1280px), (768px <= width < 900px) and (orientation: landscape) {
+  @media (900px <= width < 1024px), (768px <= width < 900px) and (orientation: landscape) {
     .studio {
       grid-template-columns: minmax(0, 1fr) 340px;
       grid-template-areas: "stage desk";
@@ -1386,7 +1386,7 @@ dialog.ui-dialog[open] {
      is): their box was the studio's, so a word stayed where its button stood before the bar scrolled, past the scroll's
      clip, and a running export widened the page by 17 px at 800 × 360 (pl) and 22 px at 780 × 360 (es), which a phone
      met by zooming the whole page out. */
-  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) {
+  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1024px) {
     .studio {
       --studio-short-chrome: 119px;
     }
@@ -1426,7 +1426,7 @@ dialog.ui-dialog[open] {
       margin: 16px -16px -16px;
     }
   }
-  @media (orientation: landscape) and (max-height: 500px) and (844px <= width < 1280px) {
+  @media (orientation: landscape) and (max-height: 500px) and (844px <= width < 1024px) {
     .studio-transport {
       position: relative;
       flex-wrap: nowrap;
@@ -1437,16 +1437,22 @@ dialog.ui-dialog[open] {
       mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
     }
   }
-  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1280px) and (pointer: coarse) {
+  @media (orientation: landscape) and (max-height: 500px) and (768px <= width < 1024px) and (pointer: coarse) {
     .studio {
       --studio-short-chrome: 135px;
     }
   }
 
-  /* Desktop: rail | stage | panel. */
-  @media (width >= 1280px) {
+  /* Desktop: rail | stage | panel.
+     --- plate-redesign --- From 1024 px (it was 1280 px): the rail is a column at the left, the stage in the middle, the
+     inspector at the right, each a zone of its own under the header. The rail is 56 px of icons from 1024 px (44 px
+     targets, the names in tooltips: Tabs.tsx draws them, and every item keeps its name for a screen reader), 200 px of
+     words from 1280 px and 216 px from 1440 px; the inspector 320 px, 360 px from 1440 px. The twelve tabs stand in three
+     groups (set up, the scene, output) with space and a hairline between them (Controls.tsx marks the first item of a
+     group: studio-rail-sep). An open tab is the ink at weight 600 on surface-1 with a 2 px ink bar at the rail's edge. */
+  @media (width >= 1024px) {
     .studio {
-      grid-template-columns: 200px minmax(0, 1fr) 340px;
+      grid-template-columns: 56px minmax(0, 1fr) 320px;
       grid-template-areas: "rail stage panel";
       min-height: var(--studio-h);
     }
@@ -1458,56 +1464,81 @@ dialog.ui-dialog[open] {
     }
     .studio-rail {
       grid-area: rail;
+      position: sticky;
+      top: 56px;
       height: var(--studio-h);
       align-self: start;
       flex-direction: column;
       align-items: stretch;
-      gap: 4px;
+      gap: 0;
       /* --- review fix (site-redesign) --- (the hover labels are drawn outside the rail now, so nothing needs to show past it
          sideways – and the 48 px items with their padding no longer scroll it by a pixel) */
       overflow-x: hidden;
       overflow-y: auto;
       border-block: 0;
       border-right: 1px solid var(--color-line);
-      padding: 12px;
+      padding: 16px 0;
     }
     .studio-rail-items {
       flex-direction: column;
+      gap: 0;
     }
-    .studio-rail-search {
-      margin-bottom: 8px;
-    }
-    /* --- studio-fit --- every item with its label from 1280 px (an icon column of twelve unnamed icons up to 1535 px was
-       learnt one hover at a time) */
     .studio-rail-item {
       width: 100%;
-      height: auto;
-      min-height: 36px;
-      justify-content: flex-start;
-      padding: 6px 10px;
+      height: 44px;
+      justify-content: center;
+      border-radius: 0;
+      padding: 0;
+      font-weight: 400;
     }
-    /* (a long label takes a second line rather than an ellipsis: "Arenas y pantalla dividida") */
-    .studio-rail-label {
-      display: -webkit-box;
-      line-height: 1.3;
-      white-space: normal;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+    .studio-rail-item:hover {
+      background: var(--color-surface-1);
     }
+    .studio-rail-item svg {
+      width: 18px;
+      height: 18px;
+    }
+    /* (the icon rail: the name is kept for a screen reader, never drawn) */
+    .studio-rail-label,
     .studio-rail-search .studio-rail-label {
-      display: -webkit-box;
+      position: absolute;
+      display: block;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .studio-rail-search {
+      color: var(--color-ink-3);
+    }
+    .studio-rail-sep,
+    .studio-rail-items > :first-child {
+      margin-top: 25px;
+    }
+    .studio-rail-sep::before,
+    .studio-rail-items > :first-child::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: -13px;
+      height: 1px;
+      background: var(--color-line);
     }
     .studio-rail-item[aria-pressed="true"] {
-      background: var(--color-surface-2);
+      background: var(--color-surface-1);
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    .studio-rail-item[aria-pressed="true"] svg {
+      color: var(--color-ink);
     }
     .studio-rail-item[aria-pressed="true"]::after {
-      inset-inline: auto;
-      inset-block: 10px;
-      left: -12px;
-      bottom: auto;
-      top: 10px;
+      inset: 0 auto 0 0;
       width: 2px;
       height: auto;
+      border-radius: 0;
+      background: var(--color-ink);
     }
     .studio-panel {
       grid-area: panel;
@@ -1516,6 +1547,7 @@ dialog.ui-dialog[open] {
       height: var(--studio-h);
       align-self: start;
       border-left: 1px solid var(--color-line);
+      background: var(--color-bg);
     }
     .studio-panel-body {
       flex: 1 1 auto;
@@ -1524,14 +1556,40 @@ dialog.ui-dialog[open] {
     }
   }
   @media (width >= 1280px) {
-    .studio-rail {
-      position: sticky;
-      top: 56px;
+    .studio {
+      grid-template-columns: 200px minmax(0, 1fr) 320px;
+    }
+    .studio-rail-item {
+      height: auto;
+      min-height: 36px;
+      justify-content: flex-start;
+      padding: 8px 12px 8px 22px;
+    }
+    .studio-rail-item svg {
+      display: none;
+    }
+    /* (a long label takes a second line rather than an ellipsis: "Arenas y pantalla dividida") */
+    .studio-rail-label,
+    .studio-rail-search .studio-rail-label {
+      position: static;
+      display: -webkit-box;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      line-height: 1.3;
+      text-align: start;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    /* (the words say it: no tooltip beside a word) */
+    .studio-rail-tip {
+      display: none;
     }
   }
-  @media (width >= 1536px) {
+  @media (width >= 1440px) {
     .studio {
-      grid-template-columns: 240px minmax(0, 1fr) 380px;
+      grid-template-columns: 216px minmax(0, 1fr) 360px;
     }
   }
 
@@ -1567,7 +1625,7 @@ dialog.ui-dialog[open] {
      column (900–1279 px, and 768–899 px held sideways: C-g4 review), so every width under 1280 px: each item's icon over its
      label in two short lines, so five or six items show at once, and a fade at the right edge where the strip scrolls on (an
      empty end of the strip's own width lets the last item leave the fade) */
-  @media (width < 1280px) {
+  @media (width < 1024px) {
     .studio {
       --studio-rail-h: 62px;
     }
