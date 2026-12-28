@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
@@ -9,7 +9,8 @@ import { fastExportDoneLine, type FastExportState } from "../sections/FastExport
 import { downloadExport } from "@/lib/recording/fastRender";
 import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
 import { formatBytes } from "@/lib/project";
-import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { modeNeighbours, OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { StageModeContext, stepToMode } from "./StageStrip";
 
 /*
  * --- export-result --- (round four S2.2) What a finished clip offers, the same on every screen: a fast export and Record Video
@@ -99,7 +100,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /** The result of the last clip. `onCopyLink` null: the page's settings are no longer the clip's, so no link can replay it. */
-export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean }) {
+export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false, onNewRun = null, next = false }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean; /** The run has ended with its seed pinned: New run, as the run end offers it (null: not) */ onNewRun?: (() => void) | null; /** The run has ended: Next mode, as the run end offers it */ next?: boolean }) {
   const t = useTranslations("FastExport");
   const sim = useTranslations("Simulator");
   const controls = useTranslations("Controls");
@@ -144,6 +145,11 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
       to?.focus({ preventScroll: true });
     });
   };
+  // --- plate-redesign --- (in the notes column the result stands where the run's end does: its New run and Next mode stay)
+  const studio = useTranslations("SiteRedesign.studio");
+  const modes = useTranslations("Modes");
+  const mode = useContext(StageModeContext);
+  const after = next && mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const publish = () => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }));
   // --- plate-redesign --- (the notes column: the same words, buttons and order, ruled rows and text links)
   if (column) {
@@ -177,6 +183,16 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
           <button type="button" onClick={publish} className={link} data-testid="fast-export-publish">
             {controls("publish")}
           </button>
+          {onNewRun && (
+            <button type="button" onClick={onNewRun} title={sim("newRunTip")} className={link}>
+              {sim("newRun")}
+            </button>
+          )}
+          {after && mode && (
+            <button type="button" onClick={() => stepToMode(after, mode)} className={link} data-testid="export-result-next">
+              {studio("nextMode", { name: modes(`${after}.name`) })}
+            </button>
+          )}
           <button type="button" onClick={close} className={link} data-testid="export-result-close">
             {t("resultClose")}
           </button>

@@ -468,6 +468,14 @@
     outline-offset: -2px;
   }
 }
+/* --- plate-redesign --- Rings that stand inside their box: the buttons of the row over a phone's or a tablet's frame (it is as
+   high as they are, and what lies above and beside it cut a ring 2 px off them), the finished clip in the notes column and the panel's own.
+   Outside every layer, as the ring itself is: a layer's rule loses to it. */
+.stage-row :focus-visible,
+.studio-panel:focus-visible,
+.studio .export-result-notes:focus-visible {
+  outline-offset: -2px;
+}
 
 /* Range inputs: a 2 px track inside a 20 px hit area, the fill drawn by sliderStyle(), a plain 14 px ink thumb – no
    transition. (--- plate-redesign --- the track was 4 px, and the thumb wore a 3 px ring of the ground.) */
@@ -1390,7 +1398,6 @@ dialog.ui-dialog[open] {
      which comes back once it is closed (as the dock does on a phone). It fades in, its opacity alone */
   .export-result-notes {
     margin-top: 14px;
-    outline-offset: -2px;
     animation: var(--animate-appear);
   }
   .export-result-notes .export-result-text {
@@ -1569,7 +1576,7 @@ dialog.ui-dialog[open] {
       flex: none;
       flex-wrap: wrap;
       align-content: flex-start;
-      justify-content: center;
+      justify-content: flex-start;
       gap: 0 24px;
       overflow: hidden;
       color: var(--color-ink-3);
@@ -1773,10 +1780,6 @@ dialog.ui-dialog[open] {
       white-space: nowrap;
       cursor: pointer;
     }
-    /* (the row is as high as its buttons: their focus rings stand inside it, not under the header or the frame) */
-    .stage-row :focus-visible {
-      outline-offset: -2px;
-    }
     .stage-row-time[aria-expanded="true"] > svg {
       rotate: 180deg;
     }
@@ -1918,9 +1921,6 @@ dialog.ui-dialog[open] {
     }
     .studio-panel {
       background: var(--color-bg);
-    }
-    .studio-panel:focus-visible {
-      outline-offset: -2px;
     }
     .studio-panel-body {
       flex: 1 1 auto;
@@ -2447,6 +2447,20 @@ dialog.ui-dialog[open] {
     .studio-sheet-open .run-dock {
       display: flex;
     }
+    /* (one of each while a finished run's ways on stand in the first column: its link is the bar's own, and once the clip is
+       made the result's Download again is the solid button and its link the run's) */
+    .studio-stage-column:has(.run-dock:not([data-daily])) .studio-transport [data-bar-link],
+    .studio-stage-column:has(.export-result) .run-dock [data-dock-export],
+    .studio-stage-column:has(.export-result [data-testid="export-result-copy"]) .run-dock:not([data-daily]) [data-dock-link] {
+      display: none !important; /* (over the button's own inline-flex) */
+    }
+    /* (the result fits the 84 px under the clip's square: two lines of words, a row of 44 px buttons) */
+    .export-result {
+      width: 100%;
+      margin-bottom: 0;
+      gap: 0 6px;
+      padding: 2px 4px;
+    }
     .run-dock > :is(.run-dock-verdict, .run-dock-daily),
     .run-dock [data-dock-word],
     .run-dock-next span {
@@ -2864,6 +2878,16 @@ header:has([inert] [data-pending]) {
     line-height: 1.15;
     text-align: start;
     white-space: normal;
+  }
+  /* --- plate-redesign --- (under 375 px Start is its words alone: in Polish and Spanish they stood on two lines beside the triangle) */
+  @media (width < 375px) and (orientation: portrait) {
+    .studio-transport :is(button, [data-start-room]):has([data-start-word]) {
+      padding-inline: 8px;
+      text-align: center;
+    }
+    .studio-transport :is(button, [data-start-room]):has([data-start-word]) > svg {
+      display: none;
+    }
   }
   /* (with a sheet open while a run plays the bar is one line that scrolls: nothing in it gives way, the speeds come last) */
   .studio-sheet-open .studio-transport:has(.stage-speeds) > :first-child {

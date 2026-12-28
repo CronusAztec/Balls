@@ -5236,10 +5236,10 @@ export default function Simulator() {
             {/* --- rigged --- the outcome to search for */}
             {finderOutcome !== null && <FinderOutcomeSelect outcomes={finderOutcomes} outcome={finderOutcome} onOutcome={setFindOutcome} rows disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ />}
             <div className={finderRow}>
-              <label className={finderLabel} htmlFor="find-duration">
+              <label className="min-w-0 leading-tight text-ink-2" /* --- plate-redesign --- (a long name takes two lines: the track keeps 96 px) */ htmlFor="find-duration">
                 {t("Controls.duration")}
               </label>
-              <SliderTrack id="find-duration" settingKey="findDuration" label={t("Controls.duration")} value={findDuration} range={RANGES.findDuration} onChange={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} className="min-w-0 flex-1 cursor-pointer" namedByLabel /* --- unlimited-sizes --- the wide track with Wide sliders on (its <label> names it, as before) */ />
+              <SliderTrack id="find-duration" settingKey="findDuration" label={t("Controls.duration")} value={findDuration} range={RANGES.findDuration} onChange={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} className="min-w-24 flex-1 cursor-pointer" namedByLabel /* --- unlimited-sizes --- the wide track with Wide sliders on (its <label> names it, as before) */ />
               {/* --- uncap-all --- any run length from the minimum up (a search for a 10-minute run is the owner's call) (--- unlimited-sizes --- any length above 0) */}
               <NumberField value={findDuration} onCommit={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} label={t("Controls.duration")} range={RANGES.findDuration} rules={rulesForRange(RANGES.findDuration, "findDuration")} disabled={isSearching} settingKey="findDuration" />
             </div>
@@ -5251,7 +5251,7 @@ export default function Simulator() {
                 <label className={finderLabel} htmlFor="find-tolerance">
                   {t("Controls.tolerance")}
                 </label>
-                <NumberField id="find-tolerance" value={findTolerance} onCommit={setFindTolerance} label={t("Controls.tolerance")} range={FIND_TOLERANCE_RANGE} rules={{ min: 0, above: true }} disabled={isSearching} settingKey="findTolerance" className="w-16" />
+                <NumberField id="find-tolerance" value={findTolerance} onCommit={setFindTolerance} label={t("Controls.tolerance")} range={FIND_TOLERANCE_RANGE} rules={{ min: 0, above: true }} disabled={isSearching} settingKey="findTolerance" className="w-20" />
               </span>
               <span className={finderRow}>
                 <label className={finderLabel} htmlFor="find-max-seeds">
@@ -5387,7 +5387,7 @@ export default function Simulator() {
   // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
   // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
   // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
-  const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} />;
+  const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
   const notesBlock = (
     <div className="stage-notes">
       <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
@@ -5548,7 +5548,7 @@ export default function Simulator() {
           {!isStarted && !isSearching && !(searchResult && !searchResult.found) && obstacleEditing && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-3" data-testid="obstacle-ready-bar">
               <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 rounded border border-line`} /* --- plate-redesign --- (a ruled plate, radius 4) */>
-                <span className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
+                <span className="text-md text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
                 {/* A found seed holds only while nothing changes – moving an obstacle included (it drops the seed). */}
                 {searchResult?.found && (
                   <p className="max-w-sm text-center text-xs font-medium leading-snug text-warn" data-testid="obstacle-ready-warning">
@@ -5673,7 +5673,7 @@ export default function Simulator() {
             {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
-          <Button variant="ghost" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+          <Button variant="secondary" size={barSize} data-bar-link="" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
             <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>
