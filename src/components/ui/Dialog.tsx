@@ -81,13 +81,13 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
     >
-      <div className="flex max-h-[inherit] h-full flex-col">
+      <div className={cx("flex max-h-[inherit] h-full flex-col", (placement === "center" || placement === "bottom") && "max-sm:pb-[env(safe-area-inset-bottom)]")}>
         {hideTitle ? (
           <h2 id={titleId} className="sr-only">
             {title}
           </h2>
         ) : (
-          <div className={cx("flex h-14 shrink-0 items-center gap-3 border-b border-line px-4", (placement === "center" || placement === "bottom") && "max-sm:h-11 max-sm:pr-0")}>
+          <div className={cx("flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 sm:pl-6", (placement === "center" || placement === "bottom") && "max-sm:h-11 max-sm:pr-0")}>
             <h2 id={titleId} className="min-w-0 flex-1 truncate font-sans text-base font-semibold tracking-normal text-ink">
               {title}
             </h2>

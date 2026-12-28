@@ -786,7 +786,7 @@ for (const locale of ["en", "pl", "es"]) {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
 }
 // --- copy-pass --- every mode card's one-liner reads in full on a phone and a small tablet: the landing's cards at 390 and
-// 640 px in every language, and the studio's mode picker (a dialog: its cards are the narrowest) at 390 px in Polish and
+// 640 px in every language, and the studio's mode picker (a dialog: its rows are the narrowest) at 390 px in Polish and
 // Spanish, the longest one-liners. A card that needs more lines than it shows has scrollHeight > clientHeight; a line clamp
 // on the description (computed -webkit-line-clamp) is a failure even when today's text happens to fit.
 {
@@ -3804,6 +3804,9 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
     if (scroller) scroller.scrollTop = 300;
   });
   await page.waitForTimeout(300);
+  // (--- plate-redesign --- the picker's list is one column of rows: the Escape shelf's eleven leave less than 300 px to scroll in
+  // the dialog, so the place to keep is where the list stands now, well off its top)
+  const left = (await picker()).scrollTop;
   const tops = [];
   for (let i = 0; i < 3; i++) {
     await page.keyboard.press("Escape");
@@ -3815,8 +3818,8 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   await page.keyboard.press("Escape");
   check(
     "mode picker: the Recent row is in the bar and in view when the picker opens far down the list, and reopening does not move the list",
-    opened.names.join() === "Portal,Classic" && opened.inBar && opened.inView && opened.scrollTop > 600 && tops.every((top) => top === 300),
-    `(${JSON.stringify(opened)}, reopened at ${tops.join(", ")})`,
+    opened.names.join() === "Portal,Classic" && opened.inBar && opened.inView && opened.scrollTop > 600 && left > 100 && tops.every((top) => top === left),
+    `(${JSON.stringify(opened)}, left at ${left}, reopened at ${tops.join(", ")})`,
   );
 }
 // --- pace-as-look --- (round two A4a, the attack's break 1) The Maze card plays one run from the wall and from the picker. The
@@ -20916,17 +20919,35 @@ await smokeBlock("mode-thumbnails", async () => {
     `(${wall.cards} cards for ${modeIds.length} modes; the flattest ${flattest.mode}: ${flattest.distinct} colours, luminance spread ${flattest.spread}${missingCards.length ? `; no card: ${missingCards.join(", ")}` : ""}${badPictures.length ? `; bad: ${badPictures.map((x) => `${x.mode} loaded=${x.loaded} ${x.width}×${x.height} ${x.distinct} colours spread ${x.spread} max ${x.brightest}`).join(", ")}` : ""})`,
   );
 
-  // The Mode row of the studio: Change mode opens the picker with the same cards, one per mode.
+  // The Mode row of the studio: Change mode opens the picker with the same rows, one per mode. --- plate-redesign --- The picker
+  // is the landing page's list in a dialog: no picture on a row, and one plate at the right with the focused row's picture.
   await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
   await page.locator('#studio-block-mode button[aria-haspopup="dialog"]').first().click({ timeout: 10000 }).catch(() => {});
   await page.locator('dialog img[src*="/modes/"]').first().waitFor({ timeout: 10000 }).catch(() => {});
-  const picker = await page.$$eval('dialog img[src*="/modes/"]', (imgs) => imgs.map((img) => (/\/modes\/([^/.]+)\.webp$/.exec(img.getAttribute("src") ?? "") ?? [])[1] ?? ""));
+  const { picker, rows, most } = await page.evaluate(async (modeIds) => {
+    const shown = [];
+    let most = 0;
+    for (const mode of modeIds) {
+      const row = document.querySelector(`dialog [data-mode-card="${mode}"]`);
+      row?.focus();
+      for (let i = 0; row && i < 40; i++) {
+        const imgs = [...document.querySelectorAll('dialog img[src*="/modes/"]')];
+        most = Math.max(most, imgs.length);
+        if (imgs.length === 1 && (imgs[0].getAttribute("src") ?? "").endsWith(`/modes/${mode}.webp`)) {
+          shown.push(mode);
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    return { picker: shown, rows: document.querySelectorAll("dialog [data-mode-card]").length, most };
+  }, modeIds);
   const pickerMissing = modeIds.filter((m) => !picker.includes(m));
   await page.keyboard.press("Escape").catch(() => {});
   check(
-    "mode thumbnails: the Mode row's mode picker shows the card picture of every mode",
-    picker.length === modeIds.length && pickerMissing.length === 0,
-    `(${picker.length} pictures in the picker for ${modeIds.length} modes${pickerMissing.length ? `; missing: ${pickerMissing.join(", ")}` : ""})`,
+    "mode thumbnails: the Mode row's mode picker has a row for every mode, and its one plate shows each focused row's picture",
+    picker.length === modeIds.length && rows === modeIds.length && most === 1 && pickerMissing.length === 0,
+    `(${picker.length} pictures in the picker's plate, at most ${most} at a time, ${rows} rows for ${modeIds.length} modes${pickerMissing.length ? `; missing: ${pickerMissing.join(", ")}` : ""})`,
   );
 }
 // --- end mode-thumbnails ---

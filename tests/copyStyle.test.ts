@@ -175,13 +175,19 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
     }
   });
 
-  // The bound above is what keeps the cards tidy: the card itself never clamps the one-liner, so a phone's narrow card
-  // (136 to 187 px on 320 to 640 px screens: five to seven lines) still shows it whole (the smoke test measures every card at 390 and 640 px).
+  // The bound above is what keeps the rows tidy: a row itself never clamps the one-liner, so a phone still shows it whole
+  // (the smoke test measures every row at 390 and 640 px).
+  // (--- plate-redesign --- The wall and the picker are ruled rows now, not poster cards: both rows' one-liners, and the classes they wear.)
   it("never clamps a mode card's one-liner on the poster card", () => {
-    const card = fs.readFileSync(path.join(__dirname, "..", "src", "components", "site", "PosterCard.tsx"), "utf8");
-    const description = /<p [^>]*data-poster-description[^>]*>/.exec(card)?.[0] ?? "";
-    expect(description).not.toBe("");
-    expect(description).not.toMatch(/line-clamp|truncate|overflow-hidden|max-h-/);
+    const wall = fs.readFileSync(path.join(__dirname, "..", "src", "components", "site", "ModesOverview.tsx"), "utf8");
+    const css = fs.readFileSync(path.join(__dirname, "..", "src", "app", "globals.css"), "utf8");
+    const rows = [...wall.matchAll(/<p className="([\w-]+)" data-poster-description="">/g)].map((m) => m[1]);
+    expect(rows).toEqual(["picker-row-text", "wall-row-text"]);
+    for (const row of rows) {
+      const description = new RegExp(`\\.${row} \\{[^}]*\\}`).exec(css)?.[0] ?? "";
+      expect(description).not.toBe("");
+      expect(description).not.toMatch(/line-clamp|truncate|overflow-hidden|max-h-/);
+    }
   });
 
   // --- mode-page-words --- (Round two, C3) What a mode page says each first setting does is its own line (ModePage.setting.<mode>.<n>,

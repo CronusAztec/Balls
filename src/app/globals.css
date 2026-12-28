@@ -2572,7 +2572,7 @@ dialog.ui-dialog[open] {
    106 KB, the landing 54 KB and the modes index 28 KB lighter unpacked, in every locale, which leaves room for new cards
    under the HTML budgets of tests/perfGuards.test.ts). Each class is the @apply of the static string its call site carried,
    in the same order, so a card looks and behaves exactly as before in every state (idle, hover, keyboard focus, a checked
-   chip, a touch screen's 44 px targets). What changes with a card's state stays a utility at the call site (PosterCard's
+   chip, a touch screen's 44 px targets). What changes with a card's state stays a utility at the call site (a card's
    current border, a Try link's top margin): the utilities layer comes after this one, so those always win. `group` stays at
    the call sites too (Tailwind cannot @apply it). */
 @layer components {
@@ -2598,19 +2598,20 @@ dialog.ui-dialog[open] {
   .chip-mode {
     @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-checked:hover:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
   }
-  /* the poster card (PosterCard.tsx): the picture's square (its border colour is the caller's state), the placeholder ring a
-     loading picture covers, the picture and the name */
-  .poster-frame {
-    @apply relative aspect-square overflow-hidden rounded-xl border bg-surface-2 transition-colors duration-150;
+  /* --- plate-redesign --- a row of the studio's mode picker (ModesOverview.tsx, variant "picker"): the whole row is the button,
+     a name and one sentence on a hairline, the current mode's on surface-2. Its margins take back the padding, so the words
+     stand in line with the headings while the ground of the current row reaches past them. */
+  .picker-row {
+    @apply -mx-3 scroll-mt-44 cursor-pointer border-b border-line px-3 py-2.5 transition-colors duration-150 aria-pressed:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink;
   }
-  .poster-dot {
-    @apply absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-line;
+  .picker-row-name {
+    @apply min-w-0 break-words font-sans text-md font-semibold leading-[1.35] tracking-normal text-ink decoration-2 underline-offset-4 max-sm:text-base;
   }
-  .poster-img {
-    @apply absolute inset-0 h-full w-full object-cover transition-opacity duration-150 group-hover:opacity-90;
+  .picker-row:hover .picker-row-name {
+    @apply underline;
   }
-  .poster-title {
-    @apply min-w-0 break-words font-sans text-md font-medium tracking-normal text-ink;
+  .picker-row-text {
+    @apply mt-[3px] text-sm leading-[1.46] text-ink-2;
   }
   /* --- plate-redesign --- a look of the gallery (gallery/page.tsx): one link, its square plate (square corners, no
      border, the plate's ground while the picture loads) and under it the caption, the name in 600 and one sentence. The

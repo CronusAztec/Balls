@@ -17,13 +17,12 @@ import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
 import Kbd from "@/components/ui/Kbd";
 import { inputClass } from "@/components/ui/Field";
-import { IconArrowRight, IconClose, IconGrid, IconSearch, IconSparkle } from "@/components/ui/icons";
+import { IconArrowRight, IconClose, IconGrid, IconSearch, IconShuffle } from "@/components/ui/icons";
 import { MaskIcon, MaskIconStyle } from "./MaskIcon"; // --- icon-mask ---
 import { modePagePath } from "@/lib/modePagePath"; // --- mode-pages ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
 import { cx } from "@/components/ui/cx";
-import PosterCard from "./PosterCard";
 
 /** Heading key (Headings namespace) of each mode family; a family without one falls back to its chip label. */
 const CATEGORY_HEADINGS = { escape: "modesEscape", rhythm: "modesRhythm", battle: "modesBattle" /* --- odd-string-battle --- */, journey: "modesJourney" /* --- gerald-journey --- */, lab: "modesLab" /* --- blueprint --- */ } as const;
@@ -141,7 +140,10 @@ function packColumns<T extends { modes: readonly unknown[] }>(families: readonly
  * is the link to the studio (the name's ::after covers it), with the way to the mode's page at its end, and "New" is a word
  * beside the name. In the side column one square plate shows the picture of the row under the pointer or the focus (the
  * first row's until then); it stays in view while the index scrolls and is not drawn below 1024 px. The bar with the search,
- * the sort and the shelves stays, over the index. The studio's picker (variant "picker") keeps its cards.
+ * the sort and the shelves stays, over the index. The studio's picker (variant "picker") is the same list in the dialog: one
+ * column of ruled rows (a name, one sentence), the current mode's on surface-2, with the plate of the row in focus at the right
+ * from 1024 px. The Recent row is names as text links, Surprise me an outlined button, and no row wears a badge: Current and
+ * New are words at the row's end.
  */
 export default function ModesOverview({
   interactive = false,
@@ -516,32 +518,32 @@ export default function ModesOverview({
     input.focus({ preventScroll: true });
   };
 
+  // --- plate-redesign --- the picker's row: the name, one sentence and, at the end, a word where one is due (the mode that plays
+  // now, a new one, and in a flat list the family). The current mode's row stands on surface-2; the pointer underlines the name.
+  // (its sentence is never clamped: tests/copyStyle.test.ts bounds it, and the smoke test measures every row on a phone)
+  const pickerRow = ({ name, text, word, wordTestId, heading: Heading }: { name: string; text: string; word?: string; wordTestId?: string; heading: "h3" | "h4" }) => (
+    <>
+      <div className="flex items-baseline justify-between gap-3">
+        <Heading className="picker-row-name">{name}</Heading>
+        {word && (
+          <span className="shrink-0 text-sm text-ink-3" data-testid={wordTestId}>
+            {word}
+          </span>
+        )}
+      </div>
+      <p className="picker-row-text" data-poster-description="">
+        {text}
+      </p>
+    </>
+  );
+
   const card = (id: ModeId, headingLevel: "h3" | "h4") => {
-    const name = nameOf(id);
     const isCurrent = current === id;
-    const badge = isCurrent ? (
-      <span className="eyebrow rounded-sm bg-accent px-1.5 py-0.5 text-accent-ink">{s("modesWall.current")}</span>
-    ) : isNewMode(id, BUILD_VERSION) ? (
-      <span className="eyebrow rounded-sm bg-ink px-1.5 py-0.5 text-bg" data-testid="mode-new">
-        {s("modesWall.new")}
-      </span>
-    ) : undefined;
-    const content = (
-      <PosterCard
-        image={assetPath(`/modes/${id}.webp`)}
-        alt={t("previewAlt", { name }) /* --- review fix (ui-i18n) --- */}
-        name={name}
-        tag={chipLabel(shelfOf(id))}
-        description={t(`${id}.description`)}
-        current={isCurrent}
-        badge={badge}
-        headingLevel={headingLevel}
-      />
-    );
-    // (a card the keyboard moves to stops clear of the bar)
+    const isNew = !isCurrent && isNewMode(id, BUILD_VERSION);
+    // (a row the keyboard moves to stops clear of the bar)
     return (
-      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className="group block min-w-0 scroll-mt-40 cursor-pointer rounded-xl" onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => setStoodOn(id)}>
-        {content}
+      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className="picker-row" onPointerMove={pointAt(id)} onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => (setStoodOn(id), setPointed(id))}>
+        {pickerRow({ name: nameOf(id), text: t(`${id}.description`), word: isCurrent ? s("modesWall.current") : isNew ? s("modesWall.new") : flat ? chipLabel(shelfOf(id)) : undefined, wordTestId: isNew ? "mode-new" : undefined, heading: headingLevel })}
       </div>
     );
   };
@@ -616,19 +618,8 @@ export default function ModesOverview({
     );
   };
 
-  // --- lab-game-search --- (round four S3.1) the picker's card of the game a search names, ahead of the modes it found
+  // --- lab-game-search --- (round four S3.1) the picker's row of the game a search names, ahead of the modes it found
   const labCard = (game: LabGame) => {
-    const content = (
-      <PosterCard
-        image={game.image ? assetPath(game.image) : undefined}
-        alt={t("previewAlt", { name: game.name })}
-        name={game.name}
-        tag={nameOf("blueprint")}
-        description={game.line}
-        headingLevel="h3"
-        glyph={<IconGrid size={32} /> /* (S3 review: a game with no gallery look, the studio's mode glyph, as the palette shows beside it) */}
-      />
-    );
     const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -644,19 +635,18 @@ export default function ModesOverview({
       else to.focus();
     };
     return (
-      <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className="group block min-w-0 scroll-mt-40 cursor-pointer rounded-xl" onClick={() => pickGame(game)} onKeyDown={onKey}>
-        {content}
+      <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className="picker-row" onPointerMove={pointAt("lab")} onFocus={() => setPointed("lab")} onClick={() => pickGame(game)} onKeyDown={onKey}>
+        {pickerRow({ name: game.name, text: game.line, word: nameOf("blueprint"), heading: "h3" })}
       </div>
     );
   };
 
-  const surpriseClass = "shrink-0 items-center justify-center gap-2 rounded-full border border-line text-sm font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink cursor-pointer [@media(pointer:coarse)]:min-h-11";
   const chips = (
-    <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-mx-6 sm:px-6" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
+    <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
       {picker && surpriseLabel && (
-        <button type="button" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className={cx("mr-2 inline-flex sm:hidden", surpriseClass, "h-8 w-8 [@media(pointer:coarse)]:min-w-11")}>
-          <IconSparkle size={16} className="text-accent" />
-        </button>
+        <Button size="sm" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className="mr-2 w-8 px-0 sm:hidden [@media(pointer:coarse)]:w-11">
+          <IconShuffle size={16} />
+        </Button>
       )}
       <div role="group" aria-label={s("modesWall.filterLabel")} className="flex gap-2">
         <Chip pressed={shelf === "all"} onClick={() => changeShelf("all")} count={countOn("all")}>
@@ -674,18 +664,12 @@ export default function ModesOverview({
   const shownRecent = picker && !q ? recent.filter((id) => id !== current && every.includes(id)) : [];
   // --- mode-shelves --- the picker's last picks, in the bar under the chips: one row that scrolls sideways, in view wherever
   // the list is scrolled to (the picker opens on the current mode's card, which may be far down)
+  // --- plate-redesign --- names as text links after the word, with no pictures of their own
   const recentRow = shownRecent.length > 0 && (
-    <div className="-mx-4 mt-1 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
-      <span className="eyebrow shrink-0 text-ink-3">{s("modesWall.recent")}</span>
+    <div className="-mx-4 mt-1 flex items-center gap-4 overflow-x-auto px-4 [scrollbar-width:none] sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
+      <span className="shrink-0 text-sm text-ink-3">{s("modesWall.recent")}</span>
       {shownRecent.map((id) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => pick(id)}
-          className="inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-line pl-1 pr-3 text-sm whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-line-strong hover:text-ink cursor-pointer [@media(pointer:coarse)]:min-h-11"
-        >
-          {/* (a background, not a picture: the row repeats cards of the wall below) */}
-          <span aria-hidden="true" className="h-6 w-6 rounded-full bg-surface-3 bg-cover bg-center" style={{ backgroundImage: `url("${assetPath(`/modes/${id}.webp`)}")` }} />
+        <button key={id} type="button" onClick={() => pick(id)} className="text-link inline-flex h-8 shrink-0 cursor-pointer items-center text-sm whitespace-nowrap [@media(pointer:coarse)]:h-11">
           {nameOf(id)}
         </button>
       ))}
@@ -696,7 +680,7 @@ export default function ModesOverview({
   // at the top of the dialog's body in the picker.
   // On a screen under 500 px high it is not sticky: a phone held sideways would have under 220 px left for the cards.
   const bar = (
-    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6" : "top-[var(--site-header-h)] -mx-4 bg-bg px-4 py-2 sm:mx-0 sm:px-0")}>
+    <div ref={barRef} data-testid="modes-bar" className={cx("sticky z-30 border-b border-line [@media(max-height:500px)]:static", picker ? "top-0 -mx-4 -mt-4 bg-surface-1 px-4 pb-2 pt-4 sm:-ml-6 sm:-mt-6 sm:mr-0 sm:pl-6 sm:pr-0 sm:pt-6 sm:max-lg:-mr-6 sm:max-lg:pr-6 lg:-mr-3 lg:pr-3" : "top-[var(--site-header-h)] -mx-4 bg-bg px-4 py-2 sm:mx-0 sm:px-0")}>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           {/* (the picker on a phone leaves the glass out: its field is 150 px wide at 360 px, and the placeholder says what it is) */}
@@ -751,10 +735,9 @@ export default function ModesOverview({
         </label>
         {/* (from 640 px: on a phone the search needs the room, and the random pick leads the chip row) */}
         {picker && surpriseLabel && (
-          <button type="button" onClick={surprise} data-testid="modes-surprise" className={cx("hidden sm:inline-flex", surpriseClass, "h-9 px-3")}>
-            <IconSparkle size={16} className="text-accent" />
+          <Button onClick={surprise} data-testid="modes-surprise" className="h-9 max-sm:hidden">
             {surpriseLabel}
-          </button>
+          </Button>
         )}
       </div>
       {chips}
@@ -776,6 +759,34 @@ export default function ModesOverview({
     </div>
   );
 
+  // --- plate-redesign --- the side plate, on the landing page and in the picker, from 1024 px: the row under the pointer or the
+  // focus while it is listed, else the first row (in the picker the mode that plays now, while it is listed)
+  // --- lab-game-search --- (a search that names a game: the game leads the list, so the plate is the game's until another
+  // row is pointed at. Its gallery picture, or the studio's mode glyph for a game with no look: never another game's picture.)
+  const sidePlate = (className: string) => {
+    const onMode = pointed && pointed !== "lab" && listed.includes(pointed) ? pointed : null;
+    const game = flat && labHit && !onMode ? labHit : null;
+    const plate = game ? null : (onMode ?? (picker && current && listed.includes(current) ? current : listed[0]));
+    if (!plate && !game) return null;
+    const image = game ? game.image : `/modes/${plate}.webp`;
+    const name = game ? game.name : nameOf(plate as ModeId);
+    return (
+      <figure className={className} data-testid="modes-plate">
+        <div className="grid aspect-square place-items-center bg-plate text-white/60">
+          {image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={assetPath(image)} alt={t("previewAlt", { name }) /* --- review fix (ui-i18n) --- */} loading="lazy" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
+          ) : (
+            <IconGrid size={32} />
+          )}
+        </div>
+        <figcaption className="type-caption mt-2.5 text-ink-2">
+          <b className="font-semibold text-ink">{name}.</b> {game ? nameOf("blueprint") : chipLabel(shelfOf(plate as ModeId))}
+        </figcaption>
+      </figure>
+    );
+  };
+
   if (!picker) {
     // --- plate-redesign --- the landing page's index: a family is its heading on an ink rule and its rows
     const family = ({ id, modes }: (typeof shelves)[number]) => (
@@ -791,12 +802,6 @@ export default function ModesOverview({
       </div>
     );
     const shown = shelves.filter((f) => shelf === "all" || f.id === shelf);
-    // (the side plate: the row under the pointer or the focus while it is listed, the first row else)
-    // --- lab-game-search --- (a search that names a game: the game leads the list, so the plate is the game's until another
-    // row is pointed at. Its gallery picture, or the studio's mode glyph for a game with no look: never another game's picture.)
-    const onMode = pointed && pointed !== "lab" && listed.includes(pointed) ? pointed : null;
-    const game = flat && labHit && !onMode ? labHit : null;
-    const plate = game ? null : (onMode ?? listed[0]);
     const flow = "gap-x-6 sm:columns-2 lg:columns-3";
     return (
       <section ref={sectionRef} id="modes" aria-labelledby="modes-title" className="scroll-mt-[var(--site-header-h)] border-b border-line">
@@ -812,28 +817,7 @@ export default function ModesOverview({
               {s("modesWall.browse")}
               <IconArrowRight size={16} />
             </Link>
-            {(plate || game) && (
-              <figure className="sticky top-[calc(var(--site-header-h)+1.5rem)] mt-7 hidden lg:block" data-testid="modes-plate">
-                <div className="grid aspect-square place-items-center bg-plate text-white/60">
-                  {game ? (
-                    game.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetPath(game.image)} alt={t("previewAlt", { name: game.name })} loading="lazy" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
-                    ) : (
-                      <IconGrid size={32} />
-                    )
-                  ) : (
-                    plate && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={assetPath(`/modes/${plate}.webp`)} alt={t("previewAlt", { name: nameOf(plate) }) /* --- review fix (ui-i18n) --- */} loading="lazy" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
-                    )
-                  )}
-                </div>
-                <figcaption className="type-caption mt-2.5 text-ink-2">
-                  <b className="font-semibold text-ink">{game ? game.name : plate && nameOf(plate)}.</b> {game ? nameOf("blueprint") : plate && chipLabel(shelfOf(plate))}
-                </figcaption>
-              </figure>
-            )}
+            {sidePlate("sticky top-[calc(var(--site-header-h)+1.5rem)] mt-7 hidden lg:block")}
           </div>
           <div className="home-main">
             {bar}
@@ -872,36 +856,37 @@ export default function ModesOverview({
     );
   }
 
-  // The picker. One grid for the whole wall: a family with a full row of modes or more spans every column, a small family
-  // (one or two modes) only as many as it has, so small families share a row. Each family is a subgrid of it (its heading on top).
-  // --- review fix (blueprint) --- a family packs its rows at the top (content-start): sharing a row with a taller family, its
-  // heading would otherwise grow to fill the row and push its divider and cards out of line with its neighbour's
-  // --- mode-shelves --- (a search or a sort shows the cards alone, in one flat grid of the same columns)
-  const wallGrid = cx("grid gap-x-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4", flat ? "gap-y-8" : "gap-y-12");
-
+  // The picker. --- plate-redesign --- One column of ruled rows under the families' headings, with the plate of the row in
+  // focus beside it from 1024 px; a search or a sort shows the rows alone, in one flat list. Below 1024 px the rows have the
+  // dialog's whole width and there is no plate.
   return (
-    <section ref={sectionRef} id="modes" aria-label={s("studio.modePicker")} onKeyDown={onPickerKey /* --- picker-keys --- */} className="p-4 sm:p-6">
-      {bar}
-      <div ref={startRef} />
-      {foundLine}
-      <div className={cx(wallGrid, "mt-6")}>
-        {labHit && labCard(labHit) /* --- lab-game-search --- (a search: the flat grid, the game first) */}
-        {flat
-          ? listed.map((m) => card(m, "h3"))
-          : shelves
-              .filter((f) => shelf === "all" || f.id === shelf)
-              .map(({ id, modes }) => (
-                <div key={id} className="grid grid-cols-subgrid content-start gap-y-0" style={{ gridColumn: modes.length > 2 ? "1 / -1" : `span ${modes.length}` }}>
-                  <h3 className="col-span-full mb-5 flex items-baseline gap-3 border-b border-line pb-3 text-md font-medium text-ink">
-                    {heading(id)}
-                    <span aria-hidden="true" className="num text-xs text-ink-3">
-                      {modes.length}
-                    </span>
-                  </h3>
-                  <div className="col-span-full grid grid-cols-subgrid gap-y-8">{modes.map((m) => card(m, "h4"))}</div>
-                </div>
-              ))}
+    <section ref={sectionRef} id="modes" aria-label={s("studio.modePicker")} onKeyDown={onPickerKey /* --- picker-keys --- */} className="p-4 sm:p-6 lg:grid lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:items-start lg:gap-x-8">
+      <div className="min-w-0">
+        {bar}
+        <div ref={startRef} />
+        {foundLine}
+        {flat ? (
+          <div className="mt-3">
+            {labHit && labCard(labHit) /* --- lab-game-search --- (a search: the game first) */}
+            {listed.map((m) => card(m, "h3"))}
+          </div>
+        ) : (
+          shelves
+            .filter((f) => shelf === "all" || f.id === shelf)
+            .map(({ id, modes }) => (
+              <div key={id} className="mt-7">
+                <h3 className="wall-family">
+                  {heading(id)}
+                  <span aria-hidden="true" className="num">
+                    {modes.length}
+                  </span>
+                </h3>
+                {modes.map((m) => card(m, "h4"))}
+              </div>
+            ))
+        )}
       </div>
+      {sidePlate("sticky top-6 hidden lg:block")}
     </section>
   );
 }

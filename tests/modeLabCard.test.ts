@@ -9,11 +9,13 @@ import { FONT_FACES, FONT_FAMILY } from "@/app/fonts";
 
 /*
  * --- review fix (blueprint) --- The Mode Lab card's name reads in full next to its family tag in every language. The poster card
- * (src/components/site/PosterCard.tsx) puts the name in the ui face (500, 14 px) and the tag in the mono face (12 px, upper case,
+ * (it was src/components/site/PosterCard.tsx) put the name in the ui face (500, 14 px) and the tag in the mono face (12 px, upper case,
  * 0.08em tracking). (--- plate-redesign --- Both are the site's one family now, Archivo: the tag at 400, the name at 500.) It was one line with the name cut by an ellipsis: "Laboratorium trybów" next to LABORATORIUM, and "Laboratorio
  * de modos" next to LABORATORIO, took 243 px and read "Laboratorium t…" at every desktop width, so the tag became "Lab" and Spanish
  * says "Lab de modos". (--- mode-shelves --- Since the site lane's shelves the tag sits on a small line of its own above the name,
- * on phones too, and a long name wraps instead of ending in an ellipsis, so neither is cut at any width.) The check keeps the old
+ * on phones too, and a long name wraps instead of ending in an ellipsis, so neither is cut at any width.) (--- plate-redesign ---
+ * The poster card is gone: the wall and the picker are ruled rows, wider than any card was, with the tag at the row's end in 13 px
+ * and no tracking. The bound stays the old card's, stricter than the rows need.) The check keeps the old
  * card's bound, which is stricter: the name, the 12 px between and the tag on one line of the narrowest wall card at 640 px (the
  * modes wall: a 24 px gutter each side, three columns 16 px apart, (640 − 2 × 24 − 2 × 16) / 3 ≈ 186.7 px) and of the Change mode
  * picker's ((608 − 2 × 24 − 12 − 2 × 16) / 3 = 172 px), and the name alone on a phone's two columns at 360 px

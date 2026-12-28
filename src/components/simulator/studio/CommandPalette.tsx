@@ -30,6 +30,9 @@ import { MODE_IDS, type ModeId } from "@/lib/physics/types"; // --- lab-game-sea
 /** The heading an entry is listed under: the groups, the settings, then the modes (the Change mode action first). */
 const listOf = (entry: PaletteEntry): "sections" | "controls" | "modes" => (entry.kind === "section" ? "sections" : entry.kind === "control" ? "controls" : "modes");
 
+/** --- plate-redesign --- A row of the list: the dialog's whole width, on a hairline, the one Enter would open on surface-2. */
+const ROW = "flex h-10 cursor-pointer items-center gap-3 border-b border-line px-4 text-md [@media(pointer:coarse)]:h-11";
+
 export default function CommandPalette({ entries, icons, onChoose, onClose }: { entries: readonly PaletteEntry[]; icons: Record<string, ReactNode>; onChoose: (entry: PaletteEntry) => void; onClose: () => void }) {
   const t = useTranslations("SiteRedesign");
   const keys = useTranslations("Footer"); // --- studio-fit --- the page's shortcuts, in the footer's words
@@ -94,8 +97,8 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
   return (
     <Dialog title={t("studio.paletteTitle")} hideTitle closeLabel={t("dialog.close")} onClose={onClose} placement="top" initialFocus={inputRef} bodyClassName="flex flex-col">
       {/* --- palette-focus --- (round five sweep) the field draws no ring of its own (it is the dialog's whole head): the line
-          under it turns the accent colour while it has the focus, so a keyboard user sees where the typing goes */}
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 transition-colors duration-150 focus-within:border-accent">
+          under it turns to the ink while it has the focus, so a keyboard user sees where the typing goes */}
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 transition-colors duration-150 focus-within:border-ink">
         <IconSearch size={18} className="text-ink-3" />
         <input
           ref={inputRef}
@@ -120,8 +123,8 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
         />
         <Kbd>Esc</Kbd>
       </div>
-      <div ref={listRef} id={`${id}-list`} role="listbox" aria-label={t("studio.paletteTitle")} className="min-h-0 flex-1 overflow-y-auto p-2">
-        {total === 0 && <p className="px-3 py-8 text-center text-sm text-ink-3">{t("studio.paletteEmpty", { query })}</p>}
+      <div ref={listRef} id={`${id}-list`} role="listbox" aria-label={t("studio.paletteTitle")} className="min-h-0 flex-1 overflow-y-auto">
+        {total === 0 && <p className="px-4 py-8 text-md text-ink-2">{t("studio.paletteEmpty", { query })}</p>}
         {/* --- lab-game-search --- the game the query names, first, with no heading of its own: the groups' heading follows */}
         {game && (
           <div role="presentation">
@@ -133,11 +136,11 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
               data-lab-game={game.id}
               onMouseMove={() => setIndex(0)}
               onClick={() => choose(0)}
-              className={cx("flex h-10 items-center gap-3 rounded-md px-3 text-sm cursor-pointer", current === 0 ? "bg-surface-3 text-ink" : "text-ink-2")}
+              className={cx(ROW, current === 0 ? "bg-surface-2 text-ink" : "text-ink-2")}
             >
-              <span className={cx("inline-flex w-5 justify-center", current === 0 ? "text-accent" : "text-ink-3")}>{icons.mode}</span>
+              <span className={cx("inline-flex w-5 justify-center", current === 0 ? "text-ink" : "text-ink-3")}>{icons.mode}</span>
               <span className="min-w-0 flex-1 truncate">{game.name}</span>
-              <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-3">{modes("blueprint.name")}</span>
+              <span className="max-w-[45%] shrink-0 truncate text-sm text-ink-3">{modes("blueprint.name")}</span>
               <IconChevronRight size={16} className={cx("shrink-0", current === 0 ? "text-ink-2" : "text-transparent")} />
             </div>
           </div>
@@ -151,7 +154,7 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
           return (
             <div key={`${entry.kind}-${entry.section}-${entry.key}`} role="presentation">
               {header && (
-                <p role="presentation" className="eyebrow px-3 pb-1 pt-3 text-ink-3">
+                <p role="presentation" className="border-b border-line px-4 pb-2 pt-4 text-sm text-ink-3">
                   {header}
                 </p>
               )}
@@ -162,11 +165,11 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
                 data-index={i}
                 onMouseMove={() => setIndex(i)}
                 onClick={() => choose(i)}
-                className={cx("flex h-10 items-center gap-3 rounded-md px-3 text-sm cursor-pointer", on ? "bg-surface-3 text-ink" : "text-ink-2")}
+                className={cx(ROW, on ? "bg-surface-2 text-ink" : "text-ink-2")}
               >
-                <span className={cx("inline-flex w-5 justify-center", on ? "text-accent" : "text-ink-3")}>{icons[entry.section]}</span>
+                <span className={cx("inline-flex w-5 justify-center", on ? "text-ink" : "text-ink-3")}>{icons[entry.section]}</span>
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                {entry.kind === "control" && <span className="max-w-[45%] shrink-0 truncate text-xs text-ink-3">{entry.sectionLabel}</span>}
+                {entry.kind === "control" && <span className="max-w-[45%] shrink-0 truncate text-sm text-ink-3">{entry.sectionLabel}</span>}
                 <IconChevronRight size={16} className={cx("shrink-0", on ? "text-ink-2" : "text-transparent")} />
               </div>
             </div>
