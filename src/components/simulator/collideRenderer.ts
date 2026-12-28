@@ -1,6 +1,12 @@
 import { HUE_BUCKETS, SQUASH_MS, squashAt, squashScaleAcross, squashScaleAlong, type CollideView } from "@/lib/physics/modes/collide";
 import type { Ball } from "@/lib/physics/types";
 import type { WobbleLayer } from "./wobbleRenderer";
+// --- plate-redesign --- the house look (lib/clipLook.ts): the ramp, the shared type and the flat events
+import { CLIP, clipRamp } from "@/lib/clipLook";
+import { textFont } from "./clipType";
+import { HOUSE_CROWD_TAILS, HOUSE_PULSE_MS, drawHouseRimPulse, drawHouseTail, houseTailFrom } from "./houseFeed";
+import { drawHousePieces, drawHouseWiden, houseCount, houseStruck } from "./houseEvents";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 
 /**
  * Canvas drawing of the Collision Playground mode (lib/physics/modes/collide.ts): the container (a circle or a
@@ -103,6 +109,12 @@ export function bucketFill(bucket: number, blend: number): string {
 export function drawCollideArena(ctx: CanvasRenderingContext2D, view: CollideView, o: CollideRenderOptions, wobble?: WobbleLayer) {
   const f = view.field;
   if (!f) return;
+  // --- plate-redesign --- the house look: the stage as one bone line, opening at the pour (below)
+  const house = houseFrame();
+  if (house) {
+    drawCollideHouseArena(ctx, view, house, wobble);
+    return;
+  }
   const thickness = Math.max(1.5, o.wallThickness);
   ctx.save();
   if (view.settings.ring) {
@@ -177,7 +189,7 @@ function drawPourCount(ctx: CanvasRenderingContext2D, view: CollideView, o: Coll
   if (!view.empty && view.left > 0) {
     ctx.globalAlpha = POUR_COUNT_ALPHA;
     ctx.fillStyle = o.wallColor(0);
-    ctx.font = `900 ${Math.round(POUR_COUNT_SIZE * f.radius)}px sans-serif`;
+    ctx.font = textFont(Math.round(POUR_COUNT_SIZE * f.radius), 900);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(String(view.left), f.cx, f.cy);
@@ -240,6 +252,12 @@ export function drawCollideBodies(ctx: CanvasRenderingContext2D, balls: Ball[], 
   const n = view.count;
   const f = view.field;
   if (n === 0 || !f) return;
+  // --- plate-redesign --- the house look: flat discs on the ramp by size, hollow while they pass through each other (below)
+  const house = houseFrame();
+  if (house) {
+    drawCollideHouseBodies(ctx, balls, view, o, house);
+    return;
+  }
   const first = view.firstId;
   const order = view.bucketOrder;
   const start = view.bucketStart;
@@ -419,6 +437,209 @@ export function drawCollideBodies(ctx: CanvasRenderingContext2D, balls: Ball[], 
   ctx.restore();
 }
 
+// --- plate-redesign --- Collision Playground in the house look (lib/clipLook.ts)
+/*
+ * One stage, one family of orbs, three chapters and an ending. The stage is one bone line (the circle keeps its wobble). The
+ * orbs are flat discs on the ramp by size: the biggest vermilion, through amber, to the smallest bone (the physics colours
+ * them by size on a hue circle: its buckets are mapped here; a run of one size is all vermilion). Chapter one, they collide:
+ * an orb just struck is drawn larger for a moment, so the crowd boils. Chapter two, the anti-collision switch: the stage is
+ * struck once and throws one ring, and the orbs turn hollow, outlines that cross each other. Chapter three, the pour: the
+ * stage opens at the bottom, flat pieces fly from the opening's two ends, the orbs are solid again and heap up under it. The
+ * heap under the open stage is the last frame. No streaks, sparkles, hot cores, glow, numeral or flash: the head block
+ * counts (Canvas.tsx) and says "Empty.". Everything on the mode's own ticks.
+ */
+/** How long a struck orb stays larger (simulation ms) and by how much (× its radius, on top of 1). */
+export const COLLIDE_HOUSE_HIT_MS = 180;
+export const COLLIDE_HOUSE_HIT_SWELL = 0.3;
+/** The outline of a hollow orb, in hair lines, and the smallest orb radius (px) drawn as a disc. */
+export const COLLIDE_HOUSE_OUTLINE = 1.2;
+/** The switch's one ring closes in from the stage to this share of its radius. */
+export const COLLIDE_HOUSE_SWITCH_RING = 0.6;
+/** The pour's opening: this many flat pieces from each end, this many stage lines long, for this long (simulation ms). */
+export const COLLIDE_HOUSE_OPEN = { pieces: 5, reach: 0.22, ms: 520 } as const;
+
+/** Where bucket `bucket` of the physics' hue circle sits on the ramp (0 the biggest orbs, 1 the smallest); a run of one size: 0. */
+export function collideHouseShare(bucket: number, spread: boolean): number {
+  if (!spread) return 0;
+  const hue = bucketHue(bucket);
+  return 1 - Math.max(0, Math.min(1, (hue - 10) / 250));
+}
+
+const houseFills: string[] = [];
+for (let b = 0; b < HUE_BUCKETS; b++) houseFills.push(clipRamp(collideHouseShare(b, true)));
+
+/** The colour of the orbs of bucket `bucket` in the house look. */
+export function collideHouseColor(bucket: number, spread: boolean): string {
+  return spread ? houseFills[Math.max(0, Math.min(HUE_BUCKETS - 1, Math.trunc(bucket)))] : CLIP.vermilion;
+}
+
+/** The chapter the run is in: 0 the orbs collide, 1 they pass through each other, 2 the pour, 3 the stage is empty. */
+export function collideHouseChapter(view: Pick<CollideView, "antiActive" | "pourActive" | "empty">): 0 | 1 | 2 | 3 {
+  return view.empty ? 3 : view.pourActive ? 2 : view.antiActive ? 1 : 0;
+}
+
+/** The head block's counter: the collisions so far, then the orbs still on the stage of all of them. */
+export function collideHouseCounter(view: Pick<CollideView, "antiActive" | "pourActive" | "empty" | "collisions" | "left" | "count">, collisionsLabel: string, leftLabel: string, locale?: string): { value: string; unit: string; label: string } {
+  if (collideHouseChapter(view) >= 2) return { value: String(Math.max(0, view.left)), unit: `/ ${view.count}`, label: leftLabel };
+  return { value: houseCount(view.collisions, locale), unit: "", label: collisionsLabel };
+}
+
+/** The stage in the house look, under the orbs. */
+export function drawCollideHouseArena(ctx: CanvasRenderingContext2D, view: CollideView, h: HouseFrame, wobble?: WobbleLayer) {
+  const f = view.field;
+  if (!f) return;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+  ctx.strokeStyle = h.color;
+  if (view.settings.ring) {
+    // the lollipops' track: a guide
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.arc(f.cx, f.cy, view.ringRadius, 0, TWO_PI);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  ctx.lineWidth = h.line;
+  if (view.pourActive) {
+    // the open stage: the line with its opening at the bottom, and flat pieces from the opening's two ends as it opens
+    const half = Math.max(0, view.gapHalf);
+    let lx: number;
+    let rx: number;
+    let ey: number;
+    ctx.beginPath();
+    if (f.kind === "circle") {
+      const phi = Math.asin(Math.min(1, half / Math.max(1e-6, f.radius)));
+      ctx.arc(f.cx, f.cy, f.radius, Math.PI / 2 + phi, Math.PI / 2 - phi + TWO_PI);
+      lx = f.cx - f.radius * Math.sin(phi);
+      rx = f.cx + f.radius * Math.sin(phi);
+      ey = f.cy + f.radius * Math.cos(phi);
+    } else {
+      lx = Math.max(f.left, f.cx - half);
+      rx = Math.min(f.right, f.cx + half);
+      ey = f.bottom;
+      ctx.moveTo(lx, f.bottom);
+      ctx.lineTo(f.left, f.bottom);
+      ctx.lineTo(f.left, f.top);
+      ctx.lineTo(f.right, f.top);
+      ctx.lineTo(f.right, f.bottom);
+      ctx.lineTo(rx, f.bottom);
+    }
+    ctx.stroke();
+    const age = ticksAgoMs(view, view.pourTick);
+    if (age < COLLIDE_HOUSE_OPEN.ms) {
+      const reach = COLLIDE_HOUSE_OPEN.reach * f.radius;
+      drawHousePieces(ctx, lx, ey, age, COLLIDE_HOUSE_OPEN.pieces, 11, reach, 0.05 * f.radius, h.line, h.color, Math.PI / 2, 0.9 * Math.PI, COLLIDE_HOUSE_OPEN.ms);
+      drawHousePieces(ctx, rx, ey, age, COLLIDE_HOUSE_OPEN.pieces, 23, reach, 0.05 * f.radius, h.line, h.color, Math.PI / 2, 0.9 * Math.PI, COLLIDE_HOUSE_OPEN.ms);
+    }
+    ctx.restore();
+    return;
+  }
+  ctx.beginPath();
+  if (f.kind === "circle") {
+    if (wobble) wobble.traceCircle(ctx, 0, f.cx, f.cy, f.radius);
+    else ctx.arc(f.cx, f.cy, f.radius, 0, TWO_PI);
+  } else ctx.rect(f.left, f.top, f.right - f.left, f.bottom - f.top);
+  ctx.stroke();
+  // the switch: the stage struck once, one ring widening inside it
+  const antiAge = view.antiActive ? ticksAgoMs(view, view.antiTick) : Infinity;
+  if (antiAge < HOUSE_PULSE_MS && f.kind === "circle") {
+    drawHouseRimPulse(ctx, f.cx, f.cy, f.radius, antiAge, f.radius, h);
+    drawHouseWiden(ctx, f.cx, f.cy, antiAge, f.radius, COLLIDE_HOUSE_SWITCH_RING * f.radius, h.color, h.hair, HOUSE_PULSE_MS);
+  }
+  ctx.restore();
+}
+
+/** The orbs in the house look: flat discs by size on the ramp, a struck one larger, hollow while the collisions are off. */
+export function drawCollideHouseBodies(ctx: CanvasRenderingContext2D, balls: Ball[], view: CollideView, o: CollideRenderOptions, h: HouseFrame) {
+  const n = view.count;
+  const f = view.field;
+  if (n === 0 || !f) return;
+  const first = view.firstId;
+  const order = view.bucketOrder;
+  const start = view.bucketStart;
+  const ring = view.settings.ring;
+  const squishy = view.settings.squishy;
+  const spread = view.settings.sizeSpread > 0;
+  const blend = ghostBlend(view);
+  const tick = view.tick;
+  const tickMs = view.tickMs;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  // a handful of orbs has tails, a crowd has none
+  if (o.showTrails && !ring && n <= HOUSE_CROWD_TAILS) {
+    for (let b = 0; b < HUE_BUCKETS; b++) {
+      for (let p = start[b]; p < start[b + 1]; p++) {
+        const ball = balls[order[p]];
+        if (!ball || ball.id !== first + order[p] || ball.trail.length < 2) continue;
+        const len = ball.trail.length;
+        drawHouseTail(ctx, len, (i) => ball.trail[(ball.trailIndex + i) % len], ball.radius, collideHouseColor(b, spread), o.trailThickness, houseTailFrom(len, ball.radius, h.side));
+      }
+    }
+  }
+  // the lollipops: a guide from the hub to every disc, and the hub
+  if (ring) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    for (let k = 0; k < n; k++) {
+      const ball = balls[k];
+      if (!ball || ball.id !== first + k) continue;
+      ctx.moveTo(f.cx, f.cy);
+      ctx.lineTo(ball.x, ball.y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(f.cx, f.cy, Math.max(3, 0.018 * f.side), 0, TWO_PI);
+    ctx.fill();
+  }
+  // the bodies: one path a colour; a struck orb larger for a moment, a squishy one flattened along its contact
+  const outline = COLLIDE_HOUSE_OUTLINE * h.hair;
+  for (let b = 0; b < HUE_BUCKETS; b++) {
+    if (start[b] === start[b + 1]) continue;
+    ctx.beginPath();
+    for (let p = start[b]; p < start[b + 1]; p++) {
+      const k = order[p];
+      const ball = balls[k];
+      if (!ball || ball.id !== first + k) continue;
+      const age = (tick - view.impactTick[k]) * tickMs;
+      const struck = houseStruck(age, COLLIDE_HOUSE_HIT_MS);
+      // (hollow: the outline lies inside the orb's edge, so a hollow orb is as large as a solid one)
+      const r = Math.max(0.5, ball.radius * (1 + COLLIDE_HOUSE_HIT_SWELL * struck) - (blend > 0 ? (blend * outline) / 2 : 0));
+      const squash = squishy && age < SQUASH_MS ? squashAt(view.impactAmount[k], age) : 0;
+      if (squash > 0.004) {
+        const turn = Math.atan2(view.impactNy[k], view.impactNx[k]);
+        ctx.moveTo(ball.x + r * squashScaleAlong(squash) * Math.cos(turn), ball.y + r * squashScaleAlong(squash) * Math.sin(turn));
+        ctx.ellipse(ball.x, ball.y, r * squashScaleAlong(squash), r * squashScaleAcross(squash), turn, 0, TWO_PI);
+      } else {
+        ctx.moveTo(ball.x + r, ball.y);
+        ctx.arc(ball.x, ball.y, r, 0, TWO_PI);
+      }
+    }
+    const color = collideHouseColor(b, spread);
+    if (blend < 1) {
+      ctx.globalAlpha = 1 - blend;
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    if (blend > 0) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = outline;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+// --- end plate-redesign ---
+
 // --- badge-clear --- (round two, B7a) the caption's plate: nearly black under the words, a lime rim, where the caption always was
 /** The plate's fill and rim, its padding around the words and its height (shares of the caption's font size). */
 export const ANTI_PLATE_FILL = "rgba(9, 11, 16, 0.82)";
@@ -453,6 +674,7 @@ function platePath(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 export function drawCollideOverlay(ctx: CanvasRenderingContext2D, width: number, height: number, view: CollideView, caption: string, plate?: CollideLabelPlate) {
   if (plate) plate.w = 0;
   if (!view.antiActive) return;
+  if (houseFrame()) return; // --- plate-redesign --- (the house look: no flash of the frame and no plate; the stage and the orbs show the switch)
   const age = ticksAgoMs(view, view.antiTick);
   if (!(age >= 0)) return;
   ctx.save();
@@ -464,7 +686,7 @@ export function drawCollideOverlay(ctx: CanvasRenderingContext2D, width: number,
     const alpha = age < 200 ? age / 200 : age > ANTI_LABEL_MS - 600 ? (ANTI_LABEL_MS - age) / 600 : 1;
     const fs = Math.max(18, 0.07 * Math.min(width, height));
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.font = `900 ${fs}px sans-serif`;
+    ctx.font = textFont(fs, 900);
     // --- badge-clear --- the plate under the words (no blur: the rim is a plain stroke)
     const pw = ctx.measureText(caption).width + 2 * ANTI_PLATE_PAD_X * fs;
     const ph = ANTI_PLATE_HEIGHT * fs;

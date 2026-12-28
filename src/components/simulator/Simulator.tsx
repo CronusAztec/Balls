@@ -4572,12 +4572,15 @@ export default function Simulator() {
       ballsAtRest: (n) => t("Simulator.canvasBallsAtRest", { count: n }), // --- end-banner --- (counted: "1 ball at rest")
       boxDone: t("Simulator.canvasBoxDone"),
       boxCounted: (n) => t("Simulator.canvasBoxCounted", { count: n }),
+      boxLeft: t("Simulator.canvasBoxLeft"), // --- plate-redesign --- (Bouncing Shapes' counter and result in the head block)
+      boxBounces: t("Simulator.canvasBoxBounces"),
+      boxCorners: t("Simulator.canvasBoxCorners"),
       pendulumDone: t("Simulator.canvasPendulumDone"),
       pendulumInLine: (n, cycles) => t("Simulator.canvasPendulumInLine", { count: n, cycles }),
       polyrhythmDone: t("Simulator.canvasPolyrhythmDone"), // --- jdm-polyrhythm ---
       polyrhythmAligned: (n, cycles) => t("Simulator.canvasPolyrhythmAligned", { count: n, cycles }),
       polyrhythmInLine: (pct) => fill("Simulator.canvasPolyrhythmInLine", { count: pct }), // --- phase-spiral ---
-      brickRebuild: { bricks: (n) => t("BrickRebuild.canvasBricks", { count: n }), balls: (n) => t("BrickRebuild.canvasBalls", { count: n }) }, // --- brick-rebuild ---
+      brickRebuild: { bricks: (n) => t("BrickRebuild.canvasBricks", { count: n }), balls: (n) => t("BrickRebuild.canvasBalls", { count: n }), bricksLabel: t("BrickRebuild.canvasBricksLabel") /* --- plate-redesign --- (the head block's counter) */ }, // --- brick-rebuild ---
       paintOnSchedule: t("Simulator.canvasPaintOnSchedule"),
       paintBehind: t("Simulator.canvasPaintBehind"),
       paintAhead: t("Simulator.canvasPaintAhead"),
@@ -4586,6 +4589,9 @@ export default function Simulator() {
       collideAnti: t("Simulator.canvasCollideAnti"),
       collideEmpty: t("Simulator.canvasCollideEmpty"), // --- collide-pour ---
       collideEmptySub: (n) => t("Simulator.canvasCollideEmptySub", { count: n }),
+      collideCount: t("Simulator.canvasCollideCount"), // --- plate-redesign --- (Collision Playground's counter and result in the head block)
+      collideLeft: t("Simulator.canvasCollideLeft"),
+      collideOut: t("Simulator.canvasCollideOut"),
       replay: t("Simulator.canvasReplay"), // --- camera ---
       // --- gerald-glass ---
       glassStage: (n) => fill("Simulator.canvasGlassStage", { n }),
@@ -4745,6 +4751,9 @@ export default function Simulator() {
         miss: t("Bullseye.canvasMiss"),
         finalTitle: (total) => fill("Bullseye.canvasFinal", { total }),
         finalSub: (shot, score, bullseyes) => fill("Bullseye.canvasFinalSub", { shot, score, bullseyes }),
+        points: t("Bullseye.canvasPoints"), // --- plate-redesign --- (the head block's counter and verdict)
+        verdictBull: t("Bullseye.canvasVerdictBull"),
+        verdictNone: t("Bullseye.canvasVerdictNone"),
       },
       // --- merge-ring ---
       mergeRing: {

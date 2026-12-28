@@ -1,7 +1,10 @@
 import type { Ball } from "@/lib/physics/types";
 import { BR_GHOST_MS, applyImage, rebuildBend, rebuildFlight, rebuildOrigin } from "@/lib/physics/brickRebuild";
 import type { BrickRebuildView } from "@/lib/physics/modes/brickRebuild";
-import { BR_COLOURS } from "@/lib/physics/brickRebuildSettings";
+import { BR_COLOURS, BRICK_REBUILD_LOOK } from "@/lib/physics/brickRebuildSettings";
+// --- plate-redesign --- the house look (lib/clipLook.ts): the shared type, and the frame's line for the box
+import { textFont } from "./clipType";
+import { houseFrame } from "./ringHouseRenderer";
 
 /*
  * --- brick-rebuild --- Brick Smash's picture (lib/physics/modes/brickRebuild.ts runs it), drawn in world px under the page's
@@ -32,6 +35,22 @@ export interface BrickRebuildRenderOptions {
   bricksLabel?: (n: number) => string;
   ballsLabel?: (n: number) => string;
 }
+
+// --- plate-redesign --- Brick Smash in the house look (lib/clipLook.ts)
+/*
+ * The mode has a palette of its own with a reason (a logo printed on paper: navy, teal and yellow bricks on a cream page), so
+ * in the house look it keeps it. What it takes from the look: the shared type, the head block (the hook, and the bricks
+ * standing of all of them as its counter: Canvas.tsx), and the box as a line of the look's weight that the run's start
+ * strikes. The picture's ground is the mode's paper whatever ground the theme row wrote: the canvas paints the square with
+ * it under the stage (`BRICK_HOUSE.paper`), so the bricks keep the contrast they were drawn for.
+ */
+export const BRICK_HOUSE = { paper: BRICK_REBUILD_LOOK.backgroundColors[0] as string, line: BR_COLOURS.paddle as string } as const;
+
+/** The head block's counter: the bricks standing of the whole picture, under their label. */
+export function brickHouseCounter(view: Pick<BrickRebuildView, "bricks" | "total">, label: string): { value: string; unit: string; label: string } {
+  return { value: String(Math.max(0, Math.round(view.bricks))), unit: `/ ${Math.max(0, Math.round(view.total))}`, label };
+}
+// --- end plate-redesign ---
 
 /** The brick layer's longest side in device px (a memory-safety bound: past it the layer is drawn coarser). */
 export const BR_LAYER_MAX_PX = 4096;
@@ -84,6 +103,14 @@ export class BrickRebuildLayer {
     // the box's (or the circle's) thin grey border
     ctx.strokeStyle = BR_COLOURS.border;
     ctx.lineWidth = Math.max(hair, 1.5 * hair);
+    // --- plate-redesign --- the house look: the mode keeps its palette (BRICK_HOUSE below); the box is a line of the look's
+    // weight in the palette's navy, struck with the run's start like every field's line
+    const house = houseFrame();
+    if (house) {
+      ctx.strokeStyle = BRICK_HOUSE.line;
+      ctx.lineWidth = house.line;
+      ctx.lineJoin = "miter";
+    }
     ctx.beginPath();
     if (f.layout === "mandala") ctx.arc(f.cx, f.cy, f.radius, 0, 2 * Math.PI);
     else ctx.rect(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0);
@@ -268,11 +295,11 @@ export class BrickRebuildLayer {
   private drawCounters(ctx: CanvasRenderingContext2D, view: BrickRebuildView, opts: BrickRebuildRenderOptions) {
     const f = view.field;
     const size = Math.max(6, 0.045 * (f.y1 - f.y0));
-    ctx.font = `600 ${size.toFixed(1)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    ctx.font = textFont(Number(size.toFixed(1)), 600); // --- plate-redesign --- (the shared face, in every look)
     ctx.fillStyle = BR_COLOURS.counter;
     ctx.textBaseline = "top";
     const y = f.y1 + 0.6 * size;
-    if (!opts.hudOn) {
+    if (!opts.hudOn && !houseFrame() /* --- plate-redesign --- (the house look: the bricks are the head block's counter) */) {
       ctx.textAlign = view.paddleOn ? "left" : "center";
       ctx.fillText(opts.bricksLabel ? opts.bricksLabel(view.bricks) : `${view.bricks} bricks`, view.paddleOn ? f.x0 : f.cx, y);
     }

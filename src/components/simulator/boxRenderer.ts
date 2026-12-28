@@ -1,5 +1,11 @@
 import { BOX_CORNER_BL, BOX_CORNER_BR, BOX_CORNER_TL, BOX_CORNER_TR, BOX_PULSES, BOX_WALL_BOTTOM, BOX_WALL_LEFT, BOX_WALL_RIGHT, BOX_WALL_TOP, shapeHalfHeight, shapeHalfWidth, type BoxShape, type BoxView } from "@/lib/physics/modes/box";
 import type { Ball } from "@/lib/physics/types";
+// --- plate-redesign --- the house look (lib/clipLook.ts): the frame's look, the shared type and the flat events
+import { CLIP, clipSetColor } from "@/lib/clipLook";
+import { clipFont, fillTabular, textFont } from "./clipType";
+import { HOUSE_PULSE_MS, HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell, houseTailFrom } from "./houseFeed";
+import { drawHousePieces, houseSettle, houseStruck, houseWiden } from "./houseEvents";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 
 /**
  * Canvas drawing of the Bouncing Shapes mode (lib/physics/modes/box.ts): the box with a glow on the wall
@@ -70,6 +76,9 @@ export interface BoxDigit {
   /** Its shape's centre: the number moves to the side of the other number its shape is on. */
   shapeY: number;
   fill: string;
+  /** --- plate-redesign --- Where the number stood before it was moved clear (the house look gives a moved number a patch of its tile's colour). */
+  homeX?: number;
+  homeY?: number;
 }
 /** The numbers drawn in a frame, reused frame after frame (nothing allocated once as many have been drawn). */
 const DIGITS: BoxDigit[] = [];
@@ -212,6 +221,12 @@ function shapePath(ctx: CanvasRenderingContext2D, shape: BoxShape, hw: number, h
 export function drawBoxArena(ctx: CanvasRenderingContext2D, view: BoxView, o: BoxRenderOptions) {
   const f = view.field;
   if (!f) return;
+  // --- plate-redesign --- the house look: a bone box with square corners, a struck stretch, the corner hit as the event
+  const house = houseFrame();
+  if (house) {
+    drawBoxHouseArena(ctx, view, house);
+    return;
+  }
   const thickness = Math.max(1.5, o.wallThickness);
   ctx.save();
   ctx.lineCap = "round";
@@ -354,6 +369,12 @@ function drawBurst(ctx: CanvasRenderingContext2D, view: BoxView, ball: Ball, hw:
 
 /** The shapes: trail, glow, body and DVD motif in the order of the balls, then every countdown number over all of them. */
 export function drawBoxShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view: BoxView, o: BoxRenderOptions) {
+  // --- plate-redesign --- the house look: flat tiles in the ordered set, numerals in the ground colour (below)
+  const house = houseFrame();
+  if (house) {
+    drawBoxHouseShapes(ctx, balls, view, o, house);
+    return;
+  }
   const shape = view.shape;
   let digits = 0; // --- box-digits ---
   for (const ball of balls) {
@@ -456,7 +477,7 @@ export function drawBoxShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view
     if (digits <= BOX_DIGITS_PLACED) {
       for (let i = 0; i < digits; i++) {
         const d = DIGITS[i];
-        ctx.font = `bold ${d.fs.toFixed(1)}px sans-serif`;
+        ctx.font = textFont(Number(d.fs.toFixed(1)), 700);
         d.halfW = 0.5 * ctx.measureText(String(d.count)).width + 0.5 * DIGIT_OUTLINE * d.fs;
       }
       const f = view.field;
@@ -466,7 +487,7 @@ export function drawBoxShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view
     for (let i = digits - 1; i >= 0; i--) {
       const d = DIGITS[i];
       const text = String(d.count);
-      ctx.font = `bold ${d.fs.toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number(d.fs.toFixed(1)), 700);
       ctx.strokeStyle = d.fill;
       ctx.lineWidth = DIGIT_OUTLINE * d.fs;
       ctx.strokeText(text, d.x, d.y);
@@ -478,8 +499,268 @@ export function drawBoxShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view
   ctx.globalAlpha = 1;
 }
 
+// --- plate-redesign --- Bouncing Shapes in the house look (lib/clipLook.ts)
+/*
+ * The box is one bone line with square corners that fills the square; the shapes are flat tiles in the ordered set, one colour
+ * a shape for the whole run (the physics turns a shape's hue at every hit: that stays the old look's), with the countdown in
+ * the ground colour on the tile. A bounce is the struck stretch of the wall, heavy for a moment, and the tile lit to the wall
+ * colour and settling. A corner hit is the event: the whole box swells and one 3 px ring widens from that corner, inside the
+ * box. The corner a shape is aimed at over its last counts is marked by a heavier L that grows count by count. A shape at 0
+ * breaks into flat pieces of its colour and stays as a 3 px ghost with its 0, so the last frame shows where each one ended.
+ * No glow, no flash of the frame, no confetti. Everything on the simulation's own ticks and the shape's id.
+ */
+/** How long a tile stays lit after a bounce (simulation ms), and how much larger it is drawn at the hit. */
+export const BOX_HOUSE_HIT_MS = 420;
+export const BOX_HOUSE_HIT_SWELL = 0.1;
+/** Half the struck stretch of a wall, as a share of the box's short side. */
+export const BOX_HOUSE_STRETCH = 0.11;
+/** The corner hit: the box swells this many lines, and its ring reaches this share of the box's short side. */
+export const BOX_HOUSE_CORNER = { swell: 1.6, reach: 0.62 } as const;
+/** The aimed-at corner's L: this many lines heavy, its arms from `from` to `to` of the box's short side as the counts run out. */
+export const BOX_HOUSE_AIM = { weight: 2.25, from: 0.07, to: 0.2 } as const;
+/** A shape at 0: this many flat pieces fly this many of its half widths, for this long (simulation ms). */
+export const BOX_HOUSE_BREAK = { pieces: 10, reach: 3.2, ms: 520 } as const;
+/** The numerals' size in the narrow face, against the old look's (the narrow digits leave room on the tile). */
+export const BOX_HOUSE_DIGIT = 1.12;
+
+/** A shape's colour in the house look: its place in the ordered set (the order the shapes were made in). */
+export function boxHouseColor(index: number): string {
+  return clipSetColor(index);
+}
+
+/** The corner (BOX_CORNER_*) of the last corner hit: the corner nearest the wall pulse of that tick, or −1. */
+export function boxHouseCorner(view: BoxView): number {
+  const f = view.field;
+  if (!f || view.lastCornerTick === -Infinity) return -1;
+  for (let k = 0; k < BOX_PULSES; k++) {
+    if (view.pulseTick[k] !== view.lastCornerTick) continue;
+    const left = view.pulseX[k] - f.left < f.right - view.pulseX[k];
+    const top = view.pulseY[k] - f.top < f.bottom - view.pulseY[k];
+    return top ? (left ? BOX_CORNER_TL : BOX_CORNER_TR) : left ? BOX_CORNER_BL : BOX_CORNER_BR;
+  }
+  return -1;
+}
+
+/** The head block's counter: the bounces every shape still has to make, or with the countdown off the bounces so far. */
+export function boxHouseCounter(view: BoxView, leftLabel: string, bouncesLabel: string): { value: string; unit: string; label: string } {
+  if (!(view.countdown > 0)) return { value: String(view.totalHits), unit: "", label: bouncesLabel };
+  let left = 0;
+  for (const st of view.shapes.values()) left += st.done ? 0 : Math.max(0, st.count);
+  return { value: String(left), unit: "", label: leftLabel };
+}
+
+function boxCornerPoint(f: NonNullable<BoxView["field"]>, corner: number): { x: number; y: number; sx: number; sy: number } {
+  const left = corner === BOX_CORNER_TL || corner === BOX_CORNER_BL;
+  const top = corner === BOX_CORNER_TL || corner === BOX_CORNER_TR;
+  return { x: left ? f.left : f.right, y: top ? f.top : f.bottom, sx: left ? 1 : -1, sy: top ? 1 : -1 };
+}
+
+/** The box in the house look, under the shapes. */
+export function drawBoxHouseArena(ctx: CanvasRenderingContext2D, view: BoxView, h: HouseFrame) {
+  const f = view.field;
+  if (!f) return;
+  const side = Math.min(f.width, f.height);
+  const cornerAge = ticksAgoMs(view, view.lastCornerTick);
+  const cornerLeft = houseSwell(cornerAge, HOUSE_STRIKE.ms);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+  // the box: one line, heavier whole for a moment after a corner hit
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = h.line * (1 + BOX_HOUSE_CORNER.swell * cornerLeft);
+  ctx.strokeRect(f.left, f.top, f.width, f.height);
+  // a bounce: the struck stretch of the wall
+  for (let k = 0; k < BOX_PULSES; k++) {
+    const age = ticksAgoMs(view, view.pulseTick[k]);
+    if (!(age >= 0) || age >= HOUSE_STRIKE.ms) continue;
+    const x = view.pulseX[k];
+    const y = view.pulseY[k];
+    const along = BOX_HOUSE_STRETCH * side;
+    // (a stretch that reaches a corner runs on by half its own weight, so the corner stays square)
+    const over = 0.5 * h.line * (1 + HOUSE_STRIKE.swell * houseSwell(age, HOUSE_STRIKE.ms));
+    if (x <= f.left + 0.5 || x >= f.right - 0.5) drawHouseStrike(ctx, x, Math.max(f.top - over, y - along), x, Math.min(f.bottom + over, y + along), age, h);
+    else drawHouseStrike(ctx, Math.max(f.left - over, x - along), y, Math.min(f.right + over, x + along), y, age, h);
+  }
+  // the corner a shape is aimed at over its last counts: a heavier L, longer count by count
+  if (view.countdown > 0) {
+    for (const st of view.shapes.values()) {
+      if (st.done || st.finaleCorner < 0 || st.count > FINALE_GLOW_COUNT) continue;
+      const strength = Math.min(1, (FINALE_GLOW_COUNT + 1 - st.count) / FINALE_GLOW_COUNT);
+      const c = boxCornerPoint(f, st.finaleCorner);
+      const arm = (BOX_HOUSE_AIM.from + (BOX_HOUSE_AIM.to - BOX_HOUSE_AIM.from) * strength) * side;
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = BOX_HOUSE_AIM.weight * h.line;
+      ctx.beginPath();
+      ctx.moveTo(c.x + c.sx * arm, c.y);
+      ctx.lineTo(c.x, c.y);
+      ctx.lineTo(c.x, c.y + c.sy * arm);
+      ctx.stroke();
+    }
+  }
+  // the corner hit: one 3 px ring from that corner, widening once inside the box
+  const corner = cornerAge < HOUSE_PULSE_MS ? boxHouseCorner(view) : -1;
+  if (corner >= 0) {
+    const ring = houseWiden(cornerAge, 0, BOX_HOUSE_CORNER.reach * side, HOUSE_PULSE_MS);
+    if (ring && ring.r > 0) {
+      const c = boxCornerPoint(f, corner);
+      ctx.beginPath();
+      ctx.rect(f.left, f.top, f.width, f.height);
+      ctx.clip();
+      ctx.globalAlpha = ring.alpha;
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = h.hair;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, ring.r, 0, TWO_PI);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** A shape's outline centred on the origin in the house look: a square has square corners. */
+function houseShapePath(ctx: CanvasRenderingContext2D, shape: BoxShape, hw: number, hh: number) {
+  if (shape === "square") {
+    ctx.beginPath();
+    ctx.rect(-hw, -hh, 2 * hw, 2 * hh);
+  } else shapePath(ctx, shape, hw, hh);
+}
+
+/** The shapes in the house look: tail, tile, then every countdown number over all of them. */
+export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view: BoxView, o: BoxRenderOptions, h: HouseFrame) {
+  const shape = view.shape;
+  const f = view.field;
+  let digits = 0;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < balls.length; i++) {
+    const ball = balls[i];
+    const st = view.shapes.get(ball.id);
+    if (!st) continue;
+    const hw = shapeHalfWidth(shape, ball.radius);
+    const hh = shapeHalfHeight(shape, ball.radius);
+    const age = ticksAgoMs(view, st.lastHitTick);
+    const color = boxHouseColor(i);
+    if (st.done) {
+      // at 0: a 3 px ghost where it ended, with its 0; its pieces fly once
+      ctx.save();
+      ctx.translate(ball.x, ball.y);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.lineWidth = h.hair;
+      houseShapePath(ctx, shape, Math.max(0, hw - h.hair / 2), Math.max(0, hh - h.hair / 2));
+      ctx.stroke();
+      if (Math.min(hw, hh) >= 7) {
+        ctx.fillStyle = CLIP.ghost;
+        ctx.font = clipFont(Number((BOX_HOUSE_DIGIT * DIGIT_SCALE * Math.min(1.25 * hh, 1.6 * hw)).toFixed(1)));
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("0", 0, shape === "dvd" ? -0.28 * hh : 0);
+      }
+      ctx.restore();
+      if (age >= 0 && age < BOX_HOUSE_BREAK.ms) {
+        ctx.save();
+        if (f) {
+          ctx.beginPath();
+          ctx.rect(f.left, f.top, f.width, f.height);
+          ctx.clip();
+        }
+        drawHousePieces(ctx, ball.x, ball.y, age, BOX_HOUSE_BREAK.pieces, st.id, BOX_HOUSE_BREAK.reach * Math.max(hw, hh), 0.7 * Math.min(hw, hh), h.line, color, 0, TWO_PI, BOX_HOUSE_BREAK.ms);
+        const ring = houseWiden(age, Math.max(hw, hh), 2.4 * Math.max(hw, hh), BOX_HOUSE_BREAK.ms);
+        if (ring) {
+          ctx.globalAlpha = ring.alpha;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = h.hair;
+          ctx.beginPath();
+          ctx.arc(ball.x, ball.y, ring.r, 0, TWO_PI);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      continue;
+    }
+    const struck = houseStruck(age, BOX_HOUSE_HIT_MS);
+    const fill = houseSettle(h.color, color, struck);
+    if (o.showTrails && ball.trail.length > 1) {
+      const len = ball.trail.length;
+      drawHouseTail(ctx, len, (k) => ball.trail[(ball.trailIndex + k) % len], Math.min(hw, hh), color, o.trailThickness, houseTailFrom(len, Math.min(hw, hh), h.side));
+    }
+    const grow = 1 + BOX_HOUSE_HIT_SWELL * struck;
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = fill;
+    houseShapePath(ctx, shape, hw * grow, hh * grow);
+    ctx.fill();
+    if (shape === "dvd") {
+      // the plate's disc motif, in the ground colour
+      ctx.strokeStyle = h.ground;
+      ctx.lineWidth = Math.max(1, 0.14 * hh);
+      ctx.beginPath();
+      ctx.ellipse(0, 0.5 * hh, 0.6 * hw, 0.2 * hh, 0, 0, TWO_PI);
+      ctx.stroke();
+      ctx.fillStyle = h.ground;
+      ctx.beginPath();
+      ctx.ellipse(0, 0.5 * hh, 0.14 * hw, 0.06 * hh, 0, 0, TWO_PI);
+      ctx.fill();
+    }
+    ctx.restore();
+    if (view.countdown > 0 && Math.min(hw, hh) >= 7) {
+      const width = st.count >= 10 ? 2 : 1;
+      const fs = BOX_HOUSE_DIGIT * DIGIT_SCALE * (shape === "dvd" ? Math.min(1.05 * hh, (1.5 * hw) / width) : Math.min(1.25 * hh, (1.6 * hw) / width));
+      if (digits >= DIGITS.length) DIGITS.push({ x: 0, y: 0, halfW: 0, halfH: 0, fs: 0, count: 0, shapeY: 0, fill: "" });
+      const d = DIGITS[digits++];
+      d.x = ball.x;
+      d.y = ball.y + (shape === "dvd" ? -0.28 * hh : 0.04 * fs);
+      d.homeX = d.x;
+      d.homeY = d.y;
+      d.shapeY = ball.y;
+      d.fs = fs;
+      d.count = st.count;
+      d.fill = fill;
+      d.halfH = 0.5 * DIGIT_BOX_HEIGHT * fs;
+      d.halfW = 0;
+    }
+  }
+  if (digits > 0) {
+    // from the shape drawn on top down: it keeps its number on its body, a covered shape's number moves clear (placeBoxDigits())
+    for (let a = 0, b = digits - 1; a < b; a++, b--) {
+      const swap = DIGITS[a];
+      DIGITS[a] = DIGITS[b];
+      DIGITS[b] = swap;
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (digits <= BOX_DIGITS_PLACED) {
+      for (let i = 0; i < digits; i++) {
+        const d = DIGITS[i];
+        ctx.font = clipFont(Number(d.fs.toFixed(1)));
+        d.halfW = 0.5 * ctx.measureText(String(d.count)).width + 0.5 * DIGIT_OUTLINE * d.fs;
+      }
+      placeBoxDigits(DIGITS, digits, f ? f.top : -Infinity, f ? f.bottom : Infinity, f ? f.left : -Infinity, f ? f.right : Infinity);
+    }
+    for (let i = digits - 1; i >= 0; i--) {
+      const d = DIGITS[i];
+      // a number moved off its tile stands on a patch of the tile's colour: still ground colour on a tile
+      if (Math.abs(d.x - (d.homeX ?? d.x)) > 0.5 || Math.abs(d.y - (d.homeY ?? d.y)) > 0.5) {
+        ctx.fillStyle = d.fill;
+        ctx.fillRect(d.x - d.halfW, d.y - d.halfH, 2 * d.halfW, 2 * d.halfH);
+      }
+      ctx.font = clipFont(Number(d.fs.toFixed(1)));
+      ctx.fillStyle = h.ground;
+      fillTabular(ctx, String(d.count), d.x, d.y, "center");
+    }
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+// --- end plate-redesign ---
+
 /** The white full-screen flash of a corner accent (drawn in screen space, outside the camera transform). */
 export function drawBoxCornerFlash(ctx: CanvasRenderingContext2D, width: number, height: number, view: BoxView) {
+  if (houseFrame()) return; // --- plate-redesign --- (the house look: no flash of the frame; the box answers the corner hit, drawBoxHouseArena())
   const age = ticksAgoMs(view, view.lastCornerTick);
   if (age >= CORNER_FLASH_MS) return;
   const a = 0.45 * (1 - age / CORNER_FLASH_MS);

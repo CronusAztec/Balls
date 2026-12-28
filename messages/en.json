@@ -91,6 +91,9 @@
     "canvasBallsAtRest": "{count, plural, one {# ball at rest} other {All # balls at rest}}",
     "canvasBoxDone": "Counted down.",
     "canvasBoxCounted": "{count, plural, one {# shape reached zero} other {All # shapes reached zero}}",
+    "canvasBoxLeft": "bounces left",
+    "canvasBoxBounces": "bounces",
+    "canvasBoxCorners": "corner hits",
     "canvasPendulumDone": "In line.",
     "canvasPendulumInLine": "All {count} pendulums back in phase after {cycles, plural, one {# cycle} other {# cycles}}",
     "finderEndless": "This run never ends with the current settings (an endless mode, Rain, the countdown off or the cycles set to never), so there is no duration to search for.",
@@ -121,9 +124,12 @@
     "canvasPolyrhythmDone": "In phase.",
     "canvasPolyrhythmAligned": "All {count} voices back in phase after {cycles, plural, one {# cycle} other {# cycles}}",
     "finderFixedPolyrhythm": "Metronomes & Polyrhythms always lasts exactly {duration}s with these settings (the cycles × the cycle length), whatever the seed. Change the cycle length, the tempos or the number of cycles in the Mode row to hit the target.",
-    "canvasCollideAnti": "ANTI-COLLISION",
+    "canvasCollideAnti": "Anti-collision",
     "canvasCollideEmpty": "Empty.",
     "canvasCollideEmptySub": "{count, plural, one {# orb poured out} other {All # orbs poured out}}",
+    "canvasCollideCount": "collisions",
+    "canvasCollideLeft": "orbs left",
+    "canvasCollideOut": "orbs poured out",
     "canvasPortalTeleports": "Teleports: {count}",
     "canvasPaintFull": "Full canvas.",
     "canvasPaintFullSub": "100% painted in {seconds}s",
@@ -4546,13 +4552,16 @@
     "stage_home": "Home"
   },
   "Bullseye": {
-    "canvasTitle": "BULLSEYE",
-    "canvasShot": "SHOT [n]/[total]",
-    "canvasTotal": "TOTAL",
-    "canvasBullseye": "BULLSEYE!",
-    "canvasMiss": "MISS",
-    "canvasFinal": "TOTAL [total]",
-    "canvasFinalSub": "Best shot #[shot]: [score] pts · bullseyes: [bullseyes]"
+    "canvasTitle": "Bullseye",
+    "canvasShot": "Shot [n]/[total]",
+    "canvasTotal": "Total",
+    "canvasBullseye": "Bullseye.",
+    "canvasMiss": "Miss",
+    "canvasFinal": "Total [total]",
+    "canvasFinalSub": "Best shot #[shot]: [score] pts · bullseyes: [bullseyes]",
+    "canvasPoints": "points",
+    "canvasVerdictBull": "Bullseye.",
+    "canvasVerdictNone": "No bullseye."
   },
   "MergeRing": {
     "caption": "Will it merge into its final form?",
@@ -7290,7 +7299,8 @@
     "kaleidoscopeNote": "{real, plural, one {# real ball} other {# real balls}}, {shown} drawn.",
     "brOutline": "Hollow balls",
     "brOutlineTip": "White balls with a thin dark rim, as in the reference clip. Off: the balls use your ball look (colour, picture, faces).",
-    "canvasCounter": "{count, plural, one {{count} brick} other {{count} bricks}}"
+    "canvasCounter": "{count, plural, one {{count} brick} other {{count} bricks}}",
+    "canvasBricksLabel": "bricks"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "three pendulums, one pen",
@@ -7853,6 +7863,10 @@
     "mergeRing": "Will it reach its final form?",
     "perfectFit": "Does every piece fit?",
     "spiralGlass": "Can it break all the glass?",
-    "glass": "Will it smash its way home?"
+    "glass": "Will it smash its way home?",
+    "bullseye": "Can it hit the bullseye?",
+    "brickRebuild": "Will every brick break?",
+    "box": "Every bounce counts down",
+    "collide": "When do they stop colliding?"
   }
 }

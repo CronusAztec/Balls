@@ -58,6 +58,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   perfectFit: { value: "000", unit: "", label: "PerfectFit.canvasLinesLabel" }, // (the Tetris well's lines, the wider of its two: the rectangles show 00 / 12 over "pieces in")
   glass: { value: "000", unit: "", label: "canvasGlassPanes" },
   spiralGlass: { value: "000", unit: "/ 000", label: "SpiralGlass.canvasTilesLeft" },
+  bullseye: { value: "000", unit: "", label: "Bullseye.canvasPoints" },
+  brickRebuild: { value: "000", unit: "/ 900", label: "BrickRebuild.canvasBricksLabel" },
+  box: { value: "00", unit: "", label: "canvasBoxLeft" },
+  collide: { value: "00,000", unit: "", label: "canvasCollideCount" }, // (the collisions, the wider of its two and five digits by the switch: the pour shows 000 / 300 over "orbs left")
 };
 
 /**

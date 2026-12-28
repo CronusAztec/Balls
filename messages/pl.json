@@ -91,6 +91,9 @@
     "canvasBallsAtRest": "Piłki w spoczynku: {count}",
     "canvasBoxDone": "Odliczone.",
     "canvasBoxCounted": "{count, plural, one {Kształt doszedł do zera} other {Wszystkie kształty ({count}) doszły do zera}}",
+    "canvasBoxLeft": "pozostałe odbicia",
+    "canvasBoxBounces": "odbicia",
+    "canvasBoxCorners": "trafienia w róg",
     "canvasPendulumDone": "W linii.",
     "canvasPendulumInLine": "Wszystkie wahadła ({count}) znów w fazie po {cycles, plural, one {# cyklu} few {# cyklach} many {# cyklach} other {# cyklu}}",
     "finderEndless": "Ta symulacja przy obecnych ustawieniach nigdy się nie kończy (tryb bez końca, Deszcz, wyłączone odliczanie albo cykle ustawione na „nigdy”), więc nie ma czasu, którego można by szukać.",
@@ -121,9 +124,12 @@
     "canvasPolyrhythmDone": "W fazie.",
     "canvasPolyrhythmAligned": "Wszystkie głosy ({count}) znów w fazie po {cycles, plural, one {# cyklu} few {# cyklach} many {# cyklach} other {# cyklu}}",
     "finderFixedPolyrhythm": "Metronomy i polirytmy przy tych ustawieniach trwają zawsze dokładnie {duration}s (cykle × długość cyklu), niezależnie od ziarna. Zmień długość cyklu, tempa albo liczbę cykli w wierszu Tryb, żeby trafić w cel.",
-    "canvasCollideAnti": "ANTYKOLIZJA",
+    "canvasCollideAnti": "Antykolizja",
     "canvasCollideEmpty": "Pusto.",
     "canvasCollideEmptySub": "{count, plural, one {# kula na zewnątrz} few {Wszystkie # kule na zewnątrz} many {Wszystkie # kul na zewnątrz} other {Wszystkie # kuli na zewnątrz}}",
+    "canvasCollideCount": "zderzenia",
+    "canvasCollideLeft": "pozostałe kule",
+    "canvasCollideOut": "kule na zewnątrz",
     "canvasPortalTeleports": "Teleportacje: {count}",
     "canvasPaintFull": "Pełne płótno.",
     "canvasPaintFullSub": "100% pomalowane w {seconds} s",
@@ -4546,13 +4552,16 @@
     "stage_home": "Dom"
   },
   "Bullseye": {
-    "canvasTitle": "W DZIESIĄTKĘ",
-    "canvasShot": "STRZAŁ [n]/[total]",
-    "canvasTotal": "SUMA",
-    "canvasBullseye": "DZIESIĄTKA!",
-    "canvasMiss": "PUDŁO",
-    "canvasFinal": "SUMA [total]",
-    "canvasFinalSub": "Najlepszy strzał #[shot]: [score] pkt · dziesiątki: [bullseyes]"
+    "canvasTitle": "W dziesiątkę",
+    "canvasShot": "Strzał [n]/[total]",
+    "canvasTotal": "Suma",
+    "canvasBullseye": "Dziesiątka.",
+    "canvasMiss": "Pudło",
+    "canvasFinal": "Suma [total]",
+    "canvasFinalSub": "Najlepszy strzał #[shot]: [score] pkt · dziesiątki: [bullseyes]",
+    "canvasPoints": "punkty",
+    "canvasVerdictBull": "Dziesiątka.",
+    "canvasVerdictNone": "Bez dziesiątki."
   },
   "MergeRing": {
     "caption": "Czy połączy się w ostateczną formę?",
@@ -7290,7 +7299,8 @@
     "kaleidoscopeNote": "{real, plural, one {# prawdziwa piłka} few {# prawdziwe piłki} many {# prawdziwych piłek} other {# prawdziwej piłki}}, rysowanych: {shown}.",
     "brOutline": "Puste piłki",
     "brOutlineTip": "Białe piłki z cienką ciemną obwódką, jak w klipie wzorcowym. Wyłączone: piłki wyglądają tak, jak ustawisz (kolor, obraz, twarze).",
-    "canvasCounter": "{count, plural, one {{count} cegła} few {{count} cegły} many {{count} cegieł} other {{count} cegły}}"
+    "canvasCounter": "{count, plural, one {{count} cegła} few {{count} cegły} many {{count} cegieł} other {{count} cegły}}",
+    "canvasBricksLabel": "cegły"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "trzy wahadła, jedno pióro",
@@ -7853,6 +7863,10 @@
     "mergeRing": "Czy osiągnie ostateczną formę?",
     "perfectFit": "Czy każdy klocek pasuje?",
     "spiralGlass": "Czy zbije całe szkło?",
-    "glass": "Czy przebije się do domu?"
+    "glass": "Czy przebije się do domu?",
+    "bullseye": "Trafi w dziesiątkę?",
+    "brickRebuild": "Czy pęknie każda cegła?",
+    "box": "Każde odbicie odlicza",
+    "collide": "Kiedy przestaną się zderzać?"
   }
 }

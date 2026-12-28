@@ -64,6 +64,10 @@ export const HOUSE_MODES: readonly string[] = [
   "perfectFit", // (perfectFitRenderer.ts)
   "glass", // (glassRenderer.ts)
   "spiralGlass", // (spiralGlassRenderer.ts)
+  "bullseye", // (bullseyeRenderer.ts)
+  "brickRebuild", // (brickRebuildRenderer.ts: its own palette, the shared type and the head block)
+  "box", // (boxRenderer.ts)
+  "collide", // (collideRenderer.ts)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

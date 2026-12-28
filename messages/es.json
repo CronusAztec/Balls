@@ -91,6 +91,9 @@
     "canvasBallsAtRest": "Pelotas en reposo: {count}",
     "canvasBoxDone": "Cuenta completa.",
     "canvasBoxCounted": "{count, plural, one {La forma llegó a cero} other {Las # formas llegaron a cero}}",
+    "canvasBoxLeft": "rebotes restantes",
+    "canvasBoxBounces": "rebotes",
+    "canvasBoxCorners": "golpes en la esquina",
     "canvasPendulumDone": "Alineados.",
     "canvasPendulumInLine": "Los {count} péndulos vuelven a estar en fase tras {cycles, plural, one {# ciclo} other {# ciclos}}",
     "finderEndless": "Esta simulación nunca termina con los ajustes actuales (un modo sin fin, Lluvia, la cuenta atrás desactivada o los ciclos en «nunca»), así que no hay duración que buscar.",
@@ -121,9 +124,12 @@
     "canvasPolyrhythmDone": "En fase.",
     "canvasPolyrhythmAligned": "Las {count} voces vuelven a estar en fase tras {cycles, plural, one {# ciclo} other {# ciclos}}",
     "finderFixedPolyrhythm": "Metrónomos y polirritmos dura siempre exactamente {duration}s con estos ajustes (los ciclos × la duración del ciclo), sea cual sea la semilla. Cambia la duración del ciclo, los tempos o el número de ciclos en la fila Modo para alcanzar el objetivo.",
-    "canvasCollideAnti": "ANTICOLISIÓN",
+    "canvasCollideAnti": "Anticolisión",
     "canvasCollideEmpty": "Vacío.",
     "canvasCollideEmptySub": "{count, plural, one {# esfera fuera} other {Las # esferas fuera}}",
+    "canvasCollideCount": "colisiones",
+    "canvasCollideLeft": "esferas restantes",
+    "canvasCollideOut": "esferas fuera",
     "canvasPortalTeleports": "Teletransportes: {count}",
     "canvasPaintFull": "Lienzo completo.",
     "canvasPaintFullSub": "100% pintado en {seconds} s",
@@ -4546,13 +4552,16 @@
     "stage_home": "Casa"
   },
   "Bullseye": {
-    "canvasTitle": "DIANA",
-    "canvasShot": "TIRO [n]/[total]",
-    "canvasTotal": "TOTAL",
-    "canvasBullseye": "¡DIANA!",
-    "canvasMiss": "FALLO",
-    "canvasFinal": "TOTAL [total]",
-    "canvasFinalSub": "Mejor tiro #[shot]: [score] pts · dianas: [bullseyes]"
+    "canvasTitle": "Diana",
+    "canvasShot": "Tiro [n]/[total]",
+    "canvasTotal": "Total",
+    "canvasBullseye": "Diana.",
+    "canvasMiss": "Fallo",
+    "canvasFinal": "Total [total]",
+    "canvasFinalSub": "Mejor tiro #[shot]: [score] pts · dianas: [bullseyes]",
+    "canvasPoints": "puntos",
+    "canvasVerdictBull": "Diana.",
+    "canvasVerdictNone": "Sin diana."
   },
   "MergeRing": {
     "caption": "¿Se fusionará en su forma final?",
@@ -7290,7 +7299,8 @@
     "kaleidoscopeNote": "{real, plural, one {# bola real} other {# bolas reales}}, {shown} dibujadas.",
     "brOutline": "Bolas huecas",
     "brOutlineTip": "Bolas blancas con un borde oscuro fino, como en el clip de referencia. Desactivado: las bolas usan tu aspecto de bola (color, imagen, caras).",
-    "canvasCounter": "{count, plural, one {{count} ladrillo} other {{count} ladrillos}}"
+    "canvasCounter": "{count, plural, one {{count} ladrillo} other {{count} ladrillos}}",
+    "canvasBricksLabel": "ladrillos"
   },
   "DrawingMachine": {
     "canvasTitleHarmonograph": "tres péndulos, una pluma",
@@ -7853,6 +7863,10 @@
     "mergeRing": "¿Llegará a su forma final?",
     "perfectFit": "¿Encaja cada pieza?",
     "spiralGlass": "¿Romperá todo el cristal?",
-    "glass": "¿Se abrirá paso hasta casa?"
+    "glass": "¿Se abrirá paso hasta casa?",
+    "bullseye": "¿Dará en la diana?",
+    "brickRebuild": "¿Se romperá cada ladrillo?",
+    "box": "Cada rebote descuenta",
+    "collide": "¿Cuándo dejan de chocar?"
   }
 }

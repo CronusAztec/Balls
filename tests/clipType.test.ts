@@ -101,6 +101,10 @@ describe("no system font stack is left in the core's files", () => {
     "src/lib/recording/recorder.ts",
     "src/lib/recording/fastRender.ts",
     "src/lib/recording/headBlock.ts",
+    "src/components/simulator/bullseyeRenderer.ts",
+    "src/components/simulator/brickRebuildRenderer.ts",
+    "src/components/simulator/boxRenderer.ts",
+    "src/components/simulator/collideRenderer.ts",
   ];
   it("draws every word through the clip's type: no sans-serif, serif, monospace or Georgia literal", () => {
     for (const file of FILES) {
