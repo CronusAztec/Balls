@@ -10,8 +10,14 @@ import type { JourneyStageKind } from "@/lib/physics/journey/sequence";
 import { STAGE_COLORS, type StagePainter } from "@/lib/physics/journey/stage";
 import { ACCENT } from "@/lib/site";
 import { drawGlassShards, drawGlassWorld, type GlassRenderOptions } from "./glassRenderer";
-import { capitalFirst } from "./clipType"; // --- plate-redesign ---
+import type { Obstacle } from "@/lib/physics/obstacles"; // --- plate-redesign ---
+import type { ObstacleHit } from "@/lib/physics/types"; // --- plate-redesign ---
+import { handCounter, handHook } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { capitalFirst, clipFont, textFont } from "./clipType"; // --- plate-redesign ---
+// --- plate-redesign --- (the house look: one wall colour for the whole way down)
+import { JourneyHouseHits, drawJourneyHouseBullseye, drawJourneyHouseFunnel, drawJourneyHouseObstacles, drawJourneyHouseRings, drawJourneyHouseSteps } from "./journeyHouseRenderer";
 import { DEFAULT_MULTIPLIER_LABELS, type MultiplierLabels } from "./multiplierRenderer";
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Journey mode (feature gerald-journey, lib/physics/modes/journey.ts). The layer is the physics'
@@ -24,6 +30,12 @@ import { DEFAULT_MULTIPLIER_LABELS, type MultiplierLabels } from "./multiplierRe
  * shards) and `drawOverlay()` in screen space: the "Stage 2/5: Glass" banner, the mini-map of the stages beside the column
  * with the ball's progress, and the clock and score. Everything animates on the simulation clock (`view.timeMs`), so a
  * pause freezes it and a recording replays it.
+ *
+ * --- plate-redesign --- In the house look (lib/clipLook.ts; `houseFrame()` is null in every other look) the stages are
+ * drawn by journeyHouseRenderer.ts in one wall colour, pegs and walls included, and the overlay is the head block's: the
+ * stage's number and name as its counter. No stage colours, no names at the wall, no mini-map, no clock, no banner. A stage
+ * that is another mode's picture (glass, gates, the door: glassRenderer.ts) is drawn by that mode's renderer, which asks
+ * the same frame. In every look the words are in the shared type and in sentence case.
  */
 
 export interface JourneyLabels {
@@ -43,8 +55,8 @@ export interface JourneyLabels {
 export const DEFAULT_JOURNEY_LABELS: JourneyLabels = {
   banner: (n, total, name) => `Stage ${n}/${total}: ${name}`,
   names: { rings: "Rings", glass: "Glass", pegs: "Pegs", multipliers: "Multipliers", funnel: "Funnel", bullseye: "Bullseye", home: "Home" },
-  home: "HOME",
-  homeTitle: "HOME!",
+  home: "Home",
+  homeTitle: "Home.",
   homeSub: (stages, seconds, score) => `${stages} stages in ${seconds}s${score > 0 ? ` · ${score} pts` : ""}`,
   score: (points) => `${points} pts`,
 };
@@ -64,6 +76,9 @@ export interface JourneyRenderOptions {
    * the setting `journeyHud` switches them off with the banners, the mini-map and the clock (the dashed lines between the stages stay).
    */
   stageLabels?: boolean;
+  /** --- plate-redesign --- The engine's obstacles and their hits: in the house look the layer draws them, flat and in one colour (the canvas' own pass stands back). */
+  obstacles?: readonly Obstacle[];
+  obstacleHits?: readonly ObstacleHit[];
 }
 
 /** Glyph of each stage kind on the mini-map. */
@@ -105,7 +120,8 @@ export class JourneyLayer implements StagePainter {
   private labels: JourneyLabels = DEFAULT_JOURNEY_LABELS;
   private top = 0;
   private bottom = 0;
-  private readonly glassOpts: GlassRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showGlow: false, stageLabel: () => "", homeLabel: "HOME" };
+  private readonly glassOpts: GlassRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showGlow: false, stageLabel: () => "", homeLabel: "Home" };
+  private readonly houseHits = new JourneyHouseHits(); // --- plate-redesign --- (the struck pegs and walls, on the simulation clock)
 
   /** Scrolls the world by the journey's camera (inside the canvas' camera transform, before the world is drawn). */
   applyCamera(ctx: CanvasRenderingContext2D, view: JourneyView) {
@@ -128,10 +144,26 @@ export class JourneyLayer implements StagePainter {
     g.showGlow = opts.showGlow;
     g.homeLabel = capitalFirst(labels.home); // --- plate-redesign --- (the multipliers' word is lower case now: a door's name takes its capital here)
     g.multLabels = opts.multLabels ?? DEFAULT_MULTIPLIER_LABELS;
+    // --- plate-redesign --- the house look: hairline steps where the stages begin, every stage in view, then the pegs and
+    // walls in the colour of their place on the way (journeyHouseRenderer.ts)
+    const house = houseFrame();
+    if (house) {
+      drawJourneyHouseSteps(ctx, view, house, this.top, this.bottom);
+      for (const stage of view.stages) {
+        const b = stage.bounds;
+        if (b.bottom < this.top || b.top > this.bottom) continue;
+        stage.render(this);
+      }
+      const obstacles = opts.obstacles ?? [];
+      this.houseHits.note(opts.obstacleHits ?? [], obstacles, view.timeMs);
+      drawJourneyHouseObstacles(ctx, view, obstacles, this.houseHits, view.timeMs, house, this.top, this.bottom);
+      this.ctx = null;
+      return;
+    }
     ctx.save();
     // Stage markers: a faint dashed line where each stage begins and its number and name at the wall.
     const fs = Math.max(9, 0.022 * f.height);
-    ctx.font = `600 ${fs}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 600); // --- plate-redesign --- (the shared type)
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.lineWidth = 1;
@@ -151,7 +183,7 @@ export class JourneyLayer implements StagePainter {
       if (opts.stageLabels === false) continue; // --- templates --- (AI studio step 4b)
       ctx.globalAlpha = i === view.active ? 0.6 : 0.34;
       ctx.fillStyle = STAGE_COLORS[view.stages[i].kind];
-      ctx.fillText(`${i + 1} · ${labels.names[view.stages[i].kind].toUpperCase()}`, f.left + 6, b.top + 4);
+      ctx.fillText(`${i + 1} · ${labels.names[view.stages[i].kind]}`, f.left + 6, b.top + 4); // (--- plate-redesign --- sentence case: the name as the page writes it)
     }
     ctx.restore();
     for (const stage of view.stages) {
@@ -176,6 +208,9 @@ export class JourneyLayer implements StagePainter {
     const opts = this.opts;
     const view = this.view;
     if (!ctx || !opts || !view) return;
+    // --- plate-redesign --- (the house look: the rings to come wait, the chute is two hairlines)
+    const house = houseFrame();
+    if (house) return drawJourneyHouseRings(ctx, view, stage, house, opts.ballRadius, opts.gapSize);
     ctx.save();
     // Rings not live yet: their outline with the gaps where they will start (the live ones are the engine's).
     if (!stage.live && stage.phase === "waiting") {
@@ -223,6 +258,7 @@ export class JourneyLayer implements StagePainter {
     // The pegs and bars are engine obstacles (drawn by the canvas); a faint wash marks the field.
     const ctx = this.ctx;
     if (!ctx) return;
+    if (houseFrame()) return; // --- plate-redesign --- (the house look: no wash, the pegs are the field)
     const b = stage.bounds;
     ctx.save();
     ctx.globalAlpha = 0.035;
@@ -239,6 +275,9 @@ export class JourneyLayer implements StagePainter {
     // The dead space under each arm, tinted so the funnel reads as a solid hopper (its walls are engine obstacles).
     const ctx = this.ctx;
     if (!ctx) return;
+    // --- plate-redesign --- (the house look: the dead ground hatched)
+    const house = houseFrame();
+    if (house) return drawJourneyHouseFunnel(ctx, stage, house);
     const b = stage.bounds;
     ctx.save();
     ctx.globalAlpha = 0.1;
@@ -262,6 +301,9 @@ export class JourneyLayer implements StagePainter {
     const ctx = this.ctx;
     const view = this.view;
     if (!ctx || !view) return;
+    // --- plate-redesign --- (the house look: the bands on the ramp, the score as plain figures)
+    const house = houseFrame();
+    if (house) return drawJourneyHouseBullseye(ctx, view, stage, house);
     const b = stage.bounds;
     const w = b.width;
     const thick = Math.max(4, 0.012 * b.viewH);
@@ -300,7 +342,7 @@ export class JourneyLayer implements StagePainter {
       const t = age / SCORE_POP_MS;
       const fs = Math.max(14, 0.05 * b.viewH) * (stage.score >= 100 ? 1.35 : 1);
       ctx.globalAlpha = Math.max(0, 1 - t * t);
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = clipFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
@@ -329,6 +371,14 @@ export class JourneyLayer implements StagePainter {
   drawOverlay(ctx: CanvasRenderingContext2D, view: JourneyView, labels: JourneyLabels) {
     const f = view.field;
     if (!f) return;
+    // --- plate-redesign --- the house look: the stage the ball is in is the head block's counter ("2 / 6" under its name),
+    // and a route with a bullseye has its score as the quiet line; no map, no clock, no banner over the picture
+    if (houseFrame()) {
+      const stage = view.stages[view.active];
+      if (stage && !view.homeReached) handCounter({ value: String(view.active + 1), unit: `/ ${view.stages.length}`, label: labels.names[stage.kind] });
+      if (view.stages.some((s) => s.kind === "bullseye")) handHook("", 1, labels.score(view.score));
+      return;
+    }
     const side = f.height;
     ctx.save();
     // Mini-map.
@@ -343,7 +393,7 @@ export class JourneyLayer implements StagePainter {
       const gap = Math.min(3, 0.004 * side);
       let y = my0;
       const gfs = Math.max(9, 0.024 * side);
-      ctx.font = `700 ${gfs}px sans-serif`;
+      ctx.font = textFont(Number(gfs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
       for (let i = 0; i < view.stages.length; i++) {
@@ -378,19 +428,19 @@ export class JourneyLayer implements StagePainter {
     const clockY = f.bottom - 0.05 * side;
     const seconds = (view.homeReached ? view.homeAtMs : view.timeMs) / 1000;
     ctx.globalAlpha = 0.92;
-    ctx.font = `800 ${cfs}px sans-serif`;
+    ctx.font = clipFont(Number(cfs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.lineWidth = Math.max(2, 0.12 * cfs);
     ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
-    const clock = `${Math.max(0, seconds).toFixed(1)}s`;
+    const clock = `${Math.max(0, seconds).toFixed(1)} s`;
     ctx.strokeText(clock, cx, clockY);
     ctx.fillStyle = view.homeReached ? ACCENT : "#ffffff";
     ctx.fillText(clock, cx, clockY);
     if (view.stages.some((s) => s.kind === "bullseye")) {
       const text = labels.score(view.score);
-      ctx.font = `700 ${0.6 * cfs}px sans-serif`;
+      ctx.font = textFont(Number((0.6 * cfs).toFixed(1)), 700); // --- plate-redesign ---
       ctx.strokeText(text, cx, clockY - 1.05 * cfs);
       ctx.fillStyle = STAGE_COLORS.bullseye;
       ctx.fillText(text, cx, clockY - 1.05 * cfs);
@@ -403,12 +453,12 @@ export class JourneyLayer implements StagePainter {
       const pop = 1 + 0.2 * Math.max(0, 1 - age / 180);
       const text = labels.banner(view.bannerStage + 1, view.stages.length, labels.names[stage.kind]);
       let fs = Math.max(18, 0.06 * side) * pop;
-      ctx.font = `900 ${fs}px sans-serif`;
+      ctx.font = clipFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
       const tw = ctx.measureText(text).width;
       const maxW = 0.9 * side;
       if (tw > maxW) {
         fs *= maxW / tw;
-        ctx.font = `900 ${fs}px sans-serif`;
+        ctx.font = clipFont(Number(fs.toFixed(1)), 700);
       }
       const y = f.top + 0.2 * side;
       const color = STAGE_COLORS[stage.kind];

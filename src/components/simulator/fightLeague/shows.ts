@@ -1,8 +1,8 @@
 import { FB_CLUTCH, FB_COMEBACK, FB_FINISH, FB_PERFECT, FB_UPSET, FL_BANNER_CAP, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_BYE, FL_PENDING, flChancePercent, flNextBout, flRoundBout, flRoundCode, type FlBout } from "@/lib/physics/modes/fightLeagueShow";
-import { flShortName, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlHudLayout } from "@/lib/physics/modes/fightLeagueFx";
-import { DEFAULT_FL_SHOW_LABELS, type FightLeagueLabels, type FlFrame, type FlShowLabels } from "./frame";
+import { DEFAULT_FL_SHOW_LABELS, flDrawnName, type FightLeagueLabels, type FlFrame, type FlShowLabels } from "./frame";
 import { GOLD, INK, greyOf } from "./palette";
 import { TWO_PI, hash, makeSprite, roundRectPath, type Sprite } from "./sprites";
 import type { FlTextStyle } from "./text";
@@ -251,7 +251,7 @@ export class FlShowsPainter {
     let top = A.y + 0.07 * A.h;
     const line = (text: string, color: string, fs: number) => {
       if (!text) return;
-      fr.text.draw(ctx, fr.text.upperOf(text), cx, top, fs, this.display(color), "center", 0.9 * A.w, a * pop, 0.8 + 0.2 * pop);
+      fr.text.draw(ctx, text, cx, top, fs, this.display(color), "center", 0.9 * A.w, a * pop, 0.8 + 0.2 * pop);
       top += 1.15 * fs;
     };
     if (sh.rematchNext) line(SL.rematch, "#f87171", 0.05 * S);
@@ -318,7 +318,7 @@ export class FlShowsPainter {
       fr.text.draw(ctx, `${pct[1]} %`, x + w + 0.012 * S, y + h / 2, fs, style, "left", 0.2 * A.w, alpha);
       for (let side = 0; side < 2; side++) {
         if (st.chances[side] >= 0.4 - 1e-9) continue;
-        fr.text.draw(ctx, fr.text.upperOf(SL.underdog), side === 0 ? x + 0.02 * S : x + w - 0.02 * S, y - 0.022 * S, 0.022 * S, this.display("#fbbf24"), side === 0 ? "left" : "right", 0.4 * w, alpha);
+        fr.text.draw(ctx, SL.underdog, side === 0 ? x + 0.02 * S : x + w - 0.02 * S, y - 0.022 * S, 0.022 * S, this.display("#fbbf24"), side === 0 ? "left" : "right", 0.4 * w, alpha);
       }
     } else {
       let ax = x;
@@ -407,7 +407,7 @@ export class FlShowsPainter {
     ctx.fill();
     ctx.restore();
     const style: FlTextStyle = { role: "display", color: "#ffffff", stroke: INK, strokeK: 0.14 };
-    fr.text.draw(ctx, fr.text.upperOf(flShortName(bossRow)), x + 0.012 * S, y + h / 2, 0.024 * S, style, "left", 0.35 * w);
+    fr.text.draw(ctx, flDrawnName(bossRow), x + 0.012 * S, y + h / 2, 0.024 * S, style, "left", 0.35 * w);
     fr.text.draw(ctx, sh.phase2 ? `${SL.wave(sh.wave, sh.waves)} · ${SL.phase2}` : SL.wave(sh.wave, sh.waves), x + w / 2, y + h / 2, 0.02 * S, style, "center", 0.3 * w);
     fr.text.number(ctx, String(Math.ceil(hp - 1e-6)), x + w - 0.012 * S, y + h / 2, 0.04 * S, "#ffffff", INK, "right", 1);
     // the queue: a mini ball per challenger, the beaten ones crossed out, the one in play ringed
@@ -483,10 +483,10 @@ export class FlShowsPainter {
     if (sh.kind === "series") {
       const lead0 = this.sideLead(view, 0);
       const lead1 = this.sideLead(view, 1);
-      if (sh.rematchNext) fr.text.draw(ctx, fr.text.upperOf(SL.rematch), cx, A.y + 0.25 * A.h, 0.06 * S, this.display("#f87171"), "center", 0.9 * A.w, a);
-      fr.text.draw(ctx, fr.text.upperOf(SL.game(sh.games + 1)), cx, A.y + 0.36 * A.h, 0.05 * S, this.display("#ffffff"), "center", 0.9 * A.w, a);
-      if (lead0) fr.text.draw(ctx, fr.text.upperOf(lead0.row.name), cx - 0.09 * S, A.y + 0.5 * A.h, 0.045 * S, this.display(lead0.row.body), "right", 0.3 * A.w, a);
-      if (lead1) fr.text.draw(ctx, fr.text.upperOf(lead1.row.name), cx + 0.09 * S, A.y + 0.5 * A.h, 0.045 * S, this.display(lead1.row.body), "left", 0.3 * A.w, a);
+      if (sh.rematchNext) fr.text.draw(ctx, SL.rematch, cx, A.y + 0.25 * A.h, 0.06 * S, this.display("#f87171"), "center", 0.9 * A.w, a);
+      fr.text.draw(ctx, SL.game(sh.games + 1), cx, A.y + 0.36 * A.h, 0.05 * S, this.display("#ffffff"), "center", 0.9 * A.w, a);
+      if (lead0) fr.text.draw(ctx, lead0.row.name, cx - 0.09 * S, A.y + 0.5 * A.h, 0.045 * S, this.display(lead0.row.body), "right", 0.3 * A.w, a);
+      if (lead1) fr.text.draw(ctx, lead1.row.name, cx + 0.09 * S, A.y + 0.5 * A.h, 0.045 * S, this.display(lead1.row.body), "left", 0.3 * A.w, a);
       fr.text.number(ctx, `${sh.score[0]}-${sh.score[1]}`, cx, A.y + 0.5 * A.h, 0.07 * S, "#ffffff", INK, "center", a);
       return;
     }
@@ -500,7 +500,7 @@ export class FlShowsPainter {
       const h = 0.04 * S;
       const x = cx - w / 2;
       const y = A.y + 0.42 * A.h;
-      fr.text.draw(ctx, fr.text.upperOf(bossRow.name), cx, y - 0.06 * S, 0.055 * S, this.display(bossRow.body), "center", 0.9 * A.w, a);
+      fr.text.draw(ctx, bossRow.name, cx, y - 0.06 * S, 0.055 * S, this.display(bossRow.body), "center", 0.9 * A.w, a);
       ctx.save();
       ctx.globalAlpha = a;
       ctx.fillStyle = "#27272a";
@@ -511,8 +511,8 @@ export class FlShowsPainter {
       ctx.fill();
       ctx.restore();
       fr.text.number(ctx, String(Math.ceil(hp - 1e-6)), cx, y + h / 2, 0.034 * S, "#ffffff", INK, "center", a);
-      fr.text.draw(ctx, fr.text.upperOf(SL.wave(Math.min(sh.waves, sh.wave + (sh.rematchNext ? 0 : 1)), sh.waves)), cx, y + h + 0.05 * S, 0.045 * S, this.display("#ffffff"), "center", 0.9 * A.w, a);
-      if (sh.rematchNext) fr.text.draw(ctx, fr.text.upperOf(SL.rematch), cx, A.y + 0.2 * A.h, 0.05 * S, this.display("#f87171"), "center", 0.9 * A.w, a);
+      fr.text.draw(ctx, SL.wave(Math.min(sh.waves, sh.wave + (sh.rematchNext ? 0 : 1)), sh.waves), cx, y + h + 0.05 * S, 0.045 * S, this.display("#ffffff"), "center", 0.9 * A.w, a);
+      if (sh.rematchNext) fr.text.draw(ctx, SL.rematch, cx, A.y + 0.2 * A.h, 0.05 * S, this.display("#f87171"), "center", 0.9 * A.w, a);
       // the queue
       const r = 0.018 * S;
       const n = sh.entrants.length - 1;
@@ -628,7 +628,7 @@ export class FlShowsPainter {
     if (!e) return;
     const r = 0.3 * h;
     this.dot(g, e.row, x + 0.5 * h, spot.y, r, spot.lost ? 0.6 : 1, false);
-    const name = fr.text.upperOf(flShortName(e.row));
+    const name = flDrawnName(e.row);
     const tw = fr.text.draw(g, name, x + 0.95 * h, spot.y, fs, { role: "display", color: spot.lost ? "#a1a1aa" : "#ffffff", stroke: null }, "left", w - 1.05 * h, spot.lost ? 0.75 : 1);
     if (spot.lost) {
       g.save();
@@ -673,7 +673,7 @@ export class FlShowsPainter {
         // the title: the round about to be played
         const next = flNextBout(sh.rounds);
         const code = next ? flRoundCode(sh.rounds, next.r) : "final";
-        fr.text.draw(g, fr.text.upperOf(SL.round(code)), S / 2, 0.09 * S, 0.05 * S, { role: "display", color: GOLD, stroke: INK, strokeK: 0.11 }, "center", 0.9 * S);
+        fr.text.draw(g, SL.round(code), S / 2, 0.09 * S, 0.05 * S, { role: "display", color: GOLD, stroke: INK, strokeK: 0.11 }, "center", 0.9 * S);
       });
       fr.text.scale = prev;
     }
@@ -785,10 +785,10 @@ export class FlShowsPainter {
     const cx = A.x + A.w / 2;
     const pop = age < 200 ? 0.7 + 0.3 * ease(age / 200) : 1;
     drawCup(ctx, cx, A.y + 0.3 * A.h, 0.3 * S * pop, alpha);
-    fr.text.draw(ctx, fr.text.upperOf(SL.champion), cx, A.y + 0.56 * A.h, 0.075 * S, this.display(GOLD), "center", 0.9 * A.w, alpha, pop);
+    fr.text.draw(ctx, SL.champion, cx, A.y + 0.56 * A.h, 0.075 * S, this.display(GOLD), "center", 0.9 * A.w, alpha, pop);
     // the name in its colours: its body on an accent-stroked plate
     const fs = 0.06 * S;
-    const name = fr.text.upperOf(e.row.name);
+    const name = e.row.name;
     const tw = Math.min(0.85 * A.w, fr.text.width(name, fs, this.display("#ffffff")));
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -800,7 +800,7 @@ export class FlShowsPainter {
     ctx.stroke();
     ctx.restore();
     fr.text.draw(ctx, name, cx, A.y + 0.68 * A.h, fs, this.display("#ffffff"), "center", 0.85 * A.w, alpha);
-    this.championTitle = `${fr.text.upperOf(SL.champion)} ${name}`; // --- run-verdict --- (the card's two lines, top to bottom)
+    this.championTitle = `${SL.champion} ${name}`; // --- run-verdict --- (the card's two lines, top to bottom)
     // the path: the entrants it beat, in the order it met them
     const beaten: string[] = [];
     for (const round of sh.rounds) {
@@ -840,7 +840,7 @@ export class FlShowsPainter {
     }
     if (!text) return;
     if (shown && alpha > 0) shown.add(name);
-    fr.text.draw(ctx, fr.text.upperOf(text), A.x + A.w / 2, A.y + 0.08 * A.h, 0.05 * S, this.display(color), "center", 0.92 * A.w, alpha);
+    fr.text.draw(ctx, text, A.x + A.w / 2, A.y + 0.08 * A.h, 0.05 * S, this.display(color), "center", 0.92 * A.w, alpha);
   }
 
   /**
@@ -872,7 +872,7 @@ export class FlShowsPainter {
       } else continue;
       if (tags >= 2) continue;
       const pop = now - bn.t < 150 ? 0.7 + 0.3 * ease((now - bn.t) / 150) : 1;
-      fr.text.draw(ctx, fr.text.upperOf(text), cx, ty, 0.05 * S, { role: "display", color, stroke: INK, strokeK: 0.12, glow: null }, "center", maxW, alpha, pop);
+      fr.text.draw(ctx, text, cx, ty, 0.05 * S, { role: "display", color, stroke: INK, strokeK: 0.12, glow: null }, "center", maxW, alpha, pop);
       shown.add(name);
       ty += 0.06 * S;
       tags++;

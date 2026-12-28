@@ -900,7 +900,7 @@ describe("the verdicts the modes draw themselves, on the plate (round two, B6)",
     const rc = fakeCanvas(PORTRAIT.width, PORTRAIT.height);
     const rg = rc.ctx as unknown as CanvasRenderingContext2D;
     rr.drawOverlay(rg, runner.getRunnerView(), DEFAULT_JDM_RHYTHM_LABELS, RHYTHM_OPTIONS);
-    expect(rr.endBanner.text.title).toBe("LEVEL COMPLETE!");
+    expect(rr.endBanner.text.title).toBe("Level complete."); // --- plate-redesign --- (sentence case in every look)
     const ro = plateOrder(rc.ctx.calls, rr.endBanner, runner.getRunnerView().field.size, rg);
     expect(ro.border).toEqual(["stroke", "stroke"]);
     expect(ro.after).toEqual(ro.words);

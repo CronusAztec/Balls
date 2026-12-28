@@ -4722,6 +4722,8 @@ export default function Simulator() {
         moveHint: t("JdmRhythm.moveHint"),
         catches: t("JdmRhythm.canvasCatches"), // --- plate-redesign --- (Paddle Keep-Up in the house look: the labels over the count and a win's result)
         bestStreak: t("JdmRhythm.canvasBestStreak"),
+        onBeat: t("JdmRhythm.canvasOnBeat"), // --- plate-redesign --- (the Beat Runner in the house look: the label over its count of landings on the beat)
+        tempo: (bpm) => fill("JdmRhythm.canvasTempo", { bpm }), // --- plate-redesign --- (and its tempo in words on the head block's quiet line)
       },
       // --- gerald-vortex ---
       vortex: {
@@ -4963,6 +4965,7 @@ export default function Simulator() {
         fanMade: t("FightLeague.canvasFanMade"), // --- legal-audit --- the permanent badge
         // --- end fl-overhaul ---
         // --- fl-noir --- the noir stats block's state tags
+        house: { health: t("FightLeague.canvasHouseHealth"), standing: t("FightLeague.canvasHouseStanding"), damage: t("FightLeague.canvasHouseDamage") }, // --- plate-redesign --- (Fight League's chrome in the house look: the counter's labels and the block's row)
         states: {
           normal: t("FightLeague.canvasStateNormal"),
           knockback: t("FightLeague.canvasStateKnockback"),

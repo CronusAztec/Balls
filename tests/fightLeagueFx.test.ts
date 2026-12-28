@@ -1057,7 +1057,7 @@ describe("the HUD at the 1080 px square, the watermark badge and the 9:16 plates
     }
   });
 
-  it("plates a 9:16 export's bars – the names and the division above, WHO WINS? then the winner below – clear of the square and the edges", { timeout: 60_000 }, () => {
+  it("plates a 9:16 export's bars – the names and the division above, Who wins? then the winner below – clear of the square and the edges", { timeout: 60_000 }, () => {
     stubDocument();
     const engine = probeEngine({ fighters: ["thor", "loki", "random", "random"], match: "1v1", hp: 60, timeCap: 0 }, 1);
     const view = engine.getFightLeagueView();
@@ -1076,7 +1076,7 @@ describe("the HUD at the 1080 px square, the watermark badge and the 9:16 plates
     probeRun(engine, 6000);
     const during = plates();
     expect(layer.platesShown).toBe(true);
-    expect(during.texts).toEqual(expect.arrayContaining(["THOR", " VS ", "LOKI", FL_DIVISION_LABELS.marvel.toUpperCase(), "WHO WINS?"]));
+    expect(during.texts).toEqual(expect.arrayContaining(["Thor", " vs ", "Loki", FL_DIVISION_LABELS.marvel, "Who wins?"])); // --- plate-redesign --- (sentence case in every look)
     // the stage fills only the bars round the square (two blits of its pre-rendered backdrop)
     expect(during.bars).toEqual([
       [0, 0, 1080, 420],
@@ -1093,7 +1093,7 @@ describe("the HUD at the 1080 px square, the watermark badge and the 9:16 plates
     probeRun(engine, 120_000);
     probeRun(engine, flWinnerShownMs(view) + 100, undefined, false);
     const winner = view.fighters.find((f) => f.team === view.winnerTeam)!;
-    expect(plates().texts).toContain(`${winner.row.name.toUpperCase()} WINS`);
+    expect(plates().texts).toContain(`${winner.row.name} wins`);
     // off: the bars keep only the stage
     view.settings.plates = false;
     expect(plates().draws).toHaveLength(0);
@@ -1217,7 +1217,7 @@ describe("the noir stage: the reel layout and the hit particles (--- fl-noir ---
     expect(canvases.size).toBeGreaterThan(0);
   });
 
-  it("draws the reel layout: the title in the fighters' colours with VS in white, the weapon icons, and the stats block's lines – names with HP, DMG, the state tags, the abilities", { timeout: 60_000 }, () => {
+  it("draws the reel layout: the title in the fighters' colours with its vs in white, the weapon icons, and the stats block's lines – names with HP, the damage, the state tags, the abilities", { timeout: 60_000 }, () => {
     const canvases = stubDocument();
     const engine = probeEngine({ fighters: ["thor", "loki"], match: "1v1" }, 3);
     const layer = new FightLeagueLayer();
@@ -1230,20 +1230,20 @@ describe("the noir stage: the reel layout and the hit particles (--- fl-noir ---
     expect(layer.boxesDrawn).toBe(2); // the ability lines stand in for the boxes
     expect(layer.boxesTop).toBeCloseTo((H - SIDE) / 2 + FL_NOIR_BLOCK_TOP * SIDE, 6);
     const texts = spriteTexts(canvases);
-    expect(texts).toContain("THOR:");
-    expect(texts).toContain("LOKI:");
-    expect(texts).toContain("DMG:");
-    expect(texts).toContain("[NORMAL]");
-    expect(texts).toContain("THUNDER STRIKE");
-    expect(texts).toContain("ILLUSION");
-    // the title: pixels (fillRect runs on its own canvas), never a font – the names in their colours, VS white
+    expect(texts).toContain("Thor:"); // --- plate-redesign --- (sentence case in every look)
+    expect(texts).toContain("Loki:");
+    expect(texts).toContain("Damage:");
+    expect(texts).toContain("[Normal]");
+    expect(texts).toContain("Thunder Strike");
+    expect(texts).toContain("Illusion");
+    // the title: the shared type (--- plate-redesign ---: it was a pixel face), the names in their colours, vs white
     const parts = new FlNoirHudPainter().titleParts(view, DEFAULT_FIGHT_LEAGUE_LABELS);
-    expect(parts.map((p) => p.text)).toEqual(["THOR", "VS", "LOKI"]);
+    expect(parts.map((p) => p.text)).toEqual(["Thor", "vs", "Loki"]);
     expect(parts[0].color).toBe(layerNameColor(view.fighters[0].row.body, view.fighters[0].row.accent));
     expect(parts[2].color).toBe(layerNameColor(view.fighters[1].row.body, view.fighters[1].row.accent));
     expect(parts[1].color).toBe("#ffffff");
-    expect(texts).not.toContain("THOR");
-    expect(texts).not.toContain("VS");
+    expect(texts).toContain("Thor"); // (the title's own text sprites, whole words in one face)
+    expect(texts).toContain("vs");
     // the weapon icons: the held weapons' sprites drawn on screen (the weapons painter counts its draws in play; here the layer drew two more)
     expect(layer.weaponsDrawn).toBeGreaterThanOrEqual(2);
     // every state has a tag and a colour; the mapping reads the statuses
@@ -1303,7 +1303,7 @@ describe("the noir stage: the reel layout and the hit particles (--- fl-noir ---
           .filter((l) => l.cy > oy + 0.85 * S && l.text.length > 0);
         let cut = 0;
         for (const f of view.fighters) {
-          const name = f.row.ability.name.toUpperCase();
+          const name = f.row.ability.name; // --- plate-redesign --- (as the roster writes it)
           const col = lay.left + f.slot * colW;
           // its lines: a part of its name (or a part's start ellipsised), inside its column
           const mine = lines.filter((l) => name.includes(l.text.replace(/…$/u, "")) && l.left >= col + pad - 0.5 && l.right <= col + colW - pad + 0.5).sort((a, b) => a.cy - b.cy);
@@ -2003,7 +2003,7 @@ describe("the heavy hits (--- fl-heavy ---): the hit stop, the zoom punch, the r
     expect(layer.callouts.has("comeback")).toBe(true);
     const whiteName = [...canvases].some((c) => {
       const k = (c as FakeCanvas).ctx;
-      return !!k && k.calls.some((x) => x.name === "fillText" && x.args[0] === "THOR:") && k.fillStyle === "#ffffff";
+      return !!k && k.calls.some((x) => x.name === "fillText" && x.args[0] === "Thor:") && k.fillStyle === "#ffffff";
     });
     expect(whiteName).toBe(true);
     // the huge number: a share-based blow draws white digits from an atlas stroked in Thor's accent at 0.18 (a line 0.36 × the size)
@@ -2202,9 +2202,9 @@ describe("the heavy hits (--- fl-heavy ---): the hit stop, the zoom punch, the r
       }
     }
     expect(DEFAULT_FIGHT_LEAGUE_LABELS.critical).toBe(base.FightLeague.canvasCritical);
-    expect(base.FightLeague.canvasCritical).toBe("CRITICAL!");
-    expect((pl as unknown as Messages).FightLeague.canvasCritical).toBe("KRYTYCZNY!");
-    expect((es as unknown as Messages).FightLeague.canvasCritical).toBe("¡CRÍTICO!");
+    expect(base.FightLeague.canvasCritical).toBe("Critical.");
+    expect((pl as unknown as Messages).FightLeague.canvasCritical).toBe("Krytyczny.");
+    expect((es as unknown as Messages).FightLeague.canvasCritical).toBe("Crítico.");
     // the English lines of the copy contract: the share of the foe's maximum HP (Link's: it hits every foe in reach hard)
     for (const id of HEAVY_ROWS) expect([id, /maximum HP|hard\.$/.test(base.FightLeague[`fighter_${id}`])]).toEqual([id, true]);
     expect(base.FightLeague.fighter_captainfalcon).toBe("Fast fists and a fast car's worth of speed. The Falcon Punch takes half the foe's maximum HP in one blow.");

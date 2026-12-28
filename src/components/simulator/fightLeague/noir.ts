@@ -1,120 +1,23 @@
 import { EV_TURN, FL_EVENT_CAP, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_BOX_NAME_MIN, FL_TRAIL_AT, flFitAbilityLines, flNameColor, type FlAbilityLines, type FlHudLayout } from "@/lib/physics/modes/fightLeagueFx";
-import { flShortName } from "@/lib/physics/modes/fightLeagueRoster";
-import type { FlFrame, FightLeagueLabels, FlStateLabels } from "./frame";
+import { flDrawnName, type FlFrame, type FightLeagueLabels, type FlStateLabels } from "./frame";
 import { GOLD, INK } from "./palette";
 import type { FlShowsPainter } from "./shows";
-import { SpriteCache, makeSprite, type Sprite } from "./sprites";
 import { NUM_TEXT, flFontEpoch, type FlTextStyle } from "./text";
 import type { FlWeaponsPainter } from "./weapons";
 
 /**
  * --- fl-noir --- The noir stage's HUD (screen px, inside the exported square), after the reel layout: above the arena the
  * fighters' weapons as big icons side by side (our own vector silhouettes, the weapons painter's held sprites), under them
- * the matchup title "THOR   VS   LOKI" in a chunky pixel face of our own (a 5 × 7 bitmap per letter, baked once into one
- * sprite: each name in its fighter's colour, VS in white) with the timer small at the right edge; under the arena a small
+ * the matchup title "Thor vs Loki" (each name in its fighter's colour, "vs" in white; --- plate-redesign --- in the shared
+ * type, sentence case) with the timer small at the right edge; under the arena a small
  * monospace stats block of four lines – the names with their HP in the fighters' colours, the damage dealt, the state tags
- * ([NORMAL] | [KNOCKBACK] …, from the fighter's statuses) and the ability's name with its meter (the ability boxes folded in).
+ * ([Normal] | [Knockback] …, from the fighter's statuses) and the ability's name with its meter (the ability boxes folded in).
  * No names band, no HP bars, no lead bar: the HP number inside the disc is the bar. A match of three fighters or more gets a
  * column per fighter (its short name); a show's column (a series' score, a bracket's round) takes the icons' place.
  * --- fl-noir-names --- The ability names keep the boxes' readability floor (FL_BOX_NAME_MIN, condensed to no less than 75 %):
  * a name too long for its column beside the meter takes two lines – the block's five-row layout, FL_NOIR_WRAP_FS/_Y.
  */
-
-/** The pixel face: 5 × 7 cells a glyph ('#' lit), A–Z, 0–9 and the marks a name or a title needs. */
-const PIXEL_GLYPHS: Readonly<Record<string, string>> = {
-  A: ".###.#...##...#######...##...##...#",
-  B: "####.#...##...#####.#...##...#####.",
-  C: ".#####....#....#....#....#.....####",
-  D: "####.#...##...##...##...##...#####.",
-  E: "######....#....####.#....#....#####",
-  F: "######....#....####.#....#....#....",
-  G: ".#####....#....#.####...##...#.####",
-  H: "#...##...##...#######...##...##...#",
-  I: "#####..#....#....#....#....#..#####",
-  J: "..###...#....#....#....#.#..#..##..",
-  K: "#...##..#.#.#..##...#.#..#..#.#...#",
-  L: "#....#....#....#....#....#....#####",
-  M: "#...###.###.#.##.#.##...##...##...#",
-  N: "#...###..##.#.##..###...##...##...#",
-  O: ".###.#...##...##...##...##...#.###.",
-  P: "####.#...##...#####.#....#....#....",
-  Q: ".###.#...##...##...##.#.##..#..##.#",
-  R: "####.#...##...#####.#.#..#..#.#...#",
-  S: ".#####....#.....###.....#....#####.",
-  T: "#####..#....#....#....#....#....#..",
-  U: "#...##...##...##...##...##...#.###.",
-  V: "#...##...##...##...##...#.#.#...#..",
-  W: "#...##...##...##.#.##.#.###.###...#",
-  X: "#...##...#.#.#...#...#.#.#...##...#",
-  Y: "#...##...#.#.#...#....#....#....#..",
-  Z: "#########....#...#...#...#....#####",
-  "0": ".###.#...##..###.#.###..##...#.###.",
-  "1": "..#...##....#....#....#....#...###.",
-  "2": ".###.#...#....#...#...#...#...#####",
-  "3": "#####...#...#.....#.....##...#.###.",
-  "4": "...#...##..#.#.#..#.#####...#....#.",
-  "5": "######....####.....#....##...#.###.",
-  "6": "..##..#...#....####.#...##...#.###.",
-  "7": "#####....#...#...#...#...#....#....",
-  "8": ".###.#...##...#.###.#...##...#.###.",
-  "9": ".###.#...##...#.####....#...#..##..",
-  "&": ".##..#..#.#..#..##..#.#.##..#..##.#",
-  "'": "..#....#...#.......................",
-  "-": "...............#####...............",
-  ".": "..........................##...##..",
-  "+": "......#....#..#####..#....#........",
-  ":": "......##...##............##...##...",
-  "!": "..#....#....#....#....#.........#..",
-};
-const GLYPH_W = 5;
-const GLYPH_H = 7;
-/** A glyph's advance and a space's, in cells. */
-const ADVANCE = 6;
-const SPACE = 4;
-/** A letter the face lacks: a hollow box. */
-const BOX_GLYPH = "######...##...##...##...##...######";
-
-/** `text` as the face draws it: upper case, diacritics stripped (a custom fighter's "É" draws as E). */
-function pixelText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase();
-}
-
-/** The width of `text` in cells. */
-function pixelWidth(text: string): number {
-  let w = 0;
-  for (const ch of text) w += ch === " " ? SPACE : ADVANCE;
-  return Math.max(0, w - 1);
-}
-
-/** Paints `text` at (x, y) (its left edge, its top) in cells of `c` px, one fillRect a lit cell. */
-function paintPixels(g: CanvasRenderingContext2D, text: string, x: number, y: number, c: number, color: string) {
-  g.fillStyle = color;
-  let cx = x;
-  for (const ch of text) {
-    if (ch === " ") {
-      cx += SPACE * c;
-      continue;
-    }
-    const bits = PIXEL_GLYPHS[ch] ?? BOX_GLYPH;
-    for (let row = 0; row < GLYPH_H; row++) {
-      // runs of lit cells in a row become one rect
-      let run = -1;
-      for (let col = 0; col <= GLYPH_W; col++) {
-        const lit = col < GLYPH_W && bits[row * GLYPH_W + col] === "#";
-        if (lit && run < 0) run = col;
-        else if (!lit && run >= 0) {
-          g.fillRect(cx + run * c, y + row * c, (col - run) * c, c);
-          run = -1;
-        }
-      }
-    }
-    cx += ADVANCE * c;
-  }
-}
 
 /** A part of the title: a text in a colour. */
 interface TitlePart {
@@ -136,14 +39,14 @@ interface AbilityFitEntry {
 
 /** The English words of the state tags (the page hands in its translations). */
 export const DEFAULT_FL_STATE_LABELS: FlStateLabels = {
-  normal: "NORMAL",
-  knockback: "KNOCKBACK",
-  stunned: "STUNNED",
-  casting: "CASTING",
-  shielded: "SHIELDED",
-  slowed: "SLOWED",
-  buffed: "BUFFED",
-  dead: "DEAD",
+  normal: "Normal",
+  knockback: "Knockback",
+  stunned: "Stunned",
+  casting: "Casting",
+  shielded: "Shielded",
+  slowed: "Slowed",
+  buffed: "Buffed",
+  dead: "Out",
 };
 
 export type FlStateCode = keyof FlStateLabels;
@@ -217,12 +120,13 @@ export const FL_NOIR_WRAP_FS = [0.028, 0.02, 0.02, 0.025, 0.025] as const;
 export const FL_NOIR_WRAP_Y = [0.8232, 0.8453, 0.8641, 0.8876, 0.91] as const;
 
 const SEP = "|";
+/** --- plate-redesign --- The title's capitals as a share of its size (FL_NOIR_TITLE_H is their height), and the space between its parts. */
+const TITLE_CAP = 0.7;
+const TITLE_GAP = 0.28;
 /** --- fl-heavy --- The new leader's name line is white for this long after a lead turn (EV_TURN). */
 export const FL_NOIR_TURN_FLASH_MS = 300;
 
 export class FlNoirHudPainter {
-  /** The title sprite (one per matchup, size and device scale). */
-  private readonly titles = new SpriteCache<string>(4);
   private timerSec = -1;
   private timerText = "";
   private generation = -1;
@@ -255,7 +159,7 @@ export class FlNoirHudPainter {
     const e = this.abilityFits[f.slot];
     if (e && e.name === name && e.size === size && e.min === min && e.fullWidth === fullWidth && e.besideWidth === besideWidth && e.scale === scale && e.epoch === epoch) return e.fit;
     const style = this.mono("#ffffff");
-    const fit = flFitAbilityLines(fr.text.upperOf(name), size, min, fullWidth, besideWidth, (text, px) => fr.text.measureWidth(text, px, style));
+    const fit = flFitAbilityLines(name, size, min, fullWidth, besideWidth, (text, px) => fr.text.measureWidth(text, px, style));
     this.abilityFits[f.slot] = { name, size, min, fullWidth, besideWidth, scale, epoch, fit };
     return fit;
   }
@@ -267,7 +171,7 @@ export class FlNoirHudPainter {
   /** The title's parts: the names (a team's joined by "+") in their colours, VS in white between the sides. */
   titleParts(view: FightLeagueView, L: FightLeagueLabels): TitlePart[] {
     const parts: TitlePart[] = [];
-    const vs = { text: pixelText(L.vs), color: "#ffffff" };
+    const vs = { text: L.vs, color: "#ffffff" };
     const teams = view.match === "2v2" || view.match === "3v3";
     if (teams) {
       for (let t = 0; t < 2; t++) {
@@ -276,7 +180,7 @@ export class FlNoirHudPainter {
         if (parts.length > 0) parts.push(vs);
         members.forEach((f, i) => {
           if (i > 0) parts.push({ text: "+", color: "#ffffff" });
-          parts.push({ text: pixelText(flShortName(f.row)), color: flNameColor(f.row.body, f.row.accent) });
+          parts.push({ text: flDrawnName(f.row), color: flNameColor(f.row.body, f.row.accent) });
         });
       }
       return parts;
@@ -284,31 +188,23 @@ export class FlNoirHudPainter {
     const short = view.fighters.length > 2;
     for (const f of view.fighters) {
       if (parts.length > 0) parts.push(vs);
-      parts.push({ text: pixelText(short ? flShortName(f.row) : f.row.name), color: flNameColor(f.row.body, f.row.accent) });
+      parts.push({ text: short ? flDrawnName(f.row) : f.row.name, color: flNameColor(f.row.body, f.row.accent) });
     }
     return parts;
   }
 
-  /** The title baked once: the parts in a row with a gap of 2.5 advances round VS, fitted to `maxW`. */
-  private titleSprite(fr: FlFrame, parts: TitlePart[], S: number, maxW: number): Sprite | null {
-    const key = `${S}|${fr.dpr}|${maxW}|${parts.map((p) => `${p.text}~${p.color}`).join("|")}`;
-    return this.titles.get(key, () => {
-      const gap = 2.5 * ADVANCE;
-      let cells = 0;
-      for (const p of parts) cells += pixelWidth(p.text) + gap;
-      cells = Math.max(1, cells - gap);
-      let c = (FL_NOIR_TITLE_H * S) / GLYPH_H;
-      if (cells * c > maxW) c = maxW / cells;
-      const w = cells * c;
-      const h = GLYPH_H * c;
-      return makeSprite({ x0: -w / 2, y0: -h / 2, x1: w / 2, y1: h / 2 }, fr.dpr, (g) => {
-        let x = -w / 2;
-        for (const p of parts) {
-          paintPixels(g, p.text, x, -h / 2, c, p.color);
-          x += (pixelWidth(p.text) + gap) * c;
-        }
-      });
-    });
+  /**
+   * The title: the parts in a row, a space of TITLE_GAP between them, fitted to `maxW` and centred on (cx, cy). --- plate-redesign ---
+   * In the shared type (a raster a part, cached by FlTextCache), where it was a pixel face of its own.
+   */
+  private drawTitle(ctx: CanvasRenderingContext2D, fr: FlFrame, parts: TitlePart[], S: number, cx: number, cy: number, maxW: number) {
+    const style = (color: string): FlTextStyle => ({ role: "display", color, stroke: null });
+    let fs = (FL_NOIR_TITLE_H * S) / TITLE_CAP;
+    const widthAt = (px: number) => parts.reduce((w, p, i) => w + (i > 0 ? TITLE_GAP * px : 0) + fr.text.width(p.text, px, style(p.color)), 0);
+    const full = widthAt(fs);
+    if (full > maxW && full > 0) fs *= maxW / full;
+    let x = cx - widthAt(fs) / 2;
+    for (const p of parts) x += fr.text.draw(ctx, p.text, x, cy, fs, style(p.color), "left") + TITLE_GAP * fs;
   }
 
   /**
@@ -372,21 +268,15 @@ export class FlNoirHudPainter {
       });
     }
     const parts = this.titleParts(view, L);
-    const s = this.titleSprite(fr, parts, S, flNoirTitleWidth(S, lay.right, this.timerWidth(fr, view, S)));
-    if (s) {
-      ctx.save();
-      ctx.globalAlpha = 1;
-      ctx.drawImage(s.canvas, ox + S / 2 + s.x0, oy + FL_NOIR_TITLE_Y * S + s.y0, s.w, s.h);
-      ctx.restore();
-    }
+    this.drawTitle(ctx, fr, parts, S, ox + S / 2, oy + FL_NOIR_TITLE_Y * S, flNoirTitleWidth(S, lay.right, this.timerWidth(fr, view, S)));
     this.namesDrawn = fighters.length;
     this.drawTimer(ctx, fr, view, lay, ox, oy);
     return oy + (FL_NOIR_TITLE_Y + FL_NOIR_TITLE_H / 2) * S;
   }
 
   /**
-   * The stats block under the arena: a column per fighter – line 1 "THOR: 92" in its colour, line 2 "DMG: 12" (damage dealt),
-   * line 3 "[NORMAL]", line 4 the ability's name with its meter – the columns parted by "|". --- fl-noir-names --- The name is
+   * The stats block under the arena: a column per fighter – line 1 "Thor: 92" in its colour, line 2 "Damage: 12" (dealt),
+   * line 3 "[Normal]", line 4 the ability's name with its meter – the columns parted by "|". --- fl-noir-names --- The name is
    * fitted, never under FL_BOX_NAME_MIN (`flFitAbilityLines()`); when one doesn't fit beside its meter, the block takes five
    * rows (FL_NOIR_WRAP_FS/_Y): such a name's start on a row of its own, the rest beside the meter, READY on the meter.
    * Returns the block's top (screen y).
@@ -447,15 +337,15 @@ export class FlNoirHudPainter {
       const alpha = f.alive ? 1 : 0.55;
       const color = turnTeam >= 0 && f.team === turnTeam ? "#ffffff" : flNameColor(f.row.body, f.row.accent);
       // line 1: the name and the HP
-      const name = `${fr.text.upperOf(short ? flShortName(f.row) : f.row.name)}:`;
+      const name = `${short ? flDrawnName(f.row) : f.row.name}:`;
       const hp = Math.max(0, Math.ceil(f.hp - 1e-6));
       const hpText = NUM_TEXT[Math.min(NUM_TEXT.length - 1, hp)] ?? String(hp);
       this.labelAndNumber(ctx, fr, name, hpText, cx, ys[0], fs[0], color, room, alpha);
       // line 2: the damage dealt
-      this.labelAndNumber(ctx, fr, `${fr.text.upperOf(L.damage)}:`, NUM_TEXT[Math.min(NUM_TEXT.length - 1, Math.round(f.dealt))] ?? String(Math.round(f.dealt)), cx, ys[1], fs[1], hud.statText, room, alpha);
+      this.labelAndNumber(ctx, fr, `${L.damage}:`, NUM_TEXT[Math.min(NUM_TEXT.length - 1, Math.round(f.dealt))] ?? String(Math.round(f.dealt)), cx, ys[1], fs[1], hud.statText, room, alpha);
       // line 3: the state tag
       const state = flStateOf(f, now);
-      fr.text.draw(ctx, `[${fr.text.upperOf(states[state])}]`, cx, ys[2], fs[2], this.mono(STATE_COLORS[state]), "center", room, alpha);
+      fr.text.draw(ctx, `[${states[state]}]`, cx, ys[2], fs[2], this.mono(STATE_COLORS[state]), "center", room, alpha);
       // the ability's name (fitted: its start on a row of its own when it needs two) and its meter beside the last row
       const telegraph = f.telegraphUntil >= 0;
       const meter = telegraph ? 1 : Math.max(0, Math.min(1, f.meter));

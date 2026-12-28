@@ -65,6 +65,18 @@ export interface FightLeagueLabels {
   shows?: FlShowLabels;
   /** --- fl-noir --- The noir stats block's state tags (absent: the English defaults, `DEFAULT_FL_STATE_LABELS` of noir.ts). */
   states?: FlStateLabels;
+  /** --- plate-redesign --- The house look's own words (absent: the English defaults, `DEFAULT_FL_HOUSE_LABELS` of house.ts). */
+  house?: FlHouseLabels;
+}
+
+/** --- plate-redesign --- The words of Fight League's chrome in the house look (house.ts). */
+export interface FlHouseLabels {
+  /** The label over the two fighters' health in the head block. */
+  health: string;
+  /** The label over the count of fighters still standing (three fighters and more, or teams). */
+  standing: string;
+  /** The block's row of damage dealt. */
+  damage: string;
 }
 
 /** --- fl-noir --- The state tags of the noir stage's stats block ("[NORMAL] | [KNOCKBACK]"). */
@@ -115,26 +127,26 @@ export interface FlShowLabels {
 
 /** --- fl-overhaul --- (Stage 5) The English defaults of the shows' words (the page hands in its translations). */
 export const DEFAULT_FL_SHOW_LABELS: FlShowLabels = {
-  upset: "UPSET!",
-  comeback: "COMEBACK!",
-  finish: (ability) => `${ability} finish!`,
-  game: (n) => `GAME ${n}`,
-  seriesPoint: "SERIES POINT",
-  seriesWin: (name, a, b) => `${name} wins the series ${a}–${b}!`,
-  rematch: "REMATCH!",
-  round: (code) => (code === "final" ? "FINAL" : code === "sf" ? "SEMI-FINAL" : code === "qf" ? "QUARTER-FINAL" : "ROUND OF 16"),
-  champion: "CHAMPION",
-  bossFalls: (name) => `THE BOSS FALLS – ${name}`,
-  bossSurvives: (n, total) => `BOSS SURVIVES ${n}/${total}`,
-  wave: (n, m) => `WAVE ${n}/${m}`,
-  phase2: "PHASE 2",
-  challenger: "CHALLENGER",
-  underdog: "UNDERDOG",
-  buffed: "BUFFED",
-  nerfed: "NERFED",
+  upset: "Upset.",
+  comeback: "Comeback.",
+  finish: (ability) => `${ability} finish.`,
+  game: (n) => `Game ${n}`,
+  seriesPoint: "Series point",
+  seriesWin: (name, a, b) => `${name} wins the series ${a}–${b}.`,
+  rematch: "Rematch.",
+  round: (code) => (code === "final" ? "Final" : code === "sf" ? "Semi-final" : code === "qf" ? "Quarter-final" : "Round of 16"),
+  champion: "Champion",
+  bossFalls: (name) => `The boss falls – ${name}`,
+  bossSurvives: (n, total) => `Boss survives ${n}/${total}`,
+  wave: (n, m) => `Wave ${n}/${m}`,
+  phase2: "Phase 2",
+  challenger: "Challenger",
+  underdog: "Underdog",
+  buffed: "Buffed",
+  nerfed: "Nerfed",
   winChance: "win chance (simulated)",
   est: "est.",
-  decider: "DECIDER",
+  decider: "Decider",
   beat: (names) => `beat ${names}`,
 };
 
@@ -241,4 +253,12 @@ export class FlFrame {
   y(f: FlFighter): number {
     return this.dy[f.slot] ?? f.y;
   }
+}
+
+/**
+ * --- plate-redesign --- A fighter's short name as the canvas writes it: the roster's own spelling (its `short`, else its
+ * name), never in capitals (`flShortName()` keeps the upper case the finder and the reports read).
+ */
+export function flDrawnName(row: { name: string; short?: string }): string {
+  return row.short ?? row.name;
 }

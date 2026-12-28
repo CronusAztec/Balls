@@ -2,7 +2,7 @@ import { newCanvas, type Sprite } from "./sprites";
 
 /**
  * --- fl-overhaul --- (Stage 3) Fight League's type: the site's own self-hosted families (src/app/fonts.ts, read once from the
- * CSS variables on <html>) – Hanken Grotesk 900 for names (`ui`), Space Grotesk 700 upper case for banners (`display`),
+ * CSS variables on <html>) – Hanken Grotesk 900 for names (`ui`), Space Grotesk 700 for banners (`display`),
  * JetBrains Mono 800 for HP, the timer, damage and stat values (`mono`) – with the system stacks as the fallback (the
  * tests, a split-screen worker), and the two text caches the renderer draws every letter from:
  *
@@ -154,7 +154,6 @@ export class FlTextCache {
   scale = 1;
   private readonly lru = new Map<string, TextSprite | null>();
   private readonly atlases = new Map<string, Atlas | null>();
-  private readonly upper = new Map<string, string>();
   private epoch = -1;
   /** Sprites built so far (the tests and the debug overlay). */
   built = 0;
@@ -171,17 +170,6 @@ export class FlTextCache {
       this.lru.clear();
       this.atlases.clear();
     }
-  }
-
-  /** `text` in upper case (memoised: the banners' strings are the same every frame). */
-  upperOf(text: string): string {
-    let u = this.upper.get(text);
-    if (u === undefined) {
-      u = text.toLocaleUpperCase();
-      if (this.upper.size > 256) this.upper.clear();
-      this.upper.set(text, u);
-    }
-    return u;
   }
 
   private measure(): CanvasRenderingContext2D | null {

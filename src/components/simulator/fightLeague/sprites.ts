@@ -114,12 +114,17 @@ export function starPath(ctx: CanvasRenderingContext2D, x: number, y: number, r:
   ctx.closePath();
 }
 
+/** --- plate-redesign --- A glow as a flat disc (`GlowSprites.flat`): its radius and its strength as shares of the glow's. */
+export const GLOW_FLAT = { radius: 0.62, alpha: 0.7 } as const;
+
 /**
  * Soft round glows, one GLOW_SPRITE_SIZE raster per colour (a radial gradient built once on the sprite's canvas), drawn
  * scaled: the giant hit's aura, the telegraphs' glints, the winner's and the looks' glows, the banners' halos.
  */
 export class GlowSprites {
   private readonly cache = new Map<string, HTMLCanvasElement>();
+  /** --- plate-redesign --- The house look: no soft light, each glow is one flat disc of the size its bright core had. */
+  flat = false;
 
   /** The glow raster of `color` (null without a canvas). */
   get(color: string): HTMLCanvasElement | null {
@@ -145,6 +150,16 @@ export class GlowSprites {
   /** A glow of `color` of radius `r` around (x, y) at `alpha`. */
   draw(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, alpha: number) {
     if (!(r > 0) || !(alpha > 0)) return;
+    if (this.flat) {
+      ctx.save();
+      ctx.globalAlpha *= GLOW_FLAT.alpha * Math.min(1, alpha);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, GLOW_FLAT.radius * r, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     const c = this.get(color);
     if (!c) return;
     const a = ctx.globalAlpha;

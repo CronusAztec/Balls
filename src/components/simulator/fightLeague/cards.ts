@@ -1,7 +1,7 @@
 import { FB_CLUTCH, FB_DOUBLE_KO, FB_DRAW, FB_FINAL_KO, FB_FIRST_BLOOD, FB_KO, FB_PERFECT, FB_SUDDEN, FB_TIME, FB_WIN, FL_BANNER_CAP, flHoldEndMs, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_VS_COUNT_MS, FL_VS_PANELS_IN_MS, FL_VS_PANELS_OUT_MS, FL_VS_SLAM_MS, FL_VS_VEIL_MS, flBannerMs, flBannerName, flBannerSchedule, flFfaChipRect, type FlBannerPick, type FlHudLayout, type FlRect } from "@/lib/physics/modes/fightLeagueFx";
 import type { FlBodiesPainter } from "./bodies";
-import type { FlFrame, FightLeagueLabels } from "./frame";
+import { flDrawnName, type FlFrame, type FightLeagueLabels } from "./frame";
 import { GOLD, INK, TEAM_COLORS, greyOf } from "./palette";
 import { TWO_PI, hash, roundRectPath } from "./sprites";
 import type { FlTextStyle } from "./text";
@@ -9,7 +9,6 @@ import type { FlWeaponsPainter } from "./weapons";
 import { drawHandicapTags, flTeamMatch, type FlShowsPainter } from "./shows"; // --- fl-overhaul --- (Stage 5)
 // --- fl-overhaul --- (Stage 6) the tier list card
 import { FL_TIER_COLORS, flTierLayout, flTierWinText, type FlTierGroup, type FlTierLayout } from "@/lib/physics/modes/fightLeagueTier";
-import { flShortName } from "@/lib/physics/modes/fightLeagueRoster";
 import { drawFlBodyIcon } from "./bodies";
 import { STAGE_PALETTES } from "./palette";
 import { flFont } from "./text";
@@ -48,6 +47,8 @@ interface Rect {
 export class FlCardsPainter {
   vsShown = false;
   bannerShown = false;
+  /** --- plate-redesign --- The house look: no word over the arena (no FIGHT!, no ribbon, no KO flash); the schedule is still read and reported. */
+  quiet = false;
   /**
    * --- run-verdict --- (round four M3 review) The verdict's title as this frame drew it in full on its card ("THOR WINS!",
    * "RED + BLUE WIN!", "DRAW!", "DOUBLE KO!"); "" on a frame without it. The page's run-status region says it (Canvas.tsx getVerdict).
@@ -146,7 +147,7 @@ export class FlCardsPainter {
             i++;
           }
           if (winnerTeam !== null && !lost) {
-            const title = fr.text.upperOf(L.winTeam(names));
+            const title = L.winTeam(names);
             fr.text.draw(ctx, title, cx, A.y + (0.6 + 0.085 * count) * A.h, 0.045 * S, this.display(GOLD), "center", 0.42 * A.w, alpha);
             this.verdictTitle = title; // --- run-verdict ---
           }
@@ -170,7 +171,7 @@ export class FlCardsPainter {
       ctx.restore();
       const R = 0.32 * h;
       bodies.drawPortrait(ctx, fr, f, x + 0.5 * h, y + h / 2, R, alpha * (lost ? 0.55 : 1));
-      const name = fr.text.upperOf(f.row.name);
+      const name = f.row.name;
       const tw = fr.text.draw(ctx, name, x + 0.95 * h, y + h / 2, 0.045 * S, this.display("#ffffff"), "left", w - 1.05 * h, alpha * (lost ? 0.6 : 1));
       if (lost) this.strike(ctx, x + 0.95 * h, x + 0.95 * h + tw, y + h / 2, S, alpha);
     }
@@ -180,7 +181,7 @@ export class FlCardsPainter {
   private memberChip(ctx: CanvasRenderingContext2D, fr: FlFrame, f: FlFighter, cx: number, cy: number, maxW: number, S: number, alpha: number, lost: boolean) {
     const fs = 0.04 * S;
     const style = this.display("#ffffff");
-    const name = fr.text.upperOf(f.row.name);
+    const name = f.row.name;
     const a = alpha * (lost ? 0.6 : 1);
     const tw = Math.min(Math.max(1, maxW - 0.9 * fs), fr.text.width(name, fs, style));
     const w = tw + 0.9 * fs;
@@ -201,14 +202,14 @@ export class FlCardsPainter {
   /** A panel's texts: the name (or "[name] wins!"), the division and the role chip (a handicap's tag); never the source (legal audit). */
   private panelText(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, L: FightLeagueLabels, f: FlFighter, cx: number, y: number, maxW: number, S: number, alpha: number, lost: boolean, won: boolean) {
     const a = alpha * (lost ? 0.6 : 1);
-    const title = won ? fr.text.upperOf(L.wins(f.row.name)) : fr.text.upperOf(f.row.name);
+    const title = won ? L.wins(f.row.name) : f.row.name;
     const tw = fr.text.draw(ctx, title, cx, y, 0.075 * S, this.display(won ? GOLD : "#ffffff"), "center", maxW, a);
     if (won) this.verdictTitle = title; // --- run-verdict ---
     if (lost) this.strike(ctx, cx - tw / 2, cx + tw / 2, y, S, alpha);
     const small: FlTextStyle = { role: "ui", color: "#ffffff", stroke: INK, strokeK: 0.14, weight: 700 };
     fr.text.draw(ctx, L.division(f.row.division), cx, y + 0.062 * S, 0.026 * S, small, "center", maxW, a);
     // the role chip
-    const role = fr.text.upperOf(L.role(f.row.role));
+    const role = L.role(f.row.role);
     const chipFs = 0.019 * S;
     const style: FlTextStyle = { role: "display", color: INK, stroke: null };
     const w = Math.min(maxW, fr.text.width(role, chipFs, style) + 1.2 * chipFs);
@@ -270,7 +271,7 @@ export class FlCardsPainter {
           ctx.stroke();
           ctx.restore();
         }
-        fr.text.draw(ctx, fr.text.upperOf(L.vs), cx, cy, 0.14 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0, Math.min(1, u * 2), scale);
+        fr.text.draw(ctx, L.vs, cx, cy, 0.14 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0, Math.min(1, u * 2), scale);
         // 3-2-1 under the VS
         for (let i = FL_VS_COUNT_MS.length - 1; i >= 0; i--) {
           const at = FL_VS_COUNT_MS[i];
@@ -293,7 +294,7 @@ export class FlCardsPainter {
     if (fightAge >= 0 && fightAge < FIGHT_FLASH_MS && !view.matchOver /* --- fl-overhaul --- (Stage 5) */) {
       const t = fightAge / FIGHT_FLASH_MS;
       const pop = t < 0.2 ? 0.7 + 1.5 * t : 1;
-      fr.text.draw(ctx, fr.text.upperOf(L.fight), A.x + A.w / 2, A.y + A.h / 2, 0.11 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0.9 * A.w, t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, pop);
+      if (!this.quiet) fr.text.draw(ctx, L.fight, A.x + A.w / 2, A.y + A.h / 2, 0.11 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0.9 * A.w, t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, pop);
       this.shown.add("fight");
     }
   }
@@ -317,6 +318,7 @@ export class FlCardsPainter {
     const pop = age < 120 ? 0.6 + 0.4 * ease(age / 120) : 1;
     const name = flBannerName(kind);
     if (name) this.shown.add(name);
+    if (this.quiet) return kind;
     switch (kind) {
       case FB_FIRST_BLOOD: {
         // a ribbon across the arena in the attacker's colours
@@ -338,26 +340,26 @@ export class FlCardsPainter {
         ctx.fillStyle = accent;
         ctx.fillRect(-A.w, -bh / 2 - 0.1 * bh, 2 * A.w, 0.1 * bh);
         ctx.fillRect(-A.w, bh / 2, 2 * A.w, 0.1 * bh);
-        fr.text.draw(ctx, fr.text.upperOf(L.firstBlood), 0, 0, lay.bannerFs * 0.62, this.display("#ffffff"), "center", 0.9 * A.w, fade);
+        fr.text.draw(ctx, L.firstBlood, 0, 0, lay.bannerFs * 0.62, this.display("#ffffff"), "center", 0.9 * A.w, fade);
         ctx.restore();
         break;
       }
       case FB_KO:
-        fr.text.draw(ctx, fr.text.upperOf(L.ko), A.x + A.w / 2, A.y + 0.3 * A.h, 0.11 * S, this.display("#fde047", "rgba(253, 224, 71, 0.5)"), "center", 0.9 * A.w, fade, pop);
+        fr.text.draw(ctx, L.ko, A.x + A.w / 2, A.y + 0.3 * A.h, 0.11 * S, this.display("#fde047", "rgba(253, 224, 71, 0.5)"), "center", 0.9 * A.w, fade, pop);
         break;
       case FB_FINAL_KO: {
         // --- fl-heavy --- in the arena's half away from the KO point (the finale pushes in round it, where the lethal blow's
         // huge number and the survivor stand): the lower half when the KO was in the upper one
         const fld = view.field;
         const upper = !!fld && view.finale.from >= 0 && view.finale.y < fld.cy;
-        fr.text.draw(ctx, fr.text.upperOf(L.ko), A.x + A.w / 2, A.y + (upper ? 0.68 : 0.32) * A.h, 0.16 * S, this.display("#fde047", "rgba(253, 224, 71, 0.55)"), "center", 0.9 * A.w, fade, pop);
+        fr.text.draw(ctx, L.ko, A.x + A.w / 2, A.y + (upper ? 0.68 : 0.32) * A.h, 0.16 * S, this.display("#fde047", "rgba(253, 224, 71, 0.55)"), "center", 0.9 * A.w, fade, pop);
         break;
       }
       case FB_TIME:
-        fr.text.draw(ctx, fr.text.upperOf(L.time), A.x + A.w / 2, A.y + A.h / 2, 0.12 * S, this.display("#fca5a5", "rgba(248, 113, 113, 0.5)"), "center", 0.9 * A.w, fade, pop);
+        fr.text.draw(ctx, L.time, A.x + A.w / 2, A.y + A.h / 2, 0.12 * S, this.display("#fca5a5", "rgba(248, 113, 113, 0.5)"), "center", 0.9 * A.w, fade, pop);
         break;
       case FB_SUDDEN:
-        fr.text.draw(ctx, fr.text.upperOf(L.sudden), A.x + A.w / 2, A.y + 0.25 * A.h, lay.bannerFs, this.display("#f87171"), "center", 0.9 * A.w, fade, pop);
+        fr.text.draw(ctx, L.sudden, A.x + A.w / 2, A.y + 0.25 * A.h, lay.bannerFs, this.display("#f87171"), "center", 0.9 * A.w, fade, pop);
         break;
       default:
         break;
@@ -373,7 +375,7 @@ export class FlCardsPainter {
    */
   drawKoFlash(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView, lay: FlHudLayout, ox: number, oy: number) {
     const age = fr.now - view.lastKoMs;
-    if (!(age >= 0 && age < KO_FLASH_MS) || fr.flip) return;
+    if (!(age >= 0 && age < KO_FLASH_MS) || fr.flip || this.quiet) return;
     if (fr.pal.noir && fr.koFlipT <= view.lastKoMs && view.lastKoMs - fr.koFlipT < KO_FLIP_SAME_MS) return;
     const t = age / KO_FLASH_MS;
     ctx.save();
@@ -415,7 +417,7 @@ export class FlCardsPainter {
         // the free-for-all's winner, big in the middle
         const R = 2.4 * lead.r * (view.field?.dk || 1);
         bodies.drawPortrait(ctx, fr, lead, A.x + A.w / 2, A.y + 0.42 * A.h, R, a);
-        const title = fr.text.upperOf(L.wins(lead.row.name));
+        const title = L.wins(lead.row.name);
         fr.text.draw(ctx, title, A.x + A.w / 2, A.y + 0.42 * A.h + R + 0.05 * S, 0.06 * S, this.display(GOLD), "center", 0.8 * A.w, a);
         this.verdictTitle = title; // --- run-verdict ---
       }
@@ -426,9 +428,9 @@ export class FlCardsPainter {
     if (kind !== FB_WIN || !lead) {
       const title = kind === FB_DOUBLE_KO ? L.doubleKo : L.draw;
       const pop = age < 150 ? 0.6 + 0.4 * ease(age / 150) : 1;
-      fr.text.draw(ctx, fr.text.upperOf(title), cx, cy, lay.bannerFs * 1.1, this.display("#e4e4e7"), "center", 0.86 * A.w, a, pop);
-      this.verdictTitle = fr.text.upperOf(title); // --- run-verdict ---
-      if (view.byTime) fr.text.draw(ctx, fr.text.upperOf(L.time), cx, cy + 0.09 * S, 0.035 * S, this.display("#fca5a5"), "center", 0.8 * A.w, a);
+      fr.text.draw(ctx, title, cx, cy, lay.bannerFs * 1.1, this.display("#e4e4e7"), "center", 0.86 * A.w, a, pop);
+      this.verdictTitle = title; // --- run-verdict ---
+      if (view.byTime) fr.text.draw(ctx, L.time, cx, cy + 0.09 * S, 0.035 * S, this.display("#fca5a5"), "center", 0.8 * A.w, a);
     } else {
       const ty = view.fighters.length === 2 || flTeamMatch(view.match) ? cy - 0.04 * S : A.y + 0.82 * A.h;
       // --- fl-overhaul --- (Stage 5) the story's tags (PERFECT! > UPSET! > COMEBACK! > CLUTCH!, two at most) and '[ability] finish!'
@@ -442,7 +444,7 @@ export class FlCardsPainter {
           if (now < bn.t) continue;
           const text = bn.kind === FB_PERFECT ? L.perfect : L.clutch;
           const pop = now - bn.t < 150 ? 0.7 + 0.3 * ease((now - bn.t) / 150) : 1;
-          fr.text.draw(ctx, fr.text.upperOf(text), cx, y, 0.05 * S, this.display(bn.kind === FB_PERFECT ? GOLD : "#f87171", null, 0.12), "center", 0.4 * A.w, a, pop);
+          fr.text.draw(ctx, text, cx, y, 0.05 * S, this.display(bn.kind === FB_PERFECT ? GOLD : "#f87171", null, 0.12), "center", 0.4 * A.w, a, pop);
           this.shown.add(bn.kind === FB_PERFECT ? "perfect" : "clutch");
           y += 0.06 * S;
           tags++;
@@ -467,7 +469,7 @@ export class FlCardsPainter {
       ctx.fillRect(A.x, A.y, A.w, A.h);
       ctx.restore();
       this.drawPanels(ctx, fr, view, L, A, S, 1, fadeOut, bodies, weapons, null);
-      fr.text.draw(ctx, fr.text.upperOf(L.vs), cx, cy, 0.14 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0, fadeOut);
+      fr.text.draw(ctx, L.vs, cx, cy, 0.14 * S, this.display("#a3e635", "rgba(163, 230, 53, 0.55)"), "center", 0, fadeOut);
     }
     // --- fl-overhaul --- (Stage 5) a show's verdict over the winner's card: the series, the boss rush
     if (shows && view.show && view.show.kind !== "single") shows.drawShowLine(ctx, fr, view, L, lay, ox, oy, a, this.shown);
@@ -578,7 +580,7 @@ export function tierCard(ctx: CanvasRenderingContext2D, group: FlTierGroup, size
       ctx.restore();
       ctx.fillStyle = INK;
       ctx.font = flFont("ui", L.nameSize, 800);
-      fitText(ctx, flShortName(cell.entry.row), cell.x, cell.y + 1.3 * cell.r + 0.75 * L.nameSize, 2.75 * cell.r);
+      fitText(ctx, flDrawnName(cell.entry.row), cell.x, cell.y + 1.3 * cell.r + 0.75 * L.nameSize, 2.75 * cell.r);
       ctx.fillStyle = "rgba(30, 27, 46, 0.72)";
       ctx.font = flFont("mono", L.winSize);
       ctx.fillText(flTierWinText(cell.entry), cell.x, cell.y + 1.3 * cell.r + 0.9 * L.nameSize + 0.95 * L.winSize);

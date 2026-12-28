@@ -1009,7 +1009,7 @@ describe("the overlay switch (journeyHud, --- templates --- AI studio step 4b)",
     const view = engine.getJourneyView();
     const opts = { wallColor: () => "#fff", wallThickness: 2, showGlow: false, showWallGlow: false, gapSize: 0.3, ballRadius: 8 };
     new JourneyLayer().drawWorld(ctx, view, opts, DEFAULT_JOURNEY_LABELS, 600);
-    expect(texts.some((t) => /^1 · PEGS$/.test(t))).toBe(true);
+    expect(texts.some((t) => /^1 · Pegs$/.test(t))).toBe(true);
     texts.length = 0;
     new JourneyLayer().drawWorld(ctx, view, { ...opts, stageLabels: false }, DEFAULT_JOURNEY_LABELS, 600);
     expect(texts.filter((t) => / · /.test(t))).toEqual([]);

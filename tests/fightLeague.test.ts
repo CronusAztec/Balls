@@ -1333,7 +1333,7 @@ describe("fight league data attributes", () => {
     expect(data.flCasts.split(",").map(Number).reduce((a, b) => a + b, 0)).toBe(v.casts);
     expect(flNameColor("#111111", "#facc15")).toBe("#facc15");
     expect(flNameColor("#c9ced8", "#c1121f")).toBe("#c9ced8");
-    expect(DEFAULT_FIGHT_LEAGUE_LABELS.wins("Thor")).toBe("Thor wins!");
+    expect(DEFAULT_FIGHT_LEAGUE_LABELS.wins("Thor")).toBe("Thor wins."); // --- plate-redesign --- (sentence case in every look)
     expect(FL_WIN_HOLD_SEC).toBeGreaterThan(0);
   });
 });
@@ -1738,7 +1738,7 @@ describe("fight league QA regressions", () => {
     v.fighters[0].meter = 1;
     v.fighters[0].telegraphUntil = -1;
     new FightLeagueLayer().drawOverlay(qaStubContext(log), v, QA_OPTS, { width: 800, height: 450, inset: 0 });
-    expect(log.some((c) => c.name === "fillText" && c.args[0] === "READY")).toBe(true);
+    expect(log.some((c) => c.name === "fillText" && c.args[0] === "Ready")).toBe(true);
   });
 
   it("23: a huge Ball Size fits the fighters in the arena (the run goes on)", { timeout: 60_000 }, () => {

@@ -133,6 +133,14 @@ describe("no system font stack is left in the core's files", () => {
     "src/components/simulator/starChordsRenderer.ts",
     "src/components/simulator/hoopsRenderer.ts",
     "src/components/simulator/ellipseFociRenderer.ts",
+    // (Fight League, the Beat Runner, the Journey and Mode Lab: A3-special; fightLeague/text.ts is the fighters' own loader of the same faces)
+    "src/components/simulator/fightLeagueRenderer.ts",
+    "src/components/simulator/fightLeague/house.ts",
+    "src/components/simulator/runnerHouseRenderer.ts",
+    "src/components/simulator/journeyRenderer.ts",
+    "src/components/simulator/journeyHouseRenderer.ts",
+    "src/components/simulator/blueprintRenderer.ts",
+    "src/components/simulator/blueprintHouseRenderer.ts",
     // (the battle modes: A1-battle)
     "src/components/simulator/sideHouse.ts",
     "src/components/simulator/arenaRenderer.ts",

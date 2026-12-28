@@ -4,7 +4,7 @@ import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
 import { FL_STRENGTH } from "@/lib/physics/modes/fightLeagueRatings";
-import { flShortName } from "@/lib/physics/modes/fightLeagueRoster";
+import { flDrawnName } from "@/components/simulator/fightLeague/frame"; // --- plate-redesign --- (the name as the roster writes it)
 import {
   FL_TIER_ABOVE,
   FL_TIER_BELOW,
@@ -114,7 +114,7 @@ describe("the tier list card", () => {
         const words = labels("en", group.id === "marvel" ? "Marvel" : "Video games");
         const L = tierCard(canvas.ctx as unknown as CanvasRenderingContext2D, group, size, words);
         const texts = canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
-        for (const row of L.rows) for (const cell of row.cells) expect(texts.filter((t) => t === flShortName(cell.entry.row)).length, cell.entry.row.id).toBeGreaterThanOrEqual(1);
+        for (const row of L.rows) for (const cell of row.cells) expect(texts.filter((t) => t === flDrawnName(cell.entry.row)).length, cell.entry.row.id).toBeGreaterThanOrEqual(1);
         expect(texts.filter((t) => FL_TIERS.includes(t as FlTier))).toHaveLength(5);
         expect(texts).toContain(words.title);
         expect(texts).toContain(words.disclaimer);

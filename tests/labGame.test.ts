@@ -346,7 +346,7 @@ describe("the canvas hands the page the verdict it drew (run-verdict)", () => {
     const layer = new FightLeagueLayer();
     layer.drawOverlay(ctxOf(), view, options, { width: 800, height: 450, inset: 0 });
     expect(layer.bannerShown).toBe(true);
-    expect(layer.verdictTitle).toBe(expected.toLocaleUpperCase());
+    expect(layer.verdictTitle).toBe(expected); // --- plate-redesign --- (sentence case in every look)
     expect(layer.verdictTitle.length).toBeGreaterThan(3);
     // the teams layer's own banner (2v2 with a roster) leaves the card out, and its title with it
     layer.drawOverlay(ctxOf(), view, { ...options, teamBanner: true }, { width: 800, height: 450, inset: 0 });

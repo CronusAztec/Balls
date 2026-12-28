@@ -2,10 +2,11 @@ import { CAMERA_AT, FINISH_HOLD_SEC, MAX_RR_PARTICLES, RR_PARTICLE_GRAVITY, RR_T
 import { GAME_OVER_HOLD_SEC, MAX_PD_PARTICLES, PD_ASPECT, PD_CEILING, PD_PLATFORM, PD_THICKNESS, playedSkill, type PaddleView } from "@/lib/physics/modes/paddle"; // (--- uncap-all --- (review fix) playedSkill: the controller's tag)
 import { EndBannerLayer } from "./endBanner"; // --- verdict-plate ---
 // --- plate-redesign --- (Paddle Keep-Up in the house look: paddleHouseRenderer.ts draws it; every word of both modes in the clip's type)
-import { handCounter } from "@/lib/recording/headBlock";
+import { handCounter, handHook } from "@/lib/recording/headBlock";
 import { CLIP } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { drawPaddleHouseBand, drawPaddleHouseWorld } from "./paddleHouseRenderer";
+import { drawRunnerHouseBody, drawRunnerHouseParticles, drawRunnerHouseRow, drawRunnerHouseWorld } from "./runnerHouseRenderer";
 import { houseFrame } from "./ringHouseRenderer";
 
 /**
@@ -17,7 +18,7 @@ import { houseFrame } from "./ringHouseRenderer";
  * landing spot (lit once it is cleared), the checkpoints of a hand-played run and the checkered finish; `drawBodies()`
  * the trail and the rotating square (squashed for a moment on every landing); `drawParticles()` the landing dust, the
  * crash debris and the finish sparks; `drawOverlay()` (screen space, inside the square the recorder crops to) the progress
- * bar with its percentage, the tempo badge, the attempt counter, the "SPACE to jump" hint and the "LEVEL COMPLETE!"
+ * bar with its percentage, the tempo badge, the attempt counter, the "Space to jump" hint and the "Level complete."
  * banner. Only what is in view is drawn.
  *
  * --- runner-look --- (Lane E, E4) The look of the game it quotes: the sky behind the course takes a new neon colour every 8 beats
@@ -55,14 +56,18 @@ export interface JdmRhythmLabels {
   // --- plate-redesign --- (Paddle Keep-Up in the house look: the labels over the head block's count and over a win's result)
   catches?: string;
   bestStreak?: string;
+  // --- plate-redesign --- (the Beat Runner in the house look: the label over the head block's count of landings on the beat)
+  onBeat?: string;
+  /** (the tempo in words on the head block's quiet line: "120 beats a minute") */
+  tempo?: (bpm: number) => string;
 }
 
 export const DEFAULT_JDM_RHYTHM_LABELS: JdmRhythmLabels = {
-  complete: "LEVEL COMPLETE!",
+  complete: "Level complete.", // --- plate-redesign --- (decision 16: sentence case on a canvas in every look, no exclamation mark; it was "LEVEL COMPLETE!")
   completeSub: (jumps, onBeat, landings) => `${jumps} jumps · ${onBeat}/${landings} landings on the beat`,
-  attempt: (n) => `ATTEMPT ${n}`,
+  attempt: (n) => `Attempt ${n}`,
   auto: "Auto",
-  jumpHint: "SPACE to jump",
+  jumpHint: "Space to jump",
   bpm: (bpm) => `♩ ${bpm} BPM`,
   score: "Score",
   miss: "Miss.",
@@ -74,6 +79,8 @@ export const DEFAULT_JDM_RHYTHM_LABELS: JdmRhythmLabels = {
   moveHint: "← → or the pointer moves the platform",
   catches: "catches",
   bestStreak: "best streak",
+  onBeat: "on the beat",
+  tempo: (bpm) => `${bpm} beats a minute`,
 };
 
 export interface JdmRhythmRenderOptions {
@@ -87,6 +94,8 @@ export interface JdmRhythmRenderOptions {
   bodyColor: string;
   /** --- runner-look --- The cube draws its own eyes (off while a character's face is drawn on it). */
   ownFace?: boolean;
+  /** --- plate-redesign --- The visitor's trail thickness (the Beat Runner's flat tail in the house look; 0.8 when missing). */
+  trailThickness?: number;
 }
 
 // --- runner-look ---
@@ -155,7 +164,7 @@ export class RunnerLayer {
   /** Obstacles and particles drawn in the last frame (mirrored for tools and the smoke test). */
   obstaclesDrawn = 0;
   particlesDrawn = 0;
-  /** --- verdict-plate --- LEVEL COMPLETE!'s plate: `shown` and `rect` after a frame. */
+  /** --- verdict-plate --- "Level complete."'s plate: `shown` and `rect` after a frame. */
   readonly endBanner = new EndBannerLayer();
 
   applyCamera(ctx: CanvasRenderingContext2D, view: RunnerView) {
@@ -175,6 +184,12 @@ export class RunnerLayer {
     const [x0, x1] = this.visible(view);
     const X = (x: number) => f.left + x * u;
     const Y = (y: number) => f.floorY - y * u;
+    // --- plate-redesign --- the house look: one bone ground line, bone shapes, the beats on the ramp (runnerHouseRenderer.ts)
+    const house = houseFrame();
+    if (house) {
+      this.obstaclesDrawn = drawRunnerHouseWorld(ctx, view, house, x0, x1);
+      return;
+    }
     let drawn = 0;
     ctx.save();
     ctx.globalAlpha = 1;
@@ -433,6 +448,11 @@ export class RunnerLayer {
   /** The trail and the square (hidden after a crash until the respawn). */
   drawBodies(ctx: CanvasRenderingContext2D, view: RunnerView, o: JdmRhythmRenderOptions) {
     if (!view.alive) return;
+    // --- plate-redesign --- the house look: a flat square and its flat tail, no face
+    if (houseFrame()) {
+      drawRunnerHouseBody(ctx, view, o.bodyColor, o.showTrails, o.trailThickness);
+      return;
+    }
     const f = view.field;
     const u = f.unit;
     const X = (x: number) => f.left + x * u;
@@ -498,6 +518,11 @@ export class RunnerLayer {
   }
 
   drawParticles(ctx: CanvasRenderingContext2D, view: RunnerView, o: JdmRhythmRenderOptions) {
+    // --- plate-redesign --- the house look: a crash's flat pieces, no dust, no sparks
+    if (houseFrame()) {
+      this.particlesDrawn = drawRunnerHouseParticles(ctx, view, o.bodyColor);
+      return;
+    }
     const f = view.field;
     const u = f.unit;
     const t = view.timeSec;
@@ -527,6 +552,36 @@ export class RunnerLayer {
     const left = f.left;
     const top = f.top + inset;
     const c = view.course;
+    // --- plate-redesign --- the house look: the landings on the beat are the head block's counter ("7 / 18" under "on the
+    // beat"), the tempo its quiet line, the end its verdict ("Level complete." with the landings as the result). No bar, no
+    // badge, no flash over the frame: a crash is the square's pieces.
+    const house = houseFrame();
+    if (house) {
+      const onBeat = L.onBeat ?? DEFAULT_JDM_RHYTHM_LABELS.onBeat!;
+      const tempo = (L.tempo ?? DEFAULT_JDM_RHYTHM_LABELS.tempo!)(Math.round(view.bpm));
+      handHook("", 1, view.auto ? tempo : `${tempo} · ${L.attempt(view.attempt)}`);
+      if (view.crossed) {
+        const words = this.endBanner.text;
+        words.title = L.complete;
+        words.sub = "";
+        words.color = "";
+        words.swatch = undefined;
+        words.result = { value: String(view.onBeat), unit: `/ ${view.landings}`, label: onBeat };
+        this.endBanner.drawAt(ctx, words, left + side / 2, f.top + 0.42 * side, side, 1000 * (view.timeSec - view.crossSec));
+      } else handCounter({ value: String(view.onBeat), unit: `/ ${c.events.length}`, label: onBeat });
+      drawRunnerHouseRow(ctx, view, house);
+      if (!view.auto && view.timeSec < 3 && view.deaths === 0) {
+        ctx.save();
+        ctx.font = textFont(Math.max(12, fitFont(ctx, L.jumpHint, 0.03 * side, 0.9 * side, 500)));
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CLIP.dim;
+        ctx.fillText(L.jumpHint, left + side / 2, top + 0.32 * side);
+        ctx.restore();
+      }
+      this.endBanner.endFrame();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     // The progress bar.
@@ -575,12 +630,13 @@ export class RunnerLayer {
       ctx.fillRect(left, f.top, side, side);
       ctx.globalAlpha = 1;
     }
-    // LEVEL COMPLETE! (--- verdict-plate --- on the plate, over the finish pole and the cube; its entrance from the crossing)
+    // Level complete. (--- verdict-plate --- on the plate, over the finish pole and the cube; its entrance from the crossing)
     if (view.crossed) {
       const words = this.endBanner.text;
       words.title = L.complete;
       words.sub = L.completeSub(view.jumps, view.onBeat, view.landings);
       words.color = GOLD;
+      words.result = undefined;
       this.endBanner.drawAt(ctx, words, left + side / 2, f.top + 0.42 * side, side, 1000 * (view.timeSec - view.crossSec));
     }
     ctx.restore();

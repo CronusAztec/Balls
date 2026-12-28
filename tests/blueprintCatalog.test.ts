@@ -347,13 +347,13 @@ describe("blueprint catalog: the visitor's words", () => {
   it("names the peg race as a race through pegs, and says a winning colour as Spanish does, with its article", () => {
     expect([en.Blueprints.plinkoRace.name, pl.Blueprints.plinkoRace.name, es.Blueprints.plinkoRace.name]).toEqual(["Peg Race", "Wyścig przez kołki", "Carrera entre clavos"]);
     // the colours are the teams' names, said as nouns: "el dorado" wins, not "oro" (gold the metal)
-    expect(Object.values(es.Blueprint.team)).toEqual(["ROJO", "AZUL", "VERDE", "DORADO", "MORADO", "CIAN"]);
+    expect(Object.values(es.Blueprint.team)).toEqual(["rojo", "azul", "verde", "dorado", "morado", "cian"]);
     const lines: string[] = [];
     for (const id of BLUEPRINT_CATALOG_IDS)
       for (const [key, text] of Object.entries(es.Blueprints[id] as Record<string, unknown>))
         if (typeof text === "string" && text.includes("[winner]")) {
           lines.push(key);
-          expect([id, key, /(^|¡|\s)EL \[winner\]/.test(text)]).toEqual([id, key, true]);
+          expect([id, key, /(^|¡|\s)[Ee]l \[winner\]/.test(text)]).toEqual([id, key, true]);
         }
     expect(lines.length).toBeGreaterThanOrEqual(3);
   });
@@ -418,6 +418,6 @@ describe("blueprint catalog: the visitor's words", () => {
     }
     expect(offenders).toEqual([]);
     // the line that broke it, now a label with its count after it
-    expect([en.Blueprints.ringBreaker.timeoutSay, pl.Blueprints.ringBreaker.timeoutSay, es.Blueprints.ringBreaker.timeoutSay, catalogBlueprint("ringBreaker").finish.timeoutSay]).toEqual(["RINGS LEFT: [rings]", "ZOSTAŁO PIERŚCIENI: [rings]", "ANILLOS EN PIE: [rings]", "RINGS LEFT: {rings}"]);
+    expect([en.Blueprints.ringBreaker.timeoutSay, pl.Blueprints.ringBreaker.timeoutSay, es.Blueprints.ringBreaker.timeoutSay, catalogBlueprint("ringBreaker").finish.timeoutSay]).toEqual(["Rings left: [rings]", "Zostało pierścieni: [rings]", "Anillos en pie: [rings]", "RINGS LEFT: {rings}"]); // --- plate-redesign --- (sentence case on the canvas; the spec's own text is its author's)
   });
 });

@@ -62,6 +62,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string; swa
   maze: { value: "000", unit: "", label: "Maze.canvasToExit", swatch: true }, // (the leader's passages left, its square before the label)
   race: { value: "100", unit: "%", label: "canvasRaceLeads", swatch: true }, // (a one-lap race's share of the way: wider than "lap" over 00 / 00)
   paddle: { value: "000", unit: "/ 000", label: "JdmRhythm.canvasCatches" },
+  journey: { value: "00", unit: "/ 00", label: "Journey.stage_multipliers" }, // (the longest of the stages' names)
+  blueprint: { value: "00000", unit: "", label: "" }, // (a game's first HUD counter: its label is that game's, `Blueprints.<id>.hud0`, pinned in tests/houseSpecial.test.ts)
+  runner: { value: "00", unit: "/ 00", label: "JdmRhythm.canvasOnBeat" },
+  fightLeague: { value: "000:000", unit: "", label: "FightLeague.canvasHouseHealth" }, // (a duel at full health; two figures a side are set wider, as Capture the Flag's score)
 };
 
 const g = headPlace(1080, 1920).geometry;

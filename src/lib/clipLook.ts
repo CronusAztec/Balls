@@ -68,6 +68,10 @@ export const HOUSE_MODES: readonly string[] = [
   "maze", // (mazeHouseRenderer.ts)
   "race", // (raceHouseRenderer.ts)
   "paddle", // (paddleHouseRenderer.ts)
+  "journey", // (the modes of their own kind: journeyHouseRenderer.ts, one wall colour all the way down)
+  "blueprint", // (Mode Lab: blueprintHouseRenderer.ts, a Blueprint's own look decides its colours)
+  "runner", // (the Beat Runner: runnerHouseRenderer.ts, a flat square on one bone ground line)
+  "fightLeague", // (Fight League: fightLeague/house.ts, the chrome alone; the fight keeps its drawing)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

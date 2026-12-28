@@ -403,7 +403,7 @@ export class FlFxPainter {
     const field = view.field;
     if (!field || !(alpha > 0)) return;
     const style: FlTextStyle = { role: "display", color, stroke: INK, strokeK: 0.14 };
-    const up = fr.text.upperOf(text);
+    const up = text;
     const w = fr.text.width(up, size, style) * pop;
     const half = field.half;
     // (--- fl-heavy --- clamped so it stays inside the arena after the frame's zoom punch, which the pass is drawn under)
@@ -521,7 +521,7 @@ export class FlFxPainter {
     const style: FlTextStyle = { role: "display", color: "#ffffff", stroke: this.heavyColor(fr, pick.row), strokeK: 0.16 };
     ctx.save();
     this.unzoom(ctx, fr);
-    fr.text.draw(ctx, fr.text.upperOf(ability.name), field.cx, field.cy - field.half + WINDUP_Y * fs, fs, style, "center", 2 * field.half - 4, pickAlpha, pop);
+    fr.text.draw(ctx, ability.name, field.cx, field.cy - field.half + WINDUP_Y * fs, fs, style, "center", 2 * field.half - 4, pickAlpha, pop);
     ctx.restore();
     this.callouts.add("cast");
   }
@@ -566,7 +566,7 @@ export class FlFxPainter {
       ctx.restore();
       const style: FlTextStyle = { role: "display", color: "#ffffff", stroke: accent, strokeK: 0.14 };
       const lfs = Math.max(8, ARMED_FS_UNIT * unit);
-      fr.text.draw(ctx, fr.text.upperOf(f.row.ability.name), x, y - 1.6 * R - 0.6 * lfs, lfs, style, "center", Math.max(6 * R, 9 * lfs), 0.95);
+      fr.text.draw(ctx, f.row.ability.name, x, y - 1.6 * R - 0.6 * lfs, lfs, style, "center", Math.max(6 * R, 9 * lfs), 0.95);
       this.callouts.add("armed");
     }
   }
@@ -975,7 +975,8 @@ export class FlFxPainter {
         const d = s * (1 - s / 2.6);
         const gx = e.x + e.x2 * d;
         const gy = e.y + e.y2 * d;
-        bodies.drawBodyAt(ctx, fr, f.row, gx, gy, f.r * (1 - 0.15 * t), fr.px, q === 0 ? 0 : 2, (q === 0 ? 0.75 : 0.22 - 0.04 * q) * (1 - t));
+        if (this.quiet) bodies.drawFlatAt(ctx, f.row, gx, gy, f.r * (1 - 0.15 * t), (q === 0 ? 0.75 : 0.22 - 0.04 * q) * (1 - t)); // --- plate-redesign ---
+        else bodies.drawBodyAt(ctx, fr, f.row, gx, gy, f.r * (1 - 0.15 * t), fr.px, q === 0 ? 0 : 2, (q === 0 ? 0.75 : 0.22 - 0.04 * q) * (1 - t));
       }
     }
   }
@@ -1092,6 +1093,8 @@ export class FlFxPainter {
    * corner, so the square completes right before FIGHT!; at FIGHT! a 60 ms white wash of the arena (0.35 → 0) under the
    * banner. Unclipped pass.
    */
+  /** --- plate-redesign --- The house look: no dash round the rim and no wash of the arena at the launch (the frame is the look's, struck once as the run starts). */
+  quiet = false;
   drawOpener(ctx: CanvasRenderingContext2D, fr: FlFrame, view: FightLeagueView) {
     const field = view.field;
     const age = fr.openerAge;
@@ -1113,7 +1116,7 @@ export class FlFxPainter {
       ctx.lineWidth = lw;
       ctx.stroke();
     }
-    if (age >= OPENER_DASH_FROM_MS && age < OPENER_DASH_TO_MS) {
+    if (age >= OPENER_DASH_FROM_MS && age < OPENER_DASH_TO_MS && !this.quiet) {
       const k = (age - OPENER_DASH_FROM_MS) / (OPENER_DASH_TO_MS - OPENER_DASH_FROM_MS);
       const half = field.fullHalf > 0 ? field.fullHalf : field.half;
       const rim = rimWidth(fr.pal, 2 * half);
@@ -1127,7 +1130,7 @@ export class FlFxPainter {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (age >= FL_INTRO_MS) {
+    if (age >= FL_INTRO_MS && !this.quiet) {
       ctx.globalAlpha = 0.35 * (1 - (age - FL_INTRO_MS) / OPENER_WASH_MS);
       ctx.fillStyle = "#ffffff";
       fieldPath(ctx, field);
@@ -1967,7 +1970,7 @@ export class FlFxPainter {
       ctx.fillStyle = best.row.accent;
       ctx.fillRect(-aw, -bandH / 2 - 0.12 * bandH, 2 * aw, 0.12 * bandH);
       ctx.fillRect(-aw, bandH / 2, 2 * aw, 0.12 * bandH);
-      const name = fr.text.upperOf(best.row.ability.name);
+      const name = best.row.ability.name;
       fr.text.draw(ctx, name, 0, 0, 0.62 * bandH, { role: "display", color: "#ffffff", stroke: INK, strokeK: 0.12 }, "center", 0.9 * aw, fade);
     }
     ctx.restore();

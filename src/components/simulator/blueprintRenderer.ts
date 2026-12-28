@@ -5,6 +5,15 @@ import type { LiveHud } from "@/lib/watermark/liveLayout";
 import type { Ball } from "@/lib/physics/types";
 import { ballLabel, bannerText, endTimeTenths, type BlueprintView } from "@/lib/blueprint/runtime/view";
 import { WALL_HALF, type WorldBall } from "@/lib/blueprint/runtime/world";
+// --- plate-redesign --- (what blueprintHouseRenderer.ts reads of the language, through this file)
+export { DEFAULTS, DEFAULT_PALETTE } from "@/lib/blueprint/schema";
+export { WALL_HALF, ballLabel, type BlueprintView };
+import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+// --- plate-redesign --- (the house look: the tile shell kept, a bone rim, the default palette's colours from the ordered set)
+import { blueprintHouseColor, blueprintHousePalette, drawBlueprintHouseField, drawBlueprintHouseMarks, drawBlueprintHousePulse, drawBlueprintHouseWalls } from "./blueprintHouseRenderer";
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { houseSeconds } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Mode Lab (feature blueprint, lib/physics/modes/blueprint.ts): a Blueprint's arena and everything in it.
@@ -38,6 +47,13 @@ import { WALL_HALF, type WorldBall } from "@/lib/blueprint/runtime/world";
  * Everything animates on the run's clock (simulated time), so a pause freezes it and a recording replays it; strings are
  * cached. Text the spec carries (its name, HUD labels, result lines, team names) is the author's; a catalog entry's comes
  * from the page's messages (`labels.catalog`), so the built-in games speak the visitor's language.
+ *
+ * --- plate-redesign --- In the house look (lib/clipLook.ts; `houseFrame()` is null in every other look) the arena is drawn
+ * by blueprintHouseRenderer.ts: the tile shell kept, the rim and the rings in the wall colour, flat shapes, no glow and no
+ * wash, drawn live (no bitmap of the still layer: the run's start is on its lines). The overlay is the head block's: the
+ * game's name as the quiet line over the hook (the clock in its last seconds, the arena-full notice), the first HUD counter
+ * as the counter, the result line as the verdict with the winner's colour square. A Blueprint's look decides: the colours
+ * it names stay. In every look the words are in the shared type.
  */
 
 export interface BlueprintRenderOptions {
@@ -75,12 +91,12 @@ export interface BlueprintLabels {
 }
 
 export const DEFAULT_BLUEPRINT_LABELS: BlueprintLabels = {
-  arenaFull: "ARENA FULL",
+  arenaFull: "Arena full",
   timeLeft: (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`,
   endedAt: (s) => `${s} s`,
-  teamNames: ["RED", "BLUE", "GREEN", "GOLD", "PURPLE", "CYAN"],
-  nobody: "NOBODY",
-  fromLink: "FROM A LINK",
+  teamNames: ["red", "blue", "green", "gold", "purple", "cyan"],
+  nobody: "nobody",
+  fromLink: "From a link",
   catalog: {},
 };
 
@@ -296,6 +312,9 @@ export function fillResultLine(template: string, view: BlueprintView, labels: Bl
   return template.replace(/[[{]([a-z][a-z0-9]{0,7})[\]}]/g, (whole, key: string) => value(key) ?? whole);
 }
 
+/** --- plate-redesign --- `text` with a capital first letter (a result line may start with a team's name, a counter with its label). */
+const sentence = (text: string) => text.replace(/\p{L}/u, (c) => c.toUpperCase());
+
 /** The end banner's title: the result line, in the page's language for a catalog entry. */
 export function endTitle(view: BlueprintView, labels: BlueprintLabels): string {
   const r = view.result;
@@ -303,7 +322,7 @@ export function endTitle(view: BlueprintView, labels: BlueprintLabels): string {
   const cat = view.catalogId ? labels.catalog[view.catalogId] : undefined;
   if (cat) {
     const template = r.reason === "condition" ? cat.says?.[r.condition] : r.reason === "timeout" ? cat.timeoutSay : undefined;
-    if (template) return fillResultLine(template, view, labels).toUpperCase();
+    if (template) return sentence(fillResultLine(template, view, labels)); // --- plate-redesign --- (sentence case in every look)
   }
   return bannerText(view);
 }
@@ -550,6 +569,23 @@ export class BlueprintLayer {
     if (bp !== this.staticSpec) {
       this.staticSpec = bp;
       this.staticSerial++;
+    }
+    // --- plate-redesign --- the house look: the field, the tiles in the look's palette, then the walls, all flat and live
+    const house = houseFrame();
+    if (house) {
+      drawBlueprintHouseField(ctx, view, house);
+      if (bp.tiles && w.tileCount > 0) {
+        const o = this.tileOpts;
+        o.style = isTileStyle(bp.tiles.style) ? bp.tiles.style : "glass";
+        o.palette = blueprintHousePalette(palette);
+        o.colorBy = bp.tiles.pitchBy === "col" ? "col" : "row";
+        o.lineWidth = undefined;
+        const paintTiles = (g: CanvasRenderingContext2D) => this.tiles.drawStanding(g, w.tiles, o);
+        if (!this.tileLayer.draw(ctx, w.cx, w.cy, w.R + 4, `house|${this.staticSerial}|${w.width}x${w.height}|${w.cx},${w.cy},${w.R}`, String(w.tiles.version), paintTiles)) paintTiles(ctx);
+        this.tiles.drawTransients(ctx, w.tiles, o);
+      }
+      drawBlueprintHouseWalls(ctx, view, house, lw);
+      return;
     }
     ctx.save();
     ctx.globalAlpha = 1;
@@ -902,6 +938,13 @@ export class BlueprintLayer {
     // --- lab-crowned --- the transform the balls were drawn under (the overlay compares it with its own)
     const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
     this.worldMatrix = m ? { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f } : null;
+    // --- plate-redesign --- the house look: the team changes' rings, the labels and the flash, flat (blueprintHouseRenderer.ts)
+    const house = houseFrame();
+    if (house) {
+      this.drawTeamPulses(ctx, view);
+      drawBlueprintHouseMarks(ctx, view, house);
+      return;
+    }
     ctx.save();
     this.drawTeamPulses(ctx, view);
     if (view.showTiers || view.showHp) {
@@ -915,7 +958,7 @@ export class BlueprintLayer {
         const text = ballLabel(view, b);
         if (!text) continue;
         const fs = Math.max(8, Math.min(28, 0.95 * b.r));
-        ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+        ctx.font = clipFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
         ctx.lineWidth = Math.max(1.5, 0.18 * fs);
         ctx.strokeText(text, b.x, b.y + 0.04 * fs);
         ctx.fillText(text, b.x, b.y + 0.04 * fs);
@@ -975,10 +1018,16 @@ export class BlueprintLayer {
     }
     this.teamClock = t;
     let keep = 0;
+    const house = houseFrame(); // --- plate-redesign ---
     for (const p of this.pulses) {
       const u = (t - p.at) / TEAM_PULSE_SEC;
       if (u >= 1) continue;
       this.pulses[keep++] = p;
+      // (--- plate-redesign --- the house look: one hairline ring in the new colour)
+      if (house) {
+        drawBlueprintHousePulse(ctx, p.x, p.y, p.r, p.color, (t - p.at) * 1000, house);
+        continue;
+      }
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r * (1.2 + 1.8 * u), 0, TWO_PI);
       ctx.strokeStyle = withAlpha(p.color, 0.85 * (1 - u));
@@ -1008,6 +1057,14 @@ export class BlueprintLayer {
     const accent = bp.look.palette[bp.look.rim] ?? "#22d3ee";
     // (a game from a link says so under its title: its name and lines are its author's, not the site's)
     const marker = view.catalogId === "" && labels.fromLink ? labels.fromLink : "";
+    // --- plate-redesign --- the house look: the overlay is the head block's (nothing over the arena)
+    if (houseFrame()) {
+      this.hudRect.w = 0;
+      this.clockRect.w = 0;
+      this.lines = 0;
+      this.houseOverlay(view, labels, cat, marker);
+      return;
+    }
     const lines = 1 + (marker ? 1 : 0) + view.hud.length;
     const blockH = (lines + 0.5) * 1.1 * fs;
     const place = overlayPlacement(w.width, w.height, sq, blockH, inset, recorded);
@@ -1024,15 +1081,15 @@ export class BlueprintLayer {
       ctx.strokeText(s, x, y, place.maxWidth * k);
       ctx.fillText(s, x, y, place.maxWidth * k);
     };
-    const font = (weight: number, size: number) => `${weight} ${size.toFixed(1)}px sans-serif`;
-    const title = (cat?.name ?? bp.meta.name).toUpperCase();
+    const font = (weight: number, size: number) => textFont(Number(size.toFixed(1)), Math.min(700, weight)); // --- plate-redesign --- (the shared type)
+    const title = cat?.name ?? bp.meta.name;
     for (let i = 0; i < view.hud.length; i++) {
       const h = view.hud[i];
       const label = cat?.hud?.[i] ?? h.label ?? h.show;
       const key = `${label}|${h.value}`;
       if (this.hudKeys[i] !== key) {
         this.hudKeys[i] = key;
-        this.hudTexts[i] = label ? `${label.toUpperCase()} ${h.value}` : h.value;
+        this.hudTexts[i] = label ? `${sentence(label)} ${h.value}` : h.value;
       }
     }
     // the block's lines at full size: the title, the link's marker, the counters (their widths for the fit, the plate and
@@ -1146,6 +1203,43 @@ export class BlueprintLayer {
     this.worldMatrix = null;
   }
 
+  /**
+   * --- plate-redesign --- The house look's words, handed to the head block: the game's name as the quiet line over the hook
+   * (a game from a link says so after it; the clock takes the line in its last seconds, the arena-full notice while it
+   * shows), the first HUD counter as the counter, and once the run is over the result line as the verdict, with the
+   * winner's colour square and when it ended as the result.
+   */
+  private houseOverlay(view: BlueprintView, labels: BlueprintLabels, cat: BlueprintCatalogLabels | undefined, marker: string) {
+    const bp = view.bp!;
+    const facts = DRAWN.get(view) ?? { crowned: 0, reducedMotion: false };
+    DRAWN.set(view, facts);
+    facts.reducedMotion = this.reduced;
+    facts.crowned = 0;
+    this.worldMatrix = null;
+    const left = Math.max(0, Math.ceil(view.timeoutSec - view.timeSec));
+    const showClock = !view.result.finished && left <= CLOCK_LAST_SEC && !view.hud.some((h) => h.show === "time");
+    this.arenaFullOn = view.clockSec - view.arenaFullAtSec < ARENA_FULL_SEC;
+    if (showClock && left !== this.clockKey) {
+      this.clockKey = left;
+      this.clockText = labels.timeLeft(left);
+    }
+    const name = cat?.name ?? bp.meta.name;
+    handHook("", 1, this.arenaFullOn ? labels.arenaFull : showClock ? this.clockText : marker ? `${name} · ${marker}` : name);
+    if (view.result.finished) {
+      const title = endTitle(view, labels);
+      if (!title) return;
+      this.bannerTitle = title; // --- run-verdict ---
+      const winner = view.result.winner;
+      handVerdict(title, houseSeconds(endTimeTenths(view.result.timeSec)), winner >= 0 ? blueprintHouseColor(bp.look.palette[winner % bp.look.palette.length] ?? "") || undefined : undefined);
+      return;
+    }
+    const first = view.hud[0];
+    if (first) {
+      const label = cat?.hud?.[0] ?? first.label ?? first.show;
+      handCounter(label ? `${label} ${first.value}` : first.value);
+    }
+  }
+
   /** --- lab-crowned --- Whether the overlay draws in the space the balls were drawn in this frame (the page's camera is plain). */
   private sameSpace(ctx: CanvasRenderingContext2D): boolean {
     const a = this.worldMatrix;
@@ -1177,12 +1271,12 @@ export class BlueprintLayer {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     let fs = Math.max(20, 0.075 * sq.side);
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     const width = ctx.measureText(title).width;
     const room = 0.84 * sq.side;
     if (width > room) {
       fs = Math.max(12, (fs * room) / width);
-      ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+      ctx.font = clipFont(Number(fs.toFixed(1)), 700);
     }
     const tw = Math.min(room, ctx.measureText(title).width);
     const sfs = Math.max(10, 0.4 * fs);
@@ -1238,7 +1332,7 @@ export class BlueprintLayer {
     ctx.strokeText(title, 0, ty, room);
     ctx.fillStyle = color;
     ctx.fillText(title, 0, ty, room);
-    ctx.font = `600 ${sfs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(sfs.toFixed(1)), 600); // --- plate-redesign ---
     ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
     ctx.fillText(sub, 0, ty + 0.62 * fs + 0.55 * sfs);
     ctx.restore();

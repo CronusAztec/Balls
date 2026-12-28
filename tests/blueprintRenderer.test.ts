@@ -363,7 +363,7 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
           expect(inside, `${width}×${height} ${name}: "${t.text}" at ${t.x.toFixed(0)},${t.y.toFixed(0)} outside the square ${sq.x0},${sq.y0} ${sq.side}`).toBe(true);
         }
         if (name === "the clock") expect(texts.filter((t) => t.align === "right").map((t) => t.text)).toEqual(["0:08"]);
-        if (name === "ARENA FULL") expect(texts.map((t) => t.text)).toContain("ARENA FULL");
+        if (name === "ARENA FULL") expect(texts.map((t) => t.text)).toContain("Arena full"); // --- plate-redesign --- (sentence case in every look)
       }
     }
   });
@@ -459,7 +459,7 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
     const plated = textContext();
     new BlueprintLayer(fakeCanvases().factory).drawOverlay(plated.ctx, square({ blSpec: encodeBlueprint(box) }, 1), DEFAULT_BLUEPRINT_LABELS, 0);
     expect(plated.fills).toContain(PLATE);
-    expect(plated.texts[0].text).toBe("CLOCK");
+    expect(plated.texts[0].text).toBe("Clock");
     expect(plated.texts[0].size).toBeCloseTo(0.9 * 0.03 * 450, 0);
   });
 
@@ -527,7 +527,7 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
       new BlueprintLayer(fakeCanvases().factory).drawOverlay(ctx, engine.getBlueprintView(), { ...DEFAULT_BLUEPRINT_LABELS, fromLink: "Z LINKU" }, 0);
       return rec.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]));
     };
-    expect(drawn({ blSpec: encodeBlueprint(own) })).toEqual(expect.arrayContaining(["MINE", "Z LINKU"]));
+    expect(drawn({ blSpec: encodeBlueprint(own) })).toEqual(expect.arrayContaining(["Mine", "Z LINKU"]));
     expect(drawn({ blPreset: "hatchery" })).not.toContain("Z LINKU");
   });
 });

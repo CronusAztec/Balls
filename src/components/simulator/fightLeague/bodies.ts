@@ -1,8 +1,8 @@
 import { FL_INTRO_MS, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { drawCrown } from "./shows"; // --- fl-overhaul --- (Stage 5)
 import { FL_FAST_STAT, FL_FLASH_TINT_MS, FL_FLASH_WHITE_MS, FL_HEARTBEAT_FRAC, FL_HEAVY_FLASH_CAP_MS, FL_MAX_SLOTS, FL_OPENER_MS, FL_SPEED_LINES_AT, FL_TRAIL_AT, bodyRimWidth, flNameColor, flSquashK, flTelegraphProgress } from "@/lib/physics/modes/fightLeagueFx";
-import { flHeavyAbility, flShortName, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
-import type { FlFrame } from "./frame";
+import { flHeavyAbility, type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
+import { flDrawnName, type FlFrame } from "./frame";
 import { FL_STATUS_ARC_MS, GOLD, INK, RAINBOW, TEAM_COLORS, luminance, shade } from "./palette";
 import { TWO_PI, hash, makeSprite, polygonPath, starPath, type Sprite } from "./sprites";
 import { NUM_TEXT } from "./text";
@@ -475,7 +475,7 @@ export class FlBodiesPainter {
     const ghost = now < f.untargetableUntil;
     const base = ghost ? 0.35 : 1;
     // the look's glow, the winner's glow, the buffs' auras (glow sprites: no shadow, no gradient per frame)
-    if (row.look?.glow) fr.glow.draw(ctx, row.look.glow, x, y, 1.9 * r, 0.42 * base);
+    if (row.look?.glow && !fr.glow.flat /* --- plate-redesign --- (the house look: a fighter is its flat disc) */) fr.glow.draw(ctx, row.look.glow, x, y, 1.9 * r, 0.42 * base);
     const winner = view.matchOver && view.winnerTeam >= 0 && f.team === view.winnerTeam; // (--- fl-overhaul --- Stage 5: the match's winner)
     if (winner) fr.glow.draw(ctx, row.accent, x, y, 2.3 * r, 0.5 + 0.2 * Math.sin(now / 160));
     if (now < f.speedMulUntil && f.speedMul > 1) {
@@ -543,6 +543,17 @@ export class FlBodiesPainter {
     }
     this.drawStatuses(ctx, fr, view, f, bx, by, base);
     if (f.boss) drawCrown(ctx, bx, by, r, base); // --- fl-overhaul --- (Stage 5) a boss rush's boss: our own vector crown
+  }
+
+  /** --- plate-redesign --- The house look's fallen fighter: the flat disc it was in play, never a dressed-up body it had not worn. */
+  drawFlatAt(ctx: CanvasRenderingContext2D, row: FlFighterRow, x: number, y: number, R: number, alpha: number) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = noirBodyColor(row);
+    ctx.beginPath();
+    ctx.arc(x, y, R, 0, TWO_PI);
+    ctx.fill();
+    ctx.restore();
   }
 
   /**
@@ -931,7 +942,7 @@ export class FlBodiesPainter {
       // --- fl-heavy --- the low-HP heartbeat scales the digits with the ring; under the ink flip they are white with no stroke
       if (f.alive && !view.matchOver && f.hp / Math.max(1e-9, f.maxHp) < FL_HEARTBEAT_FRAC) fs *= 1 + 0.15 * Math.max(0, Math.sin(TWO_PI * 1.6 * (fr.fxNow / 1000)));
       const text = NUM_TEXT[Math.min(NUM_TEXT.length - 1, hp)] ?? String(hp);
-      const pale = !fr.flip && luminance(noirBodyColor(f.row)) > 0.6;
+      const pale = !fr.flip && luminance(noirBodyColor(f.row)) > (fr.glow.flat ? 0.45 : 0.6); // (--- plate-redesign --- the house look: ink on every disc that takes it, never an outlined numeral)
       // --- fl-heavy --- the noir opener slides the discs in from outside the arena (clipped by it) while this pass is not:
       // the digits fade in with how far the disc's centre is inside the rim (0 at the rim, 1 a radius in), never over the margin
       let alpha = 1;
@@ -944,7 +955,7 @@ export class FlBodiesPainter {
         if (!(alpha > 0)) return;
       }
       ctx.globalAlpha = 1;
-      fr.text.number(ctx, text, fr.x(f), fr.y(f) + 0.04 * fs, fs, pale ? INK : "#ffffff", fr.flip || pale ? null : "rgba(0, 0, 0, 0.55)", "center", alpha);
+      fr.text.number(ctx, text, fr.x(f), fr.y(f) + 0.04 * fs, fs, pale ? INK : "#ffffff", fr.flip || pale || fr.glow.flat ? null : "rgba(0, 0, 0, 0.55)", "center", alpha);
       return;
     }
     const frac = Math.max(0, Math.min(1, f.hp / Math.max(1e-9, f.maxHp)));
@@ -981,7 +992,7 @@ export class FlBodiesPainter {
     const fs = Math.max(0.45 * r, 0.021 * side);
     const y = fr.y(f) + 1.24 * r + Math.max(3, 0.3 * r) + 0.75 * fs;
     const alpha = fr.now < f.untargetableUntil ? 0.4 : 1;
-    fr.text.draw(ctx, flShortName(f.row), fr.x(f), y, fs, { role: "ui", color: flNameColor(f.row.body, f.row.accent), stroke: INK, strokeK: 0.14 }, "center", 0, alpha);
+    fr.text.draw(ctx, flDrawnName(f.row), fr.x(f), y, fs, { role: "ui", color: flNameColor(f.row.body, f.row.accent), stroke: INK, strokeK: 0.14 }, "center", 0, alpha);
   }
 
   /** A portrait: the fighter's ball at radius `R` (screen px) – the cards' and the boxes'. */

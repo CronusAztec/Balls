@@ -30172,7 +30172,7 @@ const bpCode = `b1.${Buffer.from(JSON.stringify(bpSpec)).toString("base64url")}`
   const done = await page.getByRole("button", { name: /Restart Simulation/ }).waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
   check(
     "mode lab: a fast run ends by its finish condition (ALL RINGS DOWN), with no dropped work and no fault",
-    done && data.blueprintFinished === "1" && data.blueprintReason === "condition" && data.blueprintResult === "ALL RINGS DOWN" && data.blueprintBanner === "ALL RINGS DOWN" && data.blueprintDropped === "0" && data.blueprintFault === "0" && Number(data.blueprintTime) > 0 && Number(data.blueprintSteps) > 0,
+    done && data.blueprintFinished === "1" && data.blueprintReason === "condition" && data.blueprintResult === "ALL RINGS DOWN" && data.blueprintBanner === "All rings down." && data.blueprintDropped === "0" && data.blueprintFault === "0" && Number(data.blueprintTime) > 0 && Number(data.blueprintSteps) > 0,
     `(finished=${done}, ${JSON.stringify(Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith("blueprint"))))})`,
   );
 }
@@ -30287,14 +30287,13 @@ await smokeBlock("lab-stage-name", async () => {
       check(`run verdict (es): Classic's region says the card's line, then the big banner (${words.es.Simulator.canvasEscaped})`, said && lineOf("es").test(after.line ?? "") && after.status === `${after.line}. ${words.es.Simulator.canvasEscaped}`, `(${JSON.stringify({ status: after.status, line: after.line })})`);
     }
     // (b2) (M3 review) the winner cards drawn without a plate layer, their titles as drawn without the trophy: Fight League's end
-    // card over the arena ("THOR WINS!", "¡GANA LOKI!"), String Battle's banner ("VIOLET WINS") and Territory's ("VORTEX WYGRYWA")
+    // card over the arena ("Thor wins.", "Gana Loki."), String Battle's banner ("VIOLET WINS") and Territory's ("VORTEX WYGRYWA")
     {
-      const up = (s) => s.toLocaleUpperCase();
       const either = (...parts) => new RegExp(`^(${parts.join("|")})$`);
       const named = (template, slot) => escape(template).replace(escape(slot), "\\S.*");
       for (const [l, mode, what, card] of [
-        ["en", "fightLeague", "Fight League's end card", (W) => either(named(up(W.FightLeague.canvasWins), "[NAME]"), named(up(W.FightLeague.canvasWinTeam), "[NAMES]"), escape(up(W.FightLeague.canvasDraw)), escape(up(W.FightLeague.canvasDoubleKo)))],
-        ["es", "fightLeague", "Fight League's end card", (W) => either(named(up(W.FightLeague.canvasWins), "[NAME]"), named(up(W.FightLeague.canvasWinTeam), "[NAMES]"), escape(up(W.FightLeague.canvasDraw)), escape(up(W.FightLeague.canvasDoubleKo)))],
+        ["en", "fightLeague", "Fight League's end card", (W) => either(named(W.FightLeague.canvasWins, "[name]"), named(W.FightLeague.canvasWinTeam, "[names]"), escape(W.FightLeague.canvasDraw), escape(W.FightLeague.canvasDoubleKo))],
+        ["es", "fightLeague", "Fight League's end card", (W) => either(named(W.FightLeague.canvasWins, "[name]"), named(W.FightLeague.canvasWinTeam, "[names]"), escape(W.FightLeague.canvasDraw), escape(W.FightLeague.canvasDoubleKo))],
         ["en", "stringBattle", "String Battle's winner banner", (W) => either(named(W.Simulator.canvasSbWins, "[name]"), escape(W.Simulator.canvasSbDraw))],
         ["pl", "territory", "Territory's winner banner", (W) => either(named(W.Territory.canvasWins, "[name]"), escape(W.Territory.canvasDraw))],
       ]) {

@@ -34,8 +34,8 @@ export function drawPlates(ctx: CanvasRenderingContext2D, text: FlTextCache, vie
     }
   } else for (const f of view.fighters) sides.push({ names: f.row.name, color: flNameColor(f.row.body, f.row.accent) });
   const style = (color: string): FlTextStyle => ({ role: "display", color, stroke: INK, strokeK: 0.1 });
-  const parts = sides.map((s) => text.upperOf(s.names));
-  const sepW = text.width(SEP.toUpperCase(), 0.7 * fs, style("#ffffff"));
+  const parts = sides.map((s) => s.names);
+  const sepW = text.width(SEP, 0.7 * fs, style("#ffffff"));
   let total = 0;
   for (const p of parts) total += text.width(p, fs, style("#ffffff"));
   total += sepW * Math.max(0, parts.length - 1);
@@ -45,12 +45,12 @@ export function drawPlates(ctx: CanvasRenderingContext2D, text: FlTextCache, vie
     const pw = text.draw(ctx, parts[i], x, lay.topY, fs * k, style(sides[i].color), "left");
     x += pw;
     if (i < parts.length - 1) {
-      x += text.draw(ctx, SEP.toUpperCase(), x, lay.topY, 0.7 * fs * k, style("#ffffff"), "left");
+      x += text.draw(ctx, SEP, x, lay.topY, 0.7 * fs * k, style("#ffffff"), "left");
     }
   }
   const div = view.fighters[0].row.division;
   const sameDivision = view.fighters.every((f) => f.row.division === div);
-  if (sameDivision) text.draw(ctx, text.upperOf(L.division(div)), lay.centerX, lay.topY + 0.95 * fs, lay.subFontSize, { role: "ui", color: "#ffffff", stroke: INK, strokeK: 0.14, weight: 700 }, "center", lay.maxWidth);
+  if (sameDivision) text.draw(ctx, L.division(div), lay.centerX, lay.topY + 0.95 * fs, lay.subFontSize, { role: "ui", color: "#ffffff", stroke: INK, strokeK: 0.14, weight: 700 }, "center", lay.maxWidth);
   // the bottom plate: who wins, sudden death, the winner
   let bottom = L.whoWins;
   let color = "#ffffff";
@@ -66,7 +66,7 @@ export function drawPlates(ctx: CanvasRenderingContext2D, text: FlTextCache, vie
     bottom = L.suddenDeath;
     color = "#fca5a5";
   }
-  text.draw(ctx, text.upperOf(bottom), lay.centerX, lay.bottomY, fs, style(color), "center", lay.maxWidth);
+  text.draw(ctx, bottom, lay.centerX, lay.bottomY, fs, style(color), "center", lay.maxWidth);
   text.scale = prev;
   return true;
 }

@@ -1,11 +1,10 @@
 import type { FightLeagueView, FlFighter } from "@/lib/physics/modes/fightLeague";
 import { flFitBoxName, flNameColor, type FlBoxLayout, type FlHudLayout, type FlNameFit } from "@/lib/physics/modes/fightLeagueFx";
 import type { FlBodiesPainter } from "./bodies";
-import type { FlFrame, FightLeagueLabels } from "./frame";
+import { flDrawnName, type FlFrame, type FightLeagueLabels } from "./frame";
 import { INK } from "./palette";
 import { SpriteCache, TWO_PI, makeSprite, roundRectPath, starPath } from "./sprites";
 import { NUM_TEXT, flFontEpoch, type FlTextStyle } from "./text";
-import { flShortName } from "@/lib/physics/modes/fightLeagueRoster";
 import type { FlWeaponsPainter } from "./weapons";
 import type { FlShowsPainter } from "./shows"; // --- fl-overhaul --- (Stage 5)
 
@@ -248,7 +247,7 @@ export class FlHudPainter {
       const maxW = (inline ? 0.17 : stacked ? 0.3 : 0.4) * lay.side;
       // --- low-findings-2 --- fitted like an ability name: smaller down to the band's readability floor, then condensed, then
       // ellipsised – never squeezed uniformly under the floor
-      const fit = this.bandNameFit(fr, f, inline ? flShortName(f.row) : f.row.name, lay.nameFs, lay.nameMin, maxW);
+      const fit = this.bandNameFit(fr, f, inline ? flDrawnName(f.row) : f.row.name, lay.nameFs, lay.nameMin, maxW);
       if (lay.side > 0) this.bandNameMin = Math.min(this.bandNameMin, fit.size / lay.side);
       const w = fr.text.drawCondensed(ctx, fit.text, tx, ny, fit.size, this.nameStyle(fr, f), right ? "right" : "left", fit.squeeze, alpha);
       if (!f.alive) {
@@ -294,7 +293,7 @@ export class FlHudPainter {
     const cx = ox + lay.side / 2;
     // (--- fl-overhaul --- Stage 5: a show's column instead – a series' score and pips, a bracket's round, a boss rush's wave)
     const showColumn = !!shows && view.show && view.show.kind !== "single" && shows.drawBandColumn(ctx, fr, view, L, lay, ox, oy);
-    if (!showColumn && n === 2 && now >= view.introMs) fr.text.draw(ctx, fr.text.upperOf(L.vs), cx, oy + lay.vsY, lay.vsFs, { role: "display", color: hud.muted, stroke: null }, "center");
+    if (!showColumn && n === 2 && now >= view.introMs) fr.text.draw(ctx, L.vs, cx, oy + lay.vsY, lay.vsFs, { role: "display", color: hud.muted, stroke: null }, "center");
     this.drawTimer(ctx, fr, view, lay, cx, oy);
     this.drawLeadBar(ctx, fr, view, lay, ox, oy);
     return oy + lay.band;

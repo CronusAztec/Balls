@@ -96,6 +96,7 @@ import { DEFAULT_SPIRAL_GLASS_LABELS, SPIRAL_GLASS_DATA_KEYS, SpiralGlassDataset
 import { DEFAULT_SONG_RING_LABELS, SONG_RING_DATA_KEYS, SongRingDataset, SongRingLayer, completeSeconds, type SongRingLabels, type SongRingRenderOptions } from "./songRingRenderer";
 import { DEFAULT_SAND_PLATE_LABELS, SAND_PLATE_DATA_KEYS, SandPlateDataset, SandPlateLayer, sandPlateBannerShows, type SandPlateLabels } from "./sandPlateRenderer"; // --- sand-plate ---
 // --- blueprint --- Mode Lab: a Blueprint's arena, tiles, obstacles, ball labels, HUD and end banner
+import { blueprintHouseColor } from "./blueprintHouseRenderer"; // --- plate-redesign ---
 import { BLUEPRINT_DATA_KEYS, BlueprintDataset, BlueprintLayer, DEFAULT_BLUEPRINT_LABELS, type BlueprintLabels, type BlueprintRenderOptions } from "./blueprintRenderer";
 // --- beat-drop --- Beat Drop: the dark scene, the obstructions, the ball's squash and trail, the landing effects and the HUD
 import { BEAT_DROP_DATA_KEYS, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, writeBeatDropDataset, type BeatDropLabels, type BeatDropRenderOptions } from "./beatDropRenderer";
@@ -2101,6 +2102,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (dropHouse) {
         dropHouseNotes.note(engine.getDropView(), obstacles, engine.getBalls(), engine.getDropSettings().sizeVariation);
         drawDropHouse(ctx, engine.getDropView(), obstacles, dropHouseNotes, dropHouse);
+      } else if (house && journeyView) {
+        // --- plate-redesign --- (the Journey in the house look: its layer draws the pegs and walls with the stages, each in the colour of its place on the way: journeyHouseRenderer.ts)
       } else if (obstacles.length > 0) {
         const nowMs = Date.now();
         if (obstacleHitAges.length < obstacles.length) obstacleHitAges = new Float64Array(obstacles.length);
@@ -2455,6 +2458,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         journeyRender.gapSize = engine.config.gapSize;
         journeyRender.ballRadius = drawnBalls[0]?.radius ?? (engine.config.ballRadius || 8);
         journeyRender.stageLabels = p.journeyHud; // --- templates --- (AI studio step 4b) the stage names at the wall are the overlay's
+        journeyRender.obstacles = obstacles; // --- plate-redesign --- (the house look draws them with the stages)
+        journeyRender.obstacleHits = engine.getObstacleHits();
         journeyLayer.drawWorld(ctx, journeyView, journeyRender, JL.journey ?? DEFAULT_JOURNEY_LABELS, size.height);
       }
       // --- gerald-bullseye --- Bullseye: the bumper rings, the landing line, the target and the launcher under the balls.
@@ -2539,6 +2544,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         jrRender.showTrails = p.showTrails;
         jrRender.bodyColor = p.rainbowBall ? `hsl(${Math.floor((0.08 * time) % 360)}, 100%, 55%)` : (drawnBalls[0]?.color ?? "#ffffff");
         jrRender.ownFace = !faces.isActive(); // --- runner-look --- (the cube's own eyes, unless a character's face is on it)
+        jrRender.trailThickness = p.trailThickness; // --- plate-redesign --- (the Beat Runner's flat tail in the house look)
         if (rrView) rrLayer.drawWorld(ctx, rrView, jrRender);
         if (pdView) pdLayer.drawWorld(ctx, pdView, jrRender);
       }
@@ -2936,7 +2942,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         hoopsLayer.draw(ctx, hoopsView, hoopsRenderTimeMs(engine.getElapsedMs(), engine.getStepRemainderMs(), accumulator, hoopsView.stepMs), hoopsRender);
       }
       // --- unlimited --- thousands of balls (or one too big for the sprites): plain discs, one path per colour
-      else if (unlimitedLayer.wantsPlain(balls, unlimitedView)) unlimitedLayer.drawPlainBalls(ctx, balls, (ball) => (isColorMatch && matchColor ? matchColor : teamLayer.colorOf(ball) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) /* --- plate-redesign --- */ : cvHouseColor ?? ball.color)));
+      else if (unlimitedLayer.wantsPlain(balls, unlimitedView)) unlimitedLayer.drawPlainBalls(ctx, balls, (ball) => (isColorMatch && matchColor ? matchColor : teamLayer.colorOf(ball) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) /* --- plate-redesign --- */ : cvHouseColor ?? (house && blueprintView ? blueprintHouseColor(ball.color) /* --- plate-redesign --- (Mode Lab: the default palette's colours from the ordered set) */ : ball.color))));
       else balls.forEach((ball, index) => {
         // --- review fix (blueprint) --- a ball whose position or radius is not a finite number (a stranger's link may make one
         // for a sub-step) is not drawn: a gradient on it would throw and stop the frame loop (the plain path skips it the same way)
@@ -2946,12 +2952,17 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const teamSprite = isColorMatch || customImage ? null : teamLayer.spriteOf(ball);
         // --- review fix (blueprint) --- Mode Lab's balls wear their palette colour (a team, a tier): never the Rainbow Ball's
         // (--- plate-redesign --- Colour Sort in the house look: a ball's colour is its colour's place in the ordered set)
-        const color = houseBrush ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) : cvHouseColor ? cvHouseColor : dropHouse ? dropHouseBallColor(ball, dropSpread) /* --- plate-redesign --- (Ball Drop: the ball in its note's colour, by the ramp) */ : house && vortexView ? vortexLayer.houseBallColor(vortexView, ball.x, ball.y) /* --- plate-redesign --- (the Sound Vortex: by its depth) */ : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
+        const color = houseBrush ?? (isColorMatch && matchPaint ? matchPaint : teamColor) ?? (csHouse ? colourSortHouseColor(csHouse, ball.color) : cvHouseColor ? cvHouseColor : dropHouse ? dropHouseBallColor(ball, dropSpread) /* --- plate-redesign --- (Ball Drop: the ball in its note's colour, by the ramp) */ : house && vortexView ? vortexLayer.houseBallColor(vortexView, ball.x, ball.y) /* --- plate-redesign --- (the Sound Vortex: by its depth) */ : house && blueprintView ? blueprintHouseColor(ball.color) /* --- plate-redesign --- (Mode Lab: a colour the Blueprint's look leaves to the default palette is the ordered set's of that name; one it names stays) */ : p.rainbowBall && !blueprintView ? rainbowColors[index] : swarmView ? swarmLayer.colorOf(ball, swarmView) /* --- multiply-race --- its generation's colour */ : ball.color);
         if (house && index === 0) housePathColor = color; // --- plate-redesign --- (the last line's colour: the ball's own)
         // Trail
         // --- blueprint --- Mode Lab: a Blueprint's look decides (look.trail): a streak in the ball's own colour, never the rainbow
         if (blueprintView) {
-          if (p.showTrails && index < 30 && blueprintView.bp?.look.trail) blueprintLayer.drawTrail(ctx, ball, color, p.trailThickness);
+          if (p.showTrails && index < 30 && blueprintView.bp?.look.trail) {
+            // --- plate-redesign --- (the house look's tail: flat, tapering, shorter the more balls there are; houseFeed.ts)
+            const len = ball.trail.length;
+            if (house && len > 1) drawHouseTail(ctx, len, (i) => ball.trail[(ball.trailIndex + i) % len], ball.radius, color, p.trailThickness, Math.max(houseTailFrom(len, ball.radius, Math.min(size.width, size.height)), houseSwarmTailFrom(len, balls.length)));
+            else if (!house) blueprintLayer.drawTrail(ctx, ball, color, p.trailThickness);
+          }
         } else if (p.showTrails && index < 30 && ball.trail.length > 1) {
           const intensity = personality.trailIntensity;
           const len = ball.trail.length;
@@ -3187,7 +3198,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- jdm-arena-games --- faces on the squares
       if (faces.isActive() && arenaView) faces.drawOverlays(ctx, balls, arenaLayer.bodyColor, { shape: "square", countdown: false });
       if (faces.isActive() && flView) faces.drawOverlays(ctx, flLayer.faceBalls(balls, flView), flLayer.bodyColor, null); // --- fight-league --- faces on the fighters (--- fl-overhaul --- where they are drawn)
-      if (faces.isActive() && rrView && rrView.alive) faces.drawOverlays(ctx, balls, jrBodyColor, { shape: "square", countdown: false }); // --- jdm-rhythm-runner --- a face on the square
+      if (faces.isActive() && rrView && rrView.alive && !house /* --- plate-redesign --- (the house look's square has no face) */) faces.drawOverlays(ctx, balls, jrBodyColor, { shape: "square", countdown: false }); // --- jdm-rhythm-runner --- a face on the square
 
       if (mergeRingView) mergeRingLayer.drawBodies(ctx, mergeRingView, balls, mergeRingRender); // --- merge-ring --- the tier bodies, rims and emblems over the balls (the emblem alone over a face, an emoji or an image)
       // --- gerald-glass --- the shards of shattered panes fly over the ball.
@@ -3407,7 +3418,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- gerald-multipliers --- stat badges, SLOW-MO and the HOME counter, inside the square the recorder crops to (so exports
       // have them), clear of the teams' scoreboard in a top corner of the same square
       multHudTop = -1;
-      if (multView.active) {
+      // (--- plate-redesign --- the Journey in the house look: no pills over the picture, a gate's row says what it did)
+      if (multView.active && !(house && journeyView)) {
         const sq = Math.min(size.width, size.height);
         const avoid = teamLayer.isActive() && teamLayer.scoreboardRect(ctx, size.width, size.height, teamInset, scoreboardBox) ? scoreboardBox : null;
         multHudTop = drawMultiplierHud(ctx, multView, multLabels, cx - sq / 2, cy - sq / 2, sq, engine.getElapsedMs(), multBoard, avoid, multTopOut, realTimeLive || (offline && !engine.slowMotionOn()) ? engine.getStepTimeScale() : 1); // --- slow-motion --- (the switch off, live or exported: the dilation the steps repay is no SLOW-MO)
@@ -3793,6 +3805,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (--- templates --- AI studio step 4b: the overlay's card, gone with it – the door marked HOME is the picture's)
         if (journeyView && journeyView.homeReached && p.journeyHud) {
           const JL = L.journey ?? DEFAULT_JOURNEY_LABELS;
+          // --- plate-redesign --- (the house look's result on a route with a bullseye: the score, under the stages and the time; any other route's line splits into the time under the stages)
+          const jPoints = house && journeyView.score > 0 ? counterOfText(JL.score(journeyView.score)) : null;
+          if (jPoints) resultInParts(jPoints.value, JL.homeSub(journeyView.stages.length, (journeyView.homeAtMs / 1000).toFixed(1), 0), jPoints.unit);
           bigBanner(JL.homeTitle, JL.homeSub(journeyView.stages.length, (journeyView.homeAtMs / 1000).toFixed(1), journeyView.score), "#a3e635", 0.27); // --- end-banner --- (where the stage banners were: above the door and its sign)
         }
         // --- gerald-bullseye --- Bullseye: every shot has landed – the total and the best shot (from the last landing, through the hold)
