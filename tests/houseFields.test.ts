@@ -279,7 +279,6 @@ describe("a ruled list (sideHouse.ts drawHouseList)", () => {
     expect(drawHouseList(recorder().g, rows(8), 0, 100, 200, 300, 900, h)).toBe(0);
   });
 
-  it("drops the names of every row together where the longest does not fit, and keeps the squares and the numbers", () => {
   it("sets the names in the clip's narrow face, all together, where the longest nearly fits, then a little smaller, and leaves the numbers as they are", () => {
     const h = beginHouse(SIDE);
     const near = rows(2).map((r, i) => ({ ...r, name: i === 0 ? "Bursztynowy" : "Bo" }));
@@ -304,6 +303,7 @@ describe("a ruled list (sideHouse.ts drawHouseList)", () => {
     expect(steps).toEqual(["wide", "narrow", "none"]);
   });
 
+  it("drops the names of every row together where the longest does not fit, and keeps the squares and the numbers", () => {
     const h = beginHouse(SIDE);
     const rec = recorder();
     const long = rows(2).map((r, i) => ({ ...r, name: i === 0 ? "A name far too long for this list" : "Bo" }));

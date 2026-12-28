@@ -321,6 +321,13 @@ describe("the Beat Runner", () => {
     expectFlat(rec.ctx, rec.drawn, "runner end");
   });
 
+  it("wears the face a visitor chose, in the look too: only the mode's own old face stays out", () => {
+    // (the page draws a chosen face over the bodies, one call for every look; the renderer's own needs `ownFace`, above)
+    const page = read("src/components/simulator/Canvas.tsx").split("\n").filter((line) => /faces\.isActive\(\) && rrView\b/.test(line));
+    expect(page).toHaveLength(1);
+    expect(page[0].slice(0, page[0].indexOf("faces.drawOverlays"))).not.toContain("house");
+  });
+
   it("stays today's picture outside the look: the sky, the face and the glow", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.runner);

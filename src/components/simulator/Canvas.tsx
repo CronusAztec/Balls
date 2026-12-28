@@ -3198,7 +3198,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- jdm-arena-games --- faces on the squares
       if (faces.isActive() && arenaView) faces.drawOverlays(ctx, balls, arenaLayer.bodyColor, { shape: "square", countdown: false });
       if (faces.isActive() && flView) faces.drawOverlays(ctx, flLayer.faceBalls(balls, flView), flLayer.bodyColor, null); // --- fight-league --- faces on the fighters (--- fl-overhaul --- where they are drawn)
-      if (faces.isActive() && rrView && rrView.alive && !house /* --- plate-redesign --- (the house look's square has no face) */) faces.drawOverlays(ctx, balls, jrBodyColor, { shape: "square", countdown: false }); // --- jdm-rhythm-runner --- a face on the square
+      if (faces.isActive() && rrView && rrView.alive) faces.drawOverlays(ctx, balls, jrBodyColor, { shape: "square", countdown: false }); // --- jdm-rhythm-runner --- a face on the square (--- plate-redesign --- the visitor's own in every look; the house look only leaves out the mode's old one)
 
       if (mergeRingView) mergeRingLayer.drawBodies(ctx, mergeRingView, balls, mergeRingRender); // --- merge-ring --- the tier bodies, rims and emblems over the balls (the emblem alone over a face, an emoji or an image)
       // --- gerald-glass --- the shards of shattered panes fly over the ball.
