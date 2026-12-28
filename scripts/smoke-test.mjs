@@ -26494,9 +26494,6 @@ await smokeBlock("export-result", async () => {
         await p.waitForTimeout(1500);
       }
       // (S2 review) from a page scrolled down: by some pixels, or ("bar") just as far as shows the bar's Fast export whole.
-      // (--- sideways-phone --- round four S3.3) Or ("frame") as far as brings the stage frame's top to the header's bottom, the
-      // most a finished run's card scrolls the page (RunEndCard.tsx): held sideways at 844 × 390 the bar's Fast export is on
-      // the first screen now, so "bar" no longer scrolls there
       if (scroll === "bar")
         await p.evaluate(() => {
           const r = document.querySelector(".studio-transport [data-fast-export] button")?.getBoundingClientRect();
