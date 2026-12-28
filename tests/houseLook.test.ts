@@ -192,7 +192,7 @@ describe("the canvas' wiring of the house look", () => {
   });
 
   it("turns the look's light off through the switches the mode renderers already read, and sets the line weight", () => {
-    for (const line of ["houseProps.showGlow = false;", "houseProps.showWallGlow = false;", "houseProps.reactiveBackground = false;", "houseProps.wallThickness = clipLine(Math.min(sizeRef.current.width, sizeRef.current.height));"]) expect(canvas).toContain(line);
+    for (const line of ["houseProps.showGlow = false;", "houseProps.showWallGlow = false;", "houseProps.reactiveBackground = false;", "houseProps.wallThickness = houseStartWeight(clipLine(Math.min(sizeRef.current.width, sizeRef.current.height)), houseStruck, houseGap);"]) expect(canvas).toContain(line);
     // a copy, never the page's own props: the visitor's settings are not written
     expect(canvas).toContain("Object.assign(houseProps, pIn);");
     expect(canvas).not.toMatch(/propsRef\.current\.(showGlow|showWallGlow|wallThickness) = /);

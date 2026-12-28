@@ -48,6 +48,18 @@ export const HOUSE_MODES: readonly string[] = [
   "multipliers", // (multiplierRenderer.ts)
   "colourSort", // (colourSortRenderer.ts)
   "conveyor", // (conveyorRenderer.ts)
+  "drop", // (the music modes: the note is the event, houseEvents.ts)
+  "beatDrop",
+  "beatMachine",
+  "songRing",
+  "vortex",
+  "pendulum", // (the loop and pattern modes: the ramp by pitch, height or interval, the pattern closing as the event)
+  "polyrhythm",
+  "doublePendulum",
+  "orbGrid",
+  "starChords",
+  "hoops",
+  "ellipseFoci",
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

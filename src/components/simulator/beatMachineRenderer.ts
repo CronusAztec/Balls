@@ -2,6 +2,10 @@ import { isPhraseStart, type BeatMachineView } from "@/lib/physics/modes/beatMac
 import { BM_TIME_EPS, marblePosition, marbleState, stairsPosition, type BeatMachinePlan } from "@/lib/simulation/beatMachinePlan";
 import { frequencyToMidi } from "@/lib/audio/scales";
 import { BEAT_MACHINE_LOOKS } from "@/lib/physics/beatMachine"; // --- stage-fill ---
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { drawHouseDisc, drawHouseTaper, houseNoteColor, houseSettle, houseStruck, houseSwell, pitchShare } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- beat-machine --- Beat Machines' picture (lib/physics/modes/beatMachine.ts runs it), drawn in world px under the page's
@@ -109,6 +113,32 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+// --- plate-redesign --- Beat Machines in the house look (lib/clipLook.ts; the note as an event: houseEvents.ts)
+/*
+ * One flat ground over the whole frame: no backdrop of the machine's own, no lights behind the keys (the two ovals read as
+ * a fault), no panel, no dot grid, and nothing painted into an export's bars. The machine is lines: the floor and the top
+ * rail in bone at the look's weight, the lift, its rungs and the tubes 3 px guides. A key waits in the waiting bone, the
+ * key of the next note is bone, and a struck key is the event: its note's colour by the ramp (vermilion the lowest bar,
+ * through amber, to bone the highest) at full strength, swelling, with one 3 px ring from where the marble struck, and it
+ * settles. A marble is a flat disc in its key's note colour, its trail a flat taper. The staircase follows the same rules:
+ * bone steps that wait, the landed step in its note's colour, one vermilion ball.
+ */
+/** How much a struck key (or a landed step) swells, and how long its settling takes (s). */
+export const BM_HOUSE_SWELL = 0.14;
+export const BM_HOUSE_STRUCK_SEC = 0.45;
+
+/** The pitch share of each of `hz` among them all (0 the lowest, 1 the highest). */
+export function beatMachineShares(hz: readonly number[]): number[] {
+  let low = Infinity;
+  let high = 0;
+  for (const f of hz) {
+    if (f > 0 && f < low) low = f;
+    if (f > high) high = f;
+  }
+  return hz.map((f) => pitchShare(f, low, high));
+}
+// --- end plate-redesign ---
+
 export class BeatMachineLayer {
   /** --- stage-fill --- The last stage drawn filled the whole frame (the export's bars follow it: paintExportBackdrop()). */
   fillsFrame = false;
@@ -138,15 +168,313 @@ export class BeatMachineLayer {
   /** The machine – everything under the balls – at simulation time `t` (s). */
   drawStage(ctx: CanvasRenderingContext2D, view: BeatMachineView, t: number, opts: BeatMachineRenderOptions) {
     this.fillsFrame = false; // --- stage-fill --- (the marble machine's stage sets it)
+    const house = houseFrame(); // --- plate-redesign --- (the house look: the flat ground stays, in the square and in an export's bars)
     if (view.plan.stairs) {
       this.rungsDrawn = 0;
       this.marblesDrawn = 0;
-      this.drawStairs(ctx, view, view.plan, t, opts);
+      if (house) this.drawHouseStairs(ctx, view, view.plan, t, house);
+      else this.drawStairs(ctx, view, view.plan, t, opts);
     } else if (view.plan.marbles) {
       this.litDot = -1;
-      this.drawMachine(ctx, view, view.plan, t, opts);
+      if (house) this.drawHouseMachine(ctx, view, view.plan, t, house);
+      else this.drawMachine(ctx, view, view.plan, t, opts);
     }
   }
+
+  // --- plate-redesign ---
+  /** A trail's points, the newest first (kept: a frame makes no array). */
+  private readonly trailX = new Float64Array(Math.max(BM_TRAIL_POINTS, BM_MARBLE_TRAIL_POINTS) + 1);
+  private readonly trailY = new Float64Array(Math.max(BM_TRAIL_POINTS, BM_MARBLE_TRAIL_POINTS) + 1);
+  /** The pitch shares of the plan's bars or steps, made once a plan. */
+  private sharesOf: BeatMachinePlan | null = null;
+  private shares: number[] = [];
+  private noteShares(plan: BeatMachinePlan): number[] {
+    if (this.sharesOf === plan) return this.shares;
+    this.sharesOf = plan;
+    this.shares = beatMachineShares(plan.marbles ? plan.marbles.bars.map((bar) => bar.frequency) : plan.stairs ? plan.stairs.steps.map((step) => step.frequency) : []);
+    return this.shares;
+  }
+
+  /** The staircase in the house look: the track a guide, the steps bone that wait, the landed step in its note's colour, the progress dots flat. */
+  private drawHouseStairs(ctx: CanvasRenderingContext2D, view: BeatMachineView, plan: BeatMachinePlan, t: number, h: HouseFrame) {
+    const s = plan.stairs!;
+    const k = view.frame.scale;
+    const b = plan.bbox;
+    const px = this.wx(view, b.x0 - BM_PANEL_PAD);
+    const py = this.wy(view, b.y0 - BM_PANEL_PAD);
+    const pw = (b.x1 - b.x0 + 2 * BM_PANEL_PAD) * k;
+    const ph = (b.y1 - b.y0 + 2 * BM_PANEL_PAD) * k;
+    const shares = this.noteShares(plan);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (s.track) {
+      const tr = s.track;
+      const off = s.radius;
+      ctx.beginPath();
+      for (let i = 0; i < tr.x.length; i++) {
+        const a = Math.max(0, i - 1);
+        const c = Math.min(tr.x.length - 1, i + 1);
+        let dx = tr.x[c] - tr.x[a];
+        let dy = tr.y[c] - tr.y[a];
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len;
+        dy /= len;
+        const x = this.wx(view, tr.x[i] + dy * off);
+        const y = this.wy(view, tr.y[i] - dx * off);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.lineWidth = h.hair;
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.stroke();
+    }
+    if (s.hook) {
+      ctx.beginPath();
+      ctx.arc(this.wx(view, s.hook.x), this.wy(view, s.hook.y), s.radius * 1.45 * k, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.lineWidth = h.hair;
+      ctx.strokeStyle = h.waiting;
+      ctx.stroke();
+    }
+    let glowing = 0;
+    for (let i = 0; i < s.steps.length; i++) {
+      const st = s.steps[i];
+      const since = sinceNote(view, i, t);
+      if (since < BM_GLOW_SEC) glowing++;
+      const struck = houseStruck(since, BM_HOUSE_STRUCK_SEC);
+      const swell = houseSwell(struck, BM_HOUSE_SWELL);
+      const w = s.stepW * k * swell;
+      const tall = Math.max(s.stepH * k, h.line) * houseSwell(struck, 0.8);
+      ctx.beginPath();
+      roundRect(ctx, this.wx(view, st.x) - w / 2, this.wy(view, st.y) - tall / 2, w, tall, tall / 2);
+      ctx.fillStyle = houseSettle(houseNoteColor(shares[i] ?? 0.5), h.waiting, struck);
+      ctx.fill();
+    }
+    // the progress dots under the steps: the step just played bone, the others ghosts
+    const n = s.steps.length;
+    const P = plan.loopSec;
+    const tl = t - Math.floor((t + BM_TIME_EPS) / P) * P;
+    const lit = Math.min(n - 1, Math.floor((tl + BM_TIME_EPS) / plan.beatSec));
+    this.litDot = lit;
+    const gap = Math.min(0.03, (pw / k - 0.04) / Math.max(1, n));
+    const dotR = Math.max(1.2, Math.min(0.006, gap * 0.28) * k);
+    const y = py + ph + 0.045 * k;
+    const x0 = px + pw / 2 - ((n - 1) * gap * k) / 2;
+    for (let i = 0; i < n; i++) drawHouseDisc(ctx, x0 + i * gap * k, y, i === lit ? dotR * 1.25 : dotR, i === lit ? h.color : CLIP.ghost);
+    ctx.restore();
+    this.glowing = glowing;
+  }
+
+  /** The staircase's ball in the house look: one flat vermilion disc, its trail a flat taper of the exact flight. */
+  private drawHouseStairsBall(ctx: CanvasRenderingContext2D, view: BeatMachineView, plan: BeatMachinePlan, t: number) {
+    const r = plan.stairs!.radius * view.frame.scale;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    stairsPosition(plan, t, POINT);
+    const x = this.wx(view, POINT.x);
+    const y = this.wy(view, POINT.y);
+    let n = 0;
+    this.trailX[n] = x;
+    this.trailY[n++] = y;
+    for (let i = 1; i <= BM_TRAIL_POINTS; i++) {
+      const at = t - i * BM_TRAIL_STEP_SEC;
+      if (at < 0) break;
+      stairsPosition(plan, at, POINT);
+      this.trailX[n] = this.wx(view, POINT.x);
+      this.trailY[n++] = this.wy(view, POINT.y);
+    }
+    drawHouseTaper(ctx, this.trailX, this.trailY, n, r, CLIP.vermilion);
+    drawHouseDisc(ctx, x, y, r, CLIP.vermilion);
+    ctx.restore();
+  }
+
+  /** The marble machine in the house look: lines on the flat ground, bone keys, a struck key in its note's colour. */
+  private drawHouseMachine(ctx: CanvasRenderingContext2D, view: BeatMachineView, plan: BeatMachinePlan, t: number, h: HouseFrame) {
+    const m = plan.marbles!;
+    const k = view.frame.scale;
+    const r = m.radius;
+    const shares = this.noteShares(plan);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    // the lift: two rails and the rungs moving up, guides
+    const railHalf = 1.7 * r;
+    const liftL = this.wx(view, m.liftX - railHalf);
+    const liftR = this.wx(view, m.liftX + railHalf);
+    const footY = m.floorBallY + r;
+    const topY = m.railY - r;
+    ctx.beginPath();
+    ctx.moveTo(liftL, this.wy(view, m.floorY));
+    ctx.lineTo(liftL, this.wy(view, topY));
+    ctx.moveTo(liftR, this.wy(view, m.floorY));
+    ctx.lineTo(liftR, this.wy(view, topY));
+    const height = footY - (m.railY + r);
+    const first = Math.ceil((t - height / m.liftSpeed) / m.rungSec - 1e-9);
+    const last = Math.floor(t / m.rungSec + 1e-9);
+    let rungs = 0;
+    for (let i = Math.max(first, last - 400); i <= last; i++) {
+      const y = footY - (t - i * m.rungSec) * m.liftSpeed;
+      if (y < m.railY + r - 1e-9 || y > footY + 1e-9) continue;
+      const wy = this.wy(view, y);
+      ctx.moveTo(liftL, wy);
+      ctx.lineTo(liftR, wy);
+      rungs++;
+    }
+    ctx.lineWidth = h.hair;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.stroke();
+    this.rungsDrawn = rungs;
+    // the tubes: guides, each with a bone cap
+    const half = r + 0.003;
+    ctx.beginPath();
+    for (const tube of m.tubes) {
+      const l = this.wx(view, tube.x - half) - 0.5 * h.hair;
+      const rr = this.wx(view, tube.x + half) + 0.5 * h.hair;
+      const top = this.wy(view, tube.topY);
+      const bottom = this.wy(view, tube.exitY + r);
+      ctx.moveTo(l, top);
+      ctx.lineTo(l, bottom);
+      ctx.moveTo(rr, top);
+      ctx.lineTo(rr, bottom);
+    }
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.stroke();
+    ctx.beginPath();
+    for (const tube of m.tubes) {
+      const y = this.wy(view, tube.exitY + r + 0.002) + 0.5 * h.hair;
+      ctx.moveTo(this.wx(view, tube.x - half - 0.003) - h.hair, y);
+      ctx.lineTo(this.wx(view, tube.x + half + 0.003) + h.hair, y);
+    }
+    ctx.strokeStyle = h.color;
+    ctx.stroke();
+    // the floor and the top rail: what the marbles roll on, in bone at the look's weight
+    ctx.lineWidth = h.line;
+    ctx.strokeStyle = h.color;
+    ctx.beginPath();
+    ctx.moveTo(this.wx(view, m.floorLeft), this.wy(view, m.floorY) + 0.5 * h.line);
+    ctx.lineTo(this.wx(view, m.floorRight), this.wy(view, m.floorY) + 0.5 * h.line);
+    ctx.moveTo(this.wx(view, m.liftX + railHalf), this.wy(view, m.railY + r) + 0.5 * h.line);
+    ctx.lineTo(this.wx(view, m.railLeft - r), this.wy(view, m.railY + r) + 0.5 * h.line);
+    ctx.stroke();
+    // the next note's key, bone for the beat before its strike
+    const P = plan.loopSec;
+    const tl = P > 0 ? t - Math.floor((t + BM_TIME_EPS) / P) * P : 0;
+    const next = nextNoteAfter(plan, tl);
+    this.nextKey = next && next.wait <= BM_NEXT_BEATS * plan.beatSec ? next.slot : -1;
+    // the keys: flat bars hanging under the bar's top, where the marbles strike
+    const keyH = BM_KEY_TALL * m.barH;
+    const keyW = Math.min(m.barW, BM_KEY_W_SHARE * m.pitch);
+    const labels = this.keyLabels(plan);
+    let glowing = 0;
+    let rings = 0;
+    for (let b = 0; b < m.bars.length; b++) {
+      const bar = m.bars[b];
+      const since = sinceNote(view, b, t);
+      const struck = houseStruck(since, BM_HOUSE_STRUCK_SEC);
+      const dip = since < BM_DIP_SEC ? BM_DIP_UNITS * Math.sin((Math.PI * since) / BM_DIP_SEC) : 0;
+      if (since < BM_GLOW_SEC) glowing++;
+      const swell = houseSwell(struck, BM_HOUSE_SWELL);
+      const w = keyW * k * swell;
+      const tall = keyH * k * swell;
+      const x = this.wx(view, bar.x) - w / 2;
+      const y = this.wy(view, bar.top + dip) - (tall - keyH * k) / 2;
+      const note = houseNoteColor(shares[b] ?? 0.5);
+      ctx.beginPath();
+      roundRect(ctx, x, y, w, tall, 0.18 * w);
+      ctx.fillStyle = struck > 0 ? houseSettle(note, h.waiting, struck) : b === this.nextKey ? h.color : h.waiting;
+      ctx.fill();
+      if (labels.length > b && tall > 14) {
+        ctx.fillStyle = h.ground;
+        ctx.font = textFont(Math.round(Math.min(w * 0.62, tall * BM_KEY_LABEL)), 700);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labels[b], x + w / 2, y + 0.58 * tall);
+      }
+      // the strike's one ring, from the point of contact (farther on a phrase's first beat)
+      if (since < BM_RING_SEC) {
+        const u = since / BM_RING_SEC;
+        const accent = P > 0 && isPhraseStart(((view.lastNoteSec[b] % P) + P) % P / Math.max(1e-9, plan.beatSec));
+        const reach = (accent ? BM_ACCENT_REACH : BM_RING_REACH) * r * k;
+        const e = 1 - (1 - u) * (1 - u) * (1 - u);
+        ctx.strokeStyle = note;
+        ctx.globalAlpha = (1 - u) * (1 - u);
+        ctx.lineWidth = h.hair;
+        ctx.beginPath();
+        ctx.ellipse(this.wx(view, bar.x), this.wy(view, bar.top), Math.max(1, reach * (0.3 + 0.7 * e)), Math.max(1, 0.45 * reach * (0.3 + 0.7 * e)), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        rings++;
+      }
+    }
+    this.glowing = glowing;
+    this.rings = rings;
+    ctx.restore();
+  }
+
+  /** The marbles in the house look: flat discs in their key's note colour, a flat taper behind the ones in flight, one 3 px bone ring round the marble that plays next. */
+  private drawHouseMarbles(ctx: CanvasRenderingContext2D, view: BeatMachineView, plan: BeatMachinePlan, t: number, h: HouseFrame) {
+    const m = plan.marbles!;
+    const k = view.frame.scale;
+    const r = m.radius * k * BM_MARBLE_DRAWN;
+    const shares = this.noteShares(plan);
+    this.litMarble = -1;
+    let drawn = 0;
+    let trails = 0;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    for (let b = 0; b < m.tubes.length; b++) {
+      const color = houseNoteColor(shares[b] ?? 0.5);
+      const count = m.tubes[b].count;
+      for (let i = 0; i < count; i++) {
+        marblePosition(plan, b, i, t, MARBLE);
+        if (MARBLE.idle || MARBLE.segment > 1) continue;
+        trails++;
+        // (one flat taper along the flight a moment back)
+        let n = 0;
+        this.trailX[n] = this.wx(view, MARBLE.x);
+        this.trailY[n++] = this.wy(view, MARBLE.y);
+        for (let j = 1; j <= BM_MARBLE_TRAIL_POINTS; j++) {
+          const at = t - j * BM_MARBLE_TRAIL_SEC;
+          if (at < 0) break;
+          marblePosition(plan, b, i, at, TRAIL);
+          if (TRAIL.idle) break;
+          this.trailX[n] = this.wx(view, TRAIL.x);
+          this.trailY[n++] = this.wy(view, TRAIL.y);
+        }
+        drawHouseTaper(ctx, this.trailX, this.trailY, n, r, color);
+      }
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        marblePosition(plan, b, i, t, MARBLE);
+        const x = this.wx(view, MARBLE.x);
+        const y = this.wy(view, MARBLE.y);
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = color;
+      ctx.fill();
+      for (let i = 0; i < count; i++) {
+        marblePosition(plan, b, i, t, MARBLE);
+        const falling = !MARBLE.idle && MARBLE.segment === 0;
+        const waiting = b === this.nextKey && MARBLE.idle && MARBLE.slot === 0;
+        if (!falling && !waiting) continue;
+        if (waiting) {
+          ctx.strokeStyle = h.color;
+          ctx.lineWidth = h.hair;
+          ctx.beginPath();
+          ctx.arc(this.wx(view, MARBLE.x), this.wy(view, MARBLE.y), r + 1.5 * h.hair, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        this.litMarble = b;
+      }
+      drawn += count;
+    }
+    ctx.restore();
+    this.marblesDrawn = drawn;
+    this.trails = trails;
+  }
+  // --- end plate-redesign ---
 
   // --- stage-fill --- (round two, B8)
   /**
@@ -165,6 +493,12 @@ export class BeatMachineLayer {
 
   /** The balls at simulation time `t`: the stairs' ball with its trail, or every marble. */
   drawBodies(ctx: CanvasRenderingContext2D, view: BeatMachineView, t: number, opts: BeatMachineRenderOptions) {
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) {
+      if (view.plan.stairs) this.drawHouseStairsBall(ctx, view, view.plan, t);
+      else if (view.plan.marbles) this.drawHouseMarbles(ctx, view, view.plan, t, house);
+      return;
+    }
     if (view.plan.stairs) this.drawStairsBall(ctx, view, view.plan, t, opts);
     else if (view.plan.marbles) this.drawMarbles(ctx, view, view.plan, t, opts);
   }
@@ -462,7 +796,7 @@ export class BeatMachineLayer {
       ctx.restore();
       if (labels.length > b && h > 14) {
         ctx.fillStyle = BM_STAGE_LOOK.label;
-        ctx.font = `bold ${Math.round(Math.min(w * 0.62, h * BM_KEY_LABEL))}px sans-serif`;
+        ctx.font = textFont(Math.round(Math.min(w * 0.62, h * BM_KEY_LABEL)), 700); // --- plate-redesign --- (the shared type)
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(labels[b], x + w / 2, y + 0.58 * h);

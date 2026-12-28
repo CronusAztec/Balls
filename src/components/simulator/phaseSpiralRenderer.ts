@@ -1,6 +1,7 @@
 import type { PolyrhythmView } from "@/lib/physics/modes/polyrhythm";
 import { SPIRAL_DISC, inLinePercent } from "@/lib/physics/phaseSpiral";
 import { LOOP_HUD_AMBER } from "@/lib/loop/hud";
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 
 /*
  * --- phase-spiral --- The Phase Spiral's drawing (lib/physics/phaseSpiral.ts), called by polyrhythmRenderer.ts: the dark disc
@@ -124,7 +125,7 @@ export function drawInLineMeter(ctx: CanvasRenderingContext2D, view: PolyrhythmV
   ctx.shadowBlur = 0;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 ${fs.toFixed(1)}px sans-serif`;
+  ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
   ctx.fillStyle = LOOP_HUD_AMBER;
   ctx.fillText(text, g.cx, ty);
   ctx.fillStyle = "rgba(255, 255, 255, 0.16)";

@@ -25,7 +25,7 @@ const messages = Object.fromEntries(LOCALES.map((locale) => [locale, JSON.parse(
 
 /**
  * The widest counter each mode shows beside its hook while it runs: the numeral at its widest (`counterReserve()` keeps
- * that room), the unit, and the label's message in the `Simulator` namespace (or, written `Namespace.key`, in the mode's own).
+ * that room), the unit, and the label's message in the `Simulator` namespace (or, written `Namespace.key`, in the mode's own; none for a counter that shows no label).
  */
 const COUNTERS: Record<string, { value: string; unit: string; label: string }> = {
   classic: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
@@ -42,6 +42,18 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   multipliers: { value: "0000", unit: "", label: "canvasMpHome" },
   colourSort: { value: "000", unit: "/ 000", label: "ColourSort.canvasSortedLabel" },
   conveyor: { value: "00", unit: "/ 00", label: "Conveyor.canvasOutWord" },
+  drop: { value: "00", unit: "/ 00", label: "canvasHouseDropSettled" },
+  beatDrop: { value: "000", unit: "/ 000", label: "canvasHouseOnBeat" },
+  beatMachine: { value: "000", unit: "/ 000", label: "canvasHouseNotes" },
+  songRing: { value: "00", unit: "/ 00", label: "canvasHouseNotes" },
+  vortex: { value: "000", unit: "/ 000", label: "canvasHouseSwallowed" },
+  pendulum: { value: "00.0", unit: "s", label: "" }, // (the seconds to the pattern closing: a counter without a label)
+  polyrhythm: { value: "00.0", unit: "s", label: "" },
+  doublePendulum: { value: "0,000", unit: "", label: "canvasHouseDpPlucks" },
+  orbGrid: { value: "00,000", unit: "", label: "canvasHouseOrbs" },
+  starChords: { value: "0", unit: "/ 0", label: "canvasHouseStarsClosing" },
+  hoops: { value: "00", unit: "/ 00", label: "canvasHouseHoopsUp" },
+  ellipseFoci: { value: "000", unit: "", label: "canvasHouseEfMeetings" },
 };
 
 /**
@@ -99,7 +111,7 @@ describe("the default hooks (ClipHooks)", () => {
         const hook = messages[locale].ClipHooks[mode];
         const row = COUNTERS[mode];
         const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
-        const label = messages[locale][space][key];
+        const label = row.label ? messages[locale][space][key] : ""; // (a counter may stand without a label: the seconds of the loop modes)
         expect(typeof label, `${locale} ${space}.${key}`).toBe("string");
         const counter: HeadCounter = { value: row.value, unit: row.unit, label };
         const head: HeadContent = { hook, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null };

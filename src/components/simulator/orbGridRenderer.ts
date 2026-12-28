@@ -3,8 +3,12 @@ import type { OgMaterial, OgPalette, OrbGridView, OrbLayout } from "@/lib/physic
 // the visual metronome and the IN PHASE banner
 import { inPhaseBannerOn, sampleOrbHeights } from "@/lib/physics/modes/orbGrid";
 import { IN_PHASE_HOLD_MS, SQUASH_AMOUNT, SQUASH_SEC } from "@/lib/physics/modes/orbRhythm";
-import { METRO_ACCENT, METRO_BEAT, beatState, drawMetronomeBar, drawMetronomeDots, type BeatState, type MetroBox } from "./orbRhythmRenderer";
+import { METRO_ACCENT, METRO_BEAT, beatState, drawMetronomeBar, drawMetronomeDots, houseBeatColor, type BeatState, type MetroBox } from "./orbRhythmRenderer";
 // --- end orb-rhythm ---
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { houseNoteColor, houseSettle } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Bouncing Orbs' drawing (feature orb-grid; lib/physics/modes/orbGrid.ts). A perspective view of the field: the camera looks
@@ -384,12 +388,12 @@ export interface OrbGridLabels {
 
 export const DEFAULT_ORB_GRID_LABELS: OrbGridLabels = {
   hud: (count) => `${count} bouncing orbs`,
-  settledTitle: "ALL SETTLED",
+  settledTitle: "All settled.", // --- plate-redesign --- (sentence case and a full stop, as the messages' OrbGrid.canvasSettled)
   settledSub: (count, seconds) => `${count} orbs at rest after ${seconds}s`,
-  timeTitle: "TIME!",
+  timeTitle: "Time.",
   timeSub: (settled, count) => `${settled} of ${count} orbs at rest`,
   // --- orb-rhythm ---
-  phaseTitle: "IN PHASE",
+  phaseTitle: "In phase.",
   phaseSub: (count, seconds) => `${count} orbs land together at ${seconds}s`,
   rhythmTimeSub: (cycle) => `in phase every ${cycle}s`,
 };
@@ -452,6 +456,39 @@ export function orbCountdownText(msLeft: number): string {
   return `${Math.max(1, Math.ceil(msLeft / 1000 - 1e-9))}s`;
 }
 // --- end orb-countdown ---
+
+// --- plate-redesign --- the house look (lib/clipLook.ts): the orbs flat on the ramp by height, the floor in bone lines
+/**
+ * An orb's colour in the house look, by its palette's bucket: the ramp from vermilion (on the slab: bucket 0) through amber
+ * to bone (the highest drop: the last bucket); the bands of the rings and rows palettes take the ramp in their order.
+ */
+export function orbHouseColor(bucket: number, buckets: number): string {
+  return houseNoteColor(buckets > 1 ? Math.max(0, Math.min(1, bucket / (buckets - 1))) : 0);
+}
+
+/** The colours of a palette's buckets in the house look ("#rrggbb"): the ramp, or – the Ball Color palette – that one colour (vermilion when it is no hex). */
+export function orbHouseColors(palette: OgPalette, ballColor: string): string[] {
+  if (palette === "ball") return [/^#[0-9a-f]{6}$/i.test(ballColor) ? ballColor.toLowerCase() : CLIP.vermilion];
+  const n = palette === "height" || palette === "rainbow-field" ? HEIGHT_BUCKETS : HUE_BUCKETS;
+  return Array.from({ length: n }, (_, i) => orbHouseColor(i, n));
+}
+
+/** An orb's ground-coloured edge in the house look, a share of its drawn radius (it keeps neighbours of one colour apart); none under `ORB_HOUSE_EDGE_MIN` px. */
+export const ORB_HOUSE_EDGE = 0.16;
+export const ORB_HOUSE_EDGE_MIN = 3;
+/** A flat orb against its radius in today's look (which adds a glow round it): a size up, so a field of them moves as much. */
+export const ORB_HOUSE_SIZE = 1.08;
+
+/**
+ * Whether a rhythm field's IN PHASE moment is on show at `timeMs` (from the cycle's end, for IN_PHASE_SHOW_MS): the card
+ * under the top of the square in today's look, the head block's verdict in the house look (Canvas.tsx).
+ */
+export function orbInPhaseShown(view: Pick<OrbGridView, "model" | "lastResolveMs" | "finished">, timeMs: number): boolean {
+  if (view.finished || view.model !== "rhythm") return false;
+  const since = timeMs - view.lastResolveMs;
+  return inPhaseBannerOn(view, timeMs) || (view.lastResolveMs > 0 && since >= 0 && since < IN_PHASE_SHOW_MS);
+}
+// --- end plate-redesign ---
 
 /** The end banner for a finished view (--- orb-rhythm --- or a rhythm field's IN PHASE banner, at the latest cycle end). */
 export function orbGridBanner(view: OrbGridView, labels: OrbGridLabels): { title: string; sub: string } {
@@ -603,6 +640,185 @@ export class OrbGridLayer {
   // --- end orb-rhythm ---
   /** The end banner's backdrop as drawn since the last `takeBanner()` (world px; w = 0: none) – the data-og-banner attribute. */
   private readonly banner: OrbBannerBox = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+  // --- plate-redesign --- the house look's colours for the view's palette (flat discs, and the points level's packed words)
+  private houseKey = "";
+  private houseDisc: string[] = [];
+  private housePacked = new Uint32Array(0);
+
+  private houseColorsOf(view: OrbGridView): string[] {
+    const s = view.settings;
+    const key = `${s.palette}|${s.palette === "ball" ? s.ballColor : ""}`;
+    if (key !== this.houseKey) {
+      this.houseKey = key;
+      this.houseDisc = orbHouseColors(s.palette, s.ballColor);
+      this.housePacked = new Uint32Array(this.houseDisc.length);
+      for (let i = 0; i < this.houseDisc.length; i++) {
+        const c = hexRgb(this.houseDisc[i]);
+        this.housePacked[i] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
+      }
+    }
+    return this.houseDisc;
+  }
+
+  /** The floor in the house look: the grid as hatch hairs, the slab or the plate as a bone outline on the ground, the ring metronome flat. */
+  private drawHouseWorld(ctx: CanvasRenderingContext2D, view: OrbGridView, cam: OrbCamera, timeMs: number, h: HouseFrame) {
+    const floor = view.settings.floor;
+    const thin = Math.max(1, h.hair / 3);
+    ctx.save();
+    ctx.lineJoin = "round";
+    if (floor === "slab" || floor === "grid") {
+      const z = floor === "slab" ? -SLAB_THICKNESS : 0;
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.lineWidth = thin;
+      ctx.beginPath();
+      for (let v = -FLOOR_EXTENT; v <= FLOOR_EXTENT + 1e-9; v += FLOOR_STEP) {
+        this.line(ctx, cam, v, -FLOOR_EXTENT, v, FLOOR_EXTENT, z);
+        this.line(ctx, cam, -FLOOR_EXTENT, v, FLOOR_EXTENT, v, z);
+      }
+      ctx.stroke();
+    }
+    if (floor === "slab") {
+      const { minX, maxX, minY, maxY } = this;
+      const T = SLAB_THICKNESS;
+      const corners: readonly [number, number][] = [
+        [minX, minY],
+        [maxX, minY],
+        [maxX, maxY],
+        [minX, maxY],
+      ];
+      // the side faces, the farthest first, then the top: the ground's colour inside, a bone outline (the sides' in the waiting tone)
+      const faces: [number, number][] = [];
+      for (let k = 0; k < 4; k++) {
+        const a = corners[k];
+        const b = corners[(k + 1) % 4];
+        faces.push([projectPoint(cam, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -T / 2, this.pt).depth, k]);
+      }
+      faces.sort((p, q) => q[0] - p[0]);
+      ctx.fillStyle = h.ground;
+      ctx.strokeStyle = h.waiting;
+      ctx.lineWidth = Math.max(1, h.hair / 2);
+      for (const [, k] of faces) {
+        const a = corners[k];
+        const b = corners[(k + 1) % 4];
+        this.quad(ctx, cam, [[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], -T], [a[0], a[1], -T]]);
+        ctx.fill();
+        ctx.stroke();
+      }
+      this.quad(ctx, cam, [
+        [minX, minY, 0],
+        [maxX, minY, 0],
+        [maxX, maxY, 0],
+        [minX, maxY, 0],
+      ]);
+      ctx.fill();
+      // the cell grid under the orbs, then the top's outline over its ends
+      const L = view.layout!;
+      const linesX = Math.max(1, Math.round((maxX - minX) / L.spacing));
+      const linesY = Math.max(1, Math.round((maxY - minY) / L.spacing));
+      const strideX = Math.max(1, Math.ceil(linesX / SLAB_LINES_MAX));
+      const strideY = Math.max(1, Math.ceil(linesY / SLAB_LINES_MAX));
+      const stepX = (maxX - minX) / linesX;
+      const stepY = (maxY - minY) / linesY;
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.lineWidth = thin;
+      ctx.beginPath();
+      for (let k = strideX; k < linesX; k += strideX) this.line(ctx, cam, minX + k * stepX, minY, minX + k * stepX, maxY, 0);
+      for (let k = strideY; k < linesY; k += strideY) this.line(ctx, cam, minX, minY + k * stepY, maxX, minY + k * stepY, 0);
+      ctx.stroke();
+      this.quad(ctx, cam, [
+        [minX, minY, 0],
+        [maxX, minY, 0],
+        [maxX, maxY, 0],
+        [minX, maxY, 0],
+      ]);
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = h.hair;
+      ctx.stroke();
+    } else if (floor === "plate") {
+      const r = (view.layout?.radius ?? 0.5) + SLAB_MARGIN;
+      ctx.fillStyle = h.ground;
+      this.ring(ctx, cam, r, -0.04);
+      ctx.fill();
+      ctx.strokeStyle = h.waiting;
+      ctx.lineWidth = Math.max(1, h.hair / 2);
+      ctx.stroke();
+      this.ring(ctx, cam, r, 0);
+      ctx.fill();
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = h.hair;
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (view.model === "rhythm" && view.metroOn && view.settings.metro === "ring" && view.layout) {
+      // the ring metronome: a hair in the waiting tone, at the beat's colour and heavier on every beat (no glow)
+      const b = beatState(timeMs / 1000, view.beatMs / 1000, view.beats, this.beat);
+      const r = view.layout.radius + 3 * SLAB_MARGIN;
+      ctx.save();
+      this.ring(ctx, cam, r, 0);
+      ctx.strokeStyle = houseSettle(houseBeatColor(b.inBar, h.color), h.waiting, b.pulse);
+      ctx.lineWidth = h.hair * (1 + b.pulse);
+      ctx.stroke();
+      ctx.restore();
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      const p = this.pt;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * TWO_PI;
+        projectPoint(cam, r * Math.cos(a), r * Math.sin(a), 0, p);
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      this.metroBox.x = minX;
+      this.metroBox.y = minY;
+      this.metroBox.w = maxX - minX;
+      this.metroBox.h = maxY - minY;
+    }
+  }
+
+  /**
+   * The orbs in the house look, back to front: flat discs in the ramp's colours (no shadow, no gloss), each with a thin edge
+   * in the ground's colour so neighbours of one colour stay apart; a landing squash flattens the disc on its spot. Past the
+   * sprite levels: the flat discs by depth slice, then the points, in the same colours.
+   */
+  private drawHouseOrbs(ctx: CanvasRenderingContext2D, view: OrbGridView, width: number, height: number, scale: number, quality: OrbQuality, squash: Float32Array | null, h: HouseFrame) {
+    const colors = this.houseColorsOf(view);
+    const n = view.count;
+    if (quality === 4) {
+      this.drawPoints(ctx, view, width, height, scale, this.housePacked);
+      return;
+    }
+    const buckets = Math.min(16384, Math.max(256, n));
+    if (this.counts.length < buckets + 1) this.counts = new Uint32Array(buckets + 1);
+    depthOrder(this.depth, n, this.order, this.counts, this.bucketOf, buckets);
+    ctx.save();
+    if (quality <= 2) {
+      const { order, visible, sx, sy, sr, bucket } = this;
+      const m = colors.length;
+      ctx.strokeStyle = h.ground;
+      for (let k = 0; k < n; k++) {
+        const i = order[k];
+        if (!visible[i]) continue;
+        if (sr[i] < 0.15) continue;
+        const r = ORB_HOUSE_SIZE * sr[i];
+        const q = squash ? squash[i] : 0;
+        ctx.fillStyle = colors[bucket[i] % m];
+        ctx.beginPath();
+        if (q > 0) ctx.ellipse(sx[i], sy[i] + r * SQUASH_AMOUNT * q, r * (1 + SQUASH_AMOUNT * q), r * (1 - SQUASH_AMOUNT * q), 0, 0, TWO_PI);
+        else ctx.arc(sx[i], sy[i], r, 0, TWO_PI);
+        ctx.fill();
+        if (r >= ORB_HOUSE_EDGE_MIN) {
+          ctx.lineWidth = Math.max(1, ORB_HOUSE_EDGE * r);
+          ctx.stroke();
+        }
+      }
+    } else this.drawDiscs(ctx, n, colors);
+    ctx.restore();
+  }
+  // --- end plate-redesign ---
 
   /**
    * The end banner of a block starting at `top` (Canvas.tsx stacks it with the other HUD blocks; `orbBannerHeight()` tall):
@@ -612,8 +828,8 @@ export class OrbGridLayer {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     ctx.shadowBlur = 0;
-    const titleFont = `bold ${fs}px sans-serif`;
-    const subFont = `${sfs}px sans-serif`;
+    const titleFont = textFont(fs, 700); // --- plate-redesign --- (the shared type)
+    const subFont = textFont(sfs);
     ctx.font = titleFont;
     const titleWidth = ctx.measureText(title).width;
     ctx.font = subFont;
@@ -816,6 +1032,8 @@ export class OrbGridLayer {
     if (!view.layout) return;
     this.prepare(view);
     const cam = this.camera(view, width, height, timeMs);
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseWorld(ctx, view, cam, timeMs, house);
     const floor = view.settings.floor;
     if (floor !== "none") {
       ctx.save();
@@ -1053,6 +1271,8 @@ export class OrbGridLayer {
       fs[i] = r * finv;
       bucket[i] = heightPalette ? Math.round(Math.min(1, h / top) * hb) : this.fixedBucket[i];
     }
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseOrbs(ctx, view, width, height, scale, quality, squash, house);
     if (quality === 4) {
       this.drawPoints(ctx, view, width, height, scale);
       return;
@@ -1129,9 +1349,9 @@ export class OrbGridLayer {
   // --- end orb-rhythm ---
 
   /** Flat discs: per depth slice, one path per colour (the order holds between slices, not inside one). */
-  private drawDiscs(ctx: CanvasRenderingContext2D, n: number) {
+  private drawDiscs(ctx: CanvasRenderingContext2D, n: number, palette: readonly string[] = this.discColors /* --- plate-redesign --- (the house look's colours) */) {
     const order = this.order;
-    const colors = this.discColors.length;
+    const colors = palette.length;
     if (this.seenColors.length < colors) this.seenColors = new Uint8Array(colors);
     const seen = this.seenColors;
     for (let slice = 0; slice < DISC_SLICES; slice++) {
@@ -1141,7 +1361,7 @@ export class OrbGridLayer {
       for (let k = from; k < to; k++) seen[this.bucket[order[k]] % colors] = 1;
       for (let c = 0; c < colors; c++) {
         if (!seen[c]) continue;
-        ctx.fillStyle = this.discColors[c];
+        ctx.fillStyle = palette[c];
         ctx.beginPath();
         for (let k = from; k < to; k++) {
           const i = order[k];
@@ -1156,7 +1376,7 @@ export class OrbGridLayer {
   }
 
   /** Points in one image (past the disc level): a device pixel (or a few) per orb, its colour. */
-  private drawPoints(ctx: CanvasRenderingContext2D, view: OrbGridView, width: number, height: number, scale: number) {
+  private drawPoints(ctx: CanvasRenderingContext2D, view: OrbGridView, width: number, height: number, scale: number, packed: Uint32Array = this.packed /* --- plate-redesign --- (the house look's colours) */) {
     const w = Math.max(1, Math.round(width * scale));
     const h = Math.max(1, Math.round(height * scale));
     if (!this.pointCanvas || this.pointCanvas.width !== w || this.pointCanvas.height !== h) {
@@ -1173,14 +1393,14 @@ export class OrbGridLayer {
     }
     const data = this.pointData!;
     data.fill(0);
-    const colors = this.packed.length;
+    const colors = packed.length;
     const n = view.count;
     for (let i = 0; i < n; i++) {
       if (!this.visible[i]) continue;
       const px = Math.round(this.sx[i] * scale);
       const py = Math.round(this.sy[i] * scale);
       const size = this.sr[i] * scale >= 1.5 ? 2 : 1;
-      const color = this.packed[this.bucket[i] % colors];
+      const color = packed[this.bucket[i] % colors];
       for (let dy = 0; dy < size; dy++) {
         const yy = py + dy;
         if (yy < 0 || yy >= h) continue;
@@ -1205,6 +1425,7 @@ export class OrbGridLayer {
     // rhythm field's cycle end (it fades out after IN_PHASE_HOLD_MS; the end of a run shows its banner in the middle instead)
     const metroBottom = this.drawRhythmOverlay(ctx, view, labels, width, height, inset, timeMs);
     // --- end orb-rhythm ---
+    if (houseFrame()) return metroBottom; // --- plate-redesign --- (the count line and the countdown are the head block's counter: Canvas.tsx)
     if (!view.layout || !view.settings.hud) return metroBottom;
     const side = Math.min(width, height);
     const left = width / 2 - side / 2;
@@ -1213,7 +1434,7 @@ export class OrbGridLayer {
     const yy = top + 0.03 * side + fs;
     ctx.save();
     ctx.globalAlpha = 1; // (the screen-space overlays inherit the world pass's 0.6)
-    ctx.font = `600 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 600); // --- plate-redesign --- (the shared type)
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = right ? "right" : "left";
     ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
@@ -1254,7 +1475,7 @@ export class OrbGridLayer {
     const done = w * Math.max(0, Math.min(1, 1 - share));
     ctx.fillStyle = color;
     if (done > 0) ctx.fillRect(x0, mid - h / 2, done, h);
-    ctx.font = `600 ${dfs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(dfs.toFixed(1)), 600); // --- plate-redesign --- (the shared type)
     ctx.textBaseline = "middle";
     ctx.textAlign = right ? "right" : "left";
     ctx.fillText(text, right ? x0 - 0.4 * dfs : x0 + w + 0.4 * dfs, mid);
@@ -1286,13 +1507,14 @@ export class OrbGridLayer {
     // (--- finales-in-clip --- review fix: the card stays IN_PHASE_SHOW_MS – the page's 26 s cycle to the 30 s clip's end – and its
     // line is 0.036 of the square, 39 px at 1080: at 0.4 of the title it was 26 px, about 5 css px tall on a phone)
     const since = timeMs - view.lastResolveMs;
+    if (houseFrame()) return bottom; // --- plate-redesign --- (IN PHASE is the head block's verdict there: Canvas.tsx, `orbInPhaseShown()`)
     if (!view.finished && (inPhaseBannerOn(view, timeMs) || (view.model === "rhythm" && view.lastResolveMs > 0 && since >= 0 && since < IN_PHASE_SHOW_MS))) {
       const hold = Math.max(IN_PHASE_HOLD_MS, IN_PHASE_SHOW_MS);
       const alpha = since > hold - 400 ? Math.max(0, (hold - since) / 400) : 1;
       const fs = Math.max(18, 0.07 * side);
       const banner = orbGridBanner(view, labels);
       let sfs = Math.max(13, 0.036 * side);
-      ctx.font = `${sfs}px sans-serif`;
+      ctx.font = textFont(sfs); // --- plate-redesign --- (the shared type)
       const subWidth = ctx.measureText(banner.sub).width;
       if (subWidth > 0.86 * side) sfs *= (0.86 * side) / subWidth; // (a long line in a language stays inside the square)
       this.drawBanner(ctx, banner.title, banner.sub, cx, Math.max(top + 0.12 * side, bottom + 0.02 * side), fs, sfs, alpha);

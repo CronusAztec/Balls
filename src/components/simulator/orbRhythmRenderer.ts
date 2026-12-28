@@ -14,6 +14,10 @@
  * canvas mirrors them as data-og-metro-box for the smoke test).
  */
 
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { housePlayed } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+
 /** The swing's half angle (radians) and the pendulum's size (shares of the square's side). */
 export const SWING_MAX = (32 * Math.PI) / 180;
 export const BAR_PIVOT_Y = 0.02;
@@ -76,6 +80,12 @@ export function beatColor(inBar: number): string {
 
 const TWO_PI = Math.PI * 2;
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): the metronome in bone, flat, the downbeat vermilion
+/** A beat's colour in the house look: vermilion on the downbeat, the wall colour (bone) on the others. */
+export function houseBeatColor(inBar: number, color: string = CLIP.bone): string {
+  return inBar === 0 ? CLIP.vermilion : color;
+}
+
 /**
  * The bar: a pendulum hanging from the top centre of the square (`cx`, `top`, `side` in world px) – its scale arc, the two
  * ends (the one just reached flashing in the beat's colour), the rod and the bob – and a dot per beat of the bar under it.
@@ -87,11 +97,13 @@ export function drawMetronomeBar(ctx: CanvasRenderingContext2D, cx: number, top:
   const bob = Math.max(2, BAR_BOB * side);
   const angle = swingAngle(tSec, beatSec);
   const reach = Math.sin(SWING_MAX) * len;
+  const house = houseFrame(); // --- plate-redesign --- (flat colours, nothing see-through, no glow on the bob)
+  const lit_ = house ? houseBeatColor(beat.inBar, house.color) : beatColor(beat.inBar);
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.lineCap = "round";
   // The scale: an arc under the swing with a tick at either end.
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+  ctx.strokeStyle = house ? house.waiting : "rgba(255, 255, 255, 0.28)";
   ctx.lineWidth = Math.max(1, 0.004 * side);
   ctx.beginPath();
   ctx.arc(cx, pivotY, len, Math.PI / 2 - SWING_MAX, Math.PI / 2 + SWING_MAX);
@@ -102,8 +114,8 @@ export function drawMetronomeBar(ctx: CanvasRenderingContext2D, cx: number, top:
     const ex = cx + sideSign * reach;
     const ey = pivotY + Math.cos(SWING_MAX) * len;
     const lit = sideSign === flashSide ? beat.pulse : 0;
-    ctx.fillStyle = lit > 0.02 ? beatColor(beat.inBar) : "rgba(255, 255, 255, 0.35)";
-    ctx.globalAlpha = lit > 0.02 ? 0.35 + 0.65 * lit : 1;
+    ctx.fillStyle = lit > 0.02 ? lit_ : house ? house.waiting : "rgba(255, 255, 255, 0.35)";
+    ctx.globalAlpha = lit > 0.02 && !house ? 0.35 + 0.65 * lit : 1;
     ctx.beginPath();
     ctx.arc(ex, ey, (0.45 + 0.35 * lit) * bob, 0, TWO_PI);
     ctx.fill();
@@ -112,19 +124,21 @@ export function drawMetronomeBar(ctx: CanvasRenderingContext2D, cx: number, top:
   // The rod and the bob.
   const bx = cx + Math.sin(angle) * len;
   const by = pivotY + Math.cos(angle) * len;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.strokeStyle = house ? house.color : "rgba(255, 255, 255, 0.85)";
   ctx.lineWidth = Math.max(1.5, 0.006 * side);
   ctx.beginPath();
   ctx.moveTo(cx, pivotY);
   ctx.lineTo(bx, by);
   ctx.stroke();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = house ? house.color : "#ffffff";
   ctx.beginPath();
   ctx.arc(cx, pivotY, 0.4 * bob, 0, TWO_PI);
   ctx.fill();
-  ctx.shadowColor = beatColor(beat.inBar);
-  ctx.shadowBlur = 10 * beat.pulse;
-  ctx.fillStyle = beat.pulse > 0.4 ? beatColor(beat.inBar) : "#e5e7eb";
+  if (!house) {
+    ctx.shadowColor = beatColor(beat.inBar);
+    ctx.shadowBlur = 10 * beat.pulse;
+  }
+  ctx.fillStyle = beat.pulse > 0.4 ? lit_ : house ? house.color : "#e5e7eb";
   ctx.beginPath();
   ctx.arc(bx, by, bob, 0, TWO_PI);
   ctx.fill();
@@ -137,7 +151,7 @@ export function drawMetronomeBar(ctx: CanvasRenderingContext2D, cx: number, top:
   const current = Math.min(cells - 1, Math.floor((beat.inBar * cells) / Math.max(1, Math.round(beats))));
   for (let j = 0; j < cells; j++) {
     const on = j === current;
-    ctx.fillStyle = on ? beatColor(beat.inBar) : "rgba(255, 255, 255, 0.3)";
+    ctx.fillStyle = on ? lit_ : house ? house.waiting : "rgba(255, 255, 255, 0.3)";
     ctx.beginPath();
     ctx.arc(x0 + j * gap, dotY, (on ? 0.42 : 0.3) * bob, 0, TWO_PI);
     ctx.fill();
@@ -164,11 +178,13 @@ export function drawMetronomeDots(ctx: CanvasRenderingContext2D, left: number, b
   const per = Math.max(1, Math.round(beats)) / cells;
   const current = Math.min(cells - 1, Math.floor(beat.inBar / per));
   const next = (current + 1) % cells;
+  const house = houseFrame(); // --- plate-redesign --- (flat colours, no glow on the hopping dot)
   ctx.save();
   ctx.globalAlpha = 1;
   for (let j = 0; j < cells; j++) {
     const on = j === current;
-    ctx.fillStyle = on ? (j === 0 ? METRO_ACCENT : "rgba(255, 255, 255, 0.85)") : j === 0 ? "rgba(163, 230, 53, 0.35)" : "rgba(255, 255, 255, 0.22)";
+    if (house) ctx.fillStyle = on ? houseBeatColor(j, house.color) : j === 0 ? housePlayed(CLIP.vermilion, house.ground, 0.6) : house.waiting;
+    else ctx.fillStyle = on ? (j === 0 ? METRO_ACCENT : "rgba(255, 255, 255, 0.85)") : j === 0 ? "rgba(163, 230, 53, 0.35)" : "rgba(255, 255, 255, 0.22)";
     ctx.fillRect(x0 + j * cell + (cell - cellW) / 2, y - cellH / 2, cellW, cellH);
   }
   const along = Math.max(0, Math.min(1, beat.progress));
@@ -177,9 +193,11 @@ export function drawMetronomeDots(ctx: CanvasRenderingContext2D, left: number, b
   const r = Math.max(2, 0.016 * side);
   const dx = fromX + (toX - fromX) * along;
   const dy = y - cellH / 2 - r - dotHopHeight(beat.progress) * 0.06 * side;
-  ctx.shadowColor = beatColor(beat.inBar);
-  ctx.shadowBlur = 8 * beat.pulse;
-  ctx.fillStyle = "#ffffff";
+  if (!house) {
+    ctx.shadowColor = beatColor(beat.inBar);
+    ctx.shadowBlur = 8 * beat.pulse;
+  }
+  ctx.fillStyle = house ? house.color : "#ffffff";
   ctx.beginPath();
   ctx.arc(dx, dy, r, 0, TWO_PI);
   ctx.fill();

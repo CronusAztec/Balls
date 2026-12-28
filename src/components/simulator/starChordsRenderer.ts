@@ -1,6 +1,9 @@
 import { SC_CHORD_CEILING, type StarChordsView } from "@/lib/physics/modes/starChords";
 import { envelopeRadius, vertexAngle } from "@/lib/physics/starChords";
 import { LOOP_HUD_AMBER } from "@/lib/loop/hud"; // --- finales-in-clip --- (review fix: the counter's amber)
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseWiden, houseNoteColor } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- chord-stars --- Chord Stars on the canvas (the mode: lib/physics/modes/starChords.ts). In world space, under the balls: the
@@ -143,6 +146,38 @@ function othersDim(view: StarChordsView): number {
   return FOCUS_DIM + (1 - FOCUS_DIM) * ease(view.cycleTime / span);
 }
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): bone chords, the stars on the ramp by their interval
+/** How long the one ring of every star closing widens off the rim (ms), and how far (× the circle's radius, on top of 1). */
+export const SC_HOUSE_CLOSE_MS = 760;
+export const SC_HOUSE_CLOSE_REACH = 0.13;
+/** The house look's weights: its bright chords against the Line Width setting, its balls against their own radius (a hair and a disc that read at feed size). */
+export const SC_HOUSE_CHORD = 1.24;
+export const SC_HOUSE_BALL = 1.15;
+/** How long the ring of one star lighting widens from its inner circle to the rim (ms). */
+export const SC_HOUSE_PULSE_MS = 700;
+
+/**
+ * The stars' colours in the house look: the ramp by interval. The star with the longest chords (the smallest inner circle)
+ * is vermilion, through amber, to the one with the shortest (its inner circle the nearest the rim), bone; stars of one
+ * interval spread by their order.
+ */
+export function starHouseColors(stars: readonly { n: number; k: number }[], count: number, out: string[] = []): string[] {
+  out.length = count;
+  let low = Infinity;
+  let high = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const r = stars[i] ? envelopeRadius(1, stars[i]) : 0;
+    if (r < low) low = r;
+    if (r > high) high = r;
+  }
+  for (let i = 0; i < count; i++) {
+    const r = stars[i] ? envelopeRadius(1, stars[i]) : 0;
+    out[i] = houseNoteColor(high - low > 1e-9 ? (r - low) / (high - low) : count > 1 ? i / (count - 1) : 0);
+  }
+  return out;
+}
+// --- end plate-redesign ---
+
 export class StarChordsLayer {
   private layer: HTMLCanvasElement | null = null;
   private g: CanvasRenderingContext2D | null = null;
@@ -157,6 +192,10 @@ export class StarChordsLayer {
   private lineWidth = 0;
   private colorVersion = -1;
   private cycle = -1;
+  /** --- plate-redesign --- The look the layer's chords were stroked in ("": the palette's colours; the house look's key otherwise): a change repaints it. */
+  private look = "";
+  private houseColors: string[] = [];
+  private houseKey = "";
   /** --- star-lift --- The strength the layer strokes its chords at (the older chords' in a staged run): a change repaints it. */
   chordAlpha = 0;
   /** Per ball: the chords already on the layer this cycle. */
@@ -177,8 +216,115 @@ export class StarChordsLayer {
   /** For the tests: the glow sprites made so far. */
   glowSpritesMade = 0;
 
+  // --- plate-redesign --- the house look
+  /** The stars' house colours, kept for the run (the ramp by interval). */
+  private houseColorsOf(view: StarChordsView): string[] {
+    const key = `${view.generation}|${view.count}|${view.starsText}`;
+    if (key !== this.houseKey) {
+      this.houseKey = key;
+      starHouseColors(view.stars, view.count, this.houseColors);
+    }
+    return this.houseColors;
+  }
+
+  /**
+   * The stage in the house look: the bone circle at the line weight, a hairline progress arc round it, the chords so far in
+   * the waiting tone (a staged run: the pens and the lit stars go over them in their stars' colours, flat) or in their stars'
+   * colours (a bigger run), the inner circles as hairs, and a star's lighting as one ring from its inner circle to the rim.
+   */
+  private drawHouseStage(ctx: CanvasRenderingContext2D, view: StarChordsView, o: StarChordsRenderOptions, h: HouseFrame) {
+    const f = view.field;
+    // (the closed stars stay whole through the hold and the fade, to the end of the cycle: the verdict's picture, and a
+    // clip's last frame, is every star closed, not a ring fading back to empty)
+    const alpha = 1;
+    const staged = starChordsStaged(view);
+    const colors = this.houseColorsOf(view);
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    ctx.arc(f.cx, f.cy, f.radius, 0, 2 * Math.PI);
+    ctx.stroke();
+    if (view.phase === "draw" && view.cycleSec > 0) {
+      // the countdown to the closing: a hair round the circle from the top, complete on the closing frame
+      const k = Math.max(0, Math.min(1, view.cycleTime / view.cycleSec));
+      const r = f.radius + 0.5 * h.line + Math.max(4, 0.018 * f.radius) + 0.5 * h.hair;
+      ctx.lineWidth = h.hair;
+      ctx.lineCap = "butt";
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.beginPath();
+      ctx.arc(f.cx, f.cy, r, 0, 2 * Math.PI);
+      ctx.stroke();
+      if (k > 0) {
+        const end = -Math.PI / 2 + 2 * Math.PI * k;
+        ctx.strokeStyle = h.color;
+        ctx.beginPath();
+        ctx.arc(f.cx, f.cy, r, -Math.PI / 2, end);
+        ctx.stroke();
+        drawHouseDisc(ctx, f.cx + r * Math.cos(end), f.cy + r * Math.sin(end), 1.5 * h.hair, h.color);
+      }
+      ctx.lineCap = "round";
+    }
+    if (view.envelope !== "off" && !staged) this.drawHouseEnvelopes(ctx, view, alpha, colors);
+    this.paintLayer(view, o.dpr, 1, staged ? h.waiting : colors, `house|${staged ? h.waiting : "ramp"}`);
+    if (this.layer && this.size > 0 && alpha > 0.002) {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(this.layer, f.cx - this.half, f.cy - this.half, 2 * this.half, 2 * this.half);
+      ctx.globalAlpha = 1;
+    }
+    if (staged) {
+      if (view.phase === "draw") {
+        for (let i = 0; i < view.count; i++) {
+          if (view.bounces[i] < starPoints(view, i) - 1) continue;
+          drawHouseWiden(ctx, f.cx, f.cy, 1000 * Math.max(0, view.cycleTime - starLightAt(view, i)), envelopeRadius(f.chordRadius, view.stars[i]), f.radius, colors[i], h.hair, SC_HOUSE_PULSE_MS);
+        }
+      }
+      this.drawBrightChords(ctx, view, alpha, colors);
+      if (view.envelope !== "off") this.drawHouseEnvelopes(ctx, view, alpha, colors);
+    } else if (view.phase === "draw") this.drawCurrentChords(ctx, view, colors, 1);
+    ctx.restore();
+  }
+
+  /** The inner circles in the house look: hairs in their stars' colours (appearing as each star closes, or there all the time). */
+  private drawHouseEnvelopes(ctx: CanvasRenderingContext2D, view: StarChordsView, alpha: number, colors: readonly string[]) {
+    const f = view.field;
+    for (let i = 0; i < view.count; i++) {
+      let a = 1;
+      if (view.envelope !== "on") {
+        const at = view.closedAt[i];
+        if (at < 0) continue;
+        a = Math.min(1, Math.max(0, (view.cycleTime - at) / ENVELOPE_IN_SEC));
+      }
+      a *= alpha;
+      if (a <= 0.004) continue;
+      const r = envelopeRadius(f.chordRadius, view.stars[i]);
+      if (!(r > 0.5)) continue;
+      ctx.strokeStyle = colors[i];
+      ctx.globalAlpha = a;
+      ctx.lineWidth = Math.max(0.75, (view.envelope === "closed" ? 1.3 : 0.8) * view.lineWidth);
+      ctx.beginPath();
+      ctx.arc(f.cx, f.cy, r, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** The balls in the house look: flat discs in their stars' colours (the first ball swollen through the cycle's opening). */
+  private drawHouseBodies(ctx: CanvasRenderingContext2D, view: StarChordsView) {
+    const r = SC_HOUSE_BALL * view.field.ballRadius;
+    const focus = starChordsStaged(view) ? starFocusAt(view) : 0;
+    const colors = this.houseColorsOf(view);
+    for (let i = 0; i < view.count; i++) drawHouseDisc(ctx, view.x[i], view.y[i], i === 0 ? r * (1 + 0.5 * focus) : r, colors[i]);
+  }
+  // --- end plate-redesign ---
+
   /** World space, under the balls: the circle, the inner circles, the chords (faded with the loop), the chords being drawn, the glints. */
   drawStage(ctx: CanvasRenderingContext2D, view: StarChordsView, o: StarChordsRenderOptions) {
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseStage(ctx, view, o, house);
     const f = view.field;
     const alpha = view.phase === "fade" ? 1 - ease(view.phaseProgress) : 1;
     const staged = starChordsStaged(view); // --- star-lift ---
@@ -206,6 +352,7 @@ export class StarChordsLayer {
 
   /** The balls: a small glow (a bigger one with Ball Glow on) and the disc, in their colours. */
   drawBodies(ctx: CanvasRenderingContext2D, view: StarChordsView, o: StarChordsRenderOptions) {
+    if (houseFrame()) return this.drawHouseBodies(ctx, view); // --- plate-redesign ---
     const r = view.field.ballRadius;
     const glowR = (o.showGlow ? 3.2 : 2.2) * r;
     // --- star-lift --- the opening: the first ball's glow grows, the others' dims with their pens
@@ -248,6 +395,12 @@ export class StarChordsLayer {
   drawFlash(ctx: CanvasRenderingContext2D, view: StarChordsView) {
     if (view.lastAllClosedSec < 0) return;
     const age = view.timeSec - view.lastAllClosedSec;
+    // --- plate-redesign --- the house look: no light over the circle; every star closing is one ring widening once off the rim
+    const house = houseFrame();
+    if (house) {
+      drawHouseWiden(ctx, view.field.cx, view.field.cy, 1000 * age, view.field.radius + house.line, view.field.radius * (1 + SC_HOUSE_CLOSE_REACH), house.color, house.hair, SC_HOUSE_CLOSE_MS);
+      return;
+    }
     if (age < 0 || age >= FLASH_SEC) return;
     const f = view.field;
     const k = 1 - age / FLASH_SEC;
@@ -277,36 +430,38 @@ export class StarChordsLayer {
    * two chords with the one it is drawing – each a wide faint glow under a bright core. Bounded: a staged run lights at most
    * SC_LIT_CHORDS_MAX chords and has at most SC_LIT_BALLS_MAX balls.
    */
-  private drawBrightChords(ctx: CanvasRenderingContext2D, view: StarChordsView, alpha: number) {
+  private drawBrightChords(ctx: CanvasRenderingContext2D, view: StarChordsView, alpha: number, house?: readonly string[] /* --- plate-redesign --- (the house look's colours: flat strokes, no glow under them) */) {
     if (alpha <= 0.002) return;
-    const w = Math.max(0.5, view.lineWidth);
+    const palette = house ?? view.colors;
+    const flat = !!house;
+    const w = Math.max(0.5, view.lineWidth) * (flat ? SC_HOUSE_CHORD : 1);
     const focus = starFocusAt(view);
     const dim = othersDim(view);
     if (focus > 0.002 && view.count > 0) {
       ctx.beginPath();
       this.traceChords(ctx, view, 0, 0, starPoints(view, 0), false);
-      this.strokeBright(ctx, view.colors[0] ?? "#ffffff", alpha * FOCUS_GUIDE * focus, w, SC_LIT_WIDTH);
+      this.strokeBright(ctx, palette[0] ?? "#ffffff", alpha * FOCUS_GUIDE * focus, w, SC_LIT_WIDTH, flat);
     }
     const drawing = view.phase === "draw";
     for (let i = 0; i < view.count; i++) {
       const n = view.stars[i].n;
       const b = Math.min(n, view.bounces[i]);
-      const color = view.colors[i] ?? "#ffffff";
-      const a = alpha * (i === 0 ? 1 : dim);
+      const color = palette[i] ?? "#ffffff";
+      const a = alpha * (i === 0 || flat ? 1 : dim); // (--- plate-redesign --- the house look dims no pen)
       const newest = Math.max(0, b - 2);
       const lit = starLitAt(view, i);
       // the star lit: its older chords (all of them once its pen went round; a retraced star's first pass is all of it)
       if (lit > 0.002 && newest > 0) {
         ctx.beginPath();
         this.traceChords(ctx, view, i, 0, Math.min(newest, starPoints(view, i)), false);
-        this.strokeBright(ctx, color, a * lit, w, SC_LIT_WIDTH);
+        this.strokeBright(ctx, color, a * lit, w, SC_LIT_WIDTH, flat);
       }
       // the newest two chords and the one being drawn (to the ball)
       const toBall = drawing && b < n;
       if (b > newest || toBall) {
         ctx.beginPath();
         this.traceChords(ctx, view, i, newest, b, toBall);
-        this.strokeBright(ctx, color, a, w, SC_BRIGHT_WIDTH);
+        this.strokeBright(ctx, color, a, w, SC_BRIGHT_WIDTH, flat);
       }
     }
     ctx.globalAlpha = 1;
@@ -347,9 +502,16 @@ export class StarChordsLayer {
   }
 
   /** --- star-lift --- Strokes the path bright: a wide faint glow, then the core (strength `a`, 0–1, of the bright chords'; `core` × the line width). */
-  private strokeBright(ctx: CanvasRenderingContext2D, color: string, a: number, w: number, core: number) {
+  private strokeBright(ctx: CanvasRenderingContext2D, color: string, a: number, w: number, core: number, flat = false) {
     if (a <= 0.002) return;
     ctx.strokeStyle = color;
+    if (flat) {
+      // --- plate-redesign --- the house look: the core alone, at its whole strength
+      ctx.globalAlpha = a;
+      ctx.lineWidth = core * w;
+      ctx.stroke();
+      return;
+    }
     ctx.globalAlpha = GLOW_ALPHA * a;
     ctx.lineWidth = GLOW_WIDTH * w;
     ctx.stroke();
@@ -448,16 +610,16 @@ export class StarChordsLayer {
   }
 
   /** The chord every ball is drawing: from its last vertex to the ball (committed to the layer when the ball gets there). */
-  private drawCurrentChords(ctx: CanvasRenderingContext2D, view: StarChordsView) {
+  private drawCurrentChords(ctx: CanvasRenderingContext2D, view: StarChordsView, colors: readonly string[] = view.colors, strength = CHORD_ALPHA /* --- plate-redesign --- (the house look's colours, whole) */) {
     const f = view.field;
-    ctx.globalAlpha = CHORD_ALPHA;
+    ctx.globalAlpha = strength;
     ctx.lineWidth = view.lineWidth;
     for (let i = 0; i < view.count; i++) {
       const s = view.stars[i];
       const b = view.bounces[i];
       if (b >= s.n) continue;
       const a = vertexAngle(view.theta0[i], b, s);
-      ctx.strokeStyle = view.colors[i] ?? "#ffffff";
+      ctx.strokeStyle = colors[i] ?? "#ffffff";
       ctx.beginPath();
       ctx.moveTo(f.cx + f.chordRadius * Math.cos(a), f.cy + f.chordRadius * Math.sin(a));
       ctx.lineTo(view.x[i], view.y[i]);
@@ -495,13 +657,13 @@ export class StarChordsLayer {
    * chords of the cycle so far redrawn) and with every new cycle (empty); otherwise only the chords completed since the last frame.
    * --- star-lift --- The chords go on at `chordAlpha` (a change repaints the layer too).
    */
-  private paintLayer(view: StarChordsView, dpr: number, chordAlpha: number) {
+  private paintLayer(view: StarChordsView, dpr: number, chordAlpha: number, colors: readonly string[] | string = view.colors, look = "" /* --- plate-redesign --- (the house look's colours and its key) */) {
     if (typeof document === "undefined") return;
     const f = view.field;
     const half = f.radius + 4 + 2 * view.lineWidth;
     const size = Math.max(1, Math.ceil(2 * half * dpr));
     const newRun = view.generation !== this.gen;
-    const fresh = newRun || size !== this.size || dpr !== this.dpr || f.cx !== this.cx || f.cy !== this.cy || f.chordRadius !== this.chordRadius || view.lineWidth !== this.lineWidth || view.colorVersion !== this.colorVersion || view.count !== this.drawn.length || chordAlpha !== this.chordAlpha; /* --- star-lift --- */
+    const fresh = newRun || size !== this.size || dpr !== this.dpr || f.cx !== this.cx || f.cy !== this.cy || f.chordRadius !== this.chordRadius || view.lineWidth !== this.lineWidth || view.colorVersion !== this.colorVersion || view.count !== this.drawn.length || chordAlpha !== this.chordAlpha /* --- star-lift --- */ || look !== this.look; /* --- plate-redesign --- */
     if (fresh || !this.layer || !this.g) {
       if (!this.layer) this.layer = document.createElement("canvas");
       if (this.layer.width !== size) this.layer.width = size;
@@ -517,6 +679,7 @@ export class StarChordsLayer {
       this.lineWidth = view.lineWidth;
       this.colorVersion = view.colorVersion;
       this.chordAlpha = chordAlpha; // --- star-lift ---
+      this.look = look; // --- plate-redesign ---
       if (this.drawn.length !== view.count) this.drawn = new Float64Array(view.count);
       this.cycle = -1;
       // (a new run forgets the last cycle's count; a repaint for a new size, line or colours keeps it)
@@ -571,7 +734,7 @@ export class StarChordsLayer {
       if (waiting <= 0) continue;
       const s = view.stars[i];
       const from = share < 1 ? Math.max(this.drawn[i], target - Math.ceil(waiting * share)) : this.drawn[i];
-      g.strokeStyle = view.colors[i] ?? "#ffffff";
+      g.strokeStyle = (typeof colors === "string" ? colors : colors[i]) ?? "#ffffff";
       let a = vertexAngle(view.theta0[i], from, s);
       let x = f.cx + r * Math.cos(a);
       let y = f.cy + r * Math.sin(a);

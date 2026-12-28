@@ -5,6 +5,11 @@ import { dotVoice, polyPolygonsOn } from "@/lib/physics/modes/polyrhythm";
 import { orbitLayout } from "@/lib/physics/phaseSpiral";
 import { drawCometTails, drawInLineMeter, drawSpiralDisc, drawSpokes } from "./phaseSpiralRenderer";
 import { endBannerPlateHeight } from "./endBanner"; // --- poly-banner ---
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { drawHouseDisc, drawHouseTaper, drawHouseWiden, houseNoteColor, housePlayed, houseSettle, houseStruck, houseSwell, pitchShare } from "./houseEvents"; // --- plate-redesign ---
+import { tailArc } from "./phaseSpiralRenderer"; // --- plate-redesign --- (a house tail is as long as the comet's)
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Metronomes & Polyrhythms mode (lib/physics/modes/polyrhythm.ts): the stage of the layout
@@ -179,8 +184,227 @@ function guidePath(ctx: CanvasRenderingContext2D, view: PolyrhythmView, i: numbe
   }
 }
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): the voices on the ramp by their note instead of the hue order
+/** How long a voice (its dot and its guide) stays lit after a tick in the house look (simulation ms), and how much the dot swells. */
+export const POLY_HOUSE_TICK_MS = 300;
+export const POLY_HOUSE_SWELL = 0.6;
+/** How far into the ground a guide rests between its voice's ticks (a dark tone of the voice's own colour). */
+export const POLY_HOUSE_GUIDE_REST = 0.74;
+/** How long the one ring of an alignment widens (simulation ms). */
+export const POLY_HOUSE_ALIGN_MS = 900;
+/** A flat dot against its radius in today's look (which adds a glow round it): a size up, so the voices carry as far. */
+export const POLY_HOUSE_DOT = 1.12;
+/** Points a dot's flat tail is traced at. */
+const POLY_HOUSE_TAIL_POINTS = 10;
+
+const polyRange = { low: 0, high: 0 };
+
+function voiceRange(view: PolyrhythmView) {
+  let low = Infinity;
+  let high = 0;
+  for (let i = 0; i < view.count; i++) {
+    const hz = view.pitch[i];
+    if (hz < low) low = hz;
+    if (hz > high) high = hz;
+  }
+  polyRange.low = low;
+  polyRange.high = high;
+  return polyRange;
+}
+
+/** Voice `i`'s colour in the house look: the ramp at its note (the lowest vermilion, through amber, the highest bone). */
+export function polyHouseColor(view: Pick<PolyrhythmView, "pitch" | "count">, i: number, range: { low: number; high: number }): string {
+  return houseNoteColor(pitchShare(view.pitch[i], range.low, range.high));
+}
+
+/** 1 right after voice `i`'s tick, easing to 0 (of steps, then of a finished run's held frames). */
+function houseTick(view: PolyrhythmView, i: number, held: number): number {
+  return houseStruck(stepsAgoMs(view, view.lastTickStep[i], held), POLY_HOUSE_TICK_MS);
+}
+
+function drawHouseStage(ctx: CanvasRenderingContext2D, view: PolyrhythmView, o: PolyrhythmRenderOptions, h: HouseFrame) {
+  const g = view.geometry;
+  if (!g || view.count === 0) return;
+  const n = view.count;
+  const polygons = polyPolygonsOn(view.settings, view.arms);
+  const held = o.heldMs ?? 0;
+  const range = voiceRange(view);
+  const any = houseStruck(stepsAgoMs(view, view.lastAnyTickStep, held), POLY_HOUSE_TICK_MS);
+  ctx.save();
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "round";
+  if (g.layout === "rings" || g.layout === "arcs") {
+    const spacing = g.layout === "arcs" && g.arcStyle === "chords" ? (n > 1 ? (1.84 * g.outerRadius) / (n - 1) : g.outerRadius) : n > 1 ? (g.outerRadius - g.innerRadius) / (n - 1) : g.outerRadius;
+    const width = Math.max(0.5, Math.min(h.hair, 0.4 * spacing));
+    if (n <= COLOURED_GUIDES_MAX) {
+      // every guide a dark tone of its voice's colour, at full colour and a little heavier for the moment of its tick
+      for (let i = 0; i < n; i++) {
+        const struck = houseTick(view, i, held);
+        const color = polyHouseColor(view, i, range);
+        ctx.strokeStyle = houseSettle(color, housePlayed(color, h.ground, POLY_HOUSE_GUIDE_REST), struck);
+        ctx.lineWidth = width * houseSwell(struck, 0.8);
+        ctx.beginPath();
+        guidePath(ctx, view, i, polygons);
+        ctx.stroke();
+      }
+    } else {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) guidePath(ctx, view, i, polygons);
+      ctx.stroke();
+      for (let i = 0; i < n; i++) {
+        const struck = houseTick(view, i, held);
+        if (struck <= 0.02) continue;
+        const color = polyHouseColor(view, i, range);
+        ctx.strokeStyle = houseSettle(color, housePlayed(color, h.ground, POLY_HOUSE_GUIDE_REST), struck);
+        ctx.beginPath();
+        guidePath(ctx, view, i, polygons);
+        ctx.stroke();
+      }
+    }
+    if (g.layout === "rings") {
+      // the line (or the k spokes) every dot ticks on: a bone hair, heavier for the moment of the latest tick
+      const inner = Math.max(0, g.innerRadius - 2 * g.dotRadius);
+      const outer = g.outerRadius + 2 * g.dotRadius;
+      ctx.strokeStyle = houseSettle(h.color, h.waiting, any);
+      ctx.lineWidth = h.hair * houseSwell(any, 0.5);
+      ctx.beginPath();
+      for (let m = 0; m < Math.max(1, view.arms); m++) {
+        const a = -Math.PI / 2 + (TWO_PI * m) / Math.max(1, view.arms);
+        ctx.moveTo(g.cx + inner * Math.cos(a), g.cy + inner * Math.sin(a));
+        ctx.lineTo(g.cx + outer * Math.cos(a), g.cy + outer * Math.sin(a));
+      }
+      ctx.stroke();
+    } else if (g.arcStyle === "chords") {
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = h.line;
+      ctx.beginPath();
+      ctx.arc(g.cx, g.cy, g.outerRadius, 0, TWO_PI);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = h.line;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(g.cx - g.outerRadius - 2 * g.dotRadius, g.baselineY + g.dotRadius + h.line / 2);
+      ctx.lineTo(g.cx + g.outerRadius + 2 * g.dotRadius, g.baselineY + g.dotRadius + h.line / 2);
+      ctx.stroke();
+    }
+  } else if (g.layout === "spiral") {
+    // the spiral the tick points lie on: a waiting hair, bone for the moment the dots redraw it
+    const align = houseStruck(stepsAgoMs(view, view.lastAlignStep, held), POLY_HOUSE_ALIGN_MS);
+    ctx.strokeStyle = houseSettle(h.color, h.waiting, align);
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    const samples = 120;
+    for (let m = 0; m < view.arms; m++) {
+      const offset = (TWO_PI * m) / view.arms;
+      for (let k = 0; k <= samples; k++) {
+        const f = k / samples;
+        const r = g.innerRadius + (g.outerRadius - g.innerRadius) * f;
+        const a = -Math.PI / 2 + view.direction * TWO_PI * SPIRAL_TURNS * f + offset;
+        const x = g.cx + r * Math.cos(a);
+        const y = g.cy + r * Math.sin(a);
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+    drawHouseDisc(ctx, g.cx, g.cy, Math.max(2, 0.5 * g.dotRadius), h.color);
+  } else {
+    // metronome bodies: one outline for all of them, in the waiting tone (no tinted fill)
+    const c = g.cell;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const px = g.anchorX[i];
+      const py = g.anchorY[i];
+      ctx.moveTo(px - 0.27 * c, py + 0.1 * c);
+      ctx.lineTo(px + 0.27 * c, py + 0.1 * c);
+      ctx.lineTo(px + 0.09 * c, py - 0.7 * c);
+      ctx.lineTo(px - 0.09 * c, py - 0.7 * c);
+      ctx.closePath();
+    }
+    ctx.strokeStyle = h.waiting;
+    ctx.lineWidth = Math.max(0.75, Math.min(h.hair, 0.02 * c));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const polyTailX = new Float64Array(POLY_HOUSE_TAIL_POINTS);
+const polyTailY = new Float64Array(POLY_HOUSE_TAIL_POINTS);
+
+function drawHouseVoices(ctx: CanvasRenderingContext2D, view: PolyrhythmView, o: PolyrhythmRenderOptions, h: HouseFrame) {
+  const g = view.geometry;
+  const series = view.series;
+  if (!g || !series || view.count === 0) return;
+  const n = view.count;
+  const r = POLY_HOUSE_DOT * g.dotRadius;
+  const held = o.heldMs ?? 0;
+  const range = voiceRange(view);
+  const arms = view.arms;
+  const dots = view.dotCount;
+  ctx.save();
+  if (((g.layout === "rings" && !polyPolygonsOn(view.settings, arms)) || g.layout === "spiral") && n <= TAILS_MAX && view.settings.trail > 0) {
+    // a flat tail behind every orbiting dot: one tapered shape along its ring, as long as the dot travels in the Trail's seconds
+    for (let i = 0; i < n; i++) {
+      const tail = tailArc(series.a[i] / series.D, arms, view.settings.trail);
+      if (tail < 0.02) continue;
+      const color = housePlayed(polyHouseColor(view, i, range), h.ground);
+      for (let j = 0; j < arms; j++) {
+        const a = view.dotParam[i * arms + j];
+        for (let k = 0; k < POLY_HOUSE_TAIL_POINTS; k++) {
+          const at = a - (view.direction * tail * k) / (POLY_HOUSE_TAIL_POINTS - 1);
+          polyTailX[k] = g.cx + g.radius[i] * Math.cos(at);
+          polyTailY[k] = g.cy + g.radius[i] * Math.sin(at);
+        }
+        drawHouseTaper(ctx, polyTailX, polyTailY, POLY_HOUSE_TAIL_POINTS, 0.8 * r, color);
+      }
+    }
+  } else if (g.layout === "metronomes") {
+    ctx.strokeStyle = h.color;
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(1, Math.min(h.hair, 0.035 * g.cell));
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const theta = view.param[i];
+      ctx.moveTo(g.anchorX[i], g.anchorY[i]);
+      ctx.lineTo(g.anchorX[i] + g.armLength * Math.sin(theta), g.anchorY[i] - g.armLength * Math.cos(theta));
+    }
+    ctx.stroke();
+  }
+  // the dots: flat discs in their voices' colours, swollen for the moment of a tick; an accent throws one ring
+  for (let d = 0; d < dots; d++) {
+    const i = dotVoice(d, arms);
+    const age = stepsAgoMs(view, view.lastTickStep[i], held);
+    const struck = houseStruck(age, POLY_HOUSE_TICK_MS);
+    const color = polyHouseColor(view, i, range);
+    drawHouseDisc(ctx, view.dotX[d], view.dotY[d], r * houseSwell(struck, POLY_HOUSE_SWELL), color);
+    if (view.lastTickAccent[i]) drawHouseWiden(ctx, view.dotX[d], view.dotY[d], age, 1.2 * r, 2.6 * r + h.hair, color, Math.min(h.hair, Math.max(1, 0.5 * r)), POLY_HOUSE_TICK_MS);
+  }
+  if (view.settings.numbers && n <= NUMBERS_MAX) {
+    const inside = r >= 6;
+    const fs = inside ? Math.max(7, 1.05 * r) : 9;
+    ctx.fillStyle = inside ? h.ground : h.color;
+    ctx.font = clipFont(fs, 700);
+    ctx.textAlign = inside ? "center" : "left";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < n; i++) ctx.fillText(view.labels[i], inside ? view.x[i] : view.x[i] + r + 2, view.y[i] + (inside ? 0.05 * fs : 0));
+  }
+  // every voice ticking at once: one ring of the hair weight, widening once over the figure (no flash of the frame)
+  const align = stepsAgoMs(view, view.lastAlignStep, held);
+  const semis = g.layout === "arcs" && g.arcStyle !== "chords";
+  const reach = g.layout === "metronomes" ? 0.46 * h.side : g.outerRadius + 2 * r;
+  drawHouseWiden(ctx, g.cx, semis ? g.baselineY : g.cy, align, 0.2 * reach, reach, h.color, h.hair, POLY_HOUSE_ALIGN_MS);
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 /** The stage of the layout: guides in the voices' colours (brightened on a tick), tick line, circle, baseline, metronome bodies or spiral. */
 export function drawPolyrhythmStage(ctx: CanvasRenderingContext2D, view: PolyrhythmView, o: PolyrhythmRenderOptions) {
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawHouseStage(ctx, view, o, house);
   const g = view.geometry;
   if (!g || view.count === 0) return;
   const n = view.count;
@@ -310,6 +534,8 @@ export function drawPolyrhythmStage(ctx: CanvasRenderingContext2D, view: Polyrhy
 
 /** The voices: comet tails (rings, spiral), metronome arms, the dots with tick flashes, accent rings and numbers. */
 export function drawPolyrhythmVoices(ctx: CanvasRenderingContext2D, view: PolyrhythmView, o: PolyrhythmRenderOptions) {
+  const house = houseFrame(); // --- plate-redesign --- (the in-line meter is the head block's counter there: Canvas.tsx)
+  if (house) return drawHouseVoices(ctx, view, o, house);
   const g = view.geometry;
   const series = view.series;
   if (!g || !series || view.count === 0) return;
@@ -378,7 +604,7 @@ export function drawPolyrhythmVoices(ctx: CanvasRenderingContext2D, view: Polyrh
     const fs = inside ? Math.max(7, 1.05 * r) : 9;
     ctx.globalAlpha = inside ? 0.9 : 0.8;
     ctx.fillStyle = inside ? "#0a0a0a" : "#ffffff";
-    ctx.font = `bold ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     ctx.textAlign = inside ? "center" : "left";
     ctx.textBaseline = "middle";
     for (let i = 0; i < n; i++) ctx.fillText(view.labels[i], inside ? view.x[i] : view.x[i] + r + 2, view.y[i] + (inside ? 0.05 * fs : 0));
@@ -393,6 +619,7 @@ export function drawPolyrhythmVoices(ctx: CanvasRenderingContext2D, view: Polyrh
  * `heldMs` (--- poly-hold ---): the frame time a finished run has been held, so the last alignment's flash fades in the hold.
  */
 export function drawPolyrhythmAlignFlash(ctx: CanvasRenderingContext2D, width: number, height: number, view: PolyrhythmView, heldMs = 0) {
+  if (houseFrame()) return; // --- plate-redesign --- (the house look flashes no frame: an alignment is a ring, drawPolyrhythmVoices)
   const age = stepsAgoMs(view, view.lastAlignStep, heldMs);
   if (age >= ALIGN_FLASH_MS) return;
   const a = 0.38 * (1 - age / ALIGN_FLASH_MS);

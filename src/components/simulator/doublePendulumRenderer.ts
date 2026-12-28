@@ -1,5 +1,7 @@
 import { TRAIL_CAPACITY, finaleStartSec, type DoublePendulumView } from "@/lib/physics/modes/doublePendulum";
 import { drawChaosFan } from "./chaosFanRenderer"; // --- chaos-fan ---
+import { drawHouseDisc, drawHouseTaper, drawHouseWiden, houseNoteColor, housePlayed, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Double Pendulum mode (lib/physics/modes/doublePendulum.ts): the harp strings (vertical or radial,
@@ -116,8 +118,172 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fill();
 }
 
+// --- plate-redesign --- the house look (lib/clipLook.ts): bone strings, the bobs on the ramp, one flat trail a pendulum
+/** How long a bob stays swollen after it plucked a string in the house look (ms), and by how much. */
+export const DP_HOUSE_PLUCK_MS = 280;
+export const DP_HOUSE_SWELL = 0.4;
+/** The rods' weight, a share of the look's line weight. */
+export const DP_HOUSE_ROD = 0.8;
+/** How much heavier than a waiting string a string is at the top of its ring (the pluck read as line weight, no light). */
+export const DP_HOUSE_RING = 1.4;
+/** A house trail's half width where it leaves its bob, a share of the bob's radius (it tapers to nothing). */
+export const DP_HOUSE_TRAIL = 0.6;
+/** Points a house trail is traced at, at most (a longer trail takes every n-th sample). */
+export const DP_HOUSE_TRAIL_POINTS = 1200;
+
+/** Pendulum `index` of `count` in the house look: the ramp from vermilion (the first) through amber to bone (the last); one pendulum is vermilion. */
+export function dpHouseColor(index: number, count: number): string {
+  return houseNoteColor(count > 1 ? index / (count - 1) : 0);
+}
+
+const dpTrailX = new Float64Array(DP_HOUSE_TRAIL_POINTS + 1);
+const dpTrailY = new Float64Array(DP_HOUSE_TRAIL_POINTS + 1);
+
+function drawHouseStrings(ctx: CanvasRenderingContext2D, view: DoublePendulumView, h: HouseFrame) {
+  const f = view.field;
+  const g = view.harp;
+  const n = view.strings.length;
+  if (!f || n === 0 || g.count !== n) return;
+  const s = f.scale;
+  const now = view.timeSec;
+  const radial = g.layout === "radial";
+  const gap = radial ? g.angleStep * 0.5 * (g.hub + g.outer) * s : g.spacing * s;
+  const maxDisp = Math.min(0.42 * gap, 0.05 * f.side);
+  const base = Math.max(1, Math.min(h.hair, 0.3 * gap));
+  ctx.save();
+  ctx.lineCap = "butt";
+  for (let k = 0; k < n; k++) {
+    const st = view.strings[k];
+    const rank = n > 1 ? k / (n - 1) : 0.5;
+    const age = now - st.pluckTime;
+    const disp = maxDisp * stringDisplacement(age, st.amp, rank);
+    const env = Math.min(1, stringEnvelope(age, st.amp, rank));
+    let x0: number;
+    let y0: number;
+    let x1: number;
+    let y1: number;
+    let nx: number;
+    let ny: number;
+    if (radial) {
+      const a = g.firstAngle + k * g.angleStep;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      x0 = f.cx + g.hub * s * c;
+      y0 = f.cy + g.hub * s * sn;
+      x1 = f.cx + g.outer * s * c;
+      y1 = f.cy + g.outer * s * sn;
+      nx = -sn;
+      ny = c;
+    } else {
+      const x = f.cx + (g.first + k * g.spacing) * s;
+      x0 = x;
+      x1 = x;
+      y0 = f.cy - 0.97 * g.halfHeight * s;
+      y1 = f.cy + 0.97 * g.halfHeight * s;
+      nx = 1;
+      ny = 0;
+    }
+    // a string waits in the grey of the bone and is bone, a little heavier, while it rings
+    ctx.strokeStyle = houseSettle(h.color, h.waiting, env);
+    ctx.lineWidth = base * (1 + DP_HOUSE_RING * env);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(0.5 * (x0 + x1) + 2 * disp * nx, 0.5 * (y0 + y1) + 2 * disp * ny, x1, y1);
+    ctx.stroke();
+    const peg = Math.max(1.5, 0.9 * base);
+    drawHouseDisc(ctx, x0, y0, peg, h.color);
+    drawHouseDisc(ctx, x1, y1, peg, h.color);
+  }
+  ctx.restore();
+}
+
+function drawHouseTrails(ctx: CanvasRenderingContext2D, view: DoublePendulumView, o: DoublePendulumRenderOptions, h: HouseFrame) {
+  const f = view.field;
+  const T = view.settings.trailSeconds;
+  if (!f || !o.showTrails || !(T > 0) || view.pendulums.length === 0) return;
+  const s = f.scale;
+  const now = view.timeSec;
+  const count = view.pendulums.length;
+  for (let p = 0; p < count; p++) {
+    const pen = view.pendulums[p];
+    const last = pen.chain.links - 1;
+    // the samples of the last T seconds, the newest first (the bob itself, then back along its path)
+    let inTrail = 0;
+    for (let i = 0; i < pen.trailCount; i++) {
+      const j = (pen.trailHead - 1 - i + 2 * TRAIL_CAPACITY) % TRAIL_CAPACITY;
+      if (now - pen.trailT[j] > T) break;
+      inTrail++;
+    }
+    if (inTrail < 1) continue;
+    const stride = Math.max(1, Math.ceil(inTrail / DP_HOUSE_TRAIL_POINTS));
+    let n = 0;
+    dpTrailX[n] = f.cx + pen.bobX[last] * s;
+    dpTrailY[n++] = f.cy + pen.bobY[last] * s;
+    for (let i = 0; i < inTrail && n <= DP_HOUSE_TRAIL_POINTS; i += stride) {
+      const j = (pen.trailHead - 1 - i + 2 * TRAIL_CAPACITY) % TRAIL_CAPACITY;
+      dpTrailX[n] = f.cx + pen.trailX[j] * s;
+      dpTrailY[n++] = f.cy + pen.trailY[j] * s;
+    }
+    drawHouseTaper(ctx, dpTrailX, dpTrailY, n, Math.max(1.2, DP_HOUSE_TRAIL * pen.radius[last] * s) * o.trailThickness, housePlayed(dpHouseColor(p, count), h.ground));
+  }
+}
+
+function drawHouseBodies(ctx: CanvasRenderingContext2D, view: DoublePendulumView, h: HouseFrame) {
+  const f = view.field;
+  if (!f || view.pendulums.length === 0) return;
+  const s = f.scale;
+  const now = view.timeSec;
+  const count = view.pendulums.length;
+  const rod = Math.max(1.5, DP_HOUSE_ROD * h.line);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let p = 0; p < count; p++) {
+    const pen = view.pendulums[p];
+    const n = pen.chain.links;
+    const pivotX = f.cx + pen.pivotX * s;
+    const pivotY = f.cy + pen.pivotY * s;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = rod;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    for (let k = 0; k < n; k++) ctx.lineTo(f.cx + pen.bobX[k] * s, f.cy + pen.bobY[k] * s);
+    ctx.stroke();
+    drawHouseDisc(ctx, pivotX, pivotY, Math.max(2.5, 1.2 * rod), h.color);
+    const color = dpHouseColor(p, count);
+    for (let k = 0; k < n; k++) {
+      const struck = houseStruck(1000 * (now - pen.pluckTime[k]), DP_HOUSE_PLUCK_MS);
+      drawHouseDisc(ctx, f.cx + pen.bobX[k] * s, f.cy + pen.bobY[k] * s, pen.radius[k] * s * houseSwell(struck, DP_HOUSE_SWELL), color);
+    }
+  }
+  // the finale: one ring leaving each pendulum's last bob, in its colour
+  const fin = dpFinaleAge(view);
+  if (fin >= 0) {
+    for (let p = 0; p < count; p++) {
+      const pen = view.pendulums[p];
+      const last = pen.chain.links - 1;
+      const r = pen.radius[last] * s;
+      drawHouseWiden(ctx, f.cx + pen.bobX[last] * s, f.cy + pen.bobY[last] * s, 1000 * fin, 1.3 * r, 6.3 * r, dpHouseColor(p, count), h.hair, 1000 * FINALE_RING_SEC);
+    }
+  }
+  // sparring: a small bone disc and one ring at every recent contact
+  for (const hit of view.hits) {
+    const age = now - hit.time;
+    if (!(age >= 0 && age < HIT_FLASH_SEC)) continue;
+    const k = 1 - age / HIT_FLASH_SEC;
+    const x = f.cx + hit.x * s;
+    const y = f.cy + hit.y * s;
+    drawHouseDisc(ctx, x, y, (0.01 + 0.02 * hit.strength) * f.side * k + 1, h.color);
+    drawHouseWiden(ctx, x, y, 1000 * age, 2, (0.06 + 0.1 * hit.strength) * f.side + 2, h.color, h.hair, 1000 * HIT_FLASH_SEC);
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 /** The harp: every string in its colour, bent by its vibration, glowing while it rings, with a peg at each end. */
 export function drawDoublePendulumStrings(ctx: CanvasRenderingContext2D, view: DoublePendulumView, o: DoublePendulumRenderOptions) {
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawHouseStrings(ctx, view, house);
   const f = view.field;
   const g = view.harp;
   const n = view.strings.length;
@@ -196,6 +362,8 @@ export function drawDoublePendulumStrings(ctx: CanvasRenderingContext2D, view: D
  * and one opacity and width (falling to zero at the end of the trail). Nothing accumulates between frames.
  */
 export function drawDoublePendulumTrails(ctx: CanvasRenderingContext2D, view: DoublePendulumView, o: DoublePendulumRenderOptions) {
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawHouseTrails(ctx, view, o, house);
   const f = view.field;
   const T = view.settings.trailSeconds;
   if (!f || !o.showTrails || !(T > 0) || view.pendulums.length === 0) return;
@@ -260,6 +428,8 @@ export function drawDoublePendulumBodies(ctx: CanvasRenderingContext2D, view: Do
     drawChaosFan(ctx, view.fan, f, o);
     return;
   }
+  const house = houseFrame(); // --- plate-redesign ---
+  if (house) return drawHouseBodies(ctx, view, house);
   if (!f || view.pendulums.length === 0) return;
   const s = f.scale;
   const now = view.timeSec;
@@ -343,6 +513,7 @@ export function drawDoublePendulumBodies(ctx: CanvasRenderingContext2D, view: Do
 
 /** The white full-screen flash of a hard sparring hit, and TIME!'s (--- dp-time-flash ---) (screen space, outside the camera transform). */
 export function drawDoublePendulumFlash(ctx: CanvasRenderingContext2D, width: number, height: number, view: DoublePendulumView) {
+  if (houseFrame()) return; // --- plate-redesign --- (the house look flashes no frame: the finale and a hit are rings, drawDoublePendulumBodies)
   // --- dp-time-flash --- TIME!: a white burst from the middle of the frame as the rig stops, fading to nothing at the square's
   // edge (no hard edge against the export's bands)
   const fa = finaleFlashAlpha(dpFinaleAge(view));

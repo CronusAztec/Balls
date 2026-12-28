@@ -18,7 +18,11 @@ import {
 } from "@/lib/simulation/beatDropPlan";
 import { shakeAmplitude, shakeOffset } from "@/lib/simulation/camera";
 import type { Ball } from "@/lib/physics/types";
+import { CLIP, clipMix, clipSetColor } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { END_BANNER_IN_MS } from "./endBanner"; // --- end-banner --- (round two, B8: the title block fades out as the plate comes in)
+import { drawHousePieces, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Beat Drop (feature beat-drop; lib/physics/modes/beatDrop.ts, the plan in lib/simulation/beatDropPlan.ts).
@@ -89,11 +93,12 @@ export interface BeatDropLabels {
 }
 
 export const DEFAULT_BEAT_DROP_LABELS: BeatDropLabels = {
-  title: "BEAT DROP",
-  bpm: (bpm) => `♩ ${bpm} BPM`,
+  // --- plate-redesign --- (sentence case, no exclamation mark and no sign before the tempo, as the messages' BeatDrop.canvas* keys)
+  title: "Beat drop",
+  bpm: (bpm) => `${bpm} BPM`,
   landings: (n, total) => `${n} / ${total} on the beat`,
-  song: "SONG",
-  done: "ON BEAT!",
+  song: "Song",
+  done: "On beat.",
   doneSub: (landings, errorMs) =>
     errorMs < BEAT_DROP_ON_TIME_MS ? (landings === 1 ? "1 landing, right on the beat" : `${landings} landings, not one late`) : `${landings} landing${landings !== 1 ? "s" : ""}, within ${Math.ceil(errorMs)} ms of the beat`,
 };
@@ -179,7 +184,72 @@ interface Shade {
   base: string;
   light: string;
   dark: string;
+  /** --- plate-redesign --- A mark on the pad's body (the wedge's arrow) in the house look, where `light` is the body's own colour. */
+  mark?: string;
 }
+
+// --- plate-redesign --- Beat Drop in the house look (lib/clipLook.ts; the landing as an event: houseEvents.ts)
+/*
+ * One flat ground: no gradient sky, no dust, no wash in the bar's hue, no glow where the ball lands, no white flash on the
+ * phrase and no shake. What is left of the backdrop is its beat lines, 3 px in the hatch colour, scrolling as the camera
+ * falls: the fall keeps its sense of travel. A pad is flat, in the colour of its kind from the ordered set (after the
+ * ball's own vermilion): the pad the ball lands on next in the full colour, the ones after it waiting (38 % into the
+ * ground), a pad that was struck swelling for a moment and keeping its colour as it slides away. Where it stood it leaves
+ * a line of that colour at the look's weight: the landings behind the ball are the staircase it came down, and the
+ * landings to come are the thin lines under it. A landing throws one 3 px ring and a few flat pieces of the pad. The
+ * camera stands a little closer than the mode's own (the ball and the pads bigger in the frame, as close as the pads'
+ * reach to the sides allows) and pulls back over the clip's last seconds, so the last frame is the ball on its last pad
+ * under the staircase. The landings counted are the head block's counter, and the ending is its verdict.
+ */
+/** The ordered set's colour of each kind of pad (the set's first, vermilion, is the ball's). */
+export const BD_HOUSE_KIND_COLOR: Record<BeatDropPadKind, number> = { plank: 1, block: 2, spring: 3, wedge: 4, spinner: 5, drum: 6 };
+/** How much a struck pad swells, and how long its settling takes (s). */
+export const BD_HOUSE_SWELL = 0.22;
+export const BD_HOUSE_STRUCK_SEC = 0.38;
+/** How many landings back a struck pad's line is still drawn (the ones the camera can show, with room to spare). */
+export const BD_HOUSE_TRACE_BACK = 40;
+/**
+ * The house camera's zoom about the focus: closer than the mode's own through the clip (the widest pad at the plan's
+ * outermost place still whole in the square), and pulled back to BD_HOUSE_END_ZOOM over the BD_HOUSE_END_SEC before the
+ * clip's last landing, where it stays.
+ */
+export const BD_HOUSE_ZOOM = 1.12;
+export const BD_HOUSE_END_ZOOM = 0.8;
+export const BD_HOUSE_END_SEC = 3;
+/** The flat pieces a landing throws (a downbeat: more), and the spacing of the beat lines (× the square). */
+export const BD_HOUSE_PIECES = 6;
+export const BD_HOUSE_PIECES_DOWNBEAT = 9;
+export const BD_HOUSE_LINES = 0.18;
+/** How many landings ahead are marked before their pad flies in: one 3 px line each, in the waiting tone. */
+export const BD_HOUSE_MARKS_AHEAD = 4;
+
+/** The colour of a pad of `kind` in the house look. */
+export function beatDropHouseColor(kind: BeatDropPadKind): string {
+  return clipSetColor(BD_HOUSE_KIND_COLOR[kind] ?? 1);
+}
+
+/** The house camera's zoom at `t` s of a run whose clip's last landing is at `lastLandingSec` (not finite: a run without one, no pull back). */
+export function beatDropHouseZoom(t: number, lastLandingSec: number): number {
+  if (!Number.isFinite(lastLandingSec) || !Number.isFinite(t)) return BD_HOUSE_ZOOM;
+  const u = Math.max(0, Math.min(1, (t - (lastLandingSec - BD_HOUSE_END_SEC)) / BD_HOUSE_END_SEC));
+  return BD_HOUSE_ZOOM + (BD_HOUSE_END_ZOOM - BD_HOUSE_ZOOM) * u * u * (3 - 2 * u);
+}
+// --- end plate-redesign ---
+
+// --- plate-redesign ---
+const keptMixes = new Map<string, string>();
+/** `a` mixed `t` of the way to `b`, kept (a frame mixes no colour of its own). */
+function clipMixKept(a: string, b: string, t: number): string {
+  const key = `${a}|${b}|${t}`;
+  let c = keptMixes.get(key);
+  if (!c) {
+    if (keptMixes.size > 256) keptMixes.clear();
+    c = clipMix(a, b, t);
+    keptMixes.set(key, c);
+  }
+  return c;
+}
+// --- end plate-redesign ---
 
 /** A tiny deterministic hash → [0, 1): the puff's particle directions (visual only, never the physics' stream). */
 function hash01(a: number, b: number, salt: number): number {
@@ -227,6 +297,7 @@ export class BeatDropLayer {
   private hueStep = 0;
   private punch = 0;
   private flash = 0;
+  private houseZoom = 1; // --- plate-redesign --- (the house camera's zoom this frame; 1 in every other look)
   private readonly lineColors: string[] = [];
   private readonly washColors: string[] = [];
   private readonly glowColors: string[][] = [];
@@ -252,12 +323,13 @@ export class BeatDropLayer {
     this.punch = counted ? punchAt(this.t - plan.t[k0], BD_PUNCH_SEC) : 0;
     this.flash = counted ? BD_FLASH * punchAt(this.t - plan.t[k0], BD_FLASH_SEC) : 0;
     if (!this.finale(view)) this.bannerOnTop = false; // --- end-banner ---
+    this.houseZoom = houseFrame() ? beatDropHouseZoom(this.t, view.lastLandingMs / 1000) : 1; // --- plate-redesign ---
   }
 
   // --- beat-build ---
-  /** The camera's zoom this frame (1: none; the phrase's punch). */
+  /** The camera's zoom this frame (1: none; the phrase's punch, and --- plate-redesign --- the house camera's own). */
   zoom(): number {
-    return 1 + BD_PUNCH_ZOOM * this.punch;
+    return this.houseZoom * (1 + BD_PUNCH_ZOOM * this.punch);
   }
 
   /** The bar's colours of hue step `i`: the beat lines, the wash and the focus glow's three stops. */
@@ -280,7 +352,7 @@ export class BeatDropLayer {
   applyCamera(ctx: CanvasRenderingContext2D, view: BeatDropView, shake: { amount: number; ageMs: number; seed: number } | null) {
     let sx = 0;
     let sy = 0;
-    if (shake && shake.amount > 0) {
+    if (shake && shake.amount > 0 && !houseFrame() /* --- plate-redesign --- (nothing shakes in the house look) */) {
       shakeOffset(shake.ageMs, shakeAmplitude(shake.amount, view.field.size), shake.seed, this.shake);
       sx = this.shake.x;
       sy = this.shake.y;
@@ -300,6 +372,25 @@ export class BeatDropLayer {
   drawBackdrop(ctx: CanvasRenderingContext2D, view: BeatDropView, width: number, height: number) {
     const f = view.field;
     const S = f.size;
+    // --- plate-redesign --- the house look: the flat ground the canvas painted, and the beat lines alone on it (3 px, the
+    // hatch colour), scrolling at half the camera's speed
+    const house = houseFrame();
+    if (house) {
+      const gap = BD_HOUSE_LINES * S;
+      if (!(gap > 0)) return;
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = CLIP.hatch;
+      ctx.lineWidth = house.hair;
+      ctx.beginPath();
+      for (let y = -((0.5 * this.camPx) % gap); y < height + gap; y += gap) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 0.93;
     const key = `${width}|${height}`;
@@ -424,6 +515,95 @@ export class BeatDropLayer {
     return this.shadeOf(PAD_COLORS[kind]);
   }
 
+  // --- plate-redesign ---
+  private readonly houseShades = new Map<string, Shade>();
+  /** The flat shades of `color` on `ground`: the body and its line the colour itself, its foot the colour sunk into the ground, a mark the ground. */
+  private houseShade(color: string, ground: string): Shade {
+    const key = `${color}|${ground}`;
+    let shade = this.houseShades.get(key);
+    if (!shade) {
+      if (this.houseShades.size > 256) this.houseShades.clear();
+      shade = { base: color, light: color, dark: clipMix(color, ground, 0.5), mark: ground };
+      this.houseShades.set(key, shade);
+    }
+    return shade;
+  }
+
+  /** Pad `k`'s colour in the house look: its kind's (a roster's colours with the team colours on), waiting while a landing or more is still before its own, full from then on (a struck pad keeps its colour as it leaves: no murky ghost of it). */
+  private housePadColor(view: BeatDropView, k: number, kind: BeatDropPadKind, opts: BeatDropRenderOptions, h: HouseFrame): string {
+    const full = view.settings.colorMode === "team" && opts.teamColors.length > 0 ? opts.teamColors[k % opts.teamColors.length] : beatDropHouseColor(kind);
+    if (!/^#[0-9a-f]{6}$/i.test(full)) return full;
+    return k > this.current + 1 ? clipMixKept(full, h.ground, 0.38) : full;
+  }
+  // --- end plate-redesign ---
+
+  // --- plate-redesign ---
+  /**
+   * The landings to come, marked in the house look: where each of the next few pads will stand, one 3 px line as wide as
+   * the pad in the waiting tone. A pad that flies in lands on its mark and covers it. Only the clip's landings are marked.
+   */
+  private drawHouseMarks(ctx: CanvasRenderingContext2D, view: BeatDropView, ballRadius: number, h: HouseFrame) {
+    const plan = view.plan;
+    const f = view.field;
+    const S = f.size;
+    const t = this.t;
+    const cur = this.current;
+    this.marks = 0;
+    ctx.lineCap = "butt";
+    ctx.lineWidth = h.hair / this.zoom(); // (3 px on the screen, whatever the camera's zoom)
+    ctx.strokeStyle = h.waiting;
+    ctx.beginPath();
+    for (let k = Math.max(0, cur + 1); k <= Math.min(plan.count - 1, cur + BD_HOUSE_MARKS_AHEAD); k++) {
+      if (1000 * plan.t[k] > view.lastLandingMs + 1e-6) break;
+      if (plan.arriveEnd[k] <= t) continue;
+      const hw = PAD_GEOMETRY[BEAT_DROP_KINDS[plan.kind[k]] ?? "plank"].halfWidth * S;
+      const x = f.cx + plan.x[k] * S;
+      const y = f.originY + plan.y[k] * S + ballRadius + 0.5 * h.hair;
+      ctx.moveTo(x - hw, y);
+      ctx.lineTo(x + hw, y);
+      this.marks++;
+    }
+    if (this.marks > 0) ctx.stroke();
+  }
+  /** The landings marked in the last house frame. */
+  marks = 0;
+
+  /**
+   * The staircase the ball came down, in the house look: where each pad it struck stood, one line as wide as the pad in the
+   * pad's own colour, at the look's line weight. Under the pads, so a pad covers its line until it slides away. Only the
+   * clip's landings leave one, and only the ones the camera can show are drawn.
+   */
+  private drawHouseTrace(ctx: CanvasRenderingContext2D, view: BeatDropView, ballRadius: number, opts: BeatDropRenderOptions, h: HouseFrame) {
+    const plan = view.plan;
+    const f = view.field;
+    const S = f.size;
+    const z = this.zoom();
+    const weight = h.line / z;
+    // the world's y the frame shows, with half a line to spare (the camera scales about the focus)
+    const top = this.camPx + f.originY - f.originY / z - weight;
+    const bottom = this.camPx + f.originY + (f.height - f.originY) / z + weight;
+    this.traces = 0;
+    ctx.lineCap = "butt";
+    ctx.lineWidth = weight;
+    for (let k = Math.min(this.current, plan.count - 1); k >= Math.max(0, this.current - BD_HOUSE_TRACE_BACK); k--) {
+      if (1000 * plan.t[k] > view.lastLandingMs + 1e-6) continue;
+      const y = f.originY + plan.y[k] * S + ballRadius + 0.5 * weight;
+      if (y < top || y > bottom) continue;
+      const kind = BEAT_DROP_KINDS[plan.kind[k]] ?? "plank";
+      const hw = PAD_GEOMETRY[kind].halfWidth * S;
+      const x = f.cx + plan.x[k] * S;
+      ctx.strokeStyle = view.settings.colorMode === "team" && opts.teamColors.length > 0 ? opts.teamColors[k % opts.teamColors.length] : beatDropHouseColor(kind);
+      ctx.beginPath();
+      ctx.moveTo(x - hw, y);
+      ctx.lineTo(x + hw, y);
+      ctx.stroke();
+      this.traces++;
+    }
+  }
+  /** The struck pads' lines drawn in the last house frame. */
+  traces = 0;
+  // --- end plate-redesign ---
+
   /** Under the ball: every obstruction alive this frame and the ball's trail. */
   drawWorld(ctx: CanvasRenderingContext2D, view: BeatDropView, ballRadius: number, opts: BeatDropRenderOptions) {
     const plan = view.plan;
@@ -434,6 +614,11 @@ export class BeatDropLayer {
     ctx.save();
     ctx.globalAlpha = 1;
     this.alive = 0;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) {
+      this.drawHouseMarks(ctx, view, ballRadius, house);
+      this.drawHouseTrace(ctx, view, ballRadius, opts, house);
+    }
     const from = Math.max(0, cur - LOOK_BACK);
     const to = Math.min(plan.count - 1, cur + LOOK_AHEAD);
     for (let k = from; k <= to; k++) {
@@ -442,10 +627,24 @@ export class BeatDropLayer {
       if (!pose.visible || pose.alpha <= 0.01) continue;
       this.alive++;
       const kind = BEAT_DROP_KINDS[plan.kind[k]] ?? "plank";
-      const shade = this.padShade(view, k, kind, opts);
+      const shade = house ? this.houseShade(this.housePadColor(view, k, kind, opts, house), house.ground) : this.padShade(view, k, kind, opts);
       const x = f.cx + (plan.x[k] + pose.ox) * S;
       const top = f.originY + (plan.y[k] + pose.oy) * S + ballRadius;
       const glow = k === cur ? this.energy : 0.25 * this.energy;
+      if (house) {
+        // --- plate-redesign --- flat, no glow; the struck pad swells about its middle and settles (a pad still comes and goes as its flight has it)
+        const swell = k <= cur ? houseSwell(houseStruck(t - plan.t[k], BD_HOUSE_STRUCK_SEC), BD_HOUSE_SWELL) : 1;
+        const mid = top + 0.5 * Math.max(3, PAD_GEOMETRY[kind].height * S);
+        ctx.save();
+        if (swell !== 1) {
+          ctx.translate(x, mid);
+          ctx.scale(swell, swell);
+          ctx.translate(-x, -mid);
+        }
+        this.drawPad(ctx, kind, k, x, top, pose.angle, pose.squash, pose.alpha, 0, S, shade, view, opts);
+        ctx.restore();
+        continue;
+      }
       this.drawPad(ctx, kind, k, x, top, pose.angle, pose.squash, pose.alpha, glow, S, shade, view, opts);
     }
     if (opts.showTrail) this.drawTrail(ctx, view, ballRadius, opts);
@@ -563,7 +762,7 @@ export class BeatDropLayer {
         ctx.lineTo(hw, s + dip);
         ctx.stroke();
         // An arrow on the slope: where the ball goes next.
-        ctx.fillStyle = shade.light;
+        ctx.fillStyle = shade.mark ?? shade.light;
         ctx.beginPath();
         const ax = dir * 0.45 * hw;
         const ay = (ax / hw) * s + 0.55 * h + dip;
@@ -579,7 +778,7 @@ export class BeatDropLayer {
         const th = Math.max(3, h * (1 - 0.4 * sq));
         const pose = this.pose;
         const spinning = pose.phase === 0 && Math.abs(angle) > 0.05;
-        if (spinning) {
+        if (spinning && !shade.mark /* --- plate-redesign --- (no faint ghosts in the house look) */) {
           ctx.fillStyle = shade.base;
           for (let i = 1; i <= 2; i++) {
             ctx.save();
@@ -666,11 +865,13 @@ export class BeatDropLayer {
     const thick = Math.max(0.2, opts.trailThickness);
     // The rainbow of the Colour Trail flows along the trail with the simulation clock.
     const hue0 = 360 * ((t * 0.35) % 1);
+    const house = !!houseFrame(); // --- plate-redesign --- (the look's tail: flat, in the ball's colour, tapering to nothing at its old end)
+    if (house) ctx.lineCap = "round";
     for (let i = 1; i <= TRAIL_POINTS; i++) {
       const u = i / TRAIL_POINTS;
-      if (opts.colorTrail) ctx.strokeStyle = this.hueShade(hue0 + 140 * u).base;
-      ctx.globalAlpha = 0.03 + 0.4 * u * u;
-      ctx.lineWidth = Math.max(1, ballRadius * thick * (0.15 + 0.95 * u));
+      if (opts.colorTrail && !house) ctx.strokeStyle = this.hueShade(hue0 + 140 * u).base;
+      ctx.globalAlpha = house ? 1 : 0.03 + 0.4 * u * u;
+      ctx.lineWidth = house ? Math.max(0.5, 1.7 * ballRadius * Math.min(1, thick / 0.8) * u) : Math.max(1, ballRadius * thick * (0.15 + 0.95 * u));
       ctx.beginPath();
       ctx.moveTo(this.trailX[i - 1], this.trailY[i - 1]);
       ctx.lineTo(this.trailX[i], this.trailY[i]);
@@ -749,15 +950,33 @@ export class BeatDropLayer {
     const t = this.t;
     const cur = this.current;
     if (cur < 0) return;
+    const house = houseFrame(); // --- plate-redesign ---
     ctx.save();
     for (let k = cur; k >= Math.max(0, cur - 3); k--) {
       const age = t - plan.t[k];
       if (age < 0 || age > Math.max(RIPPLE_SEC, PUFF_SEC)) continue;
       const kind = BEAT_DROP_KINDS[plan.kind[k]] ?? "plank";
-      const shade = this.padShade(view, k, kind, opts);
       const x = f.cx + plan.x[k] * S;
       const y = f.originY + plan.y[k] * S + ballRadius;
       const hw = PAD_GEOMETRY[kind].halfWidth * S;
+      if (house) {
+        // --- plate-redesign --- the landing, flat: one 3 px ring that widens once along the pad, and a few pieces of the pad thrown up
+        const full = view.settings.colorMode === "team" && opts.teamColors.length > 0 ? opts.teamColors[k % opts.teamColors.length] : beatDropHouseColor(kind);
+        if (age < RIPPLE_SEC) {
+          const u = age / RIPPLE_SEC;
+          const e = 1 - (1 - u) * (1 - u) * (1 - u);
+          ctx.globalAlpha = (1 - u) * (1 - u);
+          ctx.strokeStyle = full;
+          ctx.lineWidth = house.hair / this.zoom(); // (3 px on the screen, whatever the camera's zoom)
+          ctx.beginPath();
+          ctx.ellipse(x, y, hw * (0.7 + 1.9 * e), 0.02 * S * (0.7 + 1.9 * e), 0, 0, TWO_PI);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        drawHousePieces(ctx, x, y, 1000 * age, plan.downbeat[k] === 1 ? BD_HOUSE_PIECES_DOWNBEAT : BD_HOUSE_PIECES, k + 17 * (view.salt | 0), (plan.downbeat[k] === 1 ? 0.2 : 0.15) * S, 0.022 * S, house.hair / this.zoom(), full, -Math.PI / 2, 0.8 * Math.PI, 1000 * PUFF_SEC);
+        continue;
+      }
+      const shade = this.padShade(view, k, kind, opts);
       if (age < RIPPLE_SEC) {
         const u = age / RIPPLE_SEC;
         const e = 1 - (1 - u) * (1 - u) * (1 - u);
@@ -805,6 +1024,7 @@ export class BeatDropLayer {
     const left = f.cx - S / 2 + 0.035 * S;
     const top = f.top + 0.03 * S + inset;
     const fs = Math.max(11, 0.03 * S);
+    if (houseFrame()) return; // --- plate-redesign --- (the house look: no flash of the frame, and the words are the head block's)
     ctx.save();
     // --- beat-build --- the phrase's flash, over the scene and under these words: a white burst about where the ball lands,
     // out to nothing at the square's sides and foot (B-g4 review: a fill of the whole square was a hard grey box against a 9:16
@@ -828,10 +1048,10 @@ export class BeatDropLayer {
     ctx.globalAlpha = hud;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700); // --- plate-redesign --- (the shared type)
     ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
     ctx.fillText(labels.title, left, top + 0.6 * fs);
-    ctx.font = `600 ${(0.8 * fs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number((0.8 * fs).toFixed(1)), 700);
     ctx.fillStyle = "#93d119";
     const tempo = labels.bpm(Math.round(view.bpm));
     ctx.fillText(view.song ? `${tempo} · ${labels.song}` : tempo, left, top + 1.85 * fs);

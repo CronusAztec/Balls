@@ -1,6 +1,8 @@
 import { segmentEndpoints, type Obstacle } from "@/lib/physics/obstacles";
 import type { Ball } from "@/lib/physics/types";
-import { DROP_ARP_FLASH_MS, DROP_CYCLE_STEP_MS, dropArpAtMs, type DropView } from "@/lib/physics/modes/drop";
+import { DROP_ARP_FLASH_MS, DROP_CYCLE_STEP_MS, MIN_DROP_RADIUS, SIZE_SPREAD, dropArpAtMs, type DropView } from "@/lib/physics/modes/drop";
+import { drawHouseDisc, drawHouseWiden, houseNoteColor, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import type { HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /** How long (ms of simulation time) a ball's ring shows once it clicked into place. */
 export const DROP_LOCK_FLASH_MS = 320;
@@ -208,3 +210,174 @@ export function dropBannerAt(layout: { obstacles: readonly Obstacle[] } | null, 
   if (!Number.isFinite(rowTop)) return undefined;
   return ((top + 0.02 * side + rowTop) / 2 - top) / side;
 }
+
+// --- plate-redesign --- Ball Drop in the house look (lib/clipLook.ts; the note as an event: houseEvents.ts)
+/*
+ * The board is bone on the flat ground: the walls and the bars lines of the look's weight, the pegs flat discs. A ball is a
+ * flat disc in its note's colour, by the ramp: the biggest, lowest ball vermilion, through amber, to the smallest, highest
+ * one bone. A struck peg or bar is the event: it lights in the colour of the ball that struck it at full strength, swells
+ * and settles back to bone. No halo, no light added, no recolouring wall. The finale is flat too: a ball that clicks into
+ * place throws one 3 px ring, and a ball whose note sounds swells for a moment.
+ *
+ * The physics keeps, per peg, the colour of the ball that hit it (its own hue circle, or the visitor's one ball colour): that
+ * stays there. The pitch is read here from the ball itself, at the frame its hit shows (`DropHouseNotes`).
+ */
+
+/** How much a struck peg swells (× its radius, on top of 1) and a struck bar thickens. */
+export const DROP_HOUSE_PEG_SWELL = 2;
+export const DROP_HOUSE_BAR_SWELL = 1.25;
+/** How long a struck peg takes to settle (ms of simulation time). */
+export const DROP_HOUSE_NOTE_MS = 520;
+/** How far the one ring of a ball clicking into place widens, and the finale's (× the ball's radius). */
+export const DROP_HOUSE_LOCK_RING = 2.6;
+export const DROP_HOUSE_FINALE_RING = 4.5;
+/** How far the one ring of a struck peg widens (× the peg's drawn radius), and of a struck bar (× its thickness). */
+export const DROP_HOUSE_HIT_RING = 6;
+
+/**
+ * Where a ball of `radiusScale` (its size relative to the Ball Size) sits among the pitches a board of `sizeVariation` can
+ * make: 0 the biggest, lowest ball, 1 the smallest, highest (the measure the physics colours its balls by: dropBallColor()).
+ */
+export function dropPitchShare(radiusScale: number, sizeVariation: number): number {
+  const spread = Math.max(0, sizeVariation) * SIZE_SPREAD;
+  const big = 1 + spread;
+  const small = Math.max(MIN_DROP_RADIUS / 8, 1 - spread);
+  if (!(big > small + 1e-9) || !(radiusScale > 0)) return 0.5;
+  return Math.max(0, Math.min(1, Math.log(big / Math.max(small, Math.min(big, radiusScale))) / Math.log(big / small)));
+}
+
+/** A ball's colour in the house look: its note's, on the ramp. */
+export function dropHouseBallColor(ball: Pick<Ball, "radiusScale">, sizeVariation: number): string {
+  return houseNoteColor(dropPitchShare(ball.radiusScale ?? 1, sizeVariation));
+}
+
+/** How far `ball`'s surface is from obstacle `o` (px; negative: overlapping). */
+function gapTo(ball: Ball, o: Obstacle): number {
+  if (o.kind === "circle") return Math.hypot(ball.x - o.x, ball.y - o.y) - o.radius - ball.radius;
+  segmentEndpoints(o, ENDS);
+  const dx = ENDS.x2 - ENDS.x1;
+  const dy = ENDS.y2 - ENDS.y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((ball.x - ENDS.x1) * dx + (ball.y - ENDS.y1) * dy) / len2)) : 0;
+  return Math.hypot(ball.x - (ENDS.x1 + t * dx), ball.y - (ENDS.y1 + t * dy)) - o.thickness / 2 - ball.radius;
+}
+
+/**
+ * Which note struck each peg and bar last: the pitch share of the ball that did. The physics records the hit's time and the
+ * ball's colour, not its pitch, so the frame that first shows a hit takes the ball nearest to the struck thing (the hit is at
+ * most a frame old: that ball is still on it). Frames come in order, live and in an export, so a seed draws the same notes;
+ * a run that starts over (the clock goes back) starts the notes over.
+ */
+export class DropHouseNotes {
+  private seen = new Float64Array(0);
+  private share = new Float32Array(0);
+  private lastMs = -1;
+
+  note(view: DropView, obstacles: readonly Obstacle[], balls: readonly Ball[], sizeVariation: number): void {
+    const n = Math.min(obstacles.length, view.litMs.length);
+    if (this.seen.length !== n || view.timeMs < this.lastMs) {
+      this.seen = new Float64Array(n).fill(-1);
+      this.share = new Float32Array(n).fill(0.5);
+    }
+    this.lastMs = view.timeMs;
+    for (let i = view.wallCount; i < n; i++) {
+      const at = view.litMs[i];
+      if (at === this.seen[i]) continue;
+      this.seen[i] = at;
+      if (!(at >= 0)) continue;
+      let best: Ball | null = null;
+      let bestGap = Infinity;
+      for (const ball of balls) {
+        const gap = gapTo(ball, obstacles[i]);
+        if (gap < bestGap) {
+          bestGap = gap;
+          best = ball;
+        }
+      }
+      this.share[i] = best ? dropPitchShare(best.radiusScale ?? 1, sizeVariation) : 0.5;
+    }
+  }
+
+  /** The pitch share of the note that struck obstacle `index` last (the middle of the ramp where none is known). */
+  shareOf(index: number): number {
+    return index >= 0 && index < this.share.length ? this.share[index] : 0.5;
+  }
+}
+
+/** The board in the house look, under the balls: bone walls, bars and pegs, the struck ones in their note's colour, swelling and settling. */
+export function drawDropHouse(ctx: CanvasRenderingContext2D, view: DropView, obstacles: readonly Obstacle[], notes: DropHouseNotes, h: HouseFrame): void {
+  const n = obstacles.length;
+  if (n === 0) return;
+  // (from the closing chord on, every peg a ball struck sounds once more, all at once: the chord is seen)
+  const chordAt = view.chordMs >= 0 && view.timeMs >= view.chordMs ? view.chordMs : -Infinity;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  // the walls: one line each, square at its ends so the corners close
+  ctx.lineCap = "square";
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = h.line;
+  ctx.beginPath();
+  for (let i = 0; i < Math.min(n, view.wallCount); i++) {
+    const o = obstacles[i];
+    if (o.kind === "circle") continue;
+    segmentEndpoints(o, ENDS);
+    ctx.moveTo(ENDS.x1, ENDS.y1);
+    ctx.lineTo(ENDS.x2, ENDS.y2);
+  }
+  ctx.stroke();
+  // the bars and the pegs: bone, and the struck ones in their note's colour
+  ctx.lineCap = "butt";
+  for (let i = view.wallCount; i < n; i++) {
+    const o = obstacles[i];
+    const hitAt = i < view.litMs.length ? view.litMs[i] : -1;
+    const struck = hitAt >= 0 ? houseStruck(view.timeMs - Math.max(hitAt, chordAt), DROP_HOUSE_NOTE_MS) : 0;
+    const color = struck > 0 ? houseSettle(houseNoteColor(notes.shareOf(i)), h.color, struck) : h.color;
+    if (o.kind === "circle") {
+      const r = Math.max(o.radius, 0.55 * h.line);
+      // (the hit itself, not the chord's relight, throws the one ring)
+      if (hitAt >= 0) drawHouseWiden(ctx, o.x, o.y, view.timeMs - hitAt, r, DROP_HOUSE_HIT_RING * r, houseNoteColor(notes.shareOf(i)), h.hair, DROP_HOUSE_NOTE_MS);
+      drawHouseDisc(ctx, o.x, o.y, r * houseSwell(struck, DROP_HOUSE_PEG_SWELL), color);
+    } else {
+      segmentEndpoints(o, ENDS);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(o.thickness, h.line) * houseSwell(struck, DROP_HOUSE_BAR_SWELL);
+      ctx.beginPath();
+      ctx.moveTo(ENDS.x1, ENDS.y1);
+      ctx.lineTo(ENDS.x2, ENDS.y2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** The finale in the house look, over the balls: a ball that clicks into place throws one 3 px ring; a ball whose note sounds swells, and in the last run of notes and at the chord throws one ring more. */
+export function drawDropHouseFinale(ctx: CanvasRenderingContext2D, view: DropView, balls: readonly Ball[], sizeVariation: number, h: HouseFrame): void {
+  const n = view.arpIds.length;
+  if (view.lockMs.size === 0 && n === 0) return;
+  const cycleUntil = view.settledMs >= 0 ? Math.min(view.timeMs, view.settledMs - 1e-6) : view.timeMs;
+  const cycleIdx = view.cycleFromMs >= 0 && n > 0 ? Math.floor((cycleUntil - view.cycleFromMs) / DROP_CYCLE_STEP_MS + 1e-9) : -1;
+  const sinceSettled = view.settledMs >= 0 ? view.timeMs - view.settledMs : -1;
+  const chordAge = view.chordMs >= 0 ? view.timeMs - view.chordMs : -1;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  for (const ball of balls) {
+    const color = dropHouseBallColor(ball, sizeVariation);
+    const lockedAt = view.lockMs.get(ball.id);
+    if (lockedAt !== undefined) drawHouseWiden(ctx, ball.x, ball.y, view.timeMs - lockedAt, 1.15 * ball.radius, DROP_HOUSE_LOCK_RING * ball.radius, color, h.hair, DROP_LOCK_FLASH_MS);
+    const k = n > 0 ? view.arpIds.indexOf(ball.id) : -1;
+    if (k < 0) continue;
+    let struck = 0;
+    // (the cycle before the board settled: the ball's last note of it)
+    if (cycleIdx >= k) struck = houseStruck(view.timeMs - (view.cycleFromMs + (k + n * Math.floor((cycleIdx - k) / n)) * DROP_CYCLE_STEP_MS), DROP_ARP_FLASH_MS);
+    if (sinceSettled >= 0) {
+      // (the last run, low to high, and the chord: one ring more, several ball widths out)
+      const arpAge = sinceSettled - dropArpAtMs(k);
+      struck = Math.max(struck, houseStruck(arpAge, DROP_ARP_FLASH_MS), houseStruck(chordAge, DROP_CHORD_RING_MS));
+      drawHouseWiden(ctx, ball.x, ball.y, arpAge, 1.2 * ball.radius, DROP_HOUSE_FINALE_RING * ball.radius, color, h.hair, DROP_ARP_FLASH_MS);
+      drawHouseWiden(ctx, ball.x, ball.y, chordAge, 1.2 * ball.radius, DROP_HOUSE_FINALE_RING * ball.radius, color, h.hair, DROP_CHORD_RING_MS);
+    }
+    if (struck > 0) drawHouseDisc(ctx, ball.x, ball.y, ball.radius * houseSwell(struck, 0.6), color);
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
