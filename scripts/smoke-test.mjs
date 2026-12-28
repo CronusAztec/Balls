@@ -29897,7 +29897,7 @@ const bpCode = `b1.${Buffer.from(JSON.stringify(bpSpec)).toString("base64url")}`
 {
   // Every catalog game by its link, at 8× to its finish: the HUD in the game's own words while it runs, the banner one of its
   // result lines (a placeholder filled in), no dropped work and no fault.
-  const lineRe = (template) => new RegExp(`^${template.toUpperCase().replace(/[.*+?^${}()|\\]/g, "\\$&").replace(/\\?\[[A-Z0-9]+\\?\]|\[[A-Z0-9]+\]/g, ".+")}$`);
+  const lineRe = (template) => new RegExp(`^${template.replace(/[.*+?^${}()|\\]/g, "\\$&").replace(/\\?\[[A-Za-z0-9]+\\?\]/g, ".+")}$`); // (--- plate-redesign --- the line as the page writes it, in sentence case)
   for (const id of bpCatalogIds) {
     const m = bpMessages[id] ?? {};
     const labels = [0, 1].map((i) => m[`hud${i}`]).filter(Boolean);
