@@ -171,9 +171,6 @@ export function drawJourneyHouseSteps(ctx: CanvasRenderingContext2D, view: Journ
   ctx.restore();
 }
 
-/** How much of the start's strike the rings behind the first one take. */
-export const JOURNEY_HOUSE_START = 0.35;
-
 /**
  * A rings stage that is not live yet: its rings as they will stand, the innermost in the wall colour (the first to break)
  * and the others waiting, as the canvas draws the live ones; the chute into the core as two hairlines while the ball has
@@ -187,11 +184,8 @@ export function drawJourneyHouseRings(ctx: CanvasRenderingContext2D, view: Journ
   ctx.setLineDash([]);
   ctx.lineCap = "butt";
   if (!stage.live && stage.phase === "waiting") {
-    const line = clipLine(h.side);
+    ctx.lineWidth = place === 0 ? h.line : clipLine(h.side);
     for (let i = 0; i < stage.radii.length; i++) {
-      // (the run's start strikes the ring the ball meets first in full, the ones behind it by a share: five heavy rings would
-      // hide the ball's own, and the clip's last frame, the door, meets its first more quietly)
-      ctx.lineWidth = place !== 0 ? line : i === 0 ? h.line : line + JOURNEY_HOUSE_START * Math.max(0, h.line - line);
       const gap = stage.gapWidth(i, ballRadius, gapSize);
       const a0 = stage.startAngles[i] + gap;
       ctx.strokeStyle = place === 0 && i === 0 ? h.color : h.waiting;
