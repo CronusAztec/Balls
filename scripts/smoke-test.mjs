@@ -8127,7 +8127,8 @@ await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
     await page.setViewportSize({ width: 800, height: 1300 });
     await page.waitForTimeout(600);
     const box1 = await page.locator("main canvas").boundingBox();
-    const keptReady = await page.getByText(/Ready to start simulation for/).count();
+    // --- plate-redesign --- (as a visitor sees it: below 1024 px the line is under the bar, and the closed notes sheet holds its own)
+    const keptReady = await page.getByText(/Ready to start simulation for/).filter({ visible: true }).count();
     const keptWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
     await page.setViewportSize({ width: 600, height: 900 });
     await page.waitForTimeout(600);
@@ -22038,7 +22039,7 @@ await smokeBlock("chord-stars", async () => {
   {
     const values = { scn: await slider("Balls"), sct: await slider("Drawing Time"), sch: await slider("Hold"), scf: await slider("Fade"), scsp: await slider("Start Spread"), scw: await slider("Line Width") };
     const stars = await section.getByTestId("sc-stars").inputValue().catch(() => "");
-    const chips = await section.getByTestId("sc-stars-run").locator("span.font-mono").count();
+    const chips = await section.getByTestId("sc-stars-run").locator("span.num").count();
     const options = { always: await pressed("Inner Circles", "Always"), rainbow: await pressed("Colors", "Rainbow"), chime: await pressed("Bounce Sound", "Chime") };
     const chord = await section.getByRole("switch", { name: switchName("Closing Chord") }).getAttribute("aria-checked").catch(() => null);
     const noRings = (await page.locator('input[aria-label="Wall Count"]').count()) === 0;
@@ -22611,10 +22612,10 @@ await smokeBlock("ellipse-foci", async () => {
       const d = g.getImageData(2, Math.floor(c.height / 2), 1, 1).data;
       return [d[0], d[1], d[2]];
     });
-  // (the card by its picture: a name may appear in another card's words)
+  // (the row by its mode: a name may appear in another row's words)
   const pickCardOf = async (mode) => {
     await page.getByTestId("stage-strip").getByRole("button").first().click();
-    await page.locator('dialog [role="button"]', { has: page.locator(`img[src$="/modes/${mode}.webp"]`) }).first().click();
+    await page.locator(`dialog [data-mode-card="${mode}"]`).first().click();
   };
   await pickCardOf("ellipseFoci").catch(() => {});
   await page.waitForFunction(() => new URLSearchParams(location.search).get("mode") === "ellipseFoci", null, { timeout: 10_000 }).catch(() => {});
@@ -29859,7 +29860,8 @@ await smokeBlock("blueprint", async () => {
   // and Polish – a family's heading row once took up the height its taller neighbour left, 10 px out of line
   // --- plate-redesign --- The landing page's modes are an index in three columns of whole families from 1024 px: the families
   // that head the columns share a row and line up (their headings, the ink rules under them, their first rows at one height),
-  // all seven families are there, and a 390 px phone has them in one column, no two side by side. The picker keeps its grid.
+  // all seven families are there, and a 390 px phone has them in one column, no two side by side. The picker is one
+  // column of ruled rows: all seven families, every heading and every row on the same edges, the first row straight under its rule.
   const columns = (p) =>
     p.evaluate(() => {
       const byRow = new Map();
@@ -29879,18 +29881,13 @@ await smokeBlock("blueprint", async () => {
     });
   const rows = (p) =>
     p.evaluate(() => {
-      const walls = document.querySelectorAll("section#modes > div.grid");
-      const wall = walls[walls.length - 1];
-      const byRow = new Map();
-      for (const family of wall?.children ?? []) {
-        const h3 = family.querySelector("h3")?.getBoundingClientRect();
-        const img = family.querySelector("img")?.getBoundingClientRect();
-        if (!h3 || !img) continue;
-        const key = Math.round(h3.top);
-        byRow.set(key, [...(byRow.get(key) ?? []), { name: family.querySelector("h3").firstChild?.textContent?.trim(), line: Math.round(h3.bottom), poster: Math.round(img.top) }]);
-      }
-      const shared = [...byRow.values()].filter((r) => r.length > 1);
-      return { shared: shared.length, off: shared.filter((r) => new Set(r.map((f) => f.line)).size > 1 || new Set(r.map((f) => f.poster)).size > 1) };
+      const families = [...document.querySelectorAll("dialog section#modes h3")].map((h) => {
+        const h3 = h.getBoundingClientRect();
+        const cards = [...h.parentElement.querySelectorAll("[data-mode-card]")].map((c) => c.getBoundingClientRect()).filter((c) => c.height > 0);
+        return { name: h.firstChild?.textContent?.trim(), left: Math.round(h3.left), cards: cards.length, gap: cards.length ? Math.round(cards[0].top - h3.bottom) : null, edges: [...new Set(cards.map((c) => `${Math.round(c.left)}-${Math.round(c.right)}`))] };
+      });
+      const one = families[0];
+      return { families: families.length, cards: families.reduce((n, f) => n + f.cards, 0), column: one?.edges ?? [], off: families.filter((f) => f.left !== one.left || f.gap !== one.gap || f.edges.length !== 1 || f.edges[0] !== one.edges[0]) };
     });
   const wide = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   try {
@@ -29904,11 +29901,11 @@ await smokeBlock("blueprint", async () => {
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
     await p.getByTestId("stage-strip").getByRole("button").first().click();
-    await p.locator("dialog section#modes img").first().waitFor({ timeout: 10000 }).catch(() => {});
+    await p.locator("dialog section#modes [data-mode-card]").first().waitFor({ timeout: 10000 }).catch(() => {});
     seen["picker en@1280"] = await rows(p);
     check(
-      "mode lab: the families sharing a row of the modes wall line up (headings, dividers, first rows or posters): the three that head the landing page's columns from 1024 px (one column on a phone), and the picker's",
-      Object.values(seen).every((s) => s.off.length === 0 && (s.width === undefined ? s.shared > 0 : s.families === 7 && (s.width >= 1024 ? s.columns === 3 && s.shared === 1 && s.heads[0] === 3 : s.columns === 1 && s.shared === 0))),
+      "mode lab: the families sharing a row of the modes wall line up (headings, dividers, first rows or posters): the three that head the landing page's columns from 1024 px (one column on a phone), and the picker's families and rows stand in one column",
+      Object.values(seen).every((s) => s.off.length === 0 && (s.width === undefined ? s.families === 7 && s.cards >= 50 && s.column.length === 1 : s.families === 7 && (s.width >= 1024 ? s.columns === 3 && s.shared === 1 && s.heads[0] === 3 : s.columns === 1 && s.shared === 0))),
       `(${JSON.stringify(seen)})`,
     );
   } finally {
