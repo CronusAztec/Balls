@@ -68,6 +68,10 @@ export const HOUSE_MODES: readonly string[] = [
   "brickRebuild", // (brickRebuildRenderer.ts: its own palette, the shared type and the head block)
   "box", // (boxRenderer.ts)
   "collide", // (collideRenderer.ts)
+  "illusion", // (the pattern modes: illusionRenderer.ts, waveTankRenderer.ts, sandPlateRenderer.ts)
+  "waveTank",
+  "sandPlate",
+  "drawingMachine", // (drawingMachineRenderer.ts: its own paper, brass and ink, the shared type and the head block)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

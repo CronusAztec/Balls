@@ -2,6 +2,11 @@ import type { Ball } from "@/lib/physics/types";
 import { linePhase, linePosition, rollingCircleCentre, type IllusionView } from "@/lib/physics/modes/illusion";
 import type { IllusionPattern } from "@/lib/physics/illusionPatterns";
 import type { WobbleLayer } from "./wobbleRenderer";
+import { CLIP, clipLine, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseWiden, houseNoteColor, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
+import { HOUSE_CROWD_TAILS, drawHouseRimPulse } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the Circle Illusion mode (feature jdm-illusions; lib/physics/modes/illusion.ts): the stage of each
@@ -45,6 +50,14 @@ export const ALIGN_FLASH_MS = 520;
 export const REVEAL_MS = 1400;
 /** The white the arena starts as. */
 const PAPER = "#f4f4f5";
+// --- plate-redesign --- the house look (lib/clipLook.ts): what a struck thing gains, and the reveal's one ring
+/** A struck ball's swell (× its radius), a struck spoke's and a struck wall's (× their weight). */
+export const ILLUSION_HOUSE_SWELL = { ball: 0.45, spoke: 1.6, wall: 0.8 } as const;
+/** Half the stretch of the rim a ball's touch makes heavier (rad). */
+export const ILLUSION_HOUSE_TOUCH = 0.2;
+/** How far the reveal's one ring widens off the big circle, as a share of the room to the edge of the square. */
+export const ILLUSION_HOUSE_REACH = 0.8;
+// --- end plate-redesign ---
 // --- illusion-stage ---
 /** The staged build: a joining ball's pop (s), its burst ring (s), the reveal's fade-in of the rolling circle (s) and its burst (s). */
 export const STAGE_POP_SEC = 0.35;
@@ -107,6 +120,8 @@ interface PaintLayer {
   pathVersion: number;
   radius: number;
   dpr: number;
+  /** --- plate-redesign --- The colour the disc was filled in (the white, or the house look's wall colour): another one repaints it. */
+  paper: string;
   /** Floats of each painter's path already stroked into the layer. */
   stamped: Int32Array;
 }
@@ -157,6 +172,17 @@ export class IllusionLayer {
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    // --- plate-redesign --- the house look: flat lines on the ground, nothing lit
+    const house = houseFrame();
+    if (house) {
+      if (view.type === "lines") this.houseLines(ctx, view, o, wobble, house);
+      else if (view.type === "rings") this.houseRings(ctx, view, o, wobble, house);
+      else if (view.type === "nested") this.houseNested(ctx, view, o, wobble, house);
+      else this.houseWhitespace(ctx, view, o, wobble, house);
+      ctx.restore();
+      return;
+    }
+    // --- end plate-redesign ---
     if (view.type === "lines") this.stageLines(ctx, view, o, wobble);
     else if (view.type === "rings") this.stageRings(ctx, view, o, wobble);
     else if (view.type === "nested") this.stageNested(ctx, view, o, wobble);
@@ -170,6 +196,14 @@ export class IllusionLayer {
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    // --- plate-redesign ---
+    const house = houseFrame();
+    if (house) {
+      this.houseBodies(ctx, balls, view, o, wobble, house);
+      ctx.restore();
+      return;
+    }
+    // --- end plate-redesign ---
     if (view.type === "nested") {
       const i = view.count - 1;
       if (o.showTrails && balls[i]) this.trail(ctx, balls[i], view.colors[i], view.r[i], o);
@@ -190,6 +224,9 @@ export class IllusionLayer {
   /** Screen space: the flash of a ring alignment and of the whitespace reveal, the paint counter and "REVEALED!". */
   drawOverlay(ctx: CanvasRenderingContext2D, width: number, height: number, view: IllusionView, nowMs: number, labels: IllusionLabels) {
     if (view.count === 0) return;
+    // --- plate-redesign --- the house look: no light over the frame (an alignment and a reveal are a ring off the rim,
+    // drawn with the stage), and the paint's share and "Revealed." are the head block's (Canvas.tsx hands them over)
+    if (houseFrame()) return;
     let flash = 0;
     if (view.type === "rings") {
       const age = stepAgeMs(view, view.lastAlignStep, nowMs);
@@ -218,7 +255,7 @@ export class IllusionLayer {
     if (view.revealAtMs < 0) {
       // The paint counter at the bottom of the square, clear of the picture in the middle.
       const text = labels.painted(Math.min(99, Math.floor(100 * view.coverage)));
-      ctx.font = `bold ${fs}px sans-serif`;
+      ctx.font = textFont(fs, 700); // --- plate-redesign --- (the clip's shared type, in every look)
       const w = ctx.measureText(text).width + 1.2 * fs;
       const h = 1.5 * fs;
       // Inside the arena near the bottom, clear of the picture (every picture stays within 0.62 of the radius).
@@ -234,7 +271,7 @@ export class IllusionLayer {
       const p = Math.min(1, (nowMs - view.revealAtMs) / 400);
       const big = 1.6 * fs * (0.8 + 0.2 * p);
       ctx.globalAlpha = Math.max(0, p);
-      ctx.font = `900 ${big}px sans-serif`;
+      ctx.font = textFont(big, 900); // --- plate-redesign ---
       ctx.lineWidth = Math.max(3, 0.12 * big);
       ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
       const y = view.cy - 0.82 * view.radius;
@@ -488,6 +525,251 @@ export class IllusionLayer {
   }
   // --- end illusion-stage ---
 
+  // --- plate-redesign --- the house look
+  /** How far the one ring of a reveal or an alignment may widen off a circle of `radius`: inside the square. */
+  private houseReach(view: IllusionView, radius: number): number {
+    const room = Math.max(0, 0.5 * view.field.side - radius);
+    return radius + ILLUSION_HOUSE_REACH * room;
+  }
+
+  /**
+   * The lines, staged or not: the big circle in the wall colour at the look's line (the start's strike is on it), every
+   * diameter a ghost hair (one whose ball has not joined yet, fainter), struck to the wall colour and heavier by its ball's
+   * touch, with that stretch of the rim; a ghost touch as a hollow ring; and the rolling circle in vermilion, flat, with its
+   * centre and spoke: it comes in as the tracks go, and the big circle throws one ring.
+   */
+  private houseLines(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer, h: HouseFrame) {
+    const n = view.count;
+    const A = view.amplitude;
+    const t = o.nowMs / 1000;
+    const fade = stageFade(view, o.nowMs);
+    const reveal = view.staged ? stageReveal(view, o.nowMs) : view.settings.reveal ? 1 : 0;
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    if (view.settings.tracks && fade < 1) {
+      for (let i = 0; i < n; i++) {
+        const a = linePhase(i, n) + view.rotation;
+        const dx = A * Math.cos(a);
+        const dy = A * Math.sin(a);
+        const since = view.staged ? t - view.joinSec[i] : Infinity;
+        const struck = since < 0 ? 0 : Math.max(houseStruck(stepAgeMs(view, view.lastHitStep[i], o.nowMs)), houseStruck(1000 * since, 1000 * STAGE_BURST_SEC));
+        const rest = since < 0 ? CLIP.hatch : CLIP.ghost;
+        const color = houseSettle(h.color, rest, struck);
+        ctx.strokeStyle = fade > 0 ? clipMix(color, h.ground, fade) : color;
+        ctx.lineWidth = h.hair * (1 + ILLUSION_HOUSE_SWELL.spoke * struck);
+        ctx.beginPath();
+        ctx.moveTo(view.cx - dx, view.cy - dy);
+        ctx.lineTo(view.cx + dx, view.cy + dy);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    wobble.traceCircle(ctx, 0, view.cx, view.cy, view.radius);
+    ctx.stroke();
+    // a touch: that stretch of the rim, heavier while the note sounds
+    for (let i = 0; i < n; i++) {
+      const struck = houseStruck(stepAgeMs(view, view.lastHitStep[i], o.nowMs));
+      if (struck <= 0 || stageAppear(view, i, o.nowMs) < 1) continue;
+      const at = Math.atan2(view.y[i] - view.cy, view.x[i] - view.cx);
+      ctx.lineWidth = h.line * (1 + ILLUSION_HOUSE_SWELL.wall * struck);
+      ctx.beginPath();
+      ctx.arc(view.cx, view.cy, view.radius, at - ILLUSION_HOUSE_TOUCH, at + ILLUSION_HOUSE_TOUCH);
+      ctx.stroke();
+    }
+    // a ghost touch: the slot of a ball still to come, a hollow ring where it would have touched
+    const ghostAge = stepAgeMs(view, view.lastGhostStep, o.nowMs);
+    if (view.staged && ghostAge >= 0 && ghostAge < 1.5 * NOTE_FLASH_MS) {
+      const k = 1 - ghostAge / (1.5 * NOTE_FLASH_MS);
+      const r = view.r[view.ghostBall] ?? 4;
+      ctx.strokeStyle = clipMix(h.ground, CLIP.dim, k);
+      ctx.lineWidth = h.hair;
+      ctx.beginPath();
+      ctx.arc(view.cx + A * Math.cos(view.ghostAngle), view.cy + A * Math.sin(view.ghostAngle), r * (0.8 + 0.7 * (1 - k)), 0, TWO_PI);
+      ctx.stroke();
+    }
+    if (reveal > 0) {
+      rollingCircleCentre(view.theta, A, view.rotation, this.point);
+      const x = view.cx + this.point.x;
+      const y = view.cy + this.point.y;
+      const ink = reveal < 1 ? clipMix(h.ground, CLIP.vermilion, reveal) : CLIP.vermilion;
+      ctx.strokeStyle = reveal < 1 ? clipMix(h.ground, CLIP.dim, reveal) : CLIP.dim;
+      ctx.lineWidth = h.hair;
+      ctx.beginPath();
+      ctx.moveTo(view.cx, view.cy);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = h.line;
+      ctx.beginPath();
+      ctx.arc(x, y, A / 2, 0, TWO_PI);
+      ctx.stroke();
+      drawHouseDisc(ctx, x, y, Math.max(h.hair, 0.016 * view.radius), ink);
+      // the reveal lands: the big circle is struck and throws its one ring
+      if (view.staged) drawHouseRimPulse(ctx, view.cx, view.cy, view.radius, 1000 * (t - view.revealSec), this.houseReach(view, view.radius), h, 1.4, CLIP.vermilion);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** The weight of a ring wall: the look's line, thinner where the rings are too narrow to hold it. */
+  private houseWall(view: IllusionView, h: HouseFrame): number {
+    const b = view.boundaries;
+    const band = view.count > 0 ? (b[view.count] - b[0]) / view.count : 0;
+    return Math.max(h.hair, Math.min(h.line, 0.2 * band));
+  }
+
+  /** The wall (its index) ring ball `k` is nearer to: the one its last note struck. */
+  private houseStruckWall(view: IllusionView, k: number): number {
+    const b = view.boundaries;
+    const d = Math.hypot(view.x[k] - view.cx, view.y[k] - view.cy);
+    return d - b[k] < b[k + 1] - d ? k : k + 1;
+  }
+
+  /**
+   * The rings: every wall waits in the wall colour mixed into the ground and is struck to the whole colour, heavier, by
+   * the ball that touched it (the outermost is whole from the start); the rails ghost hairs; an alignment strikes the outer
+   * wall, which throws one ring.
+   */
+  private houseRings(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer, h: HouseFrame) {
+    const K = view.count;
+    const b = view.boundaries;
+    const weight = this.houseWall(view, h);
+    const start = h.line / Math.max(1e-6, houseWallRest(h)); // (the start's strike, as the look's line carries it)
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    if (view.settings.tracks) {
+      ctx.strokeStyle = CLIP.ghost;
+      ctx.lineWidth = h.hair;
+      for (let k = 0; k < K; k++) {
+        const a = view.ringAngle[k];
+        ctx.beginPath();
+        ctx.moveTo(view.cx + b[k] * Math.cos(a), view.cy + b[k] * Math.sin(a));
+        ctx.lineTo(view.cx + b[k + 1] * Math.cos(a), view.cy + b[k + 1] * Math.sin(a));
+        ctx.stroke();
+      }
+    }
+    for (let j = 0; j <= K; j++) {
+      let struck = 0;
+      for (let k = Math.max(0, j - 1); k <= j && k < K; k++) {
+        const s = houseStruck(stepAgeMs(view, view.lastHitStep[k], o.nowMs));
+        if (s > struck && this.houseStruckWall(view, k) === j) struck = s;
+      }
+      ctx.strokeStyle = j === K ? h.color : houseSettle(h.color, h.waiting, struck);
+      ctx.lineWidth = weight * start * (1 + ILLUSION_HOUSE_SWELL.wall * struck);
+      ctx.beginPath();
+      wobble.traceCircle(ctx, j, view.cx, view.cy, b[j]);
+      ctx.stroke();
+    }
+    if (view.settings.reveal) {
+      ctx.strokeStyle = CLIP.dim;
+      ctx.lineWidth = h.hair;
+      ctx.beginPath();
+      for (let k = 0; k < K; k++) {
+        if (k === 0) ctx.moveTo(view.x[k], view.y[k]);
+        else ctx.lineTo(view.x[k], view.y[k]);
+      }
+      ctx.stroke();
+    }
+    drawHouseRimPulse(ctx, view.cx, view.cy, b[K], stepAgeMs(view, view.lastAlignStep, o.nowMs), this.houseReach(view, b[K]), h);
+    ctx.globalAlpha = 1;
+  }
+
+  /** The nested circles: the arena and every hollow circle an outline in the wall colour, heavier while its collision sounds. */
+  private houseNested(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer, h: HouseFrame) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    wobble.traceCircle(ctx, 0, view.layerX[0], view.layerY[0], view.layerR[0]);
+    ctx.stroke();
+    for (let i = 1; i < view.layerCount - 1; i++) {
+      const struck = houseStruck(stepAgeMs(view, view.lastHitStep[i - 1], o.nowMs));
+      ctx.lineWidth = h.line * (1 + ILLUSION_HOUSE_SWELL.wall * struck);
+      ctx.beginPath();
+      wobble.traceCircle(ctx, i, view.layerX[i], view.layerY[i], view.layerR[i]);
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * The hidden picture: the arena a flat disc of the wall colour that the painters rub out to the ground; at the reveal
+   * the specks they missed go, the picture turns vermilion, flat, and the rim throws one ring.
+   */
+  private houseWhitespace(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer, h: HouseFrame) {
+    const layer = this.ensurePaint(view, o.dpr, h.color);
+    const R = view.radius;
+    const p = revealProgress(view, o.nowMs);
+    if (layer) {
+      this.stampPaths(layer, view);
+      ctx.globalAlpha = 1 - p;
+      if (ctx.globalAlpha > 0.004) ctx.drawImage(layer.canvas, view.cx - R - 1, view.cy - R - 1, layer.size / layer.dpr, layer.size / layer.dpr);
+    }
+    ctx.globalAlpha = 1;
+    if (view.pattern && p > 0) fillPattern(ctx, view.pattern, p < 1 ? clipMix(h.color, CLIP.vermilion, p) : CLIP.vermilion);
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    wobble.traceCircle(ctx, 0, view.cx, view.cy, R);
+    ctx.stroke();
+    if (view.revealAtMs >= 0) drawHouseRimPulse(ctx, view.cx, view.cy, R, o.nowMs - view.revealAtMs, this.houseReach(view, R), h, 1.4, CLIP.vermilion);
+  }
+
+  /**
+   * The bodies: flat discs that swell with their note and keep their colour (the lines' balls the wall colour, a staged one
+   * from its join, with one ring as it pops in; the rings' balls on the ramp by their ring; the innermost nested circle and
+   * the painters vermilion, the painters shrinking away through the reveal).
+   */
+  private houseBodies(ctx: CanvasRenderingContext2D, balls: readonly Ball[], view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer, h: HouseFrame) {
+    const t = o.nowMs / 1000;
+    ctx.globalAlpha = 1;
+    if (view.type === "nested") {
+      const i = view.count - 1;
+      const struck = houseStruck(stepAgeMs(view, view.lastHitStep[i], o.nowMs));
+      ctx.fillStyle = CLIP.vermilion;
+      ctx.beginPath();
+      wobble.traceCircle(ctx, i + 1, view.x[i], view.y[i], view.r[i] * (1 + 0.5 * ILLUSION_HOUSE_SWELL.ball * struck));
+      ctx.fill();
+      return;
+    }
+    const left = view.type === "whitespace" ? 1 - revealProgress(view, o.nowMs) : 1;
+    if (left <= 0.01) return;
+    if (view.type === "rings" && o.showTrails && view.count <= HOUSE_CROWD_TAILS) {
+      // (a tail for a few balls only: the look's crowd rule)
+      ctx.lineWidth = h.hair;
+      for (let i = 0; i < view.count && i < balls.length; i++) {
+        const trail = balls[i].trail;
+        const len = trail.length;
+        if (len < 2) continue;
+        ctx.strokeStyle = clipMix(h.ground, this.houseBall(view, i, h), 0.5);
+        ctx.beginPath();
+        for (let p = 0; p < len; p++) {
+          const pt = trail[(balls[i].trailIndex + p) % len];
+          if (p === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < view.count; i++) {
+      if (stageAppear(view, i, o.nowMs) <= 0) continue;
+      const color = this.houseBall(view, i, h);
+      const since = view.staged ? t - view.joinSec[i] : Infinity;
+      const pop = since < STAGE_POP_SEC ? 1 + 0.6 * (1 - since / STAGE_POP_SEC) : 1;
+      if (view.staged) drawHouseWiden(ctx, view.x[i], view.y[i], 1000 * since, 1.2 * view.r[i], 4 * view.r[i], color, h.hair, 1000 * STAGE_BURST_SEC);
+      const struck = houseStruck(stepAgeMs(view, view.lastHitStep[i], o.nowMs));
+      drawHouseDisc(ctx, view.x[i], view.y[i], view.r[i] * pop * left * (1 + ILLUSION_HOUSE_SWELL.ball * struck), color);
+    }
+  }
+
+  /** Body i's colour in the house look: it says what the body is, and never changes on a hit. */
+  private houseBall(view: IllusionView, i: number, h: HouseFrame): string {
+    if (view.type === "rings") return houseNoteColor(view.count > 1 ? i / (view.count - 1) : 0);
+    return view.type === "lines" ? h.color : CLIP.vermilion;
+  }
+  // --- end plate-redesign ---
+
   private stageRings(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer) {
     const K = view.count;
     const b = view.boundaries;
@@ -548,7 +830,7 @@ export class IllusionLayer {
   }
 
   private stageWhitespace(ctx: CanvasRenderingContext2D, view: IllusionView, o: IllusionRenderOptions, wobble: WobbleLayer) {
-    const layer = this.ensurePaint(view, o.dpr);
+    const layer = this.ensurePaint(view, o.dpr, PAPER);
     const R = view.radius;
     const p = revealProgress(view, o.nowMs);
     if (layer) {
@@ -576,7 +858,7 @@ export class IllusionLayer {
   /* ------------------------------------------------------------ the paint layer */
 
   /** The paint layer for the current run and size: a white disc in device pixels, rebuilt after a restart, a resize or a new dpr. */
-  private ensurePaint(view: IllusionView, dpr: number): PaintLayer | null {
+  private ensurePaint(view: IllusionView, dpr: number, paper: string /* --- plate-redesign --- (the disc's colour) */): PaintLayer | null {
     const R = view.radius;
     const size = Math.max(4, Math.ceil((2 * R + 2) * dpr));
     let layer = this.paint;
@@ -587,15 +869,16 @@ export class IllusionLayer {
       canvas.height = size;
       const c = canvas.getContext("2d");
       if (!c) return null;
-      layer = { canvas, ctx: c, size, generation: -1, pathVersion: -1, radius: R, dpr, stamped: new Int32Array(0) };
+      layer = { canvas, ctx: c, size, generation: -1, pathVersion: -1, radius: R, dpr, paper, stamped: new Int32Array(0) };
       this.paint = layer;
     }
-    if (layer.generation !== view.generation || layer.pathVersion !== view.pathVersion || layer.radius !== R) {
+    if (layer.generation !== view.generation || layer.pathVersion !== view.pathVersion || layer.radius !== R || layer.paper !== paper) {
       const c = layer.ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = "source-over";
       c.clearRect(0, 0, size, size);
-      c.fillStyle = PAPER;
+      layer.paper = paper; // --- plate-redesign ---
+      c.fillStyle = paper;
       c.beginPath();
       c.arc(size / 2, size / 2, R * dpr, 0, TWO_PI);
       c.fill();
@@ -704,6 +987,13 @@ export class IllusionLayer {
     }
   }
 }
+
+// --- plate-redesign ---
+/** The look's line at rest, without the start's strike on it (what `h.line` settles to). */
+function houseWallRest(h: HouseFrame): number {
+  return clipLine(h.side);
+}
+// --- end plate-redesign ---
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();

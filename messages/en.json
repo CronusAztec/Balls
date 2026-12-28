@@ -195,10 +195,12 @@
     "canvasHouseEfDone": "On the dot.",
     "canvasHouseOrbs": "bouncing orbs",
     "finderFixedDoublePendulum": "A Double Pendulum run always lasts exactly {duration}s, as long as the clip, whatever the seed. Set Clip Length in the Recording section to the length you want, or switch Endless on in the Double pendulum block.",
-    "canvasIllusionRevealed": "REVEALED!",
+    "canvasIllusionRevealed": "Revealed.",
     "canvasIllusionCycles": "Back where it started after {count, plural, one {# cycle} other {# cycles}}",
     "canvasIllusionCircle": "It was a circle.",
     "canvasIllusionCircleSub": "Every ball only moved in a straight line",
+    "canvasIllusionLinesLabel": "straight lines",
+    "canvasIllusionCyclesLabel": "cycles",
     "finderFixedIllusion": "The Circle Illusion always lasts exactly {duration}s with these settings (the cycles × the cycle length), whatever the seed. Change the speed or the number of cycles in the Mode row to hit the target – or try the white spaces, whose length depends on the seed.",
     "finderFixedSandPlate": "A Sand Plate run always lasts exactly {duration}s with these settings, whatever the seed. Change Notes or Note Length in the Mode row to hit the target.",
     "canvasSbTitle": "STRING BATTLE",
@@ -4609,7 +4611,7 @@
     "song_mountain": "Mountain King"
   },
   "SandPlate": {
-    "canvasTitle": "THE FINAL SHAPE",
+    "canvasTitle": "The final shape",
     "canvasDoneSub": "{count, plural, one {# note, # shape} other {# notes, # shapes}}"
   },
   "Blueprint": {
@@ -7162,6 +7164,8 @@
     "sectionOne": "{count} gap",
     "sectionMany": "{count, plural, one {{count} gap} other {{count} gaps}}",
     "sectionSources": "{count, plural, one {{count} source} other {{count} sources}}",
+    "canvasGapsLabel": "gaps",
+    "canvasSourcesLabel": "sources",
     "desc": "A ripple tank seen from the front. Straight waves hit a barrier with one, two or seven gaps, then spread, cross into stripes or leave as beams. Each bell rings as loud as the water under it.",
     "wtPreset": "Preset",
     "wtPresetTip": "Double slit: 1, 2, then 7 gaps over a 30 s loop. Single-slit width sweep: one gap growing wider. Grating 15: fifteen gaps. Two sources: no barrier. Talbot carpet: a fine grating seen from higher up.",
@@ -7867,6 +7871,10 @@
     "bullseye": "Can it hit the bullseye?",
     "brickRebuild": "Will every brick break?",
     "box": "Every bounce counts down",
-    "collide": "When do they stop colliding?"
+    "collide": "When do they stop colliding?",
+    "illusion": "What is hiding here?",
+    "waveTank": "Why does water make stripes?",
+    "sandPlate": "Every note has a shape",
+    "drawingMachine": "What will it draw?"
   }
 }

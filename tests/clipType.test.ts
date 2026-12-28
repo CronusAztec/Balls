@@ -105,6 +105,10 @@ describe("no system font stack is left in the core's files", () => {
     "src/components/simulator/brickRebuildRenderer.ts",
     "src/components/simulator/boxRenderer.ts",
     "src/components/simulator/collideRenderer.ts",
+    "src/components/simulator/illusionRenderer.ts",
+    "src/components/simulator/waveTankRenderer.ts",
+    "src/components/simulator/sandPlateRenderer.ts",
+    "src/components/simulator/drawingMachineRenderer.ts",
   ];
   it("draws every word through the clip's type: no sans-serif, serif, monospace or Georgia literal", () => {
     for (const file of FILES) {

@@ -4651,6 +4651,10 @@ export default function Simulator() {
       illusionCycles: (n) => t("Simulator.canvasIllusionCycles", { count: n }),
       illusionCircle: t("Simulator.canvasIllusionCircle"), // --- illusion-stage ---
       illusionCircleSub: t("Simulator.canvasIllusionCircleSub"),
+      illusionLinesLabel: t("Simulator.canvasIllusionLinesLabel"), // --- plate-redesign --- (the house look's labels over the numeral)
+      illusionCyclesLabel: t("Simulator.canvasIllusionCyclesLabel"),
+      waveGaps: t("WaveTank.canvasGapsLabel"), // --- plate-redesign --- (Wave Tank's counter in the head block)
+      waveSources: t("WaveTank.canvasSourcesLabel"),
       // --- odd-string-battle ---
       stringBattle: {
         title: t("Simulator.canvasSbTitle"),

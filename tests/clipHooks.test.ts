@@ -62,6 +62,10 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   brickRebuild: { value: "000", unit: "/ 900", label: "BrickRebuild.canvasBricksLabel" },
   box: { value: "00", unit: "", label: "canvasBoxLeft" },
   collide: { value: "00,000", unit: "", label: "canvasCollideCount" }, // (the collisions, the wider of its two and five digits by the switch: the pour shows 000 / 300 over "orbs left")
+  illusion: { value: "00", unit: "/ 00", label: "canvasIllusionLinesLabel" }, // (the staged build's balls joined, "00 / 00" over "balls"; its result's label is the wider: "straight lines". The nested circles count collisions, the hidden picture its painted share)
+  waveTank: { value: "00", unit: "", label: "WaveTank.canvasSourcesLabel" }, // (the section's gaps, or its point sources: the wider label of the two)
+  sandPlate: { value: "00", unit: "/ 00", label: "canvasHouseNotes" },
+  drawingMachine: { value: "00.0", unit: "", label: "DrawingMachine.canvasYear" }, // (the orbits' year: the message holds the label with the numeral's placeholder, so it is measured wider than drawn; the harmonograph shows no counter)
 };
 
 /**

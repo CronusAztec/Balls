@@ -1,5 +1,8 @@
 import { FINALE_DAMP_SEC, SHAKE_SEC, plateWave, type SandFigure, type SandPlateFrame, type SandPlateView } from "@/lib/physics/modes/sandPlate";
 import type { LiveHud } from "@/lib/watermark/liveLayout";
+import { CLIP, clipLine, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseWiden, houseNoteColor, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Sand Plate (feature sand-plate, lib/physics/modes/sandPlate.ts). The canvas calls, per frame:
@@ -27,7 +30,7 @@ export interface SandPlateLabels {
 }
 
 export const DEFAULT_SAND_PLATE_LABELS: SandPlateLabels = {
-  doneTitle: "THE FINAL SHAPE",
+  doneTitle: "The final shape", // --- plate-redesign --- (sentence case in every look: the build's decision 16)
   doneSub: (notes) => `${notes} notes, ${notes} shapes`,
 };
 
@@ -57,6 +60,28 @@ export const LIFT_SIDE = 0.72;
 export const LIFT_TOP = 0.03;
 /** The end banner comes in this long after the chord, as the plate has nearly risen out of its way. */
 export const BANNER_AFTER_SEC = 0.45;
+
+// --- plate-redesign --- the house look (lib/clipLook.ts): one colour a note, off the look's ramp; nothing lit
+/** The shaking lobes' image (px a side, twice) and its three flat tints: how much of the note's colour each holds over the ground. */
+export const SAND_HOUSE_RES = 120;
+export const SAND_HOUSE_TINTS = [0.09, 0.18, 0.3] as const;
+/** The plate's outline struck by a note: how much heavier (× the look's line). */
+export const SAND_HOUSE_STRUCK = 0.9;
+/** The finale's bands: the colour runs out from the middle along the look's ramp, by how far a grain lies from it. */
+export const SAND_HOUSE_BANDS = 8;
+/** The colour of note `k` of `n` in the house look: the ramp's low end for the lowest note, its high end for the highest. */
+export function sandHouseNote(k: number, n: number): string {
+  return houseNoteColor(n > 1 ? Math.max(0, Math.min(1, k / (n - 1))) : 0);
+}
+/** A grain's three colours on a note of `note` (at rest, sliding, flying) with walls of `color` on `ground`. */
+export function sandHouseGrains(note: string, color: string = CLIP.bone, ground: string = CLIP.ground): [string, string, string] {
+  return [note, clipMix(note, color, 0.55), clipMix(ground, color, 0.5)];
+}
+/** The finale's band of a grain `d` (plate sides) from the middle: 0 at the middle to SAND_HOUSE_BANDS − 1 at the flood's reach of 0.75. */
+export function sandHouseBand(d: number): number {
+  return Math.max(0, Math.min(SAND_HOUSE_BANDS - 1, Math.floor((d / 0.75) * SAND_HOUSE_BANDS)));
+}
+// --- end plate-redesign ---
 
 /** 0 → 1 with a soft start and end. */
 function smooth(k: number): number {
@@ -176,6 +201,158 @@ export class SandPlateLayer {
   private readonly at: SandPlateFrame = { cx: 0, cy: 0, square: 0, left: 0, top: 0, side: 0 };
   private glow: GlowCanvas | null | undefined;
   private glowKey = "";
+  /** --- plate-redesign --- The house look's image of the shaking lobes (flat tints of the note's colour), with what it shows. */
+  private lobes: GlowCanvas | null | undefined;
+  private lobesKey = "";
+  private readonly houseGrains = new Map<string, [string, string, string]>();
+  private readonly houseBands: string[] = [];
+
+  // --- plate-redesign --- the house look
+  /** Paints a figure's shaking lobes into the cached image (once a note): three flat tints of the note's colour by how hard the plate shakes there, the rising lobes on the left half and the falling ones on the right. */
+  private lobesImage(fig: SandFigure, note: string, ground: string): GlowCanvas | null {
+    if (this.lobes === undefined) this.lobes = createGlowCanvas(2 * SAND_HOUSE_RES, SAND_HOUSE_RES);
+    const canvas = this.lobes;
+    if (!canvas) return null;
+    const key = `${fig.m},${fig.n},${fig.sign},${fig.mirror ? 1 : 0},${note},${ground}`;
+    if (key === this.lobesKey) return canvas;
+    const g = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    if (!g) return null;
+    const W = 2 * SAND_HOUSE_RES;
+    const img = g.createImageData(W, SAND_HOUSE_RES);
+    const tints = SAND_HOUSE_TINTS.map((share) => {
+      const hex = clipMix(ground, note, share);
+      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    });
+    for (let j = 0; j < SAND_HOUSE_RES; j++)
+      for (let i = 0; i < SAND_HOUSE_RES; i++) {
+        const w = 0.5 * plateWave(fig, (i + 0.5) / SAND_HOUSE_RES, (j + 0.5) / SAND_HOUSE_RES);
+        const a = Math.min(1, Math.abs(w));
+        const step = a < 0.2 ? -1 : a < 0.45 ? 0 : a < 0.72 ? 1 : 2;
+        if (step < 0) continue;
+        const p = 4 * (j * W + (w >= 0 ? i : SAND_HOUSE_RES + i));
+        img.data[p] = tints[step][0];
+        img.data[p + 1] = tints[step][1];
+        img.data[p + 2] = tints[step][2];
+        img.data[p + 3] = 255;
+      }
+    g.putImageData(img, 0, 0);
+    this.lobesKey = key;
+    return canvas;
+  }
+
+  /**
+   * The plate in the house look: a square outline in the wall colour at the look's line, struck to the note's colour and
+   * heavier at every strike; the lobes that shake in flat tints of the note's colour, the rising and the falling ones
+   * taking turns; the sand in the note's colour where it rests, paler as it slides, grey as it flies. From the chord on the
+   * colour runs out from the middle along the look's ramp, one ring at its front: no rainbow, no flash, and the plate
+   * stays where it is (the verdict is the head block's, so nothing has to make room for a banner).
+   */
+  private houseWorld(ctx: CanvasRenderingContext2D, view: SandPlateView, h: HouseFrame) {
+    const f = view.frame;
+    if (!(f.side > 0) || view.count === 0) return;
+    const scale = f.square / 450;
+    const N = view.settings.notes;
+    const note = sandHouseNote(view.note, N);
+    const local = view.localSec;
+    const chordAge = view.chordSec >= 0 ? local - view.chordSec : -1;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    const shake = plateGlow(view) / GLOW_MAX;
+    const fig = view.figures[view.note];
+    const image = shake > 0 && fig ? this.lobesImage(fig, note, h.ground) : null;
+    if (image) {
+      const swing = plateSwing(view);
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = Math.min(1, (shake * (1 + swing)) / 2);
+      ctx.drawImage(image, 0, 0, SAND_HOUSE_RES, SAND_HOUSE_RES, f.left, f.top, f.side, f.side);
+      ctx.globalAlpha = Math.min(1, (shake * (1 - swing)) / 2);
+      ctx.drawImage(image, SAND_HOUSE_RES, 0, SAND_HOUSE_RES, SAND_HOUSE_RES, f.left, f.top, f.side, f.side);
+      ctx.globalAlpha = 1;
+    }
+    drawHouseDisc(ctx, f.left + f.side / 2, f.top + f.side / 2, 0.012 * f.side, CLIP.ghost);
+    // the sand: one path per colour
+    const g = Math.max(1.2, GRAIN_PX * scale);
+    const half = g / 2;
+    const n = view.count;
+    if (this.bucket.length < n) this.bucket = new Uint8Array(n);
+    const b = this.bucket;
+    const flooding = chordAge >= 0;
+    const reach = flooding ? Math.min(1, chordAge / FLOOD_SEC) * 0.75 : 0;
+    for (let i = 0; i < n; i++) {
+      if (flooding) {
+        const d = Math.hypot(view.gx[i] - 0.5, view.gy[i] - 0.5);
+        if (d <= reach) {
+          b[i] = 3 + sandHouseBand(d);
+          continue;
+        }
+      }
+      b[i] = view.heat[i];
+    }
+    const key = `${note}|${h.color}|${h.ground}`;
+    let grains = this.houseGrains.get(key);
+    if (!grains) this.houseGrains.set(key, (grains = sandHouseGrains(note, h.color, h.ground)));
+    if (!this.houseBands.length) for (let k = 0; k < SAND_HOUSE_BANDS; k++) this.houseBands.push(houseNoteColor(k / (SAND_HOUSE_BANDS - 1)));
+    const passes = flooding ? 3 + SAND_HOUSE_BANDS : 3;
+    for (let k = 0; k < passes; k++) {
+      let any = false;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        if (b[i] !== k) continue;
+        ctx.rect(f.left + view.gx[i] * f.side - half, f.top + view.gy[i] * f.side - half, g, g);
+        any = true;
+      }
+      if (!any) continue;
+      ctx.fillStyle = k < 3 ? grains[k] : this.houseBands[k - 3];
+      ctx.fill();
+    }
+    // the flood's front: one ring, inside the plate
+    if (flooding && chordAge < FLOOD_SEC) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(f.left, f.top, f.side, f.side);
+      ctx.clip();
+      drawHouseWiden(ctx, f.left + f.side / 2, f.top + f.side / 2, 1000 * chordAge, 0, 0.75 * f.side, h.color, h.hair, 1000 * FLOOD_SEC);
+      ctx.restore();
+    }
+    // the outline, struck by every note (and by the chord)
+    const struck = Math.max(view.strikeSec >= 0 ? houseStruck(1000 * (local - view.strikeSec)) : 0, houseStruck(1000 * chordAge));
+    ctx.lineJoin = "miter";
+    ctx.strokeStyle = houseSettle(note, h.color, struck);
+    ctx.lineWidth = Math.max(h.line, clipLine(h.side) * (1 + SAND_HOUSE_STRUCK * struck)); // (the start's strike or the note's, the heavier: never one on top of the other)
+    ctx.strokeRect(f.left, f.top, f.side, f.side);
+    ctx.restore();
+  }
+
+  /** The note dots in the house look: a played note in its colour, the ringing one swelling, the ones to come ghost grey. */
+  private houseOverlay(ctx: CanvasRenderingContext2D, view: SandPlateView) {
+    const f = view.frame;
+    this.hudBox.w = 0;
+    if (!(f.side > 0)) return;
+    const N = view.settings.notes;
+    if (N < 1) return;
+    const sq = f.square;
+    const width = 0.62 * f.side;
+    const gap = N > 1 ? width / (N - 1) : 0;
+    const r = Math.max(1, Math.min(0.016 * sq, 0.38 * (gap || 0.04 * sq)));
+    const rise = Math.min(0.04 * sq, 0.6 * (gap || 0));
+    const x0 = f.left + f.side / 2 - width / 2;
+    const yLow = f.top + f.side + 0.075 * sq;
+    const struck = view.chordSec >= 0 ? 0 : houseStruck(1000 * (view.localSec - view.noteStartSec), 600);
+    ctx.save();
+    ctx.globalAlpha = 1;
+    for (let k = 0; k < N; k++) {
+      const x = N > 1 ? x0 + k * gap : f.left + f.side / 2;
+      const y = yLow - (N > 1 ? (k / (N - 1)) * rise : 0);
+      const lit = k <= view.note || view.chordSec >= 0;
+      drawHouseDisc(ctx, x, y, k === view.note ? r * (1 + 0.6 * struck) : r, lit ? sandHouseNote(k, N) : CLIP.ghost);
+    }
+    ctx.restore();
+    this.hudBox.x = x0 - 2 * r;
+    this.hudBox.y = yLow - rise - 2 * r;
+    this.hudBox.w = width + 4 * r;
+    this.hudBox.h = rise + 4 * r;
+  }
+  // --- end plate-redesign ---
 
   /** Paints a figure's glow into the cached image (once a note): the note's colour, as opaque as the plate shakes there, the rising lobes on the left half and the falling ones on the right. */
   private glowImage(fig: SandFigure, hue: number): GlowCanvas | null {
@@ -227,6 +404,8 @@ export class SandPlateLayer {
 
   /** The plate, its glowing rim and the sand. */
   drawWorld(ctx: CanvasRenderingContext2D, view: SandPlateView) {
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.houseWorld(ctx, view, house);
     const f = drawnFrame(view, this.at);
     if (!(f.side > 0) || view.count === 0) return;
     const scale = f.square / 450;
@@ -313,6 +492,7 @@ export class SandPlateLayer {
 
   /** The chord's flash over the plate. */
   drawEffects(ctx: CanvasRenderingContext2D, view: SandPlateView) {
+    if (houseFrame()) return; // --- plate-redesign --- (no light over the plate: the chord strikes its outline)
     const f = drawnFrame(view, this.at);
     if (!(f.side > 0) || view.chordSec < 0) return;
     const a = fade(view.localSec - view.chordSec, FLASH_SEC);
@@ -327,6 +507,7 @@ export class SandPlateLayer {
 
   /** Screen space: the note dots under the plate, a staircase rising with the scale. */
   drawOverlay(ctx: CanvasRenderingContext2D, view: SandPlateView) {
+    if (houseFrame()) return this.houseOverlay(ctx, view); // --- plate-redesign ---
     const f = drawnFrame(view, this.at);
     this.hudBox.w = 0;
     if (!(f.side > 0)) return;

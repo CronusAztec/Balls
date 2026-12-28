@@ -195,10 +195,12 @@
     "canvasHouseEfDone": "W punkt.",
     "canvasHouseOrbs": "skaczące kule",
     "finderFixedDoublePendulum": "Przebieg podwójnego wahadła trwa zawsze dokładnie {duration}s, tyle co klip, niezależnie od ziarna. Zmień Długość klipu w sekcji Nagrywanie albo włącz Bez końca w bloku Podwójne wahadło.",
-    "canvasIllusionRevealed": "ODSŁONIĘTE!",
+    "canvasIllusionRevealed": "Odsłonięte.",
     "canvasIllusionCycles": "Z powrotem na starcie po {count, plural, one {# cyklu} few {# cyklach} many {# cyklach} other {# cyklu}}",
     "canvasIllusionCircle": "To był okrąg.",
     "canvasIllusionCircleSub": "Każda piłka jechała tylko po prostej",
+    "canvasIllusionLinesLabel": "proste linie",
+    "canvasIllusionCyclesLabel": "cykle",
     "finderFixedIllusion": "Iluzja okręgu przy tych ustawieniach trwa zawsze dokładnie {duration}s (cykle × długość cyklu), niezależnie od ziarna. Zmień prędkość albo liczbę cykli w wierszu Tryb, żeby trafić w cel – albo wypróbuj białe plamy, których długość zależy od ziarna.",
     "finderFixedSandPlate": "Przebieg Piaskowej płyty przy tych ustawieniach trwa zawsze dokładnie {duration}s, niezależnie od ziarna. Zmień Nuty albo Długość nuty w wierszu Tryb, żeby trafić w cel.",
     "canvasSbTitle": "BITWA NA NICI",
@@ -4609,7 +4611,7 @@
     "song_mountain": "Król Gór"
   },
   "SandPlate": {
-    "canvasTitle": "OSTATNI WZÓR",
+    "canvasTitle": "Ostatni wzór",
     "canvasDoneSub": "{count, plural, one {# nuta, # wzór} few {# nuty, # wzory} many {# nut, # wzorów} other {# nuty, # wzoru}}"
   },
   "Blueprint": {
@@ -7162,6 +7164,8 @@
     "sectionOne": "{count} szczelina",
     "sectionMany": "{count, plural, one {{count} szczelina} few {{count} szczeliny} many {{count} szczelin} other {{count} szczeliny}}",
     "sectionSources": "{count, plural, one {{count} źródło} few {{count} źródła} many {{count} źródeł} other {{count} źródła}}",
+    "canvasGapsLabel": "szczeliny",
+    "canvasSourcesLabel": "źródła",
     "desc": "Basen falowy widziany od przodu. Proste fale uderzają w przegrodę z jedną, dwiema albo siedmioma szczelinami, a potem rozchodzą się, układają w prążki albo odchodzą wiązkami. Każdy dzwonek dzwoni tak głośno, jak faluje pod nim woda.",
     "wtPreset": "Gotowe ustawienie",
     "wtPresetTip": "Podwójna szczelina: 1, 2, potem 7 szczelin w 30-sekundowej pętli. Coraz szersza szczelina: jedna szczelina rośnie. Siatka 15: piętnaście szczelin. Dwa źródła: bez przegrody. Dywan Talbota: drobna siatka widziana bardziej z góry.",
@@ -7867,6 +7871,10 @@
     "bullseye": "Trafi w dziesiątkę?",
     "brickRebuild": "Czy pęknie każda cegła?",
     "box": "Każde odbicie odlicza",
-    "collide": "Kiedy przestaną się zderzać?"
+    "collide": "Kiedy przestaną się zderzać?",
+    "illusion": "Co się tu ukrywa?",
+    "waveTank": "Skąd te pasy na wodzie?",
+    "sandPlate": "Każda nuta ma swój kształt",
+    "drawingMachine": "Co tu się narysuje?"
   }
 }

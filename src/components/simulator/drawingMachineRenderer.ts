@@ -1,5 +1,7 @@
 import type { DrawingMachineView } from "@/lib/physics/modes/drawingMachine";
 import { orbitAngle, rampRgb } from "@/lib/physics/drawingMachine";
+import { houseStartWeight } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- drawing-machine --- Drawing Machines' picture (lib/physics/modes/drawingMachine.ts runs it), drawn in world px under the
@@ -153,10 +155,15 @@ export class DrawingMachineLayer {
     const h = 2 * view.cy;
     ctx.save();
     // the wood and its grain (long gentle waves, the same every frame)
-    ctx.fillStyle = L.wood;
-    ctx.fillRect(0, 0, w, h);
+    // --- plate-redesign --- (the house look: the table is the frame's own ground, as the orbits' sky is, so the square has
+    // no edge against the bands over and under it; the paper, the rollers, the brass and the ink keep the mode's colours)
+    const table = !houseFrame();
+    if (table) {
+      ctx.fillStyle = L.wood;
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.lineWidth = Math.max(0.5, 1.4 * unit);
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; table && i < 18; i++) {
       const y0 = ((i + 0.5) / 18) * h;
       const amp = (4 + 3 * Math.sin(i * 1.7)) * unit;
       ctx.strokeStyle = i % 3 === 0 ? L.grainLight : L.grainDark;
@@ -373,8 +380,12 @@ export class DrawingMachineLayer {
     const w = 2 * view.cx;
     const h = 2 * view.cy;
     ctx.save();
-    ctx.fillStyle = L.sky;
-    ctx.fillRect(0, 0, w, h);
+    // --- plate-redesign --- (the house look: the sky is the frame's own ground, so the square has no edge against the bands
+    // over and under it; the stars, the orbits and the chords keep the mode's colours)
+    if (!houseFrame()) {
+      ctx.fillStyle = L.sky;
+      ctx.fillRect(0, 0, w, h);
+    }
     // the stars: fixed specks (a fixed sequence, never the run's random numbers)
     const stars = this.starField();
     for (let i = 0; i < DM_STAR_COUNT; i++) {
@@ -383,9 +394,10 @@ export class DrawingMachineLayer {
       const s = (0.6 + stars[4 * i + 2]) * unit;
       ctx.fillRect(stars[4 * i] * w, stars[4 * i + 1] * h, s, s);
     }
-    // the orbits
+    // the orbits (--- plate-redesign --- in the house look the run's start is on them: struck once, heavier, as it begins)
+    const house = houseFrame();
     ctx.strokeStyle = L.orbit;
-    ctx.lineWidth = Math.max(0.5, unit);
+    ctx.lineWidth = house ? houseStartWeight(Math.max(0.5, unit), house.struck) : Math.max(0.5, unit);
     ctx.beginPath();
     ctx.arc(view.cx, view.cy, view.innerOrbit, 0, Math.PI * 2);
     ctx.stroke();

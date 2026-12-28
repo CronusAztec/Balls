@@ -52,7 +52,7 @@ import { writeRigDataset } from "./riggedRenderer"; // --- rigged ---
 import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "./doublePendulumRenderer";
 // --- jdm-illusions --- wobbly walls (every ring mode and the Circle Illusion) and the Circle Illusion's own drawing
 import { WobbleLayer } from "./wobbleRenderer";
-import { IllusionLayer, type IllusionLabels, type IllusionRenderOptions } from "./illusionRenderer";
+import { IllusionLayer, stageReveal /* --- plate-redesign --- */, type IllusionLabels, type IllusionRenderOptions } from "./illusionRenderer";
 import { drawLinesArt } from "./linesRenderer"; // --- string-art ---
 import { PaintHouseLayer, drawPaintFull, drawPaintHouseMoment, drawPaintProgressRing, drawTopPill, paintShownShare } from "./paintRenderer"; // --- paint-full --- (--- plate-redesign --- and the house look's painting)
 import { drawPortalGhost, drawPortals } from "./portalRenderer"; // --- portal-charges ---
@@ -275,6 +275,12 @@ export interface CanvasLabels {
   /** --- illusion-stage --- The staged build's end card: the balls made a circle, each on its straight line. */
   illusionCircle?: string;
   illusionCircleSub?: string;
+  /** --- plate-redesign --- The house look's labels over the head block's numeral: the staged build's result, and the cycles of a lines / rings run. */
+  illusionLinesLabel?: string;
+  illusionCyclesLabel?: string;
+  /** --- plate-redesign --- Wave Tank's labels over the head block's numeral: the section's gaps, or its point sources. */
+  waveGaps?: string;
+  waveSources?: string;
   // --- odd-string-battle ---
   /** String Battle: the HUD title and thread count, the warning badge, the winner banner. */
   stringBattle?: StringBattleLabels;
@@ -629,10 +635,14 @@ const DEFAULT_LABELS: CanvasLabels = {
   dpHits: (n) => `${n} hit${n === 1 ? "" : "s"}`,
   dpChaos: (seconds) => `${seconds}s of chaos`,
   // --- jdm-illusions ---
-  illusionRevealed: "REVEALED!",
+  illusionRevealed: "Revealed.", // --- plate-redesign --- (sentence case in every look: the build's decision 16)
   illusionCycles: (n) => `After ${n} cycle${n !== 1 ? "s" : ""}`,
   illusionCircle: "It was a circle.", // --- illusion-stage ---
   illusionCircleSub: "Every ball only moved in a straight line",
+  illusionLinesLabel: "straight lines", // --- plate-redesign ---
+  illusionCyclesLabel: "cycles",
+  waveGaps: "gaps", // --- plate-redesign ---
+  waveSources: "sources",
   powerLayers: DEFAULT_POWER_LAYERS_LABELS, // --- odd-power-layers ---
   vortex: DEFAULT_VORTEX_LABELS, // --- gerald-vortex ---
   journey: DEFAULT_JOURNEY_LABELS, // --- gerald-journey ---
@@ -2863,6 +2873,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const houseCrowd = bullseyeView !== null || brView !== null;
         if (!houseCrowd && balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
+        // --- plate-redesign --- (the pattern modes – Circle Illusion, Wave Tank, Sand Plate, Drawing Machines – draw their own
+        // bodies, or none: the engine's ball there leaves no last line, no tail and no launch ring)
+        const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null;
+        if (houseStage) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
@@ -2876,6 +2890,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (houseCrowd) houseTail.rest(tailMs, true);
         else if (balls.length === 1 && !replay) houseTail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, tailMs, 0.25 * tailSide, houseTailReach(balls[0].radius, tailSide, tailRoom));
         else houseTail.rest(tailMs, balls.length > 1);
+        if (houseStage) houseTail.clear(); // --- plate-redesign --- (the pattern modes: see `houseStage`)
         const launch = houseTail.launch;
         if (launch && houseLook && !pfView /* (Perfect Fit's anchor ball is not drawn: no launch ring in the box) */) {
           const sq = Math.min(size.width, size.height);
@@ -3788,6 +3803,24 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- jdm-illusions --- lines / rings run for a set number of cycles: the figure is back where it started.
         // (--- end-banner --- over the lower half: the figure starts, and so ends, with its bodies in the upper one)
         // (--- illusion-stage --- the staged build's card names the trick: the circle was made of straight lines)
+        // --- plate-redesign --- the house look: the count is the head block's (the balls that have joined a staged build, the
+        // collisions of the nested circles, the cycles of the lines and the rings, the hidden picture's painted share), and a
+        // reveal is its verdict from the moment it lands: "It was a circle." as the rolling circle comes in, "Revealed." as
+        // the picture turns. The staged build's result is the count of its lines, under a label of its own.
+        if (house && illusionView && !replay) {
+          const linesLabel = L.illusionLinesLabel ?? DEFAULT_LABELS.illusionLinesLabel!;
+          const cyclesLabel = L.illusionCyclesLabel ?? DEFAULT_LABELS.illusionCyclesLabel!;
+          if (illusionView.type === "whitespace") {
+            const since = illusionView.revealAtMs >= 0 ? engine.getElapsedMs() - illusionView.revealAtMs : -1;
+            if (since >= 0) handVerdict(L.illusionRevealed ?? DEFAULT_LABELS.illusionRevealed!, L.painted(100), undefined, Math.min(1, since / 400));
+            else handCounter(L.painted(Math.min(99, Math.floor(100 * illusionView.coverage))));
+          } else if (illusionView.staged) {
+            if (illusionView.revealed) handVerdict(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, { value: String(illusionView.count), label: linesLabel }, undefined, illusionView.finished ? 1 : stageReveal(illusionView, engine.getElapsedMs()));
+            else handCounter({ value: String(illusionView.joined), unit: `/ ${illusionView.count}`, label: HW.dropBalls });
+          } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! });
+          else if (illusionView.finished) resultInParts(illusionView.cyclesDone, cyclesLabel);
+          else handCounter(illusionView.settings.cycles > 0 ? { value: String(illusionView.cyclesDone), unit: `/ ${illusionView.settings.cycles}`, label: cyclesLabel } : { value: houseCount(illusionView.cyclesDone, L.locale), label: cyclesLabel });
+        }
         if (illusionView && illusionView.finished && illusionView.staged) bigBanner(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, L.illusionCircleSub ?? DEFAULT_LABELS.illusionCircleSub!, "#a3e635", 0.75);
         else if (illusionView && illusionView.finished && illusionView.type !== "whitespace") bigBanner(L.complete, (L.illusionCycles ?? DEFAULT_LABELS.illusionCycles!)(illusionView.cyclesDone), "#a3e635", 0.75);
         // --- odd-power-layers --- Power Layers: the ball fell out of the bottom – freedom, with the hits and the time.
@@ -3899,9 +3932,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         // --- sand-plate --- Sand Plate: from just after the full chord, at the foot of the square over the dots (the plate has risen
         // out of its way, so the final figure stays whole above it: sandPlateBannerShows(), drawnFrame())
+        // --- plate-redesign --- Wave Tank in the house look: the section's gaps (or its sources) as the head block's counter
+        // under a label of its own (the loop HUD's "2 gaps" is a counted sentence), with the loop HUD or without it
+        if (waveView && house) handCounter({ value: String(engine.getWaveTankHudCount() ?? waveView.gaps), label: waveView.source === "line" ? (L.waveGaps ?? DEFAULT_LABELS.waveGaps!) : (L.waveSources ?? DEFAULT_LABELS.waveSources!) });
         if (sandPlateView && sandPlateBannerShows(sandPlateView)) {
           const SP = L.sandPlate ?? DEFAULT_SAND_PLATE_LABELS;
+          resultInParts(sandPlateView.settings.notes, HW.notes); // --- plate-redesign --- (the house look's result: the notes, under their label)
           bigBanner(SP.doneTitle, SP.doneSub(sandPlateView.settings.notes), "#fde68a", 0.92);
+        } else if (sandPlateView && house) {
+          // --- plate-redesign --- (the note that rings, of the run's: the head block's counter)
+          handCounter({ value: String(Math.min(sandPlateView.settings.notes, sandPlateView.note + 1)), unit: `/ ${sandPlateView.settings.notes}`, label: HW.notes });
         }
         // --- blueprint --- (Mode Lab's end banner is its overlay's: blueprintLayer.drawOverlay(), opaque, on a dark band)
         // --- gerald-conveyor --- Conveyor Belt: every ball out (or frozen) / the arena settled (through the hold before the end)
