@@ -86,14 +86,14 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
                 key={p.id}
                 onClick={() => update(flPresetPatch(p, s))}
                 aria-pressed={active}
-                className={`snap-start shrink-0 w-36 rounded border p-2 text-left transition-colors cursor-pointer ${active ? "border-accent bg-accent/10" : "border-line bg-surface-2 hover:bg-surface-3"}`}
+                className={`snap-start shrink-0 w-36 rounded border p-2 text-left transition-colors cursor-pointer ${active ? "border-ink bg-surface-2" : "border-line hover:border-line-strong"}`}
                 data-testid={`fl-preset-card-${p.id}`}
               >
                 <span className="flex items-center gap-0.5" aria-hidden="true">
                   {balls.map((id, i) => (
                     <MiniBall key={`${id}-${i}`} row={FL_BY_ID.get(id) ?? null} size={16} />
                   ))}
-                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-xs font-bold text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
+                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-xs text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
                 </span>
                 <span className="mt-1 block text-xs leading-snug text-ink-2 line-clamp-2">{p.label}</span>
               </button>

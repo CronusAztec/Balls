@@ -3774,7 +3774,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "scroll": "Scroll the waveform",
-    "editHint": "Click to add a marker, click a marker to remove it, drag to move it. Amber markers start a bar.",
+    "editHint": "Click to add a marker, click a marker to remove it, drag to move it. White markers start a bar.",
     "play": "Play",
     "pause": "Pause",
     "tap": "Tap (T)",

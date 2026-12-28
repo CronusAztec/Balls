@@ -74,7 +74,7 @@ function FormulaField({ value, n, onCommit, b }: { value: string; n: number; onC
         aria-label={b("formulaOf", { n })}
         aria-invalid={!!error}
         data-testid="bm-formula"
-        className={`${fieldClass} w-full font-mono ${error ? "border-danger/70" : ""}`}
+        className={`${fieldClass} w-full num ${error ? "border-danger" : ""}`}
       />
       {error ? (
         <p className="text-xs text-danger" data-testid="bm-formula-error" data-code={error.code}>
@@ -96,9 +96,9 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
   const applies = bounceParamApplies(rule.param, mode);
   const triggered = bounceTriggerApplies(rule.trigger, mode);
   return (
-    <div className="rounded border border-line bg-surface-2/40 p-2 space-y-1.5" data-testid="bm-rule" data-param={rule.param} data-trigger={rule.trigger} data-op={rule.op} data-applies={applies && triggered ? "1" : "0"}>
+    <div className="border-t border-line py-3 space-y-1.5" data-testid="bm-rule" data-param={rule.param} data-trigger={rule.trigger} data-op={rule.op} data-applies={applies && triggered ? "1" : "0"}>
       <div className="flex items-center gap-1">
-        <span className="shrink-0 w-5 text-xs font-bold text-accent tabular-nums">#{n}</span>
+        <span className="shrink-0 num w-5 text-sm text-ink-3">{n}</span>
         <select value={rule.param} onChange={(e) => isBounceParam(e.target.value) && onChange({ param: e.target.value })} aria-label={b("paramOf", { n })} data-testid="bm-param" className={miniSelect}>
           {BOUNCE_PARAMS.map((p) => (
             <option key={p} value={p}>
@@ -128,7 +128,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
         <NumberField value={rule.every} onCommit={(v) => onChange({ every: v })} label={b("everyOf", { n })} range={BOUNCE_MATH_RANGES.bmEvery} rules={{ min: 1, integer: true }} settingKey="bmEvery" className="w-14" testId="bm-every" />
         <span className="flex-1 truncate">{b(`everyUnit.${rule.trigger}`, { count: rule.every })}</span>
         {fires !== null && (
-          <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent tabular-nums" data-testid="bm-fires">
+          <span className="shrink-0 num text-xs text-ink-2" data-testid="bm-fires">
             {b("fired", { count: formatBounceValue(fires) })}
           </span>
         )}
@@ -200,7 +200,7 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
   const setRules = (next: BounceRule[]) => update({ bounceMath: next });
   const full = rules.length >= MAX_BOUNCE_RULES;
   return (
-    <div className="space-y-3 rounded border border-accent/25 bg-surface-1/40 p-3" data-testid="bm-section">
+    <div className="space-y-3 border-t border-line pt-3" data-testid="bm-section">
       <Searchable search={search} matches={matches} labelKey="bounceMath">
         <div className="space-y-1">
           <label className="text-sm font-semibold text-ink flex items-center gap-1">
@@ -280,13 +280,13 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
             {b("param.bounciness")}: <b className="text-warn" data-testid="bm-readout-bounce">{readout.hasBall ? formatBounceValue(readout.bounciness) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.speed")}: <b className="text-accent-strong" data-testid="bm-readout-speed">{readout.hasBall ? formatBounceValue(readout.speed) : "–"}</b>
+            {b("param.speed")}: <b className="font-semibold text-ink" data-testid="bm-readout-speed">{readout.hasBall ? formatBounceValue(readout.speed) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.size")}: <b className="text-accent-strong" data-testid="bm-readout-size">{readout.hasBall ? formatBounceValue(readout.size) : "–"}</b>
+            {b("param.size")}: <b className="font-semibold text-ink" data-testid="bm-readout-size">{readout.hasBall ? formatBounceValue(readout.size) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.gravity")}: <b className="text-accent-strong" data-testid="bm-readout-gravity">{formatBounceValue(readout.gravity)}</b>
+            {b("param.gravity")}: <b className="font-semibold text-ink" data-testid="bm-readout-gravity">{formatBounceValue(readout.gravity)}</b>
           </span>
           <span className="col-span-2 text-ink-3">{b("readoutBalls", { count: readout.balls })}</span>
         </div>

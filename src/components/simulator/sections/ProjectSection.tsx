@@ -6,7 +6,7 @@ import type { Matcher, Translate } from "../ControlPrimitives";
 import type { ProjectPanelProps } from "../useProjectFiles";
 import { PROJECT_EXTENSION, formatBytes, type ProjectAssetKind } from "@/lib/project";
 
-import { IconFolder } from "@/components/ui/icons"; // --- site-redesign ---
+import { IconChevronDown } from "@/components/ui/icons"; // --- site-redesign ---
 /**
  * --- project-files --- "Project file" block of the panel, under Saved Presets: a name, the media that would go into
  * the file (with their sizes and a warning above 25 MB), Export project and Import project. Dropping a project file
@@ -145,13 +145,12 @@ export default function ProjectSection({ t, search, matches, project }: { t: Tra
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center gap-3 px-4 py-3 rounded text-sm font-medium text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer border border-transparent hover:border-line-strong"
+        className="flex min-h-10 w-full cursor-pointer items-center text-left text-md text-ink-2 hover:text-ink [@media(pointer:coarse)]:min-h-11" // --- plate-redesign --- (a row that folds, as FoldRow.tsx)
       >
-        <IconFolder size={18} />
         <span>{t("projectFiles")}</span>
-        <span className="text-ink-3 ml-auto">{open ? "−" : "+"}</span>
+        <IconChevronDown size={16} aria-hidden="true" className={`ml-auto text-ink-3 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="px-4 pt-2 pb-3">{body}</div>}
+      {open && <div className="pt-1 pb-3">{body}</div>}
     </div>
   );
 }

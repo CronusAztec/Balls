@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Tooltip from "../Tooltip";
-import { ColorPicker, Searchable, Slider, offBtn, onBtn, rainbowBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { ColorPicker, dropZone, offBtn, onBtn, rainbowBtn, Searchable, Slider, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look ---
 import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, plainLookPatch, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
@@ -49,7 +49,7 @@ function backgroundCss(type: "solid" | "gradient", colors: readonly string[]): s
 /** A small preview of a look: the background, a ring in the wall colour and the two balls. */
 function Swatch({ background, ring, ball, ball2 }: { background: string; ring: CSSProperties; ball: string; ball2: string }) {
   return (
-    <span className="relative block w-full h-10 rounded-md overflow-hidden border border-line-strong/70" style={{ background }} aria-hidden="true">
+    <span className="relative block w-full h-10 overflow-hidden border border-line" style={{ background }} aria-hidden="true">
       <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full" style={ring} />
       <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball, boxShadow: `0 0 4px ${ball}` }} />
       <span className="absolute left-1/2 top-1/2 translate-x-[2px] translate-y-[1px] w-1.5 h-1.5 rounded-full" style={{ background: ball2 }} />
@@ -65,12 +65,12 @@ function ThemeCard({ label, selected, edited, onClick, children }: { label: stri
       aria-pressed={selected}
       aria-label={label}
       title={label}
-      className={`flex flex-col items-stretch gap-1 p-1 rounded transition-colors cursor-pointer bg-surface-2/60 hover:bg-surface-3/70 ${selected ? (edited ? "ring-2 ring-accent/50" : "ring-2 ring-accent") : "ring-1 ring-transparent"}`}
+      className={`flex flex-col items-stretch gap-1 p-1 rounded-md border transition-colors cursor-pointer ${selected ? (edited ? "border-dashed border-ink" : "border-ink bg-surface-2") : "border-transparent hover:border-line-strong"}`}
     >
       {children}
       {/* --- one-name --- (round two, C5) a name takes a second line rather than an ellipsis ("Zachód słońca" on the first
           screen's cards); a word too long for a line of its own still breaks rather than spill past the card */}
-      <span className={`text-xs leading-tight line-clamp-2 break-words ${selected ? "text-accent font-semibold" : "text-ink-2"}`}>{label}</span>
+      <span className={`text-xs leading-tight line-clamp-2 break-words ${selected ? "font-semibold text-ink" : "text-ink-2"}`}>{label}</span>
     </button>
   );
 }
@@ -183,11 +183,9 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                   const file = e.dataTransfer.files?.[0];
                   if (file) image.onUpload(file);
                 }}
-                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                  drag ? "bg-accent/10 border-accent text-accent scale-[1.02]" : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-                }`}
+                className={dropZone(drag)}
               >
-                <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+                <IconUpload size={16} className="shrink-0 text-ink-3" />
                 <span className="font-semibold">{drag ? t("themeBgDrop") : t("themeBgChoose")}</span>
                 <input
                   id="theme-bg-input"

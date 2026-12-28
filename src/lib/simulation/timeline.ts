@@ -619,7 +619,7 @@ export class TimelineRuntime {
 
 /** Marker colour of each setting on the bar and in the panel's list (the lime accent first). */
 export const TIMELINE_KEY_COLORS: Readonly<Record<TimelineKey, string>> = {
-  gravity: "#93d119",
+  gravity: "#f2f2ed",
   ballSpeed: "#22d3ee",
   ballRadius: "#f472b6",
   rotationSpeed: "#facc15",

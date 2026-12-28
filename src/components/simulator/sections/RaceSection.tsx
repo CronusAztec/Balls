@@ -104,7 +104,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && (
         <div className="flex flex-wrap gap-1" data-testid="race-roster">
           {roster.names.slice(0, s.rcRacers).map((name, i) => (
-            <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2/80 px-1.5 py-0.5 text-xs text-ink-2">
+            <span key={i} className="inline-flex items-center gap-1 text-sm text-ink-2">
               <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: roster.colors[i] }} />
               {roster.emoji[i] ? `${roster.emoji[i]} ` : ""}
               {name}

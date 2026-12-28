@@ -46,6 +46,8 @@ export { selectClass } from "@/components/ui/Field";
 export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";
 /** The same for what deletes. */
 export const rowDangerBtn = `${rowBtn} [&:not(:disabled)]:text-danger`;
+/** --- plate-redesign --- A place to drop a file: a dashed line, the ink's while a file is over it. */
+export const dropZone = (over: boolean) => `flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed px-4 py-2.5 text-sm font-medium transition-colors ${over ? "border-ink bg-surface-2 text-ink" : "border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`;
 /** --- plate-redesign --- An icon alone at a row's end (close, remove, download): 32 px, 44 px on a touch screen. */
 export const rowIconBtn = "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
 /** --- plate-redesign --- A tab among a few: a word, the open one over a 2 px ink line (its row has the hairline). */
@@ -259,7 +261,7 @@ function LogTrackInput({ log, label, value, valueText, onChange, disabled, beyon
  */
 export function SliderTrack({ settingKey, label, value, range, onChange, disabled, top, className, id, testId, namedByLabel, valueText }: { settingKey: string; label: string; value: number; range: { min: number; max: number; step: number }; onChange: (v: number) => void; disabled?: boolean; top?: number; className?: string; id?: string; testId?: string; /** A `<label htmlFor={id}>` names the track: no aria-label of its own (as the hand-written input had none). */ namedByLabel?: boolean; /** --- review fix (unlimited-sizes) --- the value as shown beside the track ("25 %", "3.0 s"), said instead of the bare number */ valueText?: string }) {
   const wideKey = useUnlimitedKey(range, settingKey, top);
-  const look = className ?? "w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+  const look = className ?? "w-full h-2 bg-surface-2 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
   const ariaLabel = namedByLabel ? undefined : label;
   if (wideKey) return <WideTrack id={id} settingKey={wideKey} label={ariaLabel} value={value} range={range} onChange={onChange} disabled={disabled} top={top} className={look} testId={testId} valueText={valueText} />;
   return <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className={look} style={sliderStyle(value, range.min, range.max)} aria-label={ariaLabel} aria-valuetext={valueText} data-testid={testId} />;

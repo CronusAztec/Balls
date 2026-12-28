@@ -116,8 +116,8 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
             {gpu.disabled && <p className="text-xs text-warn">{t("gpuSafeMode")}</p>}
             <details className="text-xs text-ink-3">
               <summary className="cursor-pointer">{t("gpuSwitches")}</summary>
-              <p className="mt-1 font-mono break-all">{gpu.switches.join(" ")}</p>
-              <p className="mt-1 font-mono break-all">{Object.entries(gpu.features).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+              <p className="mt-1 num break-all">{gpu.switches.join(" ")}</p>
+              <p className="mt-1 num break-all">{Object.entries(gpu.features).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
             </details>
           </>
         ) : (
@@ -190,7 +190,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
                   .filter((e) => e.listed)
                   .map((e) => (
                     <tr key={e.id} className="border-t border-line">
-                      <td className="py-1 font-mono text-ink-2">{e.id}</td>
+                      <td className="py-1 num text-ink-2">{e.id}</td>
                       <td className="text-ink-3">{e.kind}</td>
                       <td className={e.works ? "text-ink" : e.works === false ? "text-danger" : "text-ink-3"}>{e.works ? t("encoderWorks") : e.works === false ? t("encoderFails") : "–"}</td>
                     </tr>
@@ -231,7 +231,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
             <tbody>
               {bench.map((b) => (
                 <tr key={b.encoder} className="border-t border-line">
-                  <td className="py-1 font-mono text-ink-2">{b.encoder}</td>
+                  <td className="py-1 num text-ink-2">{b.encoder}</td>
                   <td className="text-ink">{b.ok ? b.fps : "–"}</td>
                   <td className={b.ok ? "text-ink" : "text-danger"}>{b.ok ? `${b.realtime}×` : t("encoderFails")}</td>
                 </tr>

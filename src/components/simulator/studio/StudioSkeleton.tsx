@@ -159,7 +159,7 @@ export default function StudioSkeleton({ names, base, labels, fill }: { names: R
             <div className="stage-row shrink-0 gap-2 px-3 lg:relative lg:order-2 lg:flex lg:h-auto lg:max-w-[288px] lg:flex-1 lg:shrink lg:flex-col lg:items-start lg:justify-start lg:gap-3 lg:self-start lg:border-b-0 lg:px-0 lg:pb-3" data-skeleton-row="">
               <span aria-hidden="true" className="stage-clock hidden lg:flex">0.0s</span>
               <span className="line-clamp-2 min-w-0 break-words text-md leading-[1.15] font-semibold text-ink lg:text-xs lg:leading-tight lg:font-medium lg:@[46rem]:line-clamp-1 lg:@[46rem]:text-sm lg:@[46rem]:leading-5 lg:[@media(pointer:fine)]:@[42.5rem]:line-clamp-1 lg:[@media(pointer:fine)]:@[42.5rem]:text-sm lg:[@media(pointer:fine)]:@[42.5rem]:leading-5" data-skeleton-name="" />
-              <span aria-hidden="true" className="studio-skeleton-bar absolute inset-x-0 -bottom-px h-0.5 bg-accent group-data-[failed]:hidden" />
+              <span aria-hidden="true" className="studio-skeleton-bar absolute inset-x-0 -bottom-px h-0.5 bg-ink group-data-[failed]:hidden" />
             </div>
             {/* the stage frame at the studio's size, at the top of the column, where the studio puts it (globals.css) */}
             <div className="studio-stage-area stage-vignette relative">

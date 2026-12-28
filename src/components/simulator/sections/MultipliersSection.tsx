@@ -84,7 +84,7 @@ export default function MultipliersSection({ t, search, matches, settings: s, up
                       aria-pressed={on}
                       disabled={unavailable}
                       title={unavailable ? t("pickupBallsUnavailable") : undefined}
-                      className={`px-1 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${on ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                      className={`px-1 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${on ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                       style={on ? { boxShadow: `inset 0 0 0 2px ${MULTIPLIER_COLORS[kind]}` } : undefined}
                     >
                       x{PICKUP_FACTORS[kind]} {t(KIND_OPTIONS[kind].labelKey)}

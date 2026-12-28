@@ -280,7 +280,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
           <div className="grid gap-1.5 text-xs" style={{ gridTemplateColumns: `minmax(4.5rem, auto) repeat(${handicapSlots}, minmax(0, 1fr))` }}>
             <span />
             {Array.from({ length: handicapSlots }, (_, i) => (
-              <span key={i} className="text-center font-bold text-ink-3">
+              <span key={i} className="text-center text-sm text-ink-3">
                 {SLOT_LETTERS[i]}
               </span>
             ))}

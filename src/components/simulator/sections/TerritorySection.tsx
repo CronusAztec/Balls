@@ -78,7 +78,7 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
           {Array.from({ length: teams }, (_, team) => (
             <div key={team} className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full shrink-0" style={{ background: teamColor(team), boxShadow: `0 0 8px ${teamColor(team)}` }} aria-hidden="true" />
-              <span className="w-20 shrink-0 truncate text-xs font-bold text-ink-2">{teamName(team)}</span>
+              <span className="w-20 shrink-0 truncate text-sm text-ink-2">{teamName(team)}</span>
               <select value={powers[team]} onChange={(e) => setPower(team, e.target.value as TyPower)} aria-label={t("tyPowerOf", { team: teamName(team) })} className={`${selectClass} text-sm py-1.5`}>
                 {TY_POWERS.map((id) => (
                   <option key={id} value={id}>

@@ -223,7 +223,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
           const label = TYPE_LABELS[caption.type] ?? TYPE_LABELS.text;
           const preview = caption.type === "question" || caption.type === "text" ? caption.text : "";
           return (
-            <div key={i} className="rounded border border-line bg-surface-2/40 px-3 py-2" data-testid="caption-row" data-caption-type={caption.type}>
+            <div key={i} className="border-b border-line py-2" data-testid="caption-row" data-caption-type={caption.type}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"

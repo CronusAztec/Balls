@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Tooltip from "./Tooltip";
-import { ColorPicker, Searchable, Slider, SliderTrack, Toggle, TrackEnds, offBtn, onBtn, rainbowBtn, selectClass, sliderStyle } from "./ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack, TrackEnds: the hand-written tracks widen too)
+import { ColorPicker, dropZone, offBtn, onBtn, rainbowBtn, Searchable, selectClass, Slider, sliderStyle, SliderTrack, Toggle, TrackEnds } from "./ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack, TrackEnds: the hand-written tracks widen too)
 import BallDropSection, { BALL_DROP_KEYS } from "./sections/BallDropSection";
 import EscapeModeSection, { ESCAPE_MODE_KEYS_BY_MODE } from "./sections/EscapeModeSection"; // --- review fix (ui-i18n) ---
 import BallInteractionSection, { BALL_INTERACTION_KEYS } from "./sections/BallInteractionSection";
@@ -852,8 +852,8 @@ export default function Controls(props: ControlsProps) {
                 aria-label={emoji}
                 className={`flex items-center justify-center w-full aspect-square rounded text-xl transition-colors cursor-pointer ${
                   props.ballEmoji === emoji
-                    ? `bg-accent/30 border-2 border-accent scale-110`
-                    : "bg-surface-2 border border-line-strong hover:bg-surface-3 hover:border-ink-3"
+                    ? "border-2 border-ink bg-surface-2"
+                    : "border border-line hover:border-ink"
                 }`}
               >
                 {emoji}
@@ -1213,11 +1213,9 @@ export default function Controls(props: ControlsProps) {
                       const file = e.dataTransfer.files?.[0];
                       if (file) props.onCustomMidiUpload(file);
                     }}
-                    className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                      midiDrag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-                    }`}
+                    className={dropZone(midiDrag)}
                   >
-                    <IconUpload size={20} className={midiDrag ? "text-accent" : "text-ink-3"} />
+                    <IconUpload size={16} className="shrink-0 text-ink-3" />
                     <span className="font-semibold">{midiDrag ? t("dropMidiHere") : t("chooseMidiFile")}</span>
                     <input
                       type="file"
@@ -1236,7 +1234,7 @@ export default function Controls(props: ControlsProps) {
                     <IconInfo size={14} className="mt-0.5 shrink-0" />
                     <span>
                       {t("midiSourceText")}{" "}
-                      <a href="https://bitmidi.com" target="_blank" rel="noopener noreferrer" className={`text-accent hover:text-accent-strong underline font-medium`}>
+                      <a href="https://bitmidi.com" target="_blank" rel="noopener noreferrer" className="text-link">
                         bitmidi.com ↗
                       </a>
                     </span>
@@ -1280,7 +1278,7 @@ export default function Controls(props: ControlsProps) {
                     key={name}
                     onClick={() => update({ rootNote: index })}
                     aria-pressed={s.rootNote === index}
-                    className={`px-1 py-1 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer ${s.rootNote === index ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                    className={`px-1 py-1 rounded-md text-xs num font-medium transition-colors cursor-pointer ${s.rootNote === index ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {name}
                   </button>
@@ -1320,7 +1318,7 @@ export default function Controls(props: ControlsProps) {
                     key={grid}
                     onClick={() => update({ quantizeGrid: grid })}
                     aria-pressed={s.quantizeGrid === grid}
-                    className={`px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors cursor-pointer ${s.quantizeGrid === grid ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
+                    className={`px-2.5 py-1 rounded text-xs num font-medium transition-colors cursor-pointer ${s.quantizeGrid === grid ? onBtn : "border border-line-strong text-ink-2 hover:border-ink hover:text-ink"}`}
                   >
                     {grid}
                   </button>
@@ -1393,11 +1391,9 @@ export default function Controls(props: ControlsProps) {
                   const file = e.dataTransfer.files?.[0];
                   if (file) props.onWallBreakSoundUpload(file);
                 }}
-                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                  wallBreakDrag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-                }`}
+                className={dropZone(wallBreakDrag)}
               >
-                <IconUpload size={20} className={wallBreakDrag ? "text-accent" : "text-ink-3"} />
+                <IconUpload size={16} className="shrink-0 text-ink-3" />
                 <span className="font-semibold">{wallBreakDrag ? t("dropWallBreakHere") : t("chooseWallBreakFile")}</span>
                 <input
                   type="file"

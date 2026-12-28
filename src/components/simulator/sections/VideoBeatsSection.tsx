@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, offBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, offBtn, onBtn, Searchable, Slider, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
 import type { VideoBeatsPanelProps } from "../useVideoBeats";
 import { MEDIA_ACCEPT } from "@/lib/audio/mediaImport";
 import { formatSongTime } from "@/lib/audio/slicer";
 import { BEAT_SOURCE_KINDS, addMarker, markerIndexNear, markersBpm, moveMarker, removeMarker, type BeatSourceKind } from "@/lib/simulation/beatSource";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
-import { ACCENT } from "@/lib/site";
 
 import { IconClose, IconUpload, IconVideo, IconWave } from "@/components/ui/icons"; // --- site-redesign ---
 /**
@@ -46,6 +45,9 @@ interface WaveformEditorProps {
 }
 
 /** Pixels within which a click picks a marker. */
+// --- plate-redesign --- the marker strip in the plate's own greys: the wave, the beats found and the onsets behind, a marker in
+// the third ink, one that starts a bar in the full ink, and the playhead alone in the record colour
+const STRIP = { ground: "#141416", wave: "rgba(242, 242, 237, 0.28)", beat: "rgba(242, 242, 237, 0.12)", onset: "rgba(242, 242, 237, 0.45)", marker: "#8e8e97", down: "#f2f2ed", head: "#ff5d73" };
 const PICK_PX = 6;
 /** Height of the strip (CSS px). */
 const STRIP_HEIGHT = 76;
@@ -74,7 +76,7 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
     c.height = 64;
     const g = c.getContext("2d");
     if (!g) return null;
-    g.fillStyle = "rgba(147, 209, 25, 0.35)";
+    g.fillStyle = STRIP.wave;
     const per = peaks.length / c.width;
     for (let x = 0; x < c.width; x++) {
       let p = 0;
@@ -106,23 +108,23 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
     const g = canvas.getContext("2d");
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.fillStyle = "#18181b";
+    g.fillStyle = STRIP.ground;
     g.fillRect(0, 0, width, STRIP_HEIGHT);
     if (cache) g.drawImage(cache, (viewStart / total) * cache.width, 0, Math.max(1, (viewSpan / total) * cache.width), cache.height, 0, 6, width, STRIP_HEIGHT - 12);
     const end = viewStart + viewSpan;
     // Detected beats: faint lines; onsets: ticks along the bottom.
-    g.fillStyle = "rgba(255,255,255,0.12)";
+    g.fillStyle = STRIP.beat;
     for (const t of detected) if (t >= viewStart && t <= end) g.fillRect(Math.round(xOf(t)), 0, 1, STRIP_HEIGHT);
-    g.fillStyle = "rgba(34,211,238,0.7)";
+    g.fillStyle = STRIP.onset;
     for (const t of onsets) if (t >= viewStart && t <= end) g.fillRect(Math.round(xOf(t)), STRIP_HEIGHT - 6, 1, 6);
-    // Markers: lime, the downbeats amber and thicker, the one being dragged where the pointer is.
+    // Markers: grey, the downbeats white and thicker, the one being dragged where the pointer is.
     const d = drag.current;
     for (let i = 0; i < markers.length; i++) {
       const t = (d && d.index === i && d.moved ? d.time * 1000 : markers[i]) / 1000;
       if (t < viewStart || t > end) continue;
       const x = Math.round(xOf(t));
       const down = (i - downbeat) % 4 === 0;
-      g.fillStyle = down ? "#f59e0b" : ACCENT;
+      g.fillStyle = down ? STRIP.down : STRIP.marker;
       g.fillRect(x - (down ? 1 : 0), 0, down ? 3 : 2, STRIP_HEIGHT);
       g.beginPath();
       g.moveTo(x - 4, 0);
@@ -132,7 +134,7 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
     }
     const head = getPlayhead();
     if (head !== null && head >= viewStart && head <= end) {
-      g.fillStyle = "#ffffff";
+      g.fillStyle = STRIP.head;
       g.fillRect(Math.round(xOf(head)), 0, 1, STRIP_HEIGHT);
     }
   }, [width, cache, viewStart, viewSpan, total, detected, onsets, markers, downbeat, getPlayhead, xOf]);
@@ -220,7 +222,7 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
         <button type="button" className={`${smallBtn} ${offBtn}`} onClick={() => zoom(0.5)} aria-label={zoomInLabel} title={zoomInLabel}>
           +
         </button>
-        <span className="text-xs font-mono text-ink-3 tabular-nums">
+        <span className="text-xs num text-ink-3 tabular-nums">
           {formatSongTime(viewStart)}–{formatSongTime(viewStart + viewSpan)}
         </span>
       </div>
@@ -241,7 +243,7 @@ function OnBeatReadout({ get, t }: { get: VideoBeatsPanelProps["getOnBeatStats"]
     return () => clearInterval(id);
   }, [get, t]);
   return (
-    <p className="text-xs text-ink-3 font-mono" data-testid="vb-onbeat-stats">
+    <p className="text-xs text-ink-3 num" data-testid="vb-onbeat-stats">
       {text}
     </p>
   );
@@ -321,7 +323,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 <p className="text-sm text-ink truncate" title={media.name}>
                   {media.name}
                 </p>
-                <p className="text-xs text-ink-3 font-mono">
+                <p className="text-xs text-ink-3 num">
                   {formatSongTime(media.duration)} · {media.method === "capture" ? vb("methodCapture") : vb("methodDecode")}
                 </p>
               </div>
@@ -342,11 +344,9 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                 const file = e.dataTransfer.files?.[0];
                 if (file) panel.onImport(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                drag ? "bg-accent/10 border-accent text-accent scale-[1.02]" : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-              } ${busy ? "opacity-60 pointer-events-none" : ""}`}
+              className={`${dropZone(drag)} ${busy ? "opacity-60 pointer-events-none" : ""}`}
             >
-              <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+              <IconUpload size={16} className="shrink-0 text-ink-3" />
               <span className="font-semibold">{drag ? vb("dropHere") : vb("choose")}</span>
               <input
                 id="video-beats-file-input"
@@ -372,8 +372,8 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
                   {vb("cancel")}
                 </button>
               </div>
-              <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden" role="progressbar" aria-label={vb("progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * status.progress)}>
-                <div className="h-1.5 rounded-full bg-accent transition-colors duration-150" style={{ width: `${Math.round(100 * Math.max(0.03, status.progress))}%` }} />
+              <div className="w-full bg-surface-3 h-0.5 overflow-hidden" role="progressbar" aria-label={vb("progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * status.progress)}>
+                <div className="h-0.5 bg-ink transition-colors duration-150" style={{ width: `${Math.round(100 * Math.max(0.03, status.progress))}%` }} />
               </div>
               {status.phase === "capturing" && <p className="text-xs text-ink-3 leading-relaxed">{vb("captureNote")}</p>}
             </div>
@@ -407,7 +407,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
               {t("vbMarkers")}
               <Tooltip text={t("vbMarkersTip")} />
             </span>
-            <span className="text-xs text-ink-3 font-mono" data-testid="vb-marker-count">
+            <span className="text-xs text-ink-3 num" data-testid="vb-marker-count">
               {vb("markerCount", { count: panel.markers.length, bpm: bpmText(markerBpm) })}
             </span>
           </label>
@@ -434,7 +434,7 @@ export default function VideoBeatsSection({ t, search, matches, showAdvanced, se
             <button type="button" onClick={panel.onTap} className={`${smallBtn} ${offBtn}`} title={vb("tapTip")} data-testid="vb-tap">
               {vb("tap")}
             </button>
-            <span className="text-xs text-ink-2 font-mono" data-testid="vb-tap-result">
+            <span className="text-xs text-ink-2 num" data-testid="vb-tap-result">
               {panel.tap ? vb("tapResult", { bpm: bpmText(panel.tap.bpm), taps: panel.tap.taps }) : vb("tapCount", { taps: panel.tapCount })}
             </span>
             <button type="button" onClick={panel.onApplyTaps} disabled={!panel.tap} className={`${smallBtn} ${offBtn}`}>

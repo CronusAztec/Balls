@@ -66,7 +66,7 @@ export default function MultipliersModeSection({ t, search, matches, settings: s
               const label = t(GATE_OPTIONS[kind].labelKey);
               const beyond = weight > GATE_WEIGHT_RANGE.max;
               return (
-                <div key={kind} className="flex items-center gap-2 text-xs font-bold" style={{ color: GATE_OPTIONS[kind].color }} data-gate-weight={kind}>
+                <div key={kind} className="flex items-center gap-2 text-sm font-semibold" style={{ color: GATE_OPTIONS[kind].color }} data-gate-weight={kind}>
                   <span className="w-20 shrink-0 truncate" title={beyond ? formatCompact(weight) : undefined}>
                     {label}
                   </span>

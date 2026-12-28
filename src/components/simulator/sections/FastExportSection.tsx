@@ -243,7 +243,7 @@ export function FastExportFpsControl({ t, search, matches, settings: s, update, 
                 disabled={disabled}
                 onClick={() => update({ fastExportFps: value })}
                 aria-pressed={fps === value}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${fps === value ? onBtn : offBtn}`}
+                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${fps === value ? onBtn : offBtn}`}
               >
                 {t(value === 30 ? "fastExportFps30" : "fastExportFps60")}
               </button>

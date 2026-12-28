@@ -53,7 +53,7 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
       <details className="space-y-2" data-testid="loop-clips" data-loop-clips={loaded}>
         <summary className="text-sm font-medium text-ink-2 flex items-center cursor-pointer">
           {t("loopClips")}
-          {loaded > 0 && <span className="ml-2 text-xs text-accent">{loaded}</span>}
+          {loaded > 0 && <span className="ml-2 num text-xs text-ink-3">{loaded}</span>}
           <Tooltip text={t("loopClipsTip")} />
         </summary>
         <p className="text-xs text-ink-3 leading-relaxed">{t("loopClipsNote")}</p>

@@ -34,7 +34,7 @@ export interface JourneySectionProps {
 export const JOURNEY_KEYS = ["journeyStages", "journeyStagesCode", "journeyAutoStages", "journeyHud" /* --- templates --- (AI studio step 4b) */];
 
 const SIZE_KEYS = { s: "journeySizeSmall", m: "journeySizeMedium", l: "journeySizeLarge" } as const;
-const iconBtn = "w-7 h-7 rounded-md text-xs font-bold transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed";
+const iconBtn = "w-7 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink disabled:opacity-30 disabled:cursor-not-allowed";
 
 /**
  * "Journey" controls (feature gerald-journey), shown in the Mode row while the Journey is the mode (and in the Ball
@@ -91,7 +91,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
               {stages.map((stage, i) => {
                 const home = i === last;
                 return (
-                  <li key={`${i}-${stage.kind}`} className="flex items-center gap-1.5 bg-surface-2/50 rounded px-2 py-1.5" data-stage={stage.kind} data-size={stage.size}>
+                  <li key={`${i}-${stage.kind}`} className="flex items-center gap-1.5 border-t border-line py-1.5" data-stage={stage.kind} data-size={stage.size}>
                     <span className="text-xs tabular-nums text-ink-3 w-4 text-right">{i + 1}</span>
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ background: STAGE_COLORS[stage.kind] }} aria-hidden="true" />
                     <span className="text-xs font-semibold text-ink flex-1 truncate">{names(`stage_${stage.kind}`)}</span>
@@ -104,7 +104,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                           aria-label={`${names(`stage_${stage.kind}`)} ${i + 1}: ${t(SIZE_KEYS[size])}`}
                           aria-pressed={stage.size === size}
                           onClick={() => setStages(resizeJourneyStage(s.journeyStages, i, size))}
-                          className={`w-6 h-6 rounded text-xs font-bold uppercase transition-colors cursor-pointer ${stage.size === size ? onBtn : offBtn}`}
+                          className={`w-6 h-6 rounded text-xs font-medium uppercase transition-colors cursor-pointer ${stage.size === size ? onBtn : offBtn}`}
                         >
                           {size}
                         </button>
@@ -141,7 +141,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                 type="button"
                 disabled={last >= JOURNEY_STAGE_CEILING /* --- uncap-all --- */}
                 onClick={() => setStages(addJourneyStage(s.journeyStages, addKind))}
-                className={`px-3 py-2 rounded text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${onBtn}`}
+                className={`px-3 py-2 rounded text-sm font-medium whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${onBtn}`}
               >
                 + {t("journeyAdd")}
               </button>
@@ -168,7 +168,7 @@ export default function JourneySection({ t, search, matches, settings: s, update
                 if (e.key === "Enter") commitCode();
               }}
               aria-label={t("journeyStagesCode")}
-              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink font-mono text-xs"
+              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink num text-xs"
             />
           </div>
         </Searchable>

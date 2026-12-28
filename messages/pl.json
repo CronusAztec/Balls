@@ -3774,7 +3774,7 @@
     "zoomIn": "Przybliż",
     "zoomOut": "Oddal",
     "scroll": "Przewiń przebieg fali",
-    "editHint": "Kliknij, aby dodać znacznik, kliknij znacznik, aby go usunąć, przeciągnij, aby go przesunąć. Bursztynowe znaczniki zaczynają takt.",
+    "editHint": "Kliknij, aby dodać znacznik, kliknij znacznik, aby go usunąć, przeciągnij, aby go przesunąć. Białe znaczniki zaczynają takt.",
     "play": "Odtwórz",
     "pause": "Pauza",
     "tap": "Stuknij (T)",

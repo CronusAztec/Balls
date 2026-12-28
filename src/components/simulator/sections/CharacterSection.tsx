@@ -154,7 +154,7 @@ function FacePreview({ settings, ballImage, ballEmoji, label }: { settings: Simu
         data-testid="face-preview"
         data-face={settings.ballFace}
         aria-hidden="true"
-        className="rounded bg-bg border border-line-strong/70"
+        className="bg-bg border border-line"
         style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}
       />
       {label && <span className="text-xs font-semibold text-ink-2 max-w-[76px] truncate">{label}</span>}
@@ -214,7 +214,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
             type="button"
             onClick={() => update(geraldPersonaPatch(s))}
             aria-pressed={s.ballFace === GERALD_PERSONA.ballFace && s.ballName === GERALD_PERSONA.ballName}
-            className="shrink-0 px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer bg-surface-2 text-accent border border-accent/40 hover:bg-surface-3"
+            className="shrink-0 px-3 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink"
           >
             {t("geraldPersona")}
           </button>

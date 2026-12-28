@@ -121,7 +121,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
               placeholder="5/2, 7/3, 8/3, 9/4, 12/5"
               spellCheck={false}
               autoComplete="off"
-              className="min-w-0 flex-1 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm font-mono"
+              className="min-w-0 flex-1 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm num"
               data-testid="sc-stars"
             />
             <button type="button" onClick={randomize} className={`${pick(false)} shrink-0 px-2.5`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
@@ -130,7 +130,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
           </div>
           <div className="flex flex-wrap gap-1" aria-label={t("scStarsRun")} data-testid="sc-stars-run">
             {run.map((star, i) => (
-              <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-mono text-ink-2">
+              <span key={i} className="inline-flex items-center gap-1 num border border-line px-1.5 py-0.5 text-xs text-ink-2">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: ballColorOf(i, balls, s.scPalette, s.ballColor) }} aria-hidden="true" />
                 {star.n}/{star.k}
               </span>

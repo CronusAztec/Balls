@@ -61,7 +61,7 @@ function KeyframeRow({ t, keyframe, index, unused, onChange, onRemove }: { t: Tr
   const n = index + 1;
   const range = RANGES[keyframe.key];
   return (
-    <div className="flex items-center gap-1.5 rounded border border-line bg-surface-2/40 px-2 py-1.5" data-testid="timeline-row" data-key={keyframe.key} data-time={keyframe.time}>
+    <div className="flex items-center gap-1.5 border-b border-line py-1.5" data-testid="timeline-row" data-key={keyframe.key} data-time={keyframe.time}>
       <span className="w-2 h-2 shrink-0 rotate-45 rounded-[1px]" style={{ background: TIMELINE_KEY_COLORS[keyframe.key] }} aria-hidden="true" />
       <span className={`flex-1 min-w-0 truncate text-xs ${unused ? "text-ink-3 line-through" : "text-ink"}`} title={unused ?? t(timelineKeyLabel(keyframe.key))}>
         {t(timelineKeyLabel(keyframe.key))}

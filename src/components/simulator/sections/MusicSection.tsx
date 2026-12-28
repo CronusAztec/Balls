@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, Searchable, Slider, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
 import { formatSongTime } from "@/lib/audio/slicer";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 
@@ -60,8 +60,8 @@ function DuckMeter({ playing, getDuckGain, label }: { playing: boolean; getDuckG
     return () => cancelAnimationFrame(raf);
   }, [playing, getDuckGain]);
   return (
-    <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden" role="img" aria-label={label} data-testid="music-duck-meter">
-      <div ref={barRef} className="h-full rounded-full bg-accent" style={{ width: "0%" }} />
+    <div className="h-0.5 w-full bg-surface-3 overflow-hidden" role="img" aria-label={label} data-testid="music-duck-meter">
+      <div ref={barRef} className="h-full bg-ink" style={{ width: "0%" }} />
     </div>
   );
 }
@@ -104,7 +104,7 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
                   <p className="text-sm text-ink truncate" title={track.name}>
                     {track.name}
                   </p>
-                  <p className="text-xs text-ink-3 font-mono">{formatSongTime(track.duration)}</p>
+                  <p className="text-xs text-ink-3 num">{formatSongTime(track.duration)}</p>
                 </div>
                 <button type="button" onClick={onRemove} aria-label={t("musicRemove")} title={t("musicRemove")} className="text-ink-3 hover:text-danger transition-colors text-sm cursor-pointer px-1">
                   <IconClose size={14} />
@@ -125,11 +125,9 @@ export default function MusicSection({ t, search, matches, showAdvanced, setting
                 const file = e.dataTransfer.files?.[0];
                 if (file) onUpload(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-              } ${loading ? "opacity-60 pointer-events-none" : ""}`}
+              className={`${dropZone(drag)} ${loading ? "opacity-60 pointer-events-none" : ""}`}
             >
-              <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+              <IconUpload size={16} className="shrink-0 text-ink-3" />
               <span className="font-semibold">{drag ? t("dropMusicHere") : t("chooseMusicFile")}</span>
               <input
                 id="music-file-input"

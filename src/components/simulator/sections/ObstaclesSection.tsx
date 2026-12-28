@@ -57,7 +57,7 @@ function RowSlider({ label, ariaLabel, value, range, display, onChange, signed =
     <label className="flex items-center gap-2 text-xs text-ink-2">
       <span className="w-14 shrink-0 truncate">{label}</span>
       <SliderTrack settingKey={`obstacle:${label}`} label={ariaLabel ?? label} value={value} range={range} onChange={onChange} className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded appearance-none cursor-pointer" /* --- unlimited-sizes --- */ />
-      <span className="w-14 shrink-0 text-right font-mono tabular-nums text-ink-3">{display}</span>
+      <span className="w-14 shrink-0 text-right num text-ink-3">{display}</span>
       <NumberField value={value} onCommit={onChange} label={label} range={range} rules={signed ? {} : { min: range.min }} settingKey={`obstacle:${label}`} className="w-16" /* --- uncap-all --- */ />
     </label>
   );
@@ -69,15 +69,15 @@ function ObstacleRow({ t, obstacle: o, index, onChange, onRemove }: { t: Transla
   const { icon, labelKey } = OBSTACLE_KIND_LABELS[o.kind];
   const circle = isCircleKind(o.kind);
   return (
-    <div className="rounded bg-surface-2/60 border border-line px-2.5 py-2 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
+    <div className="border-t border-line py-2.5 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
       <div className="flex items-center gap-2 text-xs">
-        <span aria-hidden="true" className="text-accent w-3 text-center">
+        <span aria-hidden="true" className="text-ink-3 w-3 text-center">
           {icon}
         </span>
         <span className="font-semibold text-ink">
           {t(labelKey)} {n}
         </span>
-        <span className="text-ink-3 font-mono tabular-nums truncate" data-testid="obstacle-position">
+        <span className="text-ink-3 num truncate" data-testid="obstacle-position">
           {t("obstaclePosition", { x: coordinate(o.x), y: coordinate(o.y) })}
         </span>
         <button type="button" onClick={onRemove} aria-label={t("obstacleRemove", { n })} className="ml-auto shrink-0 px-1.5 text-ink-3 hover:text-danger transition-colors cursor-pointer">

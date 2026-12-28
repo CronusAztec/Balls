@@ -3774,7 +3774,7 @@
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "scroll": "Desplazar la forma de onda",
-    "editHint": "Haz clic para añadir una marca, clic en una marca para quitarla, arrástrala para moverla. Las marcas ámbar empiezan un compás.",
+    "editHint": "Haz clic para añadir una marca, clic en una marca para quitarla, arrástrala para moverla. Las marcas blancas empiezan un compás.",
     "play": "Reproducir",
     "pause": "Pausa",
     "tap": "Marcar (T)",

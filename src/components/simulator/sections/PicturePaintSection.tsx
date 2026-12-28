@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, SliderTrack, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { dropZone, onBtn, Searchable, Slider, SliderTrack, Toggle, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import { PAINT_BEAT_SOURCES } from "@/lib/physics/picturePaint";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { IconClose, IconUpload } from "@/components/ui/icons"; // --- site-redesign ---
@@ -108,11 +108,9 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
                 const file = e.dataTransfer.files?.[0];
                 if (file) onUpload(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded font-medium transition-colors text-xs cursor-pointer border border-dashed ${
-                drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-              }`}
+              className={dropZone(drag)}
             >
-              <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+              <IconUpload size={16} className="shrink-0 text-ink-3" />
               <span className="font-semibold">{drag ? t("dropPictureHere") : t("choosePictureFile")}</span>
               <input
                 id="paint-picture-input"
@@ -161,7 +159,7 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
                   </button>
                 ))}
               </div>
-              <p className={`text-xs leading-relaxed ${beat.bpm !== null && beat.bpm > 0 && !beat.analyzing ? "text-accent" : "text-ink-3"}`} data-testid="paint-detected-bpm" role="status">
+              <p className={`text-xs leading-relaxed ${beat.bpm !== null && beat.bpm > 0 && !beat.analyzing ? "text-ink" : "text-ink-3"}`} data-testid="paint-detected-bpm" role="status">
                 {beatStatus}
               </p>
               {(s.paintBeatSource === "bpm" || !!search) && (

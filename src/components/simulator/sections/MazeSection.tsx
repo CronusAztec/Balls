@@ -117,7 +117,7 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
               <Tooltip text={t("mzWallColorTip")} />
             </label>
             {s.mzWallColor !== DEFAULT_MAZE_SETTINGS.wallColor && (
-              <button type="button" onClick={() => update({ mzWallColor: DEFAULT_MAZE_SETTINGS.wallColor })} className="text-xs text-ink-3 hover:text-accent transition-colors cursor-pointer">
+              <button type="button" onClick={() => update({ mzWallColor: DEFAULT_MAZE_SETTINGS.wallColor })} className="text-link text-xs cursor-pointer">
                 {t("mzWallColorReset")}
               </button>
             )}

@@ -104,8 +104,8 @@ export default function ProjectDropZone({
     >
       {children}
       {active && (
-        <div className={`pointer-events-none absolute inset-0 z-30 rounded-lg border-2 border-dashed flex items-start justify-center pt-24 ${disabled ? "border-warn bg-warn/5" : "border-accent bg-accent/5"}`} aria-hidden="true">
-          <span className={`px-3 py-1.5 rounded-lg bg-bg/90 text-xs font-semibold ${disabled ? "text-warn" : "text-accent"}`}>{disabled ? `${lockedLabel ?? label}` : `${label}`}</span>
+        <div className={`pointer-events-none absolute inset-0 z-30 border-2 border-dashed flex items-start justify-center pt-24 ${disabled ? "border-line-strong bg-bg/60" : "border-ink bg-bg/60"}`} aria-hidden="true">
+          <span className={`rounded-md border border-line-strong bg-surface-1 px-3 py-1.5 text-sm font-medium ${disabled ? "text-ink-2" : "text-ink"}`}>{disabled ? `${lockedLabel ?? label}` : `${label}`}</span>
         </div>
       )}
     </div>
