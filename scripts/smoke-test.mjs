@@ -15115,7 +15115,19 @@ await smokeBlock("review-fix-site-redesign", async () => {
 });
 
 await smokeBlock("studio-fit", async () => {
-// --- studio-fit --- The studio fits every screen. A phone (390×844, touch) keeps the whole stage in view above the open
+  // --- plate-redesign --- (the phone layout) what shows of the frame: with the sheet open it is scaled and cut to the
+  // world's square (a transform and a clip-path, so its box and the canvas keep their size)
+  const defineShownFrame = () => {
+    window.shownFrame = () => {
+      const el = document.querySelector(".stage-frame");
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const scale = cs.transform === "none" ? 1 : new DOMMatrix(cs.transform).a;
+      const [y = 0, x = y] = (/^inset\((.*)\)$/.exec(cs.clipPath)?.[1] ?? "").split(" ").map((v) => (parseFloat(v) || 0) * scale);
+      return { top: r.top + y, bottom: r.bottom - y, left: r.left + x, right: r.right - x, width: r.width - 2 * x, height: r.height - 2 * y };
+    };
+  };
+// --- studio-fit --- The studio fits every screen. A phone (390×844, touch) keeps the world's whole square in view above the open
 // sheet, not dimmed, with the transport bar in reach, the run going on and the canvas unmeasured; its tab strip shows five
 // or more items with their labels (--- one-name --- whole in every language, a long one as its short word), Recording third,
 // fades where it scrolls on and brings a pressed item into view; the Mode item of an open Mode block opens the picker, and a
@@ -15185,18 +15197,7 @@ await smokeBlock("studio-fit", async () => {
     });
     await tabs.filter({ hasText: "Ball & Physics" }).tap();
     await p.waitForTimeout(700);
-    // --- plate-redesign --- (the phone layout) what shows of the frame: with the sheet open it is scaled and cut to the
-    // world's square (a transform and a clip-path, so its box and the canvas keep their size)
-    await p.evaluate(() => {
-      window.shownFrame = () => {
-        const el = document.querySelector(".stage-frame");
-        const cs = getComputedStyle(el);
-        const r = el.getBoundingClientRect();
-        const scale = cs.transform === "none" ? 1 : new DOMMatrix(cs.transform).a;
-        const [y = 0, x = 0] = (/^inset\((.*)\)$/.exec(cs.clipPath)?.[1] ?? "").split(" ").map((v) => (parseFloat(v) || 0) * scale);
-        return { top: r.top + y, bottom: r.bottom - y, left: r.left + x, right: r.right - x, width: r.width - 2 * x, height: r.height - 2 * y };
-      };
-    });
+    await p.evaluate(defineShownFrame);
     const fit = await p.evaluate(() => {
       const rect = (sel) => document.querySelector(sel)?.getBoundingClientRect();
       const frame = shownFrame();
@@ -15921,7 +15922,7 @@ await smokeBlock("studio-fit", async () => {
         foot: (document.querySelector(".studio-transport .studio-footline")?.textContent ?? "").trim(),
         notes: box(notes),
         bar: box(document.querySelector(".studio-transport")),
-        frame: box(document.querySelector(".stage-frame")),
+        frame: [Math.round(shownFrame().top), Math.round(shownFrame().bottom)],
         y: Math.round(scrollY),
         wide: document.documentElement.scrollWidth - innerWidth,
       };
@@ -15929,6 +15930,7 @@ await smokeBlock("studio-fit", async () => {
     try {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, license: null });
       try {
+        await c.addInitScript(defineShownFrame);
         const p = await c.newPage();
         watchFit(p);
         for (const lang of ["en", "pl", "es"]) {
@@ -15963,7 +15965,7 @@ await smokeBlock("studio-fit", async () => {
           const f = field.getBoundingClientRect();
           const hit = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
           const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
-          return { tag: field.tagName, field: [Math.round(f.top), Math.round(f.bottom)], onTop: hit === field, up: document.querySelector(".studio").hasAttribute("data-keyboard"), bar: box(".studio-transport"), frame: box(".stage-frame"), head: box(".studio-panel"), y: Math.round(scrollY) };
+          return { tag: field.tagName, field: [Math.round(f.top), Math.round(f.bottom)], onTop: hit === field, up: document.querySelector(".studio").hasAttribute("data-keyboard"), bar: box(".studio-transport"), frame: [Math.round(shownFrame().top), Math.round(shownFrame().bottom)], head: box(".studio-panel"), y: Math.round(scrollY) };
         };
         await p.evaluate((px) => {
           const full = innerHeight;
@@ -15983,6 +15985,7 @@ await smokeBlock("studio-fit", async () => {
       }
       const d = await browser.newContext({ viewport: { width: 1280, height: 800 }, license: null });
       try {
+        await d.addInitScript(defineShownFrame);
         const p = await d.newPage();
         watchFit(p);
         await p.goto(`${BASE}/en/simulator/?mode=territory`, { waitUntil: "networkidle" });
@@ -26499,12 +26502,6 @@ await smokeBlock("export-result", async () => {
           const r = document.querySelector(".studio-transport [data-fast-export] button")?.getBoundingClientRect();
           if (r && r.bottom > innerHeight) window.scrollBy({ top: Math.ceil(r.bottom - innerHeight) + 8, behavior: "instant" });
         });
-      else if (scroll === "frame")
-        await p.evaluate(() => {
-          const top = document.querySelector(".stage-frame")?.getBoundingClientRect().top ?? 0;
-          const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
-          if (top > header) window.scrollBy({ top: Math.floor(top - header), behavior: "instant" });
-        });
       else if (scroll) await p.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), scroll);
       if (scroll) await p.waitForTimeout(400);
       seen.before = await p.evaluate(geometry);
@@ -26698,11 +26695,12 @@ await smokeBlock("export-result", async () => {
     fastShown(scrolled) && near(scrolled.before.y, 150) && !!scrolled.copied?.chip && near(scrolled.copied.y, scrolled.before.y) && scrolled.closed?.results === 0 && near(scrolled.closed.y, scrolled.before.y) && scrolled.closed.focus?.tag === "BUTTON" && scrolled.closed.focus.inBar === true,
     `(${JSON.stringify({ ...brief(scrolled), copied: scrolled.copied && { y: scrolled.copied.y, chip: scrolled.copied.chip }, closed: scrolled.closed && { y: scrolled.closed.y, results: scrolled.closed.results, focus: scrolled.closed.focus } })})`,
   );
-  const short = await clip({ width: 844, height: 390, scroll: "frame", shot: "844x390-scrolled" });
+  // (--- plate-redesign --- the frame is as high as that screen from the page's top, so the scroll is a plain 40 px)
+  const short = await clip({ width: 844, height: 390, scroll: 40, shot: "844x390-scrolled" });
   const narrow = await clip({ width: 900, height: 700, touch: false, shot: "900x700" });
   check(
-    "export-result: a card narrower than 34rem beside the panel (900 × 700, 844 × 390 scrolled until the stage frame meets the screen's top) is one row (it was three or four), inside the stage frame's foot at 844 × 390 and wholly under the frame at 900 × 700, where there is room (a 1:1 clip), and the page does not move",
-    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && r.after.result.top >= r.after.header.bottom && r.after.result.left >= r.after.frame.left && r.after.result.right <= r.after.frame.right) && short.after.result.bottom <= short.after.frame.bottom && narrow.after.result.top >= narrow.after.frame.bottom && narrow.after.result.bottom <= narrow.after.ih && short.before.y > 0,
+    "export-result: a card narrower than 34rem beside the panel (900 × 700, 844 × 390 scrolled down 40 px) is one row (it was three or four), inside the stage frame's foot at 844 × 390 and wholly under the frame at 900 × 700, where there is room (a 1:1 clip), and the page does not move",
+    [short, narrow].every((r) => fastShown(r) && r.after.result.position === "static" && r.after.result.beside && r.after.result.buttons.length === 4 && near(r.after.y, r.before.y) && r.after.result.top >= r.after.header.bottom && r.after.result.left >= r.after.frame.left && r.after.result.right <= r.after.frame.right) && short.after.result.bottom <= short.after.frame.bottom && narrow.after.result.top >= narrow.after.frame.bottom && narrow.after.result.bottom <= narrow.after.ih && short.before.y > 0,
     `(${JSON.stringify([short, narrow].map(brief))})`,
   );
   // (1.21.1) a phone held sideways beside the desk: the card was no wider than its small stage frame (276 px at 780 × 360), and
