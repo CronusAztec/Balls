@@ -16,6 +16,9 @@ import { pricingHref, useNewTabLinks } from "./useBilling";
  * ends on <date>" near the end) with Manage and Restore; for a subscription's licence that ran out, "Renewing your
  * licence…" while the page asks for the renewed one, then "has ended" with Unlock and – the subscription is still there to
  * manage or cancel – Manage. The pricing page opens in a new tab, so the studio's setup stays as it is.
+ *
+ * --- plate-redesign --- A ruled row of the panel, not a card, and Remove watermark is an outlined button: the studio's one
+ * solid button is the bar's (or a finished run's Export this run).
  */
 export default function AccountRow({ className }: { className?: string }) {
   const t = useTranslations("Billing");
@@ -30,14 +33,14 @@ export default function AccountRow({ className }: { className?: string }) {
   const small = "inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium cursor-pointer transition-colors duration-150 [@media(pointer:coarse)]:min-h-11";
   return (
     <div
-      className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-surface-1 px-3 py-2.5", pro ? "border-accent-dim/50" : "border-line", className)}
+      className={cx("flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-3", className)}
       data-testid="billing-account"
       data-billing-status={entitlement.status}
       data-billing-renewing={entitlement.renewing ? "1" : "0"}
       aria-label={t("account.label")}
       role="group"
     >
-      <span className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line", pro ? "text-accent" : "text-ink-3")}>
+      <span className={cx("inline-flex h-7 w-4 shrink-0 items-center justify-center", pro ? "text-ink" : "text-ink-3")}>
         <IconLock size={15} />
       </span>
       {/* --- studio-fit --- (a floor for the text: in the 340 px panel the buttons move to a line of their own instead of
@@ -47,12 +50,12 @@ export default function AccountRow({ className }: { className?: string }) {
       </span>
       <span className="flex shrink-0 items-center gap-1">
         {view.kind === "free" && !view.renewing && (
-          <button type="button" onClick={() => requestUnlock()} className={cx(small, "bg-accent text-accent-ink hover:bg-accent-strong")} data-testid="billing-account-unlock">
+          <button type="button" onClick={() => requestUnlock()} className={cx(small, "border border-line-strong text-ink hover:border-ink hover:bg-surface-1")} data-testid="billing-account-unlock">
             {t("account.unlock")}
           </button>
         )}
         {(pro || lapsedSubscription) && (
-          <a href={pricingHref(locale, "#account")} {...newTab} className={cx(small, "border border-line text-ink hover:bg-surface-2")} data-testid="billing-account-manage">
+          <a href={pricingHref(locale, "#account")} {...newTab} className={cx(small, "border border-line-strong text-ink hover:border-ink hover:bg-surface-1")} data-testid="billing-account-manage">
             {t("account.manage")}
           </a>
         )}
