@@ -5,6 +5,12 @@
  * `handVerdict`), and one rule says where it lies in a frame of any shape (`headPlace`). Pure but for the context it is
  * handed: tests/headBlock.test.ts.
  *
+ * The quiet line over the hook (`HeadContent.sub`) has one rule. It is the first that exists of: a subtitle the visitor
+ * typed for the Loop HUD; a line the mode hands for this run (`handHook("", 1, line)`: Bead Hoops' spin rate); nothing. A
+ * mode's own loop subtitle is never said in the look: the hook has taken its place. It is set at 34 units in the hook's
+ * column, over the hook's first line, and where there is no hook on the baseline in the hook's place. A line too long for
+ * the column is set on two lines, never cut while two lines hold it (`headSubLines()`); a verdict takes its place.
+ *
  * Where it lies (all sizes in units of the frame's short side / 1080):
  *  - a portrait frame with a bar of 300 units or more above its square (9:16): in that bar, the baseline 36 units above
  *    the square (y 384 of 1920), x from 64 to 1016. The picture is not touched.
@@ -23,7 +29,7 @@
  */
 
 import { CLIP_INK_DARK, CLIP_UNIT, type ClipInk } from "../clipLook";
-import { clipFont, clipWidth, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, type ClipMeasurer } from "./clipText";
+import { clipFont, clipWidth, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
 
 /** A counter: the numeral, what it counts in ("/ 7", "s", "bounces") and the label above ("rings left"). */
 export interface HeadCounter {
@@ -45,7 +51,7 @@ export interface HeadContent {
   hook: string;
   /** 0 to 1 (missing: 1). */
   hookAlpha?: number;
-  /** A quiet line over the hook (the loop HUD's subtitle). */
+  /** The quiet line over the hook: a typed subtitle, else a line the mode hands for the run (the rule at the top of the file). */
   sub: string;
   counter: HeadCounter | null;
   /**
@@ -370,6 +376,8 @@ export interface HeadGeometry {
   x1: number;
   /** The baseline. */
   base: number;
+  /** The highest the block's words may reach (the top of the live stage's strip), where there is such an edge: the quiet line keeps to one line when a second would cross it. */
+  top?: number;
 }
 
 export interface HeadPlace {
@@ -446,7 +454,7 @@ export function headStage(width: number, height: number, side: number, cy: numbe
   const drawn = side * shrink;
   const left = (width - drawn) / 2;
   const k = HEAD_STAGE.scale * u;
-  return { geometry: { k, x0: left + HEAD.margin * k, x1: left + drawn - HEAD.margin * k, base: bottom - HEAD_STAGE.gap * u }, shrink, bottom };
+  return { geometry: { k, x0: left + HEAD.margin * k, x1: left + drawn - HEAD.margin * k, base: bottom - HEAD_STAGE.gap * u, top: bottom - strip }, shrink, bottom };
 }
 
 /* ------------------------------------------------------------------ the layout and the drawing */
@@ -501,6 +509,31 @@ export function headLayout(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry
   if (!head.hook) return { rightWidth, leftWidth, size: HEAD.hook * k, lines: [], swatch: 0, verdict: false };
   const fit = fitLines(ctx, head.hook, font, HEAD.hook * k, HEAD.hookTwo * k, HEAD.hookFloor * k, HEAD.hookStep * k, leftWidth);
   return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: 0, verdict: false };
+}
+
+/** A line step of the quiet line, in its font size. */
+export const HEAD_SUB_LEADING = 1.2;
+
+/**
+ * The quiet line's lines in a column `width` wide (the context's font is set to the label's): one line where it fits,
+ * else the two most even lines that both fit (`most` 2), else two lines with the second cut by an ellipsis; with `most` 1,
+ * one line cut by an ellipsis. Nothing for an empty line.
+ */
+export function headSubLines(ctx: ClipMeasurer, sub: string, width: number, k: number, most = 2): string[] {
+  const words = sub.replace(/\s+/g, " ").trim();
+  if (!words) return [];
+  ctx.font = labelFont(k);
+  const cut = (line: string) => {
+    let out = line;
+    while (out.length > 1 && ctx.measureText(out).width > width) out = `${out.slice(0, -2).trimEnd()}…`;
+    return out;
+  };
+  if (ctx.measureText(words).width <= width) return [words];
+  if (most < 2) return [cut(words)];
+  const two = wrapTwo(ctx, words, width);
+  if (two) return two;
+  const lines = wrapWords(ctx, words, width);
+  return lines.length <= 1 ? [cut(words)] : [cut(lines[0]), cut(lines.slice(1).join(" "))];
 }
 
 /** A rectangle the block's words cover (for the watermark's layout). */
@@ -593,14 +626,24 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
     for (let i = 0; i < lay.lines.length; i++) say(lay.lines[i], i === 0 ? x : g.x0, first + i * step);
     top = Math.min(top, first - 0.76 * lay.size);
     if (head.sub && !lay.verdict) {
+      // the quiet line over the hook's first line: on two lines when one does not hold it, the last nearest the hook
+      const y = first - 0.86 * lay.size - 14 * k;
+      const step = HEAD_SUB_LEADING * HEAD.label * k;
+      const lines = headSubLines(ctx, head.sub, lay.leftWidth, k, g.top !== undefined && y - step - HEAD.label * k < g.top ? 1 : 2);
       ctx.font = labelFont(k);
       ctx.fillStyle = ink.quiet;
-      let sub = head.sub;
-      while (sub.length > 1 && ctx.measureText(sub).width > lay.leftWidth) sub = `${sub.slice(0, -2).trimEnd()}…`;
-      const y = first - 0.86 * lay.size - 14 * k;
-      say(sub, g.x0, y);
-      top = Math.min(top, y - HEAD.label * k);
+      for (let i = 0; i < lines.length; i++) say(lines[i], g.x0, y - (lines.length - 1 - i) * step);
+      top = Math.min(top, y - (lines.length - 1) * step - HEAD.label * k);
     }
+  } else if (head.sub && !head.verdict) {
+    // no hook: the quiet line stands in its place, its last line on the baseline
+    const step = HEAD_SUB_LEADING * HEAD.label * k;
+    const lines = headSubLines(ctx, head.sub, lay.leftWidth, k);
+    ctx.globalAlpha *= Math.max(0, Math.min(1, head.hookAlpha ?? 1));
+    ctx.font = labelFont(k);
+    ctx.fillStyle = ink.quiet;
+    for (let i = 0; i < lines.length; i++) say(lines[i], g.x0, g.base - (lines.length - 1 - i) * step);
+    top = Math.min(top, g.base - (lines.length - 1) * step - HEAD.label * k);
   }
   ctx.restore();
   rect.y = top;

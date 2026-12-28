@@ -2,14 +2,16 @@ import type { ClipMeasurer } from "@/lib/recording/clipText";
 import { HEAD, counterReserve, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
 
 /*
- * --- plate-redesign --- How a hook of the music and the loop modes sits in the head block beside the mode's widest
- * counter (tests/houseMusic.test.ts and tests/houseLoops.test.ts). No test of its own: the fit of a hook on a 1080 x 1920
- * frame, measured with the faces' advances, so a hook or a label that grows too long for its row fails where it is written.
+ * --- plate-redesign --- How a hook sits in the head block beside a mode's widest counter: the one measurer and the one fit
+ * of the house tests (tests/clipHooks.test.ts for every mode's default hook, tests/houseMusic.test.ts and
+ * tests/houseLoops.test.ts for their modes' labels). No test of its own: the fit on a 1080 x 1920 frame, measured with the
+ * faces' advances, so a hook or a label that grows too long for its row fails where it is written.
  */
 
 /**
- * A measurer with the faces' advances: the clip face sets these hooks at 0.28 to 0.36 em a glyph (0.38 leaves a margin),
- * its figures at 0.415 em; the text face (the label) is taken at 0.52 em.
+ * A measurer with the faces' advances: the clip face (Archivo at 62 % width, weight 600) sets the hooks at 0.28 to 0.36 em
+ * a glyph, measured in Chromium over the three locales (the widest: "One ball becomes how many?", 0.362 em); 0.38 leaves a
+ * margin. Its figures are 0.41 em (a 132 px numeral: 54.6 px). The text face (Archivo, the label) is taken at 0.52 em.
  */
 export function hookFaces(): ClipMeasurer {
   return {

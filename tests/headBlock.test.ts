@@ -9,6 +9,7 @@ import { clipFont, textFont } from "@/lib/recording/clipText";
 import {
   HEAD,
   HEAD_STAGE,
+  HEAD_SUB_LEADING,
   HEAD_TICK,
   beginHead,
   counterOfText,
@@ -26,6 +27,7 @@ import {
   headPlace,
   headPreview,
   headStage,
+  headSubLines,
   headTick,
   headRightWidth,
   publishHead,
@@ -468,6 +470,100 @@ describe("the head block drawn", () => {
     const sub = words.find((w) => w.text === "watch the gap")!;
     expect(sub.x).toBe(64);
     expect(sub.y).toBeLessThan(384 - 0.98 * 96 - 0.76 * 96);
+  });
+
+  it("the quiet line is set on two lines when one does not hold it, and cut only when two do not", () => {
+    const ctx = ctxOf();
+    // (34 px, 0.56 em a glyph: 19.04 px a letter, so a column of 420 px holds 22 letters)
+    expect(HEAD_SUB_LEADING).toBe(1.2);
+    expect(headSubLines(ctx, "", 420, 1)).toEqual([]);
+    expect(headSubLines(ctx, "   ", 420, 1)).toEqual([]);
+    expect(headSubLines(ctx, "five stars close", 420, 1)).toEqual(["five stars close"]);
+    expect(headSubLines(ctx, "  five  stars close ", 420, 1)).toEqual(["five stars close"]);
+    // too long for one line: the two most even lines, whole
+    expect(headSubLines(ctx, "five stars, each closes in its own time", 420, 1)).toEqual(["five stars, each", "closes in its own time"]);
+    for (const line of headSubLines(ctx, "five stars, each closes in its own time", 420, 1)) expect(line.length * 19.04).toBeLessThanOrEqual(420);
+    // too long for two: two lines, the second cut by an ellipsis, both inside the column
+    const cut = headSubLines(ctx, "one two three four five six seven eight nine ten eleven twelve", 420, 1);
+    expect(cut).toHaveLength(2);
+    expect(cut[0]).toBe("one two three four");
+    expect(cut[1].endsWith("…")).toBe(true);
+    expect(cut[1].startsWith("five six")).toBe(true);
+    for (const line of cut) expect(line.length * 19.04).toBeLessThanOrEqual(420);
+    // one word no column holds: cut on its one line
+    expect(headSubLines(ctx, "a".repeat(40), 420, 1)).toEqual([`${"a".repeat(21)}…`]);
+    // where only one line has room (the live stage's strip): one line, cut
+    const one = headSubLines(ctx, "five stars, each closes in its own time", 420, 1, 1);
+    expect(one).toHaveLength(1);
+    expect(one[0].endsWith("…")).toBe(true);
+    expect(one[0].length * 19.04).toBeLessThanOrEqual(420);
+  });
+
+  it("draws a long quiet line whole on two lines over the hook's first line, in the hook's column, and one line where a second would leave the strip", () => {
+    const canvas = fakeCanvas(1080, 1920);
+    const frame = head({ hook: "Five stars, one drawing", sub: "five stars, each closes in its own time, all at once", counter: { value: "5", label: "stars closed" } });
+    const lay = headLayout(ctxOf(), frame, g);
+    expect(lay.lines).toHaveLength(2);
+    drawHead(ctxOf(canvas), frame, g);
+    const words = wordsOf(canvas.ctx);
+    const quiet = words.filter((w) => w.text !== "5" && w.text !== "stars closed" && !lay.lines.includes(w.text));
+    expect(quiet.map((w) => w.text).join(" ")).toBe("five stars, each closes in its own time, all at once");
+    expect(quiet).toHaveLength(2);
+    for (const line of quiet) expect(line.text.length * 19.04).toBeLessThanOrEqual(lay.leftWidth);
+    const first = 384 - 0.98 * lay.size;
+    expect(quiet.map((w) => w.x)).toEqual([64, 64]);
+    expect(quiet[1].y).toBeCloseTo(first - 0.86 * lay.size - 14, 9);
+    expect(quiet[0].y).toBeCloseTo(quiet[1].y - 1.2 * 34, 9);
+    // the block's rectangle reaches the top of the upper line
+    const rect = drawHead(ctxOf(fakeCanvas(1080, 1920)), frame, g);
+    expect(rect.y).toBeCloseTo(quiet[0].y - 34, 9);
+    expect(rect.y).toBeGreaterThan(0);
+    // a geometry with a top edge (the live stage's strip) that a second line would cross: one line, cut
+    const tight = fakeCanvas(1080, 1920);
+    drawHead(ctxOf(tight), frame, { ...g, top: quiet[1].y - 1.2 * 34 - 34 + 1 });
+    const kept = wordsOf(tight.ctx).filter((w) => w.text !== "5" && w.text !== "stars closed" && !lay.lines.includes(w.text));
+    expect(kept).toHaveLength(1);
+    expect(kept[0].text.endsWith("…")).toBe(true);
+    expect(kept[0].y).toBeCloseTo(quiet[1].y, 9);
+    // and with room above that edge, two again
+    const roomy = fakeCanvas(1080, 1920);
+    drawHead(ctxOf(roomy), frame, { ...g, top: quiet[1].y - 1.2 * 34 - 34 });
+    expect(wordsOf(roomy.ctx).filter((w) => w.text !== "5" && w.text !== "stars closed" && !lay.lines.includes(w.text))).toHaveLength(2);
+    // the live stage's strip has such an edge: its own top
+    const stage = headStage(364, 364, 364, 182)!;
+    expect(stage.geometry.top).toBeCloseTo(stage.bottom - 122 * (364 / 1080), 9);
+    expect(headPlace(1080, 1920).geometry.top).toBeUndefined();
+    expect(headPlace(1080, 1080).geometry.top).toBeUndefined();
+  });
+
+  it("with no hook the quiet line stands in the hook's place on the baseline, dim, at the label's size; a verdict takes its place", () => {
+    const canvas = fakeCanvas(1080, 1920);
+    const seen: Record<string, [string, unknown, number]> = {};
+    const fillText = canvas.ctx.fillText as (...a: unknown[]) => void;
+    canvas.ctx.fillText = (...args: unknown[]) => {
+      seen[String(args[0])] = [canvas.ctx.font, canvas.ctx.fillStyle, canvas.ctx.globalAlpha];
+      fillText(...args);
+    };
+    const rect = drawHead(ctxOf(canvas), head({ sub: "0.59 turns a second", counter: { value: "3", unit: "/ 9", label: "beads up" } }), g);
+    const words = wordsOf(canvas.ctx);
+    expect(words.find((w) => w.text === "0.59 turns a second")).toMatchObject({ x: 64, y: 384 });
+    expect(seen["0.59 turns a second"]).toEqual([textFont(34, 500), CLIP.dim, 1]);
+    expect(rect.y).toBe(384 - 150); // (the counter's label is the block's top, as with a hook)
+    // alone in the block: the rectangle is the line's own
+    const alone = fakeCanvas(1080, 1920);
+    expect(drawHead(ctxOf(alone), head({ sub: "0.59 turns a second" }), g).y).toBe(384 - 34);
+    expect(wordsOf(alone.ctx)).toEqual([{ text: "0.59 turns a second", x: 64, y: 384 }]);
+    // a long one: two lines, the last on the baseline
+    const long = fakeCanvas(1080, 1920);
+    drawHead(ctxOf(long), head({ sub: "one two three four five six seven eight nine ten eleven twelve thirteen" }), g);
+    expect(wordsOf(long.ctx).map((w) => [w.x, w.y])).toEqual([[64, 384 - 1.2 * 34], [64, 384]]);
+    // the verdict takes the line's place, with and without a hook
+    const ended = fakeCanvas(1080, 1920);
+    drawHead(ctxOf(ended), head({ sub: "0.59 turns a second", verdict: { text: "All up." } }), g);
+    expect(wordsOf(ended.ctx).map((w) => w.text)).toEqual(["All up."]);
+    const endedHook = fakeCanvas(1080, 1920);
+    drawHead(ctxOf(endedHook), head({ hook: "Will they climb?", sub: "0.59 turns a second", verdict: { text: "All up." } }), g);
+    expect(wordsOf(endedHook.ctx).map((w) => w.text)).toEqual(["All up."]);
   });
 
   it("the verdict: the colour's square, then the words in the words' colour; the result on the right", () => {

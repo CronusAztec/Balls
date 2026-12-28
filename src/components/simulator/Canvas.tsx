@@ -147,7 +147,7 @@ import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, colourSortHouseColor, writeColo
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseAllUp, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseRate, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
-import { HUD_SUBTITLE_BREAK /* --- plate-redesign --- */, LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudHouseWords /* --- plate-redesign --- */, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
+import { LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudHouseLine /* --- plate-redesign --- */, loopHudHouseWords /* --- plate-redesign --- */, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
 import { EndBannerLayer, accumulationBannerAt, endBannerMarkY, placeEndBanner } from "./endBanner"; // --- end-banner --- (--- mark-clear ---)
 import { SHATTER_INSET, collapseDone, drawShatterDamage, drawShatterShards, ringFallStartMs, shatterBand } from "./shatterRenderer"; // --- shatter-demolition ---
@@ -4038,7 +4038,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (house && hudSpec) {
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
         const words = loopHudHouseWords(hudSpec, hudFrame);
-        handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));
+        handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside

@@ -2,11 +2,11 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { HOUSE_MODES } from "@/lib/clipLook";
-import { loopHudHouseWords } from "@/lib/loop/hud";
+import { loopHudHouseLine, loopHudHouseWords } from "@/lib/loop/hud";
 import { LOOP_HUD_TEXT_MAX } from "@/lib/loop/loopSettings";
 import { MODE_IDS } from "@/lib/physics/types";
 import { HEAD, counterReserve, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
-import type { ClipMeasurer } from "@/lib/recording/clipText";
+import { HOOK_LINE_MAX as LINE_MAX, hookFaces as faces } from "./houseHookFit"; // (the one measurer of a hook's fit, shared with the music and the loop modes' tests)
 
 /*
  * --- plate-redesign --- The default hooks (the build's decision 12): the namespace `ClipHooks`, one message per mode id.
@@ -56,27 +56,7 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string }> =
   ellipseFoci: { value: "000", unit: "", label: "canvasHouseEfMeetings" },
 };
 
-/**
- * A measurer with the faces' advances: the clip face (Archivo at 62 % width, weight 600) sets these hooks at 0.28 to
- * 0.36 em a glyph, measured in Chromium over the three locales (the widest: "One ball becomes how many?", 0.362 em); 0.38
- * leaves a margin. Its figures are 0.41 em (a 132 px numeral: 54.6 px). The text face (Archivo, the label) is taken at
- * 0.52 em.
- */
-function faces(): ClipMeasurer {
-  return {
-    font: "",
-    measureText(text: string) {
-      const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 10);
-      const clip = this.font.includes("Archivo Clip");
-      let em = 0;
-      for (const ch of text) em += /\d/.test(ch) ? 0.415 : clip ? 0.38 : 0.52;
-      return { width: em * size } as TextMetrics;
-    },
-  };
-}
-
 const g = headPlace(1080, 1920).geometry;
-const LINE_MAX = 22;
 
 describe("the default hooks (ClipHooks)", () => {
   it("has one message per mode of the house look, in en, pl and es, and none for anything that is no mode", () => {
@@ -145,6 +125,28 @@ describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
     expect(loopHudHouseWords({ title: "My own hook", subtitle: "and a line" }, { title: "", subtitle: "" })).toEqual({ hook: "", sub: "", alpha: 1 });
   });
 
+  it("says a typed title with the typed subtitle alone when the page hands both over: never the mode's own subtitle over a typed hook", () => {
+    // (the spec's subtitle is the mode's own, "the rule", while none was typed: the quiet line stays empty)
+    expect(loopHudHouseWords({ title: "My own hook", subtitle: "the rule", house: { hook: "Will it get out?", sub: "", title: " My own  hook" } }, shown)).toEqual({ hook: "My own hook", sub: "", alpha: 0.4 });
+    expect(loopHudHouseWords({ title: "My own hook", subtitle: "my line", house: { hook: "Will it get out?", sub: "my line", title: "My own hook" } }, shown)).toEqual({ hook: "My own hook", sub: "my line", alpha: 0.4 });
+    // while the HUD's own frame does not show the title, neither does the block
+    expect(loopHudHouseWords({ title: "My own hook", subtitle: "my line", house: { hook: "Will it get out?", sub: "my line", title: "My own hook" } }, { title: "", subtitle: "" })).toEqual({ hook: "", sub: "", alpha: 1 });
+    // no title typed: the mode's hook, as before
+    expect(loopHudHouseWords({ title: "Classic", subtitle: "the rule", house: { hook: "Will it get out?", sub: "", title: "  " } }, shown)).toEqual({ hook: "Will it get out?", sub: "", alpha: 1 });
+  });
+
+  it("says a subtitle's break as a comma on the one quiet line, and never doubles a mark the visitor wrote", () => {
+    expect(loopHudHouseLine("first line / then this")).toBe("first line, then this");
+    expect(loopHudHouseLine("first, / then this")).toBe("first, then this");
+    expect(loopHudHouseLine("first. / Then this")).toBe("first. Then this");
+    expect(loopHudHouseLine("ready? / go! / now")).toBe("ready? go! now");
+    expect(loopHudHouseLine("one / two / three")).toBe("one, two, three");
+    expect(loopHudHouseLine("  one  line  ")).toBe("one line");
+    expect(loopHudHouseLine("a/b and 3 / 4")).toBe("a/b and 3, 4"); // (only the break as it is written, with its spaces)
+    expect(loopHudHouseLine(" / ")).toBe("");
+    expect(loopHudHouseLine("")).toBe("");
+  });
+
   it("is wired in the page and the canvas: the page hands the hook over only while no title is typed, the canvas draws it in the house look only", () => {
     const page = read("src/components/simulator/Simulator.tsx");
     expect(page).toContain("if (!loopHudWords || s.loopHudTitle) return loopHudWords;");
@@ -152,11 +154,16 @@ describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
     expect(page).toContain('return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle } };');
     const canvas = read("src/components/simulator/Canvas.tsx");
     expect(canvas).toContain("const words = loopHudHouseWords(hudSpec, hudFrame);");
-    expect(canvas).toContain('handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));');
+    expect(canvas).toContain("handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));");
     expect(canvas.match(/= loopHudHouseWords\(/g)!.length).toBe(1);
     expect(canvas.slice(canvas.indexOf("const words = loopHudHouseWords(") - 200, canvas.indexOf("const words = loopHudHouseWords("))).toContain("if (house && hudSpec) {");
     // the other looks draw the loop HUD from the spec's title, as before: nothing but the house reader reads `house`
     const hud = read("src/lib/loop/hud.ts");
-    expect(hud.match(/spec\.house/g)!.length).toBe(3);
+    expect(hud.match(/spec\.house/g)!.length).toBe(1);
+    const code = hud.split("\n").filter((line) => !/^\s*(\/\*|\*|\/\/)/.test(line)).join("\n"); // (the file without its comment lines)
+    const reader = code.slice(code.indexOf("export function loopHudHouseWords("), code.indexOf("export function loopHudHouseLine("));
+    expect(code.match(/\bhouse\.(hook|sub|title)\b/g)!.length).toBe(4);
+    expect(reader.match(/\bhouse\.(hook|sub|title)\b/g)!.length).toBe(4); // (all four in the reader)
+    expect(reader).toContain("const house = spec.house;");
   });
 });

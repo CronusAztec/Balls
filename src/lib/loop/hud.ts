@@ -87,9 +87,11 @@ export interface LoopHudSpec {
    * --- plate-redesign --- The house look's words when no title was typed: the mode's default hook (the message
    * `ClipHooks.<modeId>`; "" for a mode that has none: no hook) and the quiet line over it (a typed subtitle, or ""). The
    * page sets it only while the title is the mode's own; missing: a title was typed, and the house look shows the title
-   * and the subtitle (`loopHudHouseWords()`). The other looks never read it: they keep their loop words.
+   * and the subtitle (`loopHudHouseWords()`). `title` is for a page that sets `house` always: the title the visitor
+   * typed ("" or missing: none), which then is the hook, over it the typed subtitle alone. The other looks never read it:
+   * they keep their loop words.
    */
-  house?: { hook: string; sub: string };
+  house?: { hook: string; sub: string; title?: string };
 }
 
 /**
@@ -97,11 +99,32 @@ export interface LoopHudSpec {
  * strong the hook is. A typed title wins (it is the hook, with the subtitle, while the HUD's own frame shows them: `shown`
  * is the frame's title, subtitle and title alpha); with none, the mode's default hook at full strength, or nothing for a
  * mode without one. The lines come back as they were written (the loop HUD's own are lower case), with single spaces.
+ * The quiet line is a subtitle the visitor typed, never the mode's own: with `house` the page hands the typed subtitle
+ * alone, and with `house.title` (the typed title) the same holds over a typed hook. Without `house` (a page that hands a
+ * typed title the old way) the subtitle is the spec's, typed or the mode's own, as nothing tells them apart.
  */
 export function loopHudHouseWords(spec: Pick<LoopHudSpec, "title" | "subtitle" | "house">, shown: { title: string; subtitle: string; titleAlpha?: number }): { hook: string; sub: string; alpha: number } {
   const plain = (line: string | undefined) => (line ?? "").replace(/\s+/g, " ").trim();
-  if (spec.house) return { hook: plain(spec.house.hook), sub: plain(spec.house.sub), alpha: 1 };
+  const house = spec.house;
+  if (house) {
+    // (a typed title the page hands over with the typed subtitle alone: the mode's own subtitle is not said over it)
+    const typed = plain(house.title);
+    if (typed) return { hook: shown.title ? typed : "", sub: shown.title ? plain(house.sub) : "", alpha: shown.titleAlpha ?? 1 };
+    return { hook: plain(house.hook), sub: plain(house.sub), alpha: 1 };
+  }
   return { hook: shown.title ? plain(spec.title) : "", sub: shown.subtitle ? plain(spec.subtitle) : "", alpha: shown.titleAlpha ?? 1 };
+}
+
+/**
+ * --- plate-redesign --- A loop subtitle as the head block's one quiet line: the break a visitor wrote (" / ", two lines in
+ * the other looks) is said as a comma, unless the line before it already ends on a mark of its own ("first, / then" is
+ * "first, then", never "first,, then").
+ */
+export function loopHudHouseLine(sub: string): string {
+  const parts = ` ${sub} `.split(HUD_SUBTITLE_BREAK).map((part) => part.replace(/\s+/g, " ").trim()).filter(Boolean);
+  let line = "";
+  for (const part of parts) line = !line ? part : /[,;:.!?…]$/u.test(line) ? `${line} ${part}` : `${line}, ${part}`;
+  return line;
 }
 
 /** Translation keys (namespace `LoopHud`) of the modes with words of their own; any other mode's title is its name. */
