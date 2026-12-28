@@ -63,6 +63,12 @@ export interface HeadFrame extends HeadContent {
   /** The words' colours (lib/clipLook.ts `clipInk()` of the ground). */
   ink: ClipInk;
   locale?: string;
+  /** The frame's simulation time (ms), when the canvas gave one: the counter's tick runs on it. */
+  clockMs?: number;
+  /** How much of the counter's tick is left, 0 to 1 (`headTick()`): the numeral is drawn that much of HEAD_TICK.step larger. */
+  tick?: number;
+  /** What the tick keeps between frames: the last count, when it last ticked, when it was last handed over and when it last changed. */
+  counted?: { value: string; atMs: number; seenMs: number; changedMs?: number };
 }
 
 export function emptyHead(): HeadFrame {
@@ -79,7 +85,9 @@ export function headHasWords(head: HeadContent | null | undefined): head is Head
 let open: HeadFrame | null = null;
 
 /** Opens `frame` for the draw that follows (its words cleared); every `hand…` call until `endHead()` fills it. */
-export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale?: string): HeadFrame {
+export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale?: string, clockMs?: number): HeadFrame {
+  frame.clockMs = clockMs;
+  frame.tick = 0;
   frame.hook = "";
   frame.hookAlpha = 1;
   frame.sub = "";
@@ -129,8 +137,54 @@ export function handCounter(counter: HeadCounter | string): boolean {
     if (parts) open.counter = localCounter(parts, open.locale);
     else open.note = words;
   } else if (counter.value) open.counter = localCounter(counter, open.locale);
-  if (open.counter) open.reserve = counterReserve(open.counter);
+  if (open.counter) {
+    open.reserve = counterReserve(open.counter);
+    open.tick = countTick(open, open.counter.value);
+  }
   return true;
+}
+
+/* ------------------------------------------------------------------ the counter's tick */
+
+/**
+ * A count that changes ticks: its numeral is drawn `step` larger and settles in `ms` (simulation time), so a change of
+ * the number is something a thumb-scroller sees. A count that runs does not tick: a change less than `quiet` ms after the
+ * last one starts no tick (the one that runs plays out), so a numeral that changes many times a second stands still at
+ * its size and is read, and never stays enlarged against its label. Two ticks are `rest` ms apart at least. The reserve
+ * beside the numeral is unchanged, so the hook does not move.
+ */
+export const HEAD_TICK = { ms: 240, step: 0.16, rest: 480, quiet: 300 } as const;
+
+/** How much of a tick is left `ageMs` after the count changed: 1 at the change, easing to 0 in HEAD_TICK.ms. */
+export function headTick(ageMs: number): number {
+  if (!(ageMs >= 0) || ageMs >= HEAD_TICK.ms) return 0;
+  const k = ageMs / HEAD_TICK.ms;
+  return (1 - k) * (1 - k);
+}
+
+/** A whole count ("7", "1 204"): a time or a decimal ("12.4", "0:07") changes every frame and never ticks. */
+const COUNT = /^\d[\d\u00a0\u202f ]*$/;
+
+/**
+ * Notes the count of the frame on the frame's own memory and says how much of a tick it shows. The first count of a run
+ * (no memory, or a clock that ran back) does not tick; a frame with no clock (a still, a test) never does.
+ */
+function countTick(frame: HeadFrame, value: string): number {
+  const now = frame.clockMs;
+  if (now === undefined || !Number.isFinite(now)) return 0;
+  const was = frame.counted;
+  if (!was || now < was.seenMs) {
+    frame.counted = { value, atMs: Number.NEGATIVE_INFINITY, seenMs: now };
+    return 0;
+  }
+  if (value !== was.value) {
+    const calm = now - (was.changedMs ?? Number.NEGATIVE_INFINITY) >= HEAD_TICK.quiet; // (not a count that runs)
+    if (COUNT.test(value) && COUNT.test(was.value) && calm && now - was.atMs >= HEAD_TICK.rest) was.atMs = now;
+    was.value = value;
+    was.changedMs = now;
+  }
+  was.seenMs = now;
+  return headTick(now - was.atMs);
 }
 
 /**
@@ -498,7 +552,15 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
     }
     ctx.font = numeralFont(k);
     ctx.fillStyle = ink.text;
-    say(c.value, g.x1 - unitWidth, g.base, !outline, "right");
+    const grow = 1 + HEAD_TICK.step * Math.max(0, Math.min(1, head.tick ?? 0));
+    if (grow > 1) {
+      // the tick: the numeral a step larger from its own right end on the baseline (up and to the left, into its reserve)
+      ctx.save();
+      ctx.translate(g.x1 - unitWidth, g.base);
+      ctx.scale(grow, grow);
+      say(c.value, 0, 0, !outline, "right");
+      ctx.restore();
+    } else say(c.value, g.x1 - unitWidth, g.base, !outline, "right");
     top = Math.min(top, g.base - 0.76 * HEAD.numeral * k);
     if (c.label) {
       ctx.font = labelFont(k);

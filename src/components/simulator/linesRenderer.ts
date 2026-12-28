@@ -1,4 +1,7 @@
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { LINES_KEYS, type LinesView } from "@/lib/physics/modes/lines";
+import { HOUSE_STRIKE, drawHouseRimPulse, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { drawHouseRing, houseFrame, houseRingReach, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * --- string-art --- Canvas drawing of the Lines mode (lib/physics/modes/lines.ts) as string art, in place of the plain white fan
@@ -55,11 +58,164 @@ function colourOf(index: number, o: LinesRenderOptions): string {
   return o.rainbow ? fills[stringBucket(index)] : o.lineColor;
 }
 
+// --- plate-redesign ---
+/*
+ * Lines in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where `drawLinesArt()` draws what
+ * it drew): string art in the wall colour, by age and never by hue.
+ *  - The strings (each bounce to the next) are flat lines, no blending: the newest LINES_HOUSE.fresh in the full wall
+ *    colour, the next LINES_HOUSE.waiting in the waiting tone, older ones as ghosts, and past LINES_HOUSE.kept none at all,
+ *    so an endless run thins out behind itself and does not mat. The string a bounce has just added lands heavy and
+ *    settles (houseFeed.ts `houseSwell()`), and stays at the latest string's weight along its whole length, with its peg
+ *    marked where it struck the ring, until the next one lands: every bounce changes the picture by a whole string.
+ *  - The latest string, from the last bounce to the ball, is the ball's colour (vermilion in the theme): the one hot line.
+ *    The fan the mode is named for is the newest LINES_HOUSE.fan bounce points tied to the ball, as guides.
+ *  - The ring's twelve keys are short guide ticks; the struck stretch of the ring swells by the canvas' own hit, and
+ *    one 3 px ring widens once from the bounce.
+ *  - The end: every string that is kept in the full wall colour (the still), the ring's one moment (`drawHouseRimPulse()`),
+ *    and no fan. No dots, no light over the art.
+ */
+export const LINES_HOUSE = {
+  /** The newest strings in the full wall colour, then those in the waiting tone; older ones are ghosts. */
+  fresh: 12,
+  waiting: 24,
+  /** The strings drawn at all while the run goes on. */
+  kept: 160,
+  /** Bounce points tied to the ball as guides. */
+  fan: 14,
+  /** A finished art's strings in the full colour (the newest); the rest in the waiting tone. */
+  done: 96,
+  /** A string's weight, and the latest string's, in guide weights (3 px at 1080). */
+  weight: 1.3,
+  latest: 2.6,
+  /** The peg of the string that landed last: a flat dot where it struck the ring, in lines. */
+  peg: 1.1,
+  /** A bounce's one ring: how far it widens (a share of the square's side) and how long it lasts (simulation ms). */
+  ring: 0.1,
+  ringMs: 460,
+  /** A key's tick, as a share of the square's side. */
+  tick: 0.018,
+} as const;
+
+/** The tone of the string `age` strings old (0: the newest) while the run goes on: 0 full, 1 waiting, 2 ghost, −1 not drawn. */
+export function linesHouseTone(age: number): 0 | 1 | 2 | -1 {
+  if (age < LINES_HOUSE.fresh) return 0;
+  if (age < LINES_HOUSE.fresh + LINES_HOUSE.waiting) return 1;
+  return age < LINES_HOUSE.kept ? 2 : -1;
+}
+
+function drawLinesHouse(ctx: CanvasRenderingContext2D, view: LinesView, ball: { x: number; y: number; color?: string } | null, o: LinesRenderOptions, h: HouseFrame) {
+  const pts = view.points;
+  const n = pts.length;
+  const hot = (ball && typeof ball.color === "string" && ball.color) || CLIP.vermilion;
+  const tones = [h.color, h.waiting, CLIP.ghost];
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // the keys: a guide tick at every key's edge, inside the ring's line
+  ctx.strokeStyle = CLIP.ghost;
+  ctx.lineWidth = h.hair;
+  ctx.beginPath();
+  const r1 = o.radius - h.line / 2;
+  const r0 = r1 - LINES_HOUSE.tick * h.side;
+  for (let k = 0; k < LINES_KEYS; k++) {
+    const a = -Math.PI / 2 + (k * TWO_PI) / LINES_KEYS;
+    ctx.moveTo(o.cx + Math.cos(a) * r0, o.cy + Math.sin(a) * r0);
+    ctx.lineTo(o.cx + Math.cos(a) * r1, o.cy + Math.sin(a) * r1);
+  }
+  ctx.stroke();
+  // the fan: the newest bounce points tied to the ball, as guides (not the newest: that string is the hot one)
+  if (ball && !view.finished && n > 1) {
+    ctx.beginPath();
+    for (let i = Math.max(0, n - 1 - LINES_HOUSE.fan); i < n - 1; i++) {
+      ctx.moveTo(pts[i].x, pts[i].y);
+      ctx.lineTo(ball.x, ball.y);
+    }
+    ctx.stroke();
+  }
+  // the strings, oldest tone first so the newest lie on top: one path a tone
+  const weight = LINES_HOUSE.weight * h.hair;
+  ctx.lineWidth = weight;
+  if (view.finished) {
+    for (const full of [false, true]) {
+      let any = false;
+      ctx.beginPath();
+      for (let i = 1; i < n; i++) {
+        if (n - 1 - i < LINES_HOUSE.done !== full) continue;
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        any = true;
+      }
+      if (!any) continue;
+      ctx.strokeStyle = full ? h.color : h.waiting;
+      ctx.stroke();
+    }
+  } else {
+    for (let tone = 2; tone >= 0; tone--) {
+      let any = false;
+      ctx.beginPath();
+      for (let i = Math.max(1, n - LINES_HOUSE.kept); i < n; i++) {
+        if (linesHouseTone(n - 1 - i) !== tone) continue;
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        any = true;
+      }
+      if (!any) continue;
+      ctx.strokeStyle = tones[tone];
+      ctx.stroke();
+    }
+  }
+  // the string a bounce has just added: at the latest string's weight along its whole length until the next one lands,
+  // heavier still as it lands, and its peg marked where it struck the ring
+  if (n > 1 && !view.finished) {
+    const left = houseSwell(o.nowMs - view.times[n - 1], HOUSE_STRIKE.ms);
+    const landed = LINES_HOUSE.latest * h.hair;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = landed * (1 + HOUSE_STRIKE.swell * left);
+    ctx.beginPath();
+    ctx.moveTo(pts[n - 2].x, pts[n - 2].y);
+    ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+    ctx.stroke();
+    ctx.fillStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(pts[n - 1].x, pts[n - 1].y, LINES_HOUSE.peg * h.line, 0, TWO_PI);
+    ctx.fill();
+  }
+  // the latest string: from the last bounce to the ball, in the ball's colour
+  if (ball && !view.finished && n > 0) {
+    ctx.strokeStyle = hot;
+    ctx.lineWidth = LINES_HOUSE.latest * h.hair;
+    ctx.beginPath();
+    ctx.moveTo(pts[n - 1].x, pts[n - 1].y);
+    ctx.lineTo(ball.x, ball.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // a bounce: one 3 px ring from where the ball struck, inside the picture
+  if (n > 0 && !view.finished) {
+    const age = o.nowMs - view.times[n - 1];
+    const from = h.line;
+    if (age >= 0 && age < LINES_HOUSE.ringMs) drawHouseRing(ctx, pts[n - 1].x, pts[n - 1].y, from, houseRingReach(pts[n - 1].x, pts[n - 1].y, from, LINES_HOUSE.ring * h.side, o.cx, o.cy, h), age / LINES_HOUSE.ringMs, h);
+  }
+  // the end: the ring's one moment
+  if (view.finished) drawHouseRimPulse(ctx, o.cx, o.cy, o.radius, o.nowMs - view.finishMs, houseRingReach(o.cx, o.cy, o.radius, o.radius + 0.09 * h.side, o.cx, o.cy, h), h, 2.2);
+}
+
+// --- end plate-redesign ---
+
 /** Draws the string art of `view`, the fan tied to `ball` (null: none), the keyboard and the end's flash. Inside the camera transform. */
-export function drawLinesArt(ctx: CanvasRenderingContext2D, view: LinesView, ball: { x: number; y: number } | null, o: LinesRenderOptions) {
+export function drawLinesArt(ctx: CanvasRenderingContext2D, view: LinesView, ball: { x: number; y: number; color?: string } | null, o: LinesRenderOptions) {
   const pts = view.points;
   const n = pts.length;
   if (n === 0 && !ball) return;
+  // --- plate-redesign --- (the house look: flat strings by age, the latest one the ball's colour)
+  const house = houseFrame();
+  if (house) {
+    drawLinesHouse(ctx, view, ball, o, house);
+    return;
+  }
   // the global number of point i: the strings struck before the kept ones were dropped
   const first = view.strings - n;
   const sinceFinish = view.finished ? o.nowMs - view.finishMs : -1;

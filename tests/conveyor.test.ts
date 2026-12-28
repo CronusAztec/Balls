@@ -465,7 +465,7 @@ describe("a run", () => {
     expect(Math.max(...perStep.values())).toBeLessThanOrEqual(MAX_NOTES_PER_STEP + 8);
     // The counter and the banner.
     expect(conveyorCounter(v, DEFAULT_CONVEYOR_LABELS)).toBe("Loaded 8 / Escaped 8");
-    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS)).toEqual({ title: "ALL OUT!", sub: "Loaded 8 / Escaped 8" });
+    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS)).toEqual({ title: "All out.", sub: "Loaded 8 / Escaped 8" });
   });
 
   // --- conveyor --- (studio2 review round 2, 12)
@@ -645,7 +645,7 @@ describe("a run", () => {
       expect(ball.y).toBeLessThan(b.bottomY + 1);
       expect(Math.hypot(ball.vx, ball.vy)).toBeLessThan(40);
     }
-    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS).title).toBe("SETTLED!");
+    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS).title).toBe("Settled.");
     expect(conveyorCounter(v, DEFAULT_CONVEYOR_LABELS)).toBe(`Loaded 50 / Overflow ${v.overflow}`);
     // The default bowl run holds every ball.
     const small = conveyorEngine({ arena: "bowl" }, 2);
@@ -664,7 +664,7 @@ describe("a run", () => {
     const L = v.layout!;
     for (let i = 0; i < L.obstacles.length; i++) if (L.kinds[i] === KIND_PEG) pegPitches.add(conveyorPegPitch(L.slots[i], "chromatic", 0));
     expect(events.filter((e) => e.ev.frequency !== undefined && pegPitches.has(e.ev.frequency)).length).toBeGreaterThan(8);
-    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS)).toEqual({ title: "LANDED!", sub: "Loaded 8 / Landed 8" });
+    expect(conveyorBanner(v, DEFAULT_CONVEYOR_LABELS)).toEqual({ title: "Landed.", sub: "Loaded 8 / Landed 8" });
   });
 });
 

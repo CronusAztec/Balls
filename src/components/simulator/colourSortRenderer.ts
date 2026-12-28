@@ -1,4 +1,7 @@
+import { clipSetColor } from "@/lib/clipLook"; // --- plate-redesign ---
 import { CS_FLASH_MS, type ColourSortView } from "@/lib/physics/modes/colourSort";
+import { HOUSE_STRIKE, drawHouseRimPulse, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- colour-sort --- Canvas drawing of Colour Sort (lib/physics/modes/colourSort.ts runs it), inside the camera transform and
@@ -28,6 +31,105 @@ const TWO_PI = Math.PI * 2;
 /** The data-cs-* attributes the smoke test and tools read (Canvas.tsx writes them in Colour Sort). */
 export const COLOUR_SORT_DATA_KEYS = ["csPhase", "csSorted", "csTotal", "csColours", "csGates", "csCompletions", "csSeams", "csCycle", "csFirstSort", "csLastColour", "csEscaped", "csPasses", "csRefusals", "csRemix", "csRule", "csEnd", "csFirstEnd", "csFirstEndSec"] as const;
 
+// --- plate-redesign ---
+/*
+ * Colour Sort in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where `drawStage()` draws
+ * what it drew): the rings and the balls in the ordered set, on the flat ground, and nothing else.
+ *  - A colour is its place in the set: colour k is `clipSetColor(k)` (vermilion, cobalt, amber, viridian, then the rest),
+ *    for its ring and for its balls. The physics gives every colour a neon of its own (CS_PALETTE) and writes it on the
+ *    balls: it is left there and mapped here by the colour's index (`colourSortHouseColor()`, read by the canvas' ball pass).
+ *  - No tinted bands, no glow, no pins: a ring is its arcs between the gates, at the look's weight.
+ *  - A ring that turns a ball back swells where it was struck and settles (houseFeed.ts `houseSwell()`), in its colour.
+ *  - A colour whose last ball came home is its ring's own moment: the ring that closes its band swells once and one
+ *    3 px ring leaves it, inside the picture.
+ * Everything on the simulation clock.
+ */
+/** How far round a ring a refusal swells: this many ball radii each way from the contact. */
+const HOUSE_REFUSAL_REACH = 4;
+
+/** The colour of colour `index` in the house look: its place in the ordered set. */
+export function colourSortHousePigment(index: number): string {
+  return clipSetColor(index);
+}
+
+/**
+ * The house look's colour of a ball the physics painted `color`: the pigment of the colour's index in the run's palette
+ * (`fallback` for a colour the run does not know).
+ */
+export function colourSortHouseColor(view: Pick<ColourSortView, "palette">, color: string, fallback: string = color): string {
+  const index = view.palette.indexOf(color);
+  return index >= 0 ? colourSortHousePigment(index) : fallback;
+}
+
+/** The ring that closes the band colour `c` ends in (the outer wall for the outermost band): −1 when the colour ends nowhere. */
+function houseBandRing(view: ColourSortView, c: number): number {
+  const band = view.target[c];
+  return band >= 0 && band < view.colours ? band : -1;
+}
+
+function drawStageHouse(ctx: CanvasRenderingContext2D, view: ColourSortView, o: ColourSortRenderOptions, h: HouseFrame) {
+  const K = view.colours;
+  const { cx, cy } = view;
+  const weight = Math.max(2 * view.ringHalf, h.line);
+  const period = view.gatePeriod;
+  const width = view.gateWidth;
+  const allGate = width >= period;
+  const noGate = !(width > 0);
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
+  ctx.lineWidth = weight;
+  for (let k = 0; k < K; k++) {
+    const R = view.ringRadius[k];
+    const outerWall = k === K - 1;
+    if (!outerWall && allGate) continue;
+    ctx.strokeStyle = colourSortHousePigment(k);
+    ctx.beginPath();
+    if (outerWall || noGate) ctx.arc(cx, cy, R, 0, TWO_PI);
+    else {
+      const base = view.ringAngle[k] + view.gatePhase[k];
+      for (let j = 0; j < view.gates; j++) {
+        const a0 = base + j * period + width / 2;
+        const a1 = base + (j + 1) * period - width / 2;
+        ctx.moveTo(cx + R * Math.cos(a0), cy + R * Math.sin(a0));
+        ctx.arc(cx, cy, R, a0, a1);
+      }
+    }
+    ctx.stroke();
+  }
+  // a refusal: the stretch of the ring round the contact, thicker at the hit and settling to the ring
+  if (view.settings.flashes && view.flashCount > 0) {
+    for (let i = 0; i < view.flashCount; i++) {
+      const swell = houseSwell(o.nowMs - view.flashT[i], HOUSE_STRIKE.ms);
+      const k = view.flashRing[i];
+      if (!(swell > 0) || !(k >= 0 && k < K)) continue;
+      const R = view.ringRadius[k];
+      if (!(R > 0)) continue;
+      const at = Math.atan2(view.flashY[i] - cy, view.flashX[i] - cx);
+      const reach = Math.min(Math.PI / 6, (HOUSE_REFUSAL_REACH * Math.max(view.ballRadius, view.ringHalf)) / R);
+      ctx.strokeStyle = colourSortHousePigment(k);
+      ctx.lineWidth = weight * (1 + (HOUSE_STRIKE.swell - 1) * swell);
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, at - reach, at + reach);
+      ctx.stroke();
+    }
+  }
+  // a colour home: the ring that closes its band, once (not in the remix, whose clock is the next cycle's)
+  if (view.phase !== "remix") {
+    const cycleMs = o.nowMs - view.cycleStartMs;
+    for (let c = 0; c < K; c++) {
+      const done = view.colourDoneMs[c];
+      const ring = houseBandRing(view, c);
+      if (!(done >= 0) || ring < 0) continue;
+      const R = view.ringRadius[ring];
+      drawHouseRimPulse(ctx, cx, cy, R, cycleMs - done, Math.min(R + 0.06 * h.side, h.side / 2 - h.hair), h, 1.4, colourSortHousePigment(c));
+    }
+  }
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 export class ColourSortLayer {
   /** The colour each band is tinted with (its first target colour; −1: no colour ends there), per run. */
   private bandColour: Int32Array = new Int32Array(0);
@@ -49,6 +151,12 @@ export class ColourSortLayer {
   drawStage(ctx: CanvasRenderingContext2D, view: ColourSortView, o: ColourSortRenderOptions) {
     const K = view.colours;
     if (K < 1 || !(view.outer > 0)) return;
+    // --- plate-redesign --- (the house look: the rings in the ordered set, flat)
+    const house = houseFrame();
+    if (house) {
+      drawStageHouse(ctx, view, o, house);
+      return;
+    }
     const { cx, cy } = view;
     const half = view.ringHalf;
     ctx.save();

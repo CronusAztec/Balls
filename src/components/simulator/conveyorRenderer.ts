@@ -1,6 +1,10 @@
 import { CV_FROZEN, CV_RIDING, KIND_PEG, type ConveyorLayout, type ConveyorView } from "@/lib/physics/modes/conveyor";
 import { gapWrap, type CircularWall } from "@/lib/physics/types"; // --- conveyor-glow ---
 import { ringArc } from "./ringArc"; // --- conveyor-glow ---
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { drawHouseRimPulse, drawHouseStrike } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * The Conveyor Belt's drawing (feature gerald-conveyor; lib/physics/modes/conveyor.ts): `drawWorld()` under the balls – the
@@ -49,18 +53,19 @@ export interface ConveyorLabels {
 }
 
 export const DEFAULT_CONVEYOR_LABELS: ConveyorLabels = {
-  title: "CONVEYOR BELT",
+  title: "Conveyor belt",
   loadedEscaped: (loaded, escaped) => `Loaded ${loaded} / Escaped ${escaped}`,
   loadedOverflow: (loaded, overflow) => `Loaded ${loaded} / Overflow ${overflow}`,
   loadedLanded: (loaded, landed) => `Loaded ${loaded} / Landed ${landed}`,
   frozen: (n) => `${n} frozen`,
-  doneRings: "ALL OUT!",
-  doneBowl: "SETTLED!",
-  donePegs: "LANDED!",
-  timeUp: "TIME'S UP",
-  outWord: "OUT", // --- conveyor-count ---
-  loadedWord: "LOADED",
-  landedWord: "LANDED",
+  // --- plate-redesign --- (sentence case, a full stop for the exclamation mark: the messages' Conveyor.canvas*)
+  doneRings: "All out.",
+  doneBowl: "Settled.",
+  donePegs: "Landed.",
+  timeUp: "Time's up.",
+  outWord: "out", // --- conveyor-count ---
+  loadedWord: "loaded",
+  landedWord: "landed",
   spilled: (n) => `${n} spilled`,
 };
 
@@ -173,6 +178,138 @@ export function conveyorBanner(view: ConveyorView, labels: ConveyorLabels): { ti
   return { title, sub: view.frozen > 0 ? `${counter} · ${labels.frozen(view.frozen)}` : counter };
 }
 
+// --- plate-redesign ---
+/*
+ * The Conveyor Belt in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where the layer draws
+ * what it drew): bone arcs, bone belts and the balls, flat on the ground.
+ *  - The rings, the pegs, the bowl's walls and the side walls are the canvas' own lines, in the wall colour at the look's
+ *    weight (Canvas.tsx: every one of them the wall colour, none waits). Nothing is drawn over them: no stacked halos, no
+ *    lit core, no studs, and with Rainbow Walls on they are bone, as everywhere in the look.
+ *  - A belt is its surface, a bone line the balls ride on, with hairline treads that move at the belt's speed and a
+ *    hairline roller at each end, one spoke turning: guides in the ghost colour, no grey body.
+ *  - The loading tube, the bowl's stand: hairlines in the ghost colour. No tinted glass, no shaded bins, no lime lip.
+ *  - A ball out of the hatch swells the stretch of the wall it came through; a ball out of the rings is the rings' own
+ *    moment: the outermost ring swells once and one 3 px ring leaves it (houseFeed.ts). A frozen ball wears a hairline.
+ *  - No number over the picture: the count is the head block's counter and the ending its verdict (Canvas.tsx).
+ * Everything on the simulation clock (`view.timeMs`).
+ */
+/** The balls' tails: each as short as a swarm of this many would draw it (ringHouseRenderer.ts `houseSwarmTailFrom()`), so the core's crowd stays discs. */
+export const CONVEYOR_HOUSE_TAILS = 14;
+/** Px between two treads of a belt, in hairlines (at least the old look's spacing). */
+const HOUSE_TREAD_HAIRS = 6;
+
+function houseBelt(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, thick: number, speed: number, timeSec: number, h: HouseFrame) {
+  if (!(x1 > x0)) return;
+  const r = thick / 2;
+  // the treads under the surface, moving with the belt, and the two rollers: guides
+  const step = Math.max(TREAD, HOUSE_TREAD_HAIRS * h.hair);
+  const offset = (((speed * timeSec) % step) + step) % step;
+  ctx.strokeStyle = CLIP.ghost;
+  ctx.lineWidth = h.hair;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  for (let x = x0 + offset; x < x1; x += step) {
+    ctx.moveTo(x, y + h.line);
+    ctx.lineTo(x, y + Math.max(h.line + h.hair, thick));
+  }
+  const turn = r > 0 ? (speed * timeSec) / r : 0;
+  const roller = Math.max(0.82 * r, 1.5 * h.hair);
+  for (let end = 0; end < 2; end++) {
+    const x = end === 0 ? x0 : x1;
+    const cy = y + h.line + roller;
+    ctx.moveTo(x + roller, cy);
+    ctx.arc(x, cy, roller, 0, TWO_PI);
+    ctx.moveTo(x, cy);
+    ctx.lineTo(x + roller * Math.cos(turn), cy + roller * Math.sin(turn));
+  }
+  ctx.stroke();
+  // the surface the balls ride on
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = h.line;
+  ctx.beginPath();
+  ctx.moveTo(x0, y + h.line / 2);
+  ctx.lineTo(x1, y + h.line / 2);
+  ctx.stroke();
+}
+
+function drawWorldHouse(ctx: CanvasRenderingContext2D, view: ConveyorView, L: ConveyorLayout, hatchAtMs: number, h: HouseFrame) {
+  const t = view.timeMs / 1000;
+  const r = L.maxBallRadius;
+  const arena = view.settings.arena;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "round";
+  // the rings: the loading tube from the belt's end down into the core, and its mouth
+  if (arena === "rings" && L.ringRadii.length > 0) {
+    const half = r + h.hair;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.moveTo(L.cx - half, L.ceilingY);
+    ctx.lineTo(L.cx - half, L.cy);
+    ctx.arc(L.cx, L.cy, half, Math.PI, 0, true);
+    ctx.lineTo(L.cx + half, L.ceilingY);
+    ctx.stroke();
+    // a ball out of the rings: the outermost ring's own moment
+    const outer = L.ringRadii[L.ringRadii.length - 1];
+    drawHouseRimPulse(ctx, L.cx, L.cy, outer, view.timeMs - view.lastEscapeMs, Math.min(outer + 0.07 * h.side, Math.min(L.right - L.cx, L.cx - L.left) - h.line), h);
+  }
+  // the bowl's stand down to the bottom belt
+  if (L.bowl && L.bottomBeltY > L.bowl.bottomY) {
+    const b = L.bowl;
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    for (let leg = 0; leg < 2; leg++) {
+      const side = leg === 0 ? -1 : 1;
+      const yTop = b.arcTopY + (b.bottomY - b.arcTopY) * Math.sqrt(Math.max(0, 1 - 0.55 * 0.55));
+      ctx.moveTo(b.cx + side * 0.55 * b.halfWidth, yTop + h.line / 2);
+      ctx.lineTo(b.cx + side * 0.75 * b.halfWidth, L.bottomBeltY);
+    }
+    ctx.stroke();
+  }
+  // the top belt, and the stretch of the left wall a ball just came through
+  houseBelt(ctx, L.beltStartX, L.dropX, L.beltY, L.beltThickness, L.beltSpeed, t, h);
+  const hatchH = 2.4 * r + 2 * h.hair;
+  drawHouseStrike(ctx, L.left, L.beltY - hatchH, L.left, L.beltY, view.timeMs - hatchAtMs, h);
+  // the bottom belt (rings, bowl): across the field and out under the right wall
+  if (L.bottomBeltY > 0) houseBelt(ctx, L.left, L.exitX, L.bottomBeltY, L.beltThickness, L.bottomBeltSpeed, t, h);
+  ctx.restore();
+}
+
+function drawEffectsHouse(ctx: CanvasRenderingContext2D, view: ConveyorView, h: HouseFrame) {
+  const frozen = view.frozenBalls;
+  if (frozen.length === 0) return;
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = h.hair;
+  ctx.beginPath();
+  for (let i = 0; i < frozen.length; i++) {
+    const o = frozen[i];
+    ctx.moveTo(o.x + o.radius + h.hair, o.y);
+    ctx.arc(o.x, o.y, o.radius + h.hair, 0, TWO_PI);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The house look's counter of the view's arena, as the head block takes it: the number counted, "/ of how many" and the
+ * word over them ("out", "loaded", "landed"), with the bowl's spilled balls and the frozen ones after the word.
+ */
+export function conveyorHouseCounter(view: ConveyorView, labels: ConveyorLabels): { value: string; unit: string; label: string } {
+  const count = conveyorCount(view, labels);
+  let label = count.word;
+  if (view.settings.arena === "bowl" && view.overflow > 0) label = `${label} · ${labels.spilled(view.overflow)}`;
+  if (view.settings.freeze && view.frozen > 0) label = `${label} · ${labels.frozen(view.frozen)}`;
+  return { value: String(count.n), unit: `/ ${count.of}`, label };
+}
+// --- end plate-redesign ---
+
 export class ConveyorLayer {
   /** Simulation ms the last ball came out of the hatch (the flash), and the release count it was seen at. */
   private hatchAtMs = -Infinity;
@@ -252,6 +389,12 @@ export class ConveyorLayer {
     if (view.released > this.seenReleased) {
       this.seenReleased = view.released;
       this.hatchAtMs = view.timeMs;
+    }
+    // --- plate-redesign --- (the house look: bone belts and hairline guides over the canvas' own arcs)
+    const house = houseFrame();
+    if (house) {
+      drawWorldHouse(ctx, view, L, this.hatchAtMs, house);
+      return;
     }
     ctx.save();
     ctx.globalAlpha = 1;
@@ -407,6 +550,12 @@ export class ConveyorLayer {
 
   /** The frost on the frozen balls (over the balls). */
   drawEffects(ctx: CanvasRenderingContext2D, view: ConveyorView) {
+    // --- plate-redesign --- (the house look: a hairline round a frozen ball)
+    const house = houseFrame();
+    if (house) {
+      drawEffectsHouse(ctx, view, house);
+      return;
+    }
     const frozen = view.frozenBalls;
     if (frozen.length === 0) return;
     ctx.save();
@@ -447,6 +596,7 @@ export class ConveyorLayer {
   drawOverlay(ctx: CanvasRenderingContext2D, view: ConveyorView, labels: ConveyorLabels, width: number, height: number, inset = 0) {
     const L = view.layout;
     if (!L || conveyorBannerShown(view)) return;
+    if (houseFrame()) return; // --- plate-redesign --- (the house look: the count is the head block's; Canvas.tsx hands it over)
     const side = Math.min(width, height);
     const right = Math.min(L.right - 0.025 * side, width / 2 + side / 2 - 0.035 * side);
     const top = height / 2 - side / 2 + 0.03 * side + inset;
@@ -456,12 +606,12 @@ export class ConveyorLayer {
     let fs = Math.max(18, CONVEYOR_COUNT_SHARE * side);
     ctx.save();
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700);
     const nText = String(count.n);
     const wide = ctx.measureText(nText + ofText).width;
     if (wide > room) {
       fs *= room / wide;
-      ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number(fs.toFixed(1)), 700);
     }
     const ofW = ctx.measureText(ofText).width;
     const y = top + 0.55 * fs;
@@ -485,11 +635,11 @@ export class ConveyorLayer {
     ctx.restore();
     // the word under it, then the spilled and the frozen balls
     const wfs = Math.max(11, 0.36 * fs);
-    ctx.font = `800 ${wfs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(wfs.toFixed(1)), 700);
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     let line = y + 0.5 * fs + 0.75 * wfs;
     ctx.fillText(count.word, right, line);
-    ctx.font = `700 ${(0.85 * wfs).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number((0.85 * wfs).toFixed(1)), 700);
     if (view.settings.arena === "bowl" && view.overflow > 0) {
       line += 1.25 * wfs;
       ctx.fillStyle = "#fb7185";

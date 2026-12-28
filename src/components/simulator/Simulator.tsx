@@ -831,7 +831,7 @@ export default function Simulator() {
   // --- end bead-hoops ---
   // The loop HUD's words – the settings' own, else the mode's (translated) – read by the canvas, the recorder and the fast export
   const hudLocale = useLocale();
-  const loopHudSpec = useMemo<LoopHudSpec | null>(() => {
+  const loopHudWords = useMemo<LoopHudSpec | null>(() => {
     if (!s.loopHud) return null;
     // --- chaos-fan --- the fan's own words ("200 pendulums, a hair apart") and its grey state label instead of a counter
     if (s.mode === "doublePendulum" && s.dpFan) {
@@ -906,6 +906,14 @@ export default function Simulator() {
     const counter = counterKey ? String(t.raw(loopHudMessageKey(counterKey))) : "";
     return { title, subtitle, counter, light: isLightColor(s.backgroundColors[0]), locale: hudLocale /* --- bead-hoops --- (the counter's decimals on the live canvas) */, topBand: s.mode === "landClaim" && s.lcHud ? LC_HUD_BAND : undefined /* --- low-findings-2 --- */, ringTimer: s.mode === "classic" && s.ringTimer ? { ring: String(t.raw("RingEscape.hudRing")), out: String(t.raw("RingEscape.hudOut")) } : undefined /* --- low-findings-2 --- (Ring Escape's time in the ring: the HUD's counter) */ };
   }, [s.loopHud, s.loopHudTitle, s.loopHudSubtitle, s.mode, s.backgroundColors, t, s.hpCount /* --- bead-hoops --- */, hudLocale, s.csRule, s.csColours, s.csPerColour /* --- colour-sort --- */, s.dpFan, s.dpFanCount /* --- chaos-fan --- */, s.bmVariant /* --- beat-machine --- */, s.vxRelease, s.vxLapReadout /* --- funnel-spin --- */, s.lcLayout /* --- land-claim-pyramid --- */, s.brSymmetry, s.brSymmetryMode, s.brCapsules, s.brBalls, s.brSplit, s.brEvery /* --- brick-rebuild --- */, s.pfVariant, s.pfBoxes, s.pfSections, s.pfWellW /* --- perfect-fit --- */, s.wtSource /* --- wave-tank --- */, s.dmMachine, s.dmInner, s.dmOuter /* --- drawing-machine --- */, s.prLayout, s.prTempos, s.lcHud, s.ringTimer /* --- low-findings-2 --- */]);
+  // --- plate-redesign --- the house look's default hook: with no title typed, the head block says the mode's own hook (the
+  // message `ClipHooks.<modeId>`; a mode without one shows none) and only a typed subtitle. The other looks keep the words
+  // above (lib/loop/hud.ts `loopHudHouseWords()`).
+  const loopHudSpec = useMemo<LoopHudSpec | null>(() => {
+    if (!loopHudWords || s.loopHudTitle) return loopHudWords;
+    const key = `ClipHooks.${s.mode}`;
+    return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle } };
+  }, [loopHudWords, s.loopHudTitle, s.loopHudSubtitle, s.mode, t]);
   const loopHudRef = useRef({ spec: loopHudSpec, locale: hudLocale });
   loopHudRef.current = { spec: loopHudSpec, locale: hudLocale };
   /** The HUD of a frame of `engine`'s run (null without the HUD), for the recorder and the fast export. */
@@ -4528,6 +4536,11 @@ export default function Simulator() {
       frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
       segmentsLeft: t("Simulator.canvasSegmentsLeft"),
       hitNext: t("Simulator.canvasHitNext"),
+      sortedLabel: t("ColourSort.canvasSortedLabel"), // --- plate-redesign --- (Colour Sort's counter and verdict in the head block)
+      sortedVerdict: t("ColourSort.canvasSortedVerdict"),
+      growShare: t("Simulator.canvasGrowShare"), // --- plate-redesign --- (Grow's and Lines' counters in the head block)
+      stringsLabel: t("Simulator.canvasStringsLabel"),
+      teleportsLabel: t("Simulator.canvasTeleportsLabel"), // --- plate-redesign ---
       segmentsClearedLabel: (total) => t("Simulator.canvasSegmentsClearedLabel", { total }), // --- plate-redesign --- (the labels over the house look's results)
       hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
       locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
@@ -4597,6 +4610,8 @@ export default function Simulator() {
       madeItHome: (n) => t("Simulator.canvasMpMadeItHome", { count: n, name: ballNameRef.current.trim() || DEFAULT_GERALD_NAME }),
       madeItHomeSub: (clones) => t("Simulator.canvasMpMadeItHomeSub", { count: clones }),
       madeItHomeLost: (lost) => t("Simulator.canvasMpMadeItHomeLost", { count: lost }), // --- review fix (modes-gerald-odd) ---
+      homeVerdict: t("Simulator.canvasMpHomeVerdict"), // --- plate-redesign ---
+      homeOfClones: (clones) => t("Simulator.canvasMpHomeOfClones", { count: clones }), // --- plate-redesign ---
       // --- jdm-double-pendulum ---
       dpDone: t("Simulator.canvasDpDone"),
       dpPlucks: (n) => t("Simulator.canvasDpPlucks", { count: n }),
@@ -4637,6 +4652,7 @@ export default function Simulator() {
         warningTop: t("Simulator.canvasPlWarningTop"),
         warningBottom: t("Simulator.canvasPlWarningBottom"),
         layersLeft: (n) => fill("Simulator.canvasPlLayersLeft", { count: n }),
+        layersLabel: t("Simulator.canvasPlLayersLabel"), // --- plate-redesign --- (the label over the head block's counter)
         freedom: t("Simulator.canvasPlFreedom"),
         freedomSub: (hits, seconds) => t("Simulator.canvasPlFreedomSub", { hits, seconds }),
       },

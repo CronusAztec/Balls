@@ -83,6 +83,25 @@ export interface LoopHudSpec {
    * title dimmed away from the double slit) leaves it full. The page sets it with the title; missing: the mode's own title.
    */
   customTitle?: boolean;
+  /**
+   * --- plate-redesign --- The house look's words when no title was typed: the mode's default hook (the message
+   * `ClipHooks.<modeId>`; "" for a mode that has none: no hook) and the quiet line over it (a typed subtitle, or ""). The
+   * page sets it only while the title is the mode's own; missing: a title was typed, and the house look shows the title
+   * and the subtitle (`loopHudHouseWords()`). The other looks never read it: they keep their loop words.
+   */
+  house?: { hook: string; sub: string };
+}
+
+/**
+ * --- plate-redesign --- What the house look's head block says for a loop HUD: the hook, the quiet line over it and how
+ * strong the hook is. A typed title wins (it is the hook, with the subtitle, while the HUD's own frame shows them: `shown`
+ * is the frame's title, subtitle and title alpha); with none, the mode's default hook at full strength, or nothing for a
+ * mode without one. The lines come back as they were written (the loop HUD's own are lower case), with single spaces.
+ */
+export function loopHudHouseWords(spec: Pick<LoopHudSpec, "title" | "subtitle" | "house">, shown: { title: string; subtitle: string; titleAlpha?: number }): { hook: string; sub: string; alpha: number } {
+  const plain = (line: string | undefined) => (line ?? "").replace(/\s+/g, " ").trim();
+  if (spec.house) return { hook: plain(spec.house.hook), sub: plain(spec.house.sub), alpha: 1 };
+  return { hook: shown.title ? plain(spec.title) : "", sub: shown.subtitle ? plain(spec.subtitle) : "", alpha: shown.titleAlpha ?? 1 };
 }
 
 /** Translation keys (namespace `LoopHud`) of the modes with words of their own; any other mode's title is its name. */

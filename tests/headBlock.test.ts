@@ -9,6 +9,7 @@ import { clipFont, textFont } from "@/lib/recording/clipText";
 import {
   HEAD,
   HEAD_STAGE,
+  HEAD_TICK,
   beginHead,
   counterOfText,
   counterReserve,
@@ -25,6 +26,7 @@ import {
   headPlace,
   headPreview,
   headStage,
+  headTick,
   headRightWidth,
   publishHead,
   publishedHead,
@@ -622,5 +624,105 @@ describe("the compositor draws the published head block at export resolution", (
     publishHead(source, null);
     expect(frameOf(1080, 1080, source).ctx.calls.map((c) => c.name)).toEqual(before);
     expect(imageOf(frameOf(1080, 1080, source), source)).toEqual([0, 0, 1080, 1080]);
+  });
+});
+
+describe("the counter's tick (--- plate-redesign --- the feed's strength)", () => {
+  const frameAt = (frame: HeadFrame, ms: number | undefined, value: string) => {
+    beginHead(frame, undefined, "en", ms);
+    handCounter({ value, unit: "/ 7", label: "rings left" });
+    endHead();
+    return frame.tick ?? 0;
+  };
+
+  it("is whole at the change and gone in HEAD_TICK.ms", () => {
+    expect(HEAD_TICK).toEqual({ ms: 240, step: 0.16, rest: 480, quiet: 300 });
+    expect(headTick(0)).toBe(1);
+    expect(headTick(120)).toBeCloseTo(0.25, 9);
+    expect(headTick(239)).toBeLessThan(0.001);
+    for (const ms of [240, 1000, -1, Number.NaN]) expect(headTick(ms)).toBe(0);
+  });
+
+  it("ticks when the count changes, on the simulation clock, and not for the run's first count", () => {
+    const frame = emptyHead();
+    expect(frameAt(frame, 0, "7")).toBe(0);
+    expect(frameAt(frame, 500, "7")).toBe(0);
+    expect(frameAt(frame, 1000, "6")).toBe(1);
+    expect(frameAt(frame, 1120, "6")).toBeCloseTo(0.25, 9);
+    expect(frameAt(frame, 1240, "6")).toBe(0);
+    // the same frame drawn again (a paused clip) keeps its tick
+    expect(frameAt(frame, 1120, "6")).toBe(0); // (the clock ran back: a new run, whose first count does not tick)
+    expect(frameAt(frame, 2000, "5")).toBe(1);
+    expect(frameAt(frame, 2000, "5")).toBe(1);
+  });
+
+  it("does not tick for a count that runs: a change within HEAD_TICK.quiet ms of the last starts none, and never for a time or a decimal", () => {
+    const frame = emptyHead();
+    frameAt(frame, 0, "1");
+    expect(frameAt(frame, 1000, "2")).toBe(1);
+    expect(frameAt(frame, 1100, "3")).toBeCloseTo(headTick(100), 9); // (the tick that runs plays out: it does not start over)
+    expect(frameAt(frame, 1300, "4")).toBe(0);
+    expect(frameAt(frame, 1479, "5")).toBe(0);
+    expect(frameAt(frame, 1480, "6")).toBe(0); // (the rest is over, but the count still runs: it stands at its size and is read)
+    // a count that changes every frame never ticks again, for as long as it runs
+    let last = 1480;
+    for (let ms = 1500; ms < 4000; ms += 16) expect(frameAt(frame, (last = ms), String(ms))).toBe(0);
+    // once it has stood for HEAD_TICK.quiet ms, the next change ticks
+    expect(frameAt(frame, last + HEAD_TICK.quiet - 1, "7")).toBe(0);
+    expect(frameAt(frame, last + 2 * HEAD_TICK.quiet - 1, "8")).toBe(1);
+    // two calm changes less than HEAD_TICK.rest apart: one tick, played out
+    const calm = emptyHead();
+    frameAt(calm, 0, "1");
+    expect(frameAt(calm, 1000, "2")).toBe(1);
+    expect(frameAt(calm, 1000 + HEAD_TICK.quiet, "3")).toBe(0);
+    expect(frameAt(calm, 1000 + HEAD_TICK.quiet + HEAD_TICK.rest, "4")).toBe(1);
+    const clock = emptyHead();
+    frameAt(clock, 0, "0.0");
+    for (let ms = 16; ms < 2000; ms += 16) expect(frameAt(clock, ms, (ms / 1000).toFixed(1))).toBe(0);
+    const time = emptyHead();
+    frameAt(time, 0, "0:07");
+    expect(frameAt(time, 1000, "0:08")).toBe(0);
+    const grouped = emptyHead();
+    frameAt(grouped, 0, "1\u00a0204");
+    expect(frameAt(grouped, 1000, "1\u00a0205")).toBe(1);
+  });
+
+  it("does not tick without a clock (a still, a frame from a test), and a frame with no counter keeps none", () => {
+    const frame = emptyHead();
+    frameAt(frame, undefined, "7");
+    expect(frameAt(frame, undefined, "6")).toBe(0);
+    expect(frameAt(frame, Number.NaN, "5")).toBe(0);
+    beginHead(frame, undefined, "en", 100);
+    expect(endHead()!.tick).toBe(0);
+  });
+
+  it("draws the numeral a step larger from its own right end on the baseline, and leaves the hook where it was", () => {
+    const g = headPlace(1080, 1920).geometry;
+    const draw = (tick: number) => {
+      const frame = emptyHead();
+      beginHead(frame, undefined, "en");
+      handHook("Will it get out?");
+      handCounter({ value: "6", unit: "/ 7", label: "rings left" });
+      endHead();
+      frame.tick = tick;
+      const canvas = fakeCanvas(1080, 1920);
+      const rect = drawHead(canvas.ctx as unknown as CanvasRenderingContext2D, frame, g);
+      return { calls: canvas.ctx.calls, rect, lay: headLayout(canvas.ctx as unknown as CanvasRenderingContext2D, frame, g) };
+    };
+    const still = draw(0);
+    const ticking = draw(1);
+    expect(still.calls.some((c) => c.name === "scale")).toBe(false);
+    const scales = ticking.calls.filter((c) => c.name === "scale").map((c) => c.args);
+    expect(scales).toEqual([[1 + HEAD_TICK.step, 1 + HEAD_TICK.step]]);
+    const at = ticking.calls.findIndex((c) => c.name === "scale");
+    expect(ticking.calls[at - 1].name).toBe("translate");
+    expect((ticking.calls[at - 1].args as number[])[1]).toBe(g.base);
+    expect((ticking.calls[at - 1].args as number[])[0]).toBeLessThan(g.x1); // (the numeral's right end: left of its unit)
+    // the hook's lines, size and place are the same with and without the tick
+    expect(ticking.lay).toEqual(still.lay);
+    const words = (calls: typeof still.calls) => calls.filter((c) => c.name === "fillText" && c.args[0] === "Will it get out?").map((c) => c.args);
+    expect(words(ticking.calls)).toEqual(words(still.calls));
+    expect(ticking.rect).toEqual(still.rect);
+    expect(ticking.calls.filter((c) => c.name === "save").length).toBe(ticking.calls.filter((c) => c.name === "restore").length);
   });
 });

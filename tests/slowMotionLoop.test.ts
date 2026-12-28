@@ -684,17 +684,17 @@ describe("the badges with Slow motion off (--- slow-motion ---): the real-time b
       return texts;
     };
     // on (the default, repaid 1): the old tag
-    expect(draw(0.25)).toEqual(["SLOW-MO x0.25"]);
-    expect(draw(0.25, 1)).toEqual(["SLOW-MO x0.25"]);
+    expect(draw(0.25)).toEqual(["Slow-mo x0.25"]);
+    expect(draw(0.25, 1)).toEqual(["Slow-mo x0.25"]);
     expect(draw(1)).toEqual([]);
     // off, live: the engine's dilation of 0.25 is repaid with four steps a frame – no tag; a 2^-20 one the same
     expect(draw(0.25, 0.25)).toEqual([]);
     expect(draw(2 ** -20, 2 ** -20)).toEqual([]);
     // a bounce-math "timeScale" rule of 0.5 on top (the view's 0.125) is the visitor's own slow motion: it stays
-    expect(draw(0.125, 0.25)).toEqual(["SLOW-MO x0.5"]);
+    expect(draw(0.125, 0.25)).toEqual(["Slow-mo x0.5"]);
     // a step scale that is no share (0, negative, NaN) changes nothing
-    expect(draw(0.25, 0)).toEqual(["SLOW-MO x0.25"]);
-    expect(draw(0.25, NaN)).toEqual(["SLOW-MO x0.25"]);
+    expect(draw(0.25, 0)).toEqual(["Slow-mo x0.25"]);
+    expect(draw(0.25, NaN)).toEqual(["Slow-mo x0.25"]);
   });
 
   it("mirrors the switch in data attributes: none at all while it is on, the clock's numbers while it is off", () => {

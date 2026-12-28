@@ -1,4 +1,8 @@
+import { CLIP, CLIP_SET } from "@/lib/clipLook"; // --- plate-redesign ---
 import type { PaintPoint, PaintProgressView } from "@/lib/physics/modes/paint";
+import { clipFont } from "./clipType"; // --- plate-redesign ---
+import { drawHouseRimPulse } from "./houseFeed"; // --- plate-redesign ---
+import { houseRingReach, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * --- paint-full --- Canvas drawing of Paint's progress and its full canvas (lib/physics/modes/paint.ts), on top of the trail
@@ -92,7 +96,7 @@ let specks: Int16Array = new Int16Array(0);
 let speckColourOf: Int32Array = new Int32Array(0);
 let speckColours: string[] = [];
 let speckCount = 0;
-let specksOf: { grid: Uint8Array | null; doneMs: number; points: number } = { grid: null, doneMs: NaN, points: -1 };
+let specksOf: { grid: Uint8Array | null; doneMs: number; points: number; look: string } = { grid: null, doneMs: NaN, points: -1, look: "" };
 
 function findSpecks(grid: Uint8Array, size: number) {
   const c = size / 2;
@@ -119,7 +123,7 @@ function findSpecks(grid: Uint8Array, size: number) {
  * Each speck's colour: the colour of the stroke point nearest its cell (world px, the circle's box from `x0`, `y0` in cells of
  * `cell`), or the wheel's colour round it when there are no points (or more specks × points than SPECK_COLOUR_BUDGET).
  */
-function colourSpecks(points: readonly PaintPoint[] | undefined, x0: number, y0: number, cell: number) {
+function colourSpecks(points: readonly PaintPoint[] | undefined, x0: number, y0: number, cell: number, house = false) {
   if (speckColourOf.length < speckCount) speckColourOf = new Int32Array(speckCount);
   speckColours = [];
   const index = new Map<string, number>();
@@ -134,22 +138,25 @@ function colourSpecks(points: readonly PaintPoint[] | undefined, x0: number, y0:
   };
   const n = points ? points.length : 0;
   const nearest = n > 0 && speckCount * n <= SPECK_COLOUR_BUDGET;
+  // --- plate-redesign --- (the house look: a speck takes the pigment of the stroke nearest it, by that point's index;
+  // with no points, or too many to search, the pigment the brush holds last: never the wheel)
+  const last = house ? paintHousePigment(Math.max(0, n - 1)) : "";
   for (let i = 0; i < speckCount; i++) {
     if (nearest) {
       const x = x0 + (specks[3 * i + 1] + 0.5) * cell;
       const y = y0 + (specks[3 * i + 2] + 0.5) * cell;
       let best = Infinity;
-      let colour = "";
+      let at = 0;
       for (let k = 0; k < n; k++) {
         const pt = points![k];
         const d = (pt.x - x) * (pt.x - x) + (pt.y - y) * (pt.y - y);
         if (d < best) {
           best = d;
-          colour = pt.color;
+          at = k;
         }
       }
-      speckColourOf[i] = colourIndex(colour);
-    } else speckColourOf[i] = colourIndex(`hsl(${Math.round((specks[3 * i] / SPECK_BUCKETS) * 360)}, 85%, 55%)`);
+      speckColourOf[i] = colourIndex(house ? paintHousePigment(at) : points![at].color);
+    } else speckColourOf[i] = colourIndex(house ? last : `hsl(${Math.round((specks[3 * i] / SPECK_BUCKETS) * 360)}, 85%, 55%)`);
   }
 }
 
@@ -157,22 +164,23 @@ function colourSpecks(points: readonly PaintPoint[] | undefined, x0: number, y0:
  * The full canvas: the specks the grid still has unpainted filled in at once, each a round dab in the colour of the stroke nearest
  * it (`points`, the run's stroke points; without them the wheel's colour round it), inside the circle, under a flash.
  */
-export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, size: number, view: PaintProgressView, o: PaintRenderOptions, points?: readonly PaintPoint[]) {
+export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, size: number, view: PaintProgressView, o: PaintRenderOptions, points?: readonly PaintPoint[], house?: Pick<HouseFrame, "line"> | null) {
   if (!view.done) return;
   const age = o.nowMs - view.doneMs;
   if (!(age >= 0)) return;
   const cell = (2 * o.radius) / size;
   const pointCount = points ? points.length : 0;
-  if (specksOf.grid !== grid || specksOf.doneMs !== view.doneMs || specksOf.points !== pointCount) {
+  const look = house ? "house" : ""; // --- plate-redesign --- (the house look's specks take the pigment of the stroke nearest each: found again when the look changes)
+  if (specksOf.grid !== grid || specksOf.doneMs !== view.doneMs || specksOf.points !== pointCount || specksOf.look !== look) {
     findSpecks(grid, size);
-    colourSpecks(points, o.cx - o.radius, o.cy - o.radius, cell);
-    specksOf = { grid, doneMs: view.doneMs, points: pointCount };
+    colourSpecks(points, o.cx - o.radius, o.cy - o.radius, cell, !!house);
+    specksOf = { grid, doneMs: view.doneMs, points: pointCount, look };
   }
   const dab = SPECK_DAB_CELLS * cell;
   ctx.save();
   // inside the circle only: a dab on the rim does not spill over the ring
   ctx.beginPath();
-  ctx.arc(o.cx, o.cy, o.radius, 0, TWO_PI);
+  ctx.arc(o.cx, o.cy, house ? Math.max(0, o.radius - house.line / 2) : o.radius, 0, TWO_PI); // (--- plate-redesign --- the house look's ring keeps its line)
   ctx.clip();
   ctx.globalAlpha = SPECK_ALPHA;
   for (let c = 0; c < speckColours.length; c++) {
@@ -190,7 +198,7 @@ export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, s
     ctx.fillStyle = speckColours[c];
     ctx.fill();
   }
-  if (age < FULL_FLASH_MS) {
+  if (age < FULL_FLASH_MS && !house /* --- plate-redesign --- (no flash in the house look: the ring's own moment says it) */) {
     ctx.globalAlpha = 0.4 * (1 - age / FULL_FLASH_MS);
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
@@ -200,6 +208,166 @@ export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, s
   ctx.restore();
 }
 
+// --- plate-redesign ---
+/*
+ * Paint in the house look (lib/clipLook.ts; only called there: Canvas.tsx keeps renderBudget.ts' PaintTrailLayer, the
+ * progress arc and the flash for every other look). Paint is flat colour:
+ *  - One pigment at a time, from the look's ordered set in its order (bone left out: it is the brush): the brush is
+ *    loaded with vermilion, then cobalt, then amber, and so on, every PAINT_HOUSE_RUN stroke points
+ *    (`paintHousePigment()`). The physics gives every point a hue of its own wheel (a third of a degree a point); that
+ *    colour is left there and mapped here by the point's index, so the live canvas, the fast export and the render queue
+ *    lay the same pigment on the same point.
+ *  - The stroke is as wide as the ball, opaque, at full strength, a newer one over an older: exactly the dabs the
+ *    coverage counts. So the picture shows the share the counter says, and a full canvas is a filled disc. No line work,
+ *    no tint under it, no blending.
+ *  - The ball is the brush: a flat disc in the wall colour (Canvas.tsx), which reads on every pigment, with no tail: the
+ *    wet stroke behind it is its tail.
+ *  - No arc round the ring and no number in the picture: the share is the head block's counter. A milestone and the full
+ *    canvas are the ring's own moment (houseFeed.ts `drawHouseRimPulse()`); no flash.
+ */
+/** Stroke points laid in one pigment before the next is taken. */
+export const PAINT_HOUSE_RUN = 900;
+/** The pigments the brush is loaded with, in their order: the look's ordered set without bone, the brush's own colour. */
+export const PAINT_HOUSE_PIGMENTS: readonly string[] = CLIP_SET.filter((c) => c !== CLIP.bone);
+/** The widest layer kept (device px); past it the strokes are drawn straight onto the canvas every frame. */
+const PAINT_HOUSE_LAYER_PX = 4096;
+
+/** The pigment the brush lays at stroke point `index`: a new one of PAINT_HOUSE_PIGMENTS every PAINT_HOUSE_RUN points. */
+export function paintHousePigment(index: number): string {
+  const run = Math.floor(Math.max(0, index) / PAINT_HOUSE_RUN) || 0;
+  return PAINT_HOUSE_PIGMENTS[run % PAINT_HOUSE_PIGMENTS.length];
+}
+
+type HouseLayerContext = Pick<CanvasRenderingContext2D, "setTransform" | "clearRect" | "beginPath" | "moveTo" | "lineTo" | "arc" | "stroke" | "fill" | "lineWidth" | "lineCap" | "lineJoin" | "strokeStyle" | "fillStyle" | "globalAlpha">;
+interface HouseLayerCanvas {
+  width: number;
+  height: number;
+  getContext(kind: "2d"): HouseLayerContext | null;
+}
+const defaultHouseCanvas = (size: number): HouseLayerCanvas => {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  return c as unknown as HouseLayerCanvas;
+};
+
+/** Whether point `j` is joined to the one before it: a step longer than three dabs is a leap (a respawn), not a stroke. */
+function paintJoined(points: readonly PaintPoint[], j: number): boolean {
+  const dx = points[j].x - points[j - 1].x;
+  const dy = points[j].y - points[j - 1].y;
+  const reach = 6 * Math.max(points[j].r, points[j - 1].r, 1);
+  return dx * dx + dy * dy <= reach * reach;
+}
+
+/**
+ * The strokes of points `from` …, flat: a round-ended band as wide as the dab the coverage counts, opaque, in the pigment
+ * of each point (`paintHousePigment()`); a point that is not joined to the one before it (the first, a respawn) is one dab.
+ */
+export function strokePaintHouse(g: HouseLayerContext, points: readonly PaintPoint[], from: number) {
+  g.globalAlpha = 1;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (let j = Math.max(0, from); j < points.length; j++) {
+    const pt = points[j];
+    const pigment = paintHousePigment(j);
+    if (j === 0 || !paintJoined(points, j)) {
+      g.fillStyle = pigment;
+      g.beginPath();
+      g.arc(pt.x, pt.y, pt.r, 0, TWO_PI);
+      g.fill();
+      continue;
+    }
+    g.strokeStyle = pigment;
+    g.lineWidth = 2 * pt.r;
+    g.beginPath();
+    g.moveTo(points[j - 1].x, points[j - 1].y);
+    g.lineTo(pt.x, pt.y);
+    g.stroke();
+  }
+}
+
+/**
+ * The house look's painting as one layer over the ring's bounding square (device px), after the pattern of
+ * renderBudget.ts' PaintTrailLayer: every frame lays only the points since the last one into it and draws it with one
+ * drawImage, clipped inside the ring's line. Laid again from the first point when the run restarts (`generation`), the
+ * points are fewer than laid, or the ring, the pixel ratio or the line changed.
+ */
+export class PaintHouseLayer {
+  private layer: HouseLayerCanvas | null = null;
+  private g: HouseLayerContext | null = null;
+  /** Points already laid into the layer. */
+  stamped = 0;
+  private generation = NaN;
+  private key = "";
+  private px = 0;
+
+  constructor(private readonly makeCanvas: (size: number) => HouseLayerCanvas = defaultHouseCanvas) {}
+
+  draw(ctx: CanvasRenderingContext2D, points: readonly PaintPoint[], generation: number, cx: number, cy: number, R: number, dpr: number, h: Pick<HouseFrame, "line">) {
+    const inside = Math.max(0, R - h.line / 2);
+    const ox = Math.floor((cx - R) * dpr) / dpr;
+    const oy = Math.floor((cy - R) * dpr) / dpr;
+    const px = Math.max(1, Math.ceil((cx + R - ox) * dpr), Math.ceil((cy + R - oy) * dpr));
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, inside, 0, TWO_PI);
+    ctx.clip();
+    if (!(px <= PAINT_HOUSE_LAYER_PX)) {
+      this.release();
+      strokePaintHouse(ctx, points, 0);
+      ctx.restore();
+      return;
+    }
+    if (!this.layer || this.px !== px) {
+      this.layer = this.makeCanvas(px);
+      this.g = this.layer.getContext("2d");
+      this.px = px;
+      this.stamped = 0;
+      this.generation = NaN;
+    }
+    const g = this.g;
+    if (!g) {
+      ctx.restore();
+      return;
+    }
+    const key = `${ox}|${oy}|${dpr}`;
+    if (generation !== this.generation || points.length < this.stamped || key !== this.key) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, px, px);
+      this.stamped = 0;
+      this.generation = generation;
+      this.key = key;
+    }
+    if (this.stamped < points.length) {
+      g.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr);
+      strokePaintHouse(g, points, this.stamped);
+      this.stamped = points.length;
+    }
+    ctx.drawImage(this.layer as unknown as CanvasImageSource, ox, oy, px / dpr, px / dpr);
+    ctx.restore();
+  }
+
+  /** Lets the layer's pixels go (another mode, another look, a picture). */
+  release() {
+    this.layer = null;
+    this.g = null;
+    this.stamped = 0;
+    this.generation = NaN;
+    this.key = "";
+    this.px = 0;
+  }
+}
+
+/** A milestone passed, or the canvas full, as the ring's own moment in the house look (the full canvas heavier). */
+export function drawPaintHouseMoment(ctx: CanvasRenderingContext2D, view: PaintProgressView, o: PaintRenderOptions, h: HouseFrame) {
+  const at = view.done ? view.doneMs : view.milestoneMs;
+  if (!Number.isFinite(at)) return;
+  drawHouseRimPulse(ctx, o.cx, o.cy, o.radius, o.nowMs - at, houseRingReach(o.cx, o.cy, o.radius, o.radius + 0.09 * h.side, o.cx, o.cy, h), h, view.done ? 2.2 : 1.2);
+}
+// --- end plate-redesign ---
+
 /**
  * A counter pill above the ring (Paint's painted share, Lines' strings, Portal's teleports): white or `color` text on a dark plate,
  * centred on (`cx`, `y`), swelling by `pop` (0–1) for a moment as it changes. Returns nothing; screen space.
@@ -207,7 +375,7 @@ export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, s
 export function drawTopPill(ctx: CanvasRenderingContext2D, text: string, cx: number, y: number, fs: number, color: string, pop = 0, glow = false) {
   ctx.save();
   const size = fs * (1 + 0.18 * pop);
-  ctx.font = `bold ${size.toFixed(1)}px sans-serif`;
+  ctx.font = clipFont(Number(size.toFixed(1))); // --- plate-redesign --- (the clip's face)
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const w = ctx.measureText(text).width + 0.9 * size;

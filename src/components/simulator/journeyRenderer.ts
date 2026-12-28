@@ -10,6 +10,7 @@ import type { JourneyStageKind } from "@/lib/physics/journey/sequence";
 import { STAGE_COLORS, type StagePainter } from "@/lib/physics/journey/stage";
 import { ACCENT } from "@/lib/site";
 import { drawGlassShards, drawGlassWorld, type GlassRenderOptions } from "./glassRenderer";
+import { capitalFirst } from "./clipType"; // --- plate-redesign ---
 import { DEFAULT_MULTIPLIER_LABELS, type MultiplierLabels } from "./multiplierRenderer";
 
 /**
@@ -125,7 +126,7 @@ export class JourneyLayer implements StagePainter {
     g.wallColor = opts.wallColor;
     g.wallThickness = opts.wallThickness;
     g.showGlow = opts.showGlow;
-    g.homeLabel = labels.home;
+    g.homeLabel = capitalFirst(labels.home); // --- plate-redesign --- (the multipliers' word is lower case now: a door's name takes its capital here)
     g.multLabels = opts.multLabels ?? DEFAULT_MULTIPLIER_LABELS;
     ctx.save();
     // Stage markers: a faint dashed line where each stage begins and its number and name at the wall.

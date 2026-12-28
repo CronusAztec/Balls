@@ -1,0 +1,150 @@
+import fs from "fs";
+import path from "path";
+import { describe, expect, it } from "vitest";
+import { HOUSE_MODES } from "@/lib/clipLook";
+import { loopHudHouseWords } from "@/lib/loop/hud";
+import { LOOP_HUD_TEXT_MAX } from "@/lib/loop/loopSettings";
+import { MODE_IDS } from "@/lib/physics/types";
+import { HEAD, counterReserve, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
+import type { ClipMeasurer } from "@/lib/recording/clipText";
+
+/*
+ * --- plate-redesign --- The default hooks (the build's decision 12): the namespace `ClipHooks`, one message per mode id.
+ * In the house look, with the Loop HUD on and no title typed, the head block's hook is the mode's message; a typed title
+ * wins; a mode without a message shows no hook; the other looks keep their loop words.
+ *
+ * Every mode drawn in the house look (lib/clipLook.ts HOUSE_MODES) has its hook in en, pl and es, and each fits the head
+ * block: one line at 112 px or two at 96 px beside the mode's own counter, at most 22 characters a line.
+ *
+ * A lane that adds a mode to HOUSE_MODES adds its hook to the three message files and its counter to COUNTERS below.
+ */
+
+const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+const LOCALES = ["en", "pl", "es"] as const;
+const messages = Object.fromEntries(LOCALES.map((locale) => [locale, JSON.parse(read(`messages/${locale}.json`)) as Record<string, Record<string, string>>]));
+
+/**
+ * The widest counter each mode shows beside its hook while it runs: the numeral at its widest (`counterReserve()` keeps
+ * that room), the unit, and the label's message in the `Simulator` namespace (or, written `Namespace.key`, in the mode's own).
+ */
+const COUNTERS: Record<string, { value: string; unit: string; label: string }> = {
+  classic: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
+  accumulation: { value: "000", unit: "", label: "canvasFrozenLabel" },
+  multiply: { value: "000", unit: "/ 200", label: "canvasBalls" },
+  target: { value: "00", unit: "", label: "canvasHitNext" },
+  shatter: { value: "00", unit: "/ 00", label: "canvasRingsLeft" },
+  colorMatch: { value: "00", unit: "/ 00", label: "canvasSegmentsLeft" },
+  grow: { value: "100", unit: "%", label: "canvasGrowShare" },
+  lines: { value: "000", unit: "/ 000", label: "canvasStringsLabel" },
+  paint: { value: "100", unit: "%", label: "canvasPainted" },
+  portal: { value: "000", unit: "", label: "canvasPortalTeleports" },
+  powerLayers: { value: "000", unit: "/ 400", label: "canvasPlLayersLabel" },
+  multipliers: { value: "0000", unit: "", label: "canvasMpHome" },
+  colourSort: { value: "000", unit: "/ 000", label: "ColourSort.canvasSortedLabel" },
+  conveyor: { value: "00", unit: "/ 00", label: "Conveyor.canvasOutWord" },
+};
+
+/**
+ * A measurer with the faces' advances: the clip face (Archivo at 62 % width, weight 600) sets these hooks at 0.28 to
+ * 0.36 em a glyph, measured in Chromium over the three locales (the widest: "One ball becomes how many?", 0.362 em); 0.38
+ * leaves a margin. Its figures are 0.41 em (a 132 px numeral: 54.6 px). The text face (Archivo, the label) is taken at
+ * 0.52 em.
+ */
+function faces(): ClipMeasurer {
+  return {
+    font: "",
+    measureText(text: string) {
+      const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1] ?? 10);
+      const clip = this.font.includes("Archivo Clip");
+      let em = 0;
+      for (const ch of text) em += /\d/.test(ch) ? 0.415 : clip ? 0.38 : 0.52;
+      return { width: em * size } as TextMetrics;
+    },
+  };
+}
+
+const g = headPlace(1080, 1920).geometry;
+const LINE_MAX = 22;
+
+describe("the default hooks (ClipHooks)", () => {
+  it("has one message per mode of the house look, in en, pl and es, and none for anything that is no mode", () => {
+    for (const locale of LOCALES) {
+      const hooks = messages[locale].ClipHooks;
+      expect(hooks, locale).toBeTruthy();
+      for (const mode of HOUSE_MODES) expect(typeof hooks[mode] === "string" && hooks[mode].trim().length > 0, `${locale} ClipHooks.${mode}`).toBe(true);
+      for (const key of Object.keys(hooks)) expect((MODE_IDS as readonly string[]).includes(key), `${locale} ClipHooks.${key} is a mode id`).toBe(true);
+      expect(Object.keys(hooks)).toEqual(Object.keys(messages.en.ClipHooks));
+    }
+  });
+
+  it("is a question or a claim in sentence case: no exclamation mark, no capitals for emphasis, no dash, nothing the loop HUD would cut", () => {
+    for (const locale of LOCALES) {
+      for (const [mode, hook] of Object.entries(messages[locale].ClipHooks)) {
+        const at = `${locale} ClipHooks.${mode}: ${hook}`;
+        expect(hook, at).not.toMatch(/[!¡;()–—]| - /u);
+        expect(hook.length, at).toBeLessThanOrEqual(LOOP_HUD_TEXT_MAX);
+        expect(hook, at).toBe(hook.trim().replace(/\s+/g, " "));
+        const first = /\p{L}/u.exec(hook)![0];
+        expect(first, at).toBe(first.toLocaleUpperCase(locale));
+        for (const word of hook.split(" ")) expect(word.length > 1 && /\p{L}/u.test(word) && word === word.toLocaleUpperCase(locale), `${at} (${word})`).toBe(false);
+        expect(hook, at).not.toMatch(/\{|\[/); // (no arguments: the canvas draws the message as it is)
+      }
+    }
+  });
+
+  it("fits the head block beside the mode's counter: one line, or two at 96 px, at most 22 characters a line, nothing cut", () => {
+    for (const mode of HOUSE_MODES) expect(COUNTERS[mode], `tests/clipHooks.test.ts COUNTERS needs the counter of "${mode}"`).toBeTruthy();
+    for (const locale of LOCALES) {
+      for (const mode of HOUSE_MODES) {
+        const hook = messages[locale].ClipHooks[mode];
+        const row = COUNTERS[mode];
+        const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
+        const label = messages[locale][space][key];
+        expect(typeof label, `${locale} ${space}.${key}`).toBe("string");
+        const counter: HeadCounter = { value: row.value, unit: row.unit, label };
+        const head: HeadContent = { hook, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null };
+        const lay = headLayout(faces(), head, g);
+        const at = `${locale} ClipHooks.${mode}: ${hook} -> ${JSON.stringify(lay.lines)} at ${lay.size}`;
+        expect(lay.lines.length, at).toBeGreaterThanOrEqual(1);
+        expect(lay.lines.length, at).toBeLessThanOrEqual(2);
+        expect(lay.size, at).toBeGreaterThanOrEqual(HEAD.hookTwo);
+        expect(lay.lines.join(" "), at).toBe(hook);
+        for (const line of lay.lines) expect(line.length, at).toBeLessThanOrEqual(LINE_MAX);
+        expect(lay.leftWidth, at).toBeGreaterThan(0.5 * (g.x1 - g.x0)); // (the counter leaves the hook more than half the block)
+      }
+    }
+  });
+});
+
+describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
+  const shown = { title: "classic", subtitle: "the rule", titleAlpha: 0.4 };
+
+  it("says the mode's default hook at full strength when no title was typed, and only a typed subtitle", () => {
+    expect(loopHudHouseWords({ title: "Classic", subtitle: "the rule", house: { hook: "Will it get out?", sub: "" } }, shown)).toEqual({ hook: "Will it get out?", sub: "", alpha: 1 });
+    expect(loopHudHouseWords({ title: "Classic", subtitle: "my line", house: { hook: "Will  it get out? ", sub: " my  line" } }, shown)).toEqual({ hook: "Will it get out?", sub: "my line", alpha: 1 });
+  });
+
+  it("shows no hook for a mode without one: not the mode's name, not its loop words", () => {
+    expect(loopHudHouseWords({ title: "Grow", subtitle: "every bounce makes it bigger", house: { hook: "", sub: "" } }, shown)).toEqual({ hook: "", sub: "", alpha: 1 });
+  });
+
+  it("lets a typed title win: the title and the subtitle as they were written, while the HUD's own frame shows them", () => {
+    expect(loopHudHouseWords({ title: "  My own  hook", subtitle: "and a line" }, shown)).toEqual({ hook: "My own hook", sub: "and a line", alpha: 0.4 });
+    expect(loopHudHouseWords({ title: "My own hook", subtitle: "and a line" }, { title: "", subtitle: "" })).toEqual({ hook: "", sub: "", alpha: 1 });
+  });
+
+  it("is wired in the page and the canvas: the page hands the hook over only while no title is typed, the canvas draws it in the house look only", () => {
+    const page = read("src/components/simulator/Simulator.tsx");
+    expect(page).toContain("if (!loopHudWords || s.loopHudTitle) return loopHudWords;");
+    expect(page).toContain("const key = `ClipHooks.${s.mode}`;");
+    expect(page).toContain('return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle } };');
+    const canvas = read("src/components/simulator/Canvas.tsx");
+    expect(canvas).toContain("const words = loopHudHouseWords(hudSpec, hudFrame);");
+    expect(canvas).toContain('handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));');
+    expect(canvas.match(/= loopHudHouseWords\(/g)!.length).toBe(1);
+    expect(canvas.slice(canvas.indexOf("const words = loopHudHouseWords(") - 200, canvas.indexOf("const words = loopHudHouseWords("))).toContain("if (house && hudSpec) {");
+    // the other looks draw the loop HUD from the spec's title, as before: nothing but the house reader reads `house`
+    const hud = read("src/lib/loop/hud.ts");
+    expect(hud.match(/spec\.house/g)!.length).toBe(3);
+  });
+});

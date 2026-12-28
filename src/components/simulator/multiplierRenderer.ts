@@ -3,6 +3,10 @@ import { OB_BLOCKER, OB_BUMPER, OB_DIVIDER, OB_DOOR, OB_FLOOR, OB_FUNNEL, type G
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import type { Ball } from "@/lib/physics/types";
 import { inCaptionColumn } from "@/lib/captions";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { capitalFirst, clipFont, plainWords, sentenceCase, textFont } from "./clipType"; // --- plate-redesign --- (the shared type, the words' case)
+import { HOUSE_CROWD_TAILS, HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell } from "./houseFeed"; // --- plate-redesign ---
+import { houseFrame, houseSwarmTailFrom, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of the stat multipliers (lib/physics/multipliers.ts) and of the multipliers board
@@ -30,16 +34,18 @@ export interface MultiplierLabels {
   slowMo: (factor: string) => string;
 }
 
+// --- plate-redesign --- (plain words in lower case, as the messages' Simulator.canvasMp*: a badge or a line that starts
+// with one takes its capital where it is drawn)
 export const DEFAULT_MULTIPLIER_LABELS: MultiplierLabels = {
-  speed: "SPEED",
-  size: "SIZE",
-  damage: "DMG",
-  bounce: "BOUNCE",
-  gravity: "GRAV",
-  balls: "BALLS",
-  release: "RELEASE",
-  home: "HOME",
-  slowMo: (f) => `SLOW-MO ${f}`,
+  speed: "speed",
+  size: "size",
+  damage: "damage",
+  bounce: "bounce",
+  gravity: "gravity",
+  balls: "balls",
+  release: "release",
+  home: "home",
+  slowMo: (f) => `SLOW-MO ${f}`, // (the messages' word, which the panel's own copy names: sentence case where it is drawn)
 };
 
 export interface MultiplierRenderOptions {
@@ -58,6 +64,8 @@ export interface MultiplierRenderOptions {
    */
   quietTop?: number;
   quietBottom?: number;
+  /** --- plate-redesign --- The run's ball colour: every ball of the board in the house look (a clone's own colour is the old look's). */
+  ballColor?: string;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -94,7 +102,7 @@ export function gateLabel(kind: GateKind, factor: number, labels: MultiplierLabe
     case "reverse":
       return `÷${factor}`;
     case "release":
-      return labels.release;
+      return capitalFirst(labels.release); // --- plate-redesign --- (a line of its own: sentence case)
   }
 }
 
@@ -133,6 +141,261 @@ export function gateLabelHidden(y: number, size: number, top: number | undefined
   return y + size > top && y - size < bottom;
 }
 
+// --- plate-redesign ---
+/*
+ * The Multipliers board in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where the board,
+ * the balls and the HUD draw what they drew): bone lines, plain numerals and the balls, flat on the ground.
+ *  - Everything a ball can touch is a bone line at the look's weight: the side walls, the dividers, the funnels, the
+ *    floor, a closed door, a blocker. A peg is a bone disc, a bumper a bone ring. Nothing glows: a thing that was hit
+ *    swells and settles (houseFeed.ts), on the board's own ticks.
+ *  - A gate is a bar the balls fall through, so it is a guide: a 3 px bone bar across its slot with its numeral under
+ *    it in the clip's face (x2, x3, ÷2), and for a stat gate the stat's word beside the numeral in the dim grey. No
+ *    coloured band, no outline, no caps. A ball through a gate swells its bar. A release gate shows its door's next
+ *    opening as a numeral; its open door is a 3 px ghost.
+ *  - The physics gives every gate kind and every clone generation a colour of its own (MULTIPLIER_COLORS, CLONE_COLORS):
+ *    they stay there for the old look. Here every ball is the run's ball colour, a flat disc with a flat tail while
+ *    they are few (a swarm: the discs), with no streak, highlight or rim.
+ *  - HOME is a 3 px line the balls cross, which swells at every arrival, over the floor. No tinted zone, no dashed
+ *    line, no house, no number on the board: the balls home are the head block's counter and the ending its verdict
+ *    (Canvas.tsx), and there are no badges and no pill.
+ * Everything on the board's own clock (`view.tick`).
+ */
+/** A gate's numeral, as a share of the board's side, and the stat word beside it as a share of the numeral. */
+const HOUSE_GATE_NUMERAL = 0.058;
+const HOUSE_GATE_WORD = 0.6;
+
+/** A gate's numeral ("x2", "x1.5", "÷2"; a release gate has none) and the stat's word beside it ("" for a count gate). */
+export function gateHouseParts(kind: GateKind, factor: number, labels: MultiplierLabels): { numeral: string; word: string } {
+  switch (kind) {
+    case "count":
+      return { numeral: `x${factor}`, word: "" };
+    case "speed":
+      return { numeral: `x${factor}`, word: labels.speed };
+    case "size":
+      return { numeral: `x${factor}`, word: labels.size };
+    case "damage":
+      return { numeral: `x${factor}`, word: labels.damage };
+    case "reverse":
+      return { numeral: `÷${factor}`, word: "" };
+    case "release":
+      return { numeral: "", word: labels.release };
+  }
+}
+
+/** The house look's result under the verdict: the balls home, over the clones they came from ("of 255 clones") and the lost balls after them. */
+export function multipliersHouseResult(home: number, ofClones: string, lost: string): { value: string; label: string } {
+  const label = plainWords(ofClones);
+  return { value: String(home), label: lost ? `${label} · ${lost.charAt(0).toLocaleLowerCase()}${lost.slice(1)}` : label };
+}
+
+function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o: MultiplierRenderOptions, labels: MultiplierLabels, viewTop: number, viewBottom: number, h: HouseFrame) {
+  const board = view.board;
+  if (!board) return;
+  const { left, right } = board;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.lineCap = "butt";
+  ctx.lineJoin = "miter";
+  // the side walls
+  ctx.strokeStyle = h.color;
+  ctx.lineWidth = h.line;
+  ctx.beginPath();
+  ctx.moveTo(left, Math.max(viewTop, board.originY - board.side));
+  ctx.lineTo(left, Math.min(viewBottom, board.floorY));
+  ctx.moveTo(right, Math.max(viewTop, board.originY - board.side));
+  ctx.lineTo(right, Math.min(viewBottom, board.floorY));
+  ctx.stroke();
+  // the gates: a 3 px bar across the slot, its numeral under it
+  const numeral = Math.max(10, HOUSE_GATE_NUMERAL * board.side);
+  const inset = h.line;
+  ctx.textBaseline = "alphabetic";
+  for (let g = 0; g < board.gates.length; g++) {
+    const gate = board.gates[g];
+    if (gate.y + 2 * numeral < viewTop || gate.y - board.rowGap > viewBottom) continue;
+    const x0 = gate.x0 + inset;
+    const x1 = gate.x1 - inset;
+    if (!(x1 > x0)) continue;
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.moveTo(x0, gate.y);
+    ctx.lineTo(x1, gate.y);
+    ctx.stroke();
+    // (a ball through it: the bar swells to the weight of a line and settles)
+    const pass = houseSwell(agoMs(view, gate.lastPassTick), HOUSE_STRIKE.ms);
+    if (pass > 0) {
+      ctx.lineWidth = h.hair + (HOUSE_STRIKE.swell * h.line - h.hair) * pass;
+      ctx.beginPath();
+      ctx.moveTo(x0, gate.y);
+      ctx.lineTo(x1, gate.y);
+      ctx.stroke();
+    }
+    const parts = gateHouseParts(gate.kind, gate.factor, labels);
+    let digits = parts.numeral;
+    if (gate.kind === "release" && !gate.open && view.tickMs > 0) {
+      const t = (view.tick * view.tickMs) / 1000;
+      const wait = gate.period - ((((t + gate.phase) % gate.period) + gate.period) % gate.period);
+      digits = `${Math.max(0, wait).toFixed(1)} s`; // (the door's timer with its unit)
+    }
+    let size = numeral;
+    const gap = parts.word && digits ? 0.22 * size : 0;
+    const widthAt = (fs: number) => {
+      let w = 0;
+      if (digits) {
+        ctx.font = clipFont(Number(fs.toFixed(1)));
+        w += ctx.measureText(digits).width;
+      }
+      if (parts.word) {
+        ctx.font = textFont(Number((HOUSE_GATE_WORD * fs).toFixed(1)));
+        w += ctx.measureText(parts.word).width + (digits ? 0.22 * fs : 0);
+      }
+      return w;
+    };
+    const room = x1 - x0 - 2 * h.hair;
+    let tw = widthAt(size);
+    if (tw > room && tw > 0) {
+      size *= room / tw;
+      tw = widthAt(size);
+    }
+    const ly = gate.y + h.line + 0.86 * size;
+    if (gateLabelHidden(ly - 0.4 * size, size, o.quietTop, o.quietBottom)) continue;
+    let x = (x0 + x1) / 2 - tw / 2;
+    ctx.textAlign = "left";
+    if (digits) {
+      ctx.font = clipFont(Number(size.toFixed(1)));
+      ctx.fillStyle = h.color;
+      ctx.fillText(digits, x, ly);
+      x += ctx.measureText(digits).width + (gap > 0 ? 0.22 * size : 0);
+    }
+    if (parts.word) {
+      ctx.font = textFont(Number((HOUSE_GATE_WORD * size).toFixed(1)));
+      ctx.fillStyle = CLIP.dim;
+      ctx.fillText(parts.word, x, ly);
+    }
+  }
+  // the obstacles
+  for (let i = 0; i < board.obstacles.length; i++) {
+    const ob = board.obstacles[i];
+    const kind = board.kind[i];
+    const reach = ob.kind === "circle" ? ob.radius : ob.halfLength + ob.thickness;
+    if (ob.y + reach < viewTop || ob.y - reach > viewBottom) continue;
+    const hitAge = agoMs(view, board.hitTick[i]);
+    if (ob.kind === "circle") {
+      const swell = houseSwell(hitAge, HOUSE_STRIKE.ms);
+      const r = ob.radius * (1 + 0.25 * swell);
+      ctx.beginPath();
+      if (kind === OB_BUMPER) {
+        // a bumper: a ring (it throws the ball back), a peg: a disc
+        const w = Math.min(h.line, 0.6 * ob.radius);
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = w;
+        ctx.arc(ob.x, ob.y, Math.max(0.5, r - w / 2), 0, TWO_PI);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = h.color;
+        ctx.arc(ob.x, ob.y, r, 0, TWO_PI);
+        ctx.fill();
+      }
+      continue;
+    }
+    segmentEndpoints(ob, ends);
+    if (kind === OB_DOOR) {
+      const open = board.enabled[i] !== 1;
+      ctx.strokeStyle = open ? CLIP.ghost : h.color;
+      ctx.lineWidth = open ? h.hair : Math.max(h.line, ob.thickness);
+      ctx.beginPath();
+      ctx.moveTo(ends.x1, ends.y1);
+      ctx.lineTo(ends.x2, ends.y2);
+      ctx.stroke();
+      continue;
+    }
+    let weight = h.line;
+    if (kind === OB_BLOCKER) {
+      const blocker = board.blockers[board.ref[i]];
+      if (!blocker || blocker.broken) continue;
+      weight = Math.max(h.line, ob.thickness);
+      const fs = Math.max(9, 0.6 * numeral);
+      ctx.font = clipFont(Number(fs.toFixed(1)));
+      ctx.fillStyle = h.color;
+      ctx.textAlign = "center";
+      ctx.fillText(`${Math.ceil(blocker.hp)}`, ob.x, ob.y - weight / 2 - 0.3 * fs);
+      ctx.strokeStyle = h.color;
+      ctx.lineWidth = weight;
+      ctx.beginPath();
+      ctx.moveTo(ends.x1, ends.y1);
+      ctx.lineTo(ends.x2, ends.y2);
+      ctx.stroke();
+      drawHouseStrike(ctx, ends.x1, ends.y1, ends.x2, ends.y2, agoMs(view, blocker.lastHitTick), { line: weight, color: h.color });
+      continue;
+    }
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    ctx.moveTo(ends.x1, ends.y1);
+    ctx.lineTo(ends.x2, ends.y2);
+    ctx.stroke();
+    if (kind !== OB_FLOOR && kind !== OB_DIVIDER && kind !== OB_FUNNEL) continue;
+    drawHouseStrike(ctx, ends.x1, ends.y1, ends.x2, ends.y2, hitAge, h);
+  }
+  // HOME: the line the balls cross, swelling at every arrival
+  if (board.homeY < viewBottom) {
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.moveTo(left, board.homeY);
+    ctx.lineTo(right, board.homeY);
+    ctx.stroke();
+    const arrive = houseSwell(agoMs(view, view.homeTick), HOUSE_STRIKE.ms);
+    if (arrive > 0) {
+      ctx.lineWidth = h.hair + (HOUSE_STRIKE.swell * h.line - h.hair) * arrive;
+      ctx.beginPath();
+      ctx.moveTo(left, board.homeY);
+      ctx.lineTo(right, board.homeY);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+const houseTrailPoint = { ball: null as Ball | null };
+const houseTrailAt = (i: number) => {
+  const b = houseTrailPoint.ball!;
+  return b.trail[(b.trailIndex + i) % b.trail.length];
+};
+
+function drawBallsHouse(ctx: CanvasRenderingContext2D, balls: readonly Ball[], o: MultiplierRenderOptions, viewTop: number, viewBottom: number) {
+  const n = balls.length;
+  const color = o.ballColor || CLIP.vermilion;
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  // the tails while the balls are a few (houseFeed.ts HOUSE_CROWD_TAILS: a crowd is its discs, not a cluster of spikes)
+  if (o.showTrails && n <= HOUSE_CROWD_TAILS) {
+    for (let i = 0; i < n; i++) {
+      const b = balls[i];
+      const len = b.trail.length;
+      if (len < 2 || b.y + 6 * b.radius < viewTop || b.y - 6 * b.radius > viewBottom) continue;
+      houseTrailPoint.ball = b;
+      drawHouseTail(ctx, len, houseTrailAt, b.radius, color, 0.8, houseSwarmTailFrom(len, n));
+    }
+    houseTrailPoint.ball = null;
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const b = balls[i];
+    if (b.y + b.radius < viewTop || b.y - b.radius > viewBottom) continue;
+    ctx.moveTo(b.x + b.radius, b.y);
+    ctx.arc(b.x, b.y, b.radius, 0, TWO_PI);
+    any = true;
+  }
+  if (any) ctx.fill();
+  ctx.restore();
+}
+// --- end plate-redesign ---
+
 /**
  * The board, in world space (the caller translated the canvas by −cameraY). Only the rows on screen are drawn.
  * `viewTop` / `viewBottom` are the world y range the canvas shows.
@@ -140,6 +403,12 @@ export function gateLabelHidden(y: number, size: number, top: number | undefined
 export function drawMultipliersBoard(ctx: CanvasRenderingContext2D, view: MultipliersView, o: MultiplierRenderOptions, labels: MultiplierLabels, viewTop: number, viewBottom: number) {
   const board = view.board;
   if (!board) return;
+  // --- plate-redesign --- (the house look: bone lines and plain numerals)
+  const house = houseFrame();
+  if (house) {
+    drawBoardHouse(ctx, view, o, labels, viewTop, viewBottom, house);
+    return;
+  }
   const { left, right } = board;
   const bw = right - left;
   const thickness = Math.max(1.5, o.wallThickness);
@@ -188,11 +457,11 @@ export function drawMultipliersBoard(ctx: CanvasRenderingContext2D, view: Multip
     }
     // Shrunk to fit its slot; an outline instead of a blur keeps it readable and cheap (a blur only while it flashes).
     let size = gate.kind === "count" ? 1.35 * fs : fs;
-    ctx.font = `900 ${size.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(size.toFixed(1)), 700);
     const tw = ctx.measureText(text).width;
     if (tw > w - 6) {
       size *= (w - 6) / tw;
-      ctx.font = `900 ${size.toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number(size.toFixed(1)), 700);
     }
     const lx = gate.x0 + (gate.x1 - gate.x0) / 2;
     const ly = gate.y + 0.15 * bandH + 0.5 * size;
@@ -291,7 +560,7 @@ export function drawMultipliersBoard(ctx: CanvasRenderingContext2D, view: Multip
         }
         ctx.stroke();
       }
-      ctx.font = `900 ${Math.max(9, 0.03 * board.side).toFixed(1)}px sans-serif`;
+      ctx.font = textFont(Number(Math.max(9, 0.03 * board.side).toFixed(1)), 700);
       ctx.fillStyle = "#ffffff";
       ctx.globalAlpha = 1;
       ctx.fillText(`${Math.ceil(blocker.hp)}`, ob.x, ob.y - ob.thickness - 0.018 * board.side);
@@ -330,11 +599,11 @@ export function drawMultipliersBoard(ctx: CanvasRenderingContext2D, view: Multip
     ctx.stroke();
     ctx.setLineDash([]);
     const hf = Math.max(14, 0.09 * board.side);
-    ctx.font = `900 ${hf.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(hf.toFixed(1)), 700);
     ctx.fillStyle = "#ffffff";
     ctx.shadowColor = MULTIPLIER_COLORS.balls;
     ctx.shadowBlur = 12 + 20 * flash;
-    ctx.fillText(`🏠 ${labels.home} ${view.home}`, left + bw / 2, board.homeY + h / 2);
+    ctx.fillText(capitalFirst(`${labels.home} ${view.home}`), left + bw / 2, board.homeY + h / 2); // --- plate-redesign --- (no emoji on the canvas, in any look)
     ctx.shadowBlur = 0;
   }
   ctx.restore();
@@ -356,6 +625,11 @@ for (let b = 0; b < 12; b++) RAINBOW_FILLS.push(`hsl(${b * 30}, 100%, 60%)`);
 export function drawMultipliersBalls(ctx: CanvasRenderingContext2D, balls: readonly Ball[], o: MultiplierRenderOptions, viewTop: number, viewBottom: number) {
   const n = balls.length;
   if (n === 0) return;
+  // --- plate-redesign --- (the house look: flat discs in the run's ball colour, flat tails while they are few)
+  if (houseFrame()) {
+    drawBallsHouse(ctx, balls, o, viewTop, viewBottom);
+    return;
+  }
   ctx.save();
   // Trails of the first few balls.
   if (o.showTrails) {
@@ -489,10 +763,10 @@ export function drawPickupOrbs(ctx: CanvasRenderingContext2D, mv: MultiplierView
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 ${(0.62 * r).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number((0.62 * r).toFixed(1)), 700);
     ctx.fillText(`x${orb.factor}`, orb.x, orb.y - 0.12 * r);
     ctx.fillStyle = color;
-    ctx.font = `800 ${(0.3 * r).toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number((0.3 * r).toFixed(1)), 700);
     ctx.fillText(pickupWord(orb.kind, labels), orb.x, orb.y + 0.42 * r);
   }
   ctx.restore();
@@ -537,6 +811,7 @@ function overlaps(x: number, y: number, w: number, h: number, r: HudRect | null 
 export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierView, labels: MultiplierLabels, x0: number, y0: number, side: number, nowMs: number, board: MultipliersView | null, avoid?: HudRect | null, top?: { bottom: number }, repaid = 1): number {
   if (top) top.bottom = 0; // --- review fix (modes-gerald-odd) ---
   if (!mv.active) return -1;
+  if (board && houseFrame()) return -1; // --- plate-redesign --- (the board in the house look: no badge, no pill: the head block has the count)
   ctx.save();
   const fs = Math.max(11, 0.034 * side);
   const pad = 0.025 * side;
@@ -554,11 +829,11 @@ export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierV
     const changed = mv.changedAt[key];
     const shown = key === "balls" ? mv.balls > 1 || changed > -Infinity || board !== null : value !== 1 || changed > -Infinity;
     if (!shown) continue;
-    const text = key === "balls" ? `${labels.balls} ${value}` : `${labels[key]} ${formatMultiplier(value)}`;
+    const text = capitalFirst(key === "balls" ? `${labels.balls} ${value}` : `${labels[key]} ${formatMultiplier(value)}`); // --- plate-redesign --- (sentence case)
     const age = nowMs - changed;
     const pop = age >= 0 && age < BADGE_POP_MS ? 1 + 0.2 * (1 - age / BADGE_POP_MS) * (1 - age / BADGE_POP_MS) : 1;
     const glow = age >= 0 && age < BADGE_GLOW_MS ? 1 - age / BADGE_GLOW_MS : 0;
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(fs.toFixed(1)), 700);
     const w = ctx.measureText(text).width + 1.2 * fs;
     if (x + w > x0 + side - pad && x > x0 + pad) {
       x = x0 + pad;
@@ -598,8 +873,10 @@ export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierV
   // (--- slow-motion --- with the switch off, only the share the page does not repay, rounded off at 1e-9; 1 repaid: the old tag)
   const shownDilation = repaid > 0 && repaid < 1 ? Math.round((mv.dilation / repaid) * 1e9) / 1e9 : mv.dilation;
   if (shownDilation < 1) {
-    const text = labels.slowMo(formatDilation(shownDilation));
-    ctx.font = `900 ${fs.toFixed(1)}px sans-serif`;
+    // --- plate-redesign --- (sentence case: the message keeps its capitals, which the panel's tip quotes; "SLOW-MO x0.25" is "Slow-mo x0.25")
+    const factor = formatDilation(shownDilation);
+    const text = capitalFirst(labels.slowMo(factor).split(factor).map((words) => sentenceCase(words)).join(factor));
+    ctx.font = textFont(Number(fs.toFixed(1)), 700);
     const w = ctx.measureText(text).width + 1.2 * fs;
     const sx = x0 + side - pad - w;
     const sy = overlaps(sx, y0 + pad, w, h, avoid) ? avoid!.y + avoid!.h + gap : y0 + pad;
@@ -619,9 +896,9 @@ export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierV
   if (board && board.board && board.board.homeY - board.cameraY > y0 + side - 0.12 * side) {
     const big = Math.max(16, 0.06 * side);
     const flash = Math.max(0, 1 - agoMs(board, board.homeTick) / 300);
-    const text = `🏠 ${board.home}`;
+    const text = capitalFirst(`${labels.home} ${board.home}`); // --- plate-redesign --- (the word in place of the emoji house)
     ctx.globalAlpha = 1;
-    ctx.font = `900 ${big.toFixed(1)}px sans-serif`;
+    ctx.font = textFont(Number(big.toFixed(1)), 700);
     const w = ctx.measureText(text).width + big;
     const hh = 1.5 * big;
     const bx = x0 + pad;

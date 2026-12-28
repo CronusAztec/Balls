@@ -1,6 +1,10 @@
 import type { Ball } from "@/lib/physics/types";
 import { GROW_MILESTONES, type GrowView } from "@/lib/physics/modes/grow";
 import { DEFAULT_GROW_RAMP, parseRamp, rampColor } from "@/lib/physics/growFill";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont } from "./clipType"; // --- plate-redesign ---
+import { drawHouseRimPulse } from "./houseFeed"; // --- plate-redesign ---
+import { drawHouseRing, houseFrame, houseRingReach } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- loop-foundation --- Grow's fill-and-loop look (lib/physics/modes/grow.ts runs it): the ball's colour by its size along
@@ -115,23 +119,77 @@ function lastFillOf(view: GrowView): number {
 }
 // --- end grow-fill-clip ---
 
+// --- plate-redesign ---
+/*
+ * Grow in the house look (lib/clipLook.ts; `houseFrame()` is null in every other look, where everything above and below
+ * draws what it drew): a flat disc in a bone ring, and nothing else.
+ *  - No wash inside the ring, no halo round it, no meter and no number over the ball: the share is the head block's
+ *    counter (Canvas.tsx hands it over) and the disc itself is the meter.
+ *  - The ball is one flat disc in one colour for the whole run, its tail thinner as it grows and gone before it is half
+ *    the ring (`growHouseTail()`). Colour by Size is a hue that changes on a bounce, which
+ *    the look never draws: with it on the disc is the look's one hot colour, vermilion; with it off, the ball's own.
+ *  - A contact marker is one 3 px ring that widens once from where the ball struck. The struck stretch of the ring swells
+ *    by the canvas' own hit (ringHouseRenderer.ts `drawHouseHits()`).
+ *  - A quarter passed and a fill are the ring's moment: it swells whole and throws one 3 px ring (houseFeed.ts
+ *    `drawHouseRimPulse()`), a fill heavier than a quarter. No white flash, no shockwaves.
+ *  - The end is the full disc in its ring, under the verdict.
+ */
+/** A contact marker's ring in the house look: from this share of the square's side to this one, however long the marker lives. */
+export const GROW_HOUSE_MARKER = { from: 0.012, to: 0.07, minMs: 360 } as const;
+/** How much thicker than its line the ring swells at a quarter and at a fill (in lines). */
+export const GROW_HOUSE_SWELL = { quarter: 1.2, fill: 2.2 } as const;
+
+/** The tail leaves the disc when it fills this share of what it can grow to. */
+export const GROW_HOUSE_TAIL_UNTIL = 0.45;
+
+/**
+ * How broad the disc's tail is at its head in the house look: nearly the disc's own width while it is small, nothing from
+ * GROW_HOUSE_TAIL_UNTIL of its cap (by the square of the share: broad at the start, gone before the disc is a blob).
+ */
+export function growHouseTail(radius: number, cap: number): number {
+  if (!(radius > 0)) return 0;
+  const share = cap > 0 ? Math.min(1, radius / cap) : 0;
+  return radius * Math.max(0, 1 - (share / GROW_HOUSE_TAIL_UNTIL) ** 2);
+}
+
+/** The disc's colour in the house look: vermilion with Colour by Size on, else the ball's own. */
+export function growHouseColor(ball: Pick<Ball, "color">, look: GrowLook | null): string {
+  return look && look.hue ? CLIP.vermilion : ball.color || CLIP.vermilion;
+}
+// --- end plate-redesign ---
+
 export class GrowLayer {
   /** True when Grow draws the balls itself: colour by size, or the loop's hold / shrink (a solid disc). */
   drawsBodies(look: GrowLook | null, view: GrowView): boolean {
+    if (houseFrame()) return true; // --- plate-redesign --- (the house look: always the flat disc, and no tail behind it)
     return (!!look && look.hue) || (view.onFill !== "stay" && (view.phase === "hold" || view.phase === "shrink" || view.phase === "done"));
   }
 
   /** A ball's colour: along the ramp by r / cap with colour by size, else its own. */
   colorOf(ball: Ball, view: GrowView, look: GrowLook | null): string {
+    if (houseFrame()) return growHouseColor(ball, look); // --- plate-redesign --- (one colour for the whole run)
     if (!look || !look.hue || !(view.cap > 0)) return ball.color;
     return rampColor(look.ramp, ball.radius / view.cap);
   }
 
-  /** The contact markers alive at `nowMs` (simulation ms): rings fading out over the lifetime, under the balls. */
-  drawMarkers(ctx: CanvasRenderingContext2D, view: GrowView, look: GrowLook, nowMs: number, color: string) {
+  /** The contact markers alive at `nowMs` (simulation ms): rings fading out over the lifetime, under the balls (`cx`, `cy`: the picture's centre, for the house look's ring). */
+  drawMarkers(ctx: CanvasRenderingContext2D, view: GrowView, look: GrowLook, nowMs: number, color: string, cx = NaN, cy = NaN) {
     const life = 1000 * look.markerLife;
     if (!look.markers || !(life > 0)) return;
     const m = view.markers;
+    // --- plate-redesign --- the house look: one 3 px ring in the wall colour, widening once from the contact, inside the picture
+    const h = houseFrame();
+    if (h) {
+      const span = Math.max(GROW_HOUSE_MARKER.minMs, life);
+      const from = GROW_HOUSE_MARKER.from * h.side;
+      const to = GROW_HOUSE_MARKER.to * h.side;
+      for (let i = 0; i < m.count; i++) {
+        const age = nowMs - m.ts[i];
+        if (age < 0 || age >= span) continue;
+        drawHouseRing(ctx, m.xs[i], m.ys[i], from, Number.isFinite(cx) && Number.isFinite(cy) ? houseRingReach(m.xs[i], m.ys[i], from, to, cx, cy, h) : to, age / span, h);
+      }
+      return;
+    }
     ctx.save();
     ctx.lineWidth = MARKER_LINE;
     ctx.strokeStyle = color;
@@ -155,6 +213,7 @@ export class GrowLayer {
   drawWorld(ctx: CanvasRenderingContext2D, view: GrowView, balls: readonly Ball[], nowMs: number, color: string, cx: number, cy: number) {
     const R = view.ring;
     if (!(R > 0)) return;
+    if (houseFrame()) return; // --- plate-redesign --- (the house look: no wash, no halo, no meter: the disc and the head block's counter)
     const f = growMeterShare(view, balls); // --- review fix (B5) --- (full within 1.5 px of the cap)
     const fill = lastFillOf(view);
     const burst = fill >= 0 ? growBurstAt(nowMs - fill) : null;
@@ -216,6 +275,17 @@ export class GrowLayer {
    */
   drawEffects(ctx: CanvasRenderingContext2D, view: GrowView, nowMs: number, color: string, cx: number, cy: number, balls: readonly Ball[] = []) {
     const R = view.ring;
+    // --- plate-redesign --- the house look: a quarter passed and a fill as the ring's own moment, flat (no number here)
+    const h = houseFrame();
+    if (h) {
+      if (!(R > 0)) return;
+      const reach = houseRingReach(cx, cy, R, R + 0.09 * h.side, cx, cy, h);
+      const fillAt = lastFillOf(view);
+      const fillAge = fillAt >= 0 ? nowMs - fillAt : -1;
+      if (fillAge >= 0 && drawHouseRimPulse(ctx, cx, cy, R, fillAge, reach, h, GROW_HOUSE_SWELL.fill) > 0) return;
+      if (view.milestoneMs >= 0 && pulseOf(view, nowMs) !== null) drawHouseRimPulse(ctx, cx, cy, R, nowMs - view.milestoneMs, reach, h, GROW_HOUSE_SWELL.quarter);
+      return;
+    }
     // --- review fix (B5) --- the number "63%" inside the ring under its top edge, white over the ball (no words: it reads the same
     // in every language): clear of the captions' band over the ring, and only where a fill can happen
     const pulse = R > 0 ? pulseOf(view, nowMs) : null; // --- grow-chimes ---
@@ -226,7 +296,7 @@ export class GrowLayer {
       const fs = Math.max(12, 0.16 * R) * pop;
       ctx.save();
       ctx.globalAlpha = 0.92;
-      ctx.font = `bold ${Math.round(fs)}px sans-serif`;
+      ctx.font = clipFont(Math.round(fs)); // --- plate-redesign --- (the clip's face)
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.lineJoin = "round";

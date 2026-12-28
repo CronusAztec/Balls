@@ -3,6 +3,7 @@ import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/c
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { CONTACT_LOG_CAPACITY, type WallContactLog } from "@/lib/physics/wobble";
 import { clipFont } from "./clipType";
+import { HOUSE_START_MS, houseStart, houseStartWeight, houseSwell } from "./houseFeed";
 
 /*
  * --- plate-redesign --- The ring family in the house look (lib/clipLook.ts): Classic, the model for the other modes, and
@@ -13,9 +14,11 @@ import { clipFont } from "./clipType";
  *  - Everything a ball can touch is a line of the look's weight (8 px at 1080) in the wall colour (bone). The thing to hit
  *    next is the full colour, what waits is that colour mixed 38 % into the ground, what is broken or done stays as a ghost
  *    (3 px, or a flat ghost disc for a frozen ball): the last frame still shows the run.
- *  - A hit is an event, and it is flat: the struck stretch of the ring swells to twice its weight in the full colour and
- *    settles (`drawHouseHits`); a ring that breaks flashes whole, flies apart in flat pieces of its own line and throws one
- *    3 px ring that widens once (`drawHouseRingBreak`). No blur, no confetti, no flash of the frame.
+ *  - A hit is an event, and it is flat: the struck stretch of the ring swells to three times its weight in the full colour
+ *    and settles (`drawHouseHits`); a ring that breaks flashes whole, flies apart in long flat pieces of its own line and
+ *    throws one 3 px ring that widens once (`drawHouseRingBreak`). No blur, no confetti, no flash of the frame. What any
+ *    mode of the look can call for the same strength (the tail, the launch, a struck straight wall, the feed's numbers)
+ *    is houseFeed.ts.
  *  - Colour says one thing. One subject: vermilion. Sides (Color Match's colours): the ordered set, by the colour's index,
  *    the ball and the segments it matches in the same pigment. An ordered series (Shatter's rings): the ramp.
  *  - The end: the ball's last stretch and its way out as one 3 px line that fades towards its old end (`drawHousePath`).
@@ -43,7 +46,7 @@ interface ArcPath {
 export interface HouseFrame {
   /** The short side of the world (px): what the weights are measured on. */
   side: number;
-  /** Everything a ball can touch (8 px at 1080). */
+  /** Everything a ball can touch (8 px at 1080; heavier while the run's start is still on it: `struck`). */
   line: number;
   /** Guides and ghosts (3 px at 1080). */
   hair: number;
@@ -53,17 +56,28 @@ export interface HouseFrame {
   ground: string;
   /** A thing that waits its turn: the wall colour mixed 38 % into the ground. */
   waiting: string;
+  /** How much of the run's start is left on the field, 1 in the first frame to 0 (houseFeed.ts `houseStart()`): `line` carries it. */
+  struck: number;
+  /** How long the run has gone on (simulation ms; Infinity for a frame of no run: a still, the idle stage). */
+  runMs: number;
 }
 
-const frame: HouseFrame = { side: 0, line: 0, hair: 0, color: CLIP.bone, ground: CLIP.ground, waiting: clipWaiting() };
+const frame: HouseFrame = { side: 0, line: 0, hair: 0, color: CLIP.bone, ground: CLIP.ground, waiting: clipWaiting(), struck: 0, runMs: Infinity };
 let open = false;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Opens the house look for the frame that follows, in a world of `side` px with walls of `color` on `ground`. */
-export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground): HouseFrame {
+/**
+ * Opens the house look for the frame that follows, in a world of `side` px with walls of `color` on `ground`, `runMs` into
+ * its run (simulation ms; leave it out for a frame of no run). While the run's start is on the field (houseFeed.ts
+ * `houseStart()`) every line is that much of HOUSE_START.swell lines heavier, so the renderers that draw with `line` are
+ * struck with the canvas' own walls.
+ */
+export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground, runMs = Infinity): HouseFrame {
   frame.side = Number.isFinite(side) && side > 0 ? side : 0;
-  frame.line = clipLine(frame.side);
+  frame.runMs = runMs >= 0 ? runMs : Infinity;
+  frame.struck = houseStart(frame.runMs);
+  frame.line = houseStartWeight(clipLine(frame.side), frame.struck);
   frame.hair = clipHair(frame.side);
   frame.color = HEX.test(color) ? color : CLIP.bone;
   frame.ground = HEX.test(ground) ? ground : CLIP.ground;
@@ -101,11 +115,11 @@ function hash01(a: number, b: number): number {
 /* ------------------------------------------------------------------ a hit */
 
 /** How long a struck stretch of a ring stays swollen (simulation ms). */
-export const HOUSE_HIT_MS = 240;
+export const HOUSE_HIT_MS = 340;
 /** The stretches drawn in one frame at most (the newest): a swarm's hundred hits a frame stay cheap. */
 export const HOUSE_HIT_CAP = 24;
 /** The stretch: its half length as a share of the square's side, and how much thicker than the line it starts. */
-export const HOUSE_HIT = { half: 0.06, swell: 1.6 } as const;
+export const HOUSE_HIT = { half: 0.085, swell: 2.2 } as const;
 
 /**
  * Up to this many hits inside HOUSE_HIT_MS swell in full; past it every swell shrinks in step with the count
@@ -124,16 +138,16 @@ export function houseHitCalm(hits: number): number {
  */
 export function houseHitShape(ageMs: number, h: Pick<HouseFrame, "side" | "line">, calm = 1): { half: number; width: number } | null {
   if (!(ageMs >= 0) || ageMs >= HOUSE_HIT_MS) return null;
-  const k = ageMs / HOUSE_HIT_MS;
-  const left = (1 - k) * (1 - k);
+  const left = houseSwell(ageMs, HOUSE_HIT_MS); // (houseFeed.ts: the one curve of every hit in the look)
   return { half: HOUSE_HIT.half * h.side * (0.55 + 0.45 * left), width: h.line * (1 + HOUSE_HIT.swell * left * calm) };
 }
 
 /**
- * Every bounce off a ring, as an event: the stretch of the ring the ball struck swells to more than twice its weight in the
- * full wall colour and settles in HOUSE_HIT_MS. Read from the engine's contact log (wall, angle and simulation time of every
+ * Every bounce off a ring, as an event: the stretch of the ring the ball struck swells to more than three times its weight
+ * in the full wall colour and settles in HOUSE_HIT_MS, long and heavy enough to read at the size of a phone's feed. Read from the engine's contact log (wall, angle and simulation time of every
  * contact: the wobble's own record), the newest HOUSE_HIT_CAP of them; a ring that has broken since draws none. With more
- * than HOUSE_HIT_CALM of them at once (a swarm) each swells less.
+ * than HOUSE_HIT_CALM of them at once (a swarm) each swells less. `gone(wall, angle)` says a contact struck something that is
+ * no longer there (Color Match's segment that the hit matched: `houseMatchGone()`): it draws none.
  */
 export function drawHouseHits(
   ctx: CanvasRenderingContext2D,
@@ -144,6 +158,7 @@ export function drawHouseHits(
   cx: number,
   cy: number,
   h: HouseFrame,
+  gone?: (wall: number, angle: number) => boolean,
 ): number {
   let drawn = 0;
   const oldest = log.oldestSerial();
@@ -169,7 +184,7 @@ export function drawHouseHits(
     const w = log.wall[i];
     const wall = walls[w];
     const shape = houseHitShape(age, h, calm);
-    if (!wall || !(wall.radius > 0) || broken.has(w) || !shape) continue;
+    if (!wall || !(wall.radius > 0) || broken.has(w) || !shape || gone?.(w, log.angle[i])) continue;
     const half = Math.min(0.5, shape.half / wall.radius);
     ctx.lineWidth = shape.width;
     ctx.beginPath();
@@ -181,28 +196,70 @@ export function drawHouseHits(
   return drawn;
 }
 
+/** A struck ring answers whole: this many lines heavier at the hit, settling with the stretch (`houseRingsStruck()`). */
+export const HOUSE_HIT_RING = 1.6;
+
+/**
+ * How much of a hit each ring still carries, for the canvas to draw the whole ring heavier by: `out[w]` is the swell left
+ * (0 to 1, the hits' own curve, calmed like the stretches when a swarm strikes) of the newest hit on ring `w`, for the
+ * first `rings` rings. The struck stretch says where the ball hit; the ring's own weight says that it was hit, at the size
+ * of a phone's feed. A hit before `fromMs` (the run's start, which strikes every line itself) rings no ring: one event at
+ * a time. Returns `out`.
+ */
+export function houseRingsStruck(log: WallContactLog, nowMs: number, rings: number, out: number[], fromMs = HOUSE_START_MS): number[] {
+  out.length = Math.max(0, rings);
+  out.fill(0);
+  const oldest = log.oldestSerial();
+  let live = 0;
+  for (let s = log.serial - 1; s >= oldest && live < HOUSE_HIT_CAP; s--) {
+    const age = nowMs - log.timeMs[s % CONTACT_LOG_CAPACITY];
+    if (age < 0) continue;
+    if (age >= HOUSE_HIT_MS) break;
+    live++;
+  }
+  if (live === 0) return out;
+  const calm = houseHitCalm(live);
+  let seen = 0;
+  for (let s = log.serial - 1; s >= oldest && seen < HOUSE_HIT_CAP; s--) {
+    const i = s % CONTACT_LOG_CAPACITY;
+    const age = nowMs - log.timeMs[i];
+    if (age < 0) continue;
+    if (age >= HOUSE_HIT_MS) break;
+    seen++;
+    const w = log.wall[i];
+    if (!(w >= 0 && w < out.length) || log.timeMs[i] < fromMs) continue;
+    const left = houseSwell(age, HOUSE_HIT_MS) * calm;
+    if (left > out[w]) out[w] = left;
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ a ring breaks */
 
 /** How long a breaking ring's pieces fly (simulation ms), and for how long of that the whole ring flashes first. */
-export const HOUSE_BREAK_MS = 620;
-export const HOUSE_BREAK_FLASH_MS = 80;
-/** The pieces a ring breaks into. */
-export const HOUSE_BREAK_PIECES = 22;
-/** How far the pieces and the one ring travel, as shares of the square's side. */
-export const HOUSE_BREAK = { pieces: 0.075, ring: 0.1 } as const;
+export const HOUSE_BREAK_MS = 900;
+export const HOUSE_BREAK_FLASH_MS = 110;
+/** The pieces a ring breaks into: few and long, so each one is a shape at the size of a phone's feed. */
+export const HOUSE_BREAK_PIECES = 12;
+/**
+ * How far the pieces and the one ring travel, as shares of the square's side, and how many line weights thick the whole
+ * ring flashes first. The one ring never leaves the picture's square: the frame's edge would cut it to a stray arc.
+ */
+export const HOUSE_BREAK = { pieces: 0.15, ring: 0.26, flash: 2 } as const;
 
 /** The widening ring of a break `ageMs` old: its radius and how strong it is; null before or after. */
 export function houseBreakRing(radius: number, ageMs: number, side: number): { r: number; alpha: number } | null {
   if (!(radius > 0) || !(ageMs >= 0) || ageMs >= HOUSE_BREAK_MS) return null;
   const k = ageMs / HOUSE_BREAK_MS;
   const ease = 1 - (1 - k) * (1 - k) * (1 - k);
-  return { r: radius + HOUSE_BREAK.ring * side * ease, alpha: 0.7 * (1 - k) };
+  const room = Math.max(0, side / 2 - clipHair(side) - radius); // (what is left of the picture's square outside the ring)
+  return { r: radius + Math.min(HOUSE_BREAK.ring * side, room) * ease, alpha: 0.8 * (1 - k) };
 }
 
 /**
  * A ring of `radius` broken `ageMs` ago, as the event a stranger reads as "one down": for HOUSE_BREAK_FLASH_MS the whole ring
- * in the full wall colour, thicker; then HOUSE_BREAK_PIECES flat pieces of its own line flying outwards, slowing, thinning
- * and fading; and one 3 px ring that widens once. `ring` (the ring's index) seeds the pieces, so every render agrees.
+ * in the full wall colour, HOUSE_BREAK.flash lines thick; then HOUSE_BREAK_PIECES long flat pieces of its own line flying
+ * outwards, slowing, thinning and fading; and one 3 px ring that widens once, as far as the picture's square lets it. `ring` (the ring's index) seeds the pieces, so every render agrees.
  */
 export function drawHouseRingBreak(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number, ageMs: number, ring: number, h: HouseFrame): void {
   const wave = houseBreakRing(radius, ageMs, h.side);
@@ -215,18 +272,18 @@ export function drawHouseRingBreak(ctx: CanvasRenderingContext2D, cx: number, cy
   ctx.strokeStyle = h.color;
   if (ageMs < HOUSE_BREAK_FLASH_MS) {
     ctx.globalAlpha = 1;
-    ctx.lineWidth = 1.5 * h.line;
+    ctx.lineWidth = HOUSE_BREAK.flash * h.line;
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, TWO_PI);
     ctx.stroke();
   } else {
     const fade = 1 - k;
-    ctx.lineWidth = Math.max(h.hair, h.line * (1 - 0.45 * k));
+    ctx.lineWidth = Math.max(h.hair, h.line * (1 - 0.4 * k));
     for (let i = 0; i < HOUSE_BREAK_PIECES; i++) {
       const at = ((i + 0.8 * hash01(ring, i)) / HOUSE_BREAK_PIECES) * TWO_PI;
-      const len = (0.07 + 0.11 * hash01(ring, 100 + i)) * (1 - 0.35 * k);
+      const len = (0.2 + 0.2 * hash01(ring, 100 + i)) * (1 - 0.3 * k);
       const far = 0.25 + 0.75 * hash01(ring, 200 + i);
-      const drift = (hash01(ring, 300 + i) - 0.5) * 0.22 * ease;
+      const drift = (hash01(ring, 300 + i) - 0.5) * 0.3 * ease;
       ctx.globalAlpha = Math.max(0, Math.min(1, fade * (1.25 - 0.5 * far)));
       ctx.beginPath();
       ctx.arc(cx, cy, radius + HOUSE_BREAK.pieces * h.side * far * ease, at + drift, at + drift + len);
@@ -397,13 +454,17 @@ interface CountdownView {
 
 /** The tile to hit next is this many line weights thick, so it reads at the size of a phone's feed. */
 export const HOUSE_TARGET_WEIGHT = 2.5;
+/** A hit on Countdown's ring: every waiting tile this many lines heavier at the hit, settling with its flash. */
+export const HOUSE_TARGET_RING = 1;
 
 /**
  * Countdown's ring (the canvas draws no wall under it): every number a stretch of the ring in the wall colour with its
  * number inside, the one to hit next vermilion and HOUSE_TARGET_WEIGHT lines thick with a flat pointer outside, a hit
  * one a 3 px ghost with a ghost number. A tile that was just hit flashes in the full wall colour and settles to its
  * ghost (`flash(true, n)`, 0 to 1 of the flash left), and a tile hit out of turn swells for its flash
- * (`flash(false, n)`): no colour changes for it and nothing shakes.
+ * (`flash(false, n)`): no colour changes for it and nothing shakes. The ring answers every hit whole: each tile that
+ * still waits is `rung` (0 to 1: what is left of the newest flash of either kind) of HOUSE_TARGET_RING lines heavier,
+ * so a bounce reads at the size of a phone's feed.
  */
 export function drawHouseCountdown(
   ctx: CanvasRenderingContext2D,
@@ -416,8 +477,10 @@ export function drawHouseCountdown(
   flash: (right: boolean, number: number) => number,
   arcs: ArcPath,
   h: HouseFrame,
+  rung = 0,
 ): void {
   const total = Math.max(1, view.total);
+  const ring = detail && !view.complete && rung > 0 ? HOUSE_TARGET_RING * Math.min(1, rung) : 0;
   const step = TWO_PI / total;
   const start = -Math.PI / 2;
   const gap = Math.min(0.035, 0.18 * step);
@@ -442,7 +505,7 @@ export function drawHouseCountdown(
     } else if (isTarget) {
       color = CLIP.vermilion;
       width = HOUSE_TARGET_WEIGHT * h.line;
-    } else if (wrong > 0) width = h.line * (1 + wrong);
+    } else width = h.line * (1 + wrong + ring);
     ctx.globalAlpha = 1;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
@@ -497,6 +560,19 @@ export function houseMatchColor(ballColor: string, segments: readonly Pick<Color
   }
   for (let i = 0; i < count && i < 64; i++) if (colorMatchColorOf(i, count).color === ballColor) return houseMatchPigment(i);
   return ballColor;
+}
+
+/**
+ * Whether the segment at `angle` of the ring (the ring's own angle: the picture's minus the ring's rotation) has been
+ * matched: a hit there struck what is gone, so it swells nothing (`drawHouseHits()`'s `gone`).
+ */
+export function houseMatchGone(segments: readonly Pick<ColorMatchSegment, "startAngle" | "endAngle" | "broken">[], angle: number): boolean {
+  if (!Number.isFinite(angle)) return false;
+  const a = ((angle % TWO_PI) + TWO_PI) % TWO_PI;
+  for (const seg of segments) {
+    if ((a >= seg.startAngle && a < seg.endAngle) || (a + TWO_PI >= seg.startAngle && a + TWO_PI < seg.endAngle)) return !!seg.broken;
+  }
+  return false;
 }
 
 /** A matched segment's piece flies for this long (simulation ms): ringModesRenderer.ts `SEGMENT_BURST_MS`. */

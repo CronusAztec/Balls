@@ -120,13 +120,13 @@ describe("the one predicate: does this run want the house look?", () => {
   });
 
   it("is drawn where a mode's renderer has the look: Classic and its ring family so far, each a mode of the catalog", () => {
-    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch"]);
+    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch", "grow", "lines", "paint", "portal", "powerLayers", "multipliers", "colourSort", "conveyor"]);
     for (const mode of HOUSE_MODES) {
       expect(MODE_IDS as readonly string[], mode).toContain(mode);
       expect(houseLookDraws(mode), mode).toBe(true);
     }
     // a mode that paints its own stage or its own HUD plays its own look in the theme's colours until its renderer has the look
-    for (const mode of ["beatMachine", "beatDrop", "battle", "journey", "fightLeague", "drawingMachine", "paint", "Classic", "", null, undefined]) expect(houseLookDraws(mode), String(mode)).toBe(false);
+    for (const mode of ["beatMachine", "beatDrop", "battle", "journey", "fightLeague", "drawingMachine", "Paint", "Classic", "", null, undefined]) expect(houseLookDraws(mode), String(mode)).toBe(false);
     for (const mode of MODE_IDS) expect(houseLookDraws(mode), mode).toBe(HOUSE_MODES.includes(mode));
   });
 
