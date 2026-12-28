@@ -204,7 +204,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
         </p>
       </div>
       <div className="export-result-actions">
-        <Button size="sm" variant="secondary" onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
+        <Button size="sm" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
         {onCopyLink && (
           <Button
             size="sm"

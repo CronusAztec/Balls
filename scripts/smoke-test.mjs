@@ -26913,8 +26913,12 @@ await smokeBlock("whole-run-export", async () => {
       }
       await p.waitForTimeout(500);
       long.fast = { status: await p.locator("[data-fast-export]").first().getAttribute("data-fast-export").catch(() => null), seconds: Number(await p.locator("[data-fast-export]").first().getAttribute("data-fast-seconds").catch(() => null)) };
-      long.after = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
       await p.screenshot({ path: path.join(outDir, "whole-run-export-1280x720.png") });
+      // --- plate-redesign --- the result stands where the run end stood until it is closed
+      long.resultInPlace = (await p.getByTestId("fast-export-result").isVisible()) && !(await button.isVisible().catch(() => false));
+      await p.getByTestId("export-result-close").click();
+      await button.waitFor({ timeout: 5000 }).catch(() => {});
+      long.after = { disabled: await button.isDisabled().catch(() => null), busy: await button.getAttribute("aria-busy").catch(() => "?") };
     } catch (err) {
       long.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -26928,9 +26932,9 @@ await smokeBlock("whole-run-export", async () => {
     `(${JSON.stringify({ error: long.error, end: long.end, fast: long.fast, file: long.file })})`,
   );
   check(
-    "whole-run-export: Export this run is off and busy while its export runs, and on again once it is done",
-    !long.error && long.before?.disabled === false && long.before.busy === null && long.during?.length === 1 && long.during[0] === "true/true" && long.after?.disabled === false && long.after.busy === null,
-    `(${JSON.stringify({ before: long.before, during: long.during, after: long.after })})`,
+    "whole-run-export: Export this run is off and busy while its export runs, the result takes its place, and with the result closed it is on again",
+    !long.error && long.before?.disabled === false && long.before.busy === null && long.during?.length === 1 && long.during[0] === "true/true" && long.resultInPlace === true && long.after?.disabled === false && long.after.busy === null,
+    `(${JSON.stringify({ before: long.before, during: long.during, resultInPlace: long.resultInPlace, after: long.after })})`,
   );
   // (b) the first run with no seed pinned, against its own seed's link: a plain load and one that plays on arrival
   const firstRun = async (k, arrival) => {
