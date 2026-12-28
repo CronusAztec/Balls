@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BOX_HOUSE_AIM, BOX_HOUSE_BREAK, boxHouseColor, boxHouseCorner, boxHouseCounter, drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "@/components/simulator/boxRenderer";
+import { BOX_HOUSE_AIM, BOX_HOUSE_BREAK, boxHouseColor, boxHouseCorner, boxHouseCounter, boxHouseOverMs, drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "@/components/simulator/boxRenderer";
 import { BRICK_HOUSE, BrickRebuildLayer, brickHouseCounter, type BrickRebuildRenderOptions } from "@/components/simulator/brickRebuildRenderer";
 import {
   BULLSEYE_HOUSE_BULL,
@@ -12,6 +12,7 @@ import {
   bullseyeHouseCounter,
   bullseyeHouseRing,
   bullseyeHouseVerdict,
+  bullseyeHouseWaiting,
   drawBullseyeHouse,
   drawBullseyeHouseEffects,
   type BullseyeRenderOptions,
@@ -24,23 +25,23 @@ import {
   drawCollideArena,
   drawCollideBodies,
   drawCollideOverlay,
-  type CollideLabelPlate,
   reserveCollideHouseCounter,
+  type CollideLabelPlate,
   type CollideRenderOptions,
 } from "@/components/simulator/collideRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, HOUSE_MODES, clipHair, clipLine, clipRamp, clipSetColor, clipWaiting } from "@/lib/clipLook";
+import { CLIP, HOUSE_MODES, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
 import { HUE_BUCKETS } from "@/lib/physics/modes/collide";
 import { BRICK_REBUILD_LOOK, BR_COLOURS } from "@/lib/physics/brickRebuildSettings";
 import { KIND_WALL, SHOT_LANDED } from "@/lib/physics/modes/bullseye";
 import type { ObstacleHit } from "@/lib/physics/types";
-import { settingsFromSearchParams } from "@/lib/settings";
 import { beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headOpen, headPlace } from "@/lib/recording/headBlock";
+import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
-
 import { hookFaces } from "./houseHookFit";
+
 /*
  * --- plate-redesign --- Bullseye, Brick Smash, Bouncing Shapes and Collision Playground in the house look
  * (bullseyeRenderer.ts, brickRebuildRenderer.ts, boxRenderer.ts, collideRenderer.ts): flat shapes of the look's two weights
@@ -293,6 +294,31 @@ describe("Bouncing Shapes in the house look", () => {
     expect(boxHouseCounter({ ...view, countdown: 0 }, "bounces left", "bounces")).toEqual({ value: String(view.totalHits), unit: "", label: "bounces" });
   });
 
+  it("ends on its tiles: with the last shape at 0 every one is back where it ended, lit and settling into its own colour, its 0 on it", () => {
+    const e = engineOf("box");
+    expect(step(e, () => e.getBoxView().doneCount >= 1, 60 * 120)).toBe(true);
+    expect(boxHouseOverMs(e.getBoxView())).toBe(-1); // (one still counts: the ghosts wait)
+    expect(step(e, () => boxHouseOverMs(e.getBoxView()) >= 0, 60 * 120)).toBe(true);
+    const view = e.getBoxView();
+    const h = beginHouse(1080, CLIP.bone, CLIP.ground, 60_000);
+    const tiles = (v: typeof view) => {
+      const { ctx, g, drawn } = recorder();
+      drawBoxShapes(g, e.getBalls(), v, opts);
+      expect(flat(ctx, drawn)).toBe(true);
+      expect(balanced(ctx)).toBe(true);
+      expect(drawn.some((d) => d.stroke === CLIP.ghost && d.name === "stroke")).toBe(false);
+      const zeros = texts(drawn).filter((t) => t.args[0] === "0");
+      expect(zeros.length).toBe(view.shapes.size);
+      for (const zero of zeros) expect(zero.fill).toBe(h.ground);
+      return drawn.filter((d) => d.name === "fill").map((d) => d.fill);
+    };
+    expect(tiles(view).slice(0, view.shapes.size)).toEqual(Array(view.shapes.size).fill(h.color));
+    const settled = { ...view, tick: view.tick + 600 };
+    expect(boxHouseOverMs(settled)).toBeGreaterThan(1000);
+    expect(tiles(settled)).toEqual(Array.from({ length: view.shapes.size }, (_, i) => boxHouseColor(i)));
+    expect(boxHouseOverMs({ ...view, countdown: 0 })).toBe(-1);
+  });
+
   it("draws what it drew in every other look: the hue of each bounce, in the shared type", () => {
     const e = engineOf("box");
     step(e, () => e.getBoxView().totalHits >= 3);
@@ -326,7 +352,7 @@ describe("Bullseye in the house look", () => {
     expect(bullseyeHouseBall(view, -1)).toBe(CLIP.vermilion);
   });
 
-  it("draws the field flat: bone walls and floor at the look's weight, a slab of rings, flat pegs, and no word", () => {
+  it("draws the field flat: bone walls and floor at the look's weight, a target of concentric rings, flat pegs, and no word", () => {
     const e = engineOf("bullseye");
     const notes = new BullseyeHouseNotes();
     expect(
@@ -350,23 +376,29 @@ describe("Bullseye in the house look", () => {
     expect(flat(ctx, drawn)).toBe(true);
     expect(balanced(ctx)).toBe(true);
     expect(texts(drawn)).toEqual([]);
-    expect(ctx.calls.some((c) => c.name === "ellipse")).toBe(false); // (the board is flat: no perspective)
+    // (the board is the target alone: one flat ellipse a ring round one middle, from the rim in, inside the field)
+    const n = view.settings.rings;
+    const board = ctx.calls.filter((c) => c.name === "ellipse").map((c) => c.args as number[]);
+    expect(board.map((a) => a.slice(0, 2))).toEqual(Array(n).fill([view.targetX, L.floorY]));
+    for (let j = 0; j < n; j++) {
+      expect(board[j][2]).toBeCloseTo(((n - j) / n) * L.targetRadius, 6);
+      expect(board[j][3]).toBeCloseTo(((n - j) / n) * L.targetDepth, 6);
+    }
+    expect(L.floorY + board[0][3]).toBeLessThan(L.bottom - h.line / 2);
     for (const d of drawn) expect(ofTheLook(inkOf(d)), JSON.stringify(d)).toBe(true);
     // the walls and the floor: strokes of the wall colour at the look's weight
     expect(drawn.filter((d) => d.name === "stroke" && d.stroke === h.color && d.width === h.line).length).toBeGreaterThanOrEqual(2);
-    // the slab: every ring's colour or its waiting tone, between the landing line and the floor
-    const slab = drawn.filter((d) => d.name === "fillRect" && d.fill !== h.ground && (d.args[1] as number) >= L.floorY);
-    expect(slab.length).toBe(2 * view.settings.rings - 1);
+    // the target's rings, in the order they are drawn (the first fills of the frame, the rim first): lit or waiting
+    const slab = drawn.filter((d) => d.name === "fill").slice(0, n);
+    expect(slab.length).toBe(n);
     const rings = Array.from({ length: view.settings.rings }, (_, i) => bullseyeHouseRing(i, view.settings.rings));
     const lit = new Set(Array.from({ length: view.shots }, (_, i) => i).filter((i) => view.shotState[i] === SHOT_LANDED && view.shotRing[i] >= 0).map((i) => view.shotRing[i]));
-    for (const d of slab) {
-      const [, y, , height] = d.args as number[];
-      expect(y).toBeGreaterThanOrEqual(L.floorY);
-      expect(y + height).toBeCloseTo(L.bottom, 6);
-    }
     for (let i = 0; i < rings.length; i++) {
-      // (a ring a shot reached is its full colour or still lit; one no shot reached waits)
-      if (!lit.has(i)) expect(slab.some((d) => d.fill === clipWaiting(rings[i], h.ground)), `ring ${i}`).toBe(true);
+      // (a ring a shot reached is its full colour or still lit; one no shot reached waits: every other one the wall colour's, round a vermilion bull)
+      const fill = slab[n - 1 - i].fill;
+      if (!lit.has(i)) expect(fill, `ring ${i}`).toBe(i === 0 ? CLIP.vermilion : (n - 1 - i) % 2 === 0 ? h.waiting : h.ground);
+      else expect(fill === rings[i] || view.timeMs - view.ringHitMs[i] < 520, `ring ${i}`).toBe(true);
+      if (!lit.has(i)) expect(fill).toBe(bullseyeHouseWaiting(i, n, h));
     }
     expect(lit.size).toBeGreaterThan(0);
   });
@@ -452,38 +484,6 @@ describe("Bullseye in the house look", () => {
 describe("Collision Playground in the house look", () => {
   const opts: CollideRenderOptions = { wallColor: () => "hsl(200, 100%, 60%)", wallThickness: 8, showWallGlow: true, showGlow: true, showTrails: true, trailThickness: 0.8 };
 
-  it("maps the physics' size buckets onto the ramp: the biggest vermilion, the smallest bone, a run of one size all vermilion", () => {
-    // (the physics: hue 10 for the smallest, 260 for the biggest, in buckets of 15 degrees)
-    expect(collideHouseShare(0, true)).toBe(1);
-    expect(collideHouseShare(17, true)).toBe(0);
-    for (let b = 1; b <= 17; b++) expect(collideHouseShare(b, true)).toBeLessThanOrEqual(collideHouseShare(b - 1, true));
-    expect(collideHouseColor(0, true)).toBe(clipRamp(1));
-    expect(collideHouseColor(17, true)).toBe(CLIP.vermilion);
-    for (let b = 0; b < HUE_BUCKETS; b++) {
-      expect(collideHouseColor(b, true)).toMatch(HEX);
-      expect(collideHouseColor(b, false)).toBe(CLIP.vermilion);
-      expect(collideHouseShare(b, false)).toBe(0);
-    }
-    expect(collideHouseColor(99, true)).toBe(collideHouseColor(HUE_BUCKETS - 1, true));
-  });
-
-  it("draws one bone stage at the look's weight and flat discs on the ramp, with no streak, sparkle, light or word", () => {
-    const e = engineOf("collide");
-    expect(step(e, () => e.getCollideView().collisions >= 50)).toBe(true);
-    const view = e.getCollideView();
-    const h = beginHouse(1080, CLIP.bone, CLIP.ground, 60_000);
-    const { ctx, g, drawn } = recorder();
-    drawCollideArena(g, view, opts);
-    drawCollideBodies(g, e.getBalls(), view, opts);
-    const plate: CollideLabelPlate = { x: 1, y: 1, w: 1, h: 1 };
-    drawCollideOverlay(g, 1080, 1080, view, "Anti-collision", plate);
-    expect(flat(ctx, drawn)).toBe(true);
-    expect(balanced(ctx)).toBe(true);
-    expect(texts(drawn)).toEqual([]);
-    expect(drawn.some((d) => d.name === "fillRect")).toBe(false);
-    for (const d of drawn) expect(ofTheLook(inkOf(d)), JSON.stringify(d)).toBe(true);
-    const stage = drawn.find((d) => d.name === "stroke")!;
-    expect([stage.stroke, stage.width, stage.alpha]).toEqual([h.color, h.line, 1]);
   it("keeps the room of a five-digit count from the first frame, so the hook beside it never changes its lines", () => {
     const run = { antiActive: false, pourActive: false, empty: false, left: 300, count: 300 };
     for (const locale of LOCALES) {
@@ -517,6 +517,38 @@ describe("Collision Playground in the house look", () => {
     expect(canvasSource).toContain("reserveCollideHouseCounter(headOpen(), cpView, L.locale);");
   });
 
+  it("maps the physics' size buckets onto the ramp: the biggest vermilion, the smallest bone, a run of one size all vermilion", () => {
+    // (the physics: hue 10 for the smallest, 260 for the biggest, in buckets of 15 degrees)
+    expect(collideHouseShare(0, true)).toBe(1);
+    expect(collideHouseShare(17, true)).toBe(0);
+    for (let b = 1; b <= 17; b++) expect(collideHouseShare(b, true)).toBeLessThanOrEqual(collideHouseShare(b - 1, true));
+    expect(collideHouseColor(0, true)).toBe(clipRamp(1));
+    expect(collideHouseColor(17, true)).toBe(CLIP.vermilion);
+    for (let b = 0; b < HUE_BUCKETS; b++) {
+      expect(collideHouseColor(b, true)).toMatch(HEX);
+      expect(collideHouseColor(b, false)).toBe(CLIP.vermilion);
+      expect(collideHouseShare(b, false)).toBe(0);
+    }
+    expect(collideHouseColor(99, true)).toBe(collideHouseColor(HUE_BUCKETS - 1, true));
+  });
+
+  it("draws one bone stage at the look's weight and flat discs on the ramp, with no streak, sparkle, light or word", () => {
+    const e = engineOf("collide");
+    expect(step(e, () => e.getCollideView().collisions >= 50)).toBe(true);
+    const view = e.getCollideView();
+    const h = beginHouse(1080, CLIP.bone, CLIP.ground, 60_000);
+    const { ctx, g, drawn } = recorder();
+    drawCollideArena(g, view, opts);
+    drawCollideBodies(g, e.getBalls(), view, opts);
+    const plate: CollideLabelPlate = { x: 1, y: 1, w: 1, h: 1 };
+    drawCollideOverlay(g, 1080, 1080, view, "Anti-collision", plate);
+    expect(flat(ctx, drawn)).toBe(true);
+    expect(balanced(ctx)).toBe(true);
+    expect(texts(drawn)).toEqual([]);
+    expect(drawn.some((d) => d.name === "fillRect")).toBe(false);
+    for (const d of drawn) expect(ofTheLook(inkOf(d)), JSON.stringify(d)).toBe(true);
+    const stage = drawn.find((d) => d.name === "stroke")!;
+    expect([stage.stroke, stage.width, stage.alpha]).toEqual([h.color, h.line, 1]);
     // the orbs: solid, one fill a size bucket, each a colour of the ramp
     const fills = drawn.filter((d) => d.name === "fill");
     expect(fills.length).toBeGreaterThan(3);

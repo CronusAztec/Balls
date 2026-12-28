@@ -3,7 +3,7 @@ import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HOUSE_PANE, drawGlassOverlay, drawGlassShards, drawGlassWorld, housePaneFill, type GlassRenderOptions } from "@/components/simulator/glassRenderer";
 import { DEFAULT_MERGE_RING_LABELS, HOUSE_MERGE, MergeRingLayer, mergeRingHouseTier, type MergeRingRenderOptions } from "@/components/simulator/mergeRingRenderer";
-import { PERFECT_FIT_ENGLISH, PF_HOUSE, PerfectFitLayer, perfectFitHouseColor, perfectFitHouseState } from "@/components/simulator/perfectFitRenderer";
+import { PERFECT_FIT_ENGLISH, PF_HOUSE, PerfectFitLayer, perfectFitHouseColor, perfectFitHouseState, perfectFitTurnSec } from "@/components/simulator/perfectFitRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SPIRAL_GLASS_LABELS, HOUSE_GLASS, HOUSE_SPIRAL_BALLS, SpiralGlassLayer, houseGlassFill, spiralGlassHouseBall, type SpiralGlassRenderOptions } from "@/components/simulator/spiralGlassRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -142,6 +142,8 @@ describe("the four modes are of the house look, whole", () => {
     // the balls take the look's colours at draw time: the modes' own colours stay what the engine decided
     expect(canvasSource).toMatch(/house && spiralGlassView \? spiralGlassHouseBall\(index\)/);
     expect(canvasSource).toMatch(/house && mergeRingView && mergeRingLayer\.houseBallColor\(mergeRingView, ball\)/);
+    // a merge is the mode's own ring and ticks: no core shards over the balls
+    expect(canvasSource).toMatch(/for \(const part of engine\.getParticles\(\)\) \{[\s\S]{0,1200}if \(house && mergeRingView\) break;/);
     // Perfect Fit's anchor ball is not drawn, so it leaves no last line, no tail and no launch ring
     expect(canvasSource).toMatch(/balls\.length === 1 && !pfView \/\* [^*]* \*\/\) noteClipPath\(/);
     expect(canvasSource).toMatch(/if \(launch && houseLook && !pfView \/\* [^*]* \*\/\) \{/);
@@ -402,6 +404,31 @@ describe("Perfect Fit in the house look", () => {
     expect(PF_HOUSE.lit).toBeLessThanOrEqual(1);
   });
 
+  it("lets the full box stand until the next one comes in, then bursts it as far as the plan throws its squares", () => {
+    const view = engineOf("perfectFit").getPerfectFitView();
+    const layer = new PerfectFitLayer();
+    const p = view.plan.puzzles[0];
+    const shown = (t: number) => {
+      const { g } = recorder();
+      layer.drawStage(g, view, t, { dpr: 1, showGlow: false }, PERFECT_FIT_ENGLISH);
+      layer.drawBodies(g, view, t, { dpr: 1, showGlow: false }, PERFECT_FIT_ENGLISH);
+      return layer.scatterDrawn;
+    };
+    const turn = perfectFitTurnSec(p, true);
+    expect(turn).toBeCloseTo(PF_HOUSE.turn * p.fadeSec, 9);
+    expect(turn).toBeLessThan(p.fadeSec);
+    beginHouse(1080);
+    expect(shown(p.tDone + p.flashSec + 0.1)).toBe(0);
+    expect(shown(p.tEnd - turn - 0.005)).toBe(0);
+    expect(shown(p.tEnd - turn / 2)).toBe(60);
+    endHouse();
+    // the other looks: the plan's own burst and crossfade
+    expect(perfectFitTurnSec(p, false)).toBe(p.fadeSec);
+    expect(shown(p.tDone + p.flashSec - 0.01)).toBe(0);
+    expect(shown(p.tDone + p.flashSec + 0.1)).toBe(60);
+    expect(shown(p.tEnd - p.fadeSec + 0.01)).toBe(0);
+  });
+
   it("counts the pieces in the box and says the box fits from its last landing until the next box comes in", () => {
     const e = engineOf("perfectFit");
     const view = e.getPerfectFitView();
@@ -414,7 +441,8 @@ describe("Perfect Fit in the house look", () => {
     expect(at(p.tDone - 0.001)).toMatchObject({ landed: 11, fits: false });
     expect(at(p.tDone + 0.001)).toMatchObject({ landed: 12, total: 12, fits: true });
     expect(at(p.tEnd - p.fadeSec - 0.001).fits).toBe(true);
-    expect(at(p.tEnd - p.fadeSec + 0.001).fits).toBe(false);
+    expect(at(p.tEnd - 0.001)).toMatchObject({ landed: 12, total: 12, fits: true }); // (no hook over a box that is making way)
+    expect(at(p.tEnd + 0.001).fits).toBe(false);
     // the Tetris well: the lines cleared so far
     const t = engineOf("perfectFit", 2, "mode=perfectFit&pfV=tetris").getPerfectFitView();
     const first = t.plan.puzzles[0];

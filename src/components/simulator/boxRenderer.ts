@@ -506,7 +506,8 @@ export function drawBoxShapes(ctx: CanvasRenderingContext2D, balls: Ball[], view
  * the ground colour on the tile. A bounce is the struck stretch of the wall, heavy for a moment, and the tile lit to the wall
  * colour and settling. A corner hit is the event: the whole box swells and one 3 px ring widens from that corner, inside the
  * box. The corner a shape is aimed at over its last counts is marked by a heavier L that grows count by count. A shape at 0
- * breaks into flat pieces of its colour and stays as a 3 px ghost with its 0, so the last frame shows where each one ended.
+ * breaks into flat pieces of its colour and stays as a 3 px ghost with its 0 while the others count on. With the last one at 0
+ * every tile comes back where it ended, lit to the wall colour and settling into its own, its 0 on it: the last frame.
  * No glow, no flash of the frame, no confetti. Everything on the simulation's own ticks and the shape's id.
  */
 /** How long a tile stays lit after a bounce (simulation ms), and how much larger it is drawn at the hit. */
@@ -547,6 +548,17 @@ export function boxHouseCounter(view: BoxView, leftLabel: string, bouncesLabel: 
   let left = 0;
   for (const st of view.shapes.values()) left += st.done ? 0 : Math.max(0, st.count);
   return { value: String(left), unit: "", label: leftLabel };
+}
+
+/** Simulation ms since the last shape came to 0; −1 while a shape still counts, and in a box without a countdown. */
+export function boxHouseOverMs(view: BoxView): number {
+  if (!(view.countdown > 0) || view.shapes.size === 0) return -1;
+  let last = -Infinity;
+  for (const st of view.shapes.values()) {
+    if (!st.done) return -1;
+    last = Math.max(last, st.lastHitTick);
+  }
+  return Math.max(0, ticksAgoMs(view, last));
 }
 
 function boxCornerPoint(f: NonNullable<BoxView["field"]>, corner: number): { x: number; y: number; sx: number; sy: number } {
@@ -632,6 +644,8 @@ export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[],
   const shape = view.shape;
   const f = view.field;
   let digits = 0;
+  // the countdown is over: how long ago the last shape came to 0 (−1 while one still counts)
+  const over = boxHouseOverMs(view);
   ctx.save();
   ctx.shadowBlur = 0;
   for (let i = 0; i < balls.length; i++) {
@@ -643,16 +657,22 @@ export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[],
     const age = ticksAgoMs(view, st.lastHitTick);
     const color = boxHouseColor(i);
     if (st.done) {
-      // at 0: a 3 px ghost where it ended, with its 0; its pieces fly once
+      // at 0: a 3 px ghost where it ended, with its 0; its pieces fly once. With every shape at 0 the tiles are back, in colour
       ctx.save();
       ctx.translate(ball.x, ball.y);
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = CLIP.ghost;
-      ctx.lineWidth = h.hair;
-      houseShapePath(ctx, shape, Math.max(0, hw - h.hair / 2), Math.max(0, hh - h.hair / 2));
-      ctx.stroke();
+      if (over >= 0) {
+        ctx.fillStyle = houseSettle(h.color, color, houseStruck(over, BOX_HOUSE_HIT_MS));
+        houseShapePath(ctx, shape, hw, hh);
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = CLIP.ghost;
+        ctx.lineWidth = h.hair;
+        houseShapePath(ctx, shape, Math.max(0, hw - h.hair / 2), Math.max(0, hh - h.hair / 2));
+        ctx.stroke();
+      }
       if (Math.min(hw, hh) >= 7) {
-        ctx.fillStyle = CLIP.ghost;
+        ctx.fillStyle = over >= 0 ? h.ground : CLIP.ghost;
         ctx.font = clipFont(Number((BOX_HOUSE_DIGIT * DIGIT_SCALE * Math.min(1.25 * hh, 1.6 * hw)).toFixed(1)));
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";

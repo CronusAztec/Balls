@@ -2,7 +2,7 @@ import { BULLSEYE_CARD_MS, KIND_BUMPER, KIND_WALL, SHOT_LANDED, bullseyeCardShow
 import { segmentEndpoints } from "@/lib/physics/obstacles";
 import type { ObstacleHit } from "@/lib/physics/types";
 // --- plate-redesign --- the house look (lib/clipLook.ts): the palette, the shared type and the flat events
-import { CLIP, clipRamp, clipWaiting } from "@/lib/clipLook";
+import { CLIP, clipRamp } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { HOUSE_STRIKE, drawHouseStrike, houseSwell as houseStrikeLeft } from "./houseFeed";
 import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseSettle, houseStruck, houseSwell } from "./houseEvents";
@@ -403,12 +403,12 @@ export class BullseyeLayer {
 
 // --- plate-redesign --- Bullseye in the house look (lib/clipLook.ts)
 /*
- * The board lies flat: seen from the side it is one slab between the landing line and the field's floor, cut into the rings a
- * landing scores by (the score is the distance from the middle, nothing else), the rings on the ramp from the vermilion bull
- * out to bone. A ring no shot has reached waits, mixed into the ground; a ring that was hit is the full colour, and the ring
- * just hit is lit to the wall colour and settles. The field is two walls and a floor, bone lines of the look's weight; the
- * pegs and the bumpers are bone and flat, a struck one swells and throws one 3 px ring. A ball flies vermilion and takes the colour of the ring it lands in (dim for a miss), so the pile on
- * the board reads as the score. The bull is the event: flat pieces and one wide ring from the landing, and every line of the
+ * The board is a target on the floor, seen as today's look sees it: flat concentric rings, no gradient and no shadow. Before a
+ * shot reaches it a ring is every other one the waiting wall colour or the ground, round a vermilion bull: a target at a
+ * glance, with one colour in it. A ring that was hit takes its colour of the ramp, from the vermilion bull out to bone, and the
+ * ring just hit is lit to the wall colour and settles. The field is two walls and a floor, bone lines of the look's weight; the
+ * pegs and the bumpers are bone and flat, a struck one swells and throws one 3 px ring. A ball flies vermilion and takes the colour
+ * of the ring it lands in (dim for a miss), with a rim of the ground round it, so the pile on the board reads as the score. The bull is the event: flat pieces and one wide ring from the landing, and every line of the
  * field heavy for a moment. No words over the picture but the landing's own score: the total is the head block's counter and
  * the ending its verdict. Everything on the mode's world clock.
  */
@@ -426,6 +426,12 @@ export const BULLSEYE_HOUSE_POPUP = 1.5;
 export function bullseyeHouseRing(ring: number, rings: number): string {
   if (!(ring >= 0) || ring >= rings) return CLIP.dim;
   return clipRamp(rings > 1 ? ring / (rings - 1) : 0);
+}
+
+/** The colour of ring `ring` of `rings` before a shot reaches it: the bull vermilion, then from the rim in every other ring the waiting wall colour and the ground. */
+export function bullseyeHouseWaiting(ring: number, rings: number, h: Pick<HouseFrame, "waiting" | "ground">): string {
+  if (ring === 0) return CLIP.vermilion;
+  return (rings - 1 - ring) % 2 === 0 ? h.waiting : h.ground;
 }
 
 /** A ball's colour in the house look (shot `index`): vermilion in flight, the colour of the ring it landed in, lit as it lands. */
@@ -477,7 +483,7 @@ export class BullseyeHouseNotes {
 const HOUSE_ENDS = { x1: 0, y1: 0, x2: 0, y2: 0 };
 const HOUSE_LIT = { rings: new Uint8Array(16) };
 
-/** The field in the house look, under the balls: the walls, the pegs and bumpers, the landing line, the slab and the launcher. */
+/** The field in the house look, under the balls: the walls, the pegs and bumpers, the landing line, the target and the launcher. */
 export function drawBullseyeHouse(ctx: CanvasRenderingContext2D, view: BullseyeView, notes: BullseyeHouseNotes, h: HouseFrame): void {
   const L = view.layout;
   if (!L) return;
@@ -509,40 +515,38 @@ export function drawBullseyeHouse(ctx: CanvasRenderingContext2D, view: BullseyeV
     const y = notes.struckY(i);
     drawHouseStrike(ctx, o.x, Math.max(L.top, y - along), o.x, Math.min(L.bottom, y + along), age, h);
   }
-  // the landing line: a guide across the field, at the slab's top
+  // the landing line: a guide from each wall to the target
+  const n = Math.max(1, Math.min(view.ringHitMs.length, view.settings.rings));
+  const R = L.targetRadius;
+  const D = L.targetDepth;
+  const tx = view.targetX;
+  const ty = L.floorY;
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.hair;
   ctx.beginPath();
-  ctx.moveTo(L.left, L.floorY);
-  ctx.lineTo(L.right, L.floorY);
+  ctx.moveTo(L.left, ty);
+  ctx.lineTo(Math.max(L.left, tx - R), ty);
+  ctx.moveTo(Math.min(L.right, tx + R), ty);
+  ctx.lineTo(L.right, ty);
   ctx.stroke();
 
-  // the slab: the rings side by side, the bull in the middle; a ring a shot reached is the full colour, the one just hit lit and taller
-  const n = Math.max(1, Math.min(view.ringHitMs.length, view.settings.rings));
+  // the target: the rings from the outside in; a ring a shot reached is its full colour, the one just hit lit
   if (HOUSE_LIT.rings.length < n) HOUSE_LIT.rings = new Uint8Array(Math.ceil(n));
   const lit = bullseyeLitRings(view, n, HOUSE_LIT.rings);
-  const w = L.targetRadius / n;
-  const top = L.floorY + h.hair / 2;
-  const tall = Math.max(0, L.bottom - top);
   for (let i = n - 1; i >= 0; i--) {
+    const k = (i + 1) / n;
     const color = bullseyeHouseRing(i, n);
     const struck = houseStruck(now - view.ringHitMs[i], BULLSEYE_HOUSE_NOTE_MS);
-    ctx.fillStyle = struck > 0 ? houseSettle(h.color, color, struck) : lit[i] === 1 ? color : clipWaiting(color, h.ground);
-    if (i === 0) ctx.fillRect(view.targetX - w, top, 2 * w, tall);
-    else {
-      ctx.fillRect(view.targetX - (i + 1) * w, top, w, tall);
-      ctx.fillRect(view.targetX + i * w, top, w, tall);
-    }
+    ctx.fillStyle = struck > 0 ? houseSettle(h.color, color, struck) : lit[i] === 1 ? color : bullseyeHouseWaiting(i, n, h);
+    ctx.beginPath();
+    ctx.ellipse(tx, ty, k * R, k * D, 0, 0, TWO_PI);
+    ctx.fill();
   }
-  // (the rings apart: a hair of the ground between them)
-  if (w > 4 * h.hair) {
-    ctx.fillStyle = h.ground;
-    for (let i = 1; i < n; i++) {
-      ctx.fillRect(view.targetX - i * w - h.hair / 2, top, h.hair, tall);
-      ctx.fillRect(view.targetX + i * w - h.hair / 2, top, h.hair, tall);
-    }
+  // (a rim of the ground round a ball at rest on it, so a ball stands off the ring of its own colour)
+  for (let k = 0; k < view.shots; k++) {
+    if (view.shotState[k] === SHOT_LANDED) drawHouseDisc(ctx, view.shotX[k], view.shotY[k], L.ballRadius + 1.5 * h.hair, h.ground);
   }
-  // the floor the slab stands on: a line of the look's weight from wall to wall
+  // the floor under the target: a line of the look's weight from wall to wall
   ctx.strokeStyle = h.color;
   ctx.lineWidth = line;
   ctx.beginPath();

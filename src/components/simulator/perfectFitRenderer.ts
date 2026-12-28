@@ -29,7 +29,7 @@ import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-
  * colour's tint (`perfectFitHouseColor()`: the plan's own colours are the old look's). The box and the well are a bone
  * outline at the look's weight on the ground with a faint grid, and the fit is the event: as the last piece lands the
  * outline is struck and every block is lit towards bone and settles into its colour, the head block says so (Canvas.tsx)
- * and the squares fly out flat. No shadow, no bevel, no glow, no sweep, no band. The words under the box stay, in the look's type; the
+ * and the squares fly out flat as the next box comes in, not before: the full box stands (`PF_HOUSE.turn`). No shadow, no bevel, no glow, no sweep, no band. The words under the box stay, in the look's type; the
  * lines cleared are the head block's counter, so the well has no line under it and a clear no words over it. In every
  * other look the drawing is as it was, in the shared type.
  */
@@ -157,8 +157,8 @@ function roundRect(ctx: CanvasRenderingContext2D | Path2D, x: number, y: number,
 }
 
 // --- plate-redesign --- the house look's blocks and the fit
-/** How far a ninth kind's colour is mixed into bone (the tint of the set's colour); how far the blocks are lit towards bone as the box fills; a cell's inset and corner (× the cell); the room (× the square) the start's heavy outline has before the words under the box, and around the well, which has no words under it. */
-export const PF_HOUSE = { tint: 0.5, lit: 0.7, cellInset: 0.035, cellRadius: 0.06, room: 0.03, wellRoom: 0.06 } as const;
+/** How far a ninth kind's colour is mixed into bone (the tint of the set's colour); how far the blocks are lit towards bone as the box fills; a cell's inset and corner (× the cell); the room (× the square) the start's heavy outline has before the words under the box, and around the well, which has no words under it; and `turn`, the last share of the label's crossfade in which a full box bursts and the next one comes in: until then the full box stands. */
+export const PF_HOUSE = { tint: 0.5, lit: 0.7, cellInset: 0.035, cellRadius: 0.06, room: 0.03, wellRoom: 0.06, turn: 0.7 } as const;
 
 const houseTints: string[] = [];
 
@@ -177,7 +177,7 @@ export interface PerfectFitHouseState {
   total: number;
   /** Tetris: the lines cleared so far. */
   lines: number;
-  /** The box is full and still on show (the rectangles), or the last clear is flashing (Tetris): the verdict. */
+  /** The box is full, until the next one starts (the rectangles), or the last clear is flashing (Tetris): the verdict. */
   fits: boolean;
 }
 
@@ -195,8 +195,13 @@ export function perfectFitHouseState(view: PerfectFitView, t: number): PerfectFi
   for (const piece of p.pieces) if (local >= piece.tLand) landed++;
   out.landed = landed;
   out.lines = out.tetris ? linesShown(p, local) : 0;
-  out.fits = out.tetris ? p.final && local >= p.tDone && local < p.tDone + p.flashSec : p.status === "ok" && p.pieces.length > 0 && local >= p.tDone && local < p.tEnd - p.fadeSec;
+  out.fits = out.tetris ? p.final && local >= p.tDone && local < p.tDone + p.flashSec : p.status === "ok" && p.pieces.length > 0 && local >= p.tDone && local < p.tEnd;
   return out;
+}
+
+/** How long (s) a full box takes to make way for the next one: the plan's crossfade, or in the house look its last part (`PF_HOUSE.turn`). */
+export function perfectFitTurnSec(p: Pick<PfPuzzle, "fadeSec" | "status">, house: boolean): number {
+  return house && p.status === "ok" ? PF_HOUSE.turn * p.fadeSec : p.fadeSec;
 }
 // --- end plate-redesign ---
 
@@ -303,8 +308,9 @@ export class PerfectFitLayer {
       return;
     }
     // the rectangles: during the label's crossfade the box morphs into the next one's
-    const fadeStart = p.tEnd - p.fadeSec;
-    const k = p.fadeSec > 0 && local >= fadeStart ? smooth((local - fadeStart) / p.fadeSec) : 0;
+    const turnSec = perfectFitTurnSec(p, !!house); // --- plate-redesign ---
+    const fadeStart = p.tEnd - turnSec;
+    const k = turnSec > 0 && local >= fadeStart ? smooth((local - fadeStart) / turnSec) : 0;
     this.layout(view, p, L1);
     this.layout(view, next, L2);
     LM.cell = L1.cell + (L2.cell - L1.cell) * k;
@@ -461,14 +467,18 @@ export class PerfectFitLayer {
     const flight = (PF_LIFT + PF_TRAVEL + PF_FALL) * sc;
     const fall = PF_FALL * sc;
     const feel = 1 + Math.max(0, view.fall);
-    const scatterAt = p.tDone + p.flashSec;
-    const fadeStart = p.tEnd - p.fadeSec;
+    // --- plate-redesign --- the house look: the full box is the payoff, so it stands through the plan's scatter too, and
+    // bursts as the next box comes in, its squares as far as the plan throws them in that shorter time
+    const house = !!houseFrame() && p.status === "ok";
+    const turnSec = perfectFitTurnSec(p, house);
+    const fadeStart = p.tEnd - turnSec;
+    const scatterAt = house ? fadeStart : p.tDone + p.flashSec;
     // the tray: the pieces still in it, then (during the fade) the next box's pieces coming in
-    const trayAlpha = local >= fadeStart && p.fadeSec > 0 ? 0 : 1;
+    const trayAlpha = local >= fadeStart && turnSec > 0 ? 0 : 1;
     if (trayAlpha > 0) this.drawTray(ctx, view, p, g.cell, local, 1, false);
-    if (local >= fadeStart && p.fadeSec > 0) this.drawTray(ctx, view, next, this.layout(view, next, L2).cell, -Infinity, smooth((local - fadeStart) / p.fadeSec), true);
+    if (local >= fadeStart && turnSec > 0) this.drawTray(ctx, view, next, this.layout(view, next, L2).cell, -Infinity, smooth((local - fadeStart) / turnSec), true);
     if (local >= scatterAt) {
-      this.drawScatter(ctx, p, g, local - scatterAt);
+      this.drawScatter(ctx, p, g, house && turnSec > 0 ? ((local - scatterAt) / turnSec) * p.scatterSec : local - scatterAt);
       return;
     }
     const trayCell = this.trayCell(view, p, g.cell);

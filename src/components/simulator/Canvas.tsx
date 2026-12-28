@@ -2130,7 +2130,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         drawDropHouse(ctx, engine.getDropView(), obstacles, dropHouseNotes, dropHouse);
       } else if (houseLook && bullseyeView) {
         // --- plate-redesign --- Bullseye in the house look: the walls and the floor bone, the pegs and bumpers flat, the board a
-        // slab of rings on the ramp, the launcher (bullseyeRenderer.ts; the old pass and the layer's drawWorld() draw nothing then)
+        // target on the floor, the launcher (bullseyeRenderer.ts; the old pass and the layer's drawWorld() draw nothing then)
         bullseyeHouseNotes.note(bullseyeView, engine.getObstacleHits());
         drawBullseyeHouse(ctx, bullseyeView, bullseyeHouseNotes, houseLook);
       } else if (obstacles.length > 0) {
@@ -3302,6 +3302,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (houseEscape) break; // (Grow, Lines, Paint and Portal: a hit, a jump and a burn-out are drawn by the mode)
         if (house && (multBoard || conveyorView || plView)) break; // (the board, the belt and the layers: a gate's bar, a ring and the stack's edge swell instead)
         if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
+        if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);
@@ -3825,6 +3826,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! });
           else if (illusionView.finished) resultInParts(illusionView.cyclesDone, cyclesLabel);
           else if (illusionView.type === "rings") handCounter(houseSeconds(illusionHouseSecondsToLine(illusionView))); // (a cycle is 24 s and more: the seconds left until the balls are back in line)
+          else handCounter(illusionView.settings.cycles > 0 ? { value: String(illusionView.cyclesDone), unit: `/ ${illusionView.settings.cycles}`, label: cyclesLabel } : { value: houseCount(illusionView.cyclesDone, L.locale), label: cyclesLabel });
         }
         if (illusionView && illusionView.finished && illusionView.staged) bigBanner(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, L.illusionCircleSub ?? DEFAULT_LABELS.illusionCircleSub!, "#a3e635", 0.75);
         else if (illusionView && illusionView.finished && illusionView.type !== "whitespace") bigBanner(L.complete, (L.illusionCycles ?? DEFAULT_LABELS.illusionCycles!)(illusionView.cyclesDone), "#a3e635", 0.75);
@@ -3842,6 +3844,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const cpView = engine.getCollideView();
           if (cpView.empty) houseResult = { value: String(cpView.count), label: L.collideOut ?? DEFAULT_LABELS.collideOut! };
           else if (!replay) handCounter(collideHouseCounter(cpView, L.collideCount ?? DEFAULT_LABELS.collideCount!, L.collideLeft ?? DEFAULT_LABELS.collideLeft!, L.locale));
+          reserveCollideHouseCounter(headOpen(), cpView, L.locale); // (the room of five digits from the start: the hook keeps its lines)
         }
         if (engine.isCollideMode() && engine.getCollideView().empty) bigBanner(L.collideEmpty ?? DEFAULT_LABELS.collideEmpty!, (L.collideEmptySub ?? DEFAULT_LABELS.collideEmptySub!)(engine.getCollideView().count), "#a3e635");
         // --- gerald-vortex --- Sound Vortex: every ball swallowed – pew! (from the last swallow, through the hold before the end)
@@ -4169,9 +4172,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
         const words = loopHudHouseWords(hudSpec, hudFrame);
         handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(words.sub, hudSpec.locale).split(HUD_SUBTITLE_BREAK).join(", "));
+        if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own)
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
-        if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own)
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside
       // the recorded square, so the clips carry it), "out in t s" once the ball is out; data-ring-* for tools and the smoke test
       {
