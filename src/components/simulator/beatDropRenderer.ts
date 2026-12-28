@@ -21,7 +21,8 @@ import type { Ball } from "@/lib/physics/types";
 import { CLIP, clipMix, clipSetColor } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { END_BANNER_IN_MS } from "./endBanner"; // --- end-banner --- (round two, B8: the title block fades out as the plate comes in)
-import { drawHousePieces, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { drawHousePieces, houseSettle, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseStartWeight } from "./houseFeed"; // --- plate-redesign --- (the run's start on the marks)
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
@@ -220,6 +221,8 @@ export const BD_HOUSE_END_SEC = 3;
 export const BD_HOUSE_PIECES = 6;
 export const BD_HOUSE_PIECES_DOWNBEAT = 9;
 export const BD_HOUSE_LINES = 0.18;
+/** The run's start on the beat lines: this many hairs heavier for a moment (houseFeed.ts `houseStart()`). */
+export const BD_HOUSE_START = 2;
 /** How many landings ahead are marked before their pad flies in: one 3 px line each, in the waiting tone. */
 export const BD_HOUSE_MARKS_AHEAD = 4;
 
@@ -373,15 +376,16 @@ export class BeatDropLayer {
     const f = view.field;
     const S = f.size;
     // --- plate-redesign --- the house look: the flat ground the canvas painted, and the beat lines alone on it (3 px, the
-    // hatch colour), scrolling at half the camera's speed
+    // hatch colour), scrolling at half the camera's speed. As the run starts the beat lines are struck once with the
+    // landing marks: bone and heavier for a moment, settling to the hatch (houseFeed.ts `houseStart()`)
     const house = houseFrame();
     if (house) {
       const gap = BD_HOUSE_LINES * S;
       if (!(gap > 0)) return;
       ctx.save();
       ctx.globalAlpha = 1;
-      ctx.strokeStyle = CLIP.hatch;
-      ctx.lineWidth = house.hair;
+      ctx.strokeStyle = houseSettle(house.color, CLIP.hatch, house.struck);
+      ctx.lineWidth = house.hair * (1 + BD_HOUSE_START * house.struck);
       ctx.beginPath();
       for (let y = -((0.5 * this.camPx) % gap); y < height + gap; y += gap) {
         ctx.moveTo(0, y);
@@ -541,6 +545,7 @@ export class BeatDropLayer {
   /**
    * The landings to come, marked in the house look: where each of the next few pads will stand, one 3 px line as wide as
    * the pad in the waiting tone. A pad that flies in lands on its mark and covers it. Only the clip's landings are marked.
+   * As the run starts the marks are struck once: bone and heavier for a moment (houseFeed.ts `houseStart()`), settling.
    */
   private drawHouseMarks(ctx: CanvasRenderingContext2D, view: BeatDropView, ballRadius: number, h: HouseFrame) {
     const plan = view.plan;
@@ -550,8 +555,8 @@ export class BeatDropLayer {
     const cur = this.current;
     this.marks = 0;
     ctx.lineCap = "butt";
-    ctx.lineWidth = h.hair / this.zoom(); // (3 px on the screen, whatever the camera's zoom)
-    ctx.strokeStyle = h.waiting;
+    ctx.lineWidth = houseStartWeight(h.hair, h.struck) / this.zoom(); // (3 px on the screen, whatever the camera's zoom; heavier while the run's start is on them)
+    ctx.strokeStyle = houseSettle(h.color, h.waiting, h.struck);
     ctx.beginPath();
     for (let k = Math.max(0, cur + 1); k <= Math.min(plan.count - 1, cur + BD_HOUSE_MARKS_AHEAD); k++) {
       if (1000 * plan.t[k] > view.lastLandingMs + 1e-6) break;

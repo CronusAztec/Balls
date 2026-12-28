@@ -126,6 +126,8 @@ export const DP_HOUSE_SWELL = 0.4;
 export const DP_HOUSE_ROD = 0.8;
 /** How much heavier than a waiting string a string is at the top of its ring (the pluck read as line weight, no light). */
 export const DP_HOUSE_RING = 1.4;
+/** The run's start on the harp: every string this much of a ringing one for a moment (houseFeed.ts `houseStart()`). */
+export const DP_HOUSE_START = 0.5;
 /** A house trail's half width where it leaves its bob, a share of the bob's radius (it tapers to nothing). */
 export const DP_HOUSE_TRAIL = 0.6;
 /** Points a house trail is traced at, at most (a longer trail takes every n-th sample). */
@@ -183,9 +185,11 @@ function drawHouseStrings(ctx: CanvasRenderingContext2D, view: DoublePendulumVie
       nx = 1;
       ny = 0;
     }
-    // a string waits in the grey of the bone and is bone, a little heavier, while it rings
-    ctx.strokeStyle = houseSettle(h.color, h.waiting, env);
-    ctx.lineWidth = base * (1 + DP_HOUSE_RING * env);
+    // a string waits in the grey of the bone and is bone, a little heavier, while it rings; as the run starts every
+    // string is struck once: DP_HOUSE_START of a ringing string's weight and bone, without the bend
+    const rings = Math.max(env, DP_HOUSE_START * h.struck);
+    ctx.strokeStyle = houseSettle(h.color, h.waiting, rings);
+    ctx.lineWidth = base * (1 + DP_HOUSE_RING * rings);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.quadraticCurveTo(0.5 * (x0 + x1) + 2 * disp * nx, 0.5 * (y0 + y1) + 2 * disp * ny, x1, y1);

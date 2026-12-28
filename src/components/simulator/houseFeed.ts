@@ -5,7 +5,9 @@
  * A clip in the look has no glow, blur, shake, lit floor or flash of the whole frame to move the eye, so what moves has to
  * be large and flat:
  *   - the start: as the run starts every line of the field is struck once, heavy for a moment and settling to its
- *     weight, so a clip opens on an event the size of the picture (`HOUSE_START`, `houseStart()`);
+ *     weight, so a clip opens on an event the size of the picture (`HOUSE_START`, `houseStart()`); a run that loops is
+ *     struck the same way at every seam, the swell rising into it, so the last frame of a loop meets its first
+ *     (`houseSeamStart()`);
  *   - the tail: a dart behind the disc, narrower than the ball at its head so the ball stays a disc, tapering to nothing,
  *     shorter the larger the ball and never longer than the room the ball is in (`drawHouseTail()`, `HouseTail`,
  *     `houseTailReach()`); a crowd has none (`HOUSE_CROWD_TAILS`);
@@ -140,6 +142,19 @@ export const HOUSE_START_MS = HOUSE_START.hold + HOUSE_START.ms + HOUSE_START.re
 export function houseStart(elapsedMs: number, started = true): number {
   if (!started || !(elapsedMs >= 0)) return 0;
   return elapsedMs <= HOUSE_START.hold ? 1 : houseSwell(elapsedMs - HOUSE_START.hold, HOUSE_START.ms);
+}
+
+/**
+ * The start of a run that loops (the engine's `getLoopSeams()`: its last seam and its next, simulation ms; -1: none or
+ * not known). A seam is the run's start again, so it is struck as the start is, and the swell rises into it over
+ * HOUSE_START.ms on the same curve it settles on: the frame before a seam is as heavy as the frame after it, and a clip
+ * cut on its seam (lib/loop/loopContract.ts) loops without a jump in the field's weight. A run that does not loop:
+ * `houseStart()`.
+ */
+export function houseSeamStart(elapsedMs: number, lastSeamMs = -1, nextSeamMs = -1, started = true): number {
+  if (!started || !(elapsedMs >= 0)) return 0;
+  const start = houseStart(lastSeamMs > 0 && elapsedMs >= lastSeamMs ? elapsedMs - lastSeamMs : elapsedMs);
+  return nextSeamMs > elapsedMs ? Math.max(start, houseSwell(nextSeamMs - elapsedMs, HOUSE_START.ms)) : start;
 }
 
 /**

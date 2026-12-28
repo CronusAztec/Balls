@@ -1,10 +1,11 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { BD_HOUSE_END_SEC, BD_HOUSE_END_ZOOM, BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BD_HOUSE_ZOOM, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, beatDropHouseZoom, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
+import { BD_HOUSE_END_SEC, BD_HOUSE_END_ZOOM, BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BD_HOUSE_START, BD_HOUSE_ZOOM, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, beatDropHouseZoom, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
 import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
 import { DROP_HOUSE_NOTE_MS, DropHouseNotes, drawDropHouse, drawDropHouseFinale, drawDropLit, dropHouseBallColor, dropPitchShare } from "@/components/simulator/dropRenderer";
-import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor, houseShare } from "@/components/simulator/houseEvents";
+import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor, houseSettle, houseShare } from "@/components/simulator/houseEvents";
+import { HOUSE_START, houseStartWeight } from "@/components/simulator/houseFeed";
 import { beginHouse, endHouse, houseFrame } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SONG_RING_LABELS, SongRingLayer, songHouseColor } from "@/components/simulator/songRingRenderer";
 import { DEFAULT_VORTEX_LABELS, VortexLayer, vortexHouseColor, vortexRingShare } from "@/components/simulator/vortexRenderer";
@@ -404,6 +405,46 @@ describe("Beat Drop in the house look", () => {
     expect(fills(house.drawn)).toContain(beatDropHouseColor(BEAT_DROP_KINDS[view.plan.kind[view.landed]]));
   });
 
+  it("is struck once as the run starts: the beat lines and the landing marks bone and heavier for a moment, settling to their own", () => {
+    const engine = engineOf("mode=beatDrop");
+    run(engine, 0.1);
+    const view = engine.getBeatDropView();
+    const frame = (runMs: number) => {
+      const h = beginHouse(SIDE, undefined, undefined, runMs);
+      const r = recorder();
+      const layer = new BeatDropLayer();
+      layer.beginFrame(view, engine.getElapsedMs(), 0);
+      layer.drawBackdrop(r.g, view, SIDE, SIDE);
+      r.g.save();
+      layer.applyCamera(r.g, view, null);
+      layer.drawWorld(r.g, view, 10, opts);
+      layer.drawEffects(r.g, view, 10, opts);
+      r.g.restore();
+      expectFlat(r.ctx, r.drawn, `the start at ${runMs} ms`);
+      return { h, layer, lines: r.drawn.filter((d) => d.name === "stroke") };
+    };
+    expect(BD_HOUSE_START).toBe(2);
+    // in the hold: every beat line bone, two hairs heavier; every mark bone at the start's weight
+    const struck = frame(100);
+    expect(struck.h.struck).toBe(1);
+    expect(struck.layer.marks).toBe(BD_HOUSE_MARKS_AHEAD);
+    expect(struck.lines.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 3 * struck.h.hair) < 1e-9)).toBe(true);
+    expect(struck.lines.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - houseStartWeight(struck.h.hair, 1) / struck.layer.zoom()) < 1e-9)).toBe(true);
+    expect(struck.lines.some((d) => d.stroke === CLIP.hatch || d.stroke === struck.h.waiting)).toBe(false);
+    // settling: between the two, one flat colour, lighter in weight
+    const mid = frame(HOUSE_START.hold + HOUSE_START.ms / 2);
+    expect(mid.h.struck).toBeCloseTo(0.25, 9);
+    expect(mid.lines.some((d) => d.stroke === houseSettle(CLIP.bone, CLIP.hatch, 0.25) && Math.abs(d.width - 1.5 * mid.h.hair) < 1e-9)).toBe(true);
+    expect(mid.lines.some((d) => d.stroke === houseSettle(CLIP.bone, mid.h.waiting, 0.25))).toBe(true);
+    // settled, and with no run at all: the hatch lines and the waiting marks at 3 px
+    for (const still of [frame(5000), frame(Infinity)]) {
+      expect(still.h.struck).toBe(0);
+      expect(still.lines.some((d) => d.stroke === CLIP.hatch && d.width === still.h.hair)).toBe(true);
+      expect(still.lines.some((d) => d.stroke === still.h.waiting && d.width === still.h.hair / still.layer.zoom())).toBe(true);
+      expect(still.lines.some((d) => d.stroke === CLIP.bone && d.width > still.h.hair)).toBe(false);
+    }
+  });
+
   it("stands closer than the mode's own camera, as close as the pads' reach allows, and pulls back for the last frame", () => {
     // the widest pad at the plan's outermost place is whole in the square at the zoom the clip runs at
     const reach = X_SAFE + Math.max(...BEAT_DROP_KINDS.map((kind) => PAD_GEOMETRY[kind].halfWidth));
@@ -530,6 +571,54 @@ describe("Beat Machines in the house look", () => {
     // the lowest key is vermilion and the highest bone when they sound
     expect(houseNoteColor(Math.min(...shares))).toBe(CLIP.vermilion);
     expect(houseNoteColor(Math.max(...shares))).toBe(CLIP.bone);
+  });
+
+  it("is struck once as the run starts: every key and tube guide bone for a moment, the guides heavier, settling to their own", () => {
+    const { view, t } = machine("mode=beatMachine&bmDh=20&bmSrc=tune&bmC=1", 0.1);
+    const bars = view.plan.marbles!.bars;
+    expect(bars.length).toBeGreaterThan(2);
+    const frame = (runMs: number) => {
+      const h = beginHouse(SIDE, undefined, undefined, runMs);
+      const { ctx, g, drawn } = recorder();
+      new BeatMachineLayer().drawStage(g, view, t, opts);
+      expectFlat(ctx, drawn, `the machine at ${runMs} ms`);
+      return { h, drawn };
+    };
+    const frame0 = (runMs: number) => frame(runMs).drawn;
+    // (the keys that wait: those nothing has just struck, less the next one while it is bone for the beat before its strike)
+    const unstruck = bars.filter((_, b) => !(view.lastNoteSec[b] >= 0 && t - view.lastNoteSec[b] < BM_HOUSE_STRUCK_SEC)).length;
+    expect(unstruck).toBeGreaterThanOrEqual(bars.length - 1);
+    const quiet = fills(frame0(Infinity)).filter((c) => c === beginHouse(SIDE).waiting).length;
+    expect(quiet).toBeGreaterThanOrEqual(unstruck - 1);
+    expect(quiet).toBeLessThanOrEqual(unstruck);
+    const struck = frame(100);
+    // every waiting key bone, no key waiting; the guides bone at the start's weight
+    expect(fills(struck.drawn).filter((c) => c === CLIP.bone).length - fills(frame0(Infinity)).filter((c) => c === CLIP.bone).length).toBe(quiet);
+    expect(fills(struck.drawn)).not.toContain(struck.h.waiting);
+    expect(struck.drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && d.width === houseStartWeight(struck.h.hair, 1))).toBe(true);
+    // settling: the keys between bone and the waiting bone, the guides between bone and their ghost
+    const mid = frame(HOUSE_START.hold + HOUSE_START.ms / 2);
+    expect(fills(mid.drawn).filter((c) => c === houseSettle(CLIP.bone, mid.h.waiting, 0.25)).length).toBe(quiet);
+    expect(mid.drawn.some((d) => d.name === "stroke" && d.stroke === houseSettle(CLIP.bone, CLIP.ghost, 0.25) && d.width === houseStartWeight(mid.h.hair, 0.25))).toBe(true);
+    // settled, and with no run: the keys wait but the next one, the guides are ghosts at 3 px
+    for (const still of [frame(5000), frame(Infinity)]) {
+      expect(fills(still.drawn).filter((c) => c === still.h.waiting).length).toBe(quiet);
+      expect(still.drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.ghost && d.width === still.h.hair)).toBe(true);
+      expect(still.drawn.some((d) => d.name === "stroke" && d.width === houseStartWeight(still.h.hair, 1))).toBe(false);
+    }
+    // the staircase: every step bone in the hold, waiting after it
+    const stairs = machine("mode=beatMachine&bmV=stairs", 0.05);
+    const steps = stairs.view.plan.stairs!.steps.length;
+    const stairFrame = (runMs: number) => {
+      const h = beginHouse(SIDE, undefined, undefined, runMs);
+      const { g, drawn } = recorder();
+      new BeatMachineLayer().drawStage(g, stairs.view, stairs.t, opts);
+      return { h, drawn };
+    };
+    const first = stairFrame(100);
+    const later = stairFrame(5000);
+    expect(fills(first.drawn).filter((c) => c === CLIP.bone).length - fills(later.drawn).filter((c) => c === CLIP.bone).length).toBeGreaterThanOrEqual(steps - 1);
+    expect(fills(later.drawn).filter((c) => c === later.h.waiting).length).toBeGreaterThanOrEqual(steps - 1);
   });
 
   it("draws the staircase by the same rules: no panel, no dot grid, one vermilion ball", () => {

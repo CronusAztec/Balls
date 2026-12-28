@@ -478,6 +478,8 @@ export const ORB_HOUSE_EDGE = 0.16;
 export const ORB_HOUSE_EDGE_MIN = 3;
 /** A flat orb against its radius in today's look (which adds a glow round it): a size up, so a field of them moves as much. */
 export const ORB_HOUSE_SIZE = 1.08;
+/** The run's start on the floor: the slab's or the plate's outline this many hairs heavier for a moment (houseFeed.ts `houseStart()`). */
+export const ORB_HOUSE_START = 8;
 
 /**
  * Whether a rhythm field's IN PHASE moment is on show at `timeMs` (from the cycle's end, for IN_PHASE_SHOW_MS): the card
@@ -694,9 +696,11 @@ export class OrbGridLayer {
         faces.push([projectPoint(cam, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -T / 2, this.pt).depth, k]);
       }
       faces.sort((p, q) => q[0] - p[0]);
+      // (the run's start: the slab is struck once, its outline ORB_HOUSE_START hairs heavier and its sides bone, settling)
+      const edge = h.hair * (1 + ORB_HOUSE_START * h.struck);
       ctx.fillStyle = h.ground;
-      ctx.strokeStyle = h.waiting;
-      ctx.lineWidth = Math.max(1, h.hair / 2);
+      ctx.strokeStyle = houseSettle(h.color, h.waiting, h.struck);
+      ctx.lineWidth = Math.max(1, edge / 2);
       for (const [, k] of faces) {
         const a = corners[k];
         const b = corners[(k + 1) % 4];
@@ -732,20 +736,21 @@ export class OrbGridLayer {
         [minX, maxY, 0],
       ]);
       ctx.strokeStyle = h.color;
-      ctx.lineWidth = h.hair;
+      ctx.lineWidth = edge;
       ctx.stroke();
     } else if (floor === "plate") {
       const r = (view.layout?.radius ?? 0.5) + SLAB_MARGIN;
+      const edge = h.hair * (1 + ORB_HOUSE_START * h.struck); // (the run's start, as the slab's)
       ctx.fillStyle = h.ground;
       this.ring(ctx, cam, r, -0.04);
       ctx.fill();
-      ctx.strokeStyle = h.waiting;
-      ctx.lineWidth = Math.max(1, h.hair / 2);
+      ctx.strokeStyle = houseSettle(h.color, h.waiting, h.struck);
+      ctx.lineWidth = Math.max(1, edge / 2);
       ctx.stroke();
       this.ring(ctx, cam, r, 0);
       ctx.fill();
       ctx.strokeStyle = h.color;
-      ctx.lineWidth = h.hair;
+      ctx.lineWidth = edge;
       ctx.stroke();
     }
     ctx.restore();

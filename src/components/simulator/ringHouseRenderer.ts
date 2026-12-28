@@ -3,7 +3,7 @@ import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/c
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { CONTACT_LOG_CAPACITY, type WallContactLog } from "@/lib/physics/wobble";
 import { clipFont } from "./clipType";
-import { HOUSE_START_MS, houseStart, houseStartWeight, houseSwell } from "./houseFeed";
+import { HOUSE_START_MS, houseSeamStart, houseStart, houseStartWeight, houseSwell } from "./houseFeed";
 
 /*
  * --- plate-redesign --- The ring family in the house look (lib/clipLook.ts): Classic, the model for the other modes, and
@@ -71,12 +71,13 @@ const HEX = /^#[0-9a-f]{6}$/i;
  * Opens the house look for the frame that follows, in a world of `side` px with walls of `color` on `ground`, `runMs` into
  * its run (simulation ms; leave it out for a frame of no run). While the run's start is on the field (houseFeed.ts
  * `houseStart()`) every line is that much of HOUSE_START.swell lines heavier, so the renderers that draw with `line` are
- * struck with the canvas' own walls.
+ * struck with the canvas' own walls. `seams` are a looping run's (the engine's `getLoopSeams()`): each seam is struck as the
+ * start is, the swell rising into it (`houseSeamStart()`).
  */
-export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground, runMs = Infinity): HouseFrame {
+export function beginHouse(side: number, color: string = CLIP.bone, ground: string = CLIP.ground, runMs = Infinity, seams?: { lastMs: number; nextMs: number } | null): HouseFrame {
   frame.side = Number.isFinite(side) && side > 0 ? side : 0;
   frame.runMs = runMs >= 0 ? runMs : Infinity;
-  frame.struck = houseStart(frame.runMs);
+  frame.struck = seams ? houseSeamStart(frame.runMs, seams.lastMs, seams.nextMs) : houseStart(frame.runMs);
   frame.line = houseStartWeight(clipLine(frame.side), frame.struck);
   frame.hair = clipHair(frame.side);
   frame.color = HEX.test(color) ? color : CLIP.bone;

@@ -868,8 +868,9 @@ describe("nothing of the old looks in a house frame, and the old looks as they w
 describe("the canvas' wiring (Canvas.tsx)", () => {
   it("opens the family's look for a house frame and closes it for every other", () => {
     expect(canvasSource).toContain("const houseRing = house && isHouseRingMode(engine.getCurrentModeName());");
-    // (with the run's own time, so the frame's lines carry the run's start: houseFeed.ts `houseStart()`; the idle stage has none)
-    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity) : null;");
+    // (with the run's own time and its loop seams, so the frame's lines carry the run's start and every seam's: houseFeed.ts
+    // `houseStart()`, `houseSeamStart()`; the idle stage has none)
+    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;");
     expect(canvasSource).toContain("if (!house) endHouse();");
     expect(canvasSource.match(/beginHouse\(/g)!.length).toBe(1);
   });

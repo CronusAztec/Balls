@@ -5,6 +5,7 @@ import { BEAT_MACHINE_LOOKS } from "@/lib/physics/beatMachine"; // --- stage-fil
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { drawHouseDisc, drawHouseTaper, houseNoteColor, houseSettle, houseStruck, houseSwell, pitchShare } from "./houseEvents"; // --- plate-redesign ---
+import { houseStartWeight } from "./houseFeed"; // --- plate-redesign --- (the run's start on the tubes)
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
@@ -248,7 +249,8 @@ export class BeatMachineLayer {
       const tall = Math.max(s.stepH * k, h.line) * houseSwell(struck, 0.8);
       ctx.beginPath();
       roundRect(ctx, this.wx(view, st.x) - w / 2, this.wy(view, st.y) - tall / 2, w, tall, tall / 2);
-      ctx.fillStyle = houseSettle(houseNoteColor(shares[i] ?? 0.5), h.waiting, struck);
+      // (the run's start: every step is struck once, bone for a moment before it waits)
+      ctx.fillStyle = struck > 0 ? houseSettle(houseNoteColor(shares[i] ?? 0.5), h.waiting, struck) : houseSettle(h.color, h.waiting, h.struck);
       ctx.fill();
     }
     // the progress dots under the steps: the step just played bone, the others ghosts
@@ -325,8 +327,9 @@ export class BeatMachineLayer {
     ctx.strokeStyle = CLIP.ghost;
     ctx.stroke();
     this.rungsDrawn = rungs;
-    // the tubes: guides, each with a bone cap
+    // the tubes: guides, each with a bone cap (the run's start: the guides are struck once, bone and heavier for a moment)
     const half = r + 0.003;
+    ctx.lineWidth = houseStartWeight(h.hair, h.struck);
     ctx.beginPath();
     for (const tube of m.tubes) {
       const l = this.wx(view, tube.x - half) - 0.5 * h.hair;
@@ -338,8 +341,9 @@ export class BeatMachineLayer {
       ctx.moveTo(rr, top);
       ctx.lineTo(rr, bottom);
     }
-    ctx.strokeStyle = CLIP.ghost;
+    ctx.strokeStyle = houseSettle(h.color, CLIP.ghost, h.struck);
     ctx.stroke();
+    ctx.lineWidth = h.hair;
     ctx.beginPath();
     for (const tube of m.tubes) {
       const y = this.wy(view, tube.exitY + r + 0.002) + 0.5 * h.hair;
@@ -382,7 +386,8 @@ export class BeatMachineLayer {
       const note = houseNoteColor(shares[b] ?? 0.5);
       ctx.beginPath();
       roundRect(ctx, x, y, w, tall, 0.18 * w);
-      ctx.fillStyle = struck > 0 ? houseSettle(note, h.waiting, struck) : b === this.nextKey ? h.color : h.waiting;
+      // (the run's start: every key is struck once, bone for a moment before it waits)
+      ctx.fillStyle = struck > 0 ? houseSettle(note, h.waiting, struck) : b === this.nextKey ? h.color : houseSettle(h.color, h.waiting, h.struck);
       ctx.fill();
       if (labels.length > b && tall > 14) {
         ctx.fillStyle = h.ground;

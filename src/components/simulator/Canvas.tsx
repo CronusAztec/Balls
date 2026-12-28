@@ -131,7 +131,7 @@ import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } fro
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
-import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
+import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 // --- end fl-overhaul ---
@@ -1600,8 +1600,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         houseProps.showWallGlow = false;
         houseProps.reactiveBackground = false;
         // (the run's start: every line of the field is struck once, heavy as the clip opens and settling; rings that stand
-        // close are struck less, so they stay apart: houseFeed.ts `houseStart()`, `houseStartWeight()`)
-        const houseStruck = houseStart(engine.getElapsedMs(), !!pIn.isStarted);
+        // close are struck less, so they stay apart: houseFeed.ts `houseStart()`, `houseStartWeight()`; a run that loops is
+        // struck again at every seam, the swell rising into it, so a loop's last frame meets its first: `houseSeamStart()`)
+        const houseSeams = engine.getLoopSeams();
+        const houseStruck = houseSeamStart(engine.getElapsedMs(), houseSeams?.lastMs, houseSeams?.nextMs, !!pIn.isStarted);
         let houseGap = Infinity;
         if (houseStruck > 0) {
           const rings = engine.getCircularWalls();
@@ -1616,7 +1618,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- plate-redesign --- the ring family (Classic, Accumulation, Multiply, Countdown, Shatter, Color Match) in the house
       // look: its renderers read the frame's look from ringHouseRenderer.ts, and a break shakes nothing
       const houseRing = house && isHouseRingMode(engine.getCurrentModeName());
-      const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity) : null;
+      const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;
       if (!house) endHouse();
       // (Grow, Lines, Paint and Portal in the look: their renderers read the same frame; growRenderer.ts, linesRenderer.ts, paintRenderer.ts, portalRenderer.ts)
       const houseEscape = house && (engine.isGrowMode() || engine.isLinesMode() || engine.isPaintMode() || engine.isPortalMode());

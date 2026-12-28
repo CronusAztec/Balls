@@ -20,6 +20,7 @@ import {
   drawHouseTail,
   houseFeedReached,
   houseFeedTarget,
+  houseSeamStart,
   houseStart,
   houseStartWeight,
   houseSwell,
@@ -133,6 +134,39 @@ describe("the run's start", () => {
     expect(houseStart(0, false)).toBe(0);
     expect(houseStart(-1)).toBe(0);
     expect(houseStart(Number.NaN)).toBe(0);
+  });
+
+  it("strikes a looping run again at every seam, the swell rising into it, so a loop's last frame meets its first", () => {
+    // no seam known: the run's start alone
+    for (const ms of [0, 120, 240, 355, 470, 700, 5000]) expect(houseSeamStart(ms)).toBe(houseStart(ms));
+    for (const ms of [0, 240, 470, 5000]) expect(houseSeamStart(ms, -1, -1)).toBe(houseStart(ms));
+    // the seam ahead: nothing until HOUSE_START.ms before it, then the curve of the settling run backwards, whole at the seam
+    expect(houseSeamStart(12000 - 461, -1, 12000)).toBe(0);
+    expect(houseSeamStart(12000 - 230, -1, 12000)).toBeCloseTo(0.25, 9);
+    expect(houseSeamStart(12000 - 115, -1, 12000)).toBeGreaterThan(houseSeamStart(12000 - 230, -1, 12000));
+    expect(houseSeamStart(12000 - 1e-6, -1, 12000)).toBeCloseTo(1, 6);
+    // after the seam: the start again, on the seam's own clock, and the rise into the next one
+    expect([0, 120, 240].map((ms) => houseSeamStart(12000 + ms, 12000, 24000))).toEqual([1, 1, 1]);
+    expect(houseSeamStart(12000 + 240 + 230, 12000, 24000)).toBeCloseTo(0.25, 9);
+    expect(houseSeamStart(12000 + 700, 12000, 24000)).toBe(0);
+    expect(houseSeamStart(24000 - 230, 12000, 24000)).toBeCloseTo(0.25, 9);
+    // the frame before a seam and the frame after it are as heavy: no jump a clip cut there could show
+    const before = houseSeamStart(12000 - 1000 / 60, -1, 12000);
+    expect(before).toBeGreaterThan(0.9);
+    expect(houseSeamStart(12000, 12000, 24000) - before).toBeLessThan(0.1);
+    // a short loop never drops under the heavier of the two; a seam that is past, a time that is no time and an idle stage: none
+    expect(houseSeamStart(300, -1, 600)).toBe(Math.max(houseStart(300), houseSwell(300, HOUSE_START.ms)));
+    expect(houseSeamStart(5000, -1, 4000)).toBe(0);
+    expect(houseSeamStart(5000, Number.NaN, Number.NaN)).toBe(0);
+    expect(houseSeamStart(12000, 12000, 24000, false)).toBe(0);
+    expect(houseSeamStart(-1, -1, 100)).toBe(0);
+    // the frame of a looping run carries it on its line (ringHouseRenderer.ts `beginHouse()`), a run without seams the start
+    expect(beginHouse(1080, undefined, undefined, 12000 - 1e-6, { lastMs: -1, nextMs: 12000 }).line).toBeCloseTo(32, 4);
+    expect(beginHouse(1080, undefined, undefined, 6000, { lastMs: -1, nextMs: 12000 }).line).toBe(8);
+    expect(beginHouse(1080, undefined, undefined, 12100, { lastMs: 12000, nextMs: 24000 }).struck).toBe(1);
+    expect(beginHouse(1080, undefined, undefined, 100, null).struck).toBe(1);
+    expect(beginHouse(1080, undefined, undefined, Infinity, { lastMs: -1, nextMs: 12000 }).struck).toBe(0);
+    endHouse();
   });
 
   it("weighs a line by it: three lines heavier at most, and rings that stand close stay apart", () => {
@@ -334,7 +368,9 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
   });
 
   it("strikes the canvas' own walls with the run's start, close rings less, and never the idle stage", () => {
-    expect(canvasSource).toContain("const houseStruck = houseStart(engine.getElapsedMs(), !!pIn.isStarted);");
+    // (a run that loops is struck at every seam as well: `houseSeamStart()` with the engine's seams, the run's start without)
+    expect(canvasSource).toContain("const houseSeams = engine.getLoopSeams();");
+    expect(canvasSource).toContain("const houseStruck = houseSeamStart(engine.getElapsedMs(), houseSeams?.lastMs, houseSeams?.nextMs, !!pIn.isStarted);");
     expect(canvasSource).toContain("for (let i = 1; i < rings.length && i < 64; i++) houseGap = Math.min(houseGap, Math.abs(rings[i].radius - rings[i - 1].radius) || Infinity);");
     expect(canvasSource).toContain("houseProps.wallThickness = houseStartWeight(clipLine(Math.min(sizeRef.current.width, sizeRef.current.height)), houseStruck, houseGap);");
   });

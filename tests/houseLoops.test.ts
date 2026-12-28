@@ -2,11 +2,12 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawChaosFan, fanHouseColor } from "@/components/simulator/chaosFanRenderer";
-import { DP_HOUSE_ROD, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
+import { DP_HOUSE_RING, DP_HOUSE_ROD, DP_HOUSE_START, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
 import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, ellipseHouseVerdict, type EllipseFociRenderOptions } from "@/components/simulator/ellipseFociRenderer";
 import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseAllUp, hoopsHouseColor, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseLine, hoopsHouseRate } from "@/components/simulator/hoopsRenderer";
-import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds } from "@/components/simulator/houseEvents";
-import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown } from "@/components/simulator/orbGridRenderer";
+import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds, houseSettle } from "@/components/simulator/houseEvents";
+import { HOUSE_START } from "@/components/simulator/houseFeed";
+import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, ORB_HOUSE_START, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown } from "@/components/simulator/orbGridRenderer";
 import { drawMetronomeBar, drawMetronomeDots, houseBeatColor, type BeatState, type MetroBox } from "@/components/simulator/orbRhythmRenderer";
 import { PENDULUM_HOUSE_RING, PENDULUM_HOUSE_RING_MS, PendulumHoldClock, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, pendulumHouseAlignAgeMs, pendulumHouseCloses, pendulumHouseColor, pendulumHouseTailSec, trailWindowSec, type PendulumRenderOptions } from "@/components/simulator/pendulumRenderer";
 import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, polyHouseColor, type PolyrhythmRenderOptions } from "@/components/simulator/polyrhythmRenderer";
@@ -353,6 +354,34 @@ describe("Double Pendulum in the house look", () => {
     expect(strokes(drawn)).toContain(h.waiting);
   });
 
+  it("is struck once as the run starts: every string bone and heavier for a moment, half a ringing string, with no bend", () => {
+    const engine = engineOf(START.doublePendulum);
+    run(engine, 0.1);
+    const strings = (runMs: number) => {
+      const h = beginHouse(SIDE, undefined, undefined, runMs);
+      const { ctx, g, drawn } = recorder();
+      drawDoublePendulumStrings(g, engine.getDoublePendulumView(), opts);
+      expectFlat(ctx, drawn, `the strings at ${runMs} ms`);
+      return { h, lines: drawn.filter((d) => d.name === "stroke") };
+    };
+    expect([DP_HOUSE_START, DP_HOUSE_RING]).toEqual([0.5, 1.4]);
+    const rest = strings(Infinity);
+    expect(rest.lines.length).toBeGreaterThan(3);
+    expect(new Set(rest.lines.map((d) => d.stroke))).toEqual(new Set([rest.h.waiting]));
+    const weight = rest.lines[0].width;
+    expect(new Set(rest.lines.map((d) => d.width))).toEqual(new Set([weight]));
+    // in the hold: the same strings, straight (no curve is drawn), each DP_HOUSE_START of the way to a ringing one
+    const struck = strings(100);
+    expect(struck.lines.length).toBe(rest.lines.length);
+    expect(new Set(struck.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, struck.h.waiting, 0.5)]));
+    for (const d of struck.lines) expect(d.width).toBeCloseTo(weight * (1 + 1.4 * 0.5), 9);
+    // settling, and settled
+    const mid = strings(HOUSE_START.hold + HOUSE_START.ms / 2);
+    expect(new Set(mid.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, mid.h.waiting, 0.125)]));
+    const after = strings(5000);
+    expect(after.lines.map((d) => [d.stroke, d.width])).toEqual(rest.lines.map((d) => [d.stroke, d.width]));
+  });
+
   it("stays flat through the finale and in the last frame", () => {
     const engine = engineOf(START.doublePendulum);
     beginHouse(SIDE);
@@ -451,6 +480,32 @@ describe("Bouncing Orbs in the house look", () => {
     expect(edges.length).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeLessThan(0.3);
+  });
+
+  it("is struck once as the run starts: the slab's outline bone and ORB_HOUSE_START hairs heavier for a moment, the plate's too", () => {
+    expect(ORB_HOUSE_START).toBe(8);
+    for (const floor of ["", "&ogFloor=plate"]) {
+      const engine = engineOf(`${START.orbGrid}${floor}`);
+      run(engine, 0.1);
+      const lines = (runMs: number) => {
+        const h = beginHouse(SIDE, undefined, undefined, runMs);
+        const { ctx, drawn } = frame(engine);
+        expectFlat(ctx, drawn, `orbs${floor} at ${runMs} ms`);
+        return { h, strokes: drawn.filter((d) => d.name === "stroke") };
+      };
+      const struck = lines(100);
+      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 9 * struck.h.hair) < 1e-9), floor).toBe(true);
+      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 4.5 * struck.h.hair) < 1e-9), floor).toBe(true); // (its sides)
+      expect(struck.strokes.some((d) => d.stroke === struck.h.waiting), floor).toBe(false);
+      const mid = lines(HOUSE_START.hold + HOUSE_START.ms / 2);
+      expect(mid.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 3 * mid.h.hair) < 1e-9), floor).toBe(true);
+      expect(mid.strokes.some((d) => d.stroke === houseSettle(CLIP.bone, mid.h.waiting, 0.25) && Math.abs(d.width - 1.5 * mid.h.hair) < 1e-9), floor).toBe(true);
+      for (const still of [lines(5000), lines(Infinity)]) {
+        expect(still.strokes.some((d) => d.stroke === CLIP.bone && d.width === still.h.hair), floor).toBe(true);
+        expect(still.strokes.some((d) => d.stroke === still.h.waiting && d.width === Math.max(1, still.h.hair / 2)), floor).toBe(true);
+        expect(still.strokes.some((d) => d.stroke === CLIP.bone && d.width > still.h.hair), floor).toBe(false);
+      }
+    }
   });
 
   it("covers every floor, the metronomes without a glow, and the levels past the sprites in the same colours", () => {
