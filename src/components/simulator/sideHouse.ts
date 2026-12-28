@@ -10,8 +10,8 @@
  *
  * Draw only, flat: no glow, no gradient, nothing on any clock of its own.
  */
-import { CLIP, CLIP_UNIT, clipSetColor } from "@/lib/clipLook";
-import { fillTabular, tabularWidth, textFont } from "./clipType";
+import { CLIP, CLIP_UNIT, clipSetColor, houseLookDraws, isHouseLook } from "@/lib/clipLook";
+import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, type HouseWords } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
 
@@ -34,6 +34,11 @@ export interface SideWords {
   duel: string;
 }
 
+/** The names in one message ("Red, Blue, Amber, …"), in order. */
+function namesIn(list: string): string[] {
+  return list.split(",").map((name) => name.trim()).filter(Boolean);
+}
+
 /** The list the names were last cut from (one message: "Red, Blue, Amber, …"), and the names. */
 let namesOf = "";
 let names: string[] = [];
@@ -46,7 +51,7 @@ export function houseSides(from?: HouseWords | null): SideWords {
   const list = from?.sideNames || D.sideNames || "";
   if (list !== namesOf) {
     namesOf = list;
-    names = list.split(",").map((name) => name.trim()).filter(Boolean);
+    names = namesIn(list);
   }
   words.names = names;
   words.leads = from?.sideLeads ?? D.sideLeads ?? "";
@@ -89,6 +94,36 @@ export function houseDrawsVariant(engine: HouseVariantSource): boolean {
   if (engine.isStringBattleMode()) return houseDrawsStringBattle(engine.getStringBattleView().settings.style);
   if (engine.isLandClaimMode()) return !engine.getLandClaimView().pyramid;
   return true;
+}
+
+/** What `houseSideNames()` reads of a run's settings (its mode, its theme, and the layout where a mode has several). */
+export interface HouseSideSettings {
+  mode: string;
+  themeId?: string | null;
+  sbStyle?: string;
+  lcLayout?: string;
+}
+
+/** The contests whose winner the seed finder and the rigged outcomes pick by name. */
+const NAMED_CONTESTS: ReadonlySet<string> = new Set(["stringBattle", "territory", "maze", "landClaim"]);
+
+/**
+ * The first `count` sides' names for the page (the seed finder's winners, the palette lines of the panels): what the clip
+ * will call them, where these settings play in the look (its theme, and a layout the look draws); null where they do not,
+ * and the page keeps the mode's own palette names. `list` is the page's message (`Simulator.canvasHouseSideNames`). Past
+ * the eight the clip's names start over; a list to pick from tells two apart by a number ("Red 2").
+ */
+export function houseSideNames(settings: HouseSideSettings, count: number, list?: string | null): string[] | null {
+  const { mode } = settings;
+  if (!isHouseLook(settings) || !NAMED_CONTESTS.has(mode) || !houseLookDraws(mode)) return null;
+  if (mode === "stringBattle" && !houseDrawsStringBattle(settings.sbStyle)) return null;
+  if (mode === "landClaim" && settings.lcLayout === "pyramid") return null;
+  const from = namesIn(list || DEFAULT_HOUSE_WORDS.sideNames || "");
+  if (from.length === 0) return null;
+  return Array.from({ length: Math.max(0, Math.trunc(count) || 0) }, (_, i) => {
+    const round = Math.floor(i / from.length);
+    return round > 0 ? `${from[i % from.length]} ${round + 1}` : from[i];
+  });
 }
 
 /** The colour of side `index`: the visitor's own where a roster gives one, else the ordered set's. */
@@ -176,8 +211,11 @@ export function drawHouseLives(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.restore();
 }
 
-/** A ruled list's type, square and row on a 1080 px side (the row in type sizes), and the room it keeps between a name and its number. */
-export const HOUSE_LIST = { words: 28, square: 18, row: 1.75, gap: 0.4 } as const;
+/**
+ * A ruled list's type, square and row on a 1080 px side (the row in type sizes), the room it keeps between a name and its
+ * number, and how small its names may be set in the narrow face (a share of the type) before the list goes without them.
+ */
+export const HOUSE_LIST = { words: 28, square: 18, row: 1.75, gap: 0.4, small: 0.7 } as const;
 
 export interface HouseListRow {
   /** The side's colour (its square). */
@@ -196,9 +234,10 @@ export function houseListRow(side: number): number {
 
 /**
  * Standings as a ruled list, its top-left corner at (x, y), `width` wide: a row a side (its square, its name, its number
- * right-aligned in tabular figures) and a hairline under each. No box, no pill, no fill behind a word. The names are left
- * out for every row when the longest does not fit. It draws the first `count` rows and stops where the next would pass
- * `bottom`. Returns the rows it drew.
+ * right-aligned in tabular figures) and a hairline under each. No box, no pill, no fill behind a word. The names go
+ * into the clip's narrow face, all together, when the longest does not fit ("Bursztynowy" beside a maze), a little smaller
+ * if they must (down to HOUSE_LIST.small of the type), and are left out for every row when that is not enough either. It
+ * draws the first `count` rows and stops where the next would pass `bottom`. Returns the rows it drew.
  */
 export function drawHouseList(ctx: CanvasRenderingContext2D, rows: readonly HouseListRow[], count: number, x: number, y: number, width: number, bottom: number, look: Pick<HouseFrame, "side" | "hair" | "color">): number {
   const n = Math.min(count, rows.length);
@@ -223,7 +262,19 @@ export function drawHouseList(ctx: CanvasRenderingContext2D, rows: readonly Hous
     ctx.restore();
     return 0;
   }
-  const named = sq + gap + longest + gap + widest <= width;
+  const numberFont = ctx.font;
+  const room = width - sq - 2 * gap - widest;
+  let nameFont = numberFont;
+  let named = longest <= room;
+  if (!named) {
+    ctx.font = clipFont(fs, 600);
+    longest = 0;
+    for (let i = 0; i < n; i++) longest = Math.max(longest, ctx.measureText(rows[i].name).width);
+    const share = Math.min(1, room / longest);
+    named = share >= HOUSE_LIST.small;
+    nameFont = clipFont(Math.floor(20 * share * fs) / 20, 600);
+    ctx.font = numberFont;
+  }
   const rule = Math.max(1, look.hair / 3);
   let drawn = 0;
   for (let i = 0; i < n; i++) {
@@ -235,7 +286,9 @@ export function drawHouseList(ctx: CanvasRenderingContext2D, rows: readonly Hous
     if (named) {
       ctx.textAlign = "left";
       ctx.fillStyle = look.color;
+      ctx.font = nameFont;
       ctx.fillText(rows[i].name, x + sq + gap, mid);
+      ctx.font = numberFont;
     }
     ctx.fillStyle = rows[i].strong ? look.color : CLIP.dim;
     fillTabular(ctx, rows[i].value, x + width, mid, "right");

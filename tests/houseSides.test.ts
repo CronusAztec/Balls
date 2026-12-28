@@ -3,11 +3,12 @@ import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArenaLayer, DEFAULT_ARENA_LABELS, type ArenaRenderOptions } from "@/components/simulator/arenaRenderer";
 import { BATTLE_HOUSE_HIT_SWELL, BATTLE_HOUSE_WON } from "@/components/simulator/battleHouseRenderer";
+import { teamChoiceNames } from "@/components/simulator/FinderOutcomeFields";
 import { DEFAULT_HOUSE_WORDS } from "@/components/simulator/houseEvents";
 import { LAND_CLAIM_HOUSE_ROWS, landClaimHouseBlocks } from "@/components/simulator/landClaimHouseRenderer";
 import { DEFAULT_LAND_CLAIM_LABELS, LandClaimLayer, type LandClaimRenderOptions } from "@/components/simulator/landClaimRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { HOUSE_HATCH_STEP, drawHouseHatch, drawHouseLives, houseDrawsStringBattle, houseDrawsVariant, houseLead, houseSideColor, houseSideName, houseSides, sideWords } from "@/components/simulator/sideHouse";
+import { HOUSE_HATCH_STEP, drawHouseHatch, drawHouseLives, houseDrawsStringBattle, houseDrawsVariant, houseLead, houseSideColor, houseSideName, houseSideNames, houseSides, sideWords } from "@/components/simulator/sideHouse";
 import { SB_HOUSE_LIVES_MAX, SB_HOUSE_THREAD } from "@/components/simulator/stringBattleHouseRenderer";
 import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
 import { DEFAULT_TERRITORY_LABELS, TerritoryLayer, type TerritoryRenderOptions } from "@/components/simulator/territoryRenderer";
@@ -15,7 +16,7 @@ import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finde
 import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { HEAD, HEAD_LABEL_SWATCH, beginHead, drawHead, emptyHead, endHead, headPlace, headRightWidth, type HeadFrame } from "@/lib/recording/headBlock";
-import { settingsFromSearchParams } from "@/lib/settings";
+import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import en from "../messages/en.json";
 import es from "../messages/es.json";
@@ -192,7 +193,7 @@ describe("the sides of a contest (sideHouse.ts)", () => {
     expect(houseSideName(9)).toBe("Blue");
     expect(sideWords()).toMatchObject({ leads: "leads", left: "left", health: "health left", board: "of the board", land: "of the land" });
     houseSides({ ...DEFAULT_HOUSE_WORDS, sideNames: pl.Simulator.canvasHouseSideNames, sideLeads: "prowadzi" });
-    expect([houseSideName(0), houseSideName(1), houseSideName(7), houseSideName(8), sideWords().leads]).toEqual(["Czerwoni", "Niebiescy", "Morscy", "Czerwoni", "prowadzi"]);
+    expect([houseSideName(0), houseSideName(1), houseSideName(7), houseSideName(8), sideWords().leads]).toEqual(["Czerwony", "Niebieski", "Morski", "Czerwony", "prowadzi"]);
     // a list cut short still names every side: it starts over
     houseSides({ ...DEFAULT_HOUSE_WORDS, sideNames: " Rojos ,Azules," });
     expect([houseSideName(0), houseSideName(1), houseSideName(2)]).toEqual(["Rojos", "Azules", "Rojos"]);
@@ -217,6 +218,43 @@ describe("the sides of a contest (sideHouse.ts)", () => {
       expect(page, field).toContain(`${field}: t("Simulator.canvasHouse${key}"),`);
     }
     expect(read("src/components/simulator/Canvas.tsx")).toContain("else houseSides(labelsRef.current?.houseWords);");
+  });
+
+  it("are a side each, not a crowd: the verdict takes one name in the singular, in the three languages", () => {
+    // ("Wygrywa: Czerwony.", "Gana Rojo.", as Race's own names are)
+    for (const m of [pl, es]) {
+      const names = m.Simulator.canvasHouseSideNames.split(", ");
+      expect([names[0], names[1]]).toEqual([m.Controls.rcName1, m.Controls.rcName2]);
+      expect(names[3]).toBe(m.Controls.rcName3);
+    }
+  });
+
+  it("have one name on the page and in the clip: the finder's winners are the clip's colours in the look, the palette's in any other", () => {
+    const say = (kind: "team" | "ball", n: number) => `${kind} ${n}`;
+    const list = en.Simulator.canvasHouseSideNames;
+    const contests = [
+      ["stringBattle", { sbBalls: 4, sbStyle: "web" }, ["HOTPINK", "AQUA", "ACID", "VIOLET"]],
+      ["territory", { tyTeams: 4 }, ["PINK", "CYAN", "LIME", "GOLD"]],
+    ] as const;
+    for (const [mode, count, palette] of contests) {
+      const s = { ...defaultSettings(mode), ...count, teams: [], themeId: "plate" };
+      expect(teamChoiceNames(s, say, undefined, list), mode).toEqual(["Red", "Blue", "Amber", "Green"]);
+      expect(teamChoiceNames({ ...s, themeId: "neon" }, say, undefined, list), mode).toEqual(palette);
+      expect(teamChoiceNames(s, say), mode).toEqual(palette); // (a page that hands no names over keeps the palette's)
+      // the visitor's own roster first, as on the canvas
+      expect(teamChoiceNames({ ...s, teams: [{ name: "Ada", color: "#00ff00", emoji: "" }, { name: "", color: "#0000ff", emoji: "" }] }, say, undefined, list), mode).toEqual(["Ada", "team 2", "Amber", "Green"]);
+    }
+    for (const [mode, count] of [["maze", { mzBalls: 3 }], ["landClaim", { lcTeams: 3 }]] as const) {
+      const s = { ...defaultSettings(mode), ...count, teams: [], themeId: "plate" };
+      expect(teamChoiceNames(s, say, undefined, pl.Simulator.canvasHouseSideNames), mode).toEqual(["Czerwony", "Niebieski", "Bursztynowy"]);
+      expect(teamChoiceNames({ ...s, themeId: "neon" }, say, undefined, list), mode).not.toContain("Red");
+    }
+    // a layout the look does not draw keeps its own names, and so does a mode that has no sides of its own
+    expect(houseSideNames({ mode: "landClaim", themeId: "plate", lcLayout: "pyramid" }, 3, list)).toBeNull();
+    expect(houseSideNames({ mode: "stringBattle", themeId: "plate", sbStyle: "neon" }, 3, list)).toBeNull();
+    expect(houseSideNames({ mode: "classic", themeId: "plate" }, 3, list)).toBeNull();
+    // past the eight a list to pick from tells two apart
+    expect(houseSideNames({ mode: "maze", themeId: "plate" }, 10, list)!.slice(7)).toEqual(["Teal", "Red 2", "Blue 2"]);
   });
 
   it("draws only the layouts it has: String Battle's web style and Land Claim's wall, each other layout in its own picture", () => {
@@ -396,6 +434,25 @@ describe("Territory in the house look", () => {
     for (const word of words(rec.drawn)) expect(word, word).not.toMatch(/\p{Lu}{2}/u);
   });
 
+  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const PHONE = 364;
+    for (const query of [START.territory, "mode=territory&tye=4"]) {
+      const engine = engineOf(query, 2, PHONE);
+      run(engine, 2);
+      const view = engine.getTerritoryView();
+      const rec = recorder(PHONE);
+      const frame = frameOpen(engine.getElapsedMs(), PHONE);
+      const bottom = new TerritoryLayer().drawOverlay(rec.g, view, territoryOptions(engine.getElapsedMs()), { ...FRAME, inset: 52 });
+      frame.shut();
+      const f = view.field;
+      const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
+      expect(low.some((y) => y > f.sqTop), query).toBe(true);
+      expect(Math.max(...low), query).toBeLessThanOrEqual(f.gy);
+      expect(bottom, query).toBeLessThanOrEqual(f.gy);
+    }
+  });
+
   it("names the winner with its square and its share of the board", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.territory);
@@ -434,25 +491,6 @@ describe("Territory in the house look", () => {
     endHead();
     expectOwnLook(rec.ctx, rec.drawn, "territory, another look");
     expect([head.counter, head.verdict]).toEqual([null, null]);
-  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
-    vi.stubGlobal("document", fakeDocument());
-    const PHONE = 364;
-    for (const query of [START.territory, "mode=territory&tye=4"]) {
-      const engine = engineOf(query, 2, PHONE);
-      run(engine, 2);
-      const view = engine.getTerritoryView();
-      const rec = recorder(PHONE);
-      const frame = frameOpen(engine.getElapsedMs(), PHONE);
-      const bottom = new TerritoryLayer().drawOverlay(rec.g, view, territoryOptions(engine.getElapsedMs()), { ...FRAME, inset: 52 });
-      frame.shut();
-      const f = view.field;
-      const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
-      expect(low.some((y) => y > f.sqTop), query).toBe(true);
-      expect(Math.max(...low), query).toBeLessThanOrEqual(f.gy);
-      expect(bottom, query).toBeLessThanOrEqual(f.gy);
-    }
-  });
-
     for (const word of words(rec.drawn)) expect(word, word).not.toMatch(/\p{Lu}{3}/u);
   });
 });
@@ -566,6 +604,25 @@ describe("Land Claim's wall in the house look", () => {
     expect(shares[lead.side]).toBe(Math.max(...shares));
   });
 
+  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
+    vi.stubGlobal("document", fakeDocument());
+    vi.stubGlobal("Path2D", FakePath);
+    const PHONE = 364;
+    const engine = engineOf(START.landClaim, 2, PHONE);
+    run(engine, 2);
+    const view = engine.getLandClaimView();
+    const rec = recorder(PHONE);
+    const frame = frameOpen(engine.getElapsedMs(), PHONE);
+    const bottom = new LandClaimLayer().drawOverlay(rec.g, view, engine.getBalls().length, landOptions(engine.getElapsedMs()), { inset: 52, dtMs: STEP });
+    frame.shut();
+    const f = view.field;
+    const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
+    expect(low.some((y) => y > f.sqTop)).toBe(true);
+    const arena = f.cy - f.apothem + 1e-6;
+    expect(Math.max(...low)).toBeLessThanOrEqual(arena);
+    expect(bottom).toBeLessThanOrEqual(arena);
+  });
+
   it("names the winner with its square and its share of the land, with no plate and no confetti", () => {
     vi.stubGlobal("document", fakeDocument());
     vi.stubGlobal("Path2D", FakePath);
@@ -604,25 +661,6 @@ describe("Land Claim's wall in the house look", () => {
     layer.drawStage(rec.g, view, o);
     layer.drawBodies(rec.g, view, engine.getBalls(), o);
     layer.drawOverlay(rec.g, view, engine.getBalls().length, o, { inset: 0, dtMs: STEP });
-  it("keeps the band above the arena on a phone's live stage, whose page buttons would push it down onto the play", () => {
-    vi.stubGlobal("document", fakeDocument());
-    vi.stubGlobal("Path2D", FakePath);
-    const PHONE = 364;
-    const engine = engineOf(START.landClaim, 2, PHONE);
-    run(engine, 2);
-    const view = engine.getLandClaimView();
-    const rec = recorder(PHONE);
-    const frame = frameOpen(engine.getElapsedMs(), PHONE);
-    const bottom = new LandClaimLayer().drawOverlay(rec.g, view, engine.getBalls().length, landOptions(engine.getElapsedMs()), { inset: 52, dtMs: STEP });
-    frame.shut();
-    const f = view.field;
-    const low = rec.drawn.map((d) => (d.name === "fillRect" ? Number(d.args[1]) + Number(d.args[3]) : d.name === "fillText" ? Number(d.args[2]) : -Infinity));
-    expect(low.some((y) => y > f.sqTop)).toBe(true);
-    const arena = f.cy - f.apothem + 1e-6;
-    expect(Math.max(...low)).toBeLessThanOrEqual(arena);
-    expect(bottom).toBeLessThanOrEqual(arena);
-  });
-
     endHead();
     expectOwnLook(rec.ctx, rec.drawn, "land claim, another look");
     expect([head.counter, head.verdict]).toEqual([null, null]);

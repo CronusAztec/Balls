@@ -11,6 +11,7 @@ import { DEFAULT_JDM_RHYTHM_LABELS, PaddleLayer, type JdmRhythmRenderOptions } f
 import { DEFAULT_MAZE_LABELS, MazeLayer, type MazeRenderOptions } from "@/components/simulator/mazeRenderer";
 import { DEFAULT_RACE_LABELS, RaceLayer, type CanvasRaceOptions, type RaceRenderOptions } from "@/components/simulator/raceRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { textFont } from "@/components/simulator/clipType";
 import { HOUSE_LIST, drawHouseList, houseListRow, houseSides, type HouseListRow } from "@/components/simulator/sideHouse";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, houseLookDraws } from "@/lib/clipLook";
@@ -279,6 +280,30 @@ describe("a ruled list (sideHouse.ts drawHouseList)", () => {
   });
 
   it("drops the names of every row together where the longest does not fit, and keeps the squares and the numbers", () => {
+  it("sets the names in the clip's narrow face, all together, where the longest nearly fits, then a little smaller, and leaves the numbers as they are", () => {
+    const h = beginHouse(SIDE);
+    const near = rows(2).map((r, i) => ({ ...r, name: i === 0 ? "Bursztynowy" : "Bo" }));
+    const at = (width: number) => {
+      const rec = recorder();
+      expect(drawHouseList(rec.g, near, 2, 100, 200, width, 900, h)).toBe(2);
+      const all = texts(rec.drawn);
+      const names = all.filter((d) => !/^\d$/.test(String(d.args[0])));
+      expect(new Set(all.filter((d) => /^\d$/.test(String(d.args[0]))).map((d) => d.font))).toEqual(new Set([textFont(HOUSE_LIST.words, 500)]));
+      expect(names.length === 0 || names.length === 2, `${width}`).toBe(true);
+      expect(new Set(names.map((d) => d.font)).size, `${width}`).toBeLessThanOrEqual(1);
+      return names[0]?.font ?? "";
+    };
+    expect(at(600)).toBe(textFont(HOUSE_LIST.words, 500));
+    const steps: string[] = [];
+    for (let width = 600; width > 70; width -= 2) {
+      const font = at(width);
+      const step = !font ? "none" : !font.includes("Archivo Clip") ? "wide" : "narrow";
+      if (step === "narrow") expect(Number(/([\d.]+)px/.exec(font)![1]), `${width}`).toBeGreaterThanOrEqual(HOUSE_LIST.small * HOUSE_LIST.words - 0.05);
+      if (steps[steps.length - 1] !== step) steps.push(step);
+    }
+    expect(steps).toEqual(["wide", "narrow", "none"]);
+  });
+
     const h = beginHouse(SIDE);
     const rec = recorder();
     const long = rows(2).map((r, i) => ({ ...r, name: i === 0 ? "A name far too long for this list" : "Bo" }));

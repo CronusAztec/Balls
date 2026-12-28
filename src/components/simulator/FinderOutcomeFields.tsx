@@ -14,6 +14,7 @@ import { circleLineup } from "@/lib/physics/modes/stringCircle"; // --- string-c
 import { colourSortColourNames, colourSortCounts } from "@/lib/physics/modes/colourSort"; // --- colour-sort ---
 import { ESCAPE_AT_TOLERANCE_SEC, type FinderOutcomeKind } from "@/lib/simulation/outcomes";
 import { barLineDistanceMs } from "@/lib/simulation/outcomes"; // --- loop-foundation ---
+import { houseSideNames } from "./sideHouse"; // --- plate-redesign ---
 import type { FinderProgress, FinderResult } from "@/lib/simulation/finder";
 import NumberField from "./NumberField"; // --- uncap-all --- a number field next to every numeric control
 
@@ -139,8 +140,10 @@ function hintKey(outcome: FinderOutcomeKind, battle: boolean | undefined, territ
 /**
  * The names of the balls that can win (one per start slot): the team roster's names ("Team 3" for an unnamed team), or
  * "Ball 1", "Ball 2" … without a roster. `name(kind, n)` translates the fallbacks.
+ * --- plate-redesign --- `houseNames` (the message `Simulator.canvasHouseSideNames`): in the house look a side goes by the
+ * name of the colour it is drawn in, so the page says the winner the clip will say.
  */
-export function teamChoiceNames(settings: Pick<SimulatorSettings, "mode" | "ballCount" | "twoBalls" | "teams"> & { sbBalls?: number; tyTeams?: number; mzBalls?: number /* --- odd-maze --- */; lcTeams?: number /* --- land-claim --- */; sbStyle?: string /* --- string-circle --- */ } & Partial<Pick<SimulatorSettings, "flMatch" | "flFighterA" | "flFighterB" | "flFighterC" | "flFighterD" | "flFighterE" | "flFighterF">> /* --- fight-league --- */, name: (kind: "team" | "ball", n: number) => string, challengers?: string /* --- fl-overhaul --- (Stage 5: a boss rush's side 1, translated) */): string[] {
+export function teamChoiceNames(settings: Pick<SimulatorSettings, "mode" | "ballCount" | "twoBalls" | "teams"> & { sbBalls?: number; tyTeams?: number; mzBalls?: number /* --- odd-maze --- */; lcTeams?: number /* --- land-claim --- */; sbStyle?: string /* --- string-circle --- */; themeId?: string; lcLayout?: string /* --- plate-redesign --- */ } & Partial<Pick<SimulatorSettings, "flMatch" | "flFighterA" | "flFighterB" | "flFighterC" | "flFighterD" | "flFighterE" | "flFighterF">> /* --- fight-league --- */, name: (kind: "team" | "ball", n: number) => string, challengers?: string /* --- fl-overhaul --- (Stage 5: a boss rush's side 1, translated) */, houseNames?: string /* --- plate-redesign --- */): string[] {
   // --- fight-league --- Fight League's sides: "A · Thor", "B · Loki" (a random slot "A · ?"), in 2v2 "A+B · Naruto + Sasuke"
   // (--- fl-overhaul --- Stage 5: slots A–F – a 3v3's teams, a bracket's pinned entrants, a boss rush's boss and challengers)
   if (settings.mode === "fightLeague") return flSideNames(settings.flMatch, [settings.flFighterA, settings.flFighterB, settings.flFighterC, settings.flFighterD, settings.flFighterE, settings.flFighterF], challengers);
@@ -148,6 +151,9 @@ export function teamChoiceNames(settings: Pick<SimulatorSettings, "mode" | "ball
   // --- string-circle --- the circle style's balls past the roster play the line-up's countries, named by their codes (TR, IN…) as on the canvas
   if (settings.mode === "stringBattle" && settings.sbStyle === "circle") return circleLineup(settings.teams.slice(0, count), count).map((l, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : l.name));
   // --- end string-circle ---
+  // --- plate-redesign --- the house look's contests: the roster's names, then the ordered set's as the canvas says them (sideHouse.ts)
+  const sides = houseNames ? houseSideNames(settings, count, houseNames) : null;
+  if (sides) return sides.map((side, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : side));
   // --- odd-string-battle --- the String Battle's balls go by the roster's names, then by their palette names (HOTPINK, AQUA…)
   if (settings.mode === "stringBattle") return Array.from({ length: count }, (_, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : stringBattleBallName(i)));
   // --- odd-territory --- Territory's teams go by the roster's names, then by their palette names (PINK, CYAN, LIME, GOLD)
