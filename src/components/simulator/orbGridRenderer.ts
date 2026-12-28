@@ -479,7 +479,7 @@ export const ORB_HOUSE_EDGE_MIN = 3;
 /** A flat orb against its radius in today's look (which adds a glow round it): a size up, so a field of them moves as much. */
 export const ORB_HOUSE_SIZE = 1.08;
 /** The run's start on the floor: the slab's or the plate's outline this many hairs heavier for a moment (houseFeed.ts `houseStart()`). */
-export const ORB_HOUSE_START = 8;
+export const ORB_HOUSE_START = 5;
 
 /**
  * Whether a rhythm field's IN PHASE moment is on show at `timeMs` (from the cycle's end, for IN_PHASE_SHOW_MS): the card

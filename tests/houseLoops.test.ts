@@ -483,7 +483,7 @@ describe("Bouncing Orbs in the house look", () => {
   });
 
   it("is struck once as the run starts: the slab's outline bone and ORB_HOUSE_START hairs heavier for a moment, the plate's too", () => {
-    expect(ORB_HOUSE_START).toBe(8);
+    expect(ORB_HOUSE_START).toBe(5);
     for (const floor of ["", "&ogFloor=plate"]) {
       const engine = engineOf(`${START.orbGrid}${floor}`);
       run(engine, 0.1);
@@ -494,12 +494,12 @@ describe("Bouncing Orbs in the house look", () => {
         return { h, strokes: drawn.filter((d) => d.name === "stroke") };
       };
       const struck = lines(100);
-      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 9 * struck.h.hair) < 1e-9), floor).toBe(true);
-      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 4.5 * struck.h.hair) < 1e-9), floor).toBe(true); // (its sides)
+      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 6 * struck.h.hair) < 1e-9), floor).toBe(true);
+      expect(struck.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 3 * struck.h.hair) < 1e-9), floor).toBe(true); // (its sides)
       expect(struck.strokes.some((d) => d.stroke === struck.h.waiting), floor).toBe(false);
       const mid = lines(HOUSE_START.hold + HOUSE_START.ms / 2);
-      expect(mid.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 3 * mid.h.hair) < 1e-9), floor).toBe(true);
-      expect(mid.strokes.some((d) => d.stroke === houseSettle(CLIP.bone, mid.h.waiting, 0.25) && Math.abs(d.width - 1.5 * mid.h.hair) < 1e-9), floor).toBe(true);
+      expect(mid.strokes.some((d) => d.stroke === CLIP.bone && Math.abs(d.width - 2.25 * mid.h.hair) < 1e-9), floor).toBe(true);
+      expect(mid.strokes.some((d) => d.stroke === houseSettle(CLIP.bone, mid.h.waiting, 0.25) && Math.abs(d.width - 1.125 * mid.h.hair) < 1e-9), floor).toBe(true);
       for (const still of [lines(5000), lines(Infinity)]) {
         expect(still.strokes.some((d) => d.stroke === CLIP.bone && d.width === still.h.hair), floor).toBe(true);
         expect(still.strokes.some((d) => d.stroke === still.h.waiting && d.width === Math.max(1, still.h.hair / 2)), floor).toBe(true);
