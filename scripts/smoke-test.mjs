@@ -5731,7 +5731,7 @@ await smokeBlock("text-on-frame", async () => {
 // text size, the watermark text in the middle at max(14, 0.045 × s) px. At each point a window 1.2 font sizes wide and 0.7
 // high holds ink in 6 % of its pixels or more: pixels that are the window's own background lifted towards white by the same share in all three channels,
 // 0.6 or more for the Top / Bottom Text (white at 0.95 alpha), 0.1 to 0.22 for the watermark text (white at 0.15 alpha).
-// The background is the window's commonest colour, read each time, so the rings' moving colours do not count, and a rainbow
+// The background is the window's commonest colour (or the colour under it, when the commonest one is the text itself), read each time, so the rings' moving colours do not count, and a rainbow
 // ring or a coloured trail lifts the three channels unevenly, so neither passes for text. The ball starts in the middle and
 // bounces through the watermark's band: while anything bright sits in one of that band's windows, the run plays on a moment
 // and is paused again. Then the fields are emptied on the same paused frame (same seed, same elapsed time): every window is
@@ -5783,7 +5783,26 @@ await smokeBlock("text-on-frame", async () => {
           let top = 0;
           let most = -1;
           for (const [key, n] of counts) if (n > most) [top, most] = [key, n];
-          const bg = [((top >> 12) & 63) * 4 + 2, ((top >> 6) & 63) * 4 + 2, (top & 63) * 4 + 2];
+          const rgb = (key) => [((key >> 12) & 63) * 4 + 2, ((key >> 6) & 63) * 4 + 2, (key & 63) * 4 + 2];
+          let bg = rgb(top);
+          // --- plate-redesign --- Beside the notes column the frame is smaller (the square's side is 395 px at 1400 x 900,
+          // it was 450) and the watermark text covers half of a window. Over the glow's gradient the text's own grey was then
+          // the window's commonest colour, was read as the background and left no ink (at 2 of 7 pause moments, measured),
+          // with the text plain to see. Text only ever lifts its background towards white. So when the commonest colour is,
+          // by this band's own rule, another colour of the window lifted (one that fills 6 % of the window or more, the
+          // share the check asks of the ink), that other colour is the background: the most frequent such one.
+          const liftOf = (from, to) => {
+            const a = [0, 1, 2].map((j) => (to[j] - from[j]) / Math.max(1, 255 - from[j]));
+            const mean = (a[0] + a[1] + a[2]) / 3;
+            return mean >= band.lo && mean <= band.hi && a.every((v) => Math.abs(v - mean) <= 0.05);
+          };
+          let under = 0;
+          for (const [key, n] of counts) {
+            if (key !== top && n >= 0.06 * w * h && n > under && liftOf(rgb(key), rgb(top))) {
+              under = n;
+              bg = rgb(key);
+            }
+          }
           let ink = 0;
           for (let i = 0; i < data.length; i += 4) {
             const a = [0, 1, 2].map((j) => (data[i + j] - bg[j]) / Math.max(1, 255 - bg[j]));
