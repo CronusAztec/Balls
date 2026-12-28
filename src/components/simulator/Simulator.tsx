@@ -5218,7 +5218,7 @@ export default function Simulator() {
   const afterRun = (
     <>
       {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
-      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
+      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} notes={wide} />}
       {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
       {isStarted && finished && !isRecording && runEnd && (
         <RunEndCard

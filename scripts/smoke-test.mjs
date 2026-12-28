@@ -1703,7 +1703,8 @@ await smokeBlock("core-every-mode", async () => {
         await p.getByRole("button", { name: /Start Simulator/ }).click({ timeout: 15000 });
         await p.waitForTimeout(1500);
         const strip = p.getByTestId("stage-strip");
-        const time = await strip.locator("span.tabular-nums").first().innerText().catch(() => "");
+        // --- plate-redesign --- (the clock: in the strip below 1024 px, the head of the notes column from 1024 px)
+        const time = await p.getByTestId("stage-time").locator("span.tabular-nums").first().innerText().catch(() => "");
         const label = await strip.getByRole("button").first().locator("span.font-medium").first().innerText().catch(() => "");
         const ink = await p.evaluate(() => {
           const c = document.querySelector("main canvas");
@@ -1768,7 +1769,12 @@ await smokeBlock("core-every-mode", async () => {
       })),
       byRole: await p.locator("main").getByRole("img", { name: expected, exact: true }).count(),
     });
+    // --- plate-redesign --- From 1024 px the stage is a frame that holds the canvas in the world's own shape, so the world
+    // covers the canvas to its last pixel there (within the one the backing store rounds away). The stage whose world ends
+    // short of the canvas is the layout's below 1024 px: the same three pages again at 1000 × 768, the same checks.
+    for (const [vw, vh, shaped] of [[1366, 768, true], [1000, 768, false]])
     for (const [what, query] of [["Classic", "mode=classic"], ["Box", "mode=box"], ["a split-screen race", `mode=classic&ac=2&ar=${encodeURIComponent("A~s11|B~s12")}`]]) {
+      await p.setViewportSize({ width: vw, height: vh });
       const mode = /mode=([a-zA-Z]+)/.exec(query)[1];
       let edge = null;
       let named = null;
@@ -1802,23 +1808,29 @@ await smokeBlock("core-every-mode", async () => {
         why = ` ${String(e).split("\n")[0]}`;
       }
       const sized = `(canvas ${edge?.width}x${edge?.height}, the world covers ${edge?.worldPx?.toFixed(2)} px`;
-      check(
-        `core-every-mode: ${what} at 1366x768 – the stage is narrower than 800 px, so the world ends short of the canvas${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
+      if (shaped) check(
+        `core-every-mode: ${what} at ${vw}x${vh} – the stage is narrower than 800 px and the frame holds the canvas in the world's shape, so the world covers the canvas to its last pixel${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
+        !!edge && edge.width < 800 && Math.abs(edge.worldPx - edge.width) < 1 && Math.abs(edge.width / edge.height - 16 / 9) < 0.01 && (what !== "a split-screen race" || edge.split === "2"),
+        `${sized}, arenas ${edge?.split || "–"})${why}`,
+      );
+      else check(
+        `core-every-mode: ${what} at ${vw}x${vh} – the stage is narrower than 800 px, so the world ends short of the canvas${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
         !!edge && edge.width < 800 && edge.worldPx < edge.width && (what !== "a split-screen race" || edge.split === "2"),
         `${sized}, arenas ${edge?.split || "–"})${why}`,
       );
-      check(`core-every-mode: ${what} at 1366x768 – every pixel of the stage's last column and last row is painted`, !!edge && edge.last.alpha === 255 && edge.bottom.alpha === 255, `${sized}; lowest alpha: last column ${edge?.last.alpha}, last row ${edge?.bottom.alpha})${why}`);
+      check(`core-every-mode: ${what} at ${vw}x${vh} – every pixel of the stage's last column and last row is painted`, !!edge && edge.last.alpha === 255 && edge.bottom.alpha === 255, `${sized}; lowest alpha: last column ${edge?.last.alpha}, last row ${edge?.bottom.alpha})${why}`);
       check(
-        `core-every-mode: ${what} at 1366x768 – no specks: the last column is no brighter than the column two pixels inside the world`,
+        `core-every-mode: ${what} at ${vw}x${vh} – no specks: the last column is no brighter than the column two pixels inside the world`,
         !!edge && edge.last.max <= edge.inside.max + 16 && edge.last.max <= 120,
         `(brightest channel: last column ${edge?.last.max}, column ${edge?.inner} ${edge?.inside.max})${why}`,
       );
-      check(
+      if (shaped) check(
         `core-every-mode: ${what} – the visible canvas is an image named with the mode's name and one-liner; a hidden canvas has no role and no label`,
         !!named && named.role === "img" && !!named.label && named.label === stageName(names, mode) && named.byRole === 1 && named.hiddenNamed === 0 && (what !== "a split-screen race" || named.canvases === 3),
         `(role ${JSON.stringify(named?.role)}, label ${JSON.stringify(named?.label)}, images of that name ${named?.byRole}, ${named?.canvases} canvases, ${named?.hiddenNamed} hidden with a role or a label)${why}`,
       );
     }
+    await p.setViewportSize({ width: 1366, height: 768 });
     let plNamed = null;
     let plWhy = "";
     try {
@@ -5741,7 +5753,7 @@ await smokeBlock("text-on-frame", async () => {
   await fill(words.top, words.bottom, words.mark);
   const linked = new URL(page.url()).searchParams;
   await page.getByRole("button", { name: /Start Simulator/ }).click();
-  const elapsed = () => page.getByTestId("stage-strip").locator("span.tabular-nums").first().innerText().catch(() => "");
+  const elapsed = () => page.getByTestId("stage-time").locator("span.tabular-nums").first().innerText().catch(() => ""); // --- plate-redesign --- (the stage's clock, wherever the width puts it)
   /** Per band (top, bottom, mark): for each of its three windows, the share of pixels that are white ink of the band's alpha. */
   const readBands = () =>
     page.evaluate(() => {
@@ -6856,7 +6868,8 @@ await smokeBlock("odd-string-battle", async () => {
   await page.getByRole("button", { name: /Start Simulator/ }).click();
   await page.waitForFunction(() => Number(document.querySelector("main canvas")?.dataset.sbStrings ?? 0) >= 8, null, { timeout: 15_000 }).catch(() => {});
   const trials = [];
-  for (const size of [{ width: 760, height: 1040 }, { width: 1400, height: 900 }, { width: 980, height: 640 }, { width: 1400, height: 900 }]) {
+  // --- plate-redesign --- (640 px wide: at 760 px the canvas came out within 9 px of the 1400 × 900 frame's, 710 against 701, no resize to speak of)
+  for (const size of [{ width: 640, height: 1040 }, { width: 1400, height: 900 }, { width: 980, height: 640 }, { width: 1400, height: 900 }]) {
     await page.keyboard.press("Space");
     await page.waitForTimeout(200);
     const before = await canvasData();
@@ -8198,7 +8211,7 @@ await smokeBlock("jdm-arena-games", async () => {
     const boxBefore = await page.locator("main canvas").boundingBox();
     const restartButton = page.getByRole("button", { name: /Restart Simulation/ });
     const ended = await restartButton.waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
-    await page.setViewportSize({ width: 760, height: 1040 });
+    await page.setViewportSize({ width: 640, height: 1040 }); // --- plate-redesign --- (was 760 px wide: that canvas is within 9 px of the 1400 × 900 frame's, no resize to speak of)
     await page.waitForTimeout(600);
     const boxAfter = await page.locator("main canvas").boundingBox();
     let again = NaN;
@@ -11199,10 +11212,11 @@ await smokeBlock("daily-gallery", async () => {
     p.evaluate(() => {
       const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
       const [stage, end] = [box(".stage-frame"), box("[data-testid=daily-result]")];
-      return stage && end ? { stageBottom: Math.round(stage.bottom), panelTop: Math.round(end.top), panelRight: Math.round(end.right), width: window.innerWidth } : null;
+      return stage && end ? { stageBottom: Math.round(stage.bottom), stageRight: Math.round(stage.right), panelTop: Math.round(end.top), panelLeft: Math.round(end.left), panelRight: Math.round(end.right), width: window.innerWidth } : null;
     });
   await page.screenshot({ path: path.join(outDir, "daily-result.png") });
   // --- daily-panel --- it lies under the stage and the bar, on a phone too: over the stage it covered the run's own verdict
+  // --- plate-redesign --- (from 1024 px it stands in the notes column, beside the frame: still over nothing of the stage)
   const panelPlace = (await panelBox(page)) ?? null;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
@@ -11210,7 +11224,7 @@ await smokeBlock("daily-gallery", async () => {
   await page.setViewportSize(viewportBefore);
   check(
     "daily: the end-of-run panel covers nothing on the stage, at desktop width and on a 390 px phone",
-    [panelPlace, phonePlace].every((b) => b && b.panelTop >= b.stageBottom && b.panelRight <= b.width),
+    !!panelPlace && panelPlace.panelLeft >= panelPlace.stageRight && panelPlace.panelTop >= 56 && panelPlace.panelRight <= panelPlace.width && !!phonePlace && phonePlace.panelTop >= phonePlace.stageBottom && phonePlace.panelRight <= phonePlace.width,
     `(${JSON.stringify({ desktop: panelPlace, phone: phonePlace })})`,
   );
   // (1.21.1) most phones show less than 844 px: there the panel lies behind the fixed run-end dock, so the dock says the challenge is
@@ -21501,6 +21515,8 @@ await smokeBlock("watermark-everywhere", async () => {
         /Las simulaciones gratuitas y los vídeos gratuitos llevan una pequeña marca de agua.*Pro la quita/.test(copy.es);
       await cp.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
       const note = await cp.getByTestId("free-watermark-note").innerText({ timeout: 10000 }).catch(() => "");
+      // --- plate-redesign --- (from 1024 px the line under the bar is the short sentence, and the whole one, the simulator too, is its tooltip)
+      const noteTip = await cp.getByTestId("free-watermark-note").getAttribute("title").catch(() => null);
       const tip = await cp.getByRole("button", { name: /Record Video/ }).locator("[data-watermark-tag]").getAttribute("title").catch(() => null);
       await cp.getByTestId("free-watermark-remove").click().catch(() => {});
       const dialog = cp.getByTestId("unlock-dialog");
@@ -21509,8 +21525,8 @@ await smokeBlock("watermark-everywhere", async () => {
       await cp.keyboard.press("Escape").catch(() => {});
       check(
         "watermark everywhere: the pricing page (en, pl, es), the Unlock dialog, the line under the stage and the Watermark tag say that free simulations and free videos carry a small watermark and Pro removes it",
-        pricingOk && opened && /Free simulations and free videos carry a small .* watermark.*Pro removes it from both/.test(dialogText) && /simulator and the videos .* watermark/.test(note) && /simulations and videos carry a small watermark/.test(tip ?? ""),
-        `(${JSON.stringify({ pricing: Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, v.slice(-220)])), dialog: dialogText.slice(0, 220), note, tip })})`,
+        pricingOk && opened && /Free simulations and free videos carry a small .* watermark.*Pro removes it from both/.test(dialogText) && /^Free clips carry a small watermark\.\s+Remove the watermark$/.test(note.trim()) && /simulator and the videos .* watermark/.test(noteTip ?? "") && /simulations and videos carry a small watermark/.test(tip ?? ""),
+        `(${JSON.stringify({ pricing: Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, v.slice(-220)])), dialog: dialogText.slice(0, 220), note, noteTip, tip })})`,
       );
     }
 
@@ -30560,7 +30576,8 @@ await smokeBlock("lab-stage-name", async () => {
         const offer = p.getByTestId("studio-continue");
         back.offered = await offer.waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
         back.href = back.offered ? await offer.getAttribute("href") : null;
-        back.lines = back.offered ? await offer.evaluate((el) => [...el.querySelectorAll("span.block")].map((s) => (s.textContent ?? "").trim())) : [];
+        // --- plate-redesign --- (Continue is one line of text: the offer and the name are the link's two spans, where they were two lines of a card)
+        back.lines = back.offered ? await offer.evaluate((el) => [...el.querySelectorAll(":scope > span")].map((s) => (s.textContent ?? "").trim())) : [];
       } catch (err) {
         back.error = String(err).split("\n")[0].slice(0, 200);
       }

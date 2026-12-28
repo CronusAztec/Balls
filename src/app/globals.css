@@ -1822,7 +1822,8 @@ dialog.ui-dialog[open] {
     .stage-today {
       order: 1;
       margin-top: auto;
-      padding-block: 12px 2px;
+      /* (its link is 32 px high to press: the line is as high as before) */
+      padding-block: 2px 0;
       color: var(--color-ink-2);
       font-size: var(--text-sm);
     }

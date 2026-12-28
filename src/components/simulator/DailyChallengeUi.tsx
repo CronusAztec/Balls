@@ -22,7 +22,8 @@ export function DailyBar({ active, busy, disabled, onPlay, notes = false }: { ac
     return (
       <p className="stage-today" data-testid="daily-bar" data-daily-active={active ? active.date : ""}>
         <span className={active ? "text-ink-2" : "font-semibold text-ink"}>{active ? t("barActive", { number: active.number, mode: modes(`${active.mode}.name`), seed: active.seed }) : t("homeLabel")}</span>{" "}
-        <button type="button" onClick={onPlay} disabled={disabled || busy} className="text-link cursor-pointer text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline">
+        {/* (a text link with a button's 32 px to press) */}
+        <button type="button" onClick={onPlay} disabled={disabled || busy} className="text-link inline-flex min-h-8 cursor-pointer items-center text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline">
           {t("play")}
         </button>
       </p>
@@ -48,7 +49,9 @@ export function DailyBar({ active, busy, disabled, onPlay, notes = false }: { ac
 export const copyDailyLink = (challenge: DailyChallenge): Promise<void> => navigator.clipboard.writeText(dailyLink(`${window.location.origin}${window.location.pathname}`, challenge));
 
 /** The end-of-run panel of a finished daily run: its number, mode and run length, the streak, and the share button. */
-export function DailyResultPanel({ result }: { result: DailyResult }) {
+// --- plate-redesign --- `notes`: in the notes column beside the stage (from 1024 px), a ruled block of plain lines with
+// its link, under the run-end block and its one solid button
+export function DailyResultPanel({ result, notes = false }: { result: DailyResult; notes?: boolean }) {
   const t = useTranslations("Daily");
   const modes = useTranslations("Modes");
   const [copied, setCopied] = useState(false);
@@ -67,6 +70,20 @@ export function DailyResultPanel({ result }: { result: DailyResult }) {
       /* clipboard unavailable */
     }
   }, [challenge]);
+  if (notes)
+    return (
+      <div className="mt-4 border-t border-line pt-3 animate-fade-in" data-testid="daily-result" data-daily-date={challenge.date} data-daily-ms={Math.round(ms)} role="status">
+        <p className="text-sm text-ink-3">{t("resultTitle", { number: challenge.number })}</p>
+        <p className="mt-1 text-ink">
+          <span className="font-semibold">{modes(`${challenge.mode}.name`)}</span> · <span className="tabular-nums">{t("resultTime", { seconds: formatRunSeconds(ms) })}</span>
+          {streak > 0 && <span className="text-ink-2"> · {t("streak", { days: streak })}</span>}
+        </p>
+        <p className="mt-1 text-sm leading-snug text-ink-2">{t("resultInvite")}</p>
+        <button type="button" onClick={copy} className="text-link inline-flex min-h-8 cursor-pointer items-center text-sm text-ink">
+          {copied ? `${t("copied")}` : `${t("copyResult")}`}
+        </button>
+      </div>
+    );
   return (
     // --- daily-panel --- under the bar, as the run-end card is: over the stage it covered the run's own verdict (a phone's COMPLETE!)
     <div

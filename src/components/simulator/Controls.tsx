@@ -469,6 +469,7 @@ export default function Controls(props: ControlsProps) {
   // to 1279 px wide (the sideways-phone block of globals.css): the desk is the column beside the stage, 272-294 px of panel
   const shortDesk = useMediaQuery("(orientation: landscape) and (max-height: 500px) and (min-width: 768px) and (max-width: 1023.98px)"); // --- plate-redesign --- (up to 1023.98 px: the three zones stand from 1024 px)
   const footInScroll = phone || shortDesk; // (the panel's foot at the end of the panel's scroll: panelFoot below)
+  const railBare = useMediaQuery("(min-width: 1024px) and (max-width: 1279.98px)"); // --- plate-redesign --- (the rail as a column of pictures: a hover label names each)
   const railColumn = useMediaQuery("(min-width: 1024px)"); // --- site-nav --- the rail is a column (globals.css): its toolbar says so --- plate-redesign --- (from 1024 px: it was 1280 px)
   const mod = useModifierKey();
   const site = useTranslations("SiteRedesign");
@@ -2212,7 +2213,7 @@ export default function Controls(props: ControlsProps) {
     return (
       <section className="border-t border-line" aria-labelledby="studio-starter-title" data-testid="studio-starter">
         <h3 id="studio-starter-title" className="m-0">
-          <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex min-h-10 w-full items-center justify-between gap-2 text-left text-sm font-medium text-ink-3 hover:text-ink cursor-pointer">
+          <button type="button" aria-expanded={starterOpen} aria-controls="studio-starter-body" onClick={() => setStarterOpen(!starterOpen)} className="flex min-h-10 w-full items-center justify-between gap-2 text-left [@media(pointer:coarse)]:min-h-11 text-sm font-medium text-ink-3 hover:text-ink cursor-pointer">
             <span>{howItWorks("step2.title")}</span>
             <IconChevronDown size={16} className={cx("text-ink-3 transition-transform duration-150", starterOpen && "rotate-180")} />
           </button>
@@ -2347,7 +2348,7 @@ export default function Controls(props: ControlsProps) {
           focusAdvanced.current = (sectionItem?.id as ControlSection | undefined) ?? null; // --- review fix (panel-basics) --- (the row goes: the focus moves on)
           setAdvancedPersist(true);
         }}
-        className="mt-4 flex min-h-10 w-full items-center justify-between gap-3 border-t border-line text-left text-sm text-ink-3 hover:text-ink cursor-pointer"
+        className="mt-4 flex min-h-10 w-full items-center justify-between gap-3 border-t border-line text-left text-sm text-ink-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:min-h-11"
         data-advanced-row={hidden}
       >
         <span className="text-link">{t("showAdvancedOptions")}</span>
@@ -2395,7 +2396,7 @@ export default function Controls(props: ControlsProps) {
         className="studio-rail-items"
         itemClassName="studio-rail-item"
         labelClassName="studio-rail-label"
-        tooltipClassName={railColumn ? "studio-rail-tip" /* --- plate-redesign --- (the icon rail's names, 1024 to 1279 px: globals.css hides them beside the words) */ : undefined}
+        tooltipClassName={railBare ? "studio-rail-tip" /* --- plate-redesign --- (the icon rail's names, 1024 to 1279 px: no hover label beside the words from 1280 px) */ : undefined}
         orientation={railColumn ? "vertical" : undefined}
       />
     </div>
