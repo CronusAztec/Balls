@@ -117,7 +117,7 @@ function TimelineBar({ keyframes, clipSec, getEngine }: TimelineBarProps) {
             </div>
           );
         })}
-        <div ref={headRef} data-testid="timeline-playhead" className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-white shadow-[0_0_6px_rgba(147,209,25,0.9)] pointer-events-none" style={{ left: "0%" }} />
+        <div ref={headRef} data-testid="timeline-playhead" className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 bg-ink pointer-events-none" style={{ left: "0%" }} />
       </div>
       <div className="mx-1.5 mt-1 flex items-start justify-between gap-2 text-xs leading-tight text-ink-3 tabular-nums">
         <span>0s</span>

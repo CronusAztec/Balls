@@ -24,12 +24,21 @@ export function IconWatermark({ size = 20, className }: { size?: number; classNa
  * removing this tag (or anything else on the page) changes nothing in the video.
  *
  * `tone`: "accent" on the quiet buttons, "inherit" on a filled one (the accent fill would swallow an accent tag).
+ *
+ * --- plate-redesign --- `quiet`: the tag without its picture, for the studio's bar and notes from 1024 px, where one line
+ * under the bar says it in words. The explanation stays in the button's accessible name and on the tag, as before.
  */
-export default function WatermarkBadge({ className, tone = "accent", compact = false }: { className?: string; tone?: "accent" | "inherit"; compact?: boolean }) {
+export default function WatermarkBadge({ className, tone = "accent", compact = false, quiet = false }: { className?: string; tone?: "accent" | "inherit"; compact?: boolean; quiet?: boolean }) {
   const t = useTranslations("Watermark");
   const { status } = useEntitlement();
   if (status !== "free") return null;
   const tip = t("liveTagTip"); // --- watermark-everywhere --- (free simulations carry the mark too, not only the videos)
+  if (quiet)
+    return (
+      <span data-watermark-tag="" title={tip} className="sr-only">
+        {` – ${tip}`}
+      </span>
+    );
   return (
     <span
       data-watermark-tag=""

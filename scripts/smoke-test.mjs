@@ -1900,8 +1900,12 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
   await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
   const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const hits = await page.evaluate(() => {
-    const c = document.querySelector("main canvas")?.getBoundingClientRect();
-    return c ? [[0.5, 0.5], [0.5, 0.9], [0.15, 0.9]].map(([x, y]) => document.elementFromPoint(c.left + c.width * x, c.top + c.height * y)?.tagName ?? null) : [];
+    // --- plate-redesign --- (the part of the canvas the stage frame shows: the frame has the clip's shape and clips the
+    // canvas's 16:9 box, so a point of the canvas's box outside the frame is not the canvas on the screen)
+    const whole = document.querySelector("main canvas")?.getBoundingClientRect();
+    const frame = document.querySelector(".stage-frame")?.getBoundingClientRect();
+    const c = whole && frame ? { left: Math.max(whole.left, frame.left), top: Math.max(whole.top, frame.top), width: Math.min(whole.right, frame.right) - Math.max(whole.left, frame.left), height: Math.min(whole.bottom, frame.bottom) - Math.max(whole.top, frame.top) } : whole;
+    return c && c.width > 100 && c.height > 100 ? [[0.5, 0.5], [0.5, 0.9], [0.15, 0.9]].map(([x, y]) => document.elementFromPoint(c.left + c.width * x, c.top + c.height * y)?.tagName ?? null) : [];
   });
   const restartInBar = await page.locator(".studio-transport").getByRole("button", { name: /Restart Simulation/ }).isVisible().catch(() => false);
   const card = ended ? (await page.getByTestId("run-end").innerText()).replace(/\s+/g, " ") : "";
@@ -2020,7 +2024,7 @@ await page.goto(`${BASE}/en/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, {
     const box = (el) => (el ? el.getBoundingClientRect() : null);
     const card = box(document.querySelector('[data-testid="run-end"]'));
     const next = box(document.querySelector('[data-testid="run-end-next"]'));
-    const strip = box(document.querySelector(".stage-strip"));
+    const strip = box(document.querySelector(".stage-strip") ?? document.querySelector('[data-testid="stage-time"]')); // --- plate-redesign --- (from 1024 px the stage's top is the notes column's clock, the strip's time readout)
     const header = box(document.querySelector("header"));
     return { y: scrollY, ih: innerHeight, card: card && [Math.round(card.top), Math.round(card.bottom)], next: next && Math.round(next.bottom), strip: strip && Math.round(strip.top), header: header && Math.round(header.bottom) };
   });
@@ -3333,7 +3337,10 @@ check("find simulation completes", found, `(${resultText})`);
   // is cancelled.)
   {
     await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
-    const own = () => page.locator(".studio-finder-go").evaluate((el) => ({ display: getComputedStyle(el).display, buttons: el.querySelectorAll('button[data-testid="finder-go"]').length })).catch(() => null);
+    // --- plate-redesign --- (from 1024 px the block's own button is drawn at the foot of the notes column's Find rows, for the
+    // eye and the pointer: out of the accessibility tree and the tab order, so the bar's stays the one button named Find)
+    const own = () => page.locator(".studio-finder-go").evaluate((el) => ({ display: getComputedStyle(el).display, buttons: el.querySelectorAll('button[data-testid="finder-go"]').length, hidden: el.getAttribute("aria-hidden"), tab: el.querySelector('button[data-testid="finder-go"]')?.tabIndex ?? null, inNotes: !!el.closest(".stage-notes") })).catch(() => null);
+    const apart = (o) => !!o && o.display !== "none" && o.buttons === 1 && o.hidden === "true" && o.tab === -1 && o.inNotes;
     const idle = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
     await page.locator('input[data-number-field="findDuration"]').fill("30.01");
     await page.locator('input[data-number-field="findDuration"]').press("Enter");
@@ -3346,8 +3353,8 @@ check("find simulation completes", found, `(${resultText})`);
     await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).waitFor({ timeout: 15000 }).catch(() => {});
     const cancelled = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count() };
     check(
-      "find simulation: at 1400 px one button is named Find (Cancel Search while it searches): the Find block's own button is on the page, not shown",
-      idle.find === 1 && idle.cancel === 0 && idle.own?.display === "none" && idle.own.buttons === 1 && searching.find === 0 && searching.cancel === 1 && searching.own?.display === "none" && cancelled.find === 1 && cancelled.cancel === 0,
+      "find simulation: at 1400 px one button is named Find (Cancel Search while it searches): the Find block's own button is in the notes column, out of the accessibility tree and the tab order",
+      idle.find === 1 && idle.cancel === 0 && apart(idle.own) && searching.find === 0 && searching.cancel === 1 && apart(searching.own) && cancelled.find === 1 && cancelled.cancel === 0,
       `(${JSON.stringify({ idle, searching, cancelled })})`,
     );
   }
@@ -3530,8 +3537,11 @@ check("find simulation completes", found, `(${resultText})`);
 // with the pin and pushed TIME, FORMAT and the frame guide 14 px along the strip (a found run's seed, then the same seed let
 // go with the Found box's Clear). The Found box carries data-testid="find-found" and fades in over 180 ms (opacity alone),
 // and the note over the canvas of a found run is quiet text (it was the warning's amber; the words are the same)
+// --- plate-redesign --- the strip lives below 1024 px now, and it has room for the seed only on a tablet held upright (the
+// panel is a sheet there, so the strip is as wide as the screen): its checks run at 820 × 1180, with the bar's Find (the
+// sheet layout shows the Find block's own button too). The notes column's seed row is read at 1280 × 720 after them
 {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
   const strip = () =>
     page.evaluate(() => {
@@ -3546,7 +3556,7 @@ check("find simulation completes", found, `(${resultText})`);
       const seedBox = seed?.getBoundingClientRect();
       return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]'), end: right(seed), numEnd: right(seed?.querySelector(".num")), dot: dotBox, dotColour: dot ? getComputedStyle(dot).backgroundColor : null, timeLeft: timeBox ? Math.round(timeBox.left * 10) / 10 : null, rows: seedBox && timeBox ? [Math.round(seedBox.top), Math.round(seedBox.bottom), Math.round(timeBox.top), Math.round(timeBox.bottom)] : null };
     });
-  await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
+  await page.locator(".studio-transport").getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
   const box = page.getByTestId("find-found");
   // the fade, read as the box arrives (the animation is over 180 ms later)
   const fade = await box.waitFor({ timeout: 120000 }).then(() => box.evaluate((el) => { const cs = getComputedStyle(el); return { name: cs.animationName, sec: cs.animationDuration, fill: cs.animationFillMode }; })).catch(() => null);
@@ -3569,7 +3579,7 @@ check("find simulation completes", found, `(${resultText})`);
   await page.waitForTimeout(700);
   const let_go = await strip();
   check(
-    "find simulation at 1280 px: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
+    "find simulation on an 820 px tablet: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
     pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && pinned.parts === let_go.parts && pinned.fit === let_go.fit && pinned.time !== null && pinned.time === let_go.time && pinned.format === let_go.format && pinned.guide === let_go.guide,
     `(${JSON.stringify({ pinned, let_go })})`,
   );
@@ -3578,7 +3588,7 @@ check("find simulation completes", found, `(${resultText})`);
   // League's at 768 px in Spanish). The pinned dot is drawn in the gap after the number, clear of TIME, inside the strip's row
   const roomless = (r) => r.end !== null && r.numEnd !== null && Math.abs(r.end - r.numEnd) <= 0.5;
   check(
-    "find simulation at 1280 px: the pin dot takes no room in the strip (the seed's readout ends at its number, pinned and let go), and a pinned seed's dot is drawn after the number, clear of TIME",
+    "find simulation on an 820 px tablet: the pin dot takes no room in the strip (the seed's readout ends at its number, pinned and let go), and a pinned seed's dot is drawn after the number, clear of TIME",
     roomless(pinned) && roomless(let_go) && !!pinned.dot && pinned.dot.left >= pinned.numEnd + 2 && pinned.dot.right <= pinned.timeLeft && pinned.dot.right - pinned.dot.left === 6 && !!pinned.rows && pinned.dot.top >= pinned.rows[0] && pinned.dot.bottom <= pinned.rows[1] && pinned.dotColour !== "rgba(0, 0, 0, 0)" && let_go.dotColour === "rgba(0, 0, 0, 0)",
     `(${JSON.stringify({ pinned, let_go })})`,
   );
@@ -3587,6 +3597,46 @@ check("find simulation completes", found, `(${resultText})`);
     !!fade && fade.name === "appear" && fade.sec === "0.18s" && look.boxes === 1 && look.opacity === "1" && look.frames === "opacity|opacity" && look.note !== null && look.note === look.quiet && look.note !== look.warn,
     `(${JSON.stringify({ fade, look })})`,
   );
+  // --- plate-redesign --- 1280 × 720: the notes column. A found run's seed is pinned (its dot before the number) and the same
+  // seed let go keeps every row where it stood: the number, the new-seed button, Length, Format and the clock. The state line
+  // says Ready with the found length, and the note under it is the same quiet text
+  {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
+    const notes = () =>
+      page.evaluate(() => {
+        const col = document.querySelector(".stage-notes");
+        const box = (el) => (el && el.getClientRects().length ? (({ left, top, right, bottom }) => [left, top, right, bottom].map((v) => Math.round(v * 10) / 10).join(" "))(el.getBoundingClientRect()) : null);
+        const seed = col?.querySelector('[data-strip="seed"]');
+        const dot = seed?.querySelector(".stage-fact-value > span:first-child");
+        const note = [...(col?.querySelectorAll("p") ?? [])].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+        const probe = document.createElement("span");
+        probe.className = "text-ink-3";
+        document.body.append(probe);
+        const quiet = getComputedStyle(probe).color;
+        probe.remove();
+        return { seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, num: box(seed?.querySelector(".num")), fresh: box(col?.querySelector('[data-testid="stage-new-run"]')), dot: box(dot), dotColour: dot ? getComputedStyle(dot).backgroundColor : null, length: box(col?.querySelector('[data-testid="stage-length"]')), format: box(col?.querySelector('[data-testid="stage-format"]')), clock: box(col?.querySelector('[data-testid="stage-time"]')), state: (col?.querySelector('[data-testid="stage-state"]')?.textContent ?? "").trim(), note: note ? getComputedStyle(note).color : null, quiet, strip: document.querySelectorAll(".stage-strip").length };
+      });
+    await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
+    const found = page.getByTestId("find-found");
+    const came = await found.waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    await page.waitForTimeout(700);
+    const held = await notes();
+    await found.getByRole("button", { name: "Clear", exact: true }).click().catch(() => {});
+    await found.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(700);
+    const free = await notes();
+    check(
+      "find simulation at 1280 px: the notes column holds still with the pin: a found run's seed with its dot before the number, and the same seed let go with the number, the new-seed button, Length, Format and the clock where they stood (no strip there)",
+      came && held.pin === 1 && free.pin === 0 && held.seed !== null && held.seed === free.seed && held.num !== null && held.num === free.num && held.fresh !== null && held.fresh === free.fresh && held.length !== null && held.length === free.length && held.format !== null && held.format === free.format && held.clock !== null && held.clock === free.clock && held.dot !== null && held.dot === free.dot && held.dotColour !== "rgba(0, 0, 0, 0)" && free.dotColour === "rgba(0, 0, 0, 0)" && held.strip === 0,
+      `(${JSON.stringify({ came, held, free })})`,
+    );
+    check(
+      "find simulation at 1280 px: the state line says Ready to start with the found length, and the note under it is quiet text with the warning's words",
+      came && /^Ready to start simulation for [\d.]+s$/.test(held.state) && held.note !== null && held.note === held.quiet && free.note === null && !/^Ready to start/.test(free.state),
+      `(${JSON.stringify({ state: held.state, note: held.note, quiet: held.quiet, after: free.state })})`,
+    );
+  }
   await page.setViewportSize({ width: 1400, height: 900 });
 }
 });
@@ -3911,11 +3961,13 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
     mode: new URL(page.url()).searchParams.get("mode"),
     note: ((await page.getByTestId("make-clip-note").textContent().catch(() => "")) ?? "").trim(),
     label: ((await page.getByTestId("make-clip").textContent().catch(() => "")) ?? "").trim(),
-    ready: ((await page.getByTestId("make-clip-ready").textContent().catch(() => "")) ?? "").trim(),
+    // --- plate-redesign --- (the stage has no ready screen at this width: the Mode group's is the one button of that name)
+    ready: await page.getByTestId("make-clip-ready").count(),
+    named: await page.getByRole("button", { name: "Make me a clip", exact: true }).count(),
   };
   check(
-    "make a clip: the Wave Tank's note says the press plays its loop, and its made clip keeps Make me a clip on the button and the ready screen",
-    tank.made && tank.mode === "waveTank" && tank.note === "Plays this mode's own loop from the start, ready to record, in one press." && tank.label === "Make me a clip" && tank.ready === "Make me a clip",
+    "make a clip: the Wave Tank's note says the press plays its loop, and its made clip keeps Make me a clip on the button (the one button of that name: none on the stage)",
+    tank.made && tank.mode === "waveTank" && tank.note === "Plays this mode's own loop from the start, ready to record, in one press." && tank.label === "Make me a clip" && tank.ready === 0 && tank.named === 1,
     `(${JSON.stringify(tank)})`,
   );
 }
@@ -15220,12 +15272,13 @@ await smokeBlock("studio-fit", async () => {
         blocks: [...body.querySelectorAll('[id^="studio-block-"]')].map((el) => el.id.replace("studio-block-", "")),
         pressed: [...document.querySelectorAll('.studio-rail [aria-pressed="true"]')].map((el) => el.getAttribute("data-section")).join(),
         scrollTop: Math.round(body.scrollTop),
-        steps: !!document.querySelector('[data-testid="studio-steps-row"] [data-testid="studio-steps"]'), // --- mode-order --- (round four S4.2, D3: the steps' own row)
+        // --- plate-redesign --- (the Mode block's own head is back: the mode's name over its Change mode. The three step cards are gone from the block)
+        steps: !!document.querySelector('#studio-block-mode [data-testid="studio-mode-name"]') && !!document.querySelector('#studio-block-mode [data-testid="studio-starter"]') && !document.querySelector('[data-testid="studio-steps"]'),
         makeInReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
       };
     });
     check(
-      "phone: with a group open the Mode item puts the group away and shows the Mode block from its top (Make me a clip in reach, the three steps back, Saved Presets kept), without opening the picker",
+      "phone: with a group open the Mode item puts the group away and shows the Mode block from its top (Make me a clip in reach, the mode's name and the Make It Yours fold back, no step cards, Saved Presets kept), without opening the picker",
       modeBack.open && !modeBack.dialog && modeBack.blocks.includes("mode") && modeBack.blocks.includes("presets") && !modeBack.blocks.includes("ball") && modeBack.pressed === "mode,presets" && modeBack.scrollTop === 0 && modeBack.steps && modeBack.makeInReach,
       `(${JSON.stringify(modeBack)})`,
     );
@@ -15284,25 +15337,28 @@ await smokeBlock("studio-fit", async () => {
     const columns = await p.evaluate(() => {
       const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
       const frame = rect(".stage-frame");
-      const desk = rect(".studio-desk");
+      // --- plate-redesign --- from 1024 px the studio is three zones: the rail (a column of pictures up to 1279 px), the stage with
+      // its notes column, the panel. (It was a desk column beside the stage, a strip of tabs on top of the panel.)
       const rail = rect(".studio-rail");
+      const notes = rect(".stage-notes");
       const panel = rect(".studio-panel");
-      return { frameRight: Math.round(frame.right), frameBottom: Math.round(frame.bottom), desk: [Math.round(desk.left), Math.round(desk.top), Math.round(desk.height)], railTop: Math.round(rail.top), panel: [Math.round(panel.left), Math.round(panel.top), Math.round(panel.bottom)], h: innerHeight, labels: [...document.querySelectorAll('[role="toolbar"] .studio-rail-label')].filter((l) => l.getBoundingClientRect().width > 10).length };
+      return { frameLeft: Math.round(frame.left), frameRight: Math.round(frame.right), frameBottom: Math.round(frame.bottom), rail: [Math.round(rail.left), Math.round(rail.top), Math.round(rail.right), Math.round(rail.bottom)], notes: [Math.round(notes.left), Math.round(notes.right)], panel: [Math.round(panel.left), Math.round(panel.top), Math.round(panel.bottom)], h: innerHeight, w: innerWidth, labels: [...document.querySelectorAll('[role="toolbar"] .studio-rail-label')].filter((l) => l.getBoundingClientRect().width > 10).length };
     });
-    // --- one-name --- (round two, C5) the desk column's tab strip: every label whole, Arenas & Split Screen as its short word
+    // --- one-name --- (round two, C5) the rail's pictures: every item with its picture, 44 px high, its whole name kept as the
+    // tooltip (and the name a screen reader says), a long one too
     const deskWords = await p.evaluate(() => {
       const items = [...document.querySelectorAll(".studio-rail [data-section]")];
       const arenas = document.querySelector('.studio-rail [data-section="arenas"]');
-      return { cut: items.filter((b) => { const l = b.querySelector(".studio-rail-label"); return l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1; }).map((b) => b.getAttribute("data-section")), arenas: [...arenas.querySelectorAll("[data-label]")].filter((el) => el.getClientRects().length).map((el) => el.textContent).join(" "), name: arenas.getAttribute("aria-label") };
+      return { items: items.length, bare: items.filter((b) => !b.querySelector("svg") || !(b.getAttribute("title") ?? "").trim() || Math.round(b.getBoundingClientRect().height) < 44).map((b) => b.getAttribute("data-section")), arenas: arenas.getAttribute("title"), name: arenas.getAttribute("aria-label") };
     });
-    check("1024 px: the desk column's tab strip shows every label whole, a long one as its short word with the whole name kept", deskWords.cut.length === 0 && deskWords.arenas === "Arenas" && deskWords.name === "Arenas & Split Screen", `(${JSON.stringify(deskWords)})`);
-    // TIME opens the clip length in Recording, focused, with the stage still in view
-    await p.getByTestId("stage-time").click();
+    check("1024 px: the rail is a column of pictures: each of the twelve tabs has its picture, 44 px of height and its whole name as the tooltip, a long one too", deskWords.items === 12 && deskWords.bare.length === 0 && deskWords.arenas === "Arenas & Split Screen" && deskWords.name === "Arenas & Split Screen", `(${JSON.stringify(deskWords)})`);
+    // the Length row opens the clip length in Recording, focused, with the stage still in view (it was the strip's TIME readout)
+    await p.getByTestId("stage-length").click();
     await p.waitForFunction(() => document.activeElement?.closest("#studio-block-recording") && /Clip Length/.test(document.activeElement?.getAttribute("aria-label") ?? ""), null, { timeout: 5000 }).catch(() => {});
     const timeJump = await p.evaluate(() => ({ focus: document.activeElement?.getAttribute("aria-label") ?? null, inRecording: !!document.activeElement?.closest("#studio-block-recording"), frameTop: Math.round(document.querySelector(".stage-frame").getBoundingClientRect().top), frameBottom: Math.round(document.querySelector(".stage-frame").getBoundingClientRect().bottom), pressed: [...document.querySelectorAll('[role="toolbar"] [aria-pressed="true"]')].map((b) => b.getAttribute("data-section")) }));
     check(
-      "1024 px: the desk is a column beside the stage (tab strip on top with labels, panel under it to the bottom), and TIME opens the clip length in Recording with the stage still in view",
-      columns.desk[0] >= columns.frameRight && columns.desk[1] === 56 && columns.desk[2] === columns.h - 56 && columns.railTop === 56 && Math.abs(columns.panel[0] - columns.desk[0]) <= 1 && columns.panel[2] === columns.h && columns.frameBottom <= columns.h && columns.labels >= 4 && timeJump.focus === "Clip Length" && timeJump.inRecording && timeJump.frameTop >= 56 && timeJump.frameBottom <= columns.h && timeJump.pressed.includes("recording"),
+      "1024 px: three zones under the header (the rail's pictures on the left to the bottom, the stage frame with its notes column, the panel on the right to the bottom), and the Length row opens the clip length in Recording with the stage still in view",
+      columns.rail[0] === 0 && columns.rail[1] === 56 && columns.rail[3] === columns.h && columns.rail[2] <= columns.frameLeft && columns.frameRight <= columns.notes[0] && columns.notes[1] <= columns.panel[0] && columns.panel[1] === 56 && columns.panel[2] === columns.h && columns.frameBottom <= columns.h && columns.labels === 0 && timeJump.focus === "Clip Length" && timeJump.inRecording && timeJump.frameTop >= 56 && timeJump.frameBottom <= columns.h && timeJump.pressed.includes("recording"),
       `(${JSON.stringify(columns)}, ${JSON.stringify(timeJump)})`,
     );
     // the arrows step to the wall's next and previous mode, named after it (--- strip-names --- round two C6: and after what they
@@ -15515,6 +15571,9 @@ await smokeBlock("studio-fit", async () => {
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic&wc=1&gap=1&dur=10&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
       await p.waitForTimeout(300);
+      // --- plate-redesign --- (the theme cards are the Visual group's alone now: read there. The stage and the bar are the same in every group)
+      await p.locator('.studio-rail [data-section="visual"]').click();
+      await p.waitForSelector('#studio-panel-body [data-testid="theme-section"]', { timeout: 5000 }).catch(() => {});
       names[lang] = await p.evaluate(() => {
         const cut = (l) => l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1;
         const themes = [...document.querySelectorAll('[data-testid="theme-section"] [role="group"] button > span:last-child')];
@@ -15542,21 +15601,21 @@ await smokeBlock("studio-fit", async () => {
     }
     const same = (a, b) => a.length >= 3 && a.join() === b.join();
     check(
-      "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame stays 16:9",
-      Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 16 / 9) < 0.01 && during.ratio === before.ratio),
+      "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame keeps the clip's shape (9:16, the format a new studio opens with)",
+      Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 9 / 16) < 0.01 /* --- plate-redesign --- (the frame is the format's shape from 1024 px: it was the canvas's 16:9 box) */ && during.ratio === before.ratio && after.ratio === before.ratio),
       `(${JSON.stringify(bars)})`,
     );
-    // --- one-name --- (round two, C5) the first screen's theme cards show their names whole in every language (a long one on
+    // --- one-name --- (round two, C5) the Visual group's theme cards show their names whole in every language (a long one on
     // two lines, "Zachód słońca"), and the rail's column shows every label whole, the long ones in full
     check(
-      "1280 px: the theme cards show their names whole in en, pl and es, and the rail's column every label whole and in full",
+      "1280 px: the Visual group's theme cards show their names whole in en, pl and es, and the rail's column every label whole and in full",
       Object.values(names).every((n) => n.themes >= 11 && n.themesCut.length === 0 && n.railCut.length === 0 && n.arenas === n.arenasName),
       `(${JSON.stringify(names)})`,
     );
     // --- strip-names --- (round two C6) beside the rail's column the stage strip shows every mode name whole on one line in en,
     // pl and es, after its MODE word, with the clip length and the format kept on the strip
     check(
-      "1280 px: the stage strip shows each of the 50 mode names whole on one line in en, pl and es",
+      "1280 px: the notes column's Mode row shows each of the 50 mode names whole on one line in en, pl and es",
       Object.values(deskNames).every((n) => n.names >= 50 && n.cut.length === 0 && n.twoLines === 0),
       `(${JSON.stringify(deskNames)})`,
     );
@@ -15871,24 +15930,26 @@ await smokeBlock("panel-basics", async () => {
     // 1. the steps and the starter block (--- mode-order --- round four S4.2, D3: the steps' row, the mode's own controls, the fold)
     const starter = await p.evaluate(() => {
       const box = document.querySelector('#studio-block-mode [data-testid="studio-starter"]');
-      const row = document.querySelector('#studio-block-mode [data-testid="studio-steps-row"]');
+      // --- plate-redesign --- (the group's head: the mode's name. The three step cards are gone, and the starter's theme grid: the Visual group has the cards)
+      const row = document.querySelector('#studio-block-mode [data-testid="studio-mode-name"]');
       const own = document.querySelector("#studio-block-mode #studio-mode-own");
       if (!box || !row) return null;
       const span = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
       return {
-        steps: [...row.querySelectorAll('[data-testid="studio-steps"] button')].map((b) => (b.textContent ?? "").replace(/^\d/, "").trim()),
+        steps: document.querySelectorAll('[data-testid="studio-steps"]').length,
+        head: (row.textContent ?? "").trim(),
         theme: !!box.querySelector('[role="group"][aria-label="Theme"]'),
         sliders: [...box.querySelectorAll('input[type="range"][aria-label]')].map((i) => i.getAttribute("aria-label")),
         colour: !!box.querySelector('input[type="color"]'),
         topText: !!box.querySelector("#starter-topText-input"),
         expanded: box.querySelector('[aria-controls="studio-starter-body"]')?.getAttribute("aria-expanded"),
-        apart: !row.contains(box) && !box.contains(row) && !box.querySelector('[data-testid="studio-steps"]'),
+        apart: !row.contains(box) && !box.contains(row),
         order: { row: span(row), own: own ? span(own) : null, box: span(box) },
       };
     });
     check(
-      "panel basics: the Mode group opens with the three steps in their own row, then Accumulation's own controls, then the starter block last (theme cards, ball colour, size and speed, clip length, top text)",
-      !!starter && starter.steps.join() === "Pick a mode,Make it yours,Export and share" /* --- plate-redesign --- (the English titles in sentence case, as in pl and es: they were in Title Case) */ && starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
+      "panel basics: the Mode group opens with the mode's name (no step cards), then Accumulation's own controls, then the starter block last (ball colour, size and speed, clip length, top text; the theme cards are the Visual group's)",
+      !!starter && starter.steps === 0 && starter.head === "Accumulation" && !starter.theme && starter.sliders.join() === "Ball Size,Ball Speed,Clip Length" && starter.colour && starter.topText && starter.expanded === "true" && starter.apart && !!starter.order.own && starter.order.row[1] <= starter.order.own[0] && starter.order.own[1] <= starter.order.box[0],
       `(${JSON.stringify(starter)})`,
     );
     // 2. Ball & Physics: the basics first, Gravity with the switch off, the row of what the switch adds
@@ -16007,10 +16068,10 @@ await smokeBlock("panel-basics", async () => {
               make: at('#studio-block-mode [data-testid="make-clip"]'),
               note: at('#studio-block-mode [data-testid="make-clip-note"]'),
               looks: at('#studio-block-mode [data-testid="studio-looks"]'),
-              steps: at('#studio-block-mode [data-testid="studio-steps"]'),
+              steps: at('#studio-block-mode [data-testid="studio-starter"]'), // --- plate-redesign --- (under the Looks row: the Make It Yours fold. The three step cards are gone)
               inReach: !!m && m.top >= b.top && m.bottom <= b.bottom && make.contains(document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)),
               // --- mode-order --- (round four S4.2, D3) the steps row holds the steps, the fold its title, neither Make me a clip, and the row is above the fold
-              inStarter: !!starter && !!stepsRow && !!stepsRow.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]') && !stepsRow.querySelector('[data-testid="make-clip"]') && stepsRow.getBoundingClientRect().bottom <= starter.getBoundingClientRect().top,
+              inStarter: !!starter && !document.querySelector('[data-testid="studio-steps"]') && !!starter.querySelector("#studio-starter-title") && !starter.querySelector('[data-testid="make-clip"]') && (!stepsRow || (!stepsRow.querySelector('[data-testid="make-clip"]') && stepsRow.getBoundingClientRect().bottom <= starter.getBoundingClientRect().top)),
               picker: !!document.querySelector("dialog[open]"),
             };
           });
@@ -16056,7 +16117,7 @@ await smokeBlock("panel-basics", async () => {
     // (--- mode-order --- and above the fold)
     const starterShown = (s) => !!s && s.open && s.group === "mode" && s.scrollTop === 0 && !s.picker && !!s.make && !!s.note && !!s.looks && !!s.steps && s.make[0] >= 0 && s.note[1] <= s.height && s.inReach && s.note[1] <= s.looks[0] && s.looks[1] <= s.steps[0] && s.inStarter;
     check(
-      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the three steps (their own row) and the Make It Yours fold below them stay under the Looks row",
+      "panel basics, phone (390×844): Make me a clip and its line are the first thing under the mode card, above the Looks row, whole and in reach in the open sheet without a scroll in en, pl and es, and the Make It Yours fold stays under the Looks row (no step cards)",
       !sheets.error && langs.every((l) => starterShown(sheets[l]?.first)),
       `(${JSON.stringify(Object.fromEntries(langs.map((l) => [l, sheets[l]?.first])))}${sheets.error ? `, ${sheets.error}` : ""})`,
     );
@@ -16111,6 +16172,10 @@ await smokeBlock("panel-basics", async () => {
       dead.pendulumGroup = await ballGroup();
       await open("mode=drawingMachine");
       dead.drawingStarter = await starterOf();
+      // --- plate-redesign --- (the theme cards are the Visual group's alone: there in every mode, as lib/panelRows.ts says)
+      await p.getByRole("toolbar").getByRole("button", { name: "Visual Effects", exact: true }).click();
+      await p.waitForTimeout(300);
+      dead.drawingVisual = await p.locator('#studio-panel-body [data-testid="theme-section"] [role="group"] button').count();
       await open("mode=fightLeague");
       dead.fightStarter = await starterOf();
       await open("mode=fightLeague&flSt=theme");
@@ -16133,9 +16198,9 @@ await smokeBlock("panel-basics", async () => {
       `(${JSON.stringify({ waveStarter: dead.waveStarter, waveGroup: dead.waveGroup, waveSearch: dead.waveSearch, pendulumStarter: dead.pendulumStarter, pendulumGroup: dead.pendulumGroup, error: dead.error })})`,
     );
     check(
-      "panel basics, dead controls: Drawing Machines' starter has no theme cards, and Fight League's has them only with its Stage on Theme",
-      !dead.error && !!dead.drawingStarter && !dead.drawingStarter.theme && !!dead.fightStarter && !dead.fightStarter.theme && !!dead.fightThemeStarter && dead.fightThemeStarter.theme,
-      `(${JSON.stringify({ drawing: dead.drawingStarter, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
+      "panel basics, dead controls: no starter has theme cards (Drawing Machines', Fight League's, Fight League's with its Stage on Theme), and the Visual group keeps them in Drawing Machines",
+      !dead.error && !!dead.drawingStarter && !dead.drawingStarter.theme && !!dead.fightStarter && !dead.fightStarter.theme && !!dead.fightThemeStarter && !dead.fightThemeStarter.theme && dead.drawingVisual >= 11,
+      `(${JSON.stringify({ drawing: dead.drawingStarter, visual: dead.drawingVisual, fight: dead.fightStarter, fightTheme: dead.fightThemeStarter, error: dead.error })})`,
     );
   }
   // --- panel-foot --- (round five S3.3) the panel's foot keeps one height in every group: Reset Category stands in it on
@@ -16328,7 +16393,8 @@ await smokeBlock("studio-looks", async () => {
     // 4. Make me a clip: a planned clip opens playing, with a hook, a pinned seed and its length; Another plans the next one
     await p.goto(`${BASE}/en/simulator/?mode=pendulum`, { waitUntil: "networkidle" });
     await ready();
-    const readyButton = await p.getByTestId("make-clip-ready").isVisible().catch(() => false);
+    // --- plate-redesign --- (at this width the stage has no ready screen: the Mode group's is the one Make me a clip)
+    const readyButton = (await p.getByTestId("make-clip-ready").count()) === 0 && (await p.getByRole("button", { name: "Make me a clip", exact: true }).count()) === 1;
     const make = p.getByTestId("make-clip");
     await p.waitForFunction(() => document.querySelectorAll("[data-watermark-tag]").length >= 2, null, { timeout: 15000 }).catch(() => {});
     // (E1 review) the button's states as they come: a press goes from busy straight to made. --- ci-smoke --- Both presses run at
@@ -16450,9 +16516,9 @@ await smokeBlock("studio-looks", async () => {
     );
     const clipOk = (c) => c.mode === "pendulum" && !!c.seed && c.canvas === c.seed && c.cap > 0 && Number.isInteger(c.length) && c.length >= 10 && c.length <= 60 && (c.dur === null ? c.length === 30 : Number(c.dur) === c.length) && c.playing;
     check(
-      "make a clip: Make me a clip (also on the ready screen) opens a planned clip playing, with a hook, a pinned seed and its length, and Another clip plans the next one",
+      "make a clip: Make me a clip (the one button of that name: none on the stage) opens a planned clip playing, with a hook, a pinned seed and its length, and Another clip plans the next one",
       readyButton && made && clipOk(first) && first.label === "Another clip" && clipOk(second) && second.seed !== first.seed,
-      `(ready screen ${readyButton}, first ${JSON.stringify(first)}, second ${JSON.stringify(second)})`,
+      `(one button ${readyButton}, first ${JSON.stringify(first)}, second ${JSON.stringify(second)})`,
     );
     check("make a clip: a free visitor's made clip keeps the watermark (the Record button's tag)", first.watermark === 1 && second.watermark === 1, `(${first.watermark}, ${second.watermark})`);
     // (E1 review) a mode without a clip plan says so under the button; a mode with one keeps the button's note (--- make-clip-start ---
@@ -16490,7 +16556,7 @@ await smokeBlock("studio-looks", async () => {
         seen.clip = await clipLength();
         seen.find = await findLength();
         await p.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).first().click();
-        seen.found = await p.waitForFunction(() => /Ready to start simulation for ([\d.]+)/.exec(document.querySelector(".stage-frame")?.textContent ?? "")?.[1], null, { timeout: 60000 }).then((h) => h.jsonValue()).then(Number).catch(() => null);
+        seen.found = await p.waitForFunction(() => /Ready to start simulation for ([\d.]+)/.exec((document.querySelector('.stage-notes [data-testid="stage-state"]') ?? document.querySelector(".stage-frame"))?.textContent ?? "")?.[1] /* --- plate-redesign --- (the notes column's state line says it from 1024 px) */, null, { timeout: 60000 }).then((h) => h.jsonValue()).then(Number).catch(() => null);
         seen.after = await findLength();
         await p.locator("#find-duration").press("ArrowRight");
         seen.typed = await findLength();
@@ -16511,14 +16577,14 @@ await smokeBlock("studio-looks", async () => {
     await ready();
     const atLoad = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 45000 }).then(() => true).catch(() => false);
     await p.waitForTimeout(500);
-    const loaded = { mode: query().get("mode"), make: query().get("make"), seed: query().get("seed"), canvas: await canvasSeed(), cap: (query().get("cap") ?? "").length, rlines: query().get("rlines"), lns: query().get("lns"), ready: ((await p.getByTestId("make-clip-ready").textContent().catch(() => "")) ?? "").trim() /* --- make-clip-start --- (A-g4 review) the ready screen offers Another clip over its found run */ };
+    const loaded = { mode: query().get("mode"), make: query().get("make"), seed: query().get("seed"), canvas: await canvasSeed(), cap: (query().get("cap") ?? "").length, rlines: query().get("rlines"), lns: query().get("lns"), ready: ((await p.getByTestId("make-clip").textContent().catch(() => "")) ?? "").trim() /* --- make-clip-start --- (A-g4 review) Another clip over its found run. --- plate-redesign --- (the Mode group's button says it: the stage has no ready screen at this width) */, stage: await p.getByTestId("make-clip-ready").count(), state: ((await p.locator('.stage-notes [data-testid="stage-state"]').textContent().catch(() => "")) ?? "").trim() };
     await p.goto(`${BASE}/en/simulator/?daily=1`, { waitUntil: "networkidle" });
     await ready();
     await p.waitForTimeout(800);
     const daily = { disabled: await p.getByTestId("make-clip").isDisabled().catch(() => null), ready: await p.getByTestId("make-clip-ready").count() };
     check(
-      "make a clip: ?make=1 sets a clip up as the page opens (Lines has no template: its string art on a found run, no hook, Another clip on the ready screen), and a daily challenge offers none",
-      atLoad && loaded.mode === "lines" && loaded.rlines === "1" && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && daily.disabled === true && daily.ready === 0,
+      "make a clip: ?make=1 sets a clip up as the page opens (Lines has no template: its string art on a found run, no hook, Another clip on the Mode group's button, the state line ready with the found length), and a daily challenge offers none",
+      atLoad && loaded.mode === "lines" && loaded.rlines === "1" && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && loaded.stage === 0 && /^Ready to start simulation for [\d.]+s$/.test(loaded.state) && daily.disabled === true && daily.ready === 0,
       `(${JSON.stringify(loaded)}, daily ${JSON.stringify(daily)})`,
     );
     // 6. in Polish: the card's link, the row's heading and names, the button
@@ -26070,9 +26136,9 @@ await smokeBlock("run-end-dock", async () => {
   );
   const laptop = await finish({ width: 1280, height: 720, touch: false, shot: "1280x720" });
   check(
-    "run-end-dock: on a 1280 × 720 laptop the card is under the bar as before, wholly on the screen, and the page stays at the top",
-    !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.top >= laptop.end.transport.bottom - 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
-    `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, transport: laptop.end.transport, end: laptop.end.end } })})`,
+    "run-end-dock: on a 1280 × 720 laptop the run-end block is in the notes column (beside the stage frame, above the bar), wholly on the screen, and the page stays at the top",
+    !laptop.error && laptop.ended && !!laptop.end?.end && !laptop.end.end.dock && laptop.end.end.position === "static" && laptop.end.y === 0 && laptop.end.end.left >= laptop.end.frame.right && laptop.end.end.top >= laptop.end.header.bottom && laptop.end.end.bottom <= laptop.end.transport.top + 1 && laptop.end.end.bottom <= laptop.end.ih && laptop.end.end.next && still(laptop),
+    `(${JSON.stringify({ error: laptop.error, end: laptop.end && { y: laptop.end.y, frame: laptop.end.frame, header: laptop.end.header, transport: laptop.end.transport, end: laptop.end.end } })})`,
   );
   // --- run-end-dock --- (S2 review) a phone held sideways under 768 px keeps the card under the bar: the dock lay over the
   // whole sticky transport bar there (740 × 360: the dock 237-298, the bar 227-298), and Restart Simulation could not be pressed
@@ -28279,12 +28345,16 @@ await smokeBlock("frame-guide", async () => {
         frame: f ? [Math.round(f.width), Math.round(f.height)] : null,
         stage: Math.round(document.querySelector(".studio-stage")?.getBoundingClientRect().width ?? 0),
         stored,
+        world: document.querySelector(".stage-frame canvas")?.getAttribute("data-world") ?? null,
       };
     });
   // the square inside the frame, as tall as it (less its border)
   const inFrame = (g) => !!g.square && !!g.frame && g.square[0] <= g.frame[0] && Math.abs(g.square[0] - g.square[1]) <= 1 && g.square[1] <= g.frame[1] && g.square[1] >= g.frame[1] - 3;
 
-  // (a) 1280 × 720, never chosen: on at 9:16; a press turns it off, a reload keeps it off, a press back on stores "on"
+  // --- plate-redesign --- (a) 1280 × 720: the stage frame itself has the clip's shape, so the dashed guide and its toggle are
+  // gone there. The canvas keeps its 16:9 box behind the frame, so the engine's world is the page's 800 × 450 for every format
+  const shapeIs = (g, ratio) => !!g?.frame && Math.abs(g.frame[0] / g.frame[1] - ratio) < 0.01;
+  const plain = (g) => !!g && g.attr === null && g.pressed === null && !g.toggle && !g.shown && g.stored === null && g.world === "800x450";
   const desk = {};
   {
     const c = await open({ width: 1280, height: 720 });
@@ -28293,17 +28363,12 @@ await smokeBlock("frame-guide", async () => {
       await studio(p, "mode=classic");
       desk.first = await guideOf(p);
       await p.screenshot({ path: path.join(outDir, "frame-guide-1280x720-default.png") });
-      await p.getByTestId("stage-frame-guide").click();
-      await p.waitForTimeout(200);
-      desk.pressed = await guideOf(p);
-      await p.reload({ waitUntil: "networkidle" });
-      await studio(p, "mode=classic");
-      desk.reloaded = await guideOf(p);
-      await p.getByTestId("stage-frame-guide").click();
-      await p.waitForTimeout(200);
-      desk.backOn = await guideOf(p);
       await studio(p, "mode=classic&res=1920x1080");
-      desk.onWide = await guideOf(p);
+      desk.wide = await guideOf(p);
+      await studio(p, "mode=classic&res=500x500");
+      desk.square = await guideOf(p);
+      await studio(p, "mode=classic&res=1280x720");
+      desk.hd = await guideOf(p);
     } catch (err) {
       desk.error = String(err).split("\n")[0].slice(0, 200);
     } finally {
@@ -28311,20 +28376,52 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: at 1280 × 720 a visitor who never chose sees the frame guide at 9:16 (data-frame-guide auto, the toggle pressed, the square inside the stage frame)",
-    !desk.error && desk.first?.attr === "auto" && desk.first.pressed === "true" && desk.first.toggle && desk.first.shown && inFrame(desk.first) && desk.first.stored === null,
-    `(${JSON.stringify({ error: desk.error, first: desk.first })})`,
+    "frame-guide: at 1280 × 720 the stage frame itself has the clip's shape (9:16 by default, 16:9 for 1920 × 1080 and 1280 × 720, a square for 500 × 500), with no dashed guide, no toggle and nothing stored, and the canvas keeps its 800 × 450 world in each",
+    !desk.error && shapeIs(desk.first, 9 / 16) && shapeIs(desk.wide, 16 / 9) && shapeIs(desk.hd, 16 / 9) && shapeIs(desk.square, 1) && plain(desk.first) && plain(desk.wide) && plain(desk.hd) && plain(desk.square) && desk.first.frame[1] >= 480,
+    `(${JSON.stringify(desk)})`,
+  );
+  // the toggle where it lives now: an 820 × 1180 tablet (a stage of 38rem and wider under 1024 px). Never chosen: on at 9:16;
+  // a press turns it off, a reload keeps it off, a press back on stores "on"
+  const tablet = {};
+  {
+    const c = await open({ width: 820, height: 1180 }, true);
+    try {
+      const p = await c.newPage();
+      await studio(p, "mode=classic");
+      tablet.first = await guideOf(p);
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      tablet.pressed = await guideOf(p);
+      await p.reload({ waitUntil: "networkidle" });
+      await studio(p, "mode=classic");
+      tablet.reloaded = await guideOf(p);
+      await p.getByTestId("stage-frame-guide").click();
+      await p.waitForTimeout(200);
+      tablet.backOn = await guideOf(p);
+      await studio(p, "mode=classic&res=1920x1080");
+      tablet.onWide = await guideOf(p);
+    } catch (err) {
+      tablet.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "frame-guide: on an 820 × 1180 tablet a visitor who never chose sees the frame guide at 9:16 (data-frame-guide auto, the toggle pressed, the square inside the stage frame)",
+    !tablet.error && tablet.first?.attr === "auto" && tablet.first.pressed === "true" && tablet.first.toggle && tablet.first.shown && inFrame(tablet.first) && tablet.first.stored === null,
+    `(${JSON.stringify({ error: tablet.error, first: tablet.first })})`,
   );
   check(
     "frame-guide: a press turns it off and stores off, a reload keeps it off (a stored off wins), and a press back on stores on, which shows it on a 1920 × 1080 clip too",
-    !desk.error && desk.pressed?.pressed === "false" && !desk.pressed.shown && desk.pressed.stored === "off" && desk.reloaded?.pressed === "false" && !desk.reloaded.shown && desk.reloaded.attr === null && desk.backOn?.pressed === "true" && desk.backOn.shown && desk.backOn.stored === "on" && desk.backOn.attr === "on" && desk.onWide?.attr === "on" && desk.onWide.shown,
-    `(${JSON.stringify({ error: desk.error, pressed: desk.pressed, reloaded: desk.reloaded, backOn: desk.backOn, onWide: desk.onWide })})`,
+    !tablet.error && tablet.pressed?.pressed === "false" && !tablet.pressed.shown && tablet.pressed.stored === "off" && tablet.reloaded?.pressed === "false" && !tablet.reloaded.shown && tablet.reloaded.attr === null && tablet.backOn?.pressed === "true" && tablet.backOn.shown && tablet.backOn.stored === "on" && tablet.backOn.attr === "on" && tablet.onWide?.attr === "on" && tablet.onWide.shown,
+    `(${JSON.stringify({ error: tablet.error, pressed: tablet.pressed, reloaded: tablet.reloaded, backOn: tablet.backOn, onWide: tablet.onWide })})`,
   );
 
-  // (b) a 1920 × 1080 clip, never chosen: no guide; a phone: none, its stored "on" neither
+  // (b) a 1920 × 1080 clip, never chosen: no guide (the tablet again: the toggle there, not pressed); a phone: none, its stored
+  // "on" neither
   const other = {};
   {
-    const c = await open({ width: 1280, height: 720 });
+    const c = await open({ width: 820, height: 1180 }, true);
     try {
       const p = await c.newPage();
       await studio(p, "mode=classic&res=1920x1080");
@@ -28351,8 +28448,8 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: a 1920 × 1080 clip shows no guide to a visitor who never chose (the toggle not pressed), and a 390 × 844 phone none, with or without a stored on (it has no toggle)",
-    !other.error && other.wide?.attr === null && other.wide.pressed === "false" && !other.wide.shown && other.phone && !other.phone.toggle && !other.phone.shown && other.phoneOn && other.phoneOn.attr === "on" && !other.phoneOn.toggle && !other.phoneOn.shown,
+    "frame-guide: a 1920 × 1080 clip shows no guide to a visitor who never chose (the toggle there, not pressed: an 820 × 1180 tablet), and a 390 × 844 phone none, with or without a stored on (it has no toggle)",
+    !other.error && other.wide?.attr === null && other.wide.pressed === "false" && other.wide.toggle && !other.wide.shown && other.phone && !other.phone.toggle && !other.phone.shown && other.phoneOn && other.phoneOn.attr === "on" && !other.phoneOn.toggle && !other.phoneOn.shown,
     `(${JSON.stringify(other)})`,
   );
 
@@ -28394,8 +28491,14 @@ await smokeBlock("frame-guide", async () => {
       const time = document.querySelector('[data-testid="stage-time"]');
       const len = time?.querySelector(".stage-clip-len");
       const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim());
-      return { sec: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, past: !!time?.hasAttribute("data-clip-past"), colour: len ? getComputedStyle(len).color : null, text: (len?.textContent ?? "").trim() };
+      // --- plate-redesign --- from 1024 px the clock stands in the notes column and the mark is on the Length row beside it:
+      // its value in the ink at weight 600 (weight 400 before). Below that the strip's '/ 10s' takes the accent colour as before
+      const row = document.querySelector('.stage-notes [data-testid="stage-length"] .stage-length-value');
+      const rowStyle = row ? getComputedStyle(row) : null;
+      return { sec: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, past: !!time?.hasAttribute("data-clip-past"), colour: len ? getComputedStyle(len).color : null, text: (len?.textContent ?? "").trim(), row: rowStyle ? { weight: rowStyle.fontWeight, colour: rowStyle.color, text: (row.textContent ?? "").trim(), seen: row.getClientRects().length > 0 } : null };
     });
+  const rowLit = (m, text) => !!m?.row && m.row.seen && m.row.weight === "600" && m.row.colour === ACCENT && m.row.text === text;
+  const rowPlain = (m, text) => !!m?.row && m.row.seen && m.row.weight === "400" && m.row.text === text;
   const pastBy = (p, want, timeout = 20000) => p.waitForFunction((w) => document.querySelector('[data-testid="stage-time"]')?.hasAttribute("data-clip-past") === w, want, { timeout }).then(() => true).catch(() => false);
   const ACCENT = "rgb(242, 242, 237)"; // --- plate-redesign --- (the studio's ink: the accent token is the ink now; it was the lime)
   const INK3 = "rgb(142, 142, 151)";
@@ -28441,13 +28544,13 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: Maze Escape with a 10 s clip at 8x (1280 × 720): no mark before the clip ends, then data-clip-past on the TIME button once the clock reads 10.0 or more, its '/ 10s' in the accent colour",
-    !mark.error && mark.ready?.past === false && mark.ready.colour === INK3 && !!mark.under && !mark.under.past && mark.came && mark.past.sec >= 10 && mark.past.colour === ACCENT && mark.past.text === "/ 10s",
+    "frame-guide: Maze Escape with a 10 s clip at 8x (1280 × 720): no mark before the clip ends, then data-clip-past on the clock once it reads 10.0 or more, the Length row's '10s' in the ink at weight 600 (the clock's own '/ 10s' unseen, for a screen reader)",
+    !mark.error && mark.ready?.past === false && rowPlain(mark.ready, "10s") && !!mark.under && !mark.under.past && rowPlain(mark.under, "10s") && mark.came && mark.past.sec >= 10 && rowLit(mark.past, "10s") && mark.past.text === "/ 10s",
     `(${JSON.stringify({ error: mark.error, ready: mark.ready, under: mark.under, came: mark.came, past: mark.past })})`,
   );
   check(
     "frame-guide: the mark goes with Restart (the clock under 10 s), with a longer clip while the run stands paused (and comes back with the 10 s clip), and with a found run (0.0s)",
-    !mark.error && !!mark.restarted && !mark.restarted.past && mark.restarted.sec < 10 && mark.restarted.colour === INK3 && mark.cameAgain && mark.longer?.before.past && !mark.longer.after.past && mark.longer.after.sec === mark.longer.before.sec && mark.longer.after.text === "/ 120s" && mark.shorter?.past && mark.found && mark.afterFind?.sec === 0 && !mark.afterFind.past,
+    !mark.error && !!mark.restarted && !mark.restarted.past && mark.restarted.sec < 10 && rowPlain(mark.restarted, "10s") && mark.cameAgain && mark.longer?.before.past && !mark.longer.after.past && mark.longer.after.sec === mark.longer.before.sec && mark.longer.after.text === "/ 120s" && mark.shorter?.past && mark.found && mark.afterFind?.sec === 0 && !mark.afterFind.past,
     `(${JSON.stringify({ error: mark.error, restarted: mark.restarted, cameAgain: mark.cameAgain, longer: mark.longer, shorter: mark.shorter, found: mark.found, afterFind: mark.afterFind })})`,
   );
 
@@ -28462,7 +28565,11 @@ await smokeBlock("frame-guide", async () => {
         const seen = await p.evaluate(() => {
           const strip = document.querySelector('[data-testid="stage-strip"]');
           const time = document.querySelector('[data-testid="stage-time"]');
-          const read = () => ({ time: time.getBoundingClientRect().width, height: strip.getBoundingClientRect().height, fit: strip.dataset.fit ?? null, scrolls: strip.scrollWidth > strip.clientWidth + 1, weight: getComputedStyle(time.querySelector(".stage-clip-len")).fontWeight });
+          // --- plate-redesign --- (from 1024 px the mark is the Length row's weight, so there the row's box and the clock's
+          // are what must hold; the strip's own '/ 10s' keeps its weight below that as before)
+          const row = document.querySelector('.stage-notes [data-testid="stage-length"]');
+          const box = (el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.left)} ${Math.round(r.top)} ${Math.round(r.width)} ${Math.round(r.height)}`; };
+          const read = () => ({ time: time.getBoundingClientRect().width, height: strip.getBoundingClientRect().height, fit: strip.dataset.fit ?? null, scrolls: strip.scrollWidth > strip.clientWidth + 1, weight: row ? box(row) : getComputedStyle(time.querySelector(".stage-clip-len")).fontWeight, notes: !!row });
           const off = read();
           time.setAttribute("data-clip-past", "");
           const on = read();
@@ -28482,8 +28589,8 @@ await smokeBlock("frame-guide", async () => {
     }
   }
   check(
-    "frame-guide: the clip mark is colour only: the TIME readout keeps its width, the strip its height and look (data-fit), nothing scrolls, in en, pl and es at 1280 × 720, 390 × 844 and 844 × 390",
-    widths.length === 9 && widths.every((w) => !w.error && w.on.time === w.off.time && w.on.height === w.off.height && w.on.fit === w.off.fit && !w.on.scrolls && !w.off.scrolls && w.on.weight === w.off.weight),
+    "frame-guide: the clip mark moves nothing: the TIME readout keeps its width, the strip its height and look (data-fit), nothing scrolls, in en, pl and es at 1280 × 720 (the Length row keeps its box), 390 × 844 and 844 × 390 (colour only)",
+    widths.length === 9 && widths.every((w) => !w.error && w.on.time === w.off.time && w.on.height === w.off.height && w.on.fit === w.off.fit && !w.on.scrolls && !w.off.scrolls && w.on.weight === w.off.weight && w.on.notes === (w.size === "1280x720")),
     `(${JSON.stringify(widths)})`,
   );
 });

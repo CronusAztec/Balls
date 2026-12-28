@@ -1748,6 +1748,41 @@ dialog.ui-dialog[open] {
       gap: 8px;
       cursor: pointer;
     }
+    /* (the Mode row: the name whole on its own line, Change mode and the two arrows on the line under it) */
+    .stage-fact-mode {
+      position: relative;
+      align-items: flex-start;
+    }
+    .stage-fact-mode .stage-fact-key {
+      line-height: 32px;
+    }
+    .stage-fact-mode .stage-fact-value {
+      display: block;
+      flex: 1 1 0;
+    }
+    .stage-fact-mode .stage-fact-button {
+      display: flex;
+      width: 100%;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0;
+      padding-bottom: 2px;
+    }
+    .stage-fact-mode [data-testid="stage-mode-name"] {
+      max-width: 100%;
+      line-height: 32px;
+    }
+    .stage-mode-change {
+      line-height: 28px;
+    }
+    .stage-fact-mode[data-arrows] .stage-mode-change {
+      margin-right: 64px;
+    }
+    .stage-mode-arrows {
+      position: absolute;
+      right: 0;
+      bottom: 2px;
+    }
     .stage-fact-button:hover .num,
     .stage-fact-button:hover [data-testid="stage-mode-name"] {
       text-decoration: underline;
@@ -1755,6 +1790,15 @@ dialog.ui-dialog[open] {
       text-underline-offset: 3px;
     }
     /* --- clip-end-mark --- the clip has ended at this second of the run: the Length row says so, in the ink at weight 600 */
+    /* (the value keeps its box when the mark makes it bold) */
+    .stage-length-value {
+      display: inline-block;
+      min-width: 2.5rem;
+      text-align: right;
+    }
+    .stage-notes .stage-state-note {
+      margin-top: 8px;
+    }
     .stage-notes:has([data-clip-past]) .stage-length-value {
       color: var(--color-ink);
       font-weight: 600;
@@ -2385,5 +2429,10 @@ header:has([inert] [data-pending]) {
     border-radius: 0;
     background: none;
     padding: 12px 0 0;
+  }
+  /* (the bar: Restart without its word is its icon with 12 px around it, 40 px, the room the bar holds for it before and
+     after a run. Simulator.tsx, data-run-room) */
+  .studio-transport button:has([data-word="restart"][data-word-off]) {
+    padding-inline: 12px;
   }
 }

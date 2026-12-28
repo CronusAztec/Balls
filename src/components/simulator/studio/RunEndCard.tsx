@@ -219,6 +219,7 @@ function RunEndNotes({ seconds, exportRun, exportDisabled, onCopyLink, pinned, o
       </p>
       <Button variant="primary" size="md" block onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
         {t("exportThisRun")}
+        <WatermarkBadge compact quiet /* --- free-watermark --- (the clip carries the watermark on Free: in the button's name, the foot line says it in words) */ />
       </Button>
       <div className="run-end-links">
         <button type="button" onClick={onCopyLink} className={link}>
@@ -230,7 +231,7 @@ function RunEndNotes({ seconds, exportRun, exportDisabled, onCopyLink, pinned, o
           </button>
         )}
         {next && (
-          <button type="button" onClick={next} className={link} data-testid="run-end-next">
+          <button type="button" onClick={next} title={nextLabel} className={link} data-testid="run-end-next">
             {nextLabel}
           </button>
         )}

@@ -181,13 +181,17 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(sim).toContain("const runPlays = isStarted && !finished;");
     // while a run plays: Pause, Restart, the speeds; otherwise the room, unseen, with Start or Restart Simulation over it
     const playing = bar.slice(bar.indexOf("{runPlays ? ("), bar.indexOf(") : ("));
-    expect(playing).toContain('className="min-w-[6.5rem]"');
+    // --- plate-redesign --- (from 1024 px the bar's buttons are Button md: Pause's min width is Resume's in the longest language there)
+    expect(playing).toMatch(/className=\{wide \? "min-w-\[7\.625rem\]" \/\*[^*]*\*\/ : "min-w-\[6\.5rem\]"\}/);
     expect(playing).toContain("<Segmented label={t(\"SiteRedesign.studio.speed\")}");
     const idle = bar.slice(bar.indexOf(") : ("), bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(idle).toContain('<div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">');
     // (the room is Pause's min width and Restart's without its word: Button sm's px-3 around a 16 px icon, 2.5rem)
-    expect(idle).toMatch(/<span className="w-\[6\.5rem\]" \/>\s*<span className="w-10" \/>/);
+    // --- plate-redesign --- (and from 1024 px Pause's 7.625rem; Restart without its word keeps Button sm's 12 px there, in globals.css)
+    expect(idle).toMatch(/<span className=\{wide \? "w-\[7\.625rem\]" : "w-\[6\.5rem\]"\} \/>\s*<span className="w-10" \/>/);
+    expect(fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8")).toMatch(/\.studio-transport button:has\(\[data-word="restart"\]\[data-word-off\]\) \{\s*padding-inline: 12px;/);
     expect(fs.readFileSync(path.join(process.cwd(), "src/components/ui/Button.tsx"), "utf8")).toContain('sm: "h-8 px-3 text-sm');
+    expect(fs.readFileSync(path.join(process.cwd(), "src/components/ui/Button.tsx"), "utf8")).toContain('md: "h-10 px-4 text-md');
     expect(playing).toMatch(/<Button variant="ghost" size=\{barSize\} onClick=\{restart\} title=\{t\("Simulator\.restartTooltip"\)\} icon=\{<IconRestart size=\{16\} \/>\}>/);
     expect(idle).toContain("<Segmented label={t(\"SiteRedesign.studio.speed\")}");
     expect(idle).toContain('<div className="col-start-1 row-start-1 flex items-center gap-1.5">');

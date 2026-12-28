@@ -94,7 +94,8 @@ describe("the studio names the Mode Lab game it plays (lab-stage-name)", () => {
 
   it("is what the page's strip and stage label say (Simulator.tsx), with no catalog import in the page's module", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
-    expect(sim).toContain("modeName={t(`${stageWordsKey(s, t.has)}.name`)}");
+    // --- plate-redesign --- (the strip and the notes column take one set of props: the name is a field of it)
+    expect(sim).toContain("modeName: t(`${stageWordsKey(s, t.has)}.name`),");
     expect(sim).toContain("stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`}");
     expect(read("src/lib/labGame.ts")).not.toMatch(/from "@\/lib\/blueprint/);
   });
@@ -163,7 +164,7 @@ describe("the made clip and the Mode block name the Mode Lab game as the strip d
 
   it("is what the page says: the status takes the strip's words, the Mode block asks the same test, and both keep the rest", () => {
     const sim = read("src/components/simulator/Simulator.tsx");
-    const strip = "modeName={t(`${stageWordsKey(s, t.has)}.name`)}";
+    const strip = "modeName: t(`${stageWordsKey(s, t.has)}.name`),"; // --- plate-redesign --- (a field of the props the strip and the notes column share)
     expect(sim).toContain(strip);
     expect(sim).toContain("<MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} name={t(`${stageWordsKey(s, t.has)}.name`)} />");
     const status = read("src/components/simulator/studio/MakeClipButton.tsx");
@@ -270,7 +271,8 @@ describe("a clip, a batch job and Continue name the Mode Lab game (lab-stage-nam
     expect(controls).toContain('import { studioQueryGame } from "@/lib/lastStudio";');
     expect(controls).toContain("const resumeGame = lastVisit ? studioQueryGame(lastVisit, (game) => words.has(`Blueprints.${game}.name`)) : null;");
     expect(controls).toContain("const resumeGameName = resumeGame !== null && words.has(`Blueprints.${resumeGame}.name`) ? words(`Blueprints.${resumeGame}.name`) : null;");
-    expect(controls).toContain('<span className="block truncate text-xs text-ink-2">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>');
+    // --- plate-redesign --- (Continue is one text link with the name after it, no card)
+    expect(controls).toContain('<span className="text-ink-3">{resumeGameName ?? modeNames[resumeMode as ModeId]}</span>');
     // the offer itself is as it was: a remembered visit of a mode the panel names
     expect(controls).toContain("{lastVisit && resumeMode && resumeMode in modeNames && (");
   });

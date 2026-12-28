@@ -5203,7 +5203,7 @@ export default function Simulator() {
   ) : isSearching ? (
     t("Simulator.findingSimulation")
   ) : foundHere && searchResult ? (
-    `${t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })}. ${t("Simulator.doNotChangeSettingsWarning")}`
+    t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
   ) : !isStarted ? (
     searchResult && !searchResult.found ? t("Simulator.didNotFind") : t("SiteRedesign.studio.stateReady")
   ) : finished ? (
@@ -5328,11 +5328,17 @@ export default function Simulator() {
               </button>
             </div>
           )}
+          {/* --- plate-redesign --- a found run's note in the notes column: under the Found box, as quiet as it is over the
+              canvas below 1024 px. The rows above it (the clock, the state line, the run's facts) stand where they stood */}
+          {wide && !isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
           {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
               its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
               globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
-          <div className="studio-finder-go">
-            <Button variant={wide ? "secondary" /* --- plate-redesign --- (outlined in the notes column: Start is the solid one) */ : "primary"} size={barSize} block={wide} onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+          {/* --- plate-redesign --- in the notes column this worded button repeats the bar's Find for the eye and the pointer:
+              the bar's stays the one Find button a screen reader and the Tab key meet, as below 1024 px the bar's is the one in
+              view (so it is out of the accessibility tree and the tab order here, never a second button of the same name) */}
+          <div className="studio-finder-go" aria-hidden={wide || undefined}>
+            <Button tabIndex={wide ? -1 : undefined} variant={wide ? "secondary" /* --- plate-redesign --- (outlined in the notes column: Start is the solid one) */ : "primary"} size={barSize} block={wide} onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
               {finderGoWords}
             </Button>
           </div>
@@ -5398,7 +5404,7 @@ export default function Simulator() {
         <div className="stage-foot">
           {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
           {shareCopied && (
-            <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-3 px-3 py-1.5 text-sm font-medium text-ink shadow-lg ring-1 ring-line-strong animate-fadeIn" role="status" data-testid="share-copied">
+            <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink animate-fadeIn" role="status" data-testid="share-copied">
               <IconCheck size={14} className="text-accent" />
               {t("Simulator.shareLinkCopied")}
             </span>
@@ -5556,7 +5562,7 @@ export default function Simulator() {
           {/* --- obstacle-editor --- with a layout in play the ready screen shrinks to a bar at the top, so the obstacles stay visible and draggable */}
           {!isStarted && !isSearching && !(searchResult && !searchResult.found) && obstacleEditing && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-3" data-testid="obstacle-ready-bar">
-              <div className="flex flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 ring-1 ring-line">
+              <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 ${wide ? "rounded border border-line" /* --- plate-redesign --- (a ruled plate, radius 4) */ : "rounded-lg ring-1 ring-line"}`}>
                 <span className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
                 {/* A found seed holds only while nothing changes – moving an obstacle included (it drops the seed). */}
                 {searchResult?.found && (
@@ -5602,7 +5608,7 @@ export default function Simulator() {
         {runPlays ? (
           <>
             <div className="flex items-center gap-1.5">
-              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size={barSize} className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size={barSize} className={wide ? "min-w-[7.625rem]" /* --- plate-redesign --- (the 40 px button: Resume in the longest of the three languages, so Pause and Resume are one width) */ : "min-w-[6.5rem]"} onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
                 {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
               </Button>
               {!isRecording && (
@@ -5645,9 +5651,10 @@ export default function Simulator() {
             </div>
             <div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">
               {/* (after Start in the page, as the speeds were: the bar's first button is Start. Pause's room is its min-w-[6.5rem],
-                  Restart's without its word px-3 around a 16 px icon) */}
+                  Restart's without its word px-3 around a 16 px icon. --- plate-redesign --- From 1024 px the buttons are 40 px
+                  high: Pause's min-w-[7.625rem], and Restart without its word keeps 12 px around its icon there, globals.css) */}
               <div className="flex items-center gap-1.5">
-                <span className="w-[6.5rem]" />
+                <span className={wide ? "w-[7.625rem]" : "w-[6.5rem]"} />
                 <span className="w-10" />
               </div>
               <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
@@ -5679,7 +5686,7 @@ export default function Simulator() {
             title={isRecording ? t("Simulator.stopRecordingTooltip") : t("Simulator.recordTooltip")}
           >
             <span data-word-wide="record">{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
-            {!isRecording && !wide /* --- plate-redesign --- (from 1024 px the foot line under the bar says it once, in words) */ && <WatermarkBadge compact /> /* --- free-watermark --- (was the paywall's lock) */}
+            {!isRecording && <WatermarkBadge compact quiet={wide} /* --- plate-redesign --- (from 1024 px the foot line under the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={!wide} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
           <Button variant="ghost" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>

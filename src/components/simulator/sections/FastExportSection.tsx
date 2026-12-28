@@ -201,7 +201,7 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
         <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size })}>
           <IconBolt size={16} />
           <span className={labelClassName} data-word={labelWord /* --- transport-words --- */}>{t("button")}</span>
-          {badge && <WatermarkBadge compact /* --- free-watermark --- */ />}
+          <WatermarkBadge compact quiet={!badge} /* --- free-watermark --- */ />
         </button>
       )}
     </div>

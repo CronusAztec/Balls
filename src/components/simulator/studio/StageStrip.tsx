@@ -377,16 +377,18 @@ export default function StageStrip({
       </p>
       {children}
       <div ref={stripRef} className="stage-facts" data-testid="stage-strip">
-        <div className="stage-fact">
+        {/* (the Mode row is two lines: the name whole on the first, whatever the mode and the language, and what changes it on
+            the second. So the rows under it never move with the name's length) */}
+        <div className="stage-fact stage-fact-mode" data-arrows={near ? "" : undefined}>
           <span className="stage-fact-key">{t("studio.mode")}</span>
           <span className="stage-fact-value">
             {/* (the strip's first button, as it always was: the picker's way in) */}
             <button type="button" onClick={onOpenModePicker} aria-haspopup="dialog" className="stage-fact-button group min-w-0 text-left" title={t("studio.changeMode")}>
               <span className="min-w-0 truncate font-medium text-ink" title={modeName} data-testid="stage-mode-name">{modeName}</span>
-              <span className="text-link shrink-0 text-sm">{t("studio.changeMode")}</span>
+              <span className="stage-mode-change text-link shrink-0 text-sm">{t("studio.changeMode")}</span>
             </button>
             {near && (
-              <span className="-mr-1.5 flex shrink-0 items-center">
+              <span className="stage-mode-arrows flex shrink-0 items-center">
                 <button type="button" onClick={() => step(near.prev)} aria-label={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} title={t("studio.prevMode", { name: modes(`${near.prev}.name`) })} className={factArrow} data-testid="stage-mode-prev">
                   <IconChevronLeft size={16} />
                 </button>
@@ -403,12 +405,11 @@ export default function StageStrip({
             {/* (a pinned seed's dot: drawn and named only when the seed is pinned, in the row's own gap) */}
             <span role={seed?.pinned ? "img" : undefined} aria-label={seed?.pinned ? t("studio.seedPinned") : undefined} aria-hidden={seed?.pinned ? undefined : true} className={`h-1.5 w-1.5 shrink-0 rounded-full${seed?.pinned ? " bg-ink" : ""}`} />
             <span className="num text-ink">{seed ? seed.seed : "—"}</span>
-            {/* (a pinned seed replays: New run lets it go, as the run-end block's link does) */}
-            {seed?.pinned && onNewRun && (
-              <button type="button" onClick={onNewRun} aria-label={sim("newRun")} title={sim("newRunTip")} className={`-mr-1.5 ${factArrow}`} data-testid="stage-new-run">
-                <IconShuffle size={16} />
-              </button>
-            )}
+            {/* (a new seed: New run, which lets a pinned seed go as the run-end block's link does. Always in its place, so the
+                number never moves with the pin; off while a clip is recorded or a search runs) */}
+            <button type="button" onClick={onNewRun} disabled={!onNewRun} aria-label={sim("newRun")} title={sim("newRunTip")} className={`${factArrow} disabled:cursor-not-allowed disabled:opacity-40`} data-testid="stage-new-run">
+              <IconShuffle size={16} />
+            </button>
           </span>
         </div>
         <div className="stage-fact">
