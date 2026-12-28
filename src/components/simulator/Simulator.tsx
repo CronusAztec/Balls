@@ -4471,7 +4471,7 @@ export default function Simulator() {
     const ours = findGoSearch.current === searchCount.current;
     findGoSearch.current = 0;
     if (!ours) return;
-    const strip = document.querySelector(".stage-strip")?.getBoundingClientRect().top;
+    const strip = document.querySelector(".stage-row, .stage-strip")?.getBoundingClientRect().top; // (--- plate-redesign --- the mode's row under 1024 px)
     const by = strip === undefined ? 0 : strip - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
     if (Math.abs(by) >= 1 && !document.querySelector(".studio-sheet-open")) window.scrollBy({ top: by, behavior: scrollBehavior() });
     pauseButtonRef.current?.focus({ preventScroll: true });

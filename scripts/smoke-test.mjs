@@ -134,6 +134,19 @@ page.on("response", (r) => {
 /** Console noise every check may ignore: foreign hosts, aborted fetches and navigations, and HTTP errors (the response listener's). */
 const IGNORED_CONSOLE = /favicon|ERR_INTERNET|fonts.googleapis|fonts.gstatic|net::ERR_ABORTED|net::ERR_CERT|Failed to load resource: the server responded with a status of/;
 
+// --- plate-redesign --- (the phone layout) what shows of the frame: with the sheet open it is scaled and cut to the
+// world's square (a transform and a clip-path, so its box and the canvas keep their size)
+const defineShownFrame = () => {
+  window.shownFrame = () => {
+    const el = document.querySelector(".stage-frame");
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const scale = cs.transform === "none" ? 1 : new DOMMatrix(cs.transform).a;
+    const [y = 0, x = y] = (/^inset\((.*)\)$/.exec(cs.clipPath)?.[1] ?? "").split(" ").map((v) => (parseFloat(v) || 0) * scale);
+    return { top: r.top + y, bottom: r.bottom - y, left: r.left + x, right: r.right - x, width: r.width - 2 * x, height: r.height - 2 * y };
+  };
+};
+
 /** A short 16-bit mono PCM WAV (sine sweep) for the song-slicer and music-bed upload checks. */
 function makeWav(seconds = 2, sampleRate = 8000) {
   const frames = Math.round(seconds * sampleRate);
@@ -1769,10 +1782,10 @@ await smokeBlock("core-every-mode", async () => {
       })),
       byRole: await p.locator("main").getByRole("img", { name: expected, exact: true }).count(),
     });
-    // --- plate-redesign --- From 1024 px the stage is a frame that holds the canvas in the world's own shape, so the world
-    // covers the canvas to its last pixel there (within the one the backing store rounds away). The stage whose world ends
-    // short of the canvas is the layout's below 1024 px: the same three pages again at 1000 × 768, the same checks.
-    for (const [vw, vh, shaped] of [[1366, 768, true], [1000, 768, false]])
+    // --- plate-redesign --- The stage is a frame that holds the canvas in the world's own shape at every width, so the world
+    // covers the canvas to its last pixel (within the one the backing store rounds away): beside the notes at 1366 × 768 and
+    // in the sideways layout at 1000 × 768, the same checks.
+    for (const [vw, vh] of [[1366, 768], [1000, 768]])
     for (const [what, query] of [["Classic", "mode=classic"], ["Box", "mode=box"], ["a split-screen race", `mode=classic&ac=2&ar=${encodeURIComponent("A~s11|B~s12")}`]]) {
       await p.setViewportSize({ width: vw, height: vh });
       const mode = /mode=([a-zA-Z]+)/.exec(query)[1];
@@ -1808,14 +1821,9 @@ await smokeBlock("core-every-mode", async () => {
         why = ` ${String(e).split("\n")[0]}`;
       }
       const sized = `(canvas ${edge?.width}x${edge?.height}, the world covers ${edge?.worldPx?.toFixed(2)} px`;
-      if (shaped) check(
+      check(
         `core-every-mode: ${what} at ${vw}x${vh} – the stage is narrower than 800 px and the frame holds the canvas in the world's shape, so the world covers the canvas to its last pixel${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
         !!edge && edge.width < 800 && Math.abs(edge.worldPx - edge.width) < 1 && Math.abs(edge.width / edge.height - 16 / 9) < 0.01 && (what !== "a split-screen race" || edge.split === "2"),
-        `${sized}, arenas ${edge?.split || "–"})${why}`,
-      );
-      else check(
-        `core-every-mode: ${what} at ${vw}x${vh} – the stage is narrower than 800 px, so the world ends short of the canvas${what === "a split-screen race" ? " (two arenas on a stage of its own)" : ""}`,
-        !!edge && edge.width < 800 && edge.worldPx < edge.width && (what !== "a split-screen race" || edge.split === "2"),
         `${sized}, arenas ${edge?.split || "–"})${why}`,
       );
       check(`core-every-mode: ${what} at ${vw}x${vh} – every pixel of the stage's last column and last row is painted`, !!edge && edge.last.alpha === 255 && edge.bottom.alpha === 255, `${sized}; lowest alpha: last column ${edge?.last.alpha}, last row ${edge?.bottom.alpha})${why}`);
@@ -1824,8 +1832,8 @@ await smokeBlock("core-every-mode", async () => {
         !!edge && edge.last.max <= edge.inside.max + 16 && edge.last.max <= 120,
         `(brightest channel: last column ${edge?.last.max}, column ${edge?.inner} ${edge?.inside.max})${why}`,
       );
-      if (shaped) check(
-        `core-every-mode: ${what} – the visible canvas is an image named with the mode's name and one-liner; a hidden canvas has no role and no label`,
+      check(
+        `core-every-mode: ${what} at ${vw}x${vh} – the visible canvas is an image named with the mode's name and one-liner; a hidden canvas has no role and no label`,
         !!named && named.role === "img" && !!named.label && named.label === stageName(names, mode) && named.byRole === 1 && named.hiddenNamed === 0 && (what !== "a split-screen race" || named.canvases === 3),
         `(role ${JSON.stringify(named?.role)}, label ${JSON.stringify(named?.label)}, images of that name ${named?.byRole}, ${named?.canvases} canvases, ${named?.hiddenNamed} hidden with a role or a label)${why}`,
       );
@@ -3372,15 +3380,19 @@ check("find simulation completes", found, `(${resultText})`);
   }
 
   // 6. on a phone (390 × 844, touch: the sheet layout) the Find block ends with its own worded button, inside the screen; a
-  // tap on it searches the run that plays, and the stage answers there too
+  // tap on it searches the run that plays, and the stage answers there too. --- plate-redesign --- The block is the notes
+  // sheet's, which the clock opens; its button is outlined, the bar's Resume above the sheet is the solid one
   {
     let go = { error: "not run" };
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     try {
+      await phone.addInitScript(defineShownFrame);
       const pp = await phone.newPage();
       await pp.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
       await pp.locator(".studio-transport > :first-child button").first().tap({ timeout: 10000 });
       await pp.waitForFunction(() => parseFloat(document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "0") >= 1.5, null, { timeout: 20000 }).catch(() => {});
+      await pp.getByTestId("stage-time").tap({ timeout: 10000 });
+      await pp.waitForTimeout(400);
       const button = pp.getByTestId("finder-go");
       await button.scrollIntoViewIfNeeded({ timeout: 10000 });
       const seen = await button.evaluate((b) => {
@@ -3411,7 +3423,7 @@ check("find simulation completes", found, `(${resultText})`);
       await pp.waitForTimeout(1200);
       const back = await pp.evaluate(() => {
         const box = (sel) => document.querySelector(sel)?.getBoundingClientRect() ?? null;
-        const frame = box(".stage-frame");
+        const frame = shownFrame();
         const header = box("header");
         const a = document.activeElement;
         const first = document.querySelector(".studio-transport > :first-child button");
@@ -3420,6 +3432,7 @@ check("find simulation completes", found, `(${resultText})`);
           ih: innerHeight,
           frame: frame && [Math.round(frame.top), Math.round(frame.bottom)],
           header: header && Math.round(header.bottom),
+          sheet: Math.round(box("#studio-notes")?.top ?? 0),
           ready: Number((/Ready to start simulation for ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
           found: Number((/Found! ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
           focus: a && a === first ? `transport: ${(a.textContent ?? "").trim()}` : `${a?.tagName ?? "none"} ${a?.getAttribute("data-testid") ?? ""}`.trim(),
@@ -3432,8 +3445,8 @@ check("find simulation completes", found, `(${resultText})`);
       await phone.close();
     }
     check(
-      "find simulation on a phone: the Find block ends with its own worded button (primary, 44 px, inside the 390 px screen), and a tap on it finds a run that the stage answers with Ready to start, a primary Resume and 0.0s",
-      !go.error && go.text === "Find 14.5s Simulation" && go.display === "flex" && go.primary && go.height >= 44 && go.inScreen && go.hit && go.last && go.page <= 0 && go.named === 2 && go.found && go.stage.ready === 1 && go.stage.clock === "0.0s" && go.stage.first === "Resume (primary)" && go.stage.text === "Find 14.5s Simulation",
+      "find simulation on a phone: the Find block in the notes sheet ends with its own worded button (outlined, 44 px, inside the 390 px screen), and a tap on it finds a run that the stage answers with Ready to start, a primary Resume and 0.0s",
+      !go.error && go.text === "Find 14.5s Simulation" && go.display === "block" && !go.primary && go.height >= 44 && go.inScreen && go.hit && go.last && go.page <= 0 && go.named === 2 && go.found && go.stage.ready === 1 && go.stage.clock === "0.0s" && go.stage.first === "Resume (primary)" && go.stage.text === "Find 14.5s Simulation",
       `(${JSON.stringify(go)})`,
     );
     // --- find-answers --- (round three, fix) that button sits far below the stage, and its answer came there alone: the stage,
@@ -3441,8 +3454,8 @@ check("find simulation completes", found, `(${resultText})`);
     // button. The answer now brings the stage back: the frame under the sticky header and on the screen, Ready to start with
     // the found length, the focus on Resume
     check(
-      "find simulation on a phone: the Find block's own button brings its found run's stage back, the frame under the sticky header and on the screen, Ready to start with the found length and the focus on Resume",
-      !go.error && go.found && !!go.back?.frame && go.back.header !== null && go.back.frame[0] >= go.back.header && go.back.frame[0] < go.back.ih && go.back.ready > 0 && Math.abs(go.back.ready - go.back.found) <= 0.05 && go.back.focus === "transport: Resume",
+      "find simulation on a phone: the Find block's own button leaves its found run's stage in view, the frame's square whole under the sticky header and above the sheet, Ready to start with the found length and the focus on Resume",
+      !go.error && go.found && !!go.back?.frame && go.back.header !== null && go.back.frame[0] >= go.back.header && go.back.frame[1] - go.back.frame[0] >= 250 && go.back.frame[1] <= go.back.sheet && go.back.ready > 0 && Math.abs(go.back.ready - go.back.found) <= 0.05 && go.back.focus === "transport: Resume",
       `(${JSON.stringify(go.back ?? go)})`,
     );
   }
@@ -3491,15 +3504,19 @@ check("find simulation completes", found, `(${resultText})`);
         });
       await pp.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
       await hydrated();
+      // --- plate-redesign --- (under 1024 px the Find block is in the notes, which the row's clock opens and closes)
+      const clock = pp.getByTestId("stage-time");
+      if (options.hasTouch) await clock.tap();
       await pp.locator('input[data-number-field="findDuration"]').fill("30.01");
       await pp.locator('input[data-number-field="findDuration"]').press("Enter");
       await pp.locator("#find-tolerance").fill("0.0001");
       await pp.locator("#find-tolerance").press("Enter");
+      if (options.hasTouch) await clock.tap();
       await pp.evaluate(() => { window.scrollTo({ top: 0, behavior: "instant" }); document.activeElement?.blur?.(); });
       await pp.waitForTimeout(400);
       row.before = await bar();
       await press(findButton);
-      await pp.locator("[data-search-arena]").first().waitFor({ timeout: 15000 }).catch(() => {});
+      await pp.locator("[data-search-arena]").first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
       await pp.waitForTimeout(400);
       row.during = await bar();
       // Space and Enter with the focus on the page, as after a press beside the buttons: no run starts, the search goes on
@@ -3521,7 +3538,8 @@ check("find simulation completes", found, `(${resultText})`);
       await pp.waitForTimeout(400);
       row.dropBefore = await bar();
       await press(findButton);
-      row.foundShown = await pp.getByTestId("find-found").waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      // (a phone held upright says what Find found under the bar, its notes closed; the other two in the notes)
+      row.foundShown = await (name === "phone" ? pp.locator(".studio-footline").getByText(/^Ready to start simulation for [\d.]+s$/) : pp.getByTestId("find-found")).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
       await pp.waitForTimeout(600);
       row.found = await bar();
     } catch (e) {
@@ -3549,31 +3567,36 @@ check("find simulation completes", found, `(${resultText})`);
 // with the pin and pushed TIME, FORMAT and the frame guide 14 px along the strip (a found run's seed, then the same seed let
 // go with the Found box's Clear). The Found box carries data-testid="find-found" and fades in over 180 ms (opacity alone),
 // and the note over the canvas of a found run is quiet text (it was the warning's amber; the words are the same)
-// --- plate-redesign --- the strip lives below 1024 px now, and it has room for the seed only on a tablet held upright (the
-// panel is a sheet there, so the strip is as wide as the screen): its checks run at 820 × 1180, with the bar's Find (the
-// sheet layout shows the Find block's own button too). The notes column's seed row is read at 1280 × 720 after them
+// --- plate-redesign --- the seed is a row of the notes now: on a tablet held upright they are the sheet the clock opens, and
+// its checks run at 820 × 1180 there, with the bar's Find; beside the frame it is read at 1280 × 720 after them
 {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
-  const strip = () =>
+  const notes = () =>
     page.evaluate(() => {
-      const el = document.querySelector('[data-testid="stage-strip"]');
-      const left = (sel) => { const item = el.querySelector(sel); return item && item.getClientRects().length ? Math.round(item.getBoundingClientRect().left * 10) / 10 : null; };
-      const seed = el.querySelector('[data-strip="seed"]');
-      // (S3 review) where the readout ends, where its number ends, and the dot's box and colour
-      const right = (node) => (node && node.getClientRects().length ? Math.round(node.getBoundingClientRect().right * 10) / 10 : null);
-      const dot = seed?.lastElementChild;
-      const dotBox = dot && dot.getClientRects().length ? (({ left, right: r, top, bottom }) => ({ left: Math.round(left * 10) / 10, right: Math.round(r * 10) / 10, top: Math.round(top), bottom: Math.round(bottom) }))(dot.getBoundingClientRect()) : null;
-      const timeBox = el.querySelector('[data-testid="stage-time"]')?.getBoundingClientRect();
-      const seedBox = seed?.getBoundingClientRect();
-      return { fit: el.dataset.fit ?? null, seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, parts: seed?.children.length ?? -1, time: left('[data-testid="stage-time"]'), format: left('[data-testid="stage-format"]'), guide: left('[data-testid="stage-frame-guide"]'), end: right(seed), numEnd: right(seed?.querySelector(".num")), dot: dotBox, dotColour: dot ? getComputedStyle(dot).backgroundColor : null, timeLeft: timeBox ? Math.round(timeBox.left * 10) / 10 : null, rows: seedBox && timeBox ? [Math.round(seedBox.top), Math.round(seedBox.bottom), Math.round(timeBox.top), Math.round(timeBox.bottom)] : null };
+      const col = document.querySelector(".stage-notes");
+      const box = (el) => (el && el.getClientRects().length ? (({ left, top, right, bottom }) => [left, top, right, bottom].map((v) => Math.round(v * 10) / 10).join(" "))(el.getBoundingClientRect()) : null);
+      const seed = col?.querySelector('[data-strip="seed"]');
+      const dot = seed?.querySelector(".stage-fact-value > span:first-child");
+      const note = [...(col?.querySelectorAll("p") ?? [])].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+      const probe = document.createElement("span");
+      probe.className = "text-ink-3";
+      document.body.append(probe);
+      const quiet = getComputedStyle(probe).color;
+      probe.remove();
+      return { seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, num: box(seed?.querySelector(".num")), fresh: box(col?.querySelector('[data-testid="stage-new-run"]')), dot: box(dot), dotColour: dot ? getComputedStyle(dot).backgroundColor : null, length: box(col?.querySelector('[data-testid="stage-length"]')), format: box(col?.querySelector('[data-testid="stage-format"]')), clock: box(document.querySelector('[data-testid="stage-time"]')), state: (col?.querySelector('[data-testid="stage-state"]')?.textContent ?? "").trim(), note: note ? getComputedStyle(note).color : null, quiet, strip: document.querySelectorAll(".stage-strip").length, sheet: (() => { const r = document.getElementById("studio-notes")?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null; })() };
     });
+  await page.getByTestId("stage-time").click();
+  await page.waitForTimeout(400);
   await page.locator(".studio-transport").getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
   const box = page.getByTestId("find-found");
   // the fade, read as the box arrives (the animation is over 180 ms later)
   const fade = await box.waitFor({ timeout: 120000 }).then(() => box.evaluate((el) => { const cs = getComputedStyle(el); return { name: cs.animationName, sec: cs.animationDuration, fill: cs.animationFillMode }; })).catch(() => null);
   await page.waitForTimeout(700);
-  const pinned = await strip();
+  // (the sheet back to its top, where the seed row is in view: the press on the Found box's Clear, far down, scrolls it)
+  const toSeed = () => page.evaluate(() => { for (let el = document.querySelector(".stage-notes"); el && el !== document.body; el = el.parentElement) el.scrollTop = 0; });
+  await toSeed();
+  const pinned = await notes();
   const look = await page.evaluate(() => {
     const note = [...document.querySelectorAll("p")].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
     const probe = document.createElement("span");
@@ -3589,19 +3612,20 @@ check("find simulation completes", found, `(${resultText})`);
   await box.getByRole("button", { name: "Clear", exact: true }).click().catch(() => {});
   await box.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(700);
-  const let_go = await strip();
+  await toSeed();
+  const let_go = await notes();
   check(
-    "find simulation on an 820 px tablet: a found run's pin dot has its own place in the strip, so TIME, FORMAT and the frame guide stand where they stand once the same seed is let go",
-    pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && pinned.parts === let_go.parts && pinned.fit === let_go.fit && pinned.time !== null && pinned.time === let_go.time && pinned.format === let_go.format && pinned.guide === let_go.guide,
+    "find simulation on an 820 px tablet: a found run's pin dot has its own place in the notes sheet's seed row, so the number, the new-seed button, Length, Format and the row's clock stand where they stand once the same seed is let go",
+    pinned.pin === 1 && let_go.pin === 0 && pinned.seed !== null && pinned.seed === let_go.seed && ["num", "fresh", "length", "format", "clock"].every((key) => pinned[key] !== null && pinned[key] === let_go[key]),
     `(${JSON.stringify({ pinned, let_go })})`,
   );
-  // (S3 review) and the dot takes no room in the row: the seed's readout ends where its number ends, pinned or not, so the
-  // strip's fit is measured as before the dot had a place (a 14 px slot cost the seed its place on some strips: Fight
-  // League's at 768 px in Spanish). The pinned dot is drawn in the gap after the number, clear of TIME, inside the strip's row
-  const roomless = (r) => r.end !== null && r.numEnd !== null && Math.abs(r.end - r.numEnd) <= 0.5;
+  // (S3 review) and the dot takes no room of the number's: it has the same box, pinned or not, 6 px wide, 2 px or more before
+  // the number and inside the row's height, and it is drawn only while the seed is pinned
+  const at = (value) => (value ?? "").split(" ").map(Number);
+  const [dot, num] = [at(pinned.dot), at(pinned.num)];
   check(
-    "find simulation on an 820 px tablet: the pin dot takes no room in the strip (the seed's readout ends at its number, pinned and let go), and a pinned seed's dot is drawn after the number, clear of TIME",
-    roomless(pinned) && roomless(let_go) && !!pinned.dot && pinned.dot.left >= pinned.numEnd + 2 && pinned.dot.right <= pinned.timeLeft && pinned.dot.right - pinned.dot.left === 6 && !!pinned.rows && pinned.dot.top >= pinned.rows[0] && pinned.dot.bottom <= pinned.rows[1] && pinned.dotColour !== "rgba(0, 0, 0, 0)" && let_go.dotColour === "rgba(0, 0, 0, 0)",
+    "find simulation on an 820 px tablet: the pin dot takes no room of the seed's number (one box, pinned and let go), and a pinned seed's dot is drawn before the number, clear of it and on its line, in the sheet",
+    pinned.dot !== null && pinned.dot === let_go.dot && Math.abs(dot[2] - dot[0] - 6) <= 0.2 && dot[2] + 2 <= num[0] && dot[1] >= num[1] && dot[3] <= num[3] && !!pinned.sheet && dot[1] >= pinned.sheet[0] && num[3] <= Math.min(pinned.sheet[1], 1180) && pinned.dotColour !== "rgba(0, 0, 0, 0)" && let_go.dotColour === "rgba(0, 0, 0, 0)",
     `(${JSON.stringify({ pinned, let_go })})`,
   );
   check(
@@ -3615,20 +3639,6 @@ check("find simulation completes", found, `(${resultText})`);
   {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(`${BASE}/en/simulator/?mode=drop`, { waitUntil: "networkidle" });
-    const notes = () =>
-      page.evaluate(() => {
-        const col = document.querySelector(".stage-notes");
-        const box = (el) => (el && el.getClientRects().length ? (({ left, top, right, bottom }) => [left, top, right, bottom].map((v) => Math.round(v * 10) / 10).join(" "))(el.getBoundingClientRect()) : null);
-        const seed = col?.querySelector('[data-strip="seed"]');
-        const dot = seed?.querySelector(".stage-fact-value > span:first-child");
-        const note = [...(col?.querySelectorAll("p") ?? [])].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
-        const probe = document.createElement("span");
-        probe.className = "text-ink-3";
-        document.body.append(probe);
-        const quiet = getComputedStyle(probe).color;
-        probe.remove();
-        return { seed: seed?.querySelector(".num")?.textContent ?? null, pin: seed?.querySelectorAll('[role="img"]').length ?? -1, num: box(seed?.querySelector(".num")), fresh: box(col?.querySelector('[data-testid="stage-new-run"]')), dot: box(dot), dotColour: dot ? getComputedStyle(dot).backgroundColor : null, length: box(col?.querySelector('[data-testid="stage-length"]')), format: box(col?.querySelector('[data-testid="stage-format"]')), clock: box(col?.querySelector('[data-testid="stage-time"]')), state: (col?.querySelector('[data-testid="stage-state"]')?.textContent ?? "").trim(), note: note ? getComputedStyle(note).color : null, quiet, strip: document.querySelectorAll(".stage-strip").length };
-      });
     await page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).click().catch(() => {});
     const found = page.getByTestId("find-found");
     const came = await found.waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
@@ -6984,8 +6994,11 @@ await smokeBlock("world", async () => {
       await p.setViewportSize({ width: 390, height: 844 });
       await p.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
       await p.waitForTimeout(400);
+      // (--- plate-redesign --- the Find block is in the notes sheet, which the clock opens and closes)
+      await p.getByTestId("stage-time").click();
       await p.locator("#find-tolerance").fill("0.1");
       await p.locator("#find-tolerance").press("Enter");
+      await p.getByTestId("stage-time").click();
       const upright = await worldOf();
       await cpu.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       await p.getByRole("button", { name: /^Find 30s Simulation/ }).first().click();
@@ -7449,8 +7462,8 @@ await smokeBlock("fast-render", async () => {
       );
       const sheet = during.sheet;
       check(
-        "phone (390×844), the sheet open: while a fast export runs the bar keeps its height on its one line and the stage its scale, and Cancel is in view, clear of the fade at the bar's end",
-        !during.error && !!sheet && sheet.before.fade && Number(sheet.before.scale) > 0 && Number(sheet.before.scale) < 1 && sheet.looks.length === 3 && sheet.looks.every((l) => onScreen(l, 390) && l.bar === sheet.before.bar && l.scale === sheet.before.scale && l.cancel[1] <= l.barEnd - 28),
+        "phone (390×844), the sheet open: before a run every button of the bar fits (no fade at its end); while a fast export runs the bar keeps its height on its one line and the stage its scale, and Cancel is in view, clear of the fade at the bar's end",
+        !during.error && !!sheet && !sheet.before.fade && Number(sheet.before.scale) > 0 && Number(sheet.before.scale) < 1 && sheet.looks.length === 3 && sheet.looks.every((l) => onScreen(l, 390) && l.bar === sheet.before.bar && l.scale === sheet.before.scale && l.cancel[1] <= l.barEnd - 28),
         `(${JSON.stringify(sheet && { before: [sheet.before.bar, sheet.before.scale, sheet.before.fade], looks: sheet.looks.map((l) => [l.page, l.bar, l.scale, l.cancel, l.cancelHit, l.barEnd]) })}${during.error ? `, ${during.error}` : ""})`,
       );
       const wide = during.wide;
@@ -7526,7 +7539,8 @@ await smokeBlock("fast-render", async () => {
             row.opened = await reach(p);
             await cancelExport(p, row.opened.buttonHit);
             row.afterOpened = await reach(p);
-            // the sheet open: the bar swiped to Fast export, a tap where it is
+            // the sheet open: the bar swiped to Fast export as far as it needs, a tap where it is (--- plate-redesign --- the
+            // buttons are icons there: it needs none, and how far it went is checked to be 0)
             row.swiped = await p.evaluate(() => {
               const bar = document.querySelector(".studio-transport");
               const over = bar.querySelector("[data-fast-export] button").getBoundingClientRect().right + 32 - bar.getBoundingClientRect().right;
@@ -7575,8 +7589,8 @@ await smokeBlock("fast-render", async () => {
           `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { started: kept[w].started, opened: kept[w].opened, after: kept[w].afterOpened, error: kept[w].error }])))})`,
         );
         check(
-          "phone (390×844 es, 320×568 en), the sheet open: the bar swiped to Fast export and the button tapped, Cancel is in reach while the export runs, clear of the bar's fade; once it is cancelled the bar is where the visitor swiped it, Fast export in reach again",
-          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.swiped > 0 && x.startedSwiped && x.running.status === "running" && x.running.left > x.swiped && clear(x.running) && x.running.page === w && x.afterSwiped.status === "cancelled" && Math.abs(x.afterSwiped.left - x.swiped) <= 1 && x.afterSwiped.buttonHit; }),
+          "phone (390×844 es, 320×568 en), the sheet open: Fast export is in reach on the bar with no swipe, and tapped, Cancel is in reach while the export runs, clear of the bar's fade; once it is cancelled the bar is where it was, Fast export in reach again",
+          [390, 320].every((w) => { const x = kept[w]; return !!x && !x.error && x.swiped === 0 && x.startedSwiped && x.running.status === "running" && x.running.left > x.swiped && clear(x.running) && x.running.page === w && x.afterSwiped.status === "cancelled" && Math.abs(x.afterSwiped.left - x.swiped) <= 1 && x.afterSwiped.buttonHit; }),
           `(${JSON.stringify(Object.fromEntries([390, 320].map((w) => [w, kept[w] && { swiped: kept[w].swiped, started: kept[w].startedSwiped, running: kept[w].running, after: kept[w].afterSwiped, error: kept[w].error }])))})`,
         );
         check(
@@ -11239,12 +11253,22 @@ await smokeBlock("daily-gallery", async () => {
   const panelPlace = (await panelBox(page)) ?? null;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
-  const phonePlace = (await panelBox(page)) ?? null;
+  // --- plate-redesign --- (on a phone it is in the notes sheet, shut until the clock is pressed: then under the frame's square)
+  const phoneShut = await page.getByTestId("daily-result").isHidden();
+  await page.getByTestId("stage-time").click();
+  await page.waitForTimeout(500);
+  await page.evaluate(defineShownFrame);
+  const phonePlace = await page.evaluate(() => {
+    const end = document.querySelector("[data-testid=daily-result]")?.getBoundingClientRect();
+    return end && end.height > 0 ? { stageBottom: Math.round(shownFrame().bottom), panelTop: Math.round(end.top), panelRight: Math.round(end.right), width: window.innerWidth } : null;
+  });
+  await page.getByTestId("stage-time").click();
+  await page.waitForTimeout(300);
   await page.setViewportSize(viewportBefore);
   check(
-    "daily: the end-of-run panel covers nothing on the stage, at desktop width and on a 390 px phone",
-    !!panelPlace && panelPlace.panelLeft >= panelPlace.stageRight && panelPlace.panelTop >= 56 && panelPlace.panelRight <= panelPlace.width && !!phonePlace && phonePlace.panelTop >= phonePlace.stageBottom && phonePlace.panelRight <= phonePlace.width,
-    `(${JSON.stringify({ desktop: panelPlace, phone: phonePlace })})`,
+    "daily: the end-of-run panel covers nothing on the stage, at desktop width and on a 390 px phone (there in the notes sheet, shut until its clock is pressed)",
+    !!panelPlace && panelPlace.panelLeft >= panelPlace.stageRight && panelPlace.panelTop >= 56 && panelPlace.panelRight <= panelPlace.width && phoneShut && !!phonePlace && phonePlace.panelTop >= phonePlace.stageBottom && phonePlace.panelRight <= phonePlace.width,
+    `(${JSON.stringify({ desktop: panelPlace, phoneShut, phone: phonePlace })})`,
   );
   // (1.21.1) most phones show less than 844 px: there the panel lies behind the fixed run-end dock, so the dock says the challenge is
   // done, with the run's length, whole inside the row, and its link button copies the challenge's link
@@ -12150,6 +12174,8 @@ await smokeBlock("uncap-all", async () => {
       const seen = {};
       for (const locale of ["en", "pl", "es"]) {
         await pp.goto(`${BASE}/${locale}/simulator/`, { waitUntil: "networkidle" });
+        await pp.waitForTimeout(400);
+        await pp.getByTestId("stage-time").click(); // --- plate-redesign --- (the Find block is in the notes sheet, which the clock opens)
         for (const width of [360, 390]) {
           await pp.setViewportSize({ width, height: 844 });
           await pp.waitForTimeout(250);
@@ -15115,18 +15141,6 @@ await smokeBlock("review-fix-site-redesign", async () => {
 });
 
 await smokeBlock("studio-fit", async () => {
-  // --- plate-redesign --- (the phone layout) what shows of the frame: with the sheet open it is scaled and cut to the
-  // world's square (a transform and a clip-path, so its box and the canvas keep their size)
-  const defineShownFrame = () => {
-    window.shownFrame = () => {
-      const el = document.querySelector(".stage-frame");
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      const scale = cs.transform === "none" ? 1 : new DOMMatrix(cs.transform).a;
-      const [y = 0, x = y] = (/^inset\((.*)\)$/.exec(cs.clipPath)?.[1] ?? "").split(" ").map((v) => (parseFloat(v) || 0) * scale);
-      return { top: r.top + y, bottom: r.bottom - y, left: r.left + x, right: r.right - x, width: r.width - 2 * x, height: r.height - 2 * y };
-    };
-  };
 // --- studio-fit --- The studio fits every screen. A phone (390×844, touch) keeps the world's whole square in view above the open
 // sheet, not dimmed, with the transport bar in reach, the run going on and the canvas unmeasured; its tab strip shows five
 // or more items with their labels (--- one-name --- whole in every language, a long one as its short word), Recording third,
