@@ -5386,6 +5386,8 @@ export default function Simulator() {
   );
   // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
   // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
+  // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
+  const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={wide && isStarted && finished && !isRecording} />;
   const notesBlock = (
     <div className="stage-notes">
       <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
@@ -5399,6 +5401,7 @@ export default function Simulator() {
             {flashLine}
           </p>
         )}
+        {wide && clipResult}
         {wide ? afterRun : isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} /> /* (below 1024 px the run's end is the dock's, by the bar) */}
       </StageStrip>
       {underBar}
@@ -5425,11 +5428,11 @@ export default function Simulator() {
           {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
           {shareCopied && (
             <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink animate-fadeIn" role="status" data-testid="share-copied">
-              <IconCheck size={14} className="text-accent" />
+              <IconCheck size={14} className="text-ok" />
               {t("Simulator.shareLinkCopied")}
             </span>
           )}
-          {exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} />}
+          {!wide && clipResult}
         </div>
         <div className="stage-frame relative overflow-hidden">
           {/* --- plate-redesign --- the canvas's own box. The frame is the export format's shape and this box keeps the shape

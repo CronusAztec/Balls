@@ -23,7 +23,8 @@ export function IconLock({ size = 20, className }: { size?: number; className?: 
  * user's buttons look – and are named – exactly as before. The button itself stays enabled: pressing it opens the Unlock
  * dialog (the guard, lib/billing/guard.ts).
  *
- * `tone`: "accent" on the quiet buttons, "inherit" on a filled one (the accent fill would swallow an accent tag).
+ * `tone`: "accent" on the quiet buttons, "inherit" on a filled one (the button's own ink).
+ * --- plate-redesign --- No box, no capitals: a padlock and the word in the small type.
  */
 export default function LockBadge({ className, tone = "accent" }: { className?: string; tone?: "accent" | "inherit" }) {
   const t = useTranslations("Billing");
@@ -34,8 +35,8 @@ export default function LockBadge({ className, tone = "accent" }: { className?: 
       data-pro-lock=""
       title={t("proFeature")}
       className={cx(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-sm border px-1 font-mono text-[10px] font-medium uppercase leading-4 tracking-wide",
-        tone === "accent" ? "border-accent-dim/60 text-accent" : "border-current text-current opacity-80",
+        "inline-flex shrink-0 items-center gap-1 px-1 text-xs font-normal leading-4",
+        tone === "accent" ? "text-ink-3" : "text-current",
         className,
       )}
     >

@@ -8,7 +8,7 @@ import type { DesktopAiApi } from "./useDesktopAi";
 import type { CustomContentApi } from "./useCustomContent"; // --- custom-content ---
 import { weaponLabel } from "@/lib/physics/modes/fightLeagueRoster";
 import type { DesktopPageHooks } from "./pageHooks";
-import { Bar, Card, Chip, formatBytes, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { Bar, Card, Chip, formatBytes, ghostBtn, inputClass, primaryBtn, rowBtn } from "./ui";
 import { applyCopyToPublish } from "@/lib/publish/desktopTargets"; // --- desktop-exe --- the copy goes into the Publish block's draft
 // --- desktop-ai-fix --- the AI status panel, the first-run card, the run's progress and timings
 import AiStatusPanel from "./AiStatusPanel";
@@ -70,13 +70,13 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
   const onGpu = prefs.aiProvider === "local" && prefs.aiGpu !== "off" && !!status && (status.local.loaded ? status.local.backend !== "cpu" : !!status.local.error);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-5 gap-4" data-testid="desktop-ai">
+    <div className="grid grid-cols-1 xl:grid-cols-5 gap-x-8 gap-y-5" data-testid="desktop-ai">
       {bridge && (
         <div className="xl:col-span-5">
           <AiStatusPanel bridge={bridge} prefs={prefs} status={status} onGpu={ai.setGpu} />
         </div>
       )}
-      <div className="xl:col-span-2 space-y-4">
+      <div className="xl:col-span-2 space-y-5">
         {needsSetup(ai) && <AiSetupCard ai={ai} />}
         <Card title={t("aiModelTitle")}>
           <div className="flex gap-2">
@@ -90,12 +90,12 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
           {prefs.aiProvider === "local" ? (
             <>
               <p className="text-xs text-ink-3">{t("aiLocalHint")}</p>
-              <ul className="space-y-2" data-testid="ai-models">
+              <ul className="divide-y divide-line border-y border-line" data-testid="ai-models">
                 {ai.models.map((m) => {
                   const p = ai.progress[m.id];
                   const downloading = m.state === "downloading" || p?.state === "downloading" || p?.state === "verifying";
                   return (
-                    <li key={m.id} className={`rounded-lg border px-3 py-2 space-y-1 ${m.selected ? "border-accent/60 bg-accent/5" : "border-line"}`} data-model={m.id} data-model-state={m.state}>
+                    <li key={m.id} className={`space-y-1 px-3 py-2 ${m.selected ? "bg-surface-2" : ""}`} data-model={m.id} data-model-state={m.state}>
                       <div className="flex items-center gap-2 text-xs">
                         <span className="font-medium text-ink flex-1">{m.name}</span>
                         <span className="text-ink-3">{formatBytes(m.size)}</span>
@@ -103,7 +103,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
                       <p className="text-xs text-ink-3">
                         {t("aiLicence")}:{" "}
                         {m.licenceUrl ? (
-                          <a href={m.licenceUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                          <a href={m.licenceUrl} target="_blank" rel="noreferrer" className="text-link">
                             {m.licence}
                           </a>
                         ) : (
@@ -113,30 +113,30 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
                       {downloading && (
                         <>
                           <Bar value={(p?.downloaded ?? m.downloaded) / Math.max(1, m.size)} />
-                          <p className="text-xs text-ink-2">
+                          <p className="text-sm text-ink-2">
                             {p?.state === "verifying" ? t("aiVerifying") : t("aiDownloading", { done: formatBytes(p?.downloaded ?? m.downloaded), total: formatBytes(m.size), speed: formatBytes(p?.bytesPerSec ?? 0) })}
                           </p>
                         </>
                       )}
-                      <div className="flex gap-1.5 flex-wrap">
+                      <div className="flex flex-wrap gap-x-4">
                         {(m.state === "missing" || m.state === "partial" || m.state === "corrupt") && !downloading && !m.custom && (
-                          <button type="button" className={`${primaryBtn} !py-0.5`} onClick={() => ai.download(m.id)} data-testid="ai-download">
+                          <button type="button" className={rowBtn} onClick={() => ai.download(m.id)} data-testid="ai-download">
                             {m.state === "partial" ? t("aiResume", { done: formatBytes(m.downloaded) }) : t("aiDownload")}
                           </button>
                         )}
                         {downloading && (
-                          <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => ai.cancelDownload(m.id)}>
+                          <button type="button" className={rowBtn} onClick={() => ai.cancelDownload(m.id)}>
                             {t("jobCancel")}
                           </button>
                         )}
                         {m.state === "ready" && !m.selected && (
-                          <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => ai.select(m.id)}>
+                          <button type="button" className={rowBtn} onClick={() => ai.select(m.id)}>
                             {t("aiUse")}
                           </button>
                         )}
-                        {m.selected && m.state === "ready" && <span className="text-xs text-accent">{t("aiInUse")}</span>}
+                        {m.selected && m.state === "ready" && <span className="inline-flex min-h-7 items-center text-sm text-ink-2">{t("aiInUse")}</span>}
                         {(m.state === "ready" || m.state === "partial" || m.custom) && (
-                          <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => ai.remove(m.id)}>
+                          <button type="button" className={rowBtn} onClick={() => ai.remove(m.id)}>
                             {m.custom ? t("aiForget") : t("jobRemove")}
                           </button>
                         )}
@@ -148,7 +148,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
               <button type="button" className={ghostBtn} onClick={ai.importModel}>
                 {t("aiPickGguf")}
               </button>
-              {status?.local.loaded && <p className="text-xs text-ink-2" data-testid="ai-backend">{t("aiBackend", { backend: status.local.backend ?? "cpu", layers: status.local.gpuLayers ?? 0 })}</p>}
+              {status?.local.loaded && <p className="text-sm text-ink-2" data-testid="ai-backend">{t("aiBackend", { backend: status.local.backend ?? "cpu", layers: status.local.gpuLayers ?? 0 })}</p>}
               {status?.local.error && <p className="text-xs text-danger">{status.local.error}</p>}
             </>
           ) : (
@@ -194,7 +194,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
         </Card>
       </div>
 
-      <div className="xl:col-span-3 space-y-4">
+      <div className="xl:col-span-3 space-y-5">
         <Card title={t("aiStudioTitle")}>
           <div className="flex gap-2 flex-wrap">
             {/* --- old-bridge --- the jobs this app can do */}
@@ -217,8 +217,8 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
               {/* --- ai-cut --- the TikTok cut per clip, after the render */}
               {ai.task === "videos" && (
                 <>
-                  <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer ml-1" title={t("aiCutTip")}>
-                    <input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} className="w-4 h-4" style={{ accentColor: "#93d119" }} aria-describedby={cutTipId} data-testid="ai-cut" />
+                  <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer ml-1" title={t("aiCutTip")}>
+                    <input type="checkbox" checked={cut} onChange={(e) => setCut(e.target.checked)} aria-describedby={cutTipId} data-testid="ai-cut" />
                     {t("aiCut")}
                   </label>
                   {/* the description sits outside the label, so it does not join the checkbox's name */}
@@ -229,8 +229,8 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
               )}
               {ai.task === "videos" && (
                 <>
-                  <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer ml-1" title={t("aiStartTip")}>
-                    <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} className="w-4 h-4" style={{ accentColor: "#93d119" }} aria-describedby={startTipId} data-testid="ai-start" />
+                  <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer ml-1" title={t("aiStartTip")}>
+                    <input type="checkbox" checked={autoStart} onChange={(e) => setAutoStart(e.target.checked)} aria-describedby={startTipId} data-testid="ai-start" />
                     {t("aiStart")}
                   </label>
                   <span id={startTipId} className="sr-only">
@@ -260,14 +260,14 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
           </div>
           {onCpu && <p className="text-xs text-warn" data-testid="ai-cpu-note">{tx("cpuNote")}</p>}
           {(ai.stream || ai.running) && (
-            <pre className="text-xs leading-snug text-ink-2 bg-black/40 rounded-lg p-3 max-h-48 overflow-y-auto whitespace-pre-wrap break-words" data-testid="ai-stream">
+            <pre className="text-sm leading-snug text-ink-2 border-y border-line py-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words" data-testid="ai-stream">
               {ai.stream || "…"}
             </pre>
           )}
           {ai.log.length > 0 && (
             <ul className="text-xs space-y-0.5" data-testid="ai-log">
               {ai.log.map((line, i) => (
-                <li key={i} className={line.kind === "invalid" || line.kind === "error" ? "text-warn" : line.kind === "tool" ? "text-accent-strong" : "text-ink-3"} data-log-kind={line.kind}>
+                <li key={i} className={line.kind === "invalid" || line.kind === "error" ? "text-warn" : line.kind === "tool" ? "text-ink" : "text-ink-3"} data-log-kind={line.kind}>
                   {line.kind === "invalid" ? `↻ ${t("aiRetried")}: ` : line.kind === "tool" ? "› " : ""}
                   {line.timing ? tx("turnTiming", { step: line.timing.step, first: line.timing.firstSec ?? "–", total: line.timing.totalSec }) /* --- desktop-ai-fix --- */ : line.text}
                 </li>
@@ -285,16 +285,16 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
 
         {ai.result?.kind === "videos" && (
           <Card title={t("aiClipsTitle", { count: ai.result.result.clips.length })} actions={<button type="button" className={primaryBtn} onClick={onQueueTab}>{t("aiOpenQueue")}</button>}>
-            <p className="text-xs text-accent" data-testid="ai-clips-queued">{t(ai.result.started ? "aiClipsStarted" : "aiClipsQueued") /* --- ai-cut --- what this run did, not the checkbox now */}</p>
-            {ai.result.result.summary && <p className="text-xs text-ink-2">{ai.result.result.summary}</p>}
-            <ul className="space-y-2">
+            <p className="text-xs text-ink" data-testid="ai-clips-queued">{t(ai.result.started ? "aiClipsStarted" : "aiClipsQueued") /* --- ai-cut --- what this run did, not the checkbox now */}</p>
+            {ai.result.result.summary && <p className="text-sm text-ink-2">{ai.result.result.summary}</p>}
+            <ul className="divide-y divide-line border-y border-line">
               {ai.result.result.clips.map((c) => (
-                <li key={`${c.planId}-${c.name}`} className="rounded-lg border border-line p-2 text-xs space-y-1">
+                <li key={`${c.planId}-${c.name}`} className="space-y-1 py-2.5 text-sm">
                   <div className="flex gap-2">
                     <span className="font-semibold text-ink flex-1">{c.title}</span>
                     <span className="text-ink-3">{t(`preset.${c.platform}`)}</span>
                   </div>
-                  <p className="text-accent-strong">{c.hook}</p>
+                  <p className="text-ink">{c.hook}</p>
                   <p className="text-ink-2 whitespace-pre-wrap">{c.caption}</p>
                   <p className="text-ink-3">{c.hashtags.join(" ")}</p>
                   {/* --- ai-cut --- the cut the AI proposed (the queue makes it after the render) */}
@@ -314,19 +314,19 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
             {ai.result.result.items.map((item) => {
               const post = `${item.caption}\n\n${item.hashtags.join(" ")}`;
               return (
-                <div key={item.platform} className="rounded-lg border border-line p-2 text-xs space-y-1">
+                <div key={item.platform} className="space-y-1 py-2.5 text-sm">
                   <div className="flex gap-2 items-center">
                     <span className="font-semibold text-ink flex-1">
                       {t(`preset.${item.platform}`)} · {item.title}
                     </span>
-                    <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => copy(post, item.platform)}>
+                    <button type="button" className={rowBtn} onClick={() => copy(post, item.platform)}>
                       {copied === item.platform ? t("copied") : t("aiCopyPost")}
                     </button>
-                    <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => page.update({ topText: item.hook.slice(0, 120) })}>
+                    <button type="button" className={rowBtn} onClick={() => page.update({ topText: item.hook.slice(0, 120) })}>
                       {t("aiUseHook")}
                     </button>
                   </div>
-                  <p className="text-accent-strong">{item.hook}</p>
+                  <p className="text-ink">{item.hook}</p>
                   <p className="text-ink-2 whitespace-pre-wrap">{item.caption}</p>
                   <p className="text-ink-3">{item.hashtags.join(" ")}</p>
                 </div>
@@ -334,7 +334,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
             })}
             {/* --- desktop-exe --- the copy into the Publish block: the draft of its clip on show, per platform (lib/publish/desktopTargets.ts) */}
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={`${primaryBtn} !py-0.5`} data-testid="ai-use-in-publish" onClick={() => setUsedInPublish(applyCopyToPublish(ai.result?.kind === "copy" ? ai.result.result.items : []) ? "done" : "noClip")}>
+              <button type="button" className={rowBtn} data-testid="ai-use-in-publish" onClick={() => setUsedInPublish(applyCopyToPublish(ai.result?.kind === "copy" ? ai.result.result.items : []) ? "done" : "noClip")}>
                 {t("aiUseInPublish")}
               </button>
               <p className={`text-xs ${usedInPublish === "noClip" ? "text-warn" : "text-ink-3"}`}>{usedInPublish === "done" ? t("aiUsedInPublish") : usedInPublish === "noClip" ? t("aiPublishNoClip") : t("aiPublishHint")}</p>
@@ -345,7 +345,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
         {ai.result?.kind === "settings" && (
           <Card title={t("aiSettingsTitle")} actions={ai.undo ? <button type="button" className={ghostBtn} onClick={ai.undoSettings} data-testid="ai-undo">{t("aiUndo")}</button> : undefined}>
             <p className="text-xs text-ink">{ai.result.result.summary}</p>
-            <p className="text-xs text-ink-3 font-mono" data-testid="ai-changed">{ai.result.changed.join(", ") || t("aiNothingChanged")}</p>
+            <p className="text-xs text-ink-3" data-testid="ai-changed">{ai.result.changed.join(", ") || t("aiNothingChanged")}</p>
           </Card>
         )}
 
@@ -372,19 +372,19 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
                 {ai.result.row.ability.name} <span className="text-ink-3">({ai.result.row.ability.effects.map((e) => e.p).join(" + ")})</span>
               </dd>
               <dt className="text-ink-3">{tc("stats")}</dt>
-              <dd className="text-ink font-mono">{[ai.result.row.stats.hp, ai.result.row.stats.speed, ai.result.row.stats.attackSpeed, ai.result.row.stats.damage, ai.result.row.stats.castSpeed, ai.result.row.stats.size].join(" · ")}</dd>
+              <dd className="text-ink">{[ai.result.row.stats.hp, ai.result.row.stats.speed, ai.result.row.stats.attackSpeed, ai.result.row.stats.damage, ai.result.row.stats.castSpeed, ai.result.row.stats.size].join(" · ")}</dd>
             </dl>
             {ai.result.winRate !== null && <p className="text-xs text-ink-3">{tc("balanced", { rate: Math.round(ai.result.winRate * 100) })}</p>}
             {ai.result.notes.length > 0 && <p className="text-xs text-ink-3">{tc("adjusted", { list: ai.result.notes.join(", ") })}</p>}
-            <p className="text-xs text-accent">{tc("kept")}</p>
+            <p className="text-xs text-ink">{tc("kept")}</p>
           </Card>
         )}
 
         {ai.result?.kind === "mode" && (
           <Card title={tc("modeTitle", { name: ai.result.spec.name })} testId="ai-mode-result" actions={ai.undo ? <button type="button" className={ghostBtn} onClick={ai.undoSettings} data-testid="ai-undo">{tc("undo")}</button> : undefined}>
             <p className="text-xs text-ink">{ai.result.spec.description}</p>
-            <p className="text-xs text-ink-3 font-mono" data-testid="ai-changed">{ai.result.changed.join(", ") || t("aiNothingChanged")}</p>
-            <p className="text-xs text-accent">{tc("kept")}</p>
+            <p className="text-xs text-ink-3" data-testid="ai-changed">{ai.result.changed.join(", ") || t("aiNothingChanged")}</p>
+            <p className="text-xs text-ink">{tc("kept")}</p>
           </Card>
         )}
 
@@ -395,15 +395,15 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
           {custom.content.fighters.length > 0 && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-semibold text-ink-2">{tc("myFighters", { count: custom.content.fighters.length })}</h4>
-              <ul className="space-y-1">
+              <ul className="divide-y divide-line border-y border-line">
                 {custom.content.fighters.map((f) => (
-                  <li key={f.id} className="flex items-center gap-2 text-xs rounded-lg border border-line p-2">
-                    <span className="inline-block h-3 w-3 rounded-full border border-line-strong" style={{ background: f.body }} aria-hidden />
+                  <li key={f.id} className="flex items-center gap-2 py-2 text-sm">
+                    <span className="inline-block h-3 w-3 border border-line-strong" style={{ background: f.body }} aria-hidden />
                     <span className="flex-1 min-w-0">
                       <span className="font-semibold text-ink">{f.name}</span> <span className="text-ink-3">{f.role} · {f.weapon.kind} · {f.ability.name}</span>
                     </span>
-                    <button type="button" className={`${primaryBtn} !py-0.5`} onClick={() => f.id && ai.fightWith(f.id)}>{tc("fightWith")}</button>
-                    <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => f.id && void custom.removeFighter(f.id)}>{tc("delete")}</button>
+                    <button type="button" className={rowBtn} onClick={() => f.id && ai.fightWith(f.id)}>{tc("fightWith")}</button>
+                    <button type="button" className={rowBtn} onClick={() => f.id && void custom.removeFighter(f.id)}>{tc("delete")}</button>
                   </li>
                 ))}
               </ul>
@@ -412,14 +412,14 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
           {custom.content.modes.length > 0 && (
             <div className="space-y-1.5">
               <h4 className="text-xs font-semibold text-ink-2">{tc("myModes", { count: custom.content.modes.length })}</h4>
-              <ul className="space-y-1">
+              <ul className="divide-y divide-line border-y border-line">
                 {custom.content.modes.map((m) => (
-                  <li key={m.id} className="flex items-center gap-2 text-xs rounded-lg border border-line p-2">
+                  <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
                     <span className="flex-1 min-w-0">
                       <span className="font-semibold text-ink">{m.name}</span> <span className="text-ink-3">{m.description}</span>
                     </span>
-                    <button type="button" className={`${primaryBtn} !py-0.5`} onClick={() => setModeNote(ai.applyMode(m))}>{tc("playMode")}</button>
-                    <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => void custom.removeMode(m.id)}>{tc("delete")}</button>
+                    <button type="button" className={rowBtn} onClick={() => setModeNote(ai.applyMode(m))}>{tc("playMode")}</button>
+                    <button type="button" className={rowBtn} onClick={() => void custom.removeMode(m.id)}>{tc("delete")}</button>
                   </li>
                 ))}
               </ul>
@@ -439,9 +439,9 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
             }
           >
             <p className="text-xs text-ink-3">{ai.result.sent ? t("aiPlanSent") : t("aiPlanHint")}</p>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line border-y border-line">
               {ai.result.result.proposals.map((p) => (
-                <li key={p.clipId} className="rounded-lg border border-line p-2 text-xs space-y-1" data-testid="ai-plan-proposal">
+                <li key={p.clipId} className="space-y-1 py-2.5 text-sm" data-testid="ai-plan-proposal">
                   <div className="flex gap-2 items-center">
                     <span className="font-semibold text-ink flex-1">{p.clipId}</span>
                     <span className="text-ink-3">{p.when === "now" ? t("postizWhenNow") : new Date(p.when).toLocaleString()}</span>
@@ -450,7 +450,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
                   {p.channels.map((c) => {
                     const channel = ai.result?.kind === "plan" ? ai.result.channels.find((ch) => ch.id === c.integrationId) : undefined;
                     return (
-                      <div key={c.integrationId} className="rounded-lg bg-surface-2/40 p-2 space-y-0.5">
+                      <div key={c.integrationId} className="space-y-0.5 border-l border-line pl-3">
                         <p className="text-ink-3">{channel ? `${channel.name} · ${channel.platform}` : c.integrationId}</p>
                         {c.title && <p className="font-semibold text-ink">{c.title}</p>}
                         <p className="text-ink-2 whitespace-pre-wrap">{c.text}</p>
@@ -466,21 +466,21 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
 
         {ai.result?.kind === "ideas" && (
           <Card title={t("aiIdeasTitle")}>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-line border-y border-line">
               {ai.result.result.ideas.map((idea, i) => (
-                <li key={i} className="rounded-lg border border-line p-2 text-xs space-y-1">
+                <li key={i} className="space-y-1 py-2.5 text-sm">
                   <div className="flex gap-2 items-center">
                     <span className="font-semibold text-ink flex-1">{idea.title}</span>
                     <span className="text-ink-3">
                       {idea.recipe} · {idea.mode} · {t(`ending.${idea.ending}`)}
                     </span>
                   </div>
-                  <p className="text-accent-strong">{idea.hook}</p>
+                  <p className="text-ink">{idea.hook}</p>
                   <p className="text-ink-2">{idea.why}</p>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-x-4">
                     <button
                       type="button"
-                      className={`${primaryBtn} !py-0.5`}
+                      className={rowBtn}
                       onClick={() => {
                         ai.setTask("videos");
                         setPrompt(t("aiIdeaPrompt", { title: idea.title, hook: idea.hook, recipe: idea.recipe, ending: idea.ending }));
@@ -488,7 +488,7 @@ export default function AiPanel({ ai, custom, prefs, page, onQueueTab, bridge }:
                     >
                       {t("aiPlanIdea")}
                     </button>
-                    <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => page.changeMode(idea.mode as Parameters<DesktopPageHooks["changeMode"]>[0])}>
+                    <button type="button" className={rowBtn} onClick={() => page.changeMode(idea.mode as Parameters<DesktopPageHooks["changeMode"]>[0])}>
                       {t("aiOpenMode")}
                     </button>
                   </div>

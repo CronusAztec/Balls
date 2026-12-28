@@ -13,6 +13,7 @@ import { UPDATE_LATEST_NOTE_MS, checkFoundNothing, manualCheckAnswered, pageMake
 import { UpdateButtonView, useUpdateCheck, type UpdateButtonViewProps } from "@/components/simulator/desktop/UpdateButton";
 import GpuPanel from "@/components/simulator/desktop/GpuPanel";
 import { pageUrl } from "@/lib/site";
+import { buttonClass } from "@/components/ui/Button";
 
 /*
  * --- manual-update --- The Windows app's update button in the Desktop group's top bar: its label and look for every state of
@@ -122,9 +123,10 @@ describe("the update button's states", () => {
     for (const s of [status("idle"), status("none"), status("checking"), status("downloading", { progress: 0.2 }), ready, status("error", { message: "offline" })]) {
       for (const ctx of [{}, { rendering: true }, { asking: true }]) expect(disabled(tag(render({ status: s, ...ctx }), B)), `${s.state} ${JSON.stringify(ctx)}`).toBe(false);
     }
-    // its look dims the same way under aria-disabled
+    // its look dims the same way under aria-disabled (--- plate-redesign --- the kit's solid button: the third ink on a hairline, no fill)
     const component = fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "desktop", "UpdateButton.tsx"), "utf8");
-    expect(component).toMatch(/install: `[^`]*aria-disabled:opacity-40`/);
+    expect(component).toMatch(/install: buttonClass\(\{ variant: "primary", size: "sm" \}\),/);
+    for (const c of ["disabled:text-ink-3", "aria-disabled:text-ink-3", "disabled:bg-transparent", "aria-disabled:bg-transparent"]) expect(buttonClass({ variant: "primary", size: "sm" }).split(" "), c).toContain(c);
   });
 
   // --- manual-update --- quitting installs a downloaded update only while "Update automatically" is on (desktop/src/updater.ts
@@ -494,7 +496,8 @@ describe("the update button's place", () => {
     // its Check for updates keeps a keyboard user's focus while busy too: aria-disabled and no click, native disabled only for a build that cannot update
     expect(gpu).toMatch(/const updateBusy = updateAsking \|\| update\?\.state === "checking" \|\| update\?\.state === "available" \|\| update\?\.state === "downloading" \|\| updateReady;/);
     expect(gpu).toMatch(/disabled=\{update\?\.state === "disabled"\} aria-disabled=\{updateBusy \|\| undefined\} aria-describedby=\{updateReady \? "desktop-update-row" : undefined\} onClick=\{updateBusy \? undefined : onCheckUpdates\}/);
-    expect(fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "desktop", "ui.tsx"), "utf8")).toMatch(/export const btn = "[^"]*aria-disabled:opacity-40 aria-disabled:cursor-not-allowed"/);
+    expect(fs.readFileSync(path.join(__dirname, "..", "src", "components", "simulator", "desktop", "ui.tsx"), "utf8")).toMatch(/export const ghostBtn = buttonClass\(\{ variant: "secondary", size: "sm", wrap: true \}\);/);
+    for (const c of ["aria-disabled:text-ink-3", "aria-disabled:cursor-not-allowed"]) expect(buttonClass({ variant: "secondary", size: "sm", wrap: true }).split(" "), c).toContain(c); // --- plate-redesign --- (the kit's outlined button)
     expect(section).toContain("rendering={rendering} updateAsking={updateCheck.asking} onCheckUpdates={updateCheck.check} onPrefs={changePrefs}");
   });
 });

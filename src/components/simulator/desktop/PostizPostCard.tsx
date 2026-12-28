@@ -221,7 +221,6 @@ export default function PostizPostCard({ bridge, item, prefill, onClose, onPoste
 
 /* ------------------------------------------------------------------ the view */
 
-const radio = "accent-[#93d119]";
 const fieldLabel = "text-xs text-ink-2 flex flex-col gap-1";
 const row = "flex flex-wrap gap-3 text-xs text-ink-2 items-center";
 
@@ -264,7 +263,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
         </button>
       }
     >
-      <p className="text-xs text-ink-2">{t("postizCardIntro")}</p>
+      <p className="text-sm text-ink-2">{t("postizCardIntro")}</p>
       {/* --- social-autopilot --- the planner's reason, when the card reviews a proposal */}
       {reason && (
         <p className="text-xs text-ink-3" data-testid="postiz-card-reason">
@@ -273,7 +272,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
       )}
       {/* the clip */}
       <div className="flex gap-3 items-start" data-testid="postiz-card-clip">
-        <div className="w-24 h-24 bg-black rounded-lg grid place-items-center overflow-hidden shrink-0">
+        <div className="grid h-32 w-18 border border-line bg-black place-items-center overflow-hidden shrink-0">
           {item.thumbnail ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={item.thumbnail} alt={item.meta.title} className="h-full object-contain" />
@@ -296,19 +295,19 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
 
       {/* the channels */}
       <div className="space-y-1.5" data-testid="postiz-card-channels">
-        <p className="text-xs font-semibold text-ink">{t("postizCardChannels")}</p>
+        <p className="text-sm font-semibold text-ink">{t("postizCardChannels")}</p>
         {channels === null ? (
           <p className="text-xs text-ink-3">…</p>
         ) : channels.length === 0 ? (
           <p className="text-xs text-ink-3">{t("postizChannelsEmpty")}</p>
         ) : (
-          <ul className="flex flex-wrap gap-2">
+          <ul className="grid gap-x-8 sm:grid-cols-2">
             {channels.map((c) => {
               const on = draft.channels.some((d) => d.id === c.id);
               return (
                 <li key={c.id}>
-                  <label className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer ${c.disabled ? "opacity-50 cursor-not-allowed border-line text-ink-3" : on ? "border-accent bg-accent/15 text-accent" : "border-line-strong bg-surface-2 text-ink-2"}`} data-testid="postiz-card-channel" data-platform={c.platform} data-disabled={c.disabled ? "1" : "0"} data-on={on ? "1" : "0"}>
-                    <input type="checkbox" className={radio} checked={on} disabled={c.disabled || busy || done} onChange={() => toggle(c)} />
+                  <label className={`flex min-h-9 items-center gap-2 border-t border-line text-sm ${c.disabled ? "cursor-not-allowed text-ink-3" : "cursor-pointer text-ink"}`} data-testid="postiz-card-channel" data-platform={c.platform} data-disabled={c.disabled ? "1" : "0"} data-on={on ? "1" : "0"}>
+                    <input type="checkbox" checked={on} disabled={c.disabled || busy || done} onChange={() => toggle(c)} />
                     <span>
                       {c.name} <span className="text-ink-3">· {platformLabel(c.platform)}</span>
                       {c.disabled ? ` · ${t("postizDisabled")}` : ""}
@@ -328,11 +327,11 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
 
       {/* when */}
       <div className="space-y-1.5" data-testid="postiz-card-when">
-        <p className="text-xs font-semibold text-ink">{t("postizWhen")}</p>
+        <p className="text-sm font-semibold text-ink">{t("postizWhen")}</p>
         <div className={row}>
           {(["now", "schedule", "draft"] as const).map((kind) => (
             <label key={kind} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-when" checked={draft.when.kind === kind} disabled={busy || done} onChange={() => onDraft({ ...draft, when: kind === "schedule" ? { kind, local: draft.when.kind === "schedule" ? draft.when.local : isoToLocal(new Date(now + 60 * 60_000).toISOString()) } : { kind } })} data-testid={`postiz-when-${kind}`} />
+              <input type="radio" name="postiz-when" checked={draft.when.kind === kind} disabled={busy || done} onChange={() => onDraft({ ...draft, when: kind === "schedule" ? { kind, local: draft.when.kind === "schedule" ? draft.when.local : isoToLocal(new Date(now + 60 * 60_000).toISOString()) } : { kind } })} data-testid={`postiz-when-${kind}`} />
               {t(`postizWhen${kind === "now" ? "Now" : kind === "schedule" ? "Schedule" : "Draft"}`)}
             </label>
           ))}
@@ -367,7 +366,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
       </div>
       {busy && (
         <div className="space-y-1" data-testid="postiz-card-progress">
-          <p className="text-xs text-ink-2">{progress ? t(`postizPhase.${progress.phase}`, { percent: progress.percent }) : t("postizPhase.starting")}</p>
+          <p className="text-sm text-ink-2">{progress ? t(`postizPhase.${progress.phase}`, { percent: progress.percent }) : t("postizPhase.starting")}</p>
           <Bar value={(progress?.percent ?? 0) / 100} />
         </div>
       )}
@@ -378,7 +377,7 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
       )}
       {result && (
         <div className="space-y-1" data-testid="postiz-card-result">
-          <p className="text-xs text-accent">{t(draft.when.kind === "now" ? "postizResultNow" : draft.when.kind === "schedule" ? "postizResultScheduled" : "postizResultDraft", { count: result.postIds.length })}</p>
+          <p className="text-sm text-ink">{t(draft.when.kind === "now" ? "postizResultNow" : draft.when.kind === "schedule" ? "postizResultScheduled" : "postizResultDraft", { count: result.postIds.length })}</p>
           <ul className="text-xs space-y-0.5">
             {result.postIds.map((p) => {
               const channel = draft.channels.find((c) => c.id === p.channelId);
@@ -387,11 +386,11 @@ export function PostizPostCardView({ item, state, now = Date.now(), onDraft, onA
                 <li key={p.postId} className="flex flex-wrap gap-2 items-center" data-testid="postiz-card-outcome" data-state={o?.state ?? "pending"}>
                   <span className="text-ink">{channel?.name ?? p.channelId}</span>
                   {o?.state === "PUBLISHED" && o.releaseUrl ? (
-                    <a href={o.releaseUrl} target="_blank" rel="noreferrer noopener" className="text-accent underline">
+                    <a href={o.releaseUrl} target="_blank" rel="noreferrer noopener" className="text-link">
                       {o.releaseUrl}
                     </a>
                   ) : o?.state === "PUBLISHED" ? (
-                    <span className="text-accent">{t("postizStatePublished")}</span>
+                    <span className="text-ink">{t("postizStatePublished")}</span>
                   ) : o?.state === "ERROR" ? (
                     <span className="text-danger">{o.error || t("postizStateError")}</span>
                   ) : (
@@ -415,8 +414,8 @@ function ChannelForm({ channel, generic, schema, locked, onText, onSettings }: {
   const limit = captionLimitOf(channel.platform, schema);
   const used = family === "youtube" ? utf8Bytes(channel.text) : channel.text.length;
   return (
-    <div className="rounded-lg border border-line bg-surface-2/40 p-3 space-y-2" data-testid="postiz-channel-form" data-platform={channel.platform}>
-      <p className="text-xs font-semibold text-ink">
+    <div className="space-y-2 border-t border-line pt-3" data-testid="postiz-channel-form" data-platform={channel.platform}>
+      <p className="text-sm font-semibold text-ink">
         {channel.name} <span className="text-ink-3">· {platformLabel(channel.platform)}</span>
       </p>
       {family === "youtube" && (
@@ -453,7 +452,7 @@ function TikTokForm({ settings, locked, onChange }: { settings: TikTokSettings; 
         <div className={row}>
           {TIKTOK_PRIVACY.map((level) => (
             <label key={level} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-tt-privacy" checked={settings.privacy_level === level} disabled={locked} onChange={() => onChange({ privacy_level: level })} data-testid={`postiz-tt-privacy-${level}`} />
+              <input type="radio" name="postiz-tt-privacy" checked={settings.privacy_level === level} disabled={locked} onChange={() => onChange({ privacy_level: level })} data-testid={`postiz-tt-privacy-${level}`} />
               {t(`postizTikTokPrivacyLevel.${level}`)}
             </label>
           ))}
@@ -466,7 +465,7 @@ function TikTokForm({ settings, locked, onChange }: { settings: TikTokSettings; 
             <span className="w-28">{t(`postizTikTokInteraction.${k}`)}</span>
             {[true, false].map((v) => (
               <label key={String(v)} className="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" className={radio} name={`postiz-tt-${k}`} checked={settings[k] === v} disabled={locked} onChange={() => onChange({ [k]: v })} />
+                <input type="radio" name={`postiz-tt-${k}`} checked={settings[k] === v} disabled={locked} onChange={() => onChange({ [k]: v })} />
                 {t(v ? "postizAllow" : "postizDisallow")}
               </label>
             ))}
@@ -475,12 +474,12 @@ function TikTokForm({ settings, locked, onChange }: { settings: TikTokSettings; 
       </fieldset>
       <fieldset className="space-y-1">
         <legend className="text-xs text-ink-2">{t("postizTikTokDisclosure")}</legend>
-        <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
-          <input type="checkbox" className={radio} checked={settings.brand_organic_toggle} disabled={locked} onChange={(e) => onChange({ brand_organic_toggle: e.target.checked })} data-testid="postiz-tt-brand-organic" />
+        <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer">
+          <input type="checkbox" checked={settings.brand_organic_toggle} disabled={locked} onChange={(e) => onChange({ brand_organic_toggle: e.target.checked })} data-testid="postiz-tt-brand-organic" />
           {t("postizTikTokBrandOrganic")}
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
-          <input type="checkbox" className={radio} checked={settings.brand_content_toggle} disabled={locked} onChange={(e) => onChange({ brand_content_toggle: e.target.checked })} data-testid="postiz-tt-brand-content" />
+        <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer">
+          <input type="checkbox" checked={settings.brand_content_toggle} disabled={locked} onChange={(e) => onChange({ brand_content_toggle: e.target.checked })} data-testid="postiz-tt-brand-content" />
           {t("postizTikTokBrandContent")}
         </label>
         {tiktokBrandedPrivate(settings) && (
@@ -494,20 +493,20 @@ function TikTokForm({ settings, locked, onChange }: { settings: TikTokSettings; 
         <div className={row}>
           {(["DIRECT_POST", "UPLOAD"] as const).map((m) => (
             <label key={m} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-tt-method" checked={settings.content_posting_method === m} disabled={locked} onChange={() => onChange({ content_posting_method: m })} data-testid={`postiz-tt-method-${m}`} />
+              <input type="radio" name="postiz-tt-method" checked={settings.content_posting_method === m} disabled={locked} onChange={() => onChange({ content_posting_method: m })} data-testid={`postiz-tt-method-${m}`} />
               {t(`postizTikTokMethodName.${m}`)}
             </label>
           ))}
         </div>
         <p className="text-xs text-ink-3">{t(settings.content_posting_method === "UPLOAD" ? "postizTikTokUploadHint" : "postizTikTokDirectHint")}</p>
       </fieldset>
-      <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
-        <input type="checkbox" className={radio} checked={settings.video_made_with_ai} disabled={locked} onChange={(e) => onChange({ video_made_with_ai: e.target.checked })} data-testid="postiz-tt-ai" />
+      <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer">
+        <input type="checkbox" checked={settings.video_made_with_ai} disabled={locked} onChange={(e) => onChange({ video_made_with_ai: e.target.checked })} data-testid="postiz-tt-ai" />
         {t("postizTikTokMadeWithAi")}
       </label>
       {/* --- review fix (social-postiz) --- Postiz requires autoAddMusic ("yes" | "no") */}
-      <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer">
-        <input type="checkbox" className={radio} checked={settings.autoAddMusic === "yes"} disabled={locked} onChange={(e) => onChange({ autoAddMusic: e.target.checked ? "yes" : "no" })} data-testid="postiz-tt-music" />
+      <label className="flex items-center gap-1.5 text-sm text-ink-2 cursor-pointer">
+        <input type="checkbox" checked={settings.autoAddMusic === "yes"} disabled={locked} onChange={(e) => onChange({ autoAddMusic: e.target.checked ? "yes" : "no" })} data-testid="postiz-tt-music" />
         {t("postizTikTokAutoMusic")}
       </label>
       <label className={fieldLabel}>
@@ -527,7 +526,7 @@ function InstagramForm({ settings, locked, onChange }: { settings: InstagramSett
         <div className={row}>
           {(["post", "story"] as const).map((kind) => (
             <label key={kind} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-ig-type" checked={settings.post_type === kind} disabled={locked} onChange={() => onChange({ post_type: kind })} data-testid={`postiz-ig-${kind}`} />
+              <input type="radio" name="postiz-ig-type" checked={settings.post_type === kind} disabled={locked} onChange={() => onChange({ post_type: kind })} data-testid={`postiz-ig-${kind}`} />
               {t(kind === "post" ? "postizInstagramPost" : "postizInstagramStory")}
             </label>
           ))}
@@ -551,7 +550,7 @@ function YouTubeForm({ settings, locked, onChange }: { settings: YouTubeSettings
         <div className={row}>
           {YOUTUBE_VISIBILITIES.map((v) => (
             <label key={v} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-yt-type" checked={settings.type === v} disabled={locked} onChange={() => onChange({ type: v })} data-testid={`postiz-yt-type-${v}`} />
+              <input type="radio" name="postiz-yt-type" checked={settings.type === v} disabled={locked} onChange={() => onChange({ type: v })} data-testid={`postiz-yt-type-${v}`} />
               {t(`postizYouTubeVisibilityName.${v}`)}
             </label>
           ))}
@@ -562,7 +561,7 @@ function YouTubeForm({ settings, locked, onChange }: { settings: YouTubeSettings
         <div className={row}>
           {(["yes", "no"] as const).map((v) => (
             <label key={v} className="flex items-center gap-1.5 cursor-pointer">
-              <input type="radio" className={radio} name="postiz-yt-kids" checked={settings.selfDeclaredMadeForKids === v} disabled={locked} onChange={() => onChange({ selfDeclaredMadeForKids: v })} data-testid={`postiz-yt-kids-${v}`} />
+              <input type="radio" name="postiz-yt-kids" checked={settings.selfDeclaredMadeForKids === v} disabled={locked} onChange={() => onChange({ selfDeclaredMadeForKids: v })} data-testid={`postiz-yt-kids-${v}`} />
               {t(v === "yes" ? "postizYes" : "postizNo")}
             </label>
           ))}
@@ -585,7 +584,7 @@ function GenericForm({ fields, settings, locked, onChange }: { fields: GenericFi
         <label key={f.name} className={fieldLabel} data-testid={`postiz-generic-${f.name}`}>
           {f.name}
           {f.type === "boolean" ? (
-            <input type="checkbox" className={radio} checked={settings[f.name] === true} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.checked })} />
+            <input type="checkbox" checked={settings[f.name] === true} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.checked })} />
           ) : f.type === "enum" ? (
             <select className={inputClass} value={typeof settings[f.name] === "string" ? (settings[f.name] as string) : ""} disabled={locked} onChange={(e) => onChange({ [f.name]: e.target.value })}>
               <option value="">…</option>

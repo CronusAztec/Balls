@@ -94,7 +94,7 @@ describe("the Accounts tab", () => {
     expect(rows[0]).toContain("Gerald on TikTok");
     expect(rows[0]).toContain("TikTok");
     expect(rows[0]).toContain('data-disabled="0"');
-    const badge = (row: string) => row.match(/<span[^>]*uppercase[^>]*>([^<]*)<\/span>/)?.[1] ?? null;
+    const badge = (row: string) => row.match(/<span class="text-xs text-danger">([^<]*)<\/span>/)?.[1] ?? null;
     expect(badge(rows[0] ?? "")).toBeNull();
     expect(rows[1]).toContain('data-disabled="1"');
     expect(badge(rows[1] ?? "")).toBe(en.Desktop.postizDisabled);
@@ -308,7 +308,8 @@ describe("the Postiz approval card", () => {
     expect(rows).toHaveLength(4);
     expect(rows[1]).toContain('data-platform="youtube"');
     expect(rows[1]).toContain('data-disabled="1"');
-    expect(rows[1]).toContain("opacity-50");
+    expect(rows[1]).toContain("text-ink-3"); // --- plate-redesign --- (greyed by the third ink)
+    expect(rows[0]).not.toContain("text-ink-3");
     expect(html).toMatch(/data-testid="postiz-card-channel" data-platform="youtube"[^>]*>\s*<input type="checkbox"[^>]*disabled/);
     expect(approve(html)).toContain("disabled");
     expect(problemKeys(html)).toEqual(["postizProblemNoChannel"]);

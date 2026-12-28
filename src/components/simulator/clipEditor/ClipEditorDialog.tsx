@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Dialog from "@/components/ui/Dialog";
-import { btn, ghostBtn, inputClass, primaryBtn } from "@/components/simulator/desktop/ui";
+import { ghostBtn, inputClass, primaryBtn, rowBtn } from "@/components/simulator/desktop/ui";
 import type { DesktopApi, LibraryMeta } from "@/lib/desktop/contract";
 import { blobBytes } from "@/lib/desktop/bridge";
 import { downloadExport } from "@/lib/recording/fastRender";
@@ -317,7 +317,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
     const { range, top } = clipEditTrack(key, sourceTop);
     const waits = unread && (key === "startSec" || key === "lengthSec"); // (1.21.1) their room stays, so nothing moves as they come
     return (
-      <div className="block text-xs text-ink-2 space-y-1">
+      <div className="block text-sm text-ink-2 space-y-1.5">
         <span className={`flex justify-between${waits ? " [&>:last-child]:invisible" : ""}`}>
           <span>{label}</span>
           <span className="tabular-nums text-ink">{format(fitted[key])}</span>
@@ -348,24 +348,24 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
   const percent = render.status === "rendering" ? Math.round(render.progress.progress * 100) : 0;
 
   return (
-    <Dialog title={t("title")} closeLabel={t("close")} onClose={onClose} placement="center" id="clip-editor" bodyClassName="p-3 sm:p-4">
-      <div className="grid gap-4 sm:grid-cols-[auto_1fr]" data-testid="clip-editor" data-clip-editor={render.status}>
+    <Dialog title={t("title")} closeLabel={t("close")} onClose={onClose} placement="center" id="clip-editor" bodyClassName="p-4 sm:p-6">
+      <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:gap-6" data-testid="clip-editor" data-clip-editor={render.status}>
         <div className="space-y-2 mx-auto">
-          <canvas ref={canvasRef} width={CLIP_EDIT_OUTPUT.width * PREVIEW_SCALE} height={CLIP_EDIT_OUTPUT.height * PREVIEW_SCALE} className="rounded-lg bg-black border border-line-strong w-[200px] sm:w-[270px] h-auto" aria-label={t("previewAlt")} />
+          <canvas ref={canvasRef} width={CLIP_EDIT_OUTPUT.width * PREVIEW_SCALE} height={CLIP_EDIT_OUTPUT.height * PREVIEW_SCALE} className="bg-black border border-line-strong w-[200px] sm:w-[270px] h-auto" aria-label={t("previewAlt")} />
           {/* --- cut-keeps-ending --- the run's ending on the scrub bar: its word over the track and a tick on it while the cut holds
               it (the word's row is there whenever an ending is known, so nothing moves when the tick comes and goes; the tick
               follows the thumb's travel, 14 px with a mouse and 24 px on a touch screen) */}
           <div className="[--thumb:14px] [@media(pointer:coarse)]:[--thumb:24px]">
             {endingSec !== null && (
               <div className="relative h-3.5" aria-hidden="true">
-                <span className={`absolute top-0 -translate-x-1/2 text-[10px] leading-none text-ink-2 whitespace-nowrap ${markAt === null ? "invisible" : ""}`} style={{ left: `clamp(1rem, calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${markAt ?? 0}), calc(100% - 1rem))` }} data-testid="clip-edit-ending-mark" data-ending-sec={endingSec.toFixed(1)} data-in-cut={markAt !== null}>
+                <span className={`absolute top-0 -translate-x-1/2 text-xs leading-none text-ink-2 whitespace-nowrap ${markAt === null ? "invisible" : ""}`} style={{ left: `clamp(1rem, calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${markAt ?? 0}), calc(100% - 1rem))` }} data-testid="clip-edit-ending-mark" data-ending-sec={endingSec.toFixed(1)} data-in-cut={markAt !== null}>
                   {t("endingMark")}
                 </span>
               </div>
             )}
             <div className="relative flex">
               <input type="range" min={0} max={timeline.totalSec} step={1 / CLIP_EDIT_OUTPUT.fps} value={Math.min(scrub, timeline.totalSec)} disabled={rendering || durationSec === null} onChange={(e) => setScrub(Number(e.target.value))} className="w-full accent-accent" aria-label={t("scrub")} aria-valuetext={sec(Math.min(scrub, timeline.totalSec))} data-testid="clip-edit-scrub" />
-              {endingSec !== null && <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ${markAt === null ? "invisible" : ""}`} style={{ left: `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${markAt ?? 0})` }} />}
+              {endingSec !== null && <span aria-hidden="true" className={`pointer-events-none absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-ink ${markAt === null ? "invisible" : ""}`} style={{ left: `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${markAt ?? 0})` }} />}
             </div>
           </div>
           <p className="text-xs text-ink-3 text-center tabular-nums" data-testid="clip-edit-time">
@@ -394,12 +394,12 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
           {/* --- cut-keeps-ending --- the rule's cut on demand and the cut remembered before (when there is one), then one slot for
               what the cut keeps, or for a cut that leaves the ending out with the way back */}
           {ruleShown && (
-            <div className="flex flex-wrap gap-1.5">
-              <button ref={suggestCutRef} type="button" disabled={busy} onClick={() => fileBeats && ruleTool(ruleCut(fileBeats, specRef.current), ruleCutParts(fileBeats))} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-suggest-cut">
+            <div className="flex flex-wrap gap-2">
+              <button ref={suggestCutRef} type="button" disabled={busy} onClick={() => fileBeats && ruleTool(ruleCut(fileBeats, specRef.current), ruleCutParts(fileBeats))} className={ghostBtn} data-testid="clip-edit-suggest-cut">
                 {t("suggestCut")}
               </button>
               {hadStored && (
-                <button type="button" disabled={busy} onClick={() => ruleTool({ ...specRef.current, startSec: remembered.startSec, lengthSec: remembered.lengthSec }, { ...fromRuleRef.current, startSec: false, lengthSec: false })} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`} data-testid="clip-edit-last-cut">
+                <button type="button" disabled={busy} onClick={() => ruleTool({ ...specRef.current, startSec: remembered.startSec, lengthSec: remembered.lengthSec }, { ...fromRuleRef.current, startSec: false, lengthSec: false })} className={ghostBtn} data-testid="clip-edit-last-cut">
                   {t("lastCut")}
                 </button>
               )}
@@ -413,7 +413,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
               {endingSec !== null && (
                 <div aria-hidden="true" className="invisible [grid-area:1/1] flex flex-wrap items-center gap-x-2 gap-y-1.5">
                   <p>{[warnText("before", endingSec), warnText("after", endingSec)].reduce((a, b) => (b.length > a.length ? b : a))}</p>
-                  <button type="button" tabIndex={-1} className={`${btn} border border-line`}>
+                  <button type="button" tabIndex={-1} className={ghostBtn}>
                     {t("keepEnding")}
                   </button>
                 </div>
@@ -435,7 +435,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
                       ruleTool(keepEnding(specRef.current, fileBeats, durationSec ?? 0), { ...fromRuleRef.current, startSec: true });
                       suggestCutRef.current?.focus(); // (the warning and this button go: the focus stays in the cut's tools)
                     }}
-                    className={`${btn} bg-surface-2 text-ink hover:text-ink border border-line`}
+                    className={ghostBtn}
                     data-testid="clip-edit-keep-ending"
                   >
                     {t("keepEnding")}
@@ -446,18 +446,18 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
           )}
           {!cutFile && (
             <>
-              <label className="block text-xs text-ink-2 space-y-1">
+              <label className="block text-sm text-ink-2 space-y-1.5">
                 <span>{t("hook")}</span>
                 <input type="text" value={spec.hook} maxLength={CLIP_EDIT_TEXT_MAX} disabled={busy} onChange={(e) => set("hook", e.target.value)} placeholder={t("hookPlaceholder")} className={`${inputClass} w-full`} data-testid="clip-edit-hook" />
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-x-4">
                 {HOOK_IDEAS.map((idea) => (
-                  <button key={idea} type="button" disabled={busy} onClick={() => set("hook", t(`ideas.${idea}`))} className={`${btn} bg-surface-2 text-ink-2 hover:text-ink border border-line`}>
+                  <button key={idea} type="button" disabled={busy} onClick={() => set("hook", t(`ideas.${idea}`))} className={rowBtn}>
                     {t(`ideas.${idea}`)}
                   </button>
                 ))}
               </div>
-              <label className="block text-xs text-ink-2 space-y-1">
+              <label className="block text-sm text-ink-2 space-y-1.5">
                 <span>{t("url")}</span>
                 <input type="text" value={spec.url} maxLength={CLIP_EDIT_TEXT_MAX} disabled={busy} onChange={(e) => set("url", e.target.value)} placeholder={DEFAULT_CLIP_EDIT.url} className={`${inputClass} w-full`} data-testid="clip-edit-url" />
               </label>
@@ -468,8 +468,8 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
               below stays mounted and changes only with the phase or a quarter of the render */}
           {render.status === "rendering" && (
             <div className="space-y-1">
-              <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} data-testid="clip-edit-progress">
-                <div className="h-full bg-accent transition-[width]" style={{ width: `${percent}%` }} />
+              <div className="h-0.5 overflow-hidden bg-surface-3" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} data-testid="clip-edit-progress">
+                <div className="h-full bg-ink transition-[width]" style={{ width: `${percent}%` }} />
               </div>
               <p className="text-xs text-ink-3 tabular-nums">{t(`phase.${render.progress.phase}`, { frame: render.progress.frame, frames: render.progress.frames, percent })}</p>
             </div>
@@ -494,7 +494,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             {/* --- cut-cancel --- the same button while the file is saved (a keyboard user keeps the focus), aria-disabled, no click */}
             {rendering ? (
               <button type="button" className={ghostBtn} aria-disabled={saving || undefined} onClick={saving ? undefined : () => abortRef.current?.abort()} data-testid="clip-edit-cancel">
@@ -518,7 +518,7 @@ export default function ClipEditorDialog({ source, onClose, desktop, initialSpec
                 {t("downloadAgain")}
               </button>
             )}
-            <button type="button" className={ghostBtn} onClick={onClose}>
+            <button type="button" className={`${rowBtn} px-2`} onClick={onClose}>
               {t("close")}
             </button>
           </div>

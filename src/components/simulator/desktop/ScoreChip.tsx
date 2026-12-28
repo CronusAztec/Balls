@@ -4,6 +4,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
 import { CHECKLIST, type ChecklistId } from "@/lib/bot/playbook";
 import { reasonValues } from "@/lib/bot/copy";
+import { IconChevronDown } from "@/components/ui/icons";
 import { GENE_REASON_NUMBERS, type ClipGenes, type GeneReason } from "@/lib/insights/genes";
 
 /*
@@ -18,6 +19,9 @@ import { GENE_REASON_NUMBERS, type ClipGenes, type GeneReason } from "@/lib/insi
  * score out of 100 ("Playbook 72 out of 100": a voice command that names the label finds it, WCAG 2.5.3) and, once, as its
  * description, that it is not yet measured (its title; never in the name as well), Escape closes the reasons and keeps the
  * focus on the button, the marks are hidden from screen readers (the points are read as words). The reasons open in the flow, not over it, so a card that clips its overflow or a 360 px panel shows them whole.
+ * --- plate-redesign --- A number with a word, not a coloured chip: "Playbook 72" as underlined text with the chevron of a row
+ * that opens. The reasons are ruled rows, each with its points out of its most, and an item that lost points has them in the
+ * full ink. No marks, no colours: the number says it.
  * A clip without a score (an older Library item, a link's clip still queued) shows no chip.
  */
 
@@ -46,8 +50,6 @@ export function scoreLines(genes: Pick<ClipGenes, "checklist" | "reasons">): Sco
   return lines;
 }
 
-/** The colour of a score: the viral bot's bands (90 and 75). */
-const tone = (score: number) => (score >= 90 ? "border-accent/70 text-accent" : score >= 75 ? "border-warn/70 text-warn" : "border-danger/70 text-danger");
 
 /** What Escape does on the chip: closes the reasons when they are open (true: the key was used). */
 export function chipKey(key: string, open: boolean): boolean {
@@ -73,28 +75,25 @@ export function ScoreChipView({ genes, open, onToggle, onClose, panelId, testId 
   };
   return (
     <div className="w-full min-w-0 text-xs" data-testid={testId} data-score={score} data-open={open ? "1" : "0"}>
-      <button type="button" className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-surface-2 font-semibold tabular-nums cursor-pointer hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${tone(score)}`} aria-expanded={open} aria-controls={panelId} aria-label={i("chipLabel", { score })} title={i("unmeasured")} onClick={onToggle} onKeyDown={keyDown} data-testid={`${testId}-button`}>
-        <span aria-hidden="true">{i("chip", { score })}</span>
-        <span aria-hidden="true" className="text-ink-3">{open ? "▴" : "▾"}</span>
+      <button type="button" className="group inline-flex min-h-7 cursor-pointer items-center gap-1 text-sm font-medium tabular-nums text-ink [@media(pointer:coarse)]:min-h-11" aria-expanded={open} aria-controls={panelId} aria-label={i("chipLabel", { score })} title={i("unmeasured")} onClick={onToggle} onKeyDown={keyDown} data-testid={`${testId}-button`}>
+        <span aria-hidden="true" className="underline decoration-line-strong underline-offset-3 group-hover:decoration-current">{i("chip", { score })}</span>
+        <IconChevronDown size={14} className={open ? "rotate-180 text-ink-3" : "text-ink-3"} />
       </button>
       {open && (
-        <div id={panelId} role="region" aria-label={i("title", { score })} className="mt-1.5 w-full rounded-lg border border-line-strong bg-surface-2 p-2.5 space-y-1.5 break-words" onKeyDown={keyDown} data-testid={`${testId}-reasons`}>
+        <div id={panelId} role="region" aria-label={i("title", { score })} className="mt-1 w-full space-y-1.5 border-y border-line py-2.5 break-words" onKeyDown={keyDown} data-testid={`${testId}-reasons`}>
           <p className="font-semibold text-ink">{i("title", { score })}</p>
           <p className="text-ink-3">
             {i("unmeasured")} {i("note")}
           </p>
           {lines.length > 0 && (
-            <ul className="space-y-1">
+            <ul className="divide-y divide-line border-t border-line">
               {lines.map((line) => (
-                <li key={line.id} className="flex gap-1.5 leading-snug" data-score-item={line.id}>
-                  <span aria-hidden="true" className={line.points === line.max ? "text-accent" : line.points > 0 ? "text-warn" : "text-danger"}>
-                    {line.points === line.max ? "✓" : line.points > 0 ? "◐" : "✕"}
-                  </span>
+                <li key={line.id} className="flex gap-3 py-1.5 leading-snug" data-score-item={line.id}>
                   <span className="flex-1 min-w-0 text-ink-2">
                     <span className="text-ink-3">{b(`checklist.${line.id}`)}:</span> {line.reason ? reasonText(line.reason) : null}
                   </span>
                   <span className="shrink-0 text-ink-3 tabular-nums">
-                    <span aria-hidden="true">
+                    <span aria-hidden="true" className={line.points === line.max ? "text-ink-3" : "text-ink"}>
                       {line.points}/{line.max}
                     </span>
                     <span className="sr-only">{i("points", { points: line.points, max: line.max })}</span>

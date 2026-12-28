@@ -1454,7 +1454,7 @@ describe("Clip editor: the cut keeps the ending", () => {
     const slot = dialog.slice(at, dialog.indexOf("{!cutFile && (", at));
     // the warning with its button is there unseen, in the same grid cell as the line and the warning shown
     expect(slot).toMatch(/<div aria-hidden="true" className="invisible \[grid-area:1\/1\] flex flex-wrap items-center gap-x-2 gap-y-1\.5">/);
-    expect(slot).toMatch(/<button type="button" tabIndex=\{-1\} className=\{`\$\{btn\} border border-line`\}>\s+\{t\("keepEnding"\)\}/);
+    expect(slot).toMatch(/<button type="button" tabIndex=\{-1\} className=\{ghostBtn\}>\s+\{t\("keepEnding"\)\}/);
     expect(slot.match(/\[grid-area:1\/1\]/g)).toHaveLength(3);
     // no testid on the unseen copy: the warning and Keep the ending are found only when shown, and the warning is announced
     expect(slot.match(/data-testid="clip-edit-keep-ending"/g)).toHaveLength(1);

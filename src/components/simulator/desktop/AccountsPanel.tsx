@@ -150,7 +150,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
   };
 
   return (
-    <div className="space-y-4" data-testid="desktop-accounts">
+    <div className="space-y-5" data-testid="desktop-accounts">
       <Card
         title={t("postizTitle")}
         testId="postiz-card"
@@ -162,7 +162,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
           ) : undefined
         }
       >
-        <p className="text-xs text-ink-2">{t("postizIntro")}</p>
+        <p className="text-sm text-ink-2">{t("postizIntro")}</p>
         <p className="text-xs text-ink-3">{t("postizWhereKey")}</p>
         <div className="text-xs" data-testid="postiz-status" data-postiz-configured={configured ? "1" : "0"} role="status">
           {status === null ? (
@@ -170,13 +170,13 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
           ) : !status.encryption ? (
             <span className="text-danger">{t("postizNoEncryption")}</span>
           ) : configured ? (
-            <span className="text-accent">{t("postizStatusOn", { baseUrl: status.baseUrl })}</span>
+            <span className="text-ink">{t("postizStatusOn", { baseUrl: status.baseUrl })}</span>
           ) : (
             <span className="text-ink-2">{t("postizStatusNone")}</span>
           )}
         </div>
         <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] items-end" onSubmit={submit}>
-          <label className="text-xs text-ink-2 flex flex-col gap-1">
+          <label className="text-sm text-ink-2 flex flex-col gap-1">
             {t("postizUrl")}
             <input
               className={inputClass}
@@ -189,7 +189,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
               data-testid="postiz-url"
             />
           </label>
-          <label className="text-xs text-ink-2 flex flex-col gap-1">
+          <label className="text-sm text-ink-2 flex flex-col gap-1">
             {t("postizKey")}
             <input className={inputClass} type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={configured ? t("postizKeyReplace") : t("postizKeyPlaceholder")} maxLength={500} autoComplete="off" spellCheck={false} data-testid="postiz-key" />
           </label>
@@ -199,7 +199,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
         </form>
         <p className="text-xs text-ink-3">{t("postizUrlHint")}</p>
         {message && (
-          <p className="text-xs text-accent" data-testid="postiz-message">
+          <p className="text-sm text-ink" data-testid="postiz-message">
             {message}
           </p>
         )}
@@ -223,14 +223,14 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
           {channels.length === 0 ? (
             <p className="text-xs text-ink-3">{t("postizChannelsEmpty")}</p>
           ) : (
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid gap-x-8 sm:grid-cols-2">
               {channels.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 bg-surface-2/60 border border-line rounded-lg px-3 py-2" data-testid="postiz-channel" data-platform={c.platform} data-disabled={c.disabled ? "1" : "0"}>
+                <li key={c.id} className="flex items-center gap-3 border-t border-line py-2.5" data-testid="postiz-channel" data-platform={c.platform} data-disabled={c.disabled ? "1" : "0"}>
                   {c.picture ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a picture Postiz hosts, not a site asset
-                    <img src={c.picture} alt="" width={32} height={32} className="w-8 h-8 rounded-full object-cover bg-surface-3" referrerPolicy="no-referrer" />
+                    <img src={c.picture} alt="" width={32} height={32} className="w-8 h-8 rounded-sm object-cover bg-surface-3" referrerPolicy="no-referrer" />
                   ) : (
-                    <span className="w-8 h-8 rounded-full bg-surface-3 grid place-items-center text-xs text-ink-3">{platformLabel(c.platform).slice(0, 1)}</span>
+                    <span className="w-8 h-8 rounded-sm bg-surface-3 grid place-items-center text-xs text-ink-3">{platformLabel(c.platform).slice(0, 1)}</span>
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="text-sm text-ink truncate">{c.name}</div>
@@ -239,7 +239,7 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
                       {c.customer?.name ? ` · ${c.customer.name}` : ""}
                     </div>
                   </div>
-                  {c.disabled && <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-danger/20 text-danger border border-danger/40">{t("postizDisabled")}</span>}
+                  {c.disabled && <span className="text-xs text-danger">{t("postizDisabled")}</span>}
                 </li>
               ))}
             </ul>
@@ -253,9 +253,9 @@ export function AccountsView({ state, onSave, onForget, onRefresh }: { state: Ac
           {notices.length === 0 ? (
             <p className="text-xs text-ink-3">{t("postizNoticesEmpty")}</p>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-line border-y border-line">
               {notices.map((n) => (
-                <li key={n.id} className={`text-xs border border-line rounded-lg px-3 py-2 ${n.read ? "text-ink-3" : "text-ink"}`} data-testid="postiz-notice">
+                <li key={n.id} className={`py-2 text-sm ${n.read ? "text-ink-3" : "text-ink"}`} data-testid="postiz-notice">
                   <span className="text-ink-3 mr-2">{n.createdAt ? n.createdAt.slice(0, 16).replace("T", " ") : ""}</span>
                   {n.content}
                 </li>

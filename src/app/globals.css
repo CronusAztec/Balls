@@ -1074,7 +1074,7 @@ dialog.ui-dialog[open] {
     order: 2;
     flex-basis: 100%;
     padding-inline-start: 24px;
-    color: var(--color-accent);
+    color: var(--color-ink-2);
     font-size: var(--text-xs);
     line-height: 16px;
   }
@@ -1325,10 +1325,7 @@ dialog.ui-dialog[open] {
       width: calc(var(--side) * 16 / 9);
       height: var(--side);
     }
-    /* (a finished clip's result and the "Link copied!" chip lie over the frame's foot, no wider than the frame) */
-    .export-result {
-      width: calc(100% - 24px);
-    }
+    /* (the "Link copied!" chip lies over the frame's foot; a finished clip's result stands in the notes column) */
     .stage-notes {
       display: flex;
       flex: 1 1 0;
@@ -1346,7 +1343,7 @@ dialog.ui-dialog[open] {
     }
     /* (after a run the column may be taller than the frame: Export this run, the link, a new run and the next mode stand at
        its top, the facts and Find scroll, and the column's foot fades so nothing ends in a cut line) */
-    .stage-notes:has(.run-end-notes) {
+    .stage-notes:has(.run-end-notes, .export-result-notes) {
       padding-bottom: 24px;
       mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
     }
@@ -1385,8 +1382,44 @@ dialog.ui-dialog[open] {
   .run-end-notes > .stage-state {
     color: var(--color-ink);
   }
-  .run-end-notes > button {
+  .run-end-notes > button,
+  .export-result-notes > button {
     margin-top: 14px;
+  }
+  /* --- export-result --- the finished clip in the notes column: its name over ruled rows. It stands where a run's end does,
+     which comes back once it is closed (as the dock does on a phone). It fades in, its opacity alone */
+  .export-result-notes {
+    margin-top: 14px;
+    outline-offset: -2px;
+    animation: var(--animate-appear);
+  }
+  .export-result-notes .export-result-text {
+    display: block;
+    border-top: 1px solid var(--color-ink);
+  }
+  .export-result-notes .export-result-name {
+    padding-block: 8px;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+  .export-result-notes .export-result-sub {
+    display: block;
+    border-block: 1px solid var(--color-line);
+    padding-block: 7px;
+  }
+  .export-result-notes .export-result-meta {
+    color: var(--color-ink);
+    font-size: var(--text-md);
+    line-height: 20px;
+  }
+  .export-result-notes .export-result-line {
+    border-bottom: 1px solid var(--color-line);
+    padding: 7px 0 8px;
+    font-size: var(--text-sm);
+    line-height: 18px;
+  }
+  .stage-notes:has(.export-result-notes) .run-end-notes {
+    display: none;
   }
   .run-end-links {
     display: flex;

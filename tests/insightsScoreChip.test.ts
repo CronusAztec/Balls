@@ -100,8 +100,9 @@ describe("the score chip", () => {
       expect(html).toContain(m.Insights.reasons.hookOk);
       // no key or placeholder left unfilled
       expect([locale, html.match(/Insights\.|ViralBot\.|\{[a-z]+\}/g)]).toEqual([locale, null]);
-      // the marks are for the eye only
-      expect(html).toMatch(/<span aria-hidden="true" class="text-(accent|warn|danger)">[✓◐✕]<\/span>/);
+      // --- plate-redesign --- no marks: each line's points are drawn for the eye, and an item that lost points has them in the full ink
+      for (const line of scoreLines(scored)) expect(html).toContain(`<span aria-hidden="true" class="${line.points === line.max ? "text-ink-3" : "text-ink"}">${line.points}/${line.max}</span>`);
+      expect(html).not.toMatch(/[✓◐✕]/);
     }
   });
 
@@ -120,11 +121,13 @@ describe("the score chip", () => {
     expect([chipKey("Escape", true), chipKey("Escape", false), chipKey("Enter", true), chipKey(" ", true)]).toEqual([true, false, false, false]);
   });
 
-  it("takes the bot's colours for the score's band", () => {
-    const tone = (score: number) => attr(view({ ...scored, planScore: score }, false).match(/<button[^>]*>/)?.[0] ?? "", "class");
-    expect(tone(95)).toContain("text-accent");
-    expect(tone(80)).toContain("text-warn");
-    expect(tone(40)).toContain("text-danger");
+  // --- plate-redesign --- a score is a number with a word in the ink, whatever its band: no colour says it
+  it("is a number with a word in the ink at every score", () => {
+    const tone = (score: number) => attr(view({ ...scored, planScore: score }, false).match(/<button[^>]*>/)?.[0] ?? "", "class") ?? "";
+    for (const score of [95, 80, 40]) {
+      expect(tone(score).split(" "), String(score)).toContain("text-ink");
+      expect(tone(score), String(score)).not.toMatch(/accent|text-(ok|warn|danger)|bg-|rounded-full/);
+    }
   });
 
   it("fits a 360 px panel: nothing wider than its container, long words wrap, the reasons in the flow", () => {

@@ -82,7 +82,9 @@ describe("the motion tokens (--- steady-desk ---)", () => {
     expect(block(css, "  .export-result > *").trim()).toBe("animation: var(--animate-appear);\n    animation-duration: 0s;");
     expect(css).toMatch(/\.studio:not\(\.studio-sheet-open\) \.export-result > \* \{\s*animation: var\(--animate-appear\);/);
     expect(block(css, "  .studio-finder-found")).toMatch(/^\s*animation: var\(--animate-appear\);\s*$/);
-    expect(css.match(/var\(--animate-appear\)/g)?.length).toBe(4);
+    // --- plate-redesign --- from 1024 px the result stands in the notes column: the block fades in whole
+    expect(block(css, "  .export-result-notes")).toContain("animation: var(--animate-appear);");
+    expect(css.match(/var\(--animate-appear\)/g)?.length).toBe(5);
     // (the result's markup is tests/exportResult.test.ts's: the animation is the stylesheet's, no class of the component's)
     expect(read("src/components/simulator/studio/ExportResult.tsx")).not.toMatch(/animate-|appear/);
   });

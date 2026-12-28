@@ -26430,7 +26430,7 @@ await smokeBlock("run-end-dock", async () => {
 // the scroll and the stage frame stay put and the result is wholly on the screen; Download again saves the same file, Close
 // takes it away, and a Free clip carries the watermark tag. After Record Video stops (which said nothing before) the same
 // result shows, without a length. On a phone the result takes the run-end dock's place, which comes back once it is closed;
-// on a laptop "Link copied!" shows above it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
+// (--- plate-redesign --- from 1024 px it stands in the notes column beside the frame.) "Link copied!" never covers it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
 // (740 × 360) the transport bar stands above the result's row; from a page scrolled down nothing moves for the result or the
 // chip; a card under 34rem is one row; Close from the keyboard hands the focus to the bar; Start takes an old result away.
 await smokeBlock("export-result", async () => {
@@ -26497,7 +26497,7 @@ await smokeBlock("export-result", async () => {
         })(),
         buttons: [...result.querySelectorAll("button")].map((b) => {
           const r = b.getBoundingClientRect();
-          return { name: b.getAttribute("aria-label") ?? "", w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
+          return { name: (b.getAttribute("aria-label") || b.textContent || "").trim(), w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
         }),
       },
     };
@@ -26645,9 +26645,12 @@ await smokeBlock("export-result", async () => {
   // (S3 review) what does not fade carries the same animation at no length (never a name of none: a new name plays it
   // again), and is fully shown
   const none = (f) => f.name === "appear" && f.sec === "0s" && f.opacity === "1" && f.frames === "opacity|opacity";
-  const fadedIn = (s) => !!s.fade && s.fade.parts.length >= 2 && (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none));
+  // (--- plate-redesign --- in the notes column the block fades whole and its parts have no animation at all: it never stands
+  // in the dock's place)
+  const still0 = (f) => f.name === "none" && f.opacity === "1";
+  const fadedIn = (s) => (s === laptop ? !!s.fade && s.fade.parts.length >= 3 && !s.fade.fixed && one(s.fade.row) && s.fade.parts.every(still0) : !!s.fade) && (s === laptop || s.fade.parts.length >= 2) && (s === laptop || (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none)));
   check(
-    "export-result: the result fades in over 180 ms, its opacity alone (the card on a laptop and with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
+    "export-result: the result fades in over 180 ms, its opacity alone (the block in a laptop's notes column, the card with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
     [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
     `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
   );
@@ -26662,14 +26665,15 @@ await smokeBlock("export-result", async () => {
   );
   const r = laptop.after?.result;
   check(
-    "export-result: on a 1280 × 720 laptop the result is a card of at most two rows inside the stage frame's foot, Pro's clip without the watermark tag",
-    !!r && r.position === "static" && r.left >= laptop.after.frame.left && r.right <= laptop.after.frame.right && r.bottom <= laptop.after.frame.bottom - 8 && r.top >= laptop.after.frame.top && r.height <= 72 && !r.tag && r.buttons.length === 4,
+    // --- plate-redesign --- (from 1024 px the result stands in the notes column: nothing lies over the clip's own picture)
+    "export-result: on a 1280 × 720 laptop the result stands in the notes column beside the stage frame, clear of the picture and above the bar, its four ways on in words, Pro's clip without the watermark tag",
+    !!r && r.position === "static" && r.left >= laptop.after.frame.right + 16 && r.right <= laptop.after.transport.right && r.top >= laptop.after.frame.top && r.bottom <= laptop.after.transport.top && r.height <= 260 && !r.tag && r.buttons.length === 4 && r.buttons.every((b) => b.name.length > 0 && b.left >= r.left && b.right <= r.right),
     `(${JSON.stringify(brief(laptop).after)})`,
   );
   const c = laptop.copied;
   check(
-    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied!\" shows above the result, clear of it",
-    !!c?.chip && !!c.result && c.chip.bottom <= c.result.top && /[?&]seed=\d+/.test(laptop.link ?? ""),
+    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied!\" shows over the frame's foot, clear of the result",
+    !!c?.chip && !!c.result && (c.chip.bottom <= c.result.top || c.chip.right <= c.result.left) && /[?&]seed=\d+/.test(laptop.link ?? ""),
     `(${JSON.stringify({ chip: c?.chip, result: c?.result && { top: c.result.top, bottom: c.result.bottom }, link: laptop.link })})`,
   );
   const docked = (s) => s.after.result.position === "fixed" && near(s.after.result.bottom, s.after.rail?.top) && s.after.result.top >= s.after.frame.bottom && near(s.after.pad, s.after.rail.height) && s.after.bar.length >= 5 && s.after.bar.every((b) => b.onTop) /* --- plate-redesign --- (the row is the bar's second one: the bar's buttons stand clear above it) */ && s.after.result.buttons.length === 4 && s.after.result.buttons.every((b) => b.h >= 44 && b.w >= 44 && b.right <= s.after.iw);

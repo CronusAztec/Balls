@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { DesktopApi, UpdateStatus } from "@/lib/desktop/contract";
 import { UPDATE_LATEST_NOTE_MS, manualCheckAnswered, updateButtonBusy, updateButtonModel, updateReadyKey, updateWaitKey, type UpdateButtonModel, type UpdateButtonNote } from "@/lib/desktop/updateButton";
 import { pageUrl } from "@/lib/site";
+import { buttonClass } from "@/components/ui/Button";
 import { IconCheck, IconDownload, IconReset, IconRestart, IconWarning } from "@/components/ui/icons";
 
 /*
@@ -19,16 +20,17 @@ import { IconCheck, IconDownload, IconReset, IconRestart, IconWarning } from "@/
  * reader reads the result as it comes.
  */
 
-const base = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
+// --- plate-redesign --- outlined in every state, and the solid one once an update waits to be installed: then it is the thing to do
+const base = buttonClass({ variant: "secondary", size: "sm" });
 const LOOK: Record<UpdateButtonModel["kind"], string> = {
-  check: `${base} bg-accent/10 border-accent/60 text-accent hover:bg-accent/20`,
-  checking: `${base} bg-accent/10 border-accent/40 text-accent aria-disabled:opacity-70`,
-  downloading: `${base} bg-accent/10 border-accent/40 text-accent aria-disabled:opacity-70 num`,
-  install: `${base} bg-accent border-accent text-accent-ink hover:bg-accent-strong disabled:opacity-40 aria-disabled:opacity-40`,
-  retry: `${base} bg-surface-2 border-warn/60 text-ink hover:bg-surface-3`,
-  unsupported: `${base} bg-surface-2 border-line-strong text-ink hover:bg-surface-3`,
+  check: base,
+  checking: base,
+  downloading: `${base} num`,
+  install: buttonClass({ variant: "primary", size: "sm" }),
+  retry: base,
+  unsupported: base,
 };
-const NOTE_LOOK: Record<UpdateButtonNote, string> = { latest: "text-accent", offline: "text-warn", failed: "text-warn", portable: "text-ink-3", devBuild: "text-ink-3", waitRender: "text-ink-3" };
+const NOTE_LOOK: Record<UpdateButtonNote, string> = { latest: "text-ink-2", offline: "text-warn", failed: "text-warn", portable: "text-ink-3", devBuild: "text-ink-3", waitRender: "text-ink-3" };
 
 export interface UpdateButtonViewProps {
   status: UpdateStatus | null;
@@ -109,7 +111,7 @@ export function UpdateButtonView({ status, rendering = false, justChecked = fals
         {note ? noteText(note) : null}
       </span>
       {m.downloadLink && m.kind !== "unsupported" && (
-        <a href={downloadUrl} target="_blank" rel="noreferrer" className="text-xs text-ink-2 underline underline-offset-2 hover:text-ink" data-testid="desktop-update-download">
+        <a href={downloadUrl} target="_blank" rel="noreferrer" className="text-link text-sm text-ink-2" data-testid="desktop-update-download">
           {t("updateButton.website")}
         </a>
       )}
