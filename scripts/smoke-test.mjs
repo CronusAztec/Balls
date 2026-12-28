@@ -9007,7 +9007,7 @@ await smokeBlock("batch-render", async () => {
     page.off("download", onModeDownload);
     const modeRows = await batchRows();
     const pageMode = new URL(page.url()).searchParams.get("mode");
-    const doneLine = await block.getByText(/Stopped – 1 of 2 clips rendered/).first().isVisible().catch(() => false);
+    const doneLine = await block.getByText(/Stopped\. 1 of 2 clips rendered/).first().isVisible().catch(() => false);
     check(
       "batch render: every mode renders the clip in the picked mode; Stop after this clip finishes it, skips the rest and gives the page its mode back",
       canStop && stopping && stopped && doneLine && modeRows.length === 2 && modeRows[0].status === "done" && /^shatter-303-/.test(modeRows[0].file || "") && modeRows[1].status === "skipped" && modeDownloads.length === 1 && /^shatter-303-/.test(modeDownloads[0]) && pageMode === "classic",
@@ -13072,7 +13072,7 @@ await smokeBlock("publish-words", async () => {
       });
       return { p, press: (l) => (touch ? l.tap() : l.click()) };
     };
-    const suggest = (p) => p.locator('[data-publish-editor] [role="tablist"] button', { hasText: words.regenerate }).first();
+    const suggest = (p) => p.locator('[data-publish-editor] button:not([role="tab"])', { hasText: words.regenerate }).first();
     // the laptop: a clip made with Make me a clip
     const madeClip = {};
     try {
