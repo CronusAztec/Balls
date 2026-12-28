@@ -4187,6 +4187,48 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
   check("search finds the particle style", (await page.getByRole("group", { name: "Particle Style" }).isVisible()) && !(await page.locator('input[aria-label="Ball Speed"]').isVisible()));
   await page.getByPlaceholder("Search settings...").fill("");
 }
+// --- plate-redesign --- The house look in the browser. The canvas publishes the head block it draws (data-head: the hook, or
+// the verdict once one stands, then "|" and the counter as label;value;unit). A ring mode, a music mode and a board mode on a
+// bare theme=plate link with the Loop HUD on (lh=1) say their hook and their counter before the run and, at 8x, the verdict
+// that ends it, which holds on the finished run and is what the page's run-status region says; the ring link without the
+// theme publishes no head block, before the run or after it.
+{
+  const headOf = () => page.evaluate(() => document.querySelector("main canvas")?.dataset.head ?? null);
+  const playToEnd = async (verdict) => {
+    await page.getByRole("button", { name: /Start Simulator/ }).click();
+    await page.getByRole("button", { name: "8x", exact: true }).click();
+    const said = verdict === null ? true : await page.waitForFunction((v) => (document.querySelector("main canvas")?.dataset.head ?? "").startsWith(`${v}|`), verdict, { timeout: 60000 }).then(() => true).catch(() => false);
+    const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+    return { said, ended, head: await headOf(), status: await page.getByTestId("run-status").evaluate((el) => el.textContent ?? "").catch(() => null) };
+  };
+  const HOUSE_RUNS = [
+    { kind: "a ring mode (Classic)", link: "mode=classic&wc=3&gap=1&dur=20&seed=7", before: /^Will it get out\?\|rings left;3;\/ 3$/, verdict: "Escaped.", after: /^Escaped\.\|3 rings in;\d+\.\d;s$/ },
+    { kind: "a music mode (Ball Drop)", link: "mode=drop&seed=2", before: /^Every hit is a note\|settled;0;\/ 12$/, verdict: "Settled.", after: /^Settled\.\|balls;12;$/ },
+    { kind: "a board mode (Multipliers)", link: "mode=multipliers&seed=2", before: /^How many make it home\?\|home;0;$/, verdict: "Home.", after: /^Home\.\|of \d+ clones;\d+;$/ },
+  ];
+  for (const run of HOUSE_RUNS) {
+    await page.goto(`${BASE}/en/simulator/?${run.link}&theme=plate&lh=1`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.head !== undefined, null, { timeout: 15000 }).catch(() => {});
+    const before = await headOf();
+    const end = await playToEnd(run.verdict);
+    check(
+      `the house look publishes its head block: ${run.kind} on a theme=plate link says its hook and its counter before the run, and the verdict that ends it holds`,
+      run.before.test(before ?? "") && end.said && end.ended && run.after.test(end.head ?? "") && (end.status ?? "").endsWith(`. ${run.verdict}`),
+      `(before "${before}", verdict said=${end.said}, ended=${end.ended}, after "${end.head}", status "${end.status}")`,
+    );
+  }
+  await page.goto(`${BASE}/en/simulator/?${HOUSE_RUNS[0].link}&lh=1`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(600);
+  const plainBefore = await headOf();
+  const plainLoopHud = await page.evaluate(() => document.querySelector("main canvas")?.dataset.loopHud ?? null);
+  const plainEnd = await playToEnd(null);
+  check(
+    "the house look publishes its head block: the same ring link without the theme publishes none, before the run or after it",
+    plainBefore === null && plainEnd.ended && plainEnd.head === null,
+    `(before ${JSON.stringify(plainBefore)}, ended=${plainEnd.ended}, after ${JSON.stringify(plainEnd.head)}, loop HUD "${plainLoopHud}")`,
+  );
+}
+// --- end plate-redesign ---
 // --- end themes
 });
 await smokeBlock("jdm-polyrhythm", async () => {
