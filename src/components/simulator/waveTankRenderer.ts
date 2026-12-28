@@ -75,6 +75,10 @@ export const WT_HOUSE_WATER = [0, 0.12, 0.26, 0.42, 0.6, 0.8] as const;
 export const WT_HOUSE_PILLARS = [0, 0.3, 0.62, 1] as const;
 /** A bell is lit from this level (the layer's `litBells`): vermilion, as large as it is loud; under it a small ghost dot. */
 export const WT_HOUSE_BELL_LIT = 0.25;
+/** A point source's radius (share of the square), and how much larger it is as it pushes and at the start's strike. */
+export const WT_HOUSE_SOURCE_RADIUS = 0.014;
+export const WT_HOUSE_SOURCE_PUSH = 0.45;
+export const WT_HOUSE_SOURCE_STRUCK = 0.7;
 /** The start: the pillars stand up once the wave has crossed this share of the water to them. */
 export const WT_HOUSE_RISE_FROM = 0.5;
 /** The house look's colours of a frame: the water's steps, the ridge lines (trough, slope, crest) and the pillars' steps. */
@@ -423,14 +427,17 @@ export class WaveTankLayer {
     ctx.globalAlpha = 1;
   }
 
-  /** Point sources (no barrier): flat discs in the wall colour where the gaps would be, larger as they push. */
+  /**
+   * Point sources (no barrier): flat vermilion discs where the gaps would be, larger as they push and struck by the run's
+   * start, as the bar is. Not the bar's wall colour: the crests round a source have it too, and a bone disc is lost in them.
+   */
   private houseSources(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, t: number, h: HouseFrame) {
     const pulse = 0.5 + 0.5 * Math.cos(2 * Math.PI * view.frequency * t);
-    const r = 0.011 * view.frame.side;
+    const r = WT_HOUSE_SOURCE_RADIUS * view.frame.side * (1 + WT_HOUSE_SOURCE_PUSH * pulse + WT_HOUSE_SOURCE_STRUCK * h.struck);
     ctx.globalAlpha = 1;
     for (const g of view.gapX) {
       projectTank(p, g, 0, view.barrierZ0, PT);
-      drawHouseDisc(ctx, PT.x, PT.y, r * (1 + 0.6 * pulse), h.color);
+      drawHouseDisc(ctx, PT.x, PT.y, r, CLIP.vermilion);
     }
   }
 

@@ -6,7 +6,7 @@ import { houseNoteColor } from "@/components/simulator/houseEvents";
 import { IllusionLayer, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
-import { WT_HOUSE_BELL_LIT, WT_WATER, WaveTankLayer, waveTankHouseColors } from "@/components/simulator/waveTankRenderer";
+import { WT_HOUSE_BELL_LIT, WT_HOUSE_SOURCE_RADIUS, WT_WATER, WaveTankLayer, waveTankHouseColors } from "@/components/simulator/waveTankRenderer";
 import type { WobbleLayer } from "@/components/simulator/wobbleRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, HOUSE_MODES, clipHair, clipLine, clipMix, houseLookDraws } from "@/lib/clipLook";
@@ -335,6 +335,80 @@ describe("Wave Tank in the house look", () => {
   });
 });
 
+describe("Wave Tank with point sources in the house look", () => {
+  const POINTS = "mode=waveTank&wtSrc=points&wtG=2%4010&wtD=3";
+  /** The filled circles of a frame, in the order drawn. */
+  const discs = (engine: PhysicsEngine, house: boolean) => {
+    const { ctx, g, drawn } = recorder();
+    const at: { x: number; y: number; r: number; fill: string }[] = [];
+    let arc: number[] | null = null;
+    const path = ctx.beginPath as () => void;
+    const draw = ctx.arc as (...args: number[]) => void;
+    const fill = ctx.fill as (...args: unknown[]) => void;
+    ctx.beginPath = () => {
+      arc = null;
+      path();
+    };
+    ctx.arc = (...args: number[]) => {
+      arc = args;
+      draw(...args);
+    };
+    ctx.fill = (...args: unknown[]) => {
+      if (arc) at.push({ x: arc[0], y: arc[1], r: arc[2], fill: String(ctx.fillStyle) });
+      fill(...args);
+    };
+    if (house) beginHouse(SIDE, CLIP.bone, CLIP.ground, engine.getElapsedMs());
+    const layer = new WaveTankLayer();
+    layer.drawStage(g, engine.getWaveTankView(), engine.getElapsedMs() / 1000, { dpr: 1, showGlow: false, background: CLIP.ground });
+    endHouse();
+    return { ctx, drawn, layer, at };
+  };
+
+  it("draws no bar and no wall: a vermilion disc for each source, apart from the bone crests round it", () => {
+    const engine = engineOf(POINTS);
+    run(engine, 4);
+    const view = engine.getWaveTankView();
+    expect(view.source).toBe("points");
+    const f = discs(engine, true);
+    expectFlat(f.ctx, f.drawn, "point sources");
+    const colors = waveTankHouseColors();
+    // the wall's two tones and the paddle's face are not there
+    expect(fills(f.drawn)).not.toContain(clipMix(CLIP.ground, CLIP.bone, 0.62));
+    expect(f.at.length).toBe(view.gapX.length + view.bells);
+    view.gapX.forEach((_, k) => {
+      expect(f.at[k].fill).toBe(CLIP.vermilion);
+      expect(f.at[k].r).toBeGreaterThanOrEqual(WT_HOUSE_SOURCE_RADIUS * SIDE - 1e-6);
+    });
+    // two sources, side by side about the middle of the tank
+    expect(f.at[0].x).toBeLessThan(SIDE / 2);
+    expect(f.at[1].x).toBeGreaterThan(SIDE / 2);
+    expect(f.at[0].y).toBeCloseTo(f.at[1].y, 6);
+    // the interference is in the picture, in the look's greys, and the loud bells are vermilion
+    expect(colors.water.filter((c) => fills(f.drawn).includes(c)).length).toBeGreaterThanOrEqual(3);
+    for (const own of WT_WATER) expect(fills(f.drawn), own).not.toContain(own);
+    expect(f.at.slice(2).map((d) => d.fill)).toContain(CLIP.vermilion);
+    // today's look: its golden dots on the lit blue water, the same ridges
+    const own = discs(engine, false);
+    expect(fills(own.drawn).some((c) => (WT_WATER as readonly string[]).includes(c))).toBe(true);
+    expect(own.layer.ridgesDrawn).toBe(f.layer.ridgesDrawn);
+  });
+
+  it("starts on still water past the sources, with the start's strike on them", () => {
+    const engine = engineOf(POINTS);
+    run(engine, 0.1);
+    const hold = discs(engine, true);
+    expectFlat(hold.ctx, hold.drawn, "the hold");
+    const bells = (f: typeof hold) => f.at.slice(2).map((d) => d.fill);
+    expect(bells(hold)).not.toContain(CLIP.vermilion);
+    // the same phase of the push once the strike is over: smaller, and the water has reached the bells
+    const cycle = 1 / engine.getWaveTankView().frequency;
+    run(engine, Math.ceil(2 / cycle) * cycle);
+    const later = discs(engine, true);
+    expect(hold.at[0].r).toBeGreaterThan(1.3 * later.at[0].r);
+    expect(bells(later)).toContain(CLIP.vermilion);
+  });
+});
+
 describe("Sand Plate in the house look", () => {
   const frame = (engine: PhysicsEngine, house: boolean) => {
     const { ctx, g, drawn } = recorder();
@@ -444,8 +518,13 @@ describe("Drawing Machines in the house look", () => {
     expect(sky(own)[0].args).toEqual([0, 0, SIDE, SIDE]);
     const house = stage(engine, true);
     expect(sky(house)).toEqual([]);
-    expect(house.drawn.length).toBe(own.drawn.length - 1);
-    expect(house.drawn.map((d) => `${d.name}|${String(d.fill)}|${String(d.stroke)}`)).toEqual(own.drawn.filter((d) => !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)).map((d) => `${d.name}|${String(d.fill)}|${String(d.stroke)}`));
+    // (nor the light: the sun's three glow rings and the halo of each planet)
+    const drawnOf = (f: ReturnType<typeof stage>) => f.drawn.map((d) => `${d.name}|${String(d.fill)}|${String(d.stroke)}`);
+    const light = (d: Drawn) => d.name === "fill" && (d.fill === DM_ORBITS_LOOK.sunGlow || d.alpha !== 1);
+    expect(own.drawn.filter(light).length).toBe(5);
+    expect(house.drawn.filter(light)).toEqual([]);
+    expect(house.drawn.length).toBe(own.drawn.length - 6);
+    expect(drawnOf(house)).toEqual(drawnOf({ ...own, drawn: own.drawn.filter((d) => !light(d) && !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)) }));
   });
 });
 

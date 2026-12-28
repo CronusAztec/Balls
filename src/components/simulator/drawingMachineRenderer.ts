@@ -72,6 +72,8 @@ export const DM_PIVOT_R = 0.016;
 export const DM_PERFORATION_DASH = [6, 5] as const;
 const NO_DASH: number[] = [];
 const SUN_GLOW_RINGS = [3.4, 2.5, 1.8] as const;
+/** --- plate-redesign --- A planet in the house look: a flat disc this much larger, in place of its halo (2.1 planets wide). */
+export const DM_HOUSE_PLANET = 1.6;
 
 type Layer = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 /** Makes the offscreen layer's canvas (null where there is no DOM: the layer then draws straight onto the frame). */
@@ -413,13 +415,15 @@ export class DrawingMachineLayer {
       this.strokeChords(ctx, view, 0, view.chordsVisible, 1);
       ctx.globalCompositeOperation = "source-over";
     }
-    // the sun and its glow
+    // the sun and its glow (--- plate-redesign --- no glow in the house look: a flat sun)
     const sr = view.sunSize;
-    ctx.fillStyle = L.sunGlow;
-    for (const k of SUN_GLOW_RINGS) {
-      ctx.beginPath();
-      ctx.arc(view.cx, view.cy, sr * k, 0, Math.PI * 2);
-      ctx.fill();
+    if (!house) {
+      ctx.fillStyle = L.sunGlow;
+      for (const k of SUN_GLOW_RINGS) {
+        ctx.beginPath();
+        ctx.arc(view.cx, view.cy, sr * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.fillStyle = L.sun;
     ctx.beginPath();
@@ -562,13 +566,17 @@ export class DrawingMachineLayer {
   private drawPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, glow: boolean) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     ctx.fillStyle = color;
-    ctx.globalAlpha = glow ? 0.28 : 0.16;
+    // --- plate-redesign --- (the house look: no halo, and the planet itself a step larger, so it is found at feed size)
+    const house = houseFrame() !== null;
+    if (!house) {
+      ctx.globalAlpha = glow ? 0.28 : 0.16;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.beginPath();
-    ctx.arc(x, y, r * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.arc(x, y, house ? DM_HOUSE_PLANET * r : r, 0, Math.PI * 2);
     ctx.fill();
   }
 

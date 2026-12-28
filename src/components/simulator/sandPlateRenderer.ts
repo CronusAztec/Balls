@@ -62,9 +62,14 @@ export const LIFT_TOP = 0.03;
 export const BANNER_AFTER_SEC = 0.45;
 
 // --- plate-redesign --- the house look (lib/clipLook.ts): one colour a note, off the look's ramp; nothing lit
-/** The shaking lobes' image (px a side, twice) and its three flat tints: how much of the note's colour each holds over the ground. */
-export const SAND_HOUSE_RES = 120;
-export const SAND_HOUSE_TINTS = [0.09, 0.18, 0.3] as const;
+/**
+ * The shaking lobes' image (px a side, twice), the one flat tint they are drawn in (how much of the note's colour it holds
+ * over the ground) and how hard the plate shakes at their edge (0 to 1). One tint with an edge: steps inside each other read
+ * as a light under the plate.
+ */
+export const SAND_HOUSE_RES = 240;
+export const SAND_HOUSE_TINT = 0.16;
+export const SAND_HOUSE_EDGE = 0.4;
 /** The plate's outline struck by a note: how much heavier (× the look's line). */
 export const SAND_HOUSE_STRUCK = 0.9;
 /** The finale's bands: the colour runs out from the middle along the look's ramp, by how far a grain lies from it. */
@@ -201,14 +206,14 @@ export class SandPlateLayer {
   private readonly at: SandPlateFrame = { cx: 0, cy: 0, square: 0, left: 0, top: 0, side: 0 };
   private glow: GlowCanvas | null | undefined;
   private glowKey = "";
-  /** --- plate-redesign --- The house look's image of the shaking lobes (flat tints of the note's colour), with what it shows. */
+  /** --- plate-redesign --- The house look's image of the shaking lobes (one flat tint of the note's colour), with what it shows. */
   private lobes: GlowCanvas | null | undefined;
   private lobesKey = "";
   private readonly houseGrains = new Map<string, [string, string, string]>();
   private readonly houseBands: string[] = [];
 
   // --- plate-redesign --- the house look
-  /** Paints a figure's shaking lobes into the cached image (once a note): three flat tints of the note's colour by how hard the plate shakes there, the rising lobes on the left half and the falling ones on the right. */
+  /** Paints a figure's shaking lobes into the cached image (once a note): one flat tint of the note's colour where the plate shakes harder than SAND_HOUSE_EDGE, the rising lobes on the left half and the falling ones on the right. */
   private lobesImage(fig: SandFigure, note: string, ground: string): GlowCanvas | null {
     if (this.lobes === undefined) this.lobes = createGlowCanvas(2 * SAND_HOUSE_RES, SAND_HOUSE_RES);
     const canvas = this.lobes;
@@ -219,20 +224,16 @@ export class SandPlateLayer {
     if (!g) return null;
     const W = 2 * SAND_HOUSE_RES;
     const img = g.createImageData(W, SAND_HOUSE_RES);
-    const tints = SAND_HOUSE_TINTS.map((share) => {
-      const hex = clipMix(ground, note, share);
-      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-    });
+    const tint = clipMix(ground, note, SAND_HOUSE_TINT);
+    const rgb = [parseInt(tint.slice(1, 3), 16), parseInt(tint.slice(3, 5), 16), parseInt(tint.slice(5, 7), 16)];
     for (let j = 0; j < SAND_HOUSE_RES; j++)
       for (let i = 0; i < SAND_HOUSE_RES; i++) {
         const w = 0.5 * plateWave(fig, (i + 0.5) / SAND_HOUSE_RES, (j + 0.5) / SAND_HOUSE_RES);
-        const a = Math.min(1, Math.abs(w));
-        const step = a < 0.2 ? -1 : a < 0.45 ? 0 : a < 0.72 ? 1 : 2;
-        if (step < 0) continue;
+        if (!(Math.abs(w) >= SAND_HOUSE_EDGE)) continue;
         const p = 4 * (j * W + (w >= 0 ? i : SAND_HOUSE_RES + i));
-        img.data[p] = tints[step][0];
-        img.data[p + 1] = tints[step][1];
-        img.data[p + 2] = tints[step][2];
+        img.data[p] = rgb[0];
+        img.data[p + 1] = rgb[1];
+        img.data[p + 2] = rgb[2];
         img.data[p + 3] = 255;
       }
     g.putImageData(img, 0, 0);
@@ -242,7 +243,7 @@ export class SandPlateLayer {
 
   /**
    * The plate in the house look: a square outline in the wall colour at the look's line, struck to the note's colour and
-   * heavier at every strike; the lobes that shake in flat tints of the note's colour, the rising and the falling ones
+   * heavier at every strike; the lobes that shake in one flat tint of the note's colour, the rising and the falling ones
    * taking turns; the sand in the note's colour where it rests, paler as it slides, grey as it flies. From the chord on the
    * colour runs out from the middle along the look's ramp, one ring at its front: no rainbow, no flash, and the plate
    * stays where it is (the verdict is the head block's, so nothing has to make room for a banner).
