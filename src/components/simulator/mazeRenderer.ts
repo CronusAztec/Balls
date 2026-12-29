@@ -311,6 +311,13 @@ interface Layer {
   key: string;
 }
 
+/** A sentence on two lines, broken at the space nearest its middle (one word stays one line). */
+function halves(text: string): string[] {
+  let at = -1;
+  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) if (at < 0 || Math.abs(i - text.length / 2) < Math.abs(at - text.length / 2)) at = i;
+  return at < 0 ? [text] : [text.slice(0, at), text.slice(at + 1)];
+}
+
 export class MazeLayer {
   private looks: Look[] = [];
   private looksKey = "";
@@ -948,7 +955,9 @@ export class MazeLayer {
 
   /**
    * The warning badge with its top-left corner at (x, y) – or, `right`, its top-right corner. `room(bottom)` is the width it
-   * may take when it reaches down to `bottom` (the band beside the maze, or beside the entrance chute): a wider badge shrinks. In the text face at its normal width, so it reads on a phone.
+   * may take when it reaches down to `bottom` (the band beside the maze, or beside the entrance chute): a wider badge
+   * breaks its two sentences in half, and shrinks only when that is still too wide. In the text face at its normal width, so it
+   * reads on a phone.
    */
   private drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, side: number, L: MazeLabels, right: boolean, room: (bottom: number) => number) {
     let fs = Math.max(7, 0.018 * side);
@@ -959,18 +968,26 @@ export class MazeLayer {
     let pad = 0;
     let w = 0;
     let h = 0;
-    for (let pass = 0; pass < 3; pass++) {
+    let head = [L.badgeTop];
+    let rest = [L.badgeBottom];
+    for (let pass = 0; pass < 4; pass++) {
       small = 0.85 * fs;
       ctx.font = textFont(fs, 600);
-      w1 = ctx.measureText(L.badgeTop).width;
+      w1 = Math.max(...head.map((line) => ctx.measureText(line).width));
       ctx.font = textFont(small, 600);
-      w2 = ctx.measureText(L.badgeBottom).width;
+      w2 = Math.max(...rest.map((line) => ctx.measureText(line).width));
       icon = 1.9 * fs;
       pad = 0.55 * fs;
       w = pad * 3 + icon + Math.max(w1, w2);
-      h = pad * 2 + fs + 1.15 * small;
+      h = pad * 2 + fs * (1.1 * head.length - 0.1) + 1.15 * small * rest.length;
       const max = room(y + h);
-      if (pass === 2 || w <= max || fs <= MIN_OVERLAY_FONT) break;
+      if (pass === 3 || w <= max) break;
+      if (pass === 0) {
+        head = halves(L.badgeTop);
+        rest = halves(L.badgeBottom);
+        continue;
+      }
+      if (fs <= MIN_OVERLAY_FONT) break;
       fs = Math.max(MIN_OVERLAY_FONT, 0.97 * fs * (max / w)); // every width scales with the font (rounded: a pass more)
     }
     if (right) x -= w;
@@ -1001,10 +1018,10 @@ export class MazeLayer {
     ctx.textBaseline = "top";
     ctx.fillStyle = "#facc15";
     ctx.font = textFont(fs, 600);
-    ctx.fillText(L.badgeTop, tx + icon + pad, y + pad);
+    head.forEach((line, i) => ctx.fillText(line, tx + icon + pad, y + pad + 1.1 * fs * i));
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.font = textFont(small, 600);
-    ctx.fillText(L.badgeBottom, tx + icon + pad, y + pad + 1.1 * fs);
+    rest.forEach((line, i) => ctx.fillText(line, tx + icon + pad, y + pad + 1.1 * fs * head.length + 1.15 * small * i));
   }
 
   /** Width of the widest palette name at the HUD's font size `fs` (the font must be set), cached per size. */

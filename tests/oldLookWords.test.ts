@@ -33,6 +33,19 @@ describe("the old looks' small words", () => {
     }
   });
 
+  it("breaks the maze's badge in half beside the maze before it makes it smaller", () => {
+    const canvas = fakeCanvas(390, 390);
+    const words = { badgeTop: "Migające światła", badgeBottom: "Końcówka będzie intensywna" };
+    const draw = (room: number) => {
+      canvas.ctx.calls.length = 0;
+      const badge = (MazeLayer.prototype as unknown as { drawBadge: (...a: unknown[]) => void }).drawBadge;
+      badge.call(Object.assign(Object.create(MazeLayer.prototype), { family: "sans-serif", fonts: new Map() }), canvas.ctx, 10, 10, 390, words, false, () => room);
+      return canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => c.args[0]);
+    };
+    expect(draw(1e6)).toEqual(["!", words.badgeTop, words.badgeBottom]);
+    expect(draw(80)).toEqual(["!", "Migające", "światła", "Końcówka będzie", "intensywna"]);
+  });
+
   it("says Glass Smash's stage in the clip's face and Power Layers' verdict without shouting", () => {
     expect(clipFont(20, 600)).not.toBe(textFont(20, 900));
     expect(read("src/components/simulator/glassRenderer.ts")).toMatch(/opts\.stageLabel\(view\.bannerStage \+ 1\);[^]{0,200}ctx\.font = clipFont\(fs, 600\);/);
