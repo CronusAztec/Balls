@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { dailyLink, formatRunSeconds, type DailyChallenge } from "@/lib/daily";
+import { utcDateKey } from "@/lib/dailyCore";
 import type { DailyResult } from "./useDailyChallenge";
 
 /*
@@ -14,17 +15,37 @@ import type { DailyResult } from "./useDailyChallenge";
 
 /** Which challenge is on the page, and the button that loads today's. */
 // --- plate-redesign --- the foot of the run's notes (the column beside the stage, the notes sheet below 1024 px): "Today's
-// run." and its link as one line, or the challenge being played
+// run." and its link as one line, or the challenge being played: today's stands alone (it was offered again while it was on the
+// page), a past day's with the link to today's under it. The seed is the notes' own row
 export function DailyBar({ active, busy, disabled, onPlay }: { active: DailyChallenge | null; busy: boolean; disabled: boolean; onPlay: () => void }) {
   const t = useTranslations("Daily");
   const modes = useTranslations("Modes");
+  const today = !!active && active.date === utcDateKey(new Date());
+  // (the pressed link goes as its run comes: the line that takes its place takes a keyboard's focus too)
+  const line = useRef<HTMLParagraphElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!today || !pressed.current) return;
+    pressed.current = false;
+    if (!document.activeElement || document.activeElement === document.body) line.current?.focus({ preventScroll: true });
+  }, [today]);
   return (
-    <p className="stage-today" data-testid="daily-bar" data-daily-active={active ? active.date : ""}>
-      <span className={active ? "text-ink-2" : "font-semibold text-ink"}>{active ? t("barActive", { number: active.number, mode: modes(`${active.mode}.name`), seed: active.seed }) : t("homeLabel")}</span>{" "}
+    <p ref={line} tabIndex={today ? -1 : undefined} className="stage-today" data-testid="daily-bar" data-daily-active={active ? active.date : ""}>
+      <span className={active ? "block text-ink-2" : "font-semibold text-ink"}>{active ? t("barActive", { number: active.number, mode: modes(`${active.mode}.name`) }) : t("homeLabel")}</span>{" "}
       {/* (a text link with a button's 32 px to press) */}
-      <button type="button" onClick={onPlay} disabled={disabled || busy} className="text-link inline-flex min-h-8 [@media(pointer:coarse)]:min-h-11 cursor-pointer items-center text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline">
-        {t("play")}
-      </button>
+      {!today && (
+        <button
+          type="button"
+          onClick={() => {
+            pressed.current = true;
+            onPlay();
+          }}
+          disabled={disabled || busy}
+          className="text-link inline-flex min-h-8 [@media(pointer:coarse)]:min-h-11 cursor-pointer items-center text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline"
+        >
+          {t("play")}
+        </button>
+      )}
     </p>
   );
 }

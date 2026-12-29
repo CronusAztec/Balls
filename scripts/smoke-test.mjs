@@ -312,7 +312,7 @@ const fpsOk = (f, minWindows, avgFloor, lowFloor = avgFloor) => f.windows.length
  */
 const simClock = async () => {
   const text = ((await page.locator("span.tabular-nums").first().innerText({ timeout: 2000 }).catch(() => "")) || "").trim();
-  const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec(text);
+  const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec(text.replace(",", "."));
   return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
 };
 /** A retry for a recording's frame rate: 3.5 s more of the page recorded as it is now, then Stop & Export (that download is dropped). */
@@ -1786,7 +1786,7 @@ await smokeBlock("core-every-mode", async () => {
       ...(await p.evaluate(() => {
         const all = [...document.querySelectorAll("main canvas")];
         const c = all.find((el) => el.getBoundingClientRect().width > 100);
-        return { role: c?.getAttribute("role") ?? null, label: c?.getAttribute("aria-label") ?? null, hiddenNamed: all.filter((el) => el !== c && (el.hasAttribute("role") || el.hasAttribute("aria-label"))).length, canvases: all.length };
+        return { role: c?.getAttribute("role") ?? null, label: c?.getAttribute("aria-label") ?? null, hiddenNamed: all.filter((el) => el !== c && (el.hasAttribute("role") || el.hasAttribute("aria-label"))).length, canvases: all.filter((el) => el.dataset.testid !== "stage-layer").length /* (the frame's layer is no run's canvas) */ };
       })),
       byRole: await p.locator("main").getByRole("img", { name: expected, exact: true }).count(),
     });
@@ -2823,7 +2823,7 @@ check("video recorded and downloaded", size > 10000, `(${download.suggestedFilen
   const stopShown = () => stopButton().isVisible().catch(() => false);
   const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
   const stageClock = () => page.evaluate(() => {
-    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
     return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
   });
   const openClassic = async () => {
@@ -3255,19 +3255,19 @@ check("find simulation completes", found, `(${resultText})`);
 // takes the ready screen with it. Make me a clip pressed on a playing run leaves no ready screen over its clip. (Ball Drop:
 // every run of its link base ends at 12.5–17.6 s, so its 14.5 s search is quick, and so is its replay at 8x.)
 {
-  const readyShown = () => page.getByText(/Ready to start (the simulation|simulation for)/).count();
+  const readyShown = () => page.getByText(/Ready to start the simulation|Found\. This run lasts/).count();
   const clockReaches = (sec, timeout = 20000) =>
     page
       .waitForFunction((s) => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
       }, sec, { timeout })
       .then(simClock)
       .catch(() => -1);
   const stageNow = async () => ({
-    ready: ((await page.getByText(/Ready to start simulation for [\d.]+s/).first().innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
+    ready: ((await page.getByText(/Found\. This run lasts [\d.]+s/).first().innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
     readyShown: await readyShown(),
-    warning: await page.getByText(/Please do not change settings during playback/).count(),
+    warning: await page.getByText(/Changing a setting changes the run/).count(),
     clock: ((await page.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
     first: await page.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
   });
@@ -3292,8 +3292,8 @@ check("find simulation completes", found, `(${resultText})`);
   const over = await page.getByTestId("run-end").locator(".num").innerText({ timeout: 60000 }).catch(() => "");
   const ended = { sec: Number((/([\d.]+)s/.exec(over) || [])[1]), seed: (await canvasData()).seed };
   check(
-    "find simulation on a playing run answers on the stage: Ready to start with the found length and the warning, a primary Resume and 0.0s on the clock",
-    mid.playedTo >= 2.5 && Number.isFinite(mid.found) && mid.held.ready === `Ready to start simulation for ${mid.found.toFixed(1)}s` && mid.held.readyShown === 1 && mid.held.warning === 1 && mid.held.clock === "0.0s" && mid.held.first === "Resume (primary)",
+    "find simulation on a playing run answers on the stage: the found length and the warning, a primary Resume and 0.0s on the clock",
+    mid.playedTo >= 2.5 && Number.isFinite(mid.found) && mid.held.ready === `Found. This run lasts ${mid.found.toFixed(1)}s.` && mid.held.readyShown === 1 && mid.held.warning === 1 && mid.held.clock === "0.0s" && mid.held.first === "Resume (primary)",
     `(${JSON.stringify(mid)})`,
   );
   check(
@@ -3422,7 +3422,7 @@ check("find simulation completes", found, `(${resultText})`);
       const found = await pp.getByText(/Found: [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
       await pp.waitForTimeout(300);
       const stage = {
-        ready: await pp.getByText(/Ready to start simulation for [\d.]+s/).count(),
+        ready: await pp.getByText(/Found\. This run lasts [\d.]+s/).count(),
         clock: ((await pp.getByTestId("stage-time").locator("span.tabular-nums").innerText({ timeout: 2000 }).catch(() => "")) ?? "").trim(),
         first: await pp.locator(".studio-transport > :first-child button").first().evaluate((b) => `${(b.textContent ?? "").trim()}${/\bbg-accent\b/.test(b.className) ? " (primary)" : ""}`).catch(() => ""),
         text: ((await button.innerText().catch(() => "")) ?? "").trim(),
@@ -3441,7 +3441,7 @@ check("find simulation completes", found, `(${resultText})`);
           frame: frame && [Math.round(frame.top), Math.round(frame.bottom)],
           header: header && Math.round(header.bottom),
           sheet: Math.round(box("#studio-notes")?.top ?? 0),
-          ready: Number((/Ready to start simulation for ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
+          ready: Number((/Found\. This run lasts ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
           found: Number((/Found: ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
           focus: a && a === first ? `transport: ${(a.textContent ?? "").trim()}` : `${a?.tagName ?? "none"} ${a?.getAttribute("data-testid") ?? ""}`.trim(),
         };
@@ -3548,7 +3548,7 @@ check("find simulation completes", found, `(${resultText})`);
       row.dropBefore = await bar();
       await press(findButton);
       // (a phone held upright says what Find found under the bar, its notes closed; the other two in the notes)
-      row.foundShown = await (name === "phone" ? pp.locator(".studio-footline").getByText(/^Ready to start simulation for [\d.]+s$/) : pp.getByTestId("find-found")).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      row.foundShown = await (name === "phone" ? pp.locator(".studio-footline").getByText(/^Found\. This run lasts [\d.]+s\.$/) : pp.getByTestId("find-found")).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
       await pp.waitForTimeout(600);
       row.found = await bar();
     } catch (e) {
@@ -3587,7 +3587,7 @@ check("find simulation completes", found, `(${resultText})`);
       const box = (el) => (el && el.getClientRects().length ? (({ left, top, right, bottom }) => [left, top, right, bottom].map((v) => Math.round(v * 10) / 10).join(" "))(el.getBoundingClientRect()) : null);
       const seed = col?.querySelector('[data-strip="seed"]');
       const dot = seed?.querySelector(".stage-fact-value > span:first-child");
-      const note = [...(col?.querySelectorAll("p") ?? [])].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+      const note = [...(col?.querySelectorAll("p") ?? [])].find((p) => /^Changing a setting changes the run/.test((p.textContent ?? "").trim()));
       const probe = document.createElement("span");
       probe.className = "text-ink-3";
       document.body.append(probe);
@@ -3607,7 +3607,7 @@ check("find simulation completes", found, `(${resultText})`);
   await toSeed();
   const pinned = await notes();
   const look = await page.evaluate(() => {
-    const note = [...document.querySelectorAll("p")].find((p) => /^Please do not change settings during playback/.test((p.textContent ?? "").trim()));
+    const note = [...document.querySelectorAll("p")].find((p) => /^Changing a setting changes the run/.test((p.textContent ?? "").trim()));
     const probe = document.createElement("span");
     probe.className = "text-ink-3";
     document.body.append(probe);
@@ -3663,8 +3663,8 @@ check("find simulation completes", found, `(${resultText})`);
       `(${JSON.stringify({ came, held, free })})`,
     );
     check(
-      "find simulation at 1280 px: the state line says Ready to start with the found length, and the note under it is quiet text with the warning's words",
-      came && /^Ready to start simulation for [\d.]+s$/.test(held.state) && held.note !== null && held.note === held.quiet && free.note === null && !/^Ready to start/.test(free.state),
+      "find simulation at 1280 px: the state line says the found length, and the note under it is quiet text with the warning's words",
+      came && /^Found\. This run lasts [\d.]+s\.$/.test(held.state) && held.note !== null && held.note === held.quiet && free.note === null && !/^(Ready to start|Found\.)/.test(free.state),
       `(${JSON.stringify({ state: held.state, note: held.note, quiet: held.quiet, after: free.state })})`,
     );
   }
@@ -3700,7 +3700,7 @@ await smokeBlock("finder-depth", async () => {
       const text = await page.locator("body").innerText().catch(() => "");
       for (const m of text.matchAll(/Seed \d+(?:\/\d+| · [^\n]*)/g)) lines.add(m[0]);
       const hit = /Seed: (-?\d+) \((\d+) tested\)/.exec(text);
-      if (hit && /Ready to start simulation for 30\.0s/.test(text)) {
+      if (hit && /Found\. This run lasts 30\.0s/.test(text)) {
         result = `found ${hit[1]} (${hit[2]} tested)`;
         break;
       }
@@ -3871,7 +3871,7 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   const ticking = () =>
     page
       .waitForFunction(() => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) > 0;
       }, null, { timeout: 20000 })
       .then(() => true)
@@ -5532,7 +5532,7 @@ await smokeBlock("obstacle-editor", async () => {
       .split(";")
       .filter(Boolean)
       .map((part) => [part.split(":")[0], ...part.split(":")[1].split(",").map(Number)]);
-  const box = await page.locator("main canvas").boundingBox();
+  const box = await page.locator("main canvas").first().boundingBox();
   const R = (Math.min(box.width, box.height) / 2) * 0.75;
   const at = (ax, ay) => ({ x: box.x + box.width / 2 + ax * R, y: box.y + box.height / 2 + ay * R });
   /** Lets the page commit a change (React state → URL) and the canvas draw a frame or two. */
@@ -5675,8 +5675,8 @@ await smokeBlock("obstacle-editor", async () => {
   const warned = await page.getByTestId("obstacle-ready-warning").isVisible().catch(() => false);
   // --- timeline --- the Find button can sit below the fold (the panel's section list grew), and clicking it scrolls the page
   // until the canvas is out of view: bring the canvas back before measuring where to drag.
-  await page.locator("main canvas").scrollIntoViewIfNeeded();
-  const box = await page.locator("main canvas").boundingBox();
+  await page.locator("main canvas").first().scrollIntoViewIfNeeded();
+  const box = await page.locator("main canvas").first().boundingBox();
   const R = (Math.min(box.width, box.height) / 2) * 0.75;
   const at = (ax, ay) => ({ x: box.x + box.width / 2 + ax * R, y: box.y + box.height / 2 + ay * R });
   const from = at(0.5, 0);
@@ -5692,7 +5692,7 @@ await smokeBlock("obstacle-editor", async () => {
   const foundAfter = await page.getByText(/Found: \d/).count();
   check(
     "a found seed: the ready bar quotes it with the warning; moving an obstacle drops the seed, its length and the warning",
-    /Found:/.test(outcome) && /Ready to start simulation for \d+(\.\d)?s/.test(foundBar) && warned && moved !== "p:0.5,0,6" && /Ready to start the simulation/.test(movedBar) && !/simulation for/.test(movedBar) && !warnedAfter && foundAfter === 0,
+    /Found:/.test(outcome) && /Found\. This run lasts \d+(\.\d)?s/.test(foundBar) && warned && moved !== "p:0.5,0,6" && /Ready to start the simulation/.test(movedBar) && !/This run lasts/.test(movedBar) && !warnedAfter && foundAfter === 0,
     `(finder: "${outcome}", bar "${foundBar}" warning=${warned} → moved ${moved}: bar "${movedBar}" warning=${warnedAfter}, "Found:" shown ${foundAfter}×)`,
   );
 }
@@ -5982,7 +5982,7 @@ await smokeBlock("jdm-double-pendulum", async () => {
 await page.goto(`${BASE}/en/simulator/?mode=doublePendulum`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
 {
-  const found = await page.getByText(/Ready to start simulation for 30\.0s/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+  const found = await page.getByText(/Found\. This run lasts 30\.0s/).first().waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
   await page.waitForTimeout(300);
   // The clip length is the run length: the found seed keeps it (no rounding up to a 31 s clip).
   const query = page.url().split("?")[1] || "";
@@ -6489,7 +6489,7 @@ await smokeBlock("rigged", async () => {
     const labelled = await button.isVisible();
     await button.click();
     const text = await finderResult();
-    const ready = await page.getByText(/Ready to start simulation for 30\.0s/).first().isVisible().catch(() => false);
+    const ready = await page.getByText(/Found\. This run lasts 30\.0s/).first().isVisible().catch(() => false);
     check("Find Simulation finds a run without an escape", options.join(",") === "duration,never-escapes,escapes-at" && labelled && /Found: no escape in 30\.0s/.test(text) && ready, `(options=${options.join(",")}, "${text}", ready=${ready})`);
   }
   // Multiply never ends, so it had no finder; its outcomes give it one: the first escape at a chosen second. (2 s, not 4 s:
@@ -6973,10 +6973,10 @@ await smokeBlock("odd-string-battle", async () => {
     await page.keyboard.press("Space");
     await page.waitForTimeout(200);
     const before = await canvasData();
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize(size);
     await page.waitForTimeout(400);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     const held = await canvasData();
     await page.keyboard.press("Space");
     await page.waitForTimeout(600);
@@ -7039,14 +7039,14 @@ await smokeBlock("world", async () => {
   for (let attempt = 0; attempt < 3 && !foundReady; attempt++) {
     if (attempt > 0) await page.getByRole("button", { name: /Try Again|Search Again|Try again/ }).first().click().catch(() => page.getByRole("button", { name: /Find 30s Simulation/ }).click());
     else await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-    foundReady = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    foundReady = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
   }
   const foundSeed = (await canvasData()).seed;
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(500);
-  const stillReady = await page.getByText(/Ready to start simulation for/).first().isVisible().catch(() => false);
+  const stillReady = await page.getByText(/Found\. This run lasts/).first().isVisible().catch(() => false);
   const seedAfter = (await canvasData()).seed;
-  const worldAfter = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+  const worldAfter = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForTimeout(300);
   check("a found seed survives a window resize (the world is the same, the drawing rescaled)", foundReady && stillReady && !!foundSeed && seedAfter === foundSeed && worldAfter === "800x450", `(found ${foundReady} seed ${foundSeed}, after the resize ready ${stillReady} seed ${seedAfter}, world ${worldAfter})`);
@@ -7075,11 +7075,11 @@ await smokeBlock("world", async () => {
       await p.getByRole("button", { name: /^Find 30s Simulation/ }).first().click();
       await p.setViewportSize({ width: 844, height: 390 });
       await p.waitForFunction((was) => document.querySelector("main canvas")?.dataset.world !== was, upright, { timeout: 15000 });
-      r.turnedMidSearch = await p.getByText(/Ready to start simulation for/).count().then((n) => n === 0) && (await p.getByRole("button", { name: /^Find 30s Simulation/ }).count()) === 0;
+      r.turnedMidSearch = await p.getByText(/Found\. This run lasts/).count().then((n) => n === 0) && (await p.getByRole("button", { name: /^Find 30s Simulation/ }).count()) === 0;
       await cpu.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       if (!r.turnedMidSearch) continue;
-      await p.waitForFunction(() => /Ready to start simulation for|Try Again|Search Again/i.test(document.body.innerText), null, { timeout: 90000 }); // (found, or no seed as near as that)
-      const said = await p.getByText(/Ready to start simulation for/).first().textContent({ timeout: 1000 }).catch(() => null);
+      await p.waitForFunction(() => /Found\. This run lasts|Try Again|Search Again/i.test(document.body.innerText), null, { timeout: 90000 }); // (found, or no seed as near as that)
+      const said = await p.getByText(/Found\. This run lasts/).first().textContent({ timeout: 1000 }).catch(() => null);
       if (!said) continue;
       r.said = Number(/for (\d+(?:\.\d+)?)/.exec(said)?.[1] ?? NaN);
       r.world = await worldOf();
@@ -7194,9 +7194,9 @@ const plFrameRates = async (ms) => {
   // Chaos: the seed decides the hit count, so the finder searches – and the found run lasts hits × 1 s + 1.8 s.
   await page.goto(`${BASE}/en/simulator/?mode=powerLayers&plq=random`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -8183,27 +8183,27 @@ await page.getByRole("button", { name: "8x", exact: true }).click();
 await page.goto(`${BASE}/en/simulator/?mode=race&rcl=6&rcst=0&rcmm=0`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
 {
-  const found = await page.getByText(/Ready to start simulation for (21\.[5-9]|22\.[0-5])/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const found = await page.getByText(/Found\. This run lasts (21\.[5-9]|22\.[0-5])/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
   check("finder finds a 22 s race on the page's track", found);
   // --- review fix (modes-rhythm) --- another world can play a race out differently (float rounding). --- world --- The frame's
   // shape decides the world (lib/simulation/world.ts): a resize that keeps it (16:9 → 16:9) keeps the found race – the drawing
   // rescales, the run is the same – and a resize into the square frame (a narrow window) changes the world, so it drops the
-  // found run: its "Ready to start simulation for …" promise and the Found: line go with it
+  // found run: its "Found. This run lasts …" promise and the Found: line go with it
   if (found) {
     const fmt = (b) => (b ? `${Math.round(b.width)}×${Math.round(b.height)}` : "?");
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize({ width: 800, height: 1300 });
     await page.waitForTimeout(600);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     // --- plate-redesign --- (as a visitor sees it: below 1024 px the line is under the bar, and the closed notes sheet holds its own)
-    const keptReady = await page.getByText(/Ready to start simulation for/).filter({ visible: true }).count();
-    const keptWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+    const keptReady = await page.getByText(/Found\. This run lasts/).filter({ visible: true }).count();
+    const keptWorld = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
     await page.setViewportSize({ width: 600, height: 900 });
     await page.waitForTimeout(600);
-    const box2 = await page.locator("main canvas").boundingBox();
-    const ready = await page.getByText(/Ready to start simulation for/).count();
+    const box2 = await page.locator("main canvas").first().boundingBox();
+    const ready = await page.getByText(/Found\. This run lasts/).count();
     const foundLine = await page.getByText(/Found: [\d.]+s/).count();
-    const squareWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+    const squareWorld = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
     const resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
     check(
       "a resize that keeps the frame's shape keeps a found race; one into the square frame changes the world and drops it",
@@ -8313,12 +8313,12 @@ await smokeBlock("jdm-arena-games", async () => {
   // replays it to the same end with the same winner – the battle's margins scale with the field, like its speeds.
   if (replay > 0) {
     const first = await canvasData();
-    const boxBefore = await page.locator("main canvas").boundingBox();
+    const boxBefore = await page.locator("main canvas").first().boundingBox();
     const restartButton = page.getByRole("button", { name: /Restart Simulation/ });
     const ended = await restartButton.waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     await page.setViewportSize({ width: 640, height: 1040 }); // --- plate-redesign --- (was 760 px wide: that canvas is within 9 px of the 1400 × 900 frame's, no resize to speak of)
     await page.waitForTimeout(600);
-    const boxAfter = await page.locator("main canvas").boundingBox();
+    const boxAfter = await page.locator("main canvas").first().boundingBox();
     let again = NaN;
     let winner = "";
     if (ended) {
@@ -8352,10 +8352,10 @@ await smokeBlock("jdm-arena-games", async () => {
   let kept = false;
   let resized = false;
   if (foundSec > 0) {
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize({ width: 800, height: 1300 });
     await page.waitForTimeout(600);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
     kept = (await page.getByText(/Found: [\d.]+s/).count()) > 0;
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -8595,9 +8595,9 @@ const jrToggle = (testId, label) => page.getByTestId(testId).getByRole("switch",
   // (--- pace-as-look --- round two A4a: the page's start look, lib/studioLooks.ts startQuery; a bare link plays the link base)
   await page.goto(`${BASE}/en/simulator/?mode=runner&rrn=18&rrd=0.85`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -8669,9 +8669,9 @@ const jrToggle = (testId, label) => page.getByTestId(testId).getByRole("switch",
   // (--- paced-start-looks --- round two A9: the start look's skill of 0.85 wins most runs at 24.5–29 s, so its own target is 25 s)
   await page.goto(`${BASE}/en/simulator/?mode=paddle&pdsk=0.85&pdg=20`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 25s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -8854,7 +8854,7 @@ const jrSeed = async () => (await canvasData()).seed;
   // A found seed: the BPM keeps it in Classic (R restarts the found run) and drops it for a runner that follows the BPM.
   await page.goto(`${BASE}/en/simulator/?mode=classic&qz=1`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const classicFound = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const classicFound = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
   const found = await jrSeed();
   await page.getByRole("button", { name: /Custom Sound/ }).click();
   await page.locator('input[aria-label="BPM"]').evaluate(setRangeValue, "128");
@@ -8866,7 +8866,7 @@ const jrSeed = async () => (await canvasData()).seed;
   check("classic: a BPM change keeps a found seed (R restarts the found run)", classicFound && !!found && restarted === found && /(^|&)bpm=128(&|$)/.test(page.url()), `(found ${found}, after the BPM and R ${restarted})`);
   await page.goto(`${BASE}/en/simulator/?mode=runner&rrn=18&rrd=0.85&qz=1` /* --- finder-target --- (review fix B6: the page's course, its own 22 s run to find; --- pace-as-look --- round two A4a: the start look's course written out) */, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
-  const runnerFound = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const runnerFound = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const runnerSeed = await jrSeed();
   await page.getByRole("button", { name: /Custom Sound/ }).click();
   await page.locator('input[aria-label="BPM"]').evaluate(setRangeValue, "128");
@@ -9211,11 +9211,11 @@ await smokeBlock("batch-render", async () => {
     await page.waitForTimeout(500);
     const sweepRows = await batchRows();
     const foundAfter = await page.getByText(/Found: \d/).first().innerText({ timeout: 2000 }).catch(() => "");
-    const ready = await page.getByText(/Ready to start simulation for/).first().innerText({ timeout: 2000 }).catch(() => "");
+    const ready = await page.getByText(/Found\. This run lasts/).first().innerText({ timeout: 2000 }).catch(() => "");
     const after = { found: foundAfter, seed: await seedLine(), clip: clipLength(), digest: await fastDigest(), escape: await firstEscape() };
     check(
       "batch render: a batch that changes settings gives back the run Find Simulation found (the panel, the clip length, the fast export's frames, the page's own run)",
-      /^Found: \d/.test(before.found) && /^Seed: -?\d+/.test(before.seed) && !!before.digest && before.escape !== "none" && sweepStopped && sweepRows[0]?.status === "done" && /Ready to start simulation for/.test(ready) && JSON.stringify(after) === JSON.stringify(before),
+      /^Found: \d/.test(before.found) && /^Seed: -?\d+/.test(before.seed) && !!before.digest && before.escape !== "none" && sweepStopped && sweepRows[0]?.status === "done" && /Found\. This run lasts/.test(ready) && JSON.stringify(after) === JSON.stringify(before),
       `(before: ${JSON.stringify(before)}; after the batch (${sweepRows.map((r) => r.file || r.status).join(", ")}): ${JSON.stringify(after)}, "${ready}")`,
     );
   } else {
@@ -9435,7 +9435,7 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   const cancelData = await canvasData();
   check(
     "split screen: cancelling Find Simulation while another arena is searched applies nothing (no Found:, no seeds)",
-    cancelled.reached && idle && !/Found:|Ready to start simulation for/.test(cancelText) && !/~s-?\d/.test(cancelAr) && cancelData.splitModes === "classic,classic",
+    cancelled.reached && idle && !/Found:|Found\. This run lasts/.test(cancelText) && !/~s-?\d/.test(cancelAr) && cancelData.splitModes === "classic,classic",
     `(reached arena B=${cancelled.reached}, idle=${idle}, found shown=${/Found:/.test(cancelText)}, ar=${cancelAr}, modes ${cancelData.splitModes})`,
   );
   const switched = await searchSecondArena();
@@ -9448,7 +9448,7 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   const switchUrl = new URL(page.url()).searchParams;
   check(
     "split screen: changing the mode while another arena is searched leaves every arena in the new mode",
-    switched.reached && switchUrl.get("mode") === "portal" && switchData.splitModes === "portal,portal" && !/Found:|Ready to start simulation for/.test(switchText) && !/~s-?\d/.test(switchUrl.get("ar") || ""),
+    switched.reached && switchUrl.get("mode") === "portal" && switchData.splitModes === "portal,portal" && !/Found:|Found\. This run lasts/.test(switchText) && !/~s-?\d/.test(switchUrl.get("ar") || ""),
     `(reached arena B=${switched.reached}, batch ${switched.batchMs} ms, mode=${switchUrl.get("mode")}, modes ${switchData.splitModes}, found shown=${/Found:/.test(switchText)}, ar=${switchUrl.get("ar")})`,
   );
 }
@@ -9653,9 +9653,9 @@ await smokeBlock("gerald-vortex", async () => {
   // fix: the stagger release named; the page's is the rings, checked below).
   await page.goto(`${BASE}/en/simulator/?mode=vortex&vxrl=stagger`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -9676,9 +9676,9 @@ await smokeBlock("gerald-vortex", async () => {
   // lib/studioLooks.ts startQuery; a bare link plays the link base's stagger)
   await page.goto(`${BASE}/en/simulator/?mode=vortex&vxrl=rings`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 22\.5s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -10475,9 +10475,9 @@ const JY_WEDGE_SEEDS = [12, 14, 32, 37];
   // (--- pace-as-look --- round two A4a: the page's start look, lib/studioLooks.ts startQuery; a bare link plays the link base)
   await page.goto(`${BASE}/en/simulator/?mode=journey&js=rings%2Cpegs%2Cglass%2Cmultipliers%2Cfunnel%2Chome`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 21s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -10737,9 +10737,9 @@ await smokeBlock("gerald-bullseye", async () => {
   // (--- paced-start-looks --- round two A9: and its shot every 1.4 s: the runs end at 16.8–19.4 s, so its own target is 17.5 s)
   await page.goto(`${BASE}/en/simulator/?mode=bullseye&bys=10&byi=1.4&byp=-1`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 17\.5s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -11010,9 +11010,9 @@ const bdInstrument = () =>
   // The finder: it cannot fail – the first seed is the one, covering the target's beats; the run keeps the promise at 8×.
   await page.goto(`${BASE}/en/simulator/?mode=beatDrop`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -14526,7 +14526,7 @@ await smokeBlock("review-fix-performance", async () => {
       await p.getByRole("button", { name: "8x", exact: true }).click();
       const simSeconds = async () => {
         const text = await p.locator("span.tabular-nums").first().innerText().catch(() => "0");
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec(text.trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec(text.trim().replace(",", "."));
         return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : 0;
       };
       const until = Date.now() + 30000;
@@ -15655,6 +15655,7 @@ await smokeBlock("studio-fit", async () => {
         q.on("pageerror", (e) => died.push(e.message));
         await q.goto(`${BASE}/en/simulator/?mode=classic&seed=5&theme=plate`, { waitUntil: "networkidle" });
         await hydrated(q);
+        await q.waitForSelector("canvas[data-world]", { state: "attached", timeout: 30000 }); // (the run's canvas has drawn once)
         await q.evaluate(() => {
           window.__worlds = [];
           new MutationObserver((list) => list.forEach((m) => window.__worlds.push(m.target.dataset.world))).observe(document.querySelector("canvas[data-world]"), { attributes: true, attributeFilter: ["data-world"] });
@@ -15794,6 +15795,41 @@ await smokeBlock("studio-fit", async () => {
       "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame keeps the clip's shape (9:16, the format a new studio opens with)",
       Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 9 / 16) < 0.01 /* --- plate-redesign --- (the frame is the format's shape from 1024 px: it was the canvas's 16:9 box) */ && during.ratio === before.ratio && after.ratio === before.ratio),
       `(${JSON.stringify(bars)})`,
+    );
+    // --- plate-redesign --- a running fast export's readout is wider than its button: from a playing run the bar ran on under the
+    // settings panel at 1280 px, Cancel and Copy share link with it. Every button of the bar stays left of the panel, on top
+    // where it is pressed, from the first screen, from a playing run and from a paused one
+    const reach = {};
+    // (a playing run's bar is the widest, in every language; Spanish has the longest words)
+    for (const [w, h, lang, state] of [[1280, 800, "en", "playing"], [1280, 800, "pl", "playing"], [1280, 800, "es", "playing"], [1280, 800, "es", "idle"], [1280, 800, "es", "paused"], [1440, 900, "es", "playing"], [1024, 768, "es", "playing"]]) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920&seed=7`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      const first = p.locator(".studio-transport button").first();
+      if (state !== "idle") await first.click();
+      await p.waitForTimeout(400);
+      if (state === "paused") await first.click();
+      await p.locator(".studio-transport [data-fast-export] button").click();
+      await p.locator('.studio-transport [data-fast-export="running"]').waitFor({ timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      reach[`${lang} ${w} ${state}`] = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const panel = document.querySelector(".studio-panel").getBoundingClientRect().left;
+        const buttons = [...bar.querySelectorAll("button")].filter((b) => getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().width > 0).map((b) => {
+          const r = b.getBoundingClientRect();
+          return { right: Math.round(r.right), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+        });
+        const run = bar.querySelector('[data-fast-export="running"]');
+        return { running: !!run, name: run?.querySelector('[role="progressbar"]')?.getAttribute("aria-label") ?? null, clear: buttons.every((b) => b.hit && b.right <= panel), rights: buttons.map((b) => b.right), panel };
+      });
+      await p.locator('.studio-transport [data-fast-export="running"] button').click({ timeout: 5000 }).catch(() => {});
+      reach[`${lang} ${w} ${state}`].cancelled = await p.locator('[data-fast-export="cancelled"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+    }
+    await p.setViewportSize({ width: 1280, height: 800 });
+    check(
+      "1024, 1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name: from a playing run in en, pl and es, from the first screen and from a paused run",
+      Object.values(reach).length === 7 && Object.values(reach).every((r) => r.running && r.clear && !!r.name && r.cancelled),
+      `(${JSON.stringify(reach)})`,
     );
     // --- one-name --- (round two, C5) the Visual group's theme cards show their names whole in every language (a long one on
     // two lines, "Zachód słońca"), and the rail's column shows every label whole, the long ones in full
@@ -16864,7 +16900,7 @@ await smokeBlock("studio-looks", async () => {
         seen.clip = await clipLength();
         seen.find = await findLength();
         await p.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).first().click();
-        seen.found = await p.waitForFunction(() => /Ready to start simulation for ([\d.]+)/.exec((document.querySelector('.stage-notes [data-testid="stage-state"]') ?? document.querySelector(".stage-frame"))?.textContent ?? "")?.[1] /* --- plate-redesign --- (the notes column's state line says it from 1024 px) */, null, { timeout: 60000 }).then((h) => h.jsonValue()).then(Number).catch(() => null);
+        seen.found = await p.waitForFunction(() => /Found\. This run lasts ([\d.]+)/.exec((document.querySelector('.stage-notes [data-testid="stage-state"]') ?? document.querySelector(".stage-frame"))?.textContent ?? "")?.[1] /* --- plate-redesign --- (the notes column's state line says it from 1024 px) */, null, { timeout: 60000 }).then((h) => h.jsonValue()).then(Number).catch(() => null);
         seen.after = await findLength();
         await p.locator("#find-duration").press("ArrowRight");
         seen.typed = await findLength();
@@ -16892,7 +16928,7 @@ await smokeBlock("studio-looks", async () => {
     const daily = { disabled: await p.getByTestId("make-clip").isDisabled().catch(() => null), ready: await p.getByTestId("make-clip-ready").count() };
     check(
       "make a clip: ?make=1 sets a clip up as the page opens (Lines has no template: its string art on a found run, no hook, Another clip on the Mode group's button, the state line ready with the found length), and a daily challenge offers none",
-      atLoad && loaded.mode === "lines" && loaded.rlines === null && loaded.theme === "plate" /* --- plate-redesign --- (its strings in the house colours, no rainbow) */ && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && loaded.stage === 0 && /^Ready to start simulation for [\d.]+s$/.test(loaded.state) && daily.disabled === true && daily.ready === 0,
+      atLoad && loaded.mode === "lines" && loaded.rlines === null && loaded.theme === "plate" /* --- plate-redesign --- (its strings in the house colours, no rainbow) */ && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && loaded.stage === 0 && /^Found\. This run lasts [\d.]+s\.$/.test(loaded.state) && daily.disabled === true && daily.ready === 0,
       `(${JSON.stringify(loaded)}, daily ${JSON.stringify(daily)})`,
     );
     // 6. in Polish: the card's link, the row's heading and names, the button
@@ -17082,9 +17118,9 @@ await smokeBlock("gerald-conveyor", async () => {
   // The finder: the seed moves the run length (the escapes) – a found seed keeps its promise.
   await page.goto(`${BASE}/en/simulator/?mode=conveyor`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -18349,9 +18385,9 @@ const orbSoundRun = async (query, ms) => {
   // decay model: a rhythm field bounces forever)
   await page.goto(`${BASE}/en/simulator/?mode=orbGrid&ogModel=decay`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
-  const readyText = ready ? await page.getByText(/Ready to start simulation for/).first().innerText() : "";
-  const promised = Number(/for ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+  const readyText = ready ? await page.getByText(/Found\. This run lasts/).first().innerText() : "";
+  const promised = Number(/lasts ([\d.]+)s/.exec(readyText)?.[1] ?? NaN);
   let data = {};
   if (ready) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
@@ -18436,11 +18472,11 @@ const orbSoundRun = async (query, ms) => {
   // simulation for …" and the do-not-change-settings warning go with the seed.
   await page.goto(`${BASE}/en/simulator/?mode=orbGrid&ogModel=decay&ogC=12&ogR=12`, { waitUntil: "networkidle" }); // (--- orb-rhythm --- the decay model's run-length search)
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
+  const ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
   const promise = async () => ({
     found: await page.getByText(/Found: [\d.]+s/).count(),
-    ready: await page.getByText(/Ready to start simulation for/).count(),
-    warning: await page.getByText(/Please do not change settings during playback/).count(),
+    ready: await page.getByText(/Found\. This run lasts/).count(),
+    warning: await page.getByText(/Changing a setting changes the run/).count(),
   });
   const before = await promise();
   const columns = page.locator('input[data-number-field="ogColumns"]').first();
@@ -18450,7 +18486,7 @@ const orbSoundRun = async (query, ms) => {
   const after = await promise();
   const ogC = new URLSearchParams(page.url().split("?")[1] || "").get("ogC");
   check(
-    "orbGrid: a change of the field drops a found seed's promise – Found:, Ready to start simulation for … and the warning",
+    "orbGrid: a change of the field drops a found seed's promise – Found:, Found. This run lasts … and the warning",
     ready && before.found >= 1 && before.ready >= 1 && before.warning >= 1 && ogC === "14" && after.found === 0 && after.ready === 0 && after.warning === 0,
     `(found: ${JSON.stringify(before)} → 14 columns (ogC=${ogC}): ${JSON.stringify(after)})`,
   );
@@ -23711,7 +23747,7 @@ await smokeBlock("beat-machine", async () => {
   for (let attempt = 0; attempt < 3 && !ready; attempt++) {
     if (attempt > 0) await page.getByRole("button", { name: /Try Again|Search Again|Try again/ }).first().click().catch(() => page.getByRole("button", { name: /Find 30s Simulation/ }).click());
     else await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-    ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+    ready = await page.getByText(/Found\. This run lasts/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
   }
   const foundText = ready ? await page.getByText(/Found:/).first().innerText().catch(() => "") : "";
   const seed = (await canvasData()).seed;
@@ -23723,7 +23759,7 @@ await smokeBlock("beat-machine", async () => {
   await page.waitForTimeout(600);
   const after = {
     found: await page.getByText(/Found:/).first().isVisible().catch(() => false),
-    ready: await page.getByText(/Ready to start simulation for/).first().isVisible().catch(() => false),
+    ready: await page.getByText(/Found\. This run lasts/).first().isVisible().catch(() => false),
     seed: (await canvasData()).seed,
     scale: await page.locator("#scale-select").inputValue().catch(() => ""),
     root: await rootD.getAttribute("aria-pressed").catch(() => null),
@@ -26311,6 +26347,194 @@ await smokeBlock("tap-feedback", async () => {
   );
 });
 
+// --- plate-redesign --- What the second review of the phone's studio found, each at the size it was found at. Exporting a finished
+// run from its dock showed no progress and no Cancel (the readout lay under the dock); a tab pressed after a scroll opened its
+// group at its end; a tooltip that was not showing let a finger drag the panel sideways; a search over the on-screen keyboard
+// left no result in view, and the palette's last rows lay under it with an Esc key as its only way out; a recording's button
+// was the red dot Record has; the result of an export lay over the picture above an open sheet; and at 360 x 640 the picture
+// above a sheet was 118 px wide.
+await smokeBlock("phone-studio", async () => {
+  const visit = async (size, locale, query, run) => {
+    const [width, height] = size.split("x").map(Number);
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block", acceptDownloads: true, license: null });
+    try {
+      await c.addInitScript(defineShownFrame);
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+      await p.waitForTimeout(400);
+      return await run(p, { width, height });
+    } catch (err) {
+      return { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+  };
+  /** The on-screen keyboard: the visual viewport loses `px` at its foot, the layout keeps its size (iOS, and Android's default). */
+  const keyboard = (p, px) =>
+    p.evaluate((lost) => {
+      const full = window.innerHeight;
+      Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => full - lost });
+      window.visualViewport.dispatchEvent(new Event("resize"));
+    }, px);
+
+  // 1. Export pressed in the dock: the readout is in the dock's place, its Cancel the top element at its own centre, and Cancel
+  // brings the dock back
+  const exported = [];
+  for (const [size, locale] of [["390x844", "en"], ["360x640", "pl"], ["820x1180", "es"]]) {
+    exported.push({
+      size,
+      ...(await visit(size, locale, "mode=classic&wc=3&s=900&dur=30&res=1080x1920&xfps=60&seed=3", async (p) => {
+        await p.locator(".studio-transport button").first().tap();
+        const dock = p.getByTestId("run-end");
+        await dock.waitFor({ timeout: 60000 });
+        await dock.locator("button").first().tap();
+        const readout = p.locator('.studio-transport [data-fast-export="running"]');
+        const running = await readout.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+        // (the frames are counted once the export is prepared)
+        await p.waitForFunction(() => /\/\d+/.test(document.querySelector('.studio-transport [data-fast-export="running"] span[data-export-detail]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
+        const seen = await p.evaluate(() => {
+          const readout = document.querySelector('.studio-transport [data-fast-export="running"]');
+          const cancel = readout?.querySelector("button");
+          const r = cancel?.getBoundingClientRect();
+          const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { onTop: !!at && !!cancel?.contains(at), whole: !!r && r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44, frames: /\/(\d+)/.exec(readout?.querySelector("span[data-export-detail]")?.textContent ?? "")?.[1] ?? null, dock: document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0 };
+        });
+        await readout.locator("button").tap({ timeout: 5000 }).catch(() => {});
+        const back = await p.waitForFunction(() => (document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0) > 0, null, { timeout: 15000 }).then(() => true).catch(() => false);
+        return { running, ...seen, back };
+      })),
+    });
+  }
+  check(
+    "phone-studio: Export pressed in a finished run's dock (390 × 844 en, 360 × 640 pl, 820 × 1180 es) shows the export's progress with Cancel in the dock's place, on top and 44 px, its frames counted to the run's own end, and Cancel brings the dock back",
+    exported.every((r) => !r.error && r.running && r.onTop && r.whole && r.dock === 0 && Number(r.frames) > 0 && Number(r.frames) < 1800 && r.back),
+    `(${JSON.stringify(exported)})`,
+  );
+
+  // 2. to 4. the panel, its search and the palette (390 x 844, Polish)
+  const panel = await visit("390x844", "pl", "mode=classic", async (p) => {
+    const seen = { heads: {}, wide: {} };
+    for (const id of ["captions", "wall", "recording"]) {
+      await p.evaluate(() => {
+        const body = document.getElementById("studio-panel-body");
+        if (body) body.scrollTop = body.scrollHeight;
+      });
+      await p.locator(`.studio-rail-item[data-section="${id}"]`).tap();
+      await p.waitForTimeout(400);
+      const at = await p.evaluate((block) => {
+        const body = document.getElementById("studio-panel-body");
+        const head = Math.round(document.getElementById(`studio-block-${block}`).getBoundingClientRect().top - body.getBoundingClientRect().top);
+        return { head, room: body.clientHeight, over: getComputedStyle(body).overflowX };
+      }, id);
+      seen.heads[id] = at.head;
+      seen.wide[id] = at.over;
+      seen.room = at.room;
+    }
+    const field = p.locator(".studio-panel-search input");
+    await field.scrollIntoViewIfNeeded();
+    await field.tap();
+    await keyboard(p, 336);
+    await p.keyboard.type("grawit");
+    await p.waitForTimeout(500);
+    seen.found = await p.evaluate(() => [...document.querySelectorAll("#studio-panel-body input, #studio-panel-body select, #studio-panel-body [role=switch]")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      const top = document.getElementById("studio-panel-body").getBoundingClientRect().top;
+      return r.height > 0 && r.top >= top && r.bottom <= innerHeight - 336 && !el.closest(".studio-panel-search");
+    }).length);
+    await keyboard(p, 0);
+    await field.fill("");
+    await field.blur();
+    await p.locator(".studio-rail-search").first().tap();
+    await keyboard(p, 336);
+    await p.waitForTimeout(400);
+    seen.palette = await p.evaluate(() => {
+      const dialog = document.querySelector("dialog[open]");
+      const list = dialog.querySelector('[role="listbox"]');
+      list.scrollTop = list.scrollHeight;
+      const last = [...list.querySelectorAll('[role="option"]')].at(-1).getBoundingClientRect();
+      const close = dialog.querySelector("[data-dialog-close]").getBoundingClientRect();
+      return { last: Math.round(last.bottom), room: innerHeight - 336, close: [Math.round(close.width), Math.round(close.height)], keys: [...dialog.querySelectorAll("kbd")].filter((el) => el.getClientRects().length > 0).length };
+    });
+    await p.locator("dialog[open] [data-dialog-close]").tap();
+    await p.waitForTimeout(200);
+    seen.closed = (await p.locator("dialog[open]").count()) === 0;
+    return seen;
+  });
+  const sideways = await visit("844x390", "pl", "mode=classic", async (p) => {
+    await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      body.scrollTop = body.scrollHeight;
+    });
+    await p.locator(".studio-panel-search input").tap();
+    await keyboard(p, 200);
+    await p.keyboard.type("grawit");
+    await p.waitForTimeout(500);
+    return p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const first = [...body.querySelectorAll("input")].find((el) => el.getClientRects().length > 0)?.getBoundingClientRect();
+      return { scroll: Math.round(body.scrollTop), first: first ? Math.round(first.bottom) : null, room: innerHeight - 200 };
+    });
+  });
+  check(
+    "phone-studio: a tab pressed with the panel scrolled to its end opens its group from its head, and the panel has no sideways scroll (390 × 844 pl: Captions, Wall Settings, Recording)",
+    !panel.error && Object.values(panel.heads).every((top) => Math.abs(top) <= 8) && Object.values(panel.wide).every((over) => over === "hidden"),
+    `(${JSON.stringify({ error: panel.error, heads: panel.heads, wide: panel.wide })})`,
+  );
+  check(
+    "phone-studio: with the on-screen keyboard up a search in the panel shows a setting it found above the keys, and the palette ends above them, its last row in reach, with a 44 px close button and no keyboard keys; held sideways (844 × 390) a search from a scrolled panel shows its first result there too",
+    !panel.error && !sideways.error && sideways.scroll === 0 && sideways.first !== null && sideways.first <= sideways.room && panel.found >= 1 && panel.palette.last <= panel.palette.room && panel.palette.close.every((n) => n >= 44) && panel.palette.keys === 0 && panel.closed,
+    `(${JSON.stringify({ error: panel.error, found: panel.found, palette: panel.palette, closed: panel.closed, sideways })})`,
+  );
+
+  // 5. a recording's button says how to end it
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+  const stops = [];
+  for (const [size, locale] of [["360x640", "pl"], ["844x390", "es"]]) {
+    stops.push({
+      size,
+      ...(await visit(size, locale, "mode=classic&seed=3&dur=30&res=500x500", async (p) => {
+        await p.getByRole("button", { name: words[locale].Controls.recordVideo }).first().tap();
+        const stop = p.getByRole("button", { name: words[locale].Controls.stopExport, exact: true });
+        await stop.waitFor({ timeout: 15000 });
+        await p.waitForTimeout(400);
+        const seen = await stop.evaluate((el) => {
+          const word = el.querySelector("[data-stop-word]");
+          const bar = [...document.querySelectorAll(".studio-transport button")].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect());
+          return { square: !!el.querySelector("svg rect"), dot: !!el.querySelector("svg circle"), word: word && word.getBoundingClientRect().width > 20 && word.scrollWidth <= word.clientWidth + 1 ? word.textContent : null, fits: bar.every((r) => r.left >= 0 && r.right <= innerWidth) };
+        });
+        await stop.tap();
+        await p.waitForTimeout(1500);
+        return seen;
+      })),
+    });
+  }
+  check(
+    "phone-studio: while a clip is recorded the bar's button is a stop square, with the word on an upright phone (360 × 640 pl) and alone held sideways (844 × 390 es), its name the whole words",
+    stops.every((r) => !r.error && r.square && !r.dot && r.fits) && stops[0].word === words.pl.SiteRedesign.studio.stop && stops[1].word === null,
+    `(${JSON.stringify(stops)})`,
+  );
+
+  // 6. and 7. the picture above an open sheet: 170 px or more on a short phone, and clear of an export's result
+  const above = await visit("360x640", "en", "mode=classic&wc=3&s=900&dur=4&res=500x500&xfps=30&seed=3", async (p) => {
+    const size = () => p.evaluate(() => { const c = document.querySelector(".stage-world canvas"); return `${c.width}x${c.height}`; });
+    const before = await size();
+    await p.locator('.studio-rail-item[data-section="ball"]').tap();
+    await p.waitForTimeout(600);
+    const open = await p.evaluate(() => ({ frame: Math.round(shownFrame().width), row: Math.round(document.querySelector(".stage-row").getBoundingClientRect().top) }));
+    await p.locator(".studio-transport [data-fast-export] button").first().tap();
+    await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+    await p.waitForTimeout(700);
+    const result = await p.evaluate(() => ({ frame: Math.round(shownFrame().bottom), result: Math.round(document.querySelector(".export-result").getBoundingClientRect().top) }));
+    return { open, result, same: before === (await size()) };
+  });
+  check(
+    "phone-studio: at 360 × 640 the picture above an open sheet is 170 px wide or more (the header gives way) and an export's result stands under it, not over it; the canvas keeps its size",
+    !above.error && above.open.frame >= 170 && above.open.row >= 0 && above.result.frame <= above.result.result + 1 && above.same,
+    `(${JSON.stringify(above)})`,
+  );
+});
+
 // --- run-end-dock --- (round four S2.1) On a phone (the sheet's layout) a finished run's end is a dock of one row fixed right
 // above the tab rail (RunEndCard.tsx, globals.css), and the page never moves. With the sheet closed, at 360 × 740 in Polish,
 // 360 × 640 and 390 × 844 (a pinned run on Free: New run and the watermark tag), the scroll and the stage frame stay where they
@@ -26522,7 +26746,7 @@ await smokeBlock("run-end-dock", async () => {
       await p.waitForTimeout(800);
       const read = () =>
         p.evaluate(() => {
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return { clock: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, over: document.querySelector("main canvas")?.dataset.lcFinished === "1", card: document.querySelector('[data-testid="run-end"] .num')?.textContent ?? null };
         });
       seen.ready = (await read()).clock;
@@ -26616,8 +26840,10 @@ await smokeBlock("export-result", async () => {
         position: getComputedStyle(result).position,
         whole: result.hasAttribute("data-whole"),
         cut: (() => {
+          // (--- plate-redesign --- the done line is out of sight until a tap, not cut in its first word)
           const sub = result.querySelector(".export-result-sub");
-          return sub ? sub.scrollWidth > sub.clientWidth + 1 : null;
+          const line = sub?.querySelector(".export-result-line")?.getBoundingClientRect();
+          return sub ? sub.scrollWidth > sub.clientWidth + 1 || (!!line && line.width <= 1) : null;
         })(),
         name: result.querySelector('[data-testid="fast-export-file"]')?.textContent ?? null,
         length: meta ? [...meta.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") : null,
@@ -26763,8 +26989,11 @@ await smokeBlock("export-result", async () => {
   const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
   const still = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && near(s.before?.frame?.bottom, s.after?.frame?.bottom);
   const inView = (g) => !!g?.result && g.result.top >= 0 && g.result.bottom <= g.ih && g.result.left >= 0 && g.result.right <= g.iw && g.sw <= g.iw;
+  // (--- plate-redesign --- with the sheet open the result was a row over the picture's foot: the picture gives it its row now, from
+  // the same top edge, and takes it back when the result is closed)
+  const madeRoom = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && s.after?.frame?.bottom <= s.after?.result?.top && s.after.frame.height >= 200 && JSON.stringify(s.closed?.frame) === JSON.stringify(s.before?.frame);
   const fastShown = (s) =>
-    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && still(s) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
+    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && (s === open ? madeRoom(s) : still(s)) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
   const savedAgain = (s) => !!s.again && s.again.name === s.download?.name && s.again.bytes === s.download.bytes && s.again.bytes > 10000 && s.closed?.results === 0;
   const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
   const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
@@ -26772,7 +27001,7 @@ await smokeBlock("export-result", async () => {
   const phone = await clip({ width: 390, height: 844, free: true, expand: true, toggle: true, shot: "390x844-free" });
   const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
   check(
-    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
+    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves (above an open sheet the frame leaves the result its row, and has it back once the result is closed)",
     [laptop, tablet, phone, open].every(fastShown),
     `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
   );
@@ -26790,8 +27019,8 @@ await smokeBlock("export-result", async () => {
   const still0 = (f) => f.name === "none" && f.opacity === "1";
   const fadedIn = (s) => (s === laptop ? !!s.fade && s.fade.parts.length >= 3 && !s.fade.fixed && one(s.fade.row) && s.fade.parts.every(still0) : !!s.fade) && (s === laptop || s.fade.parts.length >= 2) && (s === laptop || (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none)));
   check(
-    "export-result: the result fades in over 180 ms, its opacity alone (the block in a laptop's notes column, the card with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
-    [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
+    "export-result: the result fades in over 180 ms, its opacity alone (the block in a laptop's notes column, the card with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export (above an open sheet it leaves the result its row)",
+    [laptop, tablet, phone, open].every((s) => !s.error && (s === open ? madeRoom(s) : sameFrame(s)) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
     `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
   );
   // --- steady-desk --- (S3 review) on a phone the result fades in once: opening and closing the settings sheet over it plays
@@ -26823,7 +27052,7 @@ await smokeBlock("export-result", async () => {
     `(${JSON.stringify([tablet, phone].map((s) => brief(s).after))})`,
   );
   check(
-    "export-result: with the sheet open the result is one row over the frame's foot, right above the transport bar and the panel, wholly on the screen",
+    "export-result: with the sheet open the result is one row under the frame, right above the transport bar and the panel, wholly on the screen",
     fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.beside && open.after.result.height <= 56 && open.after.result.buttons.every((b) => b.h >= 44),
     `(${JSON.stringify(brief(open).after)})`,
   );
@@ -27008,7 +27237,7 @@ await smokeBlock("whole-run-export", async () => {
       return s / 0x80000000;
     };
   };
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   const toEnd = async (p) => {
     await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
     await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 150000 }).catch(() => {});
@@ -27423,7 +27652,7 @@ await smokeBlock("landing-continue", async () => {
     });
   const clockOf = (p) =>
     p.evaluate(() => {
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
       return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
     });
   /** The landing page in `locale` at `width` × `height`: its HTML's hero (no JavaScript), then the hero after a visit to `stored`. */
@@ -28050,7 +28279,7 @@ await smokeBlock("sideways-phone", async () => {
       await p.waitForTimeout(800);
       if (kind === "found") {
         await p.getByRole("button", { name: /Find 14\.5s Simulation/ }).first().tap({ timeout: 10000 });
-        seen.found = await p.getByText(/Ready to start simulation for [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+        seen.found = await p.getByText(/Found\. This run lasts [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
         await p.waitForTimeout(400);
       }
       if (kind === "daily") {
@@ -28071,9 +28300,9 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: at 844 × 390 today's challenge (pl) and a run Find found on Ball Drop (en) leave the frame free too, and the notes in the panel's place say it: Ready on the challenge (a press on the clock), the found run's length once the search ends, by itself",
     bare.length === 2 &&
       bare.every((r) => !r.error && pictureFree(r.look) && r.look.notes && !!r.look.state) &&
-      bare[0].look.state === JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).SiteRedesign.studio.stateReady &&
+      bare[0].look.state === JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).SiteRedesign.studio.stateReadyTouch /* (a touch screen: no key is named) */ &&
       bare[1].found === true &&
-      /^Ready to start simulation for 1[45]\.\ds/.test(bare[1].look.state),
+      /^Found\. This run lasts 1[45]\.\ds/.test(bare[1].look.state),
     `(${JSON.stringify(bare)})`,
   );
   const desks = stood.filter((r) => Number(r.size.split("x")[0]) >= 768);
@@ -28105,13 +28334,13 @@ await smokeBlock("sideways-phone", async () => {
 await smokeBlock("midrun-share-record", async () => {
   const clockOf = (p) =>
     p.evaluate(() => {
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
       return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
     });
   const clockReaches = (p, sec, timeout = 20000) =>
     p
       .waitForFunction((s) => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
       }, sec, { timeout })
       .then(() => clockOf(p))
@@ -28120,7 +28349,7 @@ await smokeBlock("midrun-share-record", async () => {
     const c = document.querySelector("main canvas");
     return { seed: c?.getAttribute("data-seed") ?? null, start: c?.getAttribute("data-record-start-ms") ?? null };
   });
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   const toEnd = async (p) => {
     await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
     return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 150000 }).catch(() => ""));
@@ -28525,7 +28754,7 @@ await smokeBlock("midrun-share-record", async () => {
       forced.played = await p
         .waitForFunction(() => {
           if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
         }, null, { timeout: 20000 })
         .then(() => true)
@@ -28599,7 +28828,7 @@ await smokeBlock("midrun-share-record", async () => {
       waiting.played = await p
         .waitForFunction(() => {
           if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
         }, null, { timeout: 20000 })
         .then(() => true)
@@ -28825,7 +29054,7 @@ await smokeBlock("frame-guide", async () => {
     p.evaluate(() => {
       const time = document.querySelector('[data-testid="stage-time"]');
       const len = time?.querySelector(".stage-clip-len");
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
       // --- plate-redesign --- from 1024 px the clock stands in the notes column and the mark is on the Length row beside it:
       // its value in the ink at weight 600 (weight 400 before). Below that the strip's '/ 10s' takes the accent colour as before
       const row = document.querySelector('.stage-notes [data-testid="stage-length"] .stage-length-value');
@@ -28957,7 +29186,7 @@ await smokeBlock("studio-keyboard", async () => {
         scrollY: Math.round(window.scrollY),
       };
     });
-  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent ?? "")?.[1] ?? NaN));
+  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent.replace(",", ".") ?? "")?.[1] ?? NaN));
   const exportState = (p) => p.evaluate(() => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") ?? null);
   const waitExport = (p, state, timeout = 30000) => p.waitForFunction((want) => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") === want, state, { timeout }).then(() => true).catch(() => false);
   /** Escape presses that reached the window's own listeners (the page's other Escape handlers listen there or below it). */
@@ -29153,7 +29382,7 @@ await smokeBlock("kept-run", async () => {
     return runOf(p);
   };
   const isSeven = (r) => !!r && r.seed === "7" && r.strip === "7" && r.pinned && r.link === "7" && r.mode === "classic";
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   /** Start pressed and the run played out: the second its run-end card names. */
   const playToEnd = async (p) => {
     await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
@@ -30595,7 +30824,7 @@ await smokeBlock("lab-stage-name", async () => {
   const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   /** The card's line in a locale: "Run over · 14.0s" (Simulator.runOver, its seconds with one decimal). */
-  const lineOf = (l) => new RegExp(`^${escape(words[l].Simulator.runOver).replace(escape("{seconds}"), "\\d+\\.\\d")}$`);
+  const lineOf = (l) => new RegExp(`^${escape(words[l].Simulator.runOver).replace(escape("{seconds}"), l === "en" ? "\\d+\\.\\d" : "\\d+,\\d")}$`);
   const contexts = [];
   const pageErrors = [];
   const open = async (width, height, phone) => {
@@ -30640,6 +30869,7 @@ await smokeBlock("lab-stage-name", async () => {
     const press = (l) => (phone ? l.tap() : l.click());
     await p.goto(`${BASE}${link}`, { waitUntil: "networkidle" });
     await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForSelector("main canvas", { timeout: 30000 }).catch(() => {}); // (on a busy machine the stage mounts seconds after the bar)
     await p.waitForTimeout(800);
     const before = await read(p);
     await press(p.locator(".studio-transport button").first());
@@ -30809,7 +31039,7 @@ await smokeBlock("lab-stage-name", async () => {
           title: await p.locator('[data-publish-field="title"]').first().inputValue({ timeout: 3000 }).catch(() => ""),
         };
       };
-      const named = (clip, source) => !!clip && clip.source === source && clip.card === `· ${game}` && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
+      const named = (clip, source) => !!clip && clip.source === source && clip.card === game /* --- plate-redesign --- (the dot stands with the fact before it) */ && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
       const made = {};
       const cut = {}; // (group 1 review, R1: the cut of the recorded clip, below)
       try {
@@ -30867,7 +31097,7 @@ await smokeBlock("lab-stage-name", async () => {
         made.error = String(err).split("\n")[0].slice(0, 200);
       }
       check(
-        `lab stage name (follow-ups): a recorded clip of ${game} is "· ${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
+        `lab stage name (follow-ups): a recorded clip of ${game} is "${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
         !made.error && made.strip === game && made.recording && made.file && named(made.recorded, "recording") && made.webCodecs === true && made.fastFile && named(made.fast, "fast"),
         `(${JSON.stringify(made)})`,
       );
@@ -30886,6 +31116,7 @@ await smokeBlock("lab-stage-name", async () => {
         const p = await open(1280, 720, false);
         await p.goto(`${BASE}/${l}/simulator/?mode=blueprint&blp=barJump`, { waitUntil: "networkidle" });
         await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+        await p.waitForFunction(() => localStorage.getItem("jumpingballslive_last_studio") !== null, null, { timeout: 30000 }).catch(() => {}); // (written once the stage has mounted)
         await p.waitForTimeout(800);
         back.kept = await p.evaluate(() => localStorage.getItem("jumpingballslive_last_studio"));
         await p.goto(`${BASE}/${l}/simulator/`, { waitUntil: "networkidle" });

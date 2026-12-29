@@ -1022,12 +1022,13 @@ describe("the editor's failures, progress and preview", () => {
       const editor = (JSON.parse(read(`messages/${locale}.json`)) as { ClipEditor: Record<string, string> }).ClipEditor;
       const html = renderEditor(locale, source);
       // the default cut: from 3 s, 11 s of action, a crop-in of 25 %, a 1.5 s card; the preview at its start
+      const sec = (written: string) => (locale === "pl" ? written.replace(".", ",") : written); // --- plate-redesign --- ("3,0 s" on the Polish page)
       const sliders: [string, string, string][] = [
-        ["clip-edit-scrub", editor.scrub, "0.0 s"],
-        ["clip-edit-startSec", editor.start, "3.0 s"],
-        ["clip-edit-lengthSec", editor.length, "11.0 s"],
+        ["clip-edit-scrub", editor.scrub, sec("0.0 s")],
+        ["clip-edit-startSec", editor.start, sec("3.0 s")],
+        ["clip-edit-lengthSec", editor.length, sec("11.0 s")],
         ["clip-edit-zoom", editor.zoom, "25 %"],
-        ["clip-edit-cardSec", editor.card, "1.5 s"],
+        ["clip-edit-cardSec", editor.card, sec("1.5 s")],
       ];
       for (const [testId, name, value] of sliders) {
         const tag = tagOf(html, testId);
@@ -1052,8 +1053,8 @@ describe("the editor's failures, progress and preview", () => {
     for (const locale of ["en", "pl"] as const) {
       const editor = (JSON.parse(read(`messages/${locale}.json`)) as { ClipEditor: Record<string, string> }).ClipEditor;
       const html = renderEditor(locale, cut, cutFileSpec(12));
-      expect(attrOf(tagOf(html, "clip-edit-startSec"), "aria-valuetext"), locale).toBe("0.0 s");
-      expect(attrOf(tagOf(html, "clip-edit-lengthSec"), "aria-valuetext"), locale).toBe("12.0 s");
+      expect(attrOf(tagOf(html, "clip-edit-startSec"), "aria-valuetext"), locale).toBe(locale === "pl" ? "0,0 s" : "0.0 s");
+      expect(attrOf(tagOf(html, "clip-edit-lengthSec"), "aria-valuetext"), locale).toBe(locale === "pl" ? "12,0 s" : "12.0 s");
       for (const testId of ["clip-edit-zoom", "clip-edit-cardSec", "clip-edit-hook", "clip-edit-url"]) expect(tagOf(html, testId), `${locale} ${testId}`).toBe("");
       expect(html, locale).not.toContain((editor as unknown as { ideas: Record<string, string> }).ideas.escape);
       expect(html, locale).toContain(`data-testid="clip-edit-intro">${editor.cutFileNote}</p>`);
@@ -1338,7 +1339,7 @@ describe("Clip editor: the cut keeps the ending", () => {
     expect(attrOf(tagOf(open(null), "clip-edit-startSec-value"), "value")).toBe(String(DEFAULT_CLIP_EDIT.startSec));
     // in Polish the line is the Polish one
     const pl = (JSON.parse(read("messages/pl.json")) as { ClipEditor: Record<string, string> }).ClipEditor;
-    expect(open(run({ durationSec: 30, runEndSec: 20 }), "pl")).toContain(pl.cutSuggested.replace("{seconds}", "15.0").replace("{end}", "20.0"));
+    expect(open(run({ durationSec: 30, runEndSec: 20 }), "pl")).toContain(pl.cutSuggested.replace("{seconds}", "15,0").replace("{end}", "20,0"));
     // the rule is not the AI and says nothing about views
     for (const loc of ["en", "pl", "es"]) {
       const m = (JSON.parse(read(`messages/${loc}.json`)) as { ClipEditor: Record<string, string> }).ClipEditor;

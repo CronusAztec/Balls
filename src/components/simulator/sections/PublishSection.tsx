@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
-import { ProgressLine, fileLabel, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
+import { DottedFacts, ProgressLine, fileLabel, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import type { BotPanelProps } from "../useViralBot";
 import type { BotCopy } from "@/lib/bot/copy";
@@ -118,11 +119,15 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
             <div className="truncate text-sm font-medium text-ink" title={clip.name}>
               {clip.name}
             </div>
-            <div className="text-xs text-ink-2 flex flex-wrap gap-x-2">
-              <span>{p(`sources.${clip.source}`)}</span>
-              {clip.durationSec !== null && <span>· {p("seconds", { sec: clip.durationSec.toFixed(1) })}</span>}
-              <span>· {p("megabytes", { mb: mb(clip.bytes) })}</span>
-              {clipLabel(t, games, clip) && <span data-testid="publish-clip-mode">· {clipLabel(t, games, clip) /* --- lab-stage-name --- (a Mode Lab game's own name) */}</span>}
+            <div className="text-xs text-ink-2">
+              <DottedFacts
+                facts={[
+                  p(`sources.${clip.source}`),
+                  clip.durationSec !== null && p("seconds", { sec: clip.durationSec.toFixed(1) }),
+                  p("megabytes", { mb: mb(clip.bytes) }),
+                  clipLabel(t, games, clip) && <span data-testid="publish-clip-mode">{clipLabel(t, games, clip) /* --- lab-stage-name --- (a Mode Lab game's own name) */}</span>,
+                ]}
+              />
             </div>
           {/* --- clip-editor --- the cut for TikTok: start, length, crop-in, hook, end card */}
           <button type="button" onClick={() => setEditing(clip)} className={`${rowBtn} mt-1`} title={p("editClipTip")} data-testid="publish-edit-clip">
@@ -563,7 +568,7 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
 }
 
 export default function PublishSection({ t, search, matches, bot, loopCaptionOf }: { t: Translate; search: string; matches: Matcher; bot?: BotPanelProps; loopCaptionOf?: LoopCaptionContext /* --- loop-foundation --- */ }) {
-  const p = useTranslations("Publish");
+  const p = withPageNumbers(useTranslations("Publish"), useLocale());
   const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a Mode Lab game's own name: clipLabel)
   const modes = useTranslations("Modes"); // --- words-from-clip --- (a mode's own one-line description: clipDescription)
   const messages = useMessages() as Record<string, unknown>;

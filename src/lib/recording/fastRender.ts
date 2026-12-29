@@ -40,6 +40,7 @@ import {
   type EndHolds,
   type ExportFormat,
   type FastExportPhase,
+  expectedExportFrames, // --- plate-redesign ---
 } from "./fastRenderPlan";
 import { EXPORT_FRAME_CEILING } from "@/lib/uncap"; // --- uncap-all ---
 import { hardwarePreferred, noteVideoAcceleration, pickDesktopFormat, resolveVideoConfig } from "@/lib/desktop/gpuEncode"; // --- desktop-exe ---
@@ -185,6 +186,12 @@ export interface FastRenderOptions {
   resolution: { width: number; height: number };
   /** The clip length (s): the export ends there, or earlier when the run finishes (see `ExportEndTracker`). */
   durationSec: number;
+  /**
+   * --- plate-redesign --- The clip's length (s) where it is known to be shorter than `durationSec` (a run that has just been
+   * played to its end): the frames the progress counts to, and nothing else. The mix, the captions and the file are laid out
+   * on `durationSec` as before.
+   */
+  expectedSec?: number;
   /**
    * --- review fix (modes-gerald-odd) --- The most the camera's slow motion can stretch the clip (1 / its factor with slow motion
    * on near misses, else 1): the clip is extended by the slow motion's lag, and the frames and the mix are sized for it.
@@ -522,7 +529,7 @@ export async function renderFast(options: FastRenderOptions): Promise<FastRender
   const height = resolution.height;
   const startedAt = performance.now();
   const clipMs = options.durationSec * 1000;
-  const expectedFrames = Math.round(options.durationSec * fps);
+  const expectedFrames = expectedExportFrames(options.durationSec, options.expectedSec, fps); // --- plate-redesign --- (a finished run's own length)
   const report = (phase: FastExportPhase, fraction: number, frame: number, clipSec: number) =>
     options.onProgress?.({ phase, progress: exportProgress(phase, fraction), frame, frames: expectedFrames, clipSec, elapsedMs: performance.now() - startedAt });
   report("prepare", 0, 0, 0);

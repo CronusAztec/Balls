@@ -25,7 +25,7 @@ export const VIDEO_BEATS_KEYS = ["vbSource", "vbMedia", "vbMarkers", "vbVideoBg"
 export const VIDEO_BEATS_ADVANCED_KEYS = ["vbOnBeatRange"] as const;
 
 const SOURCE_LABELS: Record<BeatSourceKind, string> = { bpm: "sourceBpm", song: "sourceSong", media: "sourceMedia", manual: "sourceManual" };
-const smallBtn = "px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+const smallBtn = "[@media(pointer:coarse)]:min-w-11 px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 
 interface WaveformEditorProps {
   peaks: Float32Array | null;

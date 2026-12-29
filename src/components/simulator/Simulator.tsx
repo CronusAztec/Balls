@@ -35,7 +35,7 @@ import { runCanFlash } from "@/lib/flashNotice"; // --- plate-redesign --- the s
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
-import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconTarget, IconWarning } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
 import { PhysicsEngine } from "@/lib/physics/engine"; // --- teams --- (the two-ball switch became the ball count: MULTI_BALL_MODES below)
 import { physicsExtrasOf } from "@/lib/physics/extras";
 import { ballInteractionOf } from "@/lib/physics/interactions";
@@ -126,7 +126,7 @@ import { barSeconds } from "@/lib/simulation/outcomes";
 // --- end loop-foundation ---
 // --- bead-hoops --- Spinning Hoops (beads on spinning hoops climb in order as the spin passes each hoop's critical speed)
 import { hoopsClipSec, hoopsSettingsOf } from "@/lib/physics/hoopsFields";
-import { resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
+import { END_STOP_DELAY_MS, expectedExportFrames, resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
 import { FastExportButton, FastExportStatus, type FastExportState } from "./sections/FastExportSection";
 import ExportResult, { exportResultReducer, type ExportResultState } from "./studio/ExportResult"; // --- export-result --- (round four S2.2)
 // --- project-files ---
@@ -527,14 +527,14 @@ export default function Simulator() {
     plainLookChosenRef.current = plainLookKept(entry?.type, () => window.sessionStorage);
     if (!plainLookChosenRef.current) notePlainLook(false, () => window.sessionStorage);
   }, []);
-  const update = useCallback((patch: Partial<SimulatorSettings>) => {
-    if (patch.themeId !== undefined) {
-      // --- plate-redesign ---
-      plainLookChosenRef.current = patch.themeId === "";
-      notePlainLook(plainLookChosenRef.current, () => window.sessionStorage);
-    }
-    setSettings((prev) => ({ ...prev, ...patch }));
+  const lookChosen = useCallback((themeId: string | undefined) => {
+    plainLookChosenRef.current = !themeId;
+    notePlainLook(!themeId, () => window.sessionStorage);
   }, []);
+  const update = useCallback((patch: Partial<SimulatorSettings>) => {
+    if (patch.themeId !== undefined) lookChosen(patch.themeId); // --- plate-redesign ---
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, [lookChosen]);
 
   /* ------------------------------------------------------------ engine lifecycle */
 
@@ -2991,6 +2991,7 @@ export default function Simulator() {
   // notes column stands beside it; below, a 44 px row above it names the mode and the time, and the notes are a sheet the
   // row's clock opens (Controls.tsx draws it: `stageNotes`)
   const wide = useMediaQuery("(min-width: 1024px)");
+  const touch = useMediaQuery("(pointer: coarse)"); // --- plate-redesign --- (the state line names no key on a touch screen)
   // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
   // room for the foot line, which is the notes sheet's last line there)
   const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
@@ -3005,6 +3006,7 @@ export default function Simulator() {
     if (from && to && from !== to) moveRunClock(from, to, clockClipSec);
   }, [wide, clockClipSec]);
   const worldBoxRef = useRef<HTMLDivElement>(null);
+  const stageLayerRef = useRef<HTMLCanvasElement>(null); // --- plate-redesign --- (the layer over the frame: stageLayer.ts)
   // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
   useEffect(() => {
     const el = worldBoxRef.current;
@@ -3328,6 +3330,13 @@ export default function Simulator() {
     const resolution = resolutionToSize(s.recordingResolution);
     const fps = resolveFastExportFps(s.fastExportFps);
     const clipSec = !batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration; // --- whole-run-export ---
+    // --- plate-redesign --- the progress counts to the finished run's own end (with the page's holds and the recorder's 0.5 s), not
+    // to the Clip Length: a 9 s run in a 30 s clip counted to 1800 and jumped from a third to the end
+    let expectedSec: number | undefined;
+    if (!batchJob && typeof untilSec === "number") {
+      const holds = fastExportEndHolds(page, teamsPlayRef.current);
+      expectedSec = untilSec + (holds.preMs + holds.postMs + END_STOP_DELAY_MS) / 1000;
+    }
     if (!fastRenderSupported()) {
       setFastExport({ status: "fallback", reason: "webcodecs" });
       void toggleRecording();
@@ -3335,7 +3344,7 @@ export default function Simulator() {
     }
     const controller = new AbortController();
     fastAbortRef.current = controller;
-    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(clipSec * fps), clipSec: 0, elapsedMs: 0 });
+    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: expectedExportFrames(clipSec, expectedSec, fps), clipSec: 0, elapsedMs: 0 });
     if (!(await pickExportFormat(resolution.width, resolution.height, fps))) {
       fastAbortRef.current = null;
       setFastExport({ status: "fallback", reason: "codecs" });
@@ -3378,6 +3387,7 @@ export default function Simulator() {
         world: { width: page.config.width, height: page.config.height },
         resolution,
         durationSec: clipSec, // --- whole-run-export --- (the Clip Length, or a finished run's whole length)
+        expectedSec, // --- plate-redesign ---
         slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * clipSec) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
         fps,
         audio: audioRef.current,
@@ -3783,18 +3793,29 @@ export default function Simulator() {
     [customHitSample, initEngineForMode],
   );
 
+  // --- studio-undo --- Reset All, and Undo back across a mode switch. --- plate-redesign --- What comes back in a theme (the start look)
+  // is no longer a page whose visitor chose a look without one
+  const applySettings = useCallback(
+    (next: SimulatorSettings) => {
+      loadPresetSettings(next);
+      if (next.themeId) lookChosen(next.themeId);
+    },
+    [loadPresetSettings, lookChosen],
+  );
+
   const onLoadPreset = useCallback(
     (name: string) => {
       if (batchActiveRef.current) return; // --- review fix (recording-export) --- (the Load buttons are off meanwhile)
       const preset = presets[name];
       if (!preset) return;
       loadPresetSettings(preset);
+      lookChosen(preset.themeId); // --- plate-redesign --- (the visitor's own look, saved in Spectrum too: a mode change keeps it)
       // --- kept-run --- the run it was saved on, pinned after its settings (here, not in loadPresetSettings: a share code, an
       // imported project and a batch job load through that function too); a preset saved with no run loads as it always did
       const seed = presetRunOf(presetRuns, name);
       if (seed !== null) pinKeptRun(seed);
     },
-    [presets, presetRuns, loadPresetSettings, pinKeptRun],
+    [presets, presetRuns, loadPresetSettings, lookChosen, pinKeptRun],
   );
 
   const onDeletePreset = useCallback(
@@ -3837,7 +3858,10 @@ export default function Simulator() {
       beatMediaName: videoBeats.mediaName, // --- video-beats ---
     },
     actions: {
-      loadSettings: loadPresetSettings,
+      loadSettings: (project) => {
+        loadPresetSettings(project);
+        lookChosen(project.themeId); // --- plate-redesign --- (a project file is a look somebody saved, as a preset is)
+      },
       update,
       setBallImage,
       setBallEmoji,
@@ -4093,7 +4117,7 @@ export default function Simulator() {
   const makeKind = useMemo(() => makeClipKind(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start ---
   const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start --- (A-g4 review) a fixed loop
   // (--- make-clip-start --- a start clip's own Find makes the page search: the press stays busy, not disabled, so the button keeps its focus)
-  const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs };
+  const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs, daily: dailyOn };
   // --- plate-redesign --- (the ready screen's own button went with the card over the frame: Make me a clip is the panel's.
   // The two refs stay: a search's Cancel and Pause take the focus the bar loses, below)
   const finderCancelRef = useRef<HTMLButtonElement>(null);
@@ -4454,6 +4478,13 @@ export default function Simulator() {
   const transportRef = useRef<HTMLDivElement>(null);
   useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
   const barSize = wide ? "md" : "sm"; // --- plate-redesign --- (the bar's buttons are 40 px high from 1024 px)
+  // --- plate-redesign --- the notes column shows the clock again once a found run stands on the stage or a run starts: scrolled
+  // down to Find, it cut the clock in two for the whole run (from 1024 px only: below, the notes are a sheet of their own). A run
+  // that starts over after its end counts; the end itself does not, as somebody may be in a field of the column then
+  const notesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wide && !finished && notesRef.current) notesRef.current.scrollTop = 0;
+  }, [wide, foundCount, isStarted, finished]);
   const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
@@ -5259,7 +5290,7 @@ export default function Simulator() {
   ) : foundHere && searchResult ? (
     said("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
   ) : !isStarted ? (
-    searchResult && !searchResult.found ? t("Simulator.didNotFind") : t("SiteRedesign.studio.stateReady")
+    searchResult && !searchResult.found ? t("Simulator.didNotFind") : t(touch ? "SiteRedesign.studio.stateReadyTouch" : "SiteRedesign.studio.stateReady")
   ) : finished ? (
     runEnd ? null : runStatusWords
   ) : isPaused ? (
@@ -5463,7 +5494,7 @@ export default function Simulator() {
   // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
   const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
   const notesBlock = (
-    <div className="stage-notes">
+    <div ref={notesRef} className="stage-notes">
       <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
         {stateLine && (
           <p className="stage-state" data-testid="stage-state" data-state={isRecording ? "recording" : undefined}>
@@ -5574,16 +5605,19 @@ export default function Simulator() {
               growLook={growLook} // --- loop-foundation ---
               loopHud={loopHudSpec} // --- loop-foundation ---
               ringEscape={ringEscapeLook} // --- ring-escape ---
+              stageLayer={stageLayerRef} // --- plate-redesign ---
               stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner; --- lab-stage-name --- round four M3.3: a Mode Lab game's own)
             />
           )}
           </div>
+          {/* --- plate-redesign --- what the clip has round the canvas' picture: its ground and the head block (stageLayer.ts) */}
+          <canvas ref={stageLayerRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-testid="stage-layer" />
           {/* --- plate-redesign --- (no REC pill over the frame: the bar's solid button with the red dot, the clock's dot and the
               state line say that a clip is recorded) */}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
           {isSearching && (
-            <div className={`${scrim} z-20`}>
+            <div className={`${scrim} z-20 bg-bg!`} /* --- plate-redesign --- (no last run through it: its verdict stood behind these words) */>
               <div className="w-full max-w-xs space-y-4 px-4 text-center">
                 <IconTarget size={32} className="mx-auto text-ink-2" />
                 <p className="text-sm text-ink-2">{t("Simulator.findingSimulation")}</p>
@@ -5740,10 +5774,11 @@ export default function Simulator() {
             size={barSize}
             onClick={toggleRecording}
             disabled={!(recordingSupported && !fastRunning && !batchRender.running) /* --- fast-render --- (not while a fast export runs) --- batch-render --- (or a batch) */}
-            icon={<IconRecord size={16} className="text-danger" />}
+            icon={isRecording && !wide ? <IconStop size={16} className="text-danger" /> /* --- plate-redesign --- (below 1024 px the words do not fit: the square says stop, where the dot was Record's own) */ : <IconRecord size={16} className="text-danger" />}
             title={isRecording ? t("Simulator.stopRecordingTooltip") : t("Simulator.recordTooltip")}
           >
             <span data-word-wide="record">{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
+            {isRecording && !wide && !sideways && <span aria-hidden="true" data-stop-word="">{t("SiteRedesign.studio.stop")}</span> /* --- plate-redesign --- (the button's name keeps the whole words) */}
             {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
@@ -5835,7 +5870,7 @@ export default function Simulator() {
           stageNotes={wide ? null : notesBlock} stageNotesAlert={wide ? null : notesAlert} // --- plate-redesign --- (below 1024 px the notes are a sheet of the panel's)
           onOpenModePicker={openModePicker} // --- site-redesign ---
           onOrbGridPreset={applyOrbGridPreset} // --- orb-grid ---
-          onApplySettings={loadPresetSettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)
+          onApplySettings={applySettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)
           makeClip={makeClipProps} // --- make-clip ---
         />
       </ProjectDropZone>

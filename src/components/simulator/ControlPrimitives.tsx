@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useId, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Tooltip from "./Tooltip";
 import { TimelineSliderValue, useTimelineSlider } from "./timelineLive"; // --- timeline ---
@@ -48,6 +48,19 @@ export const chipBtn = (on: boolean) => `rounded-md px-2.5 py-1.5 text-xs font-m
 export const actBtn = `rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${offBtn}`;
 /** Styling of the <select> pickers in the panel. */
 export { selectClass } from "@/components/ui/Field";
+
+/** --- plate-redesign --- Facts on one running line with a dot between them. A fact stays whole and the dot stays with the fact before it, so a wrapped line never begins with one. */
+export function DottedFacts({ facts }: { facts: ReactNode[] }) {
+  const shown = facts.filter(Boolean);
+  return shown.map((fact, i) => (
+    <Fragment key={i}>
+      <span className="inline-block">
+        {fact}
+        {i < shown.length - 1 && " ·"}
+      </span>{" "}
+    </Fragment>
+  ));
+}
 
 /** --- plate-redesign --- What a row of a list can do, as a text link (44 px tall on a touch screen). */
 export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";
@@ -184,7 +197,7 @@ export function Slider({
     // --- unlimited-sizes --- with Wide sliders on the log track goes on past the comfort range to the track's top (every decade the same length)
     <LogTrackInput log={{ ...log, high: wideKey ? sliderCeiling(wideKey, range) : range.max, min: range.min }} label={label} value={shown} valueText={display ?? String(shown)} onChange={onChange} disabled={disabled || !!live} beyond={beyond && !wideKey} describedBy={describedBy} />
   ) : wideKey && !live ? (
-    <WideTrack settingKey={wideKey} label={label} value={value} range={range} onChange={onChange} disabled={disabled} describedBy={describedBy} />
+    <WideTrack settingKey={wideKey} label={label} value={value} range={range} onChange={onChange} disabled={disabled} describedBy={describedBy} valueText={pageWritten(formatCompact(value), locale)} />
   ) : (
     <span className={`relative flex w-full items-center ${beyond ? "rounded-md ring-1 ring-warn/40" : ""}`} title={changed ?? (beyond ? u("beyondTip", { value: formatCompact(value), min: formatCompact(range.min), max: formatCompact(range.max) }) : undefined)} data-beyond={beyond ? "1" : undefined}>
       <input
@@ -274,12 +287,13 @@ function SliderHead({ label, tip, dim = false, htmlFor, value, range, display, s
  */
 export function SliderRow({ settingKey, fieldKey, mark, label, tip, name, fieldLabel, value, range, display, onChange, rules, disabled, top, id, testId, fieldTestId, valueText, plain = false, aside, note }: { settingKey: string; /** The field's own key (data-number-field), where it is not the track's. */ fieldKey?: string; /** A colour square before the label (a gate's colour). */ mark?: string; label: string; tip?: string; /** The track's name, where it is not the label. */ name?: string; fieldLabel?: string; value: number; range: { min: number; max: number; step: number }; display?: string; onChange: (v: number) => void; rules?: NumberRules; disabled?: boolean; top?: number; /** The track's id: the label then names the track. */ id?: string; testId?: string; fieldTestId?: string; valueText?: string; /** A plain track whatever Wide sliders says (the finder's, which has no wide part). */ plain?: boolean; aside?: ReactNode; /** A sign or a word that stands before the field and belongs to it ("≤", "±0.5s"). */ note?: string }) {
   const look = "w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
+  const locale = useLocale();
   return (
     <div className="space-y-0.5">
       <SliderHead label={label} tip={tip} htmlFor={id} value={value} range={range} display={display} onCommit={onChange} rules={rules ?? rulesForRange(range, settingKey)} disabled={disabled} settingKey={fieldKey ?? settingKey} mark={mark} fieldLabel={fieldLabel} fieldTestId={fieldTestId} aside={aside} note={note} />
       <div className="flex h-5 items-center">
         {plain ? (
-          <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} aria-label={name ?? label} aria-valuetext={valueText} className={look} style={sliderStyle(value, range.min, range.max)} data-testid={testId} />
+          <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} aria-label={name ?? label} aria-valuetext={valueText && pageWritten(valueText, locale)} className={look} style={sliderStyle(value, range.min, range.max)} data-testid={testId} />
         ) : (
           <SliderTrack id={id} settingKey={settingKey} label={name ?? label} value={value} range={range} onChange={onChange} disabled={disabled} top={top} className={look} testId={testId} namedByLabel={!!id && !name} valueText={valueText} />
         )}
@@ -290,6 +304,7 @@ export function SliderRow({ settingKey, fieldKey, mark, label, tip, name, fieldL
 
 /** --- low-findings-2 --- The range input of a logarithmic Slider (`log`): positions on the track, the setting's value in and out. */
 function LogTrackInput({ log, label, value, valueText, onChange, disabled, beyond, describedBy }: { log: LogTrackSpec; label: string; value: number; valueText: string; onChange: (v: number) => void; disabled?: boolean; beyond: boolean; describedBy?: string }) {
+  const locale = useLocale();
   const end = logTrackEnd(log);
   const pos = logTrackPosition(value, log);
   return (
@@ -305,7 +320,7 @@ function LogTrackInput({ log, label, value, valueText, onChange, disabled, beyon
         className="w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
         style={sliderStyle(pos, 0, end)}
         aria-label={label}
-        aria-valuetext={valueText}
+        aria-valuetext={pageWritten(valueText, locale)}
         aria-describedby={describedBy}
         data-log-track={end}
       />
@@ -323,8 +338,10 @@ export function SliderTrack({ settingKey, label, value, range, onChange, disable
   const wideKey = useUnlimitedKey(range, settingKey, top);
   const look = className ?? "w-full h-2 bg-surface-2 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
   const ariaLabel = namedByLabel ? undefined : label;
-  if (wideKey) return <WideTrack id={id} settingKey={wideKey} label={ariaLabel} value={value} range={range} onChange={onChange} disabled={disabled} top={top} className={look} testId={testId} valueText={valueText} />;
-  return <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className={look} style={sliderStyle(value, range.min, range.max)} aria-label={ariaLabel} aria-valuetext={valueText} data-testid={testId} />;
+  const locale = useLocale();
+  const said = valueText === undefined ? undefined : pageWritten(valueText, locale); // --- plate-redesign --- (as the row beside it writes it)
+  if (wideKey) return <WideTrack id={id} settingKey={wideKey} label={ariaLabel} value={value} range={range} onChange={onChange} disabled={disabled} top={top} className={look} testId={testId} valueText={said ?? pageWritten(formatCompact(value), locale)} />;
+  return <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className={look} style={sliderStyle(value, range.min, range.max)} aria-label={ariaLabel} aria-valuetext={said} data-testid={testId} />;
 }
 
 // --- plate-redesign --- The house switch, 36 x 20: an outlined track with the third ink's knob, the ink with the ground's
@@ -423,10 +440,10 @@ export function ColorRow({ label, tip, value, onChange, name, aside, open = true
   );
 }
 
-/** --- plate-redesign --- An on/off setting whose whole row is its button (aria-pressed, named by its words), drawn as the panel's switch rows. */
-export function SwitchRow({ label, tip, on, onToggle }: { label: string; tip?: string; on: boolean; onToggle: () => void }) {
+/** --- plate-redesign --- An on/off setting whose whole row is its button (aria-pressed, named by its words), drawn as the panel's switch rows. `disabled`: the run draws nothing for it now, so it is shown off (its setting stays as it is). */
+export function SwitchRow({ label, tip, on, onToggle, disabled = false }: { label: string; tip?: string; on: boolean; onToggle: () => void; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={on} className="group/sw flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 text-left text-md text-ink-2">
+    <button type="button" onClick={onToggle} disabled={disabled} aria-pressed={on} className="group/sw flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 text-left text-md text-ink-2 disabled:cursor-not-allowed disabled:text-ink-3">
       <span className="flex min-w-0 items-center">
         {label}
         {tip && <Tooltip text={tip} />}

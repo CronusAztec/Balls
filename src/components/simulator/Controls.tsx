@@ -114,7 +114,7 @@ import type { ModeId, WallBreakStyle } from "@/lib/physics/types";
 import UnlimitedSection, { FullBallLimitControl, UNLIMITED_KEYS } from "./sections/UnlimitedSection"; // --- unlimited-sizes --- (FullBallLimitControl)
 import { UnlimitedProvider } from "./unlimitedSlider";
 import { bouncinessPatch } from "@/lib/settings"; // --- uncap-all --- the numeric Bounciness
-import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { HOUSE_THEME_ID, houseLookDraws, isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { lookOf } from "@/lib/themes"; // --- plate-redesign ---
 import { startRunFields, startSettings, startSettingsIn } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
 import BounceMathSection, { BOUNCE_MATH_KEYS, type BounceMathPanelProps } from "./sections/BounceMathSection"; // --- bounce-math ---
@@ -135,7 +135,7 @@ import { StageModeContext, StageNotesContext } from "./studio/StageStrip"; // --
 import { OPEN_SETTING_EVENT, modesOnShelf, paletteControlEntries, type PaletteEntry, type PaletteGroup } from "@/lib/siteDesign";
 import { modePaletteWords } from "@/lib/modeSearch"; // --- mode-search --- the palette finds a mode by the words the picker does, its shelf's among them
 import { rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
-import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
+import { MODE_BLOCK_KEYS, searchKeyShown, sectionKeyShown, settingMatches, settingSearchWords, wallControlsOf, type PanelShown } from "./panelKeys"; // --- review fix (site-redesign) --- what the palette offers per mode (--- panel-basics --- and the words a control answers to)
 // --- panel-basics --- the starter block, the named rows of the Recording group, the undo history, the last address
 import FoldRow from "./studio/FoldRow";
 import LooksRow from "./studio/LooksRow"; // --- studio-looks ---
@@ -550,15 +550,9 @@ export default function Controls(props: ControlsProps) {
   const waveTankT = useTranslations("WaveTank"); // --- wave-tank --- (its block's labels live in their own namespace too)
   const matches = (key: string) => {
     if (!search) return true;
-    const q = search.toLowerCase();
     const label = t.has(key) ? t(key) : colourSortT.has(key) ? colourSortT(key) : beatMachineT.has(key) ? beatMachineT(key) /* --- beat-machine --- */ : vortexT.has(key) ? vortexT(key) /* --- funnel-spin --- */ : brickRebuildT.has(key) ? brickRebuildT(key) /* --- brick-rebuild --- */ : perfectFitT.has(key) ? perfectFitT(key) /* --- perfect-fit --- */ : waveTankT.has(key) ? waveTankT(key) /* --- wave-tank --- */ : drawingMachineT.has(key) ? drawingMachineT(key) /* --- drawing-machine --- */ : "";
     // --- panel-basics --- and the words a visitor types for it ("colour", "length", "hook", "logo": panelKeys.ts)
-    // --- panel-search-words --- (round five sweep) every word typed is found on its own, in any order: "loop clip" found
-    // nothing in a loop mode (the query was one substring). A query of one word, or a phrase in a label, finds what it found
-    const words = settingSearchWords(key, locale).split(" ").filter(Boolean);
-    const lowLabel = label.toLowerCase();
-    const lowKey = key.toLowerCase();
-    return q.split(/\s+/).filter(Boolean).every((term) => lowKey.includes(term) || lowLabel.includes(term) || words.some((word) => word.includes(term)));
+    return settingMatches(search, key, label, locale);
   };
   const showAdvanced = advanced || !!search;
   /** --- panel-basics --- Whether the control with this key shows: a basic one always, one behind the switch with it on (ADVANCED_KEYS). */
@@ -964,6 +958,14 @@ export default function Controls(props: ControlsProps) {
     );
   };
 
+  // --- plate-redesign --- the house look draws no glow and one colour of trail, whatever these switches say (Canvas.tsx): their rows
+  // stand off and idle over one line that says so, and what they are set to stays for the next theme
+  const noGlow = isHouseLook(s) && houseLookDraws(s.mode);
+  const noGlowLine = noGlow && (
+    <p className="pb-2 text-xs leading-relaxed text-ink-3" data-testid="house-no-glow">
+      {t("houseNoGlow")}
+    </p>
+  );
   const visualSection = () => (
     <div className="space-y-4">
       {/* --- themes: theme cards, background, particle style and trail colours at the top of the Visual section */}
@@ -973,19 +975,21 @@ export default function Controls(props: ControlsProps) {
         <div>
           {(
             [
-              ["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails })],
-              ["ballGlow", "ballGlowTip", s.showGlow, () => update({ showGlow: !s.showGlow })],
-              ["wallGlow", "wallGlowTip", s.showWallGlow, () => update({ showWallGlow: !s.showWallGlow })],
+              ["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails }), false],
+              ["ballGlow", "ballGlowTip", s.showGlow, () => update({ showGlow: !s.showGlow }), noGlow],
+              ["wallGlow", "wallGlowTip", s.showWallGlow, () => update({ showWallGlow: !s.showWallGlow }), noGlow],
             ] as const
-          ).map(([key, tip, value, toggle]) => (
-            <SwitchRow key={key} label={t(key)} tip={t(tip)} on={value} onToggle={toggle} />
+          ).map(([key, tip, value, toggle, idle]) => (
+            <SwitchRow key={key} label={t(key)} tip={idle ? undefined : t(tip)} on={value && !idle} onToggle={toggle} disabled={idle} />
           ))}
+          {search && !matches("colorTrail") ? noGlowLine : null /* (a search may show this group alone) */}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="colorTrail">
         <div>
-          <SwitchRow label={t("colorTrail")} tip={t("colorTrailTip")} on={s.colorTrail} onToggle={() => update({ colorTrail: !s.colorTrail })} />
-          <SwitchRow label={t("reactiveBg")} tip={t("reactiveBgTip")} on={s.reactiveBackground} onToggle={() => update({ reactiveBackground: !s.reactiveBackground })} />
+          <SwitchRow label={t("colorTrail")} tip={noGlow ? undefined : t("colorTrailTip")} on={s.colorTrail && !noGlow} onToggle={() => update({ colorTrail: !s.colorTrail })} disabled={noGlow} />
+          <SwitchRow label={t("reactiveBg")} tip={noGlow ? undefined : t("reactiveBgTip")} on={s.reactiveBackground && !noGlow} onToggle={() => update({ reactiveBackground: !s.reactiveBackground })} disabled={noGlow} />
+          {noGlowLine}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="cameraFollow">
@@ -1605,7 +1609,8 @@ export default function Controls(props: ControlsProps) {
   const resettable = section && railItems.some((item) => item.id === section) ? section : null;
   // --- plate-redesign --- the tab the narrow layouts mark as the current one: the item the sheet was opened for, or the open
   // group (the Mode block may stay open above it)
-  const current: StudioSection = phone ? sheetItem : (section ?? (modeOpen ? "mode" : "presets"));
+  // (beside the stage too: of several open blocks the one opened last, or the one left when that is closed)
+  const current: StudioSection = phone || isOpen(sheetItem) ? sheetItem : (section ?? (modeOpen ? "mode" : "presets"));
   const panelOpen = !phone || sheetOpen;
   // --- plate-redesign --- the notes sheet shows (the page hands the notes in below 1024 px only)
   const notesUp = !!props.stageNotes && notesOpen;
@@ -1684,7 +1689,7 @@ export default function Controls(props: ControlsProps) {
     if (!id) return;
     scrollTo.current = null;
     if (id === "mode") return;
-    document.getElementById(`studio-block-${id}`)?.scrollIntoView({ block: "nearest" });
+    showBlock(document.getElementById(`studio-block-${id}`));
     // --- review fix (panel-basics) --- a button that goes with the opening (the starter's step 3) hands the focus to the block
     if (focusBlock.current === id) document.querySelector<HTMLElement>(`#studio-block-${id} > h2`)?.focus({ preventScroll: true });
     focusBlock.current = null;
@@ -1743,6 +1748,7 @@ export default function Controls(props: ControlsProps) {
       const desk = root.querySelector<HTMLElement>(".studio-desk");
       const area = frame?.parentElement;
       if (!frame || !world || !transport || !desk || !area || !frame.offsetHeight) return;
+      if (root.dataset.keyboard === "search") return; // (the sheet stands over the frame then: it stays as it was)
       // (what the frame shows of the world: no wider and no taller than the world's own box)
       const seenW = Math.min(frame.offsetWidth, world.offsetWidth || frame.offsetWidth);
       const seenH = Math.min(frame.offsetHeight, world.offsetHeight || frame.offsetHeight);
@@ -1754,14 +1760,16 @@ export default function Controls(props: ControlsProps) {
       const view = window.visualViewport;
       const foot = view ? Math.min(view.height + view.offsetTop, window.innerHeight) : Math.min(window.innerHeight, document.documentElement.clientHeight);
       const bar = transport.querySelector<HTMLElement>(":scope > :first-child")?.offsetHeight ?? 44;
-      const room = foot - desk.offsetHeight - (bar + 16) - timeline - (area.getBoundingClientRect().top + pad) - pad;
+      // (a finished clip's result is a row between the frame and the bar here: nothing lies over the picture)
+      const result = root.querySelector<HTMLElement>(".export-result")?.offsetHeight ?? 0;
+      const room = foot - desk.offsetHeight - (bar + 16) - result - timeline - (area.getBoundingClientRect().top + pad) - pad;
       const scale = Math.min(1, Math.max(0.2, Math.floor((room / seenH) * 100) / 100));
       const shrink = Math.round(frame.offsetHeight - seenH * scale);
       setStageFit((fit) => (fit && fit.scale === scale && fit.shrink === shrink && fit.cutX === cutX && fit.cutY === cutY ? fit : { scale, shrink, cutX, cutY }));
     };
     measure();
     const watch = new ResizeObserver(measure);
-    for (const sel of [".stage-frame", ".stage-world", ".studio-transport", ".studio-desk"]) {
+    for (const sel of [".stage-frame", ".stage-world", ".studio-transport", ".studio-desk", ".stage-foot"]) {
       const el = root.querySelector(sel);
       if (el) watch.observe(el);
     }
@@ -1837,7 +1845,10 @@ export default function Controls(props: ControlsProps) {
   // --- plate-redesign --- the on-screen keyboard: what it covers of the screen's foot (visualViewport), as --studio-kb on the
   // studio. The open sheet stands on the keyboard then, the rail gives way under it and the frame fits what is left
   // (globals.css), and the field that has the focus is brought into view inside the sheet's own scroll.
+  // While the panel's search field is typed in, the sheet takes the frame's and the bar's room too (data-keyboard="search"):
+  // between the field and the keyboard no result was left in view.
   const [keyboard, setKeyboard] = useState(0);
+  const [keyboardSearch, setKeyboardSearch] = useState(false);
   useEffect(() => {
     const view = window.visualViewport;
     if (!view || !(phone || side)) {
@@ -1849,6 +1860,7 @@ export default function Controls(props: ControlsProps) {
       // (a browser bar that comes and goes is no keyboard: 120 px and more, with a text field in the studio's desk focused)
       const field = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".studio-desk") && document.activeElement.matches("input, textarea, select, [contenteditable='true']");
       setKeyboard(covered >= 120 && field ? covered : 0);
+      setKeyboardSearch(!!document.activeElement?.closest(".studio-panel-search"));
     };
     read();
     view.addEventListener("resize", read);
@@ -2192,7 +2204,7 @@ export default function Controls(props: ControlsProps) {
       ) : (
         <ul className="divide-y divide-line rounded border border-line">
           {props.savedPresetNames.map((name) => (
-            <li key={name} className="group flex items-center gap-2 px-3 py-2">
+            <li key={name} className="flex items-center gap-2 px-3 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-ink">{name}</span>
                 {props.presetsWithRun?.includes(name) && (
@@ -2215,7 +2227,7 @@ export default function Controls(props: ControlsProps) {
                 type="button"
                 onClick={() => props.onDeletePreset(name)}
                 aria-label={t("deletePreset")}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 opacity-0 transition-opacity hover:bg-surface-3 hover:text-danger focus:opacity-100 group-hover:opacity-100 cursor-pointer [@media(pointer:coarse)]:opacity-100"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-3 hover:bg-surface-2 hover:text-danger cursor-pointer"
               >
                 <IconClose size={16} />
               </button>
@@ -2240,7 +2252,7 @@ export default function Controls(props: ControlsProps) {
         {/* (--- make-clip-start --- round two A7) what the press does: a template's clip adds a hook, a start clip plays the mode's own
             finale, and (A-g4 review) a fixed loop's start look plays as it is: nothing is found */}
         <p className="text-xs leading-snug text-ink-3" data-testid="make-clip-note" data-make-kind={props.makeClip.kind}>
-          {props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
+          {props.makeClip.daily ? site("studio.makeClipDailyNote") /* --- plate-redesign --- */ : props.makeClip.kind === "start" ? site(props.makeClip.asIs ? "studio.makeClipLoopNote" : "studio.makeClipStartNote") : site("studio.makeClipNote")}
         </p>
       </div>
     );
@@ -2353,7 +2365,7 @@ export default function Controls(props: ControlsProps) {
     if (search)
       return (
         <div className="space-y-4 animate-fadeIn">
-          <div className="flex items-center justify-between">
+          <div className="studio-results-head flex items-center justify-between">
             <span className="text-sm font-medium text-ink-3">{t("searchResults")}</span>
             <button type="button" onClick={() => setSearch("")} className="text-link text-sm cursor-pointer">
               {t("clearSearch")}
@@ -2434,7 +2446,7 @@ export default function Controls(props: ControlsProps) {
         <Kbd className="ml-auto max-[1439.98px]:hidden">{mod} K</Kbd>
       </button>
       <TabStrip
-        items={phone || side ? railItems.map((item) => (item.id === current ? item : { ...item, className: cx(item.className, "studio-rail-under") })) : railItems /* --- plate-redesign --- (below 1024 px one tab is marked: the group the panel shows) */}
+        items={railItems.map((item) => (item.id === current ? item : { ...item, className: cx(item.className, "studio-rail-under") })) /* --- plate-redesign --- (one tab is marked: the group the panel shows) */}
         active={panelOpen && !search ? openIds : null}
         onSelect={select}
         label={site("studio.rail")}
@@ -2504,7 +2516,12 @@ export default function Controls(props: ControlsProps) {
           type="text"
           placeholder={t("searchSettings")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            // --- plate-redesign --- (the results are read from the first: a panel scrolled down stayed there, past a short list)
+            const body = document.getElementById("studio-panel-body");
+            if (body) body.scrollTop = 0;
+            setSearch(e.target.value);
+          }}
           aria-label={t("searchSettings")}
           className="h-9 w-full rounded-md border border-line-strong bg-transparent pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-ink focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
         />
@@ -2537,7 +2554,7 @@ export default function Controls(props: ControlsProps) {
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
           screen: rail, stage, panel; below that it heads the desk (the tab strip over the panel, or the sheet's peek). The
           open sheet of a phone no longer dims the stage behind a scrim: the stage stays in view and in use. */}
-      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")} data-keyboard={keyboard ? "" : undefined}>
+      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")} data-keyboard={keyboard ? (keyboardSearch ? "search" : "") : undefined}>
         {railColumn && rail}
         <StageModeContext.Provider value={s.mode}>
           <StageNotesContext.Provider value={props.stageNotes ? notesSheet : null}>
@@ -2600,6 +2617,19 @@ function scrollIntoPanel(el: HTMLElement): void {
   const b = body.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   body.scrollTop += r.top + r.height / 2 - (b.top + b.height / 2);
+}
+
+/**
+ * --- plate-redesign --- A block just opened shows from its head in the panel's own scroll, unless the whole of it shows already.
+ * ("nearest" stopped at a tall block's last rows once the panel had been scrolled: Wall Settings opened on Show Advanced Options.)
+ */
+function showBlock(block: HTMLElement | null): void {
+  const body = block?.closest<HTMLElement>("#studio-panel-body");
+  if (!block || !body) return;
+  const b = body.getBoundingClientRect();
+  const r = block.getBoundingClientRect();
+  if (r.top >= b.top && r.bottom <= b.bottom) return;
+  body.scrollTop += r.top - b.top;
 }
 
 /** What the palette may focus: a shown, enabled field, button or link. */

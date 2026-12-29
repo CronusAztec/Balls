@@ -833,11 +833,11 @@ export function drawGlassOverlay(ctx: CanvasRenderingContext2D, view: GlassView,
     const text = opts.stageLabel(view.bannerStage + 1);
     const y = f.top + 0.15 * f.height;
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.font = textFont(fs, 900);
+    ctx.font = clipFont(fs, 600); // --- plate-redesign --- (the end banner's face)
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(3, 0.12 * fs);
+    ctx.lineWidth = Math.max(3, 0.08 * fs);
     ctx.strokeStyle = "rgba(0, 0, 0, 0.75)";
     ctx.strokeText(text, f.cx, y);
     ctx.fillStyle = ACCENT;

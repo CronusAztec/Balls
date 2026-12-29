@@ -856,7 +856,9 @@ dialog.ui-dialog[open] {
     border-bottom: 1px solid var(--color-line);
     padding: 12px;
   }
+  /* (never sideways: a tooltip's box that is not showing counted towards the width, so a finger dragged the panel 26 px off) */
   .studio-panel-body {
+    overflow-x: hidden;
     padding: 16px;
   }
   .studio-panel-foot {
@@ -1093,6 +1095,15 @@ dialog.ui-dialog[open] {
     .export-result[data-whole] .export-result-sub {
       white-space: normal;
     }
+    /* (--- plate-redesign --- the done line shows whole on that tap or not at all: cut short it was "· Expo…", which says
+       nothing. It stays in the status for a screen reader) */
+    .export-result:not([data-whole]) .export-result-line {
+      display: inline-block;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+    }
   }
   /* --- plate-redesign --- (a phone held sideways: a 9:16 frame of 203 to 240 px) the words above the buttons */
   @container export-result (width < 20rem) {
@@ -1196,6 +1207,16 @@ dialog.ui-dialog[open] {
       height: auto;
       border-radius: 0;
       background: var(--color-ink);
+    }
+    /* (one current tab: another block that is open too is plain ink, without the bar, the weight and the ground) */
+    .studio-rail-item.studio-rail-under[aria-pressed="true"]:not(:hover) {
+      background: none;
+    }
+    .studio-rail-item.studio-rail-under[aria-pressed="true"] {
+      font-weight: 400;
+    }
+    .studio-rail-item.studio-rail-under[aria-pressed="true"]::after {
+      content: none;
     }
     .studio-panel {
       grid-area: panel;
@@ -1311,6 +1332,8 @@ dialog.ui-dialog[open] {
       margin-inline: -6px;
       padding-inline: 6px;
       padding-bottom: 6px;
+      /* (a control the keyboard reaches keeps its whole focus ring at the column's edge) */
+      scroll-padding-block: 6px;
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-width: thin;
@@ -1698,6 +1721,7 @@ dialog.ui-dialog[open] {
        on a narrow phone, so every name of the three languages shows whole) */
     .stage-row {
       position: relative;
+      container: stage-row / inline-size;
       display: flex;
       height: 44px;
       flex: none;
@@ -1758,6 +1782,11 @@ dialog.ui-dialog[open] {
     .stage-row-time[aria-expanded="true"] > svg {
       rotate: 180deg;
     }
+    /* (the recording's dot takes its room from the gaps, not from the mode's name: "Clásic|o" held sideways) */
+    .stage-row-time:has(.stage-row-dot) {
+      gap: 4px;
+      padding-inline: 4px;
+    }
     .stage-row-dot {
       width: 8px;
       height: 8px;
@@ -1765,6 +1794,32 @@ dialog.ui-dialog[open] {
       border-radius: 50%;
       background: var(--color-danger);
       animation: var(--animate-rec);
+    }
+    /* (a narrow row, on a phone of 320 px or one of 640 or 667 px held sideways: the mode's name takes the room of the clip's
+       length, which the run's notes hold too, and stands on up to three small lines, so names are neither cut nor broken in a word) */
+    @container stage-row (width < 330px) {
+      .stage-row-mode {
+        padding-inline-end: 0;
+        gap: 4px;
+        font-size: var(--text-sm);
+        line-height: 1.1;
+      }
+      .stage-row-name {
+        -webkit-line-clamp: 3;
+      }
+      .stage-row-time {
+        padding-inline: 4px 8px;
+      }
+      .stage-row-more {
+        display: none;
+      }
+      .stage-row-time .stage-clip-len {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
     }
     /* (the bar: every button a 44 px target, its word a screen reader's) */
     .studio-transport {
@@ -1903,6 +1958,10 @@ dialog.ui-dialog[open] {
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    /* (a field brought into view above the on-screen keyboard keeps its whole focus ring) */
+    .studio-panel-body :is(input, select, textarea) {
+      scroll-margin-block: 12px;
+    }
     .studio-panel-body > .studio-panel-foot {
       margin: 16px -16px -16px;
     }
@@ -1995,6 +2054,10 @@ dialog.ui-dialog[open] {
       display: flex;
       flex-direction: column-reverse;
     }
+    /* (the bar's own line takes a px of its 56: a button of 56 lost the foot of its focus ring) */
+    .studio-rail-item {
+      height: 55px;
+    }
     .studio-rail {
       position: static;
       height: var(--studio-rail-h);
@@ -2019,6 +2082,10 @@ dialog.ui-dialog[open] {
     .studio[data-keyboard] .studio-panel {
       height: var(--studio-desk-h);
     }
+    /* (while the panel is searched the sheet covers the frame and the bar, from the header down to the keyboard) */
+    .studio[data-keyboard="search"] .studio-panel {
+      height: calc(100svh - 56px - var(--studio-kb));
+    }
     /* (the bar: two rows of the same height in every state. The second row is the foot line, the speeds while a run plays,
        or a running fast export's readout; a finished run's dock and a finished clip's result lie over it, fixed) */
     .studio-transport {
@@ -2039,7 +2106,9 @@ dialog.ui-dialog[open] {
     .studio-transport > .studio-footline {
       flex-direction: column;
       justify-content: center;
-      overflow: hidden;
+      /* (cut 4 px outside the box, so the watermark link keeps its focus ring) */
+      overflow: clip;
+      overflow-clip-margin: 4px;
     }
     .studio-transport > .stage-speeds {
       gap: 12px;
@@ -2210,6 +2279,11 @@ dialog.ui-dialog[open] {
       margin: 0;
       animation-duration: 0s;
     }
+    /* (--- plate-redesign --- grown upwards over the bar it covers all of it, not all but the buttons' top edges) */
+    .studio:not(.studio-sheet-open) .export-result[data-whole] {
+      min-height: 105px;
+      border-top: 1px solid var(--color-line);
+    }
     .studio:not(.studio-sheet-open) .export-result > * {
       animation: var(--animate-appear);
     }
@@ -2237,6 +2311,11 @@ dialog.ui-dialog[open] {
       padding-bottom: var(--studio-rail-h);
     }
     .studio-stage-column:has(.export-result) .run-dock {
+      display: none;
+    }
+    /* (and to a running export: its readout with Cancel is the bar's second row, which the dock lies over. Exporting a
+       finished run showed no progress and offered no Cancel) */
+    .studio-stage-column:has([data-fast-export="running"]) .run-dock {
       display: none;
     }
     /* --- studio-first-open --- (the skeleton: no sheet) */
@@ -2355,6 +2434,17 @@ dialog.ui-dialog[open] {
     .studio-transport [data-fast-export="running"] svg {
       display: none;
     }
+    /* (as wide as the frame the frame count was cut in its word: the per cent and Cancel stay, at the readout's two ends) */
+    .studio-transport [data-fast-export="running"] > div {
+      justify-content: space-between;
+    }
+    .studio-transport span[data-export-detail] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
     .studio-rail {
       grid-area: rail;
       position: static;
@@ -2411,6 +2501,13 @@ dialog.ui-dialog[open] {
     .studio[data-keyboard] .studio-desk {
       height: calc(var(--studio-h) - var(--studio-kb));
       min-height: 132px;
+    }
+    /* (searched, it takes the row's place too, so a result shows between the field and the keyboard) */
+    .studio[data-keyboard="search"] .studio-desk {
+      position: relative;
+      z-index: 6;
+      background: var(--color-bg);
+      padding-top: 0;
     }
     /* --- studio-first-open --- (the skeleton's desk holds its rail: both are the grid's own items there) */
     [data-studio-skeleton] .studio-desk {
@@ -2781,6 +2878,47 @@ header:has([inert] [data-pending]) {
   box-shadow: inset 0 -2px 0 var(--color-ink);
 }
 
+/* --- plate-redesign --- A dialog's room between the screen's sides: 16 px clear of each, or a notch's inset where that is more
+   (the same at both sides, so the box stays centred). */
+.ui-dialog {
+  --dialog-room: calc(100vw - 2 * max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)));
+}
+/* (a dialog that lists what its field finds ends above the on-screen keyboard: ui/Dialog.tsx, aboveKeyboard. The palette opens
+   with the keyboard, so on a phone it stands at the top edge from the start; a phone's bottom sheet stands on the keyboard) */
+@media (pointer: coarse) {
+  .ui-dialog[data-above-keyboard][data-placement="top"] {
+    --dialog-top: 12vh;
+    margin-top: var(--dialog-top);
+    max-height: min(560px, 100dvh - var(--dialog-top) - max(12vh, var(--dialog-kb, 0px) + 8px));
+  }
+  .ui-dialog[data-above-keyboard][data-placement="center"] {
+    max-height: min(760px, 100dvh - 32px - var(--dialog-kb, 0px));
+  }
+  .ui-dialog[data-above-keyboard][data-placement="center"][style*="--dialog-kb"] {
+    margin-bottom: calc(var(--dialog-kb) + 16px);
+  }
+  @media (width < 640px), (height <= 500px) {
+    .ui-dialog[data-above-keyboard][data-placement="top"] {
+      --dialog-top: max(8px, env(safe-area-inset-top, 0px));
+      max-height: min(560px, 100dvh - var(--dialog-top) - 8px - var(--dialog-kb, 0px));
+    }
+  }
+  .ui-dialog[data-above-keyboard][data-placement="bottom"] {
+    margin-bottom: var(--dialog-kb, 0px);
+  }
+  @media (width < 640px) {
+    .ui-dialog[data-above-keyboard][data-placement="center"][style*="--dialog-kb"] {
+      margin-bottom: var(--dialog-kb);
+    }
+  }
+}
+
+/* --- plate-redesign --- Over the on-screen keyboard a search's results begin at once: the field says that they are results, and
+   clears them. */
+.studio[data-keyboard="search"] .studio-results-head {
+  display: none;
+}
+
 /* --- plate-redesign --- Unlayered on purpose, so it wins over the utilities of markup that the layouts below 1024 px share:
    the canvas has no corner radius inside the format's frame (its box is clipped by the frame, and a 16:9 frame shows it whole). */
 /* (at every width: below 1024 px the frame is the format's shape too) */
@@ -2877,9 +3015,32 @@ header:has([inert] [data-pending]) {
   .studio-sheet-open .studio-transport:has(.stage-speeds) :is(button, [data-fast-export]) {
     flex: none;
   }
+  /* (a short phone: while a sheet is open the header gives the frame its 56 px, so the world a setting changes is about 174 px
+     wide at 360 x 640, not 118. Only what stands above the bar moves up: the studio keeps its height and the canvas its size) */
+  @media (height <= 700px) {
+    [data-ground="plate"]:has(.studio-sheet-open) > header {
+      visibility: hidden;
+    }
+    .studio-main:has(.studio-sheet-open) {
+      margin-top: -56px;
+    }
+    .studio-sheet-open .stage-row {
+      margin-top: env(safe-area-inset-top, 0px);
+    }
+  }
   /* (a link the keyboard reaches under the studio stops above the tab bar, which is fixed over the page's foot) */
   [data-ground="plate"]:has(.studio) :is(a, button, summary):not(.studio *, header *) {
     scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  /* (and the page's last line, the copyright and the version, ends above the bar: there is nothing below it to scroll to) */
+  [data-ground="plate"]:has(.studio) footer {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  /* (under 360 px the word would send Copy share link to a line of its own: the square alone) */
+  @media (width < 360px) {
+    .studio-transport [data-stop-word] {
+      display: none;
+    }
   }
   /* (the page behind an open sheet does not scroll) */
   html:has(.studio-sheet-open) {
@@ -2926,7 +3087,7 @@ header:has([inert] [data-pending]) {
   }
   .studio-transport {
     grid-template-columns: 140px;
-    grid-template-rows: 44px 32px auto;
+    grid-template-rows: 52px 32px auto;
   }
   .studio-transport > .ml-auto {
     grid-area: 3 / 1;
@@ -2940,6 +3101,11 @@ header:has([inert] [data-pending]) {
   .studio-transport > :first-child > .flex > :first-child {
     flex: 1 1 0;
   }
+  /* (three lines of 14 px: "Uruchom symulację ponownie") */
+  .studio-transport > :first-child :is(button, [data-start-room]):not(.run-dock *) {
+    height: 52px;
+    padding-block: 0;
+  }
   .stage-speeds > [role="group"] {
     flex: 1 1 0;
   }
@@ -2952,7 +3118,7 @@ header:has([inert] [data-pending]) {
   .stage-speeds > [role="group"] > button:first-child {
     border-left: 0;
   }
-  .studio-transport :is(button, [data-start-room], [data-find-room]):not(.studio-footline *, .stage-speeds *) {
+  .studio-transport :is(button, [data-start-room], [data-find-room]):not(.studio-footline *, .stage-speeds *, .run-dock *) {
     height: auto;
     min-height: 40px;
     justify-content: flex-start;
@@ -2973,7 +3139,7 @@ header:has([inert] [data-pending]) {
     white-space: normal;
   }
   .run-dock {
-    top: 56px;
+    top: 64px;
     width: 140px;
     height: 32px;
     flex-direction: row;
@@ -2981,6 +3147,7 @@ header:has([inert] [data-pending]) {
   .run-dock > button {
     min-width: 0;
     height: 32px;
+    min-height: 32px;
     flex: 1 1 0;
     padding: 0;
   }
@@ -3024,6 +3191,19 @@ header:has([inert] [data-pending]) {
   .studio-transport button:has([data-word="restart"][data-word-off]) {
     padding-inline: 12px;
   }
+  /* (Record Video is its icon where a running export's readout needs the room: studio/transportWords.ts) */
+  .studio-transport [data-word-wide][data-word-off] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* (and the speeds of the waiting run go where its icon is not enough: 1024 px) */
+  .studio-transport .stage-speeds[data-room-off] {
+    display: none;
+  }
 }
 /* --- plate-redesign --- Forced colours (Windows high contrast): the page's grounds, pictures and shadows go, and with them every
    state that was a fill. The slider gets its track and knob back, the switch its knob, and what is on, chosen or current takes
@@ -3050,15 +3230,21 @@ header:has([inert] [data-pending]) {
   .gallery-tab {
     border-bottom-color: Canvas;
   }
+  /* (.studio-rail-under: a group that is open under the one the panel shows. The rail marks one) */
   :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track,
   input[type="checkbox"].switch:checked,
-  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], :has(> .switch-track)),
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], .studio-rail-under, :has(> .switch-track)),
   :checked ~ .chip-mode,
   :checked ~ .gallery-tab {
     forced-color-adjust: none;
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
+  }
+  /* (a count or a mark inside keeps no colour of its own there) */
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], .studio-rail-under, :has(> .switch-track)) *,
+  :checked ~ :is(.chip-mode, .gallery-tab) * {
+    color: inherit;
   }
   :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track .switch-knob,
   input[type="checkbox"].switch:checked::after {

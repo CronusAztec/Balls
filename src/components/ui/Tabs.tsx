@@ -94,7 +94,10 @@ export default function TabStrip({
     else if (e.key === "End") next = items.length - 1;
     if (next < 0) return;
     e.preventDefault();
-    refs.current[next]?.focus();
+    const el = refs.current[next];
+    el?.focus();
+    // (the browser scrolls to a focused item only when none of it shows: on a phone's bar it stood half or wholly past the edge)
+    if (el) revealInStrip(el);
   };
   return (
     <div role="toolbar" aria-label={label} aria-orientation={orientation} className={className}>

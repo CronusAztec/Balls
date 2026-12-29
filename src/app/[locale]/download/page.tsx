@@ -9,6 +9,7 @@ import { DESKTOP_VERSION, PORTABLE_ASSET, SETUP_ASSET, latestAssetUrl } from "@/
 import { appReleaseId } from "@/content/changelogId"; // --- site-nav --- the anchor of this version's notes
 import { buttonClass } from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation"; // --- legal-copy ---
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { PLANS, formatUsd } from "@/lib/billing/config"; // --- legal-copy --- the price in the free note comes from the plans
 
 /*
@@ -92,10 +93,10 @@ export default async function DownloadPage({ params }: { params: Promise<{ local
                   {fix("downloadVersion", { version: DESKTOP_VERSION })}
                 </span>
                 <Link href={`/changelog#${appReleaseId(DESKTOP_VERSION)}`} className={`${textLink} ${touchLink}`} data-testid="download-whats-new">
-                  {whatsNew("title", { version: DESKTOP_VERSION })}
+                  {pageLine(locale, whatsNew("title", { version: DESKTOP_VERSION })) /* --- polish-spacing --- */}
                 </Link>
               </p>
-              <p className="mt-0.5">{fix("downloadModelNote")}</p>
+              <p className="mt-0.5">{pageLine(locale, fix("downloadModelNote"))}</p>
             </div>
           </div>
           {/* --- legal-copy --- what the download costs and what the free version lacks, and the Terms and Privacy links right under the buttons */}

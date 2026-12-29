@@ -55,7 +55,7 @@ export default function UnlockDialog({ feature, onClose }: { feature: ProFeature
   // A licence that arrives while the dialog is open (claimed in another tab, restored) unlocks at once: the dialog says so.
   const unlocked = entitlement.status === "pro";
   return (
-    <Dialog onClose={onClose} title={t("dialog.title")} closeLabel={t("dialog.close")} id="unlock-dialog" className="w-[min(760px,calc(100vw-32px))]" bodyClassName="p-4 sm:p-6">
+    <Dialog onClose={onClose} title={t("dialog.title")} closeLabel={t("dialog.close")} id="unlock-dialog" className="w-[min(760px,var(--dialog-room))]" bodyClassName="p-4 sm:p-6">
       <div className="space-y-5" data-testid="unlock-dialog" data-unlock-feature={feature ?? ""} data-unlocked={unlocked ? "1" : "0"}>
         {/* the focus lands on the reason, not on the email field (a phone would open its keyboard at once) */}
         <div className="max-w-[38rem] space-y-1.5 outline-none" data-autofocus="" data-no-ring="" tabIndex={-1}>

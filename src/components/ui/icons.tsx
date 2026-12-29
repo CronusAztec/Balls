@@ -63,6 +63,12 @@ export const IconRecord = (p: IconProps) => (
     <circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none" />
   </Icon>
 );
+/** --- plate-redesign --- The end of a recording where the button has no room for its words (the studio's bar below 1024 px). */
+export const IconStop = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5.5" y="5.5" width="9" height="9" fill="currentColor" stroke="none" />
+  </Icon>
+);
 export const IconBolt = (p: IconProps) => (
   <Icon {...p}>
     <path d="M11.2 2.5 4.6 11h5l-.9 6.5 6.7-8.5h-5z" />

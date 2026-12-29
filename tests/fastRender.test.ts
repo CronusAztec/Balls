@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AUDIO_CHUNK_FRAMES,
@@ -16,6 +18,7 @@ import {
   avcLevel,
   exportDurationSec,
   exportFormatCandidates,
+  expectedExportFrames,
   exportFrameIndex,
   exportProgress,
   fnv1a,
@@ -305,6 +308,17 @@ describe("fast export: progress, speed and reproducibility", () => {
     expect(exportProgress("frames", Number.NaN)).toBe(exportProgress("frames", 0));
     expect(realtimeFactor(30, 10_000)).toBe(3);
     expect(realtimeFactor(30, 0)).toBe(0);
+  });
+
+  // --- plate-redesign --- a finished run's export counted to the Clip Length and jumped from a third of the bar to its end
+  it("counts a finished run's export to the run's own end, and never past the clip's", () => {
+    expect(expectedExportFrames(30, undefined, 60)).toBe(1800);
+    expect(expectedExportFrames(30, 9.5, 60)).toBe(570);
+    expect(expectedExportFrames(30, 84, 60)).toBe(1800);
+    for (const unknown of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) expect(expectedExportFrames(30, unknown, 30)).toBe(900);
+    // the mix, the captions and the slow motion's room are laid out on the clip's length as before: only the count reads the run's
+    const source = fs.readFileSync(path.join(process.cwd(), "src/lib/recording/fastRender.ts"), "utf8");
+    expect(source.match(/options\.expectedSec/g)).toHaveLength(1);
   });
 
   it("seeds the visual randomness from the run's seed", () => {

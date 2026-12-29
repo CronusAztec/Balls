@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
 import { IconCheck, IconClose, IconCopy, IconDownload, IconUpload } from "@/components/ui/icons";
@@ -9,6 +9,7 @@ import { fastExportDoneLine, type FastExportState } from "../sections/FastExport
 import { downloadExport } from "@/lib/recording/fastRender";
 import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
 import { formatBytes } from "@/lib/project";
+import { pageWritten, withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { modeNeighbours, OPEN_SETTING_EVENT } from "@/lib/siteDesign";
 import { StageModeContext, stepToMode } from "./StageStrip";
 
@@ -101,7 +102,8 @@ const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /** The result of the last clip. `onCopyLink` null: the page's settings are no longer the clip's, so no link can replay it. */
 export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false, onNewRun = null, next = false }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean; /** The run has ended with its seed pinned: New run, as the run end offers it (null: not) */ onNewRun?: (() => void) | null; /** The run has ended: Next mode, as the run end offers it */ next?: boolean }) {
-  const t = useTranslations("FastExport");
+  const locale = useLocale();
+  const t = withPageNumbers(useTranslations("FastExport"), locale);
   const sim = useTranslations("Simulator");
   const controls = useTranslations("Controls");
   // (Copy link to this run turns into a tick for 2 s, as the run-end dock's does: the "Link copied" chip may be off the screen)
@@ -116,6 +118,9 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
   // where no row cuts it
   const speeds = result.speeds?.map((speed) => `${speed}x`).join(", ");
   const line = result.detail ? fastExportDoneLine(t, result.detail) : speeds ? t("recordedAt", { speeds }) : null;
+  // --- plate-redesign --- the length and the size with the page's decimal mark ("15,2 s · 8,4 MB" in Polish and Spanish)
+  const length = result.durationSec === null ? null : pageWritten(`${one(result.durationSec)} s`, locale);
+  const size = pageWritten(formatBytes(result.bytes), locale);
   const dot = result.name.lastIndexOf(".");
   const icon = "min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11";
   // (S2 review) where the row cuts the done line short, a tap on the words shows it whole (globals.css), and another cuts it again
@@ -163,9 +168,9 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
           </p>
           <p className="export-result-sub">
             <span className="export-result-meta num">
-              {result.durationSec !== null && `${one(result.durationSec)} s · `}
+              {length && `${length} · `}
               {speeds && `${speeds} · `}
-              {formatBytes(result.bytes)}
+              {size}
               {result.watermarked !== false && <WatermarkBadge compact quiet /* (the foot line under the bar says it in words) */ />}
             </span>
           </p>
@@ -212,10 +217,10 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
         </p>
         <p className="export-result-sub" title={line ?? undefined}>
           <span className="export-result-meta num">
-            {result.durationSec !== null && `${one(result.durationSec)} s · `}
+            {length && `${length} · `}
             {speeds && `${speeds} · `}
-            {formatBytes(result.bytes)}
-            {result.watermarked !== false && <WatermarkBadge compact /* --- free-watermark --- (a Free clip carries the watermark) */ />}
+            {size}
+            {result.watermarked !== false && <WatermarkBadge compact quiet /* --- free-watermark --- (a Free clip carries the watermark: said, not drawn, as in the notes column) */ />}
           </span>
           {line && <span className="export-result-line">{line}</span>}
         </p>

@@ -52,8 +52,8 @@
     "pause": "Pausa",
     "restartSimulation": "Reiniciar simulación",
     "ready": "Listo para iniciar la simulación",
-    "readyToStartSimulationFor": "Listo para iniciar una simulación de {duration} s",
-    "doNotChangeSettingsWarning": "No cambies los ajustes durante la reproducción para mantener la precisión de la simulación.",
+    "readyToStartSimulationFor": "Encontrada. Esta partida dura {duration} s.",
+    "doNotChangeSettingsWarning": "Cambiar un ajuste cambia la partida.",
     "startSimulator": "Iniciar simulador",
     "stopRecordingTooltip": "Detener la grabación y exportar el vídeo",
     "restartTooltip": "Reiniciar (R)",
@@ -387,6 +387,7 @@
     "colorTrailTip": "Rastro arcoíris de tono cambiante detrás de la pelota.",
     "reactiveBg": "Fondo reactivo",
     "reactiveBgTip": "El fondo pulsa y cambia de color con cada rebote.",
+    "houseNoGlow": "Lámina no dibuja brillo, pulsos ni rastro arcoíris. Elige otro tema para usarlos.",
     "cameraFollow": "Cámara que sigue",
     "cameraFollowTip": "Desplaza suavemente la vista para mantener la pelota centrada.",
     "cinematic": "Director dramático",
@@ -2757,7 +2758,7 @@
     },
     "conveyor": {
       "name": "Cinta transportadora",
-      "description": "Una cinta deja caer una bola nueva en los anillos cada pocos segundos. Cada una tiene que encontrar su salida."
+      "description": "Una cinta deja caer una pelota nueva en los anillos cada pocos segundos. Cada una tiene que encontrar su salida."
     },
     "orbGrid": {
       "name": "Esferas saltarinas",
@@ -4998,7 +4999,7 @@
     "homeRun": "{mode}",
     "play": "Jugar la semilla de hoy",
     "streak": "{days, plural, one {# día seguido} other {# días seguidos}}",
-    "barActive": "Reto diario n.º {number} · {mode} · semilla {seed}",
+    "barActive": "Reto diario n.º {number} · {mode}",
     "resultTitle": "Reto diario n.º {number} completado",
     "resultTime": "{seconds} s",
     "resultInvite": "Envía la misma semilla a tus amigos y comparad vuestras partidas.",
@@ -5253,7 +5254,7 @@
         "2": "Llena tres rectángulos con las doce formas de cinco cuadrados, o completa y limpia líneas de un pozo de Tetris."
       },
       "bullseye": {
-        "1": "Cuántas bolas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
+        "1": "Cuántas pelotas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
         "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
         "3": "La diana se desliza a izquierda y derecha y arrastra las pelotas clavadas en ella."
       },
@@ -6253,7 +6254,7 @@
       "continueLast": "Sigue donde lo dejaste",
       "closeSettings": "Cerrar los ajustes",
       "paletteTitle": "Buscar ajustes, grupos y modos",
-      "palettePlaceholder": "Ir a un ajuste, un grupo o un modo…",
+      "palettePlaceholder": "Ajuste, grupo o modo…",
       "paletteSections": "Grupos",
       "paletteControls": "Ajustes",
       "paletteEmpty": "Nada coincide con «{query}».",
@@ -6268,16 +6269,19 @@
       "makeClipNote": "Con un toque planifica una partida que termina a tiempo, añade un gancho y ajusta la duración.",
       "makeClipStartNote": "Con un toque encuentra una partida de este modo que termina a tiempo y ajusta la duración.",
       "makeClipLoopNote": "Con un toque reproduce el bucle propio de este modo desde el inicio, listo para grabar.",
+      "makeClipDailyNote": "Desactivado mientras el reto diario está en la página.",
       "makeClipReady": "Clip listo: {mode}, {seconds, plural, one {# segundo} other {# segundos}}",
       "aboutMode": "Sobre este modo",
       "aboutSetting": "Acerca de este ajuste",
       "length": "Duración",
       "stateReady": "Listo. Pulsa Iniciar o Espacio.",
+      "stateReadyTouch": "Listo. Pulsa Iniciar.",
+      "stop": "Detener",
       "statePlaying": "En marcha.",
       "statePaused": "En pausa.",
       "stateRecording": "Grabando. {now} de {total}.",
       "stateFlash": "Esta partida puede tener luces intermitentes.",
-      "footFormat": "MP4 si el navegador lo admite. Si no, WebM.",
+      "footFormat": "MP4 o WebM, según el navegador.",
       "runNotes": "Esta partida",
       "closeNotes": "Cerrar las notas de la partida"
     },
@@ -6877,7 +6881,7 @@
   "Watermark": {
     "tag": "Marca de agua",
     "noteRecording": "Grabando en el plan gratuito: este vídeo lleva la marca de agua de {siteName}.",
-    "footNote": "Los clips gratuitos llevan una pequeña marca de agua.",
+    "footNote": "Un clip gratis lleva marca de agua.",
     "remove": "Quitar la marca de agua",
     "liveTagTip": "Plan gratuito: las simulaciones y los vídeos llevan una pequeña marca de agua. Pro la quita.",
     "liveNote": "Plan gratuito: el simulador y los vídeos que grabes o exportes aquí llevan una pequeña marca de agua de {siteName}."

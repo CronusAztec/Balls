@@ -4,7 +4,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } 
 import { useMessages, useTranslations } from "next-intl";
 import Dialog from "@/components/ui/Dialog";
 import Kbd from "@/components/ui/Kbd";
-import { IconChevronRight, IconSearch } from "@/components/ui/icons";
+import { IconChevronRight, IconClose, IconSearch } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { paletteMatches, type PaletteEntry } from "@/lib/siteDesign";
 import { findLabGame, labGamesOf, type LabGame } from "@/lib/modeSearch"; // --- lab-game-search ---
@@ -95,7 +95,7 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
 
   let lastList: ReturnType<typeof listOf> | null = null;
   return (
-    <Dialog title={t("studio.paletteTitle")} hideTitle closeLabel={t("dialog.close")} onClose={onClose} placement="top" initialFocus={inputRef} bodyClassName="flex flex-col">
+    <Dialog title={t("studio.paletteTitle")} hideTitle closeLabel={t("dialog.close")} onClose={onClose} placement="top" aboveKeyboard initialFocus={inputRef} bodyClassName="flex flex-col">
       {/* --- palette-focus --- (round five sweep) the field draws no ring of its own (it is the dialog's whole head): the line
           under it turns to the ink while it has the focus, so a keyboard user sees where the typing goes */}
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4 transition-colors duration-150 focus-within:border-ink">
@@ -117,11 +117,15 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
           }}
           onKeyDown={onKeyDown}
           data-no-ring=""
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-ink-3 outline-none"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink text-ellipsis placeholder:text-ink-3 outline-none"
           autoComplete="off"
           spellCheck={false}
         />
-        <Kbd>Esc</Kbd>
+        {/* --- plate-redesign --- (a touch screen has no Esc: a close button stands in the key's place) */}
+        <Kbd className="[@media(pointer:coarse)]:hidden!">Esc</Kbd>
+        <button type="button" data-dialog-close="" onClick={onClose} aria-label={t("dialog.close")} className="-mr-3 hidden h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink [@media(pointer:coarse)]:inline-flex">
+          <IconClose />
+        </button>
       </div>
       <div ref={listRef} id={`${id}-list`} role="listbox" aria-label={t("studio.paletteTitle")} className="min-h-0 flex-1 overflow-y-auto">
         {total === 0 && <p className="px-4 py-8 text-md text-ink-2">{t("studio.paletteEmpty", { query })}</p>}
@@ -176,7 +180,7 @@ export default function CommandPalette({ entries, icons, onChoose, onClose }: { 
           );
         })}
       </div>
-      <div className="hidden shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2.5 text-xs text-ink-3 sm:flex">
+      <div className="hidden shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2.5 text-xs text-ink-3 sm:flex [@media(pointer:coarse)]:hidden!" /* (the keys: not on a touch screen) */>
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd>

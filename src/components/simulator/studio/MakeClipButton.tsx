@@ -36,6 +36,8 @@ export interface MakeClipProps {
    * press makes the same clip, so a made one keeps the button's own words instead of "Another clip".
    */
   asIs: boolean;
+  /** --- plate-redesign --- The daily challenge is on the page: the line under the button says that this is why it is off. */
+  daily: boolean;
 }
 
 export default function MakeClipButton({ make, variant = "primary", size = "md", block = false, className, testId, buttonRef }: { make: MakeClipProps; variant?: ButtonVariant; size?: ButtonSize; block?: boolean; className?: string; testId: string; buttonRef?: Ref<HTMLButtonElement> /* --- make-clip-start --- (A-g4 review) the page moves a press's focus back to it */ }) {

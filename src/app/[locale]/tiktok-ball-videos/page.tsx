@@ -70,7 +70,7 @@ export default async function TikTokPage({ params }: { params: Promise<{ locale:
       </section>
       <div className="not-prose border-t border-line pt-8">
         {/* --- site-nav --- (the label may wrap: in Polish and Spanish it is wider than a 320 px screen) */}
-        <PlayLink href={`/simulator?${startQuery("classic")}`} className={buttonClass({ variant: "primary", size: "xl", wrap: true })} data-track="cta_click" data-track-id="tiktok_cta">
+        <PlayLink href={`/simulator?${startQuery("classic")}`} className={buttonClass({ variant: "primary", size: "xl", wrap: true, className: "text-balance" })} data-track="cta_click" data-track-id="tiktok_cta">
           {t("cta")}
           <IconArrowRight size={16} />
         </PlayLink>

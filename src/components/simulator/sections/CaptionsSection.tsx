@@ -79,12 +79,15 @@ function ButtonRow<T extends string>({ t, values, labels, value, onChange, ariaL
   );
 }
 
+/** A caption's second in the page's words ("3.5s", in Polish and Spanish "3,5 s"). */
+const captionSecs = (t: Translate, v: number) => t("captionSeconds", { value: v.toFixed(1).replace(/\.0$/, "") });
+
 /** The edit form of one caption. */
 function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: Caption; index: number; onChange: (patch: Partial<Caption>) => void }) {
   const n = index + 1;
   const field = textField(caption.type);
   const setStyle = (patch: Partial<CaptionStyle>) => onChange({ style: { ...caption.style, ...patch } });
-  const secs = (v: number) => t("captionSeconds", { value: v.toFixed(1).replace(/\.0$/, "") });
+  const secs = (v: number) => captionSecs(t, v);
   const id = `caption-${index}`;
   return (
     <div className="space-y-3 pt-2">
@@ -220,7 +223,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
                                     <span className="font-medium shrink-0">{t(label.labelKey)}</span>
                   {preview && <span className="text-ink-3 text-xs truncate">{preview}</span>}
                   <span className="ml-auto text-ink-3 text-xs shrink-0 tabular-nums">
-                    {caption.start.toFixed(1).replace(/\.0$/, "")}s → {isOpenEnded(caption) ? "∞" : `${caption.end.toFixed(1).replace(/\.0$/, "")}s`}
+                    {captionSecs(t, caption.start)} → {isOpenEnded(caption) ? "∞" : captionSecs(t, caption.end)}
                   </span>
                 </button>
                 <button type="button" onClick={() => remove(i)} aria-label={t("captionRemove", { n: i + 1 })} className="shrink-0 px-1.5 py-1 text-ink-3 hover:text-danger transition-colors text-sm cursor-pointer">

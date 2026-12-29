@@ -230,9 +230,9 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 aria-pressed={s.particleStyle === style}
                 aria-label={t(PARTICLE_LABELS[style])}
                 title={t(PARTICLE_LABELS[style])}
-                className={`flex flex-col items-center gap-0.5 ${segCell(s.particleStyle === style)}`}
+                className={`${segCell(s.particleStyle === style)} px-0.5!` /* --- plate-redesign --- (words alone, and the longest, "Burbujas", whole in the 320 px panel) */}
               >
-                <span className="truncate max-w-full">{t(PARTICLE_LABELS[style])}</span>
+                <span className="block truncate">{t(PARTICLE_LABELS[style])}</span>
               </button>
             ))}
           </div>

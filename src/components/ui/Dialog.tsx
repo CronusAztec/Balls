@@ -27,6 +27,11 @@ export interface DialogProps {
   initialFocus?: RefObject<HTMLElement | null>;
   /** The close button's name (translated; the button is left out with `hideTitle` – Esc and the scrim close it). */
   closeLabel: string;
+  /**
+   * --- plate-redesign --- The box ends above the on-screen keyboard (a dialog with a field that lists what it finds): on a touch
+   * screen the visual viewport's loss is on the box as --dialog-kb, and globals.css takes it off its height.
+   */
+  aboveKeyboard?: boolean;
   /** Extra content on the header's right, before the close button. */
   headerAside?: ReactNode;
   id?: string;
@@ -34,8 +39,8 @@ export interface DialogProps {
 
 const PLACEMENT: Record<NonNullable<DialogProps["placement"]>, string> = {
   center:
-    "m-auto w-[min(960px,calc(100vw-32px))] max-h-[min(760px,calc(100dvh-32px))] rounded-md border max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
-  top: "mx-auto mt-[12vh] mb-auto w-[min(640px,calc(100vw-32px))] max-h-[min(560px,calc(100dvh-24vh))] rounded-md border",
+    "m-auto w-[min(960px,var(--dialog-room))] max-h-[min(760px,calc(100dvh-32px))] rounded-md border max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0",
+  top: "mx-auto mt-[12vh] mb-auto w-[min(640px,var(--dialog-room))] max-h-[min(560px,calc(100dvh-24vh))] rounded-md border",
   bottom: "mt-auto mb-0 mx-0 w-full max-w-none max-h-[85dvh] rounded-t-md border-t",
   right: "ml-auto mr-0 my-0 h-dvh max-h-none w-[min(360px,100vw)] rounded-none border-l",
 };
@@ -57,7 +62,7 @@ function holdPage(): () => void {
   };
 }
 
-export default function Dialog({ onClose, title, hideTitle = false, children, className, bodyClassName, placement = "center", initialFocus, closeLabel, headerAside, id }: DialogProps) {
+export default function Dialog({ onClose, title, hideTitle = false, children, className, bodyClassName, placement = "center", initialFocus, closeLabel, aboveKeyboard = false, headerAside, id }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const onCloseRef = useRef(onClose);
@@ -87,6 +92,21 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const dialog = ref.current;
+    const view = window.visualViewport;
+    if (!aboveKeyboard || !dialog || !view) return;
+    const read = () => {
+      // (a pinch zoom makes the visual viewport smaller too: at its scale it is whole; and a browser bar is no keyboard)
+      const covered = Math.round(window.innerHeight - view.height * view.scale);
+      if (covered >= 120) dialog.style.setProperty("--dialog-kb", `${covered}px`);
+      else dialog.style.removeProperty("--dialog-kb");
+    };
+    read();
+    view.addEventListener("resize", read);
+    return () => view.removeEventListener("resize", read);
+  }, [aboveKeyboard]);
+
   return (
     <dialog
       ref={ref}
@@ -94,13 +114,14 @@ export default function Dialog({ onClose, title, hideTitle = false, children, cl
       aria-modal="true"
       aria-labelledby={titleId}
       data-placement={placement}
+      data-above-keyboard={aboveKeyboard || undefined}
       className={cx("ui-dialog fixed inset-0 overflow-hidden border-line-strong bg-surface-1 p-0 text-ink backdrop:bg-transparent", PLACEMENT[placement], className)}
       onMouseDown={(e) => {
         // A press on the scrim (the dialog element itself, outside its content) closes it.
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
     >
-      <div className={cx("flex max-h-[inherit] h-full flex-col", (placement === "center" || placement === "bottom") && "max-sm:pb-[env(safe-area-inset-bottom)]")}>
+      <div className={cx("flex max-h-[inherit] h-full flex-col", (placement === "center" || placement === "bottom") && "max-sm:pb-[env(safe-area-inset-bottom)]", placement === "bottom" && "px-[max(env(safe-area-inset-left),env(safe-area-inset-right))]", placement === "right" && "pr-[env(safe-area-inset-right)]" /* --- plate-redesign --- (clear of a notch at the side: the sheet's ground still reaches the edge) */)}>
         {hideTitle ? (
           <h2 id={titleId} className="sr-only">
             {title}

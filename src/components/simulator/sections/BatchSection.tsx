@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
 import { ProgressLine, rowBtn, rowIconBtn, Searchable, selectClass, Toggle, segBox, segCell, SliderRow, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
@@ -12,7 +13,7 @@ import type { BatchJobState, BatchPanelProps } from "../useBatchRender";
 import { IconDownload } from "@/components/ui/icons"; // --- site-redesign ---
 import UncapNumberField, { type NumberFieldProps } from "../NumberField"; // --- uncap-all --- (--- review fix (uncap-all) --- the sweep's fields too)
 import { rulesForRange } from "../unlimitedSlider";
-import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
+import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
 export type { BatchPanelProps } from "../useBatchRender";
 
@@ -101,7 +102,7 @@ function JobRow({ job, index, current, progress, t, b, games, onDownload }: { jo
 }
 
 export default function BatchSection({ t, search, matches, batch }: { t: Translate; search: string; matches: Matcher; batch: BatchPanelProps }) {
-  const b = useTranslations("BatchRender");
+  const b = withPageNumbers(useTranslations("BatchRender"), useLocale());
   const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a job's Mode Lab game, by its own name)
   const { definition: d, onDefinitionChange: set, list, run } = batch;
   const busy = run.status === "running" || run.status === "stopping";
@@ -238,8 +239,9 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               className={buttonClass({ block: true, wrap: true })}
             >
               {b("start")}
-              <WatermarkBadge /* --- free-watermark --- */ />
+              <WatermarkBadge quiet /* --- free-watermark --- */ />
             </button>
+            <FreeClipsLine />
             {batch.supported === false && <p className="text-xs text-warn leading-snug">{b("unsupported")}</p>}
           </div>
         )}

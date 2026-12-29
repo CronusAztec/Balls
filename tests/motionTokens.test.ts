@@ -119,8 +119,8 @@ describe("the desk holds still (--- steady-desk ---)", () => {
     // under the state line, beside the frame and in the notes sheet
     expect(sim).toContain('{!isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}');
     for (const l of ["en", "pl", "es"]) expect(JSON.parse(read(`messages/${l}.json`)).Simulator.doNotChangeSettingsWarning.length, l).toBeGreaterThan(20);
-    // (the words stay: two smoke checks quote them)
-    expect(JSON.parse(read("messages/en.json")).Simulator.doNotChangeSettingsWarning).toBe("Please do not change settings during playback to ensure simulation accuracy.");
+    // (--- plate-redesign --- one plain sentence. Two smoke checks quote it)
+    expect(JSON.parse(read("messages/en.json")).Simulator.doNotChangeSettingsWarning).toBe("Changing a setting changes the run.");
   });
 
   it("the strip keeps a slot for the pinned seed's dot: the dot shows and is named only while the seed is pinned", () => {

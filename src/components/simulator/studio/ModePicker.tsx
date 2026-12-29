@@ -31,7 +31,7 @@ export default function ModePicker({ current, onClose }: { current: ModeId; onCl
   const labWords = labGameNames(blueprints, useLocale()); // --- mode-search --- (round three, fix: and the English names off en)
   const labGames = useMemo(() => labGamesOf(blueprints), [blueprints]); // --- lab-game-search ---
   return (
-    <Dialog title={t("studio.modePicker")} closeLabel={t("dialog.close")} onClose={onClose} placement="center" initialFocus={focusRef} className="h-[min(760px,calc(100dvh-32px))]">
+    <Dialog title={t("studio.modePicker")} closeLabel={t("dialog.close")} onClose={onClose} placement="center" aboveKeyboard initialFocus={focusRef} className="h-[min(760px,calc(100dvh-32px))]">
       <ModesOverview interactive variant="picker" current={current} onPicked={onClose} focusRef={focusRef} surpriseLabel={controls("flSurprise")} searchWords={{ blueprint: labWords }} labGames={labGames} />
     </Dialog>
   );

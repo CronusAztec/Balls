@@ -16,6 +16,11 @@ import { useLayoutEffect, type RefObject } from "react";
  * A word is a <span data-word="fast | share | find | restart" className="data-[word-off]:sr-only">; the fitter only sets and
  * removes data-word-off and data-room-off, attributes React never writes, so a render keeps what the fitter decided until the
  * fitter runs.
+ * --- plate-redesign --- From 1024 px the bar is one line that never wraps, and a running fast export's readout is wider than
+ * the button it replaces: the bar ran on under the settings panel, Cancel and Copy share link with it. There the readout is
+ * its icon, the percentage and Cancel first (`data-export-detail`: its track, then its frame count, come back where they fit),
+ * the room held for a run's controls goes, and Record Video falls to its icon if the line is still too long. Where that is not
+ * enough (1024 px, a tablet held sideways) the speeds of the run on the stage go too, as they do below 1024 px: it waits meanwhile.
  */
 
 /** The bar's words, best first: the first to show and the last to go (Restart's, a run's own, last of all). */
@@ -31,6 +36,11 @@ export const ROOM_OFF = "data-room-off";
 
 /** A button (or anything inside one) marked `data-word-steady` changes no word's room: its new words are never longer (Link copied). */
 export const WORD_STEADY = "data-word-steady";
+
+/** --- plate-redesign --- The parts of a running export's readout that show only where the one-line bar has room for them. */
+export const EXPORT_DETAIL = "data-export-detail";
+/** From this width the bar is one line that does not wrap (globals.css). */
+const ONE_LINE_BAR = "(min-width: 1024px)";
 
 interface Box {
   top: number;
@@ -73,8 +83,9 @@ const fits = (bar: WordBar) => onOneLine(Array.from(bar.children, (c) => c.getBo
  * later, shorter one try). None while a fast export's progress takes the room, and none where even the icons wrap (a phone).
  * The room of a run's controls (data-run-room, before and after a run) stays when the bar holds it on one line with every
  * word off, so the words are those a playing run gets; otherwise it goes (data-room-off). Returns the words shown.
+ * --- plate-redesign --- `oneLine`: the bar that never wraps (from 1024 px), where a running export's readout is fitted too.
  */
-export function fitTransportWords(bar: WordBar): TransportWord[] {
+export function fitTransportWords(bar: WordBar, oneLine = false): TransportWord[] {
   const labels = Array.from(bar.querySelectorAll("[data-word]")).sort((a, b) => rank(a) - rank(b));
   for (const label of labels) label.setAttribute(WORD_OFF, "");
   const room = bar.querySelector(`[${RUN_ROOM}]`) as WordLabel | null;
@@ -82,7 +93,26 @@ export function fitTransportWords(bar: WordBar): TransportWord[] {
     room.removeAttribute(ROOM_OFF);
     if (!fits(bar)) room.setAttribute(ROOM_OFF, "");
   }
-  if (bar.querySelector('[data-fast-export="running"]') || !fits(bar)) return [];
+  // --- plate-redesign --- (what the one-line bar takes away while an export runs is back in every other state)
+  const exporting = !!bar.querySelector('[data-fast-export="running"]');
+  const record = bar.querySelector('[data-word-wide="record"]') as WordLabel | null;
+  const details = exporting ? Array.from(bar.querySelectorAll(`[${EXPORT_DETAIL}]`)) : [];
+  const speeds = bar.querySelector(".stage-speeds") as WordLabel | null;
+  record?.removeAttribute(WORD_OFF);
+  speeds?.removeAttribute(ROOM_OFF);
+  for (const detail of details) detail.removeAttribute(WORD_OFF);
+  if (exporting && oneLine) {
+    room?.setAttribute(ROOM_OFF, "");
+    for (const detail of details) detail.setAttribute(WORD_OFF, "");
+    if (!fits(bar)) record?.setAttribute(WORD_OFF, "");
+    if (!fits(bar)) speeds?.setAttribute(ROOM_OFF, "");
+    // (the track, the last in the page, before the wider frame count)
+    for (const detail of details.reverse()) {
+      detail.removeAttribute(WORD_OFF);
+      if (!fits(bar)) detail.setAttribute(WORD_OFF, "");
+    }
+  } else if (exporting) return [];
+  if (!fits(bar)) return [];
   const shown: TransportWord[] = [];
   for (const label of labels) {
     label.removeAttribute(WORD_OFF);
@@ -111,7 +141,7 @@ export function useTransportWords(ref: RefObject<HTMLElement | null>): void {
     let frame = 0;
     let gone = false;
     const fit = () => {
-      if (!gone) fitTransportWords(bar);
+      if (!gone) fitTransportWords(bar, window.matchMedia(ONE_LINE_BAR).matches);
     };
     const fitSoon = () => {
       cancelAnimationFrame(frame);

@@ -304,13 +304,18 @@ export function searchKeyShown(key: string, p: PanelShown, multipliers: boolean)
 export const SETTING_SEARCH_WORDS: Readonly<Record<string, Record<SearchLocale, string>>> = {
   ballColor: { en: "colour color", pl: "kolor barwa", es: "color" },
   wallColor: { en: "colour color ring", pl: "kolor barwa pierścień", es: "color anillo" },
-  colorTrail: { en: "colour", pl: "kolor", es: "color" },
+  // (--- plate-redesign --- a block of several rows answers to every row's own name: Ball Glow and Wall Glow stand under
+  // Trails, Reactive BG under Color Trail. tests/siteRedesign.test.ts reads the names out of the messages)
+  trails: { en: "ball wall glow light", pl: "poświata piłki ścian blask", es: "brillo de las pelota paredes luz" },
+  colorTrail: { en: "colour reactive bg background", pl: "kolor reaktywne tło", es: "color fondo reactivo" },
+  themeBackground: { en: "colour color", pl: "kolor tła", es: "color de" },
+  paintBeatSource: { en: "manual bpm", pl: "ręczne", es: "" },
   themeTrail: { en: "color", pl: "kolor", es: "color" },
   theme: { en: "look style colours colors", pl: "wygląd styl kolory", es: "aspecto estilo colores" },
   ballSize: { en: "big small radius", pl: "duża mała promień", es: "grande pequeña radio" },
   ballSpeed: { en: "fast slow", pl: "szybko wolno szybkość", es: "rápido lento" },
   videoDuration: { en: "length clip seconds long", pl: "długość klip sekundy", es: "longitud clip segundos" },
-  videoResolution: { en: "format size vertical aspect", pl: "format rozmiar pion proporcje", es: "formato tamaño vertical proporción" },
+  videoResolution: { en: "format size vertical aspect recording", pl: "format rozmiar pion proporcje nagrania", es: "formato tamaño vertical proporción de grabación" },
   topText: { en: "hook title headline caption text", pl: "haczyk tytuł nagłówek napis tekst", es: "gancho título titular texto" },
   bottomText: { en: "caption subtitle text", pl: "napis podpis tekst", es: "subtítulo texto" },
   customWatermark: { en: "logo", pl: "logo znak", es: "logo marca" },
@@ -326,4 +331,14 @@ export function settingSearchWords(key: string, locale: string): string {
   if (!words) return "";
   const own = (SEARCH_LOCALES as readonly string[]).includes(locale) && locale !== "en" ? words[locale as SearchLocale] : "";
   return own ? `${own} ${words.en}` : words.en;
+}
+
+// --- panel-search-words --- (round five sweep) every word typed is found on its own, in any order: "loop clip" found nothing
+// in a loop mode (the query was one substring). A query of one word, or a phrase in a label, finds what it found
+/** Whether the panel's search finds a control: each word of the query in its key, its label or its search words. */
+export function settingMatches(query: string, key: string, label: string, locale: string): boolean {
+  const words = settingSearchWords(key, locale).split(" ").filter(Boolean);
+  const lowLabel = label.toLowerCase();
+  const lowKey = key.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => lowKey.includes(term) || lowLabel.includes(term) || words.some((word) => word.includes(term)));
 }
