@@ -119,14 +119,15 @@ describe("the one predicate: does this run want the house look?", () => {
     for (const value of [{ themeId: "" }, { themeId: "Plate" }, { themeId: "neon" }, {}, null, undefined]) expect(isHouseLook(value)).toBe(false);
   });
 
-  it("is drawn where a mode's renderer has the look: Classic and its ring family so far, each a mode of the catalog", () => {
-    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch", "grow", "lines", "paint", "portal", "powerLayers", "multipliers", "colourSort", "conveyor", "drop", "beatDrop", "beatMachine", "songRing", "vortex", "pendulum", "polyrhythm", "doublePendulum", "orbGrid", "starChords", "hoops", "ellipseFoci", "battle", "territory", "stringBattle", "landClaim", "ctf", "maze", "race", "paddle", "journey", "blueprint", "runner", "fightLeague"]);
+  it("is drawn where a mode's renderer has the look: every mode of the catalog, all fifty", () => {
+    expect([...HOUSE_MODES]).toEqual(["classic", "accumulation", "multiply", "target", "shatter", "colorMatch", "grow", "lines", "paint", "portal", "powerLayers", "multipliers", "colourSort", "conveyor", "drop", "beatDrop", "beatMachine", "songRing", "vortex", "pendulum", "polyrhythm", "doublePendulum", "orbGrid", "starChords", "hoops", "ellipseFoci", "battle", "territory", "stringBattle", "landClaim", "ctf", "maze", "race", "paddle", "journey", "blueprint", "runner", "fightLeague", "mergeRing", "perfectFit", "glass", "spiralGlass", "bullseye", "brickRebuild", "box", "collide", "illusion", "waveTank", "sandPlate", "drawingMachine"]);
     for (const mode of HOUSE_MODES) {
       expect(MODE_IDS as readonly string[], mode).toContain(mode);
       expect(houseLookDraws(mode), mode).toBe(true);
     }
-    // a mode that paints its own stage or its own HUD plays its own look in the theme's colours until its renderer has the look
-    for (const mode of ["drawingMachine", "Fightleague", "Runner", "Paint", "Classic", "", null, undefined]) expect(houseLookDraws(mode), String(mode)).toBe(false);
+    expect([...HOUSE_MODES].sort()).toEqual([...MODE_IDS].sort());
+    // a word that is no mode's id asks for nothing
+    for (const mode of ["Fightleague", "Runner", "Paint", "Classic", "", null, undefined]) expect(houseLookDraws(mode), String(mode)).toBe(false);
     for (const mode of MODE_IDS) expect(houseLookDraws(mode), mode).toBe(HOUSE_MODES.includes(mode));
   });
 

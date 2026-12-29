@@ -2,6 +2,10 @@ import { FINAL_HOLD_MS, TIER_EMBLEMS, inChute, tierColor, tierEmblem, type Merge
 import type { Ball } from "@/lib/physics/types";
 import type { LiveHud } from "@/lib/watermark/liveLayout";
 import { GLOW_REACH, defaultCanvasFactory, fillStrokeGlow, plainOf, plainTransform, rgbOfHex, type CanvasFactory, type Matrix2D } from "./mergeRingGlow";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type: Archivo, not the system's sans-serif)
+import { drawHousePieces, drawHouseWiden, houseNoteColor, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
  * Canvas drawing of Merge Ring (feature merge-ring, lib/physics/modes/mergeRing.ts). The canvas calls, per frame:
@@ -19,6 +23,15 @@ import { GLOW_REACH, defaultCanvasFactory, fillStrokeGlow, plainOf, plainTransfo
  * (`LadderCache`, redrawn when a tier lights up), and the halos and the final form's flash draw their glow as a gradient
  * annulus with the blur's profile (`fillStrokeGlow()` of mergeRingGlow.ts) – the same pixels within a few levels. The HUD's
  * lines are bitmaps too (`TextSprite`: no font switch a frame).
+ *
+ * --- plate-redesign --- In the house look (the theme "plate": ringHouseRenderer.ts `houseFrame()`) the rim is one bone
+ * line at the look's weight, open at the chute, and a tier is a flat disc on the ramp, the first vermilion and the
+ * final form bone (`mergeRingHouseTier()`; the canvas draws the discs, Canvas.tsx): no dark body, no emblem, no tint
+ * inside the ring. A merge throws one 3 px ring and a few flat pieces in the new tier's colour, the final form strikes
+ * the rim, and the overflow's warning is one vermilion line across the opening, filling from both chute walls as its
+ * clock runs. The title, the merges, the tier's name, the ladder and the caption are not drawn: the top tier of all the
+ * tiers is the head block's counter, FINAL FORM and OVERFLOW its verdicts (Canvas.tsx). In every other look the drawing
+ * is as it was, in the shared type.
  */
 
 export interface MergeRingRenderOptions {
@@ -46,18 +59,23 @@ export interface MergeRingLabels {
   finalSub: (merges: number, seconds: string) => string;
   overflowTitle: string;
   overflowSub: (top: string, merges: number) => string;
+  /** --- plate-redesign --- The labels of the house look's counter and result: "top tier" over 4 / 7, "merges" over 34. */
+  topTier?: string;
+  mergesLabel?: string;
 }
 
 export const DEFAULT_MERGE_RING_LABELS: MergeRingLabels = {
-  title: "MERGE RING",
+  title: "Merge ring",
   caption: "Will it merge into its final form?",
-  merges: (n) => `MERGES ${n}`,
-  top: "TOP",
+  merges: (n) => `Merges ${n}`,
+  top: "Top",
   tier: (k) => TIER_NAMES[Math.max(0, Math.min(TIER_NAMES.length - 1, k - 1))],
-  finalTitle: "FINAL FORM",
+  finalTitle: "Final form.",
   finalSub: (merges, seconds) => `${merges} merges in ${seconds}s`,
-  overflowTitle: "OVERFLOW",
+  overflowTitle: "Overflow.",
   overflowSub: (top, merges) => `Top tier ${top} after ${merges} merges`,
+  topTier: "top tier",
+  mergesLabel: "merges",
 };
 
 /** The English tier names (the page's labels translate them). */
@@ -100,6 +118,17 @@ export function warningLevel(view: Pick<MergeRingView, "danger" | "risk" | "over
 }
 // --- end merge-ring-staged ---
 const TWO_PI = Math.PI * 2;
+
+// --- plate-redesign --- the house look's tiers and events
+/** A merge's flat pieces, how far they fly and how long they are (× the radius the pair had), how much the rim swells as the final form lands (× its weight, on top of 1), and the weight of the overflow's line as its clock runs (× the line). */
+export const HOUSE_MERGE = { pieces: 8, reach: 1.9, length: 0.28, rim: 1.4, warn: 2 } as const;
+
+/** The house look's colour of tier `tier` of `tiers`: the ramp, the first tier vermilion, the final form bone. */
+export function mergeRingHouseTier(tier: number, tiers: number): string {
+  const n = Math.max(2, Math.round(tiers) || 2);
+  return houseNoteColor((Math.max(1, Math.min(n, Math.round(tier) || 1)) - 1) / (n - 1));
+}
+// --- end plate-redesign ---
 
 /** The hue (degrees) of the rim at `angle` (radians) at time `timeMs`: the colours run once around and turn slowly. */
 export function rimHue(angle: number, timeMs: number): number {
@@ -870,6 +899,8 @@ export class MergeRingLayer {
   drawWorld(ctx: CanvasRenderingContext2D, view: MergeRingView, opts: MergeRingRenderOptions) {
     const L = view.layout;
     if (!L) return;
+    const house = houseFrame(); // --- plate-redesign ---
+    if (house) return this.drawHouseWorld(ctx, view, house);
     const now = view.timeMs;
     const R = L.radius;
     // The opening: the arc between the chute walls (around straight up).
@@ -944,6 +975,64 @@ export class MergeRingLayer {
       ctx.shadowBlur = 0;
     }
     ctx.restore();
+  }
+
+  // --- plate-redesign --- the house look, under the balls: the rim as one bone line at the look's weight, open at the chute
+  // and struck with the run's start (`h.line` carries it); the final form strikes it once more. No tint, no flash.
+  private drawHouseWorld(ctx: CanvasRenderingContext2D, view: MergeRingView, h: HouseFrame) {
+    const L = view.layout!;
+    const R = L.radius;
+    const half = Math.asin(Math.min(1, L.chuteHalf / R));
+    const struck = view.finalMs >= 0 ? houseStruck(view.timeMs + this.timeOffsetMs - view.finalMs, FLASH_MS) : 0;
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.lineCap = "butt";
+    ctx.lineWidth = h.line * houseSwell(struck, HOUSE_MERGE.rim);
+    ctx.strokeStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(L.cx, L.cy, R, -Math.PI / 2 + half, -Math.PI / 2 - half + TWO_PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** --- plate-redesign --- The house look's colour of `ball`: its tier's place on the ramp (null for a ball that has no tier: the canvas keeps its own). */
+  houseBallColor(view: MergeRingView, ball: Pick<Ball, "id">): string | null {
+    const tier = view.tierOf.get(ball.id);
+    return tier === undefined ? null : mergeRingHouseTier(tier, view.settings.tiers);
+  }
+
+  // --- plate-redesign --- the house look's warning: one vermilion line across the opening, at the look's weight and
+  // fuller the nearer the pile is, and at twice that weight from both chute walls in as the overflow's clock runs
+  // (closed: the overflow), a little heavier on every heartbeat. No wash in the chute.
+  private drawHouseWarning(ctx: CanvasRenderingContext2D, view: MergeRingView, h: HouseFrame) {
+    const L = view.layout!;
+    const level = warningLevel(view);
+    if (level <= 0.05) return;
+    const beat = view.timeMs - view.beatMs;
+    const pulse = beat >= 0 && beat < HEART_PULSE_MS ? 1 - beat / HEART_PULSE_MS : 0;
+    const x0 = L.cx - L.chuteHalf;
+    const x1 = L.cx + L.chuteHalf;
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = CLIP.vermilion;
+    ctx.globalAlpha = 0.4 + 0.6 * level;
+    ctx.lineWidth = h.line;
+    ctx.beginPath();
+    ctx.moveTo(x0, L.openY);
+    ctx.lineTo(x1, L.openY);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const fill = view.overflowMs >= 0 ? 1 : Math.min(1, view.risk);
+    if (fill > 0) {
+      const reach = 0.5 * (x1 - x0) * fill;
+      ctx.lineWidth = h.line * (HOUSE_MERGE.warn + 0.5 * pulse);
+      ctx.beginPath();
+      ctx.moveTo(x0, L.openY);
+      ctx.lineTo(x0 + reach, L.openY);
+      ctx.moveTo(x1, L.openY);
+      ctx.lineTo(x1 - reach, L.openY);
+      ctx.stroke();
+    }
   }
 
   // --- merge-ring-staged ---
@@ -1044,6 +1133,25 @@ export class MergeRingLayer {
     const L = view.layout;
     if (!L) return;
     const now = view.timeMs + this.timeOffsetMs; // (review fix B4: the pulse at the in-between time)
+    const house = houseFrame();
+    if (house) {
+      // --- plate-redesign --- the house look: the canvas drew every ball as a flat disc in its tier's colour; only the final
+      // form is drawn again here, at its pulse (a ball with a face, an emoji or a picture keeps what the canvas drew)
+      if (!opts.darkBodies || view.finalMs < 0) return;
+      for (const ball of balls) {
+        if (ball.id !== view.finalId) continue;
+        const scale = pulseScale(now - view.finalMs);
+        if (scale <= 1) continue;
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = mergeRingHouseTier(view.tierOf.get(ball.id) ?? view.settings.tiers, view.settings.tiers);
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.radius * scale, 0, TWO_PI);
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     for (const ball of balls) {
@@ -1077,6 +1185,24 @@ export class MergeRingLayer {
     const L = view.layout;
     if (!L) return;
     const now = view.timeMs + this.timeOffsetMs; // (review fix B4: the halos at the in-between time)
+    const house = houseFrame();
+    if (house) {
+      // --- plate-redesign --- the house look: the warning line, then every merge as one 3 px ring out of the pair's place and
+      // a few flat pieces, in the colour of the tier that came out
+      ctx.save();
+      ctx.shadowBlur = 0;
+      this.drawHouseWarning(ctx, view, house);
+      ctx.restore();
+      for (let i = 0; i < view.haloMs.length; i++) {
+        const age = now - view.haloMs[i];
+        if (!(age >= 0) || age >= HALO_MS) continue;
+        const color = mergeRingHouseTier(view.haloTier[i], view.settings.tiers);
+        const r = view.haloR[i];
+        drawHouseWiden(ctx, view.haloX[i], view.haloY[i], age, r, HALO_GROWTH * r, color, house.hair, HALO_MS);
+        drawHousePieces(ctx, view.haloX[i], view.haloY[i], age, HOUSE_MERGE.pieces, 31 * i + view.haloTier[i], HOUSE_MERGE.reach * r, HOUSE_MERGE.length * r, house.hair, color);
+      }
+      return;
+    }
     let m: ReturnType<typeof plainTransform> | undefined;
     ctx.save();
     this.drawWarning(ctx, view); // --- merge-ring-staged ---
@@ -1112,7 +1238,7 @@ export class MergeRingLayer {
     const box = this.hudBox;
     box.captionTop = Infinity;
     box.ladderW = 0;
-    if (!L) return;
+    if (!L || houseFrame()) return; // (--- plate-redesign --- the house look: the head block says it)
     const side = L.side;
     const fs = Math.max(11, 0.03 * side);
     const top = L.top + 0.02 * side + inset;
@@ -1193,11 +1319,12 @@ export class MergeRingLayer {
     if (fs !== this.fontFs || cfs !== this.fontCfs) {
       this.fontFs = fs;
       this.fontCfs = cfs;
-      this.fonts.title = `800 ${(0.8 * fs).toFixed(1)}px sans-serif`;
-      this.fonts.merges = `700 ${(0.75 * fs).toFixed(1)}px sans-serif`;
-      this.fonts.top = `800 ${(0.7 * fs).toFixed(1)}px sans-serif`;
-      this.fonts.tier = `900 ${(1.05 * fs).toFixed(1)}px sans-serif`;
-      this.fonts.caption = `600 ${cfs.toFixed(1)}px sans-serif`;
+      // (--- plate-redesign --- the shared type)
+      this.fonts.title = textFont(Number((0.8 * fs).toFixed(1)), 800);
+      this.fonts.merges = textFont(Number((0.75 * fs).toFixed(1)), 700);
+      this.fonts.top = textFont(Number((0.7 * fs).toFixed(1)), 800);
+      this.fonts.tier = textFont(Number((1.05 * fs).toFixed(1)), 900);
+      this.fonts.caption = textFont(Number(cfs.toFixed(1)), 600);
     }
     return this.fonts;
   }

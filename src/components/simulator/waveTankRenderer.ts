@@ -1,4 +1,7 @@
 import type { WaveTankView } from "@/lib/physics/modes/waveTank";
+import { CLIP, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- wave-tank --- Wave Tank's picture (lib/physics/modes/waveTank.ts runs it), drawn in world px under the page's camera:
@@ -65,6 +68,41 @@ export function pillarFlash(view: Pick<WaveTankView, "climax" | "changeSec" | "c
   return Math.max(fadeIn, fadeChord);
 }
 // --- end pillar-flash ---
+// --- plate-redesign --- the house look (lib/clipLook.ts): the water in flat steps of grey, nothing lit
+/** How much of the look's dim grey each of the water's six steps holds (the darkest is the ground itself). */
+export const WT_HOUSE_WATER = [0, 0.12, 0.26, 0.42, 0.6, 0.8] as const;
+/** How much of the wall colour each of the pillars' four steps holds over the look's ghost grey. */
+export const WT_HOUSE_PILLARS = [0, 0.3, 0.62, 1] as const;
+/** A bell is lit from this level (the layer's `litBells`): vermilion, as large as it is loud; under it a small ghost dot. */
+export const WT_HOUSE_BELL_LIT = 0.25;
+/** A point source's radius (share of the square), and how much larger it is as it pushes and at the start's strike. */
+export const WT_HOUSE_SOURCE_RADIUS = 0.014;
+export const WT_HOUSE_SOURCE_PUSH = 0.45;
+export const WT_HOUSE_SOURCE_STRUCK = 0.7;
+/** The start: the pillars stand up once the wave has crossed this share of the water to them. */
+export const WT_HOUSE_RISE_FROM = 0.5;
+/** The house look's colours of a frame: the water's steps, the ridge lines (trough, slope, crest) and the pillars' steps. */
+export interface WaveTankHouseColors {
+  water: readonly string[];
+  lines: readonly string[];
+  pillars: readonly string[];
+}
+const houseColorsKept = new Map<string, WaveTankHouseColors>();
+/** Those colours on `ground` with walls of `color` (kept per pair: nothing is mixed per frame). */
+export function waveTankHouseColors(color: string = CLIP.bone, ground: string = CLIP.ground): WaveTankHouseColors {
+  const key = `${color}|${ground}`;
+  let kept = houseColorsKept.get(key);
+  if (!kept) {
+    kept = {
+      water: WT_HOUSE_WATER.map((share) => clipMix(ground, CLIP.dim, share)),
+      lines: [CLIP.ghost, CLIP.dim, color],
+      pillars: WT_HOUSE_PILLARS.map((share) => clipMix(CLIP.ghost, color, share)),
+    };
+    houseColorsKept.set(key, kept);
+  }
+  return kept;
+}
+// --- end plate-redesign ---
 /** Height of a ridge per unit of amplitude (tank widths), and the most |u| a ridge shows (spikes past it are cut). */
 export const WT_HEIGHT = 0.045;
 export const WT_HEIGHT_CLIP = 6;
@@ -203,6 +241,10 @@ export class WaveTankLayer {
   private lineSteps = new Uint8Array(0);
   private readonly edges: number[] = [];
   private readonly proj = {} as WaveTankProjection;
+  /** --- plate-redesign --- The house look's colours of the frame being drawn (null: the mode's own look). */
+  private flat: WaveTankHouseColors | null = null;
+  /** --- plate-redesign --- How far the pillars have stood up (0 to 1): 1 but for the house look's start. */
+  private rise = 1;
 
   /** The whole tank at simulation time `t` (s): the ridges back to front with the wall among them, then the screen and the bells. */
   drawStage(ctx: CanvasRenderingContext2D, view: WaveTankView, t: number, opts: WaveTankRenderOptions) {
@@ -217,6 +259,13 @@ export class WaveTankLayer {
     const side = view.frame.side;
     const line = Math.max(1 / Math.max(1, opts.dpr), (1.6 * side) / 720);
     const lines = view.source === "line";
+    const house = houseFrame(); // --- plate-redesign ---
+    this.flat = house ? waveTankHouseColors(house.color, house.ground) : null;
+    // (the run's start: the water past the wall lies still through the start's hold, then the wave crosses the tank to the
+    // screen as the strike settles, and the pillars stand up as it arrives: the first event of a clip in the look)
+    const arrived = house ? 1 - house.struck : 1;
+    const from = lines ? view.barrierZ1 : view.barrierZ0;
+    this.rise = house ? Math.max(0, Math.min(1, (arrived - WT_HOUSE_RISE_FROM) / (1 - WT_HOUSE_RISE_FROM))) : 1;
     let wallDrawn = !lines;
     this.ridgesDrawn = 0;
     this.strokes = 0;
@@ -226,9 +275,9 @@ export class WaveTankLayer {
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     // the tank's glass side edges, under everything
-    ctx.strokeStyle = WT_LOOK.edge;
-    ctx.lineWidth = 1.5 * line;
-    ctx.globalAlpha = 0.7;
+    ctx.strokeStyle = house ? CLIP.ghost : WT_LOOK.edge;
+    ctx.lineWidth = house ? house.hair : 1.5 * line;
+    ctx.globalAlpha = house ? 1 : 0.7;
     ctx.beginPath();
     for (const x of SIDES) {
       projectTank(p, x, 0, view.sourceZ, PT);
@@ -249,27 +298,188 @@ export class WaveTankLayer {
       lastBase = baseY;
       if (!wallDrawn && z > view.barrierZ1) {
         // --- review fix (D1) --- the wave-maker after the last ridge behind the wall: their crests no longer cover it
-        this.drawSource(ctx, view, p, line, t);
-        this.drawWall(ctx, view, p, line, t);
+        if (house) this.houseBarrier(ctx, view, p, t, house); // --- plate-redesign ---
+        else {
+          this.drawSource(ctx, view, p, line, t);
+          this.drawWall(ctx, view, p, line, t);
+        }
         wallDrawn = true;
       }
       // the face reaches down to where the next ridge's deepest trough can be; the front one's down to the front edge (or its
       // own trough, when it dips under it): under it is the screen
       const bottom = r < R - 1 ? projectTank(p, 0, -WT_HEIGHT * this.dipOf(view, r + 1), view.ridgeZ[r + 1], PT).y + 2 * line : -1;
-      const light = this.drawRidge(ctx, view, p, r, line, bottom, lines && z < view.barrierZ0);
+      const still = arrived < 1 && z > from && (z - from) / Math.max(1e-6, view.depth - from) > arrived; // --- plate-redesign --- (the wave has not reached this ridge yet)
+      const light = this.drawRidge(ctx, view, p, r, line, bottom, lines && z < view.barrierZ0, still);
       lightSum += light;
       lightCount++;
     }
     this.waterLight = lightCount > 0 ? lightSum / lightCount : 0;
     if (!wallDrawn) {
-      this.drawSource(ctx, view, p, line, t);
-      this.drawWall(ctx, view, p, line, t);
+      if (house) this.houseBarrier(ctx, view, p, t, house); // --- plate-redesign ---
+      else {
+        this.drawSource(ctx, view, p, line, t);
+        this.drawWall(ctx, view, p, line, t);
+      }
     }
+    // --- plate-redesign --- the house look: the sources, the screen and the bells flat
+    if (house) {
+      if (!lines) this.houseSources(ctx, view, p, t, house);
+      this.drawScreen(ctx, view, p, side, line, t, house);
+      this.houseBells(ctx, view, p, t, side, house);
+      ctx.restore();
+      return;
+    }
+    // --- end plate-redesign ---
     if (!lines) this.drawPointSources(ctx, view, p, side, t);
     this.drawScreen(ctx, view, p, side, line, t);
     this.drawBells(ctx, view, p, t, side, opts);
     ctx.restore();
   }
+
+  // --- plate-redesign --- the house look
+  /**
+   * The wave-maker and the wall: the paddle a flat face with the bar along its top in the wall colour at the look's line
+   * (the start's strike is on it), heavier as it pushes; the wall a flat slab that waits in the wall colour mixed into the
+   * ground and is struck to the whole colour by a section change, when every gap throws a few flat pieces. No light in
+   * the gaps: the water coming through them is the picture.
+   */
+  private houseBarrier(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, t: number, h: HouseFrame) {
+    const pulse = 0.5 + 0.5 * Math.cos(2 * Math.PI * view.frequency * t);
+    const lift = WT_SOURCE_LIFT * WT_HEIGHT;
+    const w0 = projectTank(p, -0.5, 0, view.sourceZ, PT);
+    const w0x = w0.x;
+    const w0y = w0.y;
+    const w1 = projectTank(p, 0.5, 0, view.sourceZ, PT2);
+    const w1x = w1.x;
+    const w1y = w1.y;
+    const a = projectTank(p, -0.5, lift, view.sourceZ, PT);
+    const ax = a.x;
+    const ay = a.y;
+    const b = projectTank(p, 0.5, lift, view.sourceZ, PT2);
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    ctx.fillStyle = h.waiting;
+    ctx.beginPath();
+    ctx.moveTo(w0x, w0y);
+    ctx.lineTo(w1x, w1y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(ax, ay);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = h.color;
+    ctx.lineWidth = h.line * (1 + WT_SOURCE_PULSE * pulse);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    this.strokes++;
+    // the wall
+    const z0 = view.barrierZ0;
+    const z1 = view.barrierZ1;
+    const hTop = WT_WALL_HEIGHT;
+    const half = view.gapWidth / 2;
+    const sinceMs = view.changeSec >= 0 ? 1000 * (t - view.changeSec) : -1;
+    const struck = houseStruck(sinceMs, 1000 * WT_WALL_FLASH_SEC);
+    const edges = this.edges;
+    edges.length = 0;
+    edges.push(-0.5);
+    for (const g of view.gapX) edges.push(Math.max(-0.5, Math.min(0.5, g - half)), Math.max(-0.5, Math.min(0.5, g + half)));
+    edges.push(0.5);
+    const face = houseSettle(h.color, h.waiting, struck);
+    const top = houseSettle(h.color, clipMix(h.ground, h.color, 0.62), struck);
+    for (let i = 0; i + 1 < edges.length; i += 2) {
+      const e0 = edges[i];
+      const e1 = edges[i + 1];
+      if (!(e1 > e0)) continue;
+      ctx.fillStyle = face;
+      ctx.beginPath();
+      projectTank(p, e0, hTop, z1, PT);
+      ctx.moveTo(PT.x, PT.y);
+      projectTank(p, e1, hTop, z1, PT);
+      ctx.lineTo(PT.x, PT.y);
+      projectTank(p, e1, 0, z1, PT);
+      ctx.lineTo(PT.x, PT.y);
+      projectTank(p, e0, 0, z1, PT);
+      ctx.lineTo(PT.x, PT.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = top;
+      ctx.beginPath();
+      projectTank(p, e0, hTop, z0, PT);
+      ctx.moveTo(PT.x, PT.y);
+      projectTank(p, e1, hTop, z0, PT);
+      ctx.lineTo(PT.x, PT.y);
+      projectTank(p, e1, hTop, z1, PT);
+      ctx.lineTo(PT.x, PT.y);
+      projectTank(p, e0, hTop, z1, PT);
+      ctx.lineTo(PT.x, PT.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    if (struck > 0) {
+      const side = view.frame.side;
+      for (let i = 1; i + 1 < edges.length; i += 2) {
+        if (!(edges[i + 1] > edges[i])) continue;
+        const mid = projectTank(p, (edges[i] + edges[i + 1]) / 2, hTop, (z0 + z1) / 2, PT);
+        drawHousePieces(ctx, mid.x, mid.y, sinceMs, 5, i + 1, 0.07 * side, 0.016 * side, h.hair, h.color, -Math.PI / 2, 0.9 * Math.PI, 1000 * WT_WALL_FLASH_SEC);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Point sources (no barrier): flat vermilion discs where the gaps would be, larger as they push and struck by the run's
+   * start, as the bar is. Not the bar's wall colour: the crests round a source have it too, and a bone disc is lost in them.
+   */
+  private houseSources(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, t: number, h: HouseFrame) {
+    const pulse = 0.5 + 0.5 * Math.cos(2 * Math.PI * view.frequency * t);
+    const r = WT_HOUSE_SOURCE_RADIUS * view.frame.side * (1 + WT_HOUSE_SOURCE_PUSH * pulse + WT_HOUSE_SOURCE_STRUCK * h.struck);
+    ctx.globalAlpha = 1;
+    for (const g of view.gapX) {
+      projectTank(p, g, 0, view.barrierZ0, PT);
+      drawHouseDisc(ctx, PT.x, PT.y, r, CLIP.vermilion);
+    }
+  }
+
+  /**
+   * The bells: on a ghost hair of a rail, a vermilion dot as large as the water over it is loud (a quiet one a small ghost
+   * dot); a struck bell swells in the wall colour, throws one ring and settles. No halos.
+   */
+  private houseBells(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, t: number, side: number, h: HouseFrame) {
+    const n = view.bells;
+    const r = WT_BELL_RADIUS * side * Math.min(1, 11 / Math.max(1, n)) ** 0.5;
+    const y = p.bellY;
+    projectTank(p, -0.5, 0, view.depth, PT);
+    projectTank(p, 0.5, 0, view.depth, PT2);
+    ctx.globalAlpha = 1;
+    ctx.lineCap = "butt";
+    ctx.strokeStyle = CLIP.ghost;
+    ctx.lineWidth = h.hair;
+    ctx.beginPath();
+    ctx.moveTo(PT.x, y);
+    ctx.lineTo(PT2.x, y);
+    ctx.stroke();
+    this.litBells = 0;
+    this.flashing = 0;
+    for (let b = 0; b < n; b++) {
+      const level = Math.max(0, Math.min(1, view.bellLevel[b] ?? 0));
+      const lit = level >= WT_HOUSE_BELL_LIT;
+      if (lit) this.litBells++;
+      projectTank(p, view.bellX[b], 0, view.depth, PT);
+      const x = PT.x;
+      const sinceMs = view.bellStrikeSec[b] >= 0 ? 1000 * (t - view.bellStrikeSec[b]) : -1;
+      const struck = houseStruck(sinceMs);
+      if (sinceMs >= 0 && sinceMs < 1000 * WT_FLASH_SEC) this.flashing++;
+      // (the start: a bell lights as the wave reaches the screen, with the pillars; the count above is the water's own)
+      const shown = level * this.rise;
+      const on = shown >= WT_HOUSE_BELL_LIT;
+      const size = on ? r * (0.9 + 1.1 * shown) : 0.7 * r;
+      drawHouseWiden(ctx, x, y, sinceMs, size, size + 3.2 * r, h.color, h.hair);
+      drawHouseDisc(ctx, x, y, size * (1 + 0.5 * struck), houseSettle(h.color, on ? CLIP.vermilion : CLIP.ghost, struck));
+    }
+    ctx.globalAlpha = 1;
+  }
+  // --- end plate-redesign ---
 
   /** How deep ridge `r`'s lowest trough is (amplitude units, 0 … WT_HEIGHT_CLIP): the face behind it need reach no lower. */
   private dipOf(view: WaveTankView, r: number): number {
@@ -287,7 +497,7 @@ export class WaveTankLayer {
    * ridge, down to the front edge or its own lowest point), then its line by height (one path a step). Returns the ridge's mean
    * light step.
    */
-  private drawRidge(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, r: number, line: number, bottomAt: number, incoming: boolean): number {
+  private drawRidge(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, r: number, line: number, bottomAt: number, incoming: boolean, still = false /* --- plate-redesign --- (the house look's start: water the wave has not reached lies flat and dark) */): number {
     const S = view.samples;
     const z = view.ridgeZ[r];
     const base = r * S;
@@ -298,7 +508,7 @@ export class WaveTankLayer {
     const glow = view.glow;
     let light = 0;
     for (let s = 0; s < S; s++) {
-      let u = view.heights[base + s];
+      let u = still ? 0 : view.heights[base + s];
       if (!Number.isFinite(u)) u = 0;
       if (u > WT_HEIGHT_CLIP) u = WT_HEIGHT_CLIP;
       else if (u < -WT_HEIGHT_CLIP) u = -WT_HEIGHT_CLIP;
@@ -306,11 +516,11 @@ export class WaveTankLayer {
       pts[2 * s] = PT.x;
       pts[2 * s + 1] = PT.y;
       const g = glow.length > base + s ? glow[base + s] : 0;
-      const step = incoming ? WT_INCOMING_STEP : glowStep(Number.isFinite(g) ? g : 0, ref, WT_WATER.length);
+      const step = still ? 0 : incoming ? WT_INCOMING_STEP : glowStep(Number.isFinite(g) ? g : 0, ref, WT_WATER.length);
       gs[s] = step;
       light += step;
       // the line: a crest (the upper part of a lit swing), a slope, or a trough
-      ls[s] = u > WT_CREST_SHARE * Math.max(g, 1e-6) && (incoming || g > 0.2 * ref) ? 2 : u > 0 ? 1 : 0;
+      ls[s] = still ? 0 : u > WT_CREST_SHARE * Math.max(g, 1e-6) && (incoming || g > 0.2 * ref) ? 2 : u > 0 ? 1 : 0;
     }
     let bottom = bottomAt;
     if (bottom < 0) {
@@ -347,7 +557,7 @@ export class WaveTankLayer {
         s++;
       }
       if (!any) continue;
-      ctx.fillStyle = WT_WATER[k];
+      ctx.fillStyle = this.flat ? this.flat.water[k] : WT_WATER[k]; // --- plate-redesign --- (the house look's flat greys)
       ctx.fill();
     }
     // the line by height: troughs dim, slopes cyan, crests near white and wider
@@ -367,9 +577,9 @@ export class WaveTankLayer {
         any = true;
       }
       if (!any) continue;
-      ctx.strokeStyle = WT_LINES[k];
+      ctx.strokeStyle = this.flat ? this.flat.lines[k] : WT_LINES[k]; // --- plate-redesign ---
       // (the crests a little wider: a second, soft glow stroke under them cost a fifth of the frame in a software canvas)
-      ctx.globalAlpha = WT_STEP_ALPHA[k];
+      ctx.globalAlpha = this.flat ? 1 : WT_STEP_ALPHA[k];
       ctx.lineWidth = k === 2 ? 1.8 * line : line;
       ctx.stroke();
       this.strokes++;
@@ -521,7 +731,7 @@ export class WaveTankLayer {
    * --- wave-glow --- The screen in front of the water: WT_FRONT_COLUMNS pillars standing on the bells' rail, each as tall and
    * as bright as the water's amplitude at the front edge above it (against the row's brightest), one path a light step.
    */
-  private drawScreen(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, side: number, line: number, t: number) {
+  private drawScreen(ctx: CanvasRenderingContext2D, view: WaveTankView, p: WaveTankProjection, side: number, line: number, t: number, house: HouseFrame | null = null /* --- plate-redesign --- (the house look: flat pillars in steps of the wall colour) */) {
     const n = view.front.length;
     this.litPillars = 0;
     this.pillarFlash = 0;
@@ -536,7 +746,7 @@ export class WaveTankLayer {
     const floor = p.bellY - WT_BELL_RADIUS * side * 1.6;
     // the screen's panel: the page's colour from under the water to under the bells (the faces behind the front one reach past it)
     ctx.globalAlpha = 1;
-    ctx.fillStyle = WT_LOOK.screen;
+    ctx.fillStyle = house ? house.ground : WT_LOOK.screen;
     ctx.fillRect(left - 2 * line, Math.max(p.frontY, this.frontBottom), right - left + 4 * line, p.bellY + 3 * WT_BELL_RADIUS * side - Math.max(p.frontY, this.frontBottom));
     const tall = Math.max(2, floor - p.frontY - 3 * line);
     for (let k = 0; k < WT_PILLARS.length; k++) {
@@ -548,12 +758,21 @@ export class WaveTankLayer {
         const step = glowStep(a, ref, WT_PILLARS.length);
         if (step !== k) continue;
         if (k === 0 && q < 0.04) continue;
-        const h = tall * Math.max(0.04, q);
+        const h = tall * Math.max(0.04, q) * this.rise;
         ctx.rect(left + i * w + 0.12 * w, floor - h, 0.76 * w, h);
         any = true;
         if (k >= 2) this.litPillars++;
       }
       if (!any) continue;
+      // --- plate-redesign --- the house look: one flat fill a step, and in the climax every step that much nearer the wall colour
+      if (house && this.flat) {
+        const lift = pillarFlash(view, t);
+        ctx.fillStyle = lift > 0 ? clipMix(this.flat.pillars[k], house.color, lift) : this.flat.pillars[k];
+        ctx.globalAlpha = 1;
+        ctx.fill();
+        continue;
+      }
+      // --- end plate-redesign ---
       ctx.fillStyle = WT_PILLARS[k];
       ctx.globalAlpha = 0.25;
       ctx.fill();
@@ -562,13 +781,14 @@ export class WaveTankLayer {
     }
     // --- pillar-flash --- (round two, B8) the climax's flash: every pillar drawn above, again in white (one path)
     const flash = pillarFlash(view, t);
-    if (flash > 0) {
+    if (house) this.pillarFlash = flash; // --- plate-redesign --- (the steps carry it: no white over the pillars)
+    else if (flash > 0) {
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const a = Number.isFinite(view.front[i]) ? Math.max(0, view.front[i]) : 0;
         const q = a / ref;
         if (glowStep(a, ref, WT_PILLARS.length) === 0 && q < 0.04) continue;
-        const h = tall * Math.max(0.04, q);
+        const h = tall * Math.max(0.04, q) * this.rise;
         ctx.rect(left + i * w + 0.12 * w, floor - h, 0.76 * w, h);
       }
       ctx.fillStyle = WT_LOOK.wallFlash;
@@ -577,9 +797,9 @@ export class WaveTankLayer {
       this.pillarFlash = flash;
     }
     // the screen's base line
-    ctx.globalAlpha = 0.6;
-    ctx.strokeStyle = WT_LOOK.edge;
-    ctx.lineWidth = line;
+    ctx.globalAlpha = house ? 1 : 0.6;
+    ctx.strokeStyle = house ? CLIP.ghost : WT_LOOK.edge;
+    ctx.lineWidth = house ? house.hair : line;
     ctx.beginPath();
     ctx.moveTo(left, floor + 0.5 * line);
     ctx.lineTo(right, floor + 0.5 * line);

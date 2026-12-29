@@ -21,7 +21,7 @@
  * (Rainbow Walls) is never drawn in it, the lines are bone then (a link that names the theme and no colour, `theme=plate`
  * alone, has the link base's rainbow).
  *
- * The id asks for the look; a mode has to draw it. `houseLookDraws(mode)` says which modes do so far.
+ * The id asks for the look; a mode has to draw it. `houseLookDraws(mode)` says which modes do: all fifty.
  */
 
 /** The id of the house theme (lib/themes.ts `THEMES`; URL `theme=plate`). */
@@ -33,7 +33,7 @@ export function isHouseLook(settings: { themeId?: string | null } | null | undef
 }
 
 /**
- * The modes whose picture is drawn in the house look so far (the engine's mode names; "target" is Countdown): Classic and
+ * The modes whose picture is drawn in the house look (the engine's mode names; "target" is Countdown): Classic and
  * its ring family, then Grow, Lines, Paint and Portal. The theme's card is offered on every mode and a link may name the theme on any of them, but the look
  * is more than its colours: a head block above the world, flat shapes, the mode's own count and verdict handed to the
  * block. A mode whose renderer does none of that yet would get the head block's bands round a picture that is not in the
@@ -72,6 +72,18 @@ export const HOUSE_MODES: readonly string[] = [
   "blueprint", // (Mode Lab: blueprintHouseRenderer.ts, a Blueprint's own look decides its colours)
   "runner", // (the Beat Runner: runnerHouseRenderer.ts, a flat square on one bone ground line)
   "fightLeague", // (Fight League: fightLeague/house.ts, the chrome alone; the fight keeps its drawing)
+  "mergeRing", // (mergeRingRenderer.ts)
+  "perfectFit", // (perfectFitRenderer.ts)
+  "glass", // (glassRenderer.ts)
+  "spiralGlass", // (spiralGlassRenderer.ts)
+  "bullseye", // (bullseyeRenderer.ts)
+  "brickRebuild", // (brickRebuildRenderer.ts: its own palette, the shared type and the head block)
+  "box", // (boxRenderer.ts)
+  "collide", // (collideRenderer.ts)
+  "illusion", // (the pattern modes: illusionRenderer.ts, waveTankRenderer.ts, sandPlateRenderer.ts)
+  "waveTank",
+  "sandPlate",
+  "drawingMachine", // (drawingMachineRenderer.ts: its own paper, brass and ink, the shared type and the head block)
 ];
 
 /** Whether `mode` is drawn in the house look when a run's theme asks for it (`isHouseLook()`): a run is in the look when both hold. */

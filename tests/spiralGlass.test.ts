@@ -808,7 +808,7 @@ describe("the renderer", () => {
     expect(glassLeft({ hpLeft: 50, hpTotal: 200 })).toBe(0.25);
     expect(glassLeft({ hpLeft: 0, hpTotal: 0 })).toBe(0);
     expect(clearedSeconds({ clearedMs: 61_250 })).toBe("61.3");
-    expect(DEFAULT_SPIRAL_GLASS_LABELS.tiles(12, 216)).toBe("TILES 12/216");
+    expect(DEFAULT_SPIRAL_GLASS_LABELS.tiles(12, 216)).toBe("Tiles 12/216"); // (--- plate-redesign --- canvas words in sentence case)
     expect(DEFAULT_SPIRAL_GLASS_LABELS.count(7)).toBe("x7");
     expect(DEFAULT_SPIRAL_GLASS_LABELS.clearedSub(40, "98.2")).toContain("40");
     expect(DEFAULT_SPIRAL_GLASS_LABELS.timeoutSub(9)).toContain("9");

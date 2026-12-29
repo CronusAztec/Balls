@@ -753,7 +753,7 @@ describe("the renderer", () => {
       expect(calls.at(-1)).toBe("restore(0)");
       expect(calls.some((c) => c.startsWith("fill(") || c.startsWith("stroke("))).toBe(true);
     }
-    expect(DEFAULT_MERGE_RING_LABELS.merges(7)).toBe("MERGES 7");
+    expect(DEFAULT_MERGE_RING_LABELS.merges(7)).toBe("Merges 7"); // (--- plate-redesign --- canvas words in sentence case)
     expect(DEFAULT_MERGE_RING_LABELS.tier(7)).toBe("Crown");
     expect(DEFAULT_MERGE_RING_LABELS.finalSub(12, "31.5")).toContain("12");
     expect(DEFAULT_MERGE_RING_LABELS.overflowSub("Star", 9)).toContain("Star");

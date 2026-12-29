@@ -66,6 +66,18 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string; swa
   blueprint: { value: "00000", unit: "", label: "" }, // (a game's first HUD counter: its label is that game's, `Blueprints.<id>.hud0`, pinned in tests/houseSpecial.test.ts)
   runner: { value: "00", unit: "/ 00", label: "JdmRhythm.canvasOnBeat" },
   fightLeague: { value: "000:000", unit: "", label: "FightLeague.canvasHouseHealth" }, // (a duel at full health; two figures a side are set wider, as Capture the Flag's score)
+  mergeRing: { value: "00", unit: "/ 00", label: "MergeRing.canvasTopTier" },
+  perfectFit: { value: "000", unit: "", label: "PerfectFit.canvasLinesLabel" }, // (the Tetris well's lines, the wider of its two: the rectangles show 00 / 12 over "pieces in")
+  glass: { value: "000", unit: "", label: "canvasGlassPanes" },
+  spiralGlass: { value: "000", unit: "/ 000", label: "SpiralGlass.canvasTilesLeft" },
+  bullseye: { value: "000", unit: "", label: "Bullseye.canvasPoints" },
+  brickRebuild: { value: "000", unit: "/ 900", label: "BrickRebuild.canvasBricksLabel" },
+  box: { value: "00", unit: "", label: "canvasBoxLeft" },
+  collide: { value: "00,000", unit: "", label: "canvasCollideCount" }, // (the collisions, the wider of its two and five digits by the switch: the pour shows 000 / 300 over "orbs left")
+  illusion: { value: "00", unit: "/ 00", label: "canvasIllusionLinesLabel" }, // (the staged build's balls joined, "00 / 00" over "balls"; its result's label is the wider: "straight lines". The nested circles count collisions, the hidden picture its painted share)
+  waveTank: { value: "00", unit: "", label: "WaveTank.canvasSourcesLabel" }, // (the section's gaps, or its point sources: the wider label of the two)
+  sandPlate: { value: "00", unit: "/ 00", label: "canvasHouseNotes" },
+  drawingMachine: { value: "00.0", unit: "", label: "DrawingMachine.canvasYear" }, // (the orbits' year: the message holds the label with the numeral's placeholder, so it is measured wider than drawn; the harmonograph shows no counter)
 };
 
 const g = headPlace(1080, 1920).geometry;

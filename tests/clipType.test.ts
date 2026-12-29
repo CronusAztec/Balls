@@ -160,6 +160,18 @@ describe("no system font stack is left in the core's files", () => {
     "src/components/simulator/raceHouseRenderer.ts",
     "src/components/simulator/jdmRhythmRenderer.ts",
     "src/components/simulator/paddleHouseRenderer.ts",
+    "src/components/simulator/bullseyeRenderer.ts",
+    "src/components/simulator/brickRebuildRenderer.ts",
+    "src/components/simulator/boxRenderer.ts",
+    "src/components/simulator/collideRenderer.ts",
+    "src/components/simulator/illusionRenderer.ts",
+    "src/components/simulator/waveTankRenderer.ts",
+    "src/components/simulator/sandPlateRenderer.ts",
+    "src/components/simulator/drawingMachineRenderer.ts",
+    "src/components/simulator/mergeRingRenderer.ts",
+    "src/components/simulator/perfectFitRenderer.ts",
+    "src/components/simulator/spiralGlassRenderer.ts",
+    "src/components/simulator/glassRenderer.ts",
   ];
   it("draws every word through the clip's type: no sans-serif, serif, monospace or Georgia literal", () => {
     for (const file of FILES) {
