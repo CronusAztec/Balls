@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { OPEN_SETTING_EVENT, aspectRatioLabel, modeNeighbours } from "@/lib/siteDesign";
 import { rememberRecentMode } from "@/lib/modeRecent";
 import type { ModeId } from "@/lib/physics/types";
+import { pageSeconds } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { IconChevronDown, IconChevronLeft, IconChevronRight, IconShuffle } from "@/components/ui/icons";
 
 /*
@@ -58,10 +59,10 @@ import { IconChevronDown, IconChevronLeft, IconChevronRight, IconShuffle } from 
  * guide and its toggle are gone at every width, and so is the old strip with its caps labels and its fitted readouts.
  */
 
-function runClockText(secs: number): string {
+function runClockText(secs: number, locale?: string): string {
   const m = Math.floor(secs / 60);
   const sec = secs % 60;
-  return m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : `${sec.toFixed(1)}s`;
+  return pageSeconds(m > 0 ? `${m}:${sec.toFixed(1).padStart(4, "0")}` : sec.toFixed(1), locale); // --- plate-redesign --- ("28.4s", in Polish and Spanish "28,4 s")
 }
 
 /** --- clip-end-mark --- the seconds each clock shows, so a new clip length marks it again (StageStrip below) */
@@ -86,7 +87,7 @@ export function runClockSec(elapsedMs: number, finishedAtMs: number): number {
  * strip, never on the canvas: never recorded.
  */
 export function writeRunClock(el: HTMLElement, sec: number, clipSec: number): void {
-  el.textContent = runClockText(sec);
+  el.textContent = runClockText(sec, el.ownerDocument?.documentElement.lang);
   clockSeconds.set(el, sec);
   el.closest('[data-testid="stage-time"]')?.toggleAttribute("data-clip-past", Number(sec.toFixed(1)) >= clipSec);
 }
@@ -150,6 +151,7 @@ export default function StageStrip({
   children?: ReactNode;
 }) {
   const t = useTranslations("SiteRedesign");
+  const locale = useLocale();
   const sim = useTranslations("Simulator");
   const modes = useTranslations("Modes"); // --- studio-fit ---
   const controls = useTranslations("Controls"); // --- studio-fit --- (the settings' names: Duration, Resolution)
@@ -206,10 +208,10 @@ export default function StageStrip({
           <span className="sr-only">{t("studio.time")} </span>
           <span className="num">
             <span ref={timeLabelRef} className="tabular-nums">
-              0.0s
+              {pageSeconds("0.0", locale)}
             </span>
             {/* --- clip-end-mark --- (its colour by globals.css: ink-3, ink once the clip has ended) */}
-            <span className="stage-clip-len"> / {clipSec}s</span>
+            <span className="stage-clip-len"> / {pageSeconds(clipSec, locale)}</span>
           </span>
           <span className="sr-only">. {t("studio.runNotes")}</span>
           <IconChevronDown size={16} className="stage-row-more shrink-0 text-ink-3" />
@@ -227,10 +229,10 @@ export default function StageStrip({
             {recording && <span className="stage-clock-dot" aria-hidden="true" />}
             <span className="sr-only">{t("studio.time")} </span>
             <span ref={timeLabelRef} className="tabular-nums">
-              0.0s
+              {pageSeconds("0.0", locale)}
             </span>
             {/* --- clip-end-mark --- (the clip length is the Length row's here: these words are a screen reader's) */}
-            <span className="stage-clip-len sr-only"> / {clipSec}s</span>
+            <span className="stage-clip-len sr-only"> / {pageSeconds(clipSec, locale)}</span>
           </p>
         </>
       )}
@@ -269,8 +271,8 @@ export default function StageStrip({
         <div className="stage-fact">
           <span className="stage-fact-key">{t("studio.length")}</span>
           <span className="stage-fact-value">
-            <button type="button" onClick={() => openSetting("videoDuration")} aria-label={`${t("studio.length")} ${clipSec}s`} title={controls("videoDuration")} className="stage-fact-button" data-testid="stage-length">
-              <span className="num stage-length-value">{clipSec}s</span>
+            <button type="button" onClick={() => openSetting("videoDuration")} aria-label={`${t("studio.length")} ${pageSeconds(clipSec, locale)}`} title={controls("videoDuration")} className="stage-fact-button" data-testid="stage-length">
+              <span className="num stage-length-value">{pageSeconds(clipSec, locale)}</span>
             </button>
           </span>
         </div>

@@ -10,6 +10,7 @@ import NumberField from "./NumberField";
 import { writtenValue } from "./fieldUnit"; // --- plate-redesign --- (the unit goes into the field, a word beside it)
 import { beyondSlider, fieldDisplay, formatBound, formatCompact, memoryCeiling, type NumberRules } from "@/lib/uncap";
 import { sliderCeiling } from "@/lib/unlimited"; // --- unlimited-sizes --- (a log track continues past its comfort range)
+import { pageWritten } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { logTrackEnd, logTrackPosition, logTrackValue, type LogTrackSpec } from "./logTrack"; // --- low-findings-2 ---
 
 /*
@@ -247,6 +248,7 @@ export function Slider({
  * `Slider` and `SliderRow` (the rows drawn by hand), so every slider of the studio is set the same.
  */
 function SliderHead({ label, tip, dim = false, htmlFor, value, range, display, said, tone = "quiet", onCommit, rules, disabled, settingKey, describedBy, changedTip, fieldLabel, fieldTestId, aside, mark, note }: { note?: string; label: string; mark?: string; tip?: string; dim?: boolean; /** The track's id, where a `<label htmlFor>` names it. */ htmlFor?: string; value: number; range: { min: number; max: number; step: number }; display?: string; /** Words that stand beside the field whatever it shows (a keyframed value, one past the track's end). */ said?: ReactNode; tone?: "quiet" | "warn"; onCommit: (v: number) => void; rules: NumberRules; disabled?: boolean; settingKey: string; describedBy?: string; changedTip?: string; /** The field's name, where it is not the label. */ fieldLabel?: string; fieldTestId?: string; aside?: ReactNode }) {
+  const locale = useLocale();
   const written = said === undefined ? writtenValue(display, value, fieldDisplay(value, range).text, range.max) : {};
   return (
     <div className="flex min-h-8 items-center justify-between gap-3">
@@ -257,7 +259,7 @@ function SliderHead({ label, tip, dim = false, htmlFor, value, range, display, s
           {tip && <Tooltip text={tip} />}
         </span>
         {note && <span className="num ml-auto shrink-0 text-sm text-ink-3">{note}</span>}
-        <span className={`num ${said !== undefined ? `shrink-0 text-xs ${tone === "warn" ? "font-medium text-warn" : "text-ink-3"}` : written.words ? "shrink-0 text-sm text-ink-3" : "sr-only"}`}>{said ?? display ?? value}</span>
+        <span className={`num ${said !== undefined ? `shrink-0 text-xs ${tone === "warn" ? "font-medium text-warn" : "text-ink-3"}` : written.words ? "shrink-0 text-sm text-ink-3" : "sr-only"}`}>{said ?? pageWritten(display ?? String(value), locale)}</span>
       </label>
       {aside}
       <NumberField value={value} onCommit={onCommit} label={fieldLabel ?? label} range={range} rules={rules} disabled={disabled} settingKey={settingKey} describedBy={describedBy} changedTip={changedTip} testId={fieldTestId} unit={written.unit} />

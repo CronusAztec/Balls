@@ -30,6 +30,7 @@ import CollisionPlaygroundSection, { COLLISION_PLAYGROUND_KEYS } from "./section
 import TeamsSection, { BallCountControl, TEAM_KEYS } from "./sections/TeamsSection";
 import { MULTI_BALL_MODES } from "@/lib/physics/ballStats";
 import { defaultTeamSettings } from "@/lib/teams";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 // --- gerald-glass ---
 import GlassSection, { GLASS_KEYS } from "./sections/GlassSection";
 // --- gerald-multipliers ---
@@ -441,7 +442,7 @@ if (typeof window !== "undefined") window.addEventListener("resize", unscaleForR
 
 export default function Controls(props: ControlsProps) {
   const { settings: s, update } = props;
-  const t = useTranslations("Controls");
+  const plainT = useTranslations("Controls");
   // --- site-redesign --- the rail opens blocks in the panel the way the old panel's headers did: the Mode block (open at
   // first) and Saved Presets toggle on their own, and one of the other groups is open at a time below the Mode block; a
   // press on an open item closes it. On phones and portrait tablets the panel is a bottom sheet.
@@ -489,6 +490,7 @@ export default function Controls(props: ControlsProps) {
   const words = useTranslations(); // --- lab-stage-name --- (round four M3-R4) a Mode Lab game's own name (Blueprints.<game>.name)
   const customContent = useTranslations("CustomContent"); // --- panel-basics --- (Undo)
   const locale = useLocale(); // --- mode-search --- (the language of a mode's search words)
+  const t = useMemo(() => withPageNumbers(plainT, locale), [plainT, locale]); // --- plate-redesign --- (a second written as a decimal: "28,4 s" in Polish and Spanish)
   const [presetName, setPresetName] = useState("");
   const [midiDrag, setMidiDrag] = useState(false);
   const [wallBreakDrag, setWallBreakDrag] = useState(false);
