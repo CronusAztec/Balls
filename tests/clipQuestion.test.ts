@@ -13,6 +13,7 @@ import { planBaseSettings } from "@/lib/bot/planner";
 import { makeClipPick } from "@/lib/bot/makeClip";
 import { beginHead, emptyHead, endHead, handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
 import { sectionKeyShown, type PanelShown } from "@/components/simulator/panelKeys";
+import { sectionDefaults } from "@/components/simulator/Controls";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -96,6 +97,19 @@ describe("what the visitor does with it", () => {
       expect(housePickPatch(page), theme.id).toEqual(theme.id === "plate" ? {} : { clipHook: true });
     }
     expect(housePickPatch(spectrumStart("grow"))).toEqual({ clipHook: true });
+  });
+
+  it("Reset Category brings it back: the theme's from another look, the recording's with the mode's own words", () => {
+    for (const mode of MODE_IDS) {
+      const start = startSettings(mode);
+      const neon = applyTheme(defaultSettings(mode), "neon"); // (an old link's page: no question)
+      expect({ ...neon, ...sectionDefaults("visual", mode, neon) }, `${mode} from Neon`).toMatchObject({ themeId: "plate", clipHook: true });
+      const off = { ...start, ...clipHookPatch(false) };
+      expect(sectionDefaults("visual", mode, off), `${mode} the house look, taken off`).not.toHaveProperty("clipHook");
+      const own = { ...start, ...clipHookPatch(false), loopHudTitle: "Who is it?", loopHudSubtitle: "watch" };
+      const { clipHook, loopHud, loopHudTitle, loopHudSubtitle } = { ...own, ...sectionDefaults("recording", mode, own) };
+      expect({ clipHook, loopHud, loopHudTitle, loopHudSubtitle }, mode).toEqual({ clipHook: true, loopHud: start.loopHud, loopHudTitle: "", loopHudSubtitle: "" });
+    }
   });
 
   it("the panel shows its rows in the house look and the loop HUD's in every other", () => {
