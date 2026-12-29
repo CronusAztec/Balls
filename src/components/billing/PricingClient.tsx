@@ -18,6 +18,7 @@ import { isDesktopApp } from "@/lib/desktop/bridge";
 import { trackPurchase } from "@/lib/analytics/events"; // --- analytics ---
 import { track } from "@/lib/analytics/track"; // --- analytics ---
 import PlanCards from "./PlanCards";
+import { claimRefusalOf, refusalOf } from "./refusal"; // --- plate-redesign ---
 import TestModeNote from "./TestModeNote";
 import { siteBaseUrl, useBilling, useLicenseRenewal, useStoredReceipt } from "./useBilling";
 
@@ -103,7 +104,7 @@ export function ClaimPanel() {
       if (!alive) return;
       // a failure keeps the reference on screen too: Restore asks for it
       if (!r.ok) {
-        setState({ kind: "failed", message: t("claim.failed", { message: r.message }), ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: t(`refused.${claimRefusalOf(r)}`) }), ref });
         return;
       }
       const answer = r.value;
@@ -121,7 +122,7 @@ export function ClaimPanel() {
       }
       if (answer.kind !== "token") {
         // a refusal: any error but the rate limit (a pending answer never gets here: it asks again or times out above)
-        setState({ kind: "failed", message: t("claim.failed", { message: answer.kind === "error" ? answer.message || answer.error : answer.kind }), ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: t(`refused.${claimRefusalOf(answer)}`) }), ref });
         return;
       }
       const installed = await getEntitlementStore().install(answer.token, { provider, ref });
@@ -260,7 +261,7 @@ export function LicencePanel() {
     const r = await client.portal(email, receipt.ref, pricingReturnUrl(siteBaseUrl(), locale));
     setBusy(false);
     if (!r.ok) {
-      setNote(t("manage.failed", { message: r.message }));
+      setNote(t("manage.failed", { message: t(`refused.${refusalOf(r)}`) }));
       return;
     }
     if (isDesktopApp()) window.open(r.value, "_blank");
@@ -362,11 +363,11 @@ export function RestoreForm() {
     setState({ kind: "working" });
     const r = await client.restore(email, ref);
     if (!r.ok) {
-      setState({ kind: "failed", message: t("restore.failed", { message: r.message }) });
+      setState({ kind: "failed", message: t("restore.failed", { message: t(`refused.${refusalOf(r)}`) }) });
       return;
     }
     if (r.value.kind !== "token") {
-      setState({ kind: "failed", message: t("restore.failed", { message: r.value.kind === "error" ? r.value.message || r.value.error : r.value.kind }) });
+      setState({ kind: "failed", message: t("restore.failed", { message: t(`refused.${refusalOf(r.value)}`) }) });
       return;
     }
     const provider = decodeLicense(r.value.token)?.payload?.provider ?? null;

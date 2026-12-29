@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AccountClient, AccountError, checkCredentials, isEmail, parseSession } from "@/lib/account/client";
 import { ACCOUNT_STORAGE_KEY, loadAccount, parseStoredAccount, saveAccount, type StoredAccount } from "@/lib/account/store";
@@ -305,5 +307,19 @@ describe("account messages", () => {
     for (const code of ["network", "badUrl", "badEmail", "weakPassword", "bad_email", "weak_password", "bad_password", "email_taken", "bad_credentials", "rate_limited", "signup_closed", "session_expired", "unauthorized", "server", "unknown"]) {
       expect((en.Account.errors as Record<string, string>)[code], code).toBeTypeOf("string");
     }
+  });
+
+  // --- plate-redesign --- changing the password or deleting the account asks for the password alone
+  it("name the password alone where only a password was asked for", () => {
+    for (const [name, catalogue] of [["en", en], ["pl", pl], ["es", es]] as const) {
+      expect(catalogue.Account.errors.wrong_password, name).not.toBe(catalogue.Account.errors.bad_credentials);
+      expect(catalogue.Account.errors.wrong_password, name).toMatch(/password|hasło|contraseña/i);
+      expect(catalogue.Account.errors.wrong_password, name).not.toMatch(/e-?mail|correo/i);
+    }
+    const panel = readFileSync(join(process.cwd(), "src/components/account/AccountPanel.tsx"), "utf8");
+    const security = panel.slice(panel.indexOf("function Security("), panel.indexOf("function SignedIn("));
+    expect(security).toContain('errorText(t, sent && a.errorCode === "bad_credentials" ? "wrong_password" : a.errorCode, a.error)');
+    // and the relay's own English sentence is not passed on
+    expect(panel).not.toMatch(/error: s\.relay\.error \}/);
   });
 });

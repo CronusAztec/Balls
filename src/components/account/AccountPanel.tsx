@@ -332,7 +332,7 @@ function Channels({ t, embedded }: { t: Translate; embedded: boolean }) {
         {s.relay.status === "loading" && <p className="mb-4 text-[0.9375rem] text-ink-3">{t("connections.loading")}</p>}
         {s.relay.error && (
           <p role="alert" className="mb-4 text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-channels-error">
-            {t("connections.relayError", { error: s.relay.error })}
+            {t("connections.relayError", { error: t(s.relay.errorCode && t.has(`errors.${s.relay.errorCode}`) ? `errors.${s.relay.errorCode}` : "errors.unknown") })}
           </p>
         )}
         <div className="border-b border-line">
@@ -396,7 +396,8 @@ function Security({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
   const [del, setDel] = useState("");
   // which of the two forms was sent last: its error stands in it, under the password it is about or else over its button
   const [sent, setSent] = useState<"password" | "delete" | null>(null);
-  const error = errorText(t, a.errorCode, a.error);
+  // (signed in, only the password can be wrong: the sign-in form's "email or password" names a field that is not here)
+  const error = errorText(t, sent && a.errorCode === "bad_credentials" ? "wrong_password" : a.errorCode, a.error);
   const wrong = !sent || !a.errorCode ? null : a.errorCode === "bad_credentials" ? (sent === "delete" ? "del" : "current") : sent === "password" && PASSWORD_ERRORS.includes(a.errorCode) ? "next" : null;
   const errorOf = (field: "current" | "next" | "del") => (wrong === field ? error : null);
   const fieldProps = (field: "current" | "next" | "del") => ({ error: errorOf(field), errorTestId: "account-error", errorCode: a.errorCode ?? "" });

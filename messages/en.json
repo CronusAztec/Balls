@@ -6352,7 +6352,7 @@
       "cryptoNote": "Crypto buys a prepaid period of {days} days and does not renew by itself. Buy another period when it ends.",
       "notConfigured": "Payments are not configured yet. Please check back soon.",
       "redirecting": "Opening the checkout…",
-      "failed": "The checkout could not start: {message}",
+      "failed": "The checkout could not start. {message}",
       "desktop": "The checkout opened in your browser. Once you have paid, come back here and restore the purchase with your email and the receipt reference, or paste the licence key.",
       "emailNeeded": "Enter your email first. Your licence is issued to it, and with it you restore the purchase on another device.",
       "newTab": "The checkout opened in a new tab. Pay there. This studio unlocks by itself once the payment is through, and your setup stays as it is."
@@ -6399,7 +6399,7 @@
       "pending": "Waiting for the network to confirm your payment. This page checks every few seconds. Keep it open.",
       "timeout": "The payment is not confirmed yet. Come back later and restore the purchase with your order reference.",
       "success": "You are Pro until {date}.",
-      "failed": "The licence could not be activated: {message}",
+      "failed": "The licence could not be activated. {message}",
       "notConfigured": "Payments are not configured on this site, so the purchase cannot be activated here.",
       "retry": "Try again",
       "openStudio": "Open the studio",
@@ -6415,7 +6415,7 @@
       "submit": "Restore",
       "working": "Restoring…",
       "success": "Restored. You are Pro until {date}.",
-      "failed": "Nothing could be restored: {message}"
+      "failed": "Nothing could be restored. {message}"
     },
     "manage": {
       "title": "Your licence",
@@ -6428,7 +6428,7 @@
       "crypto": "Buy another period",
       "cryptoHint": "A crypto period does not renew by itself: buy the next one before this one ends.",
       "opening": "Opening…",
-      "failed": "The customer portal could not open: {message}",
+      "failed": "The customer portal could not open. {message}",
       "copyKey": "Copy licence key",
       "copied": "Copied",
       "copyHint": "The clip planner's command line takes this key as BOT_LICENSE.",
@@ -6471,6 +6471,17 @@
       "publish": "Quick share to TikTok, Instagram and YouTube",
       "renderQueue": "The desktop render queue",
       "download": "Downloading rendered videos"
+    },
+    "refused": {
+      "network": "The payment server cannot be reached. Check your connection and try again.",
+      "limited": "Too many tries from this connection. Wait a minute and try again.",
+      "unavailable": "This way of paying is switched off for now. Try again later.",
+      "provider": "The payment provider did not answer. Try again in a moment.",
+      "notFound": "No purchase with this email and reference was found.",
+      "notFoundRef": "No purchase with this reference was found.",
+      "notPaid": "This payment was not completed.",
+      "notActive": "This purchase is no longer active.",
+      "other": "The payment server could not do this. Try again in a moment."
     },
     "licenseError": {
       "malformed": "The licence is damaged.",
@@ -7465,7 +7476,7 @@
     "metaTitle": "Your account – {siteName}",
     "metaDescription": "Sign in or create a free account for the browser studio's relay. In the Windows app, channels are connected in Postiz and posts go through the app.",
     "eyebrow": "Account",
-    "title": "One account for all your channels",
+    "title": "An account for the browser studio",
     "lede": "An account is only for the browser studio, which connects TikTok, Instagram and YouTube channels through a relay. In the Windows app, channels are connected in Postiz and posts go through the app's Accounts and Posts tabs.",
     "free": "Creating an account is free. Sharing a clip from the studio and posting through Postiz are Pro features.",
     "postiz": {
@@ -7524,7 +7535,7 @@
       "disconnect": "Disconnect {name}",
       "reconnect": "Reconnect",
       "reload": "Reload the list",
-      "relayError": "The channel list failed to load: {error}"
+      "relayError": "The channel list failed to load. {error}"
     },
     "next": {
       "title": "Send your first clip",
@@ -7557,6 +7568,7 @@
       "bad_password": "That password is too long.",
       "email_taken": "An account with this email already exists. Sign in instead.",
       "bad_credentials": "Wrong email or password.",
+      "wrong_password": "Wrong password. Try again.",
       "rate_limited": "Too many attempts. Wait a few minutes and try again.",
       "signup_closed": "This server is not taking new accounts.",
       "session_expired": "Your session ended. Sign in again.",

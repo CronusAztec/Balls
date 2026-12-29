@@ -6352,7 +6352,7 @@
       "cryptoNote": "Con cripto pagas por adelantado un periodo de {days} días que no se renueva solo. Compra otro cuando termine.",
       "notConfigured": "Los pagos aún no están configurados. Vuelve pronto.",
       "redirecting": "Abriendo el pago…",
-      "failed": "No se pudo iniciar el pago: {message}",
+      "failed": "No se pudo iniciar el pago. {message}",
       "desktop": "El pago se abrió en tu navegador. Cuando hayas pagado, vuelve aquí y restaura la compra con tu correo y la referencia del recibo, o pega la clave de licencia.",
       "emailNeeded": "Primero escribe tu correo. La licencia se emite a ese correo y con él restauras la compra en otro dispositivo.",
       "newTab": "El pago se abrió en una pestaña nueva. Paga allí. Este estudio se desbloquea solo cuando el pago se completa, y tu configuración se queda como está."
@@ -6399,7 +6399,7 @@
       "pending": "Esperando a que la red confirme tu pago. Esta página lo comprueba cada pocos segundos. Mantenla abierta.",
       "timeout": "El pago aún no está confirmado. Vuelve más tarde y restaura la compra con la referencia de tu pedido.",
       "success": "Eres Pro hasta el {date}.",
-      "failed": "No se pudo activar la licencia: {message}",
+      "failed": "No se pudo activar la licencia. {message}",
       "notConfigured": "Los pagos no están configurados en este sitio, así que la compra no se puede activar aquí.",
       "retry": "Reintentar",
       "openStudio": "Abrir el estudio",
@@ -6415,7 +6415,7 @@
       "submit": "Restaurar",
       "working": "Restaurando…",
       "success": "Restaurada. Eres Pro hasta el {date}.",
-      "failed": "No se pudo restaurar nada: {message}"
+      "failed": "No se pudo restaurar nada. {message}"
     },
     "manage": {
       "title": "Tu licencia",
@@ -6428,7 +6428,7 @@
       "crypto": "Comprar otro periodo",
       "cryptoHint": "Un periodo pagado con cripto no se renueva solo: compra el siguiente antes de que termine este.",
       "opening": "Abriendo…",
-      "failed": "No se pudo abrir el portal de clientes: {message}",
+      "failed": "No se pudo abrir el portal de clientes. {message}",
       "copyKey": "Copiar clave de licencia",
       "copied": "Copiada",
       "copyHint": "La línea de comandos del planificador de clips acepta esta clave como BOT_LICENSE.",
@@ -6471,6 +6471,17 @@
       "publish": "El envío rápido a TikTok, Instagram y YouTube",
       "renderQueue": "La cola de renderizado de escritorio",
       "download": "Descargar vídeos renderizados"
+    },
+    "refused": {
+      "network": "No se puede contactar con el servidor de pagos. Revisa tu conexión e inténtalo de nuevo.",
+      "limited": "Demasiados intentos desde esta conexión. Espera un minuto e inténtalo de nuevo.",
+      "unavailable": "Esta forma de pago está desactivada por ahora. Inténtalo más tarde.",
+      "provider": "El proveedor de pagos no respondió. Inténtalo de nuevo en un momento.",
+      "notFound": "No hay ninguna compra con este correo y esta referencia.",
+      "notFoundRef": "No hay ninguna compra con esta referencia.",
+      "notPaid": "Este pago no se completó.",
+      "notActive": "Esta compra ya no está activa.",
+      "other": "El servidor de pagos no pudo hacerlo. Inténtalo de nuevo en un momento."
     },
     "licenseError": {
       "malformed": "La licencia está dañada.",
@@ -7465,7 +7476,7 @@
     "metaTitle": "Tu cuenta – {siteName}",
     "metaDescription": "Inicia sesión o crea una cuenta gratis para el relay del estudio web. En la app de Windows los canales se conectan en Postiz y los posts pasan por la app.",
     "eyebrow": "Cuenta",
-    "title": "Una cuenta para todos tus canales",
+    "title": "Una cuenta para el estudio en el navegador",
     "lede": "Una cuenta solo sirve para el estudio en el navegador, que conecta canales de TikTok, Instagram y YouTube a través de un relay. En la app de Windows los canales se conectan en Postiz y las publicaciones pasan por las pestañas Cuentas y Publicaciones de la app.",
     "free": "Crear la cuenta es gratis. Compartir un clip desde el estudio y publicar a través de Postiz son funciones Pro.",
     "postiz": {
@@ -7524,7 +7535,7 @@
       "disconnect": "Desconectar {name}",
       "reconnect": "Reconectar",
       "reload": "Recargar la lista",
-      "relayError": "No se pudo cargar la lista de canales: {error}"
+      "relayError": "No se pudo cargar la lista de canales. {error}"
     },
     "next": {
       "title": "Envía tu primer clip",
@@ -7557,6 +7568,7 @@
       "bad_password": "Esa contraseña es demasiado larga.",
       "email_taken": "Ya existe una cuenta con este correo. Inicia sesión.",
       "bad_credentials": "Correo o contraseña incorrectos.",
+      "wrong_password": "Contraseña incorrecta. Inténtalo de nuevo.",
       "rate_limited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
       "signup_closed": "Este servidor no admite cuentas nuevas.",
       "session_expired": "Tu sesión ha terminado. Inicia sesión de nuevo.",

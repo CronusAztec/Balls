@@ -6352,7 +6352,7 @@
       "cryptoNote": "Płatność w krypto obejmuje z góry {days} dni i nie odnawia się sama. Potem możesz kupić kolejny okres.",
       "notConfigured": "Płatności nie są jeszcze skonfigurowane. Zajrzyj tu wkrótce.",
       "redirecting": "Otwieranie płatności…",
-      "failed": "Nie udało się rozpocząć płatności: {message}",
+      "failed": "Nie udało się rozpocząć płatności. {message}",
       "desktop": "Płatność otworzyła się w przeglądarce. Po zapłacie wróć tutaj i przywróć zakup e-mailem i numerem z potwierdzenia albo wklej klucz licencji.",
       "emailNeeded": "Najpierw podaj e-mail. Licencja jest wydawana na ten adres i dzięki niemu przywrócisz zakup na innym urządzeniu.",
       "newTab": "Płatność otworzyła się w nowej karcie. Zapłać tam. Studio odblokuje się samo, gdy płatność przejdzie, a Twoje ustawienia zostaną bez zmian."
@@ -6399,7 +6399,7 @@
       "pending": "Czekamy, aż sieć potwierdzi płatność. Ta strona sprawdza to co kilka sekund. Nie zamykaj jej.",
       "timeout": "Płatność nie jest jeszcze potwierdzona. Wróć później i przywróć zakup numerem zamówienia.",
       "success": "Masz Pro do {date}.",
-      "failed": "Nie udało się aktywować licencji: {message}",
+      "failed": "Nie udało się aktywować licencji. {message}",
       "notConfigured": "Płatności nie są skonfigurowane na tej stronie, więc zakupu nie da się tu aktywować.",
       "retry": "Spróbuj ponownie",
       "openStudio": "Otwórz studio",
@@ -6415,7 +6415,7 @@
       "submit": "Przywróć",
       "working": "Przywracanie…",
       "success": "Przywrócono. Masz Pro do {date}.",
-      "failed": "Nie udało się niczego przywrócić: {message}"
+      "failed": "Nie udało się niczego przywrócić. {message}"
     },
     "manage": {
       "title": "Twoja licencja",
@@ -6428,7 +6428,7 @@
       "crypto": "Kup kolejny okres",
       "cryptoHint": "Okres opłacony kryptowalutą nie odnawia się sam: kup następny, zanim ten się skończy.",
       "opening": "Otwieranie…",
-      "failed": "Nie udało się otworzyć portalu klienta: {message}",
+      "failed": "Nie udało się otworzyć portalu klienta. {message}",
       "copyKey": "Kopiuj klucz licencji",
       "copied": "Skopiowano",
       "copyHint": "Wiersz poleceń planera klipów przyjmuje ten klucz jako BOT_LICENSE.",
@@ -6471,6 +6471,17 @@
       "publish": "Szybkie udostępnianie na TikToku, Instagramie i YouTube",
       "renderQueue": "Kolejka renderowania w aplikacji",
       "download": "Pobieranie wyrenderowanych filmów"
+    },
+    "refused": {
+      "network": "Nie można połączyć się z serwerem płatności. Sprawdź internet i spróbuj ponownie.",
+      "limited": "Za dużo prób z tego połączenia. Odczekaj minutę i spróbuj ponownie.",
+      "unavailable": "Ta metoda płatności jest na razie wyłączona. Spróbuj później.",
+      "provider": "Operator płatności nie odpowiada. Spróbuj za chwilę.",
+      "notFound": "Nie ma zakupu z tym e-mailem i numerem.",
+      "notFoundRef": "Nie ma zakupu z tym numerem.",
+      "notPaid": "Ta płatność nie została ukończona.",
+      "notActive": "Ten zakup nie jest już aktywny.",
+      "other": "Serwer płatności nie mógł tego zrobić. Spróbuj za chwilę."
     },
     "licenseError": {
       "malformed": "Licencja jest uszkodzona.",
@@ -7465,7 +7476,7 @@
     "metaTitle": "Twoje konto – {siteName}",
     "metaDescription": "Zaloguj się lub załóż darmowe konto do relay studia w przeglądarce. W aplikacji na Windows kanały łączysz w Postiz, a posty idą przez aplikację.",
     "eyebrow": "Konto",
-    "title": "Jedno konto dla wszystkich kanałów",
+    "title": "Konto do studia w przeglądarce",
     "lede": "Konto służy tylko studiu w przeglądarce, które łączy kanały TikTok, Instagram i YouTube przez relay. W aplikacji na Windows kanały łączysz w Postiz, a posty idą przez zakładki Konta i Posty w aplikacji.",
     "free": "Założenie konta jest darmowe. Udostępnianie klipu ze studia i publikowanie przez Postiz to funkcje Pro.",
     "postiz": {
@@ -7524,7 +7535,7 @@
       "disconnect": "Rozłącz {name}",
       "reconnect": "Połącz ponownie",
       "reload": "Odśwież listę",
-      "relayError": "Nie udało się wczytać listy kanałów: {error}"
+      "relayError": "Nie udało się wczytać listy kanałów. {error}"
     },
     "next": {
       "title": "Wyślij pierwszy klip",
@@ -7557,6 +7568,7 @@
       "bad_password": "To hasło jest za długie.",
       "email_taken": "Konto z tym adresem e-mail już istnieje. Zaloguj się.",
       "bad_credentials": "Zły e-mail lub hasło.",
+      "wrong_password": "Złe hasło. Spróbuj ponownie.",
       "rate_limited": "Za dużo prób. Odczekaj kilka minut i spróbuj ponownie.",
       "signup_closed": "Ten serwer nie przyjmuje nowych kont.",
       "session_expired": "Sesja się skończyła. Zaloguj się ponownie.",
