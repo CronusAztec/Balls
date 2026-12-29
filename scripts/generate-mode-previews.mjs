@@ -25,7 +25,7 @@
  * with MODES set (and no GALLERY) only mode previews are rendered, with neither both are.
  *
  * --- plate-redesign --- The tall pictures of the mode pages, public/modes/tall/<en|pl|es>/<mode>.webp (THUMB_TALL_SIZE, 720 × 1280,
- * under THUMB_TALL_MAX_BYTES): the frame of the card's run at the card's second as its 9:16 clip shows it, its hook, its counter and the free
+ * under THUMB_TALL_MAX_BYTES; a frame too full of fine lines for that is a size smaller, THUMB_TALL_STEPS): the frame of the card's run at the card's second as its 9:16 clip shows it, its hook, its counter and the free
  * watermark included (scripts/lib/clip-frames.mjs, which renders as a visitor without Pro). The badge prints the address of the
  * served build, so build that export for the live address (NEXT_PUBLIC_SITE_DOMAIN=jumpingballslive.com). They are drawn last, with
  * the cards; TALL=1 draws them alone, TALL=0 leaves them out, TALL_LOCALE=pl,es narrows the languages. A mode page shows its tall
@@ -336,12 +336,20 @@ if (renderTall) {
         const { seed, atSec } = hero.HERO_MOMENTS[mode];
         try {
           const png = await clips.frame({ locale, mode, seed, at: atSec, query: hero.cardQuery(mode), crop: { x: 0, y: 0, width: 1080, height: 1920, outWidth: width, outHeight: height } });
-          const frame = await clips.encode(png, { type: hero.THUMB_TYPE, qualities: hero.THUMB_QUALITIES, maxBytes: hero.THUMB_TALL_MAX_BYTES });
+          const budget = { type: hero.THUMB_TYPE, maxBytes: hero.THUMB_TALL_MAX_BYTES };
+          // (a frame of fine lines: a clear picture a size smaller, not a smeared one)
+          let frame = null;
+          let size = null;
+          for (const step of hero.THUMB_TALL_STEPS) {
+            size = step;
+            frame = await clips.encode(png, { ...budget, size, qualities: hero.THUMB_QUALITIES.filter((q) => q >= step.clear) });
+            if (frame) break;
+          }
           if (!frame) throw new Error(`no WebP under the ${hero.THUMB_TALL_MAX_BYTES}-byte budget`);
           fs.writeFileSync(path.join(dir, `${mode}.webp`), frame.picture);
           written++;
           total += frame.picture.length;
-          console.log(`wrote public/modes/tall/${locale}/${mode}.webp (${(frame.picture.length / 1000).toFixed(1)} KB, WebP q${Math.round(100 * frame.quality)}, ${width}×${height}, seed ${seed} at ${atSec} s)`);
+          console.log(`wrote public/modes/tall/${locale}/${mode}.webp (${(frame.picture.length / 1000).toFixed(1)} KB, WebP q${Math.round(100 * frame.quality)}, ${size.width}×${size.height}, seed ${seed} at ${atSec} s)`);
         } catch (err) {
           failed.push(`${locale}/${mode}`);
           console.error(`✗ ${locale}/${mode}: ${err instanceof Error ? err.message : String(err)}`);

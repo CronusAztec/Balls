@@ -75,8 +75,8 @@ export async function loadStartLooks() {
  * Opens a browser on the export served at `base`. `frame({ locale, mode, seed, at, crop })` resolves with a PNG (Buffer):
  * second `at` of the mode's start look on `seed`, or its last frame ("end"), cut to `crop`: { x, y, width, height } in the px of
  * a 1080 × 1920 frame, { outWidth, outHeight } the picture's size. With `query` (a studio link's, without "?") the frame is that
- * link's clip, at the link's own length. `encode(png, { type, qualities, maxBytes })` writes a frame as `type` at the first of the
- * qualities that keeps it under `maxBytes` ({ picture, quality }), or null where none does.
+ * link's clip, at the link's own length. `encode(png, { type, qualities, maxBytes, size })` writes a frame as `type` at the first of the
+ * qualities that keeps it under `maxBytes` ({ picture, quality }), or null where none does; `size` ({ width, height }) scales it first.
  */
 export async function openClipFrames(base) {
   const looks = await loadStartLooks();
@@ -115,18 +115,20 @@ export async function openClipFrames(base) {
       await page.close();
     }
   }
-  async function encode(png, { type, qualities, maxBytes }) {
+  async function encode(png, { type, qualities, maxBytes, size = null }) {
     const page = await context.newPage();
     try {
       const written = await page.evaluate(
-        async ({ source, type, qualities, maxBytes }) => {
+        async ({ source, type, qualities, maxBytes, size }) => {
           const img = new Image();
           img.src = source;
           await img.decode();
           const canvas = document.createElement("canvas");
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          canvas.getContext("2d").drawImage(img, 0, 0);
+          canvas.width = size?.width ?? img.naturalWidth;
+          canvas.height = size?.height ?? img.naturalHeight;
+          const g = canvas.getContext("2d");
+          g.imageSmoothingQuality = "high";
+          g.drawImage(img, 0, 0, canvas.width, canvas.height);
           for (const quality of qualities) {
             const data = canvas.toDataURL(type, quality);
             if (!data.startsWith(`data:${type}`)) return null;
@@ -134,7 +136,7 @@ export async function openClipFrames(base) {
           }
           return null;
         },
-        { source: `data:image/png;base64,${png.toString("base64")}`, type, qualities, maxBytes },
+        { source: `data:image/png;base64,${png.toString("base64")}`, type, qualities, maxBytes, size },
       );
       return written && { picture: Buffer.from(written.data.slice(written.data.indexOf(",") + 1), "base64"), quality: written.quality };
     } finally {

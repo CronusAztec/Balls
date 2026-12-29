@@ -179,7 +179,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={assetPath(`/modes/${mode}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={480} height={480} />
                       </span>
-                      <h3 className="gallery-name">{name}</h3>
+                      <h3 className="gallery-name">{pageLine(lang, name)}</h3>
                       <span id={`start-${mode}`} className="gallery-text">
                         {pageLine(lang, modes(`${mode}.description`))}
                       </span>
@@ -210,7 +210,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={assetPath(`/gallery/${preset.id}.webp`)} alt={t("imageAlt", { name })} loading="lazy" decoding="async" width={360} height={360} />
                         </span>
-                        <h3 className="gallery-name">{name}</h3>
+                        <h3 className="gallery-name">{pageLine(lang, name)}</h3>
                         <span id={`${preset.id}-text`} className="gallery-text">
                           {pageLine(lang, preset.description[lang])}
                         </span>

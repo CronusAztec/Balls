@@ -469,14 +469,15 @@ export default function ModesOverview({
     };
   }, [locale]);
 
-  // ... and the pressed chip is in view in its row (a shelf from the address or the picker's memory may sit past the edge)
+  // ... and the pressed chip is in view in its row (a shelf from the address or the picker's memory may sit past the edge), clear of
+  // the fade (--- plate-redesign --- 48 px at the right: a tapped chip half under it was a black box that faded away)
   useEffect(() => {
     const row = chipsRef.current;
     const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!row || !chip) return;
     const box = chip.getBoundingClientRect();
     const frame = row.getBoundingClientRect();
-    if (box.left < frame.left + 16 || box.right > frame.right - 16) row.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
+    if (box.left < frame.left + 16 || box.right > frame.right - 48) row.scrollLeft += box.left - frame.left - (frame.width - box.width) / 2;
   }, [shelf]);
 
   /**
@@ -666,7 +667,7 @@ export default function ModesOverview({
   };
 
   const chips = (
-    <div ref={chipsRef} onFocus={(e) => showFocusInRow(e, chipsRef.current) /* --- plate-redesign --- (AX1-12) */} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
+    <div ref={chipsRef} onFocus={(e) => showFocusInRow(e, chipsRef.current) /* --- plate-redesign --- (AX1-12) */} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:-mr-1 sm:pl-6 sm:pr-1" : "sm:-mx-1 sm:px-1" /* --- plate-redesign --- (4 px for the first and the last chip's focus ring, which the row would cut off) */, chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
       {picker && surpriseLabel && (
         <Button size="sm" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className="mr-2 w-8 shrink-0 px-0 sm:hidden [@media(pointer:coarse)]:w-11">
           <IconShuffle size={16} />
@@ -688,9 +689,10 @@ export default function ModesOverview({
   const shownRecent = picker && !q ? recent.filter((id) => id !== current && every.includes(id)) : [];
   // --- mode-shelves --- the picker's last picks, in the bar under the chips: one row that scrolls sideways, in view wherever
   // the list is scrolled to (the picker opens on the current mode's card, which may be far down)
-  // --- plate-redesign --- names as text links after the word, with no pictures of their own
+  // --- plate-redesign --- names as text links after the word, with no pictures of their own (4 px round the names for the focus
+  // ring, which a row that scrolls cuts off)
   const recentRow = shownRecent.length > 0 && (
-    <div onFocus={(e) => showFocusInRow(e, e.currentTarget)} className="-mx-4 mt-1 flex items-center gap-4 overflow-x-auto px-4 [scrollbar-width:none] sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
+    <div onFocus={(e) => showFocusInRow(e, e.currentTarget)} className="-mx-4 -mb-1 flex items-center gap-4 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:-ml-6 sm:-mr-1 sm:pl-6 sm:pr-1 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
       <span className="shrink-0 text-sm text-ink-3">{s("modesWall.recent")}</span>
       {shownRecent.map((id) => (
         <button key={id} type="button" onClick={() => pick(id)} className="text-link inline-flex h-8 shrink-0 cursor-pointer items-center text-sm whitespace-nowrap [@media(pointer:coarse)]:h-11">

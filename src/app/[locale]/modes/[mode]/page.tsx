@@ -262,7 +262,7 @@ export default async function ModePage({ params }: Params) {
                             <img src={assetPath(`/gallery/${preset.id}.webp`)} alt="" loading="lazy" decoding="async" width={360} height={360} className="h-full w-full object-cover" />
                           </span>
                           <span id={`look-${look.id}`} className={lone ? "type-caption block text-ink-2 sm:col-span-2 sm:max-w-[30em] sm:text-base sm:leading-[1.5]" : "type-caption mt-2.5 block text-ink-2"}>
-                            <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{presetName}.</b> {pageLine(lang, preset.description[lang])}
+                            <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{pageLine(lang, presetName)}.</b> {pageLine(lang, preset.description[lang])}
                           </span>
                         </PlayLink>
                       </li>

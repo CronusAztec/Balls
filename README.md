@@ -2640,7 +2640,8 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
   wide, so a dense screen takes that one (`srcSet`), and a mode without one shows its card picture.
 - **The mode pages' tall pictures** (--- plate-redesign ---) – `public/modes/tall/<en|pl|es>/<mode>.webp`, `THUMB_TALL_SIZE` 720 × 1280
   under `THUMB_TALL_MAX_BYTES` (40 KB): the card's run at the card's second as its 9:16 clip shows it, counter and free watermark
-  included, in the page's language. `npm run previews` draws them last, in a browser without a licence
+  included, in the page's language. A frame too full of fine lines for that is written a size smaller (`THUMB_TALL_STEPS`: 540, then
+  432 px wide). `npm run previews` draws them last, in a browser without a licence
   (`scripts/lib/clip-frames.mjs`); `TALL=1` draws them alone, `TALL=0` leaves them out, `TALL_LOCALE=pl,es` narrows the languages.
   Build the export for the live address first (`NEXT_PUBLIC_SITE_DOMAIN=jumpingballslive.com`): the badge prints it. A mode's page
   shows its square card picture until its tall one is there. `tests/lastPages.test.ts` wants every mode in all three, or none.

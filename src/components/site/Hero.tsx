@@ -109,8 +109,8 @@ export function HeroShelves() {
           {s("hero.shelvesLabel")}
         </p>
         {/* (under 640 px the line always runs past the screen's edge: it fades out there, as the wall's chips do, and its end
-            padding lets the last chip scroll clear of the fade) */}
-        <ul className="-mx-4 mt-2 flex min-w-0 gap-2 overflow-x-auto py-1 pl-4 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
+            padding lets the last chip scroll clear of the fade; from 640 px 4 px at each side hold the first chip's focus ring) */}
+        <ul className="-mx-4 mt-2 flex min-w-0 gap-2 overflow-x-auto py-1 pl-4 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] [scrollbar-width:none] sm:-mx-1 sm:flex-wrap sm:px-1 sm:[mask-image:none] [&::-webkit-scrollbar]:hidden">
           {modeShelves().map((shelf) => (
             <li key={shelf.id} className="flex shrink-0">
               <ShelfLink shelf={shelf.id} className={chip}>
