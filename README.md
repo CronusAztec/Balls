@@ -233,6 +233,7 @@ npm run previews                           # regenerate public/modes/*.webp from
 GALLERY=1 npm run previews                 # --- daily-gallery --- only the gallery cards (public/gallery/*.webp); GALLERY=neon-escape renders one
 MODES=drop SWEEP=2:14:1 npm run previews   # --- mode-thumbnails --- contact sheets for picking a hero moment (SEEDS, EXTRA, CAMERA, RAW=1, OUT_DIR)
 node scripts/generate-hero-stills.mjs      # --- plate-redesign --- the home hero's four stills (public/home/hero-*.webp) and their words (src/content/heroStills.json), drawn by the live preview's own code: run it after a change of its four hooks, its runs or the head block (no build needed)
+node scripts/generate-home-frames.mjs     # --- plate-redesign --- the three frames of "How a clip is made" per language (public/home/<en|pl|es>/); needs the export served, built for the live address
 npm run bot -- --count 3 --platform reels   # --- viral-bot --- plan, render and caption today's clips (build and `npm start` first; --dry-run needs neither)
 python3 scripts/generate-midi.py           # regenerate the built-in melodies in public/notes
 python3 scripts/generate-sounds.py         # regenerate the wall-break and hit sound effects

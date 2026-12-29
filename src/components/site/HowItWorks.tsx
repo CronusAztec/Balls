@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { modesForFilter } from "@/lib/siteDesign";
 import { assetPath } from "@/lib/site";
 
@@ -11,18 +11,18 @@ import { assetPath } from "@/lib/site";
  */
 
 /**
- * The three frames: public/home/classic-<file>.webp, 540 × 960, frames of one watermarked export of Classic's card look
- * (lib/thumbnails/heroMoments.ts, seed 1) made with the agent toolbox's `render`, at these seconds of the clip.
- * They are pictures of a look, like the mode cards: when the look a card opens changes, render them again with the cards
- * (the words a frame carries are the canvas's, in the language it was rendered in).
+ * The three frames: public/home/<locale>/classic-<file>.webp, 540 × 960, frames of the watermarked clip of Classic's start look
+ * (lib/studioLooks.ts, seed 1) at these seconds, in the page's language, as the clip's question and verdict are words. They are
+ * pictures of a look, like the mode cards: when that look changes, run scripts/generate-home-frames.mjs again.
  */
 const HOW_FRAMES = [
   { step: "step1", file: "start", at: "0:00" },
   { step: "step2", file: "middle", at: "0:05" },
-  { step: "step3", file: "verdict", at: "0:17" },
+  { step: "step3", file: "verdict", at: "0:14" },
 ] as const;
 
 export default function HowItWorks() {
+  const locale = useLocale();
   const t = useTranslations("HowItWorks");
   const headings = useTranslations("Headings");
   const modes = useTranslations("Modes");
@@ -42,7 +42,7 @@ export default function HowItWorks() {
             <li key={step} className="grid grid-cols-[128px_minmax(0,1fr)] items-start gap-x-4 sm:block">
               <div className="aspect-[9/16] bg-plate">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={assetPath(`/home/classic-${file}.webp`)} alt={t("frameAlt", { mode, time: at })} loading="lazy" decoding="async" width={540} height={960} className="h-full w-full object-cover" />
+                <img src={assetPath(`/home/${locale}/classic-${file}.webp`)} alt={t("frameAlt", { mode, time: at })} loading="lazy" decoding="async" width={540} height={960} className="h-full w-full object-cover" />
               </div>
               <p className="type-caption text-ink-2 sm:mt-2.5">
                 <span className="num text-ink-3">{at}</span> <b className="font-semibold text-ink">{t(`${step}.title`)}.</b> {t(`${step}.description`, { count })}

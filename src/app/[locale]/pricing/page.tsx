@@ -46,12 +46,12 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 /**
- * --- plate-redesign --- The plate beside the plans: public/home/classic-middle.webp, 540 × 960, a frame of a free export of
+ * --- plate-redesign --- The plate beside the plans: public/home/<locale>/classic-middle.webp, 540 × 960, a frame of a free export of
  * Classic (the home page's "How a clip is made" shows it whole, HowItWorks.tsx), cropped to the part that carries the
  * watermark's badge: 300 × 400 px of it from (0, 420), so the picture stands 1.8 plates wide and 1.05 plate heights up.
  * When the frame is rendered again in a new look, the badge must still lie inside this crop.
  */
-const MARK_FRAME = "/home/classic-middle.webp";
+const markFrame = (locale: string) => `/home/${locale}/classic-middle.webp`;
 
 export default async function PricingPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -122,7 +122,7 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
                 <span className="relative block aspect-[3/4] w-full overflow-hidden bg-plate">
                   {/* (the caption says what the picture shows) */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={assetPath(MARK_FRAME)} alt="" width={540} height={960} loading="eager" decoding="async" className="absolute left-0 top-[-105%] h-auto w-[180%] max-w-none" />
+                  <img src={assetPath(markFrame(locale))} alt="" width={540} height={960} loading="eager" decoding="async" className="absolute left-0 top-[-105%] h-auto w-[180%] max-w-none" />
                 </span>
                 <figcaption className="type-caption max-w-[34em] text-ink-2">
                   <b className="font-semibold text-ink">{t("markFigure")}</b> {t("liveMark", { siteName: SITE_NAME })}
