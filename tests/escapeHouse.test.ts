@@ -227,6 +227,11 @@ describe("Grow in the house look", () => {
     const gone = recorder(450);
     new GrowLayer().drawMarkers(gone.g, view, hue, at + GROW_HOUSE_MARKER.minMs + 1, "#22c55e", 225, 225);
     expect(gone.drawn).toEqual([]);
+    // three hits on one spot, a step apart (a full disc in its ring): the newest ring there alone, and one elsewhere keeps its own
+    const pile = { ...view, markers: { ...m, xs: Float64Array.of(100, 100.5, 100, 300), ys: Float64Array.of(200, 200, 200.5, 200), ts: Float64Array.of(1000, 1017, 1033, 1000), count: 4, head: 4 } } as unknown as typeof view;
+    const one = recorder(450);
+    new GrowLayer().drawMarkers(one.g, pile, hue, 1050, "#22c55e", 225, 225);
+    expect(arcsOf(one.ctx).map((a) => a[0])).toEqual([100, 300]);
   });
 
   it("plays a quarter passed and a fill as the ring's own moment, a fill the heavier: no white flash, no shockwave", () => {
@@ -645,7 +650,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     // Lines: the strings of the goal, or their count in an endless art; the result is the strings as a number
     expect(canvasSource).toContain("if (!handCounter(house ? { value: String(lv.strings), unit: `/ ${lv.target}`, label: stringsLabel } : text)");
     expect(canvasSource).toContain('if (house && !replay && lv.target <= 0) handCounter({ value: String(lv.strings), unit: "", label: stringsLabel });');
-    expect(canvasSource).toContain("if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current) resultInParts(lv.strings, stringsLabel);");
+    expect(canvasSource).toContain("if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) resultInParts(lv.strings, stringsLabel);");
     // Paint: the share, Picture Paint's beat and schedule in its label; the full canvas' verdict
     expect(canvasSource).toContain("const fullCard = done && !paint.picture && (!loopHudRef.current || house");
     expect(canvasSource).toContain("handCounter(share ? { ...share, label: share.label ? `${share.label} · ${hint}` : hint } : L.painted(pct));");

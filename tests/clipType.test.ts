@@ -335,6 +335,8 @@ describe("the case of a clip's words", () => {
     expect(capitalFirst("Will it fit?")).toBe("Will it fit?");
     expect(capitalFirst("7 rings, one ball")).toBe("7 rings, one ball");
     expect(capitalFirst("12 / 40")).toBe("12 / 40");
+    expect(capitalFirst("x2 x4 x8… until it breaks.")).toBe("x2 x4 x8… until it breaks.");
+    expect(capitalFirst("xylophone")).toBe("Xylophone");
     expect(capitalFirst("")).toBe("");
   });
 

@@ -186,6 +186,10 @@ export class GrowLayer {
       for (let i = 0; i < m.count; i++) {
         const age = nowMs - m.ts[i];
         if (age < 0 || age >= span) continue;
+        // a full disc hits the same spot step after step: the newest ring there alone, not a pile of them
+        let again = false;
+        for (let j = 0; j < m.count && !again; j++) again = m.ts[j] > m.ts[i] && m.ts[j] <= nowMs && Math.hypot(m.xs[j] - m.xs[i], m.ys[j] - m.ys[i]) < from;
+        if (again) continue;
         drawHouseRing(ctx, m.xs[i], m.ys[i], from, Number.isFinite(cx) && Number.isFinite(cy) ? houseRingReach(m.xs[i], m.ys[i], from, to, cx, cy, h) : to, age / span, h);
       }
       return;
