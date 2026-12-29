@@ -3014,7 +3014,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // --- plate-redesign --- (the pattern modes – Circle Illusion, Wave Tank, Sand Plate, Drawing Machines – draw their own
         // bodies, or none: the engine's ball there leaves no last line, no tail and no launch ring)
-        const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null;
+        const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null || orbView !== null;
         if (houseStage) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)

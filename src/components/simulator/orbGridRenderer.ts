@@ -642,6 +642,10 @@ export class OrbGridLayer {
   // --- end orb-rhythm ---
   /** The end banner's backdrop as drawn since the last `takeBanner()` (world px; w = 0: none) – the data-og-banner attribute. */
   private readonly banner: OrbBannerBox = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+  // --- plate-redesign --- the middle of the field's height in the house look (at unit focal length), and what it was measured for
+  private reachGen = -1;
+  private reachElevation = NaN;
+  private reachMid = 0;
   // --- plate-redesign --- the house look's colours for the view's palette (flat discs, and the points level's packed words)
   houseBall?: string;
   private houseKey = "";
@@ -664,14 +668,18 @@ export class OrbGridLayer {
     return this.houseDisc;
   }
 
-  /** The floor in the house look: the grid as hatch hairs, the slab or the plate as a bone outline on the ground, the ring metronome flat. */
+  /**
+   * The floor in the house look: the slab or the plate as a bone outline on the ground, the bare grid as hatch hairs, the ring
+   * metronome flat. The slab stands on the frame's one ground: no second floor of lines under it, which the square's lower
+   * edge would cut.
+   */
   private drawHouseWorld(ctx: CanvasRenderingContext2D, view: OrbGridView, cam: OrbCamera, timeMs: number, h: HouseFrame) {
     const floor = view.settings.floor;
     const thin = Math.max(1, h.hair / 3);
     ctx.save();
     ctx.lineJoin = "round";
-    if (floor === "slab" || floor === "grid") {
-      const z = floor === "slab" ? -SLAB_THICKNESS : 0;
+    if (floor === "grid") {
+      const z = 0;
       ctx.strokeStyle = CLIP.hatch;
       ctx.lineWidth = thin;
       ctx.beginPath();
@@ -1030,7 +1038,34 @@ export class OrbGridLayer {
     const L = view.layout;
     const s = view.settings;
     const top = view.maxDrop + 2 * view.baseRadius;
-    return orbCamera(s.elevation, cameraAngleDeg(s.rotation, s.orbit, timeMs / 1000), width, height, L ? L.radius + SLAB_MARGIN : 0.7, top, this.cam);
+    const cam = orbCamera(s.elevation, cameraAngleDeg(s.rotation, s.orbit, timeMs / 1000), width, height, L ? L.radius + SLAB_MARGIN : 0.7, top, this.cam);
+    if (L && houseFrame()) this.centreHouse(cam, view, height); // --- plate-redesign ---
+    return cam;
+  }
+
+  /**
+   * --- plate-redesign --- The house look: the field in the middle of the square, between the highest any orb ever comes and
+   * the slab's near corner. (The fit above keeps a line of the old HUD's height over it, and holds a place at the far edge for
+   * the highest hop, which is not there.) Measured on each orb's distance from the middle, so a turn of the field and the
+   * orbit leave it where it is.
+   */
+  private centreHouse(cam: OrbCamera, view: OrbGridView, height: number) {
+    const L = view.layout!;
+    const hop = view.model === "rhythm" ? view.apex : view.drop;
+    if (this.reachGen !== view.generation || this.reachElevation !== view.settings.elevation) {
+      this.reachGen = view.generation;
+      this.reachElevation = view.settings.elevation;
+      let up = -Infinity;
+      for (let i = 0; i < L.count; i++) {
+        const y = Math.hypot(L.x[i], L.y[i]);
+        const z = hop[i] + 2 * view.radius[i];
+        up = Math.max(up, (y * cam.sinE + z * cam.cosE) / Math.max(1e-6, y * cam.cosE - z * cam.sinE + cam.distance));
+      }
+      const near = L.radius + SLAB_MARGIN;
+      const down = (-near * cam.sinE - SLAB_THICKNESS * cam.cosE) / Math.max(1e-6, -near * cam.cosE + SLAB_THICKNESS * cam.sinE + cam.distance);
+      this.reachMid = Number.isFinite(up) ? (up + down) / 2 : 0;
+    }
+    cam.cy = height / 2 + cam.focal * this.reachMid;
   }
 
   /** The floor under the orbs (the world pass): slab + grid over the blue floor, the round plate, the grid alone, or nothing. */

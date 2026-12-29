@@ -120,8 +120,8 @@ export function warningLevel(view: Pick<MergeRingView, "danger" | "risk" | "over
 const TWO_PI = Math.PI * 2;
 
 // --- plate-redesign --- the house look's tiers and events
-/** A merge's flat pieces, how far they fly and how long they are (× the radius the pair had), how much the rim swells as the final form lands (× its weight, on top of 1), and the weight of the overflow's line as its clock runs (× the line). */
-export const HOUSE_MERGE = { pieces: 8, reach: 1.9, length: 0.28, rim: 1.4, warn: 2 } as const;
+/** How wide a merge's one ring opens (× the radius of the ball that came out: past it, short of the balls round it), its flat pieces, how far they fly and how long they are (× the radius the pair had), how much the rim swells as the final form lands (× its weight, on top of 1), and the weight of the overflow's line as its clock runs (× the line). */
+export const HOUSE_MERGE = { widen: 1.6, pieces: 8, reach: 1.9, length: 0.28, rim: 1.4, warn: 2 } as const;
 
 /** The house look's colour of tier `tier` of `tiers`: the ramp, the first tier vermilion, the final form bone. */
 export function mergeRingHouseTier(tier: number, tiers: number): string {
@@ -1198,7 +1198,7 @@ export class MergeRingLayer {
         if (!(age >= 0) || age >= HALO_MS) continue;
         const color = mergeRingHouseTier(view.haloTier[i], view.settings.tiers);
         const r = view.haloR[i];
-        drawHouseWiden(ctx, view.haloX[i], view.haloY[i], age, r, HALO_GROWTH * r, color, house.hair, HALO_MS);
+        drawHouseWiden(ctx, view.haloX[i], view.haloY[i], age, r, HOUSE_MERGE.widen * r, color, house.hair, HALO_MS);
         drawHousePieces(ctx, view.haloX[i], view.haloY[i], age, HOUSE_MERGE.pieces, 31 * i + view.haloTier[i], HOUSE_MERGE.reach * r, HOUSE_MERGE.length * r, house.hair, color);
       }
       return;

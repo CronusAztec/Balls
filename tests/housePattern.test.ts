@@ -456,6 +456,10 @@ describe("Sand Plate in the house look", () => {
     // the dots: the notes played and the one ringing in their colours, the ones to come ghost grey
     expect(f.dots.length).toBe(f.view.settings.notes);
     f.dots.forEach((dot, k) => expect(String(dot.fill), `dot ${k}`).toBe(k <= f.view.note ? sandHouseNote(k, f.view.settings.notes) : CLIP.ghost));
+    // (one level row, clear of the plate)
+    const heights = new Set(f.ctx.calls.filter((c) => c.name === "arc").slice(-f.dots.length).map((c) => c.args[1]));
+    expect(heights.size).toBe(1);
+    expect([...heights][0] as number).toBeGreaterThan(f.view.frame.top + f.view.frame.side + 2 * clipLine(SIDE));
     const own = frame(engine, false);
     expect([...fills(own.drawn), ...strokes(own.drawn)].some((c) => /^hsl/.test(c))).toBe(true);
   });
@@ -723,7 +727,7 @@ describe("the head block's words", () => {
 
 describe("the canvas hands the counts and the endings to the head block", () => {
   it("keeps the engine's ball of a pattern mode off the last line, the tail and the launch ring", () => {
-    expect(canvasSource).toContain("const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null;");
+    expect(canvasSource).toContain("const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null || orbView !== null;");
     expect(canvasSource).toContain("if (houseStage) housePath.x.length = housePath.y.length = housePath.ms.length = 0;");
     expect(canvasSource).toMatch(/else houseTail\.rest\(tailMs, balls\.length > 1\);\n\s+if \(houseStage\) houseTail\.clear\(\);/);
     expect(canvasSource.indexOf("if (houseStage) houseTail.clear();")).toBeLessThan(canvasSource.indexOf("const launch = houseTail.launch;"));

@@ -195,6 +195,9 @@ describe("Merge Ring in the house look", () => {
     }
     expect(e.getBalls().some((ball) => layer.houseBallColor(view, ball) !== null)).toBe(true);
     expect(HOUSE_MERGE.pieces).toBeGreaterThanOrEqual(6);
+    // (a merge's ring opens past the ball that came out and stops short of the pile: three at once are three small rings)
+    expect(HOUSE_MERGE.widen).toBeGreaterThan(1.2);
+    expect(HOUSE_MERGE.widen).toBeLessThan(HOUSE_MERGE.reach);
   });
 
   it("warns of the overflow with one vermilion line across the opening, heavier as the risk grows", () => {

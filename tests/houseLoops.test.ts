@@ -7,7 +7,7 @@ import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, e
 import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseAllUp, hoopsHouseColor, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseLine, hoopsHouseRate } from "@/components/simulator/hoopsRenderer";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds, houseSettle } from "@/components/simulator/houseEvents";
 import { HOUSE_START } from "@/components/simulator/houseFeed";
-import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, ORB_HOUSE_START, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown } from "@/components/simulator/orbGridRenderer";
+import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, ORB_HOUSE_START, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown, projectPoint } from "@/components/simulator/orbGridRenderer";
 import { drawMetronomeBar, drawMetronomeDots, houseBeatColor, type BeatState, type MetroBox } from "@/components/simulator/orbRhythmRenderer";
 import { PENDULUM_HOUSE_RING, PENDULUM_HOUSE_RING_MS, PendulumHoldClock, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, pendulumHouseAlignAgeMs, pendulumHouseCloses, pendulumHouseColor, pendulumHouseTailSec, trailWindowSec, type PendulumRenderOptions } from "@/components/simulator/pendulumRenderer";
 import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, polyHouseColor, type PolyrhythmRenderOptions } from "@/components/simulator/polyrhythmRenderer";
@@ -486,6 +486,30 @@ describe("Bouncing Orbs in the house look", () => {
     expect(edges.length).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeLessThan(0.3);
+  });
+
+  it("stands in the middle of the square, between the highest hop and the slab's near corner, however the field is turned", () => {
+    for (const turn of ["", "&ogRot=10", "&ogO=1", "&ogE=50", "&ogE=5", "&ogModel=decay"]) {
+      const engine = engineOf(`${START.orbGrid}${turn}`);
+      const view = engine.getOrbGridView();
+      if (turn.includes("decay")) expect(view.model).toBe("decay");
+      if (turn.includes("ogE")) expect(view.settings.elevation).toBe(Number(turn.split("=")[1]));
+      const layer = new OrbGridLayer();
+      const own = layer.camera(view, SIDE, SIDE, 0).cy;
+      beginHouse(SIDE);
+      const cam = layer.camera(view, SIDE, SIDE, 0);
+      const cy = cam.cy;
+      expect(cy, turn).toBeLessThan(own);
+      expect(layer.camera(view, SIDE, SIDE, 9000).cy, turn).toBe(cy); // (still for the whole run)
+      // nothing of it leaves the square: every orb at the top of its hop, and the slab's near side
+      const hop = view.model === "rhythm" ? view.apex : view.drop;
+      const pt = { x: 0, y: 0, depth: 0, scale: 0 };
+      let top = Infinity;
+      for (let i = 0; i < view.count; i++) top = Math.min(top, projectPoint(cam, view.layout!.x[i], view.layout!.y[i], hop[i] + 2 * view.radius[i], pt).y);
+      expect(top, turn).toBeGreaterThan(0);
+      endHouse();
+      expect(layer.camera(view, SIDE, SIDE, 0).cy, turn).toBe(own); // (every other look has the camera it had)
+    }
   });
 
   it("is struck once as the run starts: the slab's outline bone and ORB_HOUSE_START hairs heavier for a moment, the plate's too", () => {
