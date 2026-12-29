@@ -62,6 +62,11 @@ export interface Caption {
   end: number;
   animation: CaptionAnimation;
   style: CaptionStyle;
+  /**
+   * --- plate-redesign --- The words of a planned clip opened in the house look (lib/bot/clipDoor.ts): in that look they are the head
+   * block's and nothing is written over the picture (`headPart()`). Every other look draws the caption as it is set. Never false: absent.
+   */
+  head?: true;
 }
 
 export interface CaptionSettings {
@@ -167,8 +172,33 @@ export function sanitizeCaption(value: unknown): Caption | null {
       color: normalizeHexColor(style.color) ?? d.style.color,
       background,
     },
+    ...(source.head === true ? { head: true as const } : {}), // --- plate-redesign ---
   };
 }
+
+// --- plate-redesign ---
+/** What a caption is in the house look's head block (lib/recording/headBlock.ts): the clip's hook, its count or its closing words. */
+export type CaptionHeadPart = "hook" | "count" | "end";
+
+/** The part of the head block a caption's words take in the house look; null for a caption that is drawn over the picture there too. */
+export function headPart(caption: Pick<Caption, "type" | "start" | "head">): CaptionHeadPart | null {
+  if (!caption.head) return null;
+  if (caption.type !== "text" && caption.type !== "question") return "count";
+  return caption.start > 0 ? "end" : "hook";
+}
+
+/** Whether nothing in `captions` is drawn over the picture in the house look: none, or every one the head block's. */
+export function captionsAtHead(captions: readonly Pick<Caption, "head">[] | null | undefined): boolean {
+  return !captions || captions.every((c) => c.head === true);
+}
+
+/** A caption as the panel edits it: one whose place or look a visitor sets by hand is drawn there, in the house look too. */
+export function editCaption(caption: Caption, patch: Partial<Caption>): Caption {
+  const next = { ...caption, ...patch };
+  if (patch.position !== undefined || patch.style !== undefined || patch.animation !== undefined || patch.type !== undefined) delete next.head;
+  return next;
+}
+// --- end plate-redesign ---
 
 /** A valid caption list: at most MAX_CAPTIONS entries, unknown types dropped (anything but an array is no captions). */
 export function resolveCaptions(value: unknown): Caption[] {
@@ -223,7 +253,8 @@ function formatNumber(n: number): string {
 /**
  * The compact URL form: per caption `type*position*start*end*animation*size*color*background*text*answer`
  * (short codes, colours without "#", an empty background = none, empty trailing texts left out), captions joined
- * by commas – e.g. `q*t*0*0*p*1.3*ffffff*000000*Will it escape?*YES!,cd*b*0*0*p*1.2*ffffff*000000`.
+ * by commas – e.g. `q*t*0*0*p*1.3*ffffff*000000*Will it escape?*YES!,cd*b*0*0*p*1.2*ffffff*000000`. --- plate-redesign --- A
+ * caption of the head block (`Caption.head`) carries an eleventh field, `h`; every other caption's form is what it was.
  */
 export function serializeCaptions(captions: readonly Caption[]): string {
   return resolveCaptions(captions)
@@ -239,6 +270,7 @@ export function serializeCaptions(captions: readonly Caption[]): string {
         c.style.background.slice(1),
         escapeField(c.text),
         escapeField(c.answer),
+        c.head ? "h" : "", // --- plate-redesign ---
       ];
       while (fields.length > 8 && fields[fields.length - 1] === "") fields.pop();
       return fields.join("*");
@@ -253,7 +285,7 @@ export function parseCaptions(text: string | null | undefined): Caption[] {
   for (const part of text.split(",")) {
     if (out.length >= MAX_CAPTIONS) break;
     if (!part) continue;
-    const [typeCode = "", pos = "", start = "", end = "", anim = "", size = "", color = "", background, captionText = "", answer = ""] = part.split("*");
+    const [typeCode = "", pos = "", start = "", end = "", anim = "", size = "", color = "", background, captionText = "", answer = "", head = ""] = part.split("*");
     const type = decode(TYPE_CODES, typeCode);
     if (!type) continue;
     const caption = sanitizeCaption({
@@ -265,6 +297,7 @@ export function parseCaptions(text: string | null | undefined): Caption[] {
       end,
       animation: decode(ANIMATION_CODES, anim),
       style: { size, color, background: background === "" ? "" : background === undefined ? undefined : `#${background}` },
+      head: head === "h", // --- plate-redesign ---
     });
     if (caption) out.push(caption);
   }

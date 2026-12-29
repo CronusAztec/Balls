@@ -401,7 +401,9 @@ describe("the canvas' wiring of the end banner", () => {
 
   it("gives Classic an end card once the ball is out of the last ring, but not in a loop clip, with a roster or with captions", () => {
     // (--- plate-redesign --- the house look alone shows it in a loop clip too: its head block has the room, the loop HUD's title is its hook)
-    expect(canvasSource).toMatch(/engine\.getCurrentModeName\(\) === "classic" && \(!loopHudRef\.current \|\| house\) && !teamLayer\.isActive\(\) && !captionsRef\.current/);
+    expect(canvasSource).toMatch(/engine\.getCurrentModeName\(\) === "classic" && \(!loopHudRef\.current \|\| house\) && !teamLayer\.isActive\(\) && !captionsOver/);
+    // (--- plate-redesign --- `captionsOver`: every caption, but for a planned clip in the house look, whose words are the head block's)
+    expect(canvasSource).toMatch(/const captionsOver = house && captionsAtHead\(captionsRef\.current\?\.captions\) \? null : captionsRef\.current;/);
     expect(canvasSource).toMatch(/if \(ringView && ringRunOut\(ringView\)\) bigBanner\(L\.escaped, \(L\.ringsOut \?\? DEFAULT_LABELS\.ringsOut!\)\(ringView\.rings, \(ringView\.outMs \/ 1000\)\.toFixed\(1\)\), "#a3e635"\)/);
     // the run it is drawn for: a default Classic run leaves its last ring, and the view says when
     const settings = defaultSettings("classic");
