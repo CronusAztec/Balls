@@ -6,7 +6,7 @@ import { DAILY_POOL, dailyChallenge, dailySettings, addDays, DAILY_EPOCH } from 
 import { MODE_IDS } from "@/lib/physics/types";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { createEngineForSettings, fixedRunDurationSec } from "@/lib/simulation/finder";
-import { cardLinkPatch, lookPatch, lookRow, modeChangeStart, spectrumPatch, spectrumStart, startQuery, startRunFields, startSettings } from "@/lib/studioLooks";
+import { PLAIN_LOOK_KEY, cardLinkPatch, lookPatch, lookRow, modeChangeStart, notePlainLook, plainLookKept, spectrumPatch, spectrumStart, startQuery, startRunFields, startSettings } from "@/lib/studioLooks";
 import { THEMES, THEME_LOOK_KEYS, applyTheme, isThemeIntact, lookOf, particlePalette, themeById } from "@/lib/themes";
 import { makeClipPick } from "@/lib/bot/makeClip";
 import { sectionDefaults } from "@/components/simulator/Controls";
@@ -123,6 +123,26 @@ describe("links, presets and the house look", () => {
 });
 
 describe("a look the visitor chose", () => {
+  it("without a theme is remembered over a reload of its tab, and only there", () => {
+    const kept = new Map<string, string>();
+    const storage = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    const blocked = (): never => {
+      throw new Error("blocked");
+    };
+    expect(plainLookKept("reload", storage)).toBe(false);
+    notePlainLook(true, storage);
+    expect([...kept.keys()]).toEqual([PLAIN_LOOK_KEY]);
+    expect(plainLookKept("reload", storage)).toBe(true);
+    // (a link opened in the same tab is somebody else's page: nobody chose its look)
+    expect(plainLookKept("navigate", storage)).toBe(false);
+    expect(plainLookKept(undefined, storage)).toBe(false);
+    notePlainLook(false, storage);
+    expect(plainLookKept("reload", storage)).toBe(false);
+    // (a browser that blocks site data: the page works on, without the note)
+    expect(() => notePlainLook(true, blocked)).not.toThrow();
+    expect(plainLookKept("reload", blocked)).toBe(false);
+  });
+
   it("stays through a mode change: a theme with its colours, and no theme as the new mode's own colours", () => {
     for (const mode of MODE_IDS) {
       expect(modeChangeStart(mode, startSettings("classic")), mode).toEqual(startSettings(mode));

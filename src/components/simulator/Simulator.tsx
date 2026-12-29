@@ -164,7 +164,7 @@ import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { flClipStore } from "@/lib/audio/flClips"; // --- fl-overhaul --- (Stage 4) the custom clips, on this device only
 import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOver, withArenaSeeds } from "@/lib/splitScreen";
 import { clipFindTarget, clipPacingFindSec, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
-import { cardLinkPatch, modeChangeStart, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
+import { cardLinkPatch, modeChangeStart, notePlainLook, plainLookKept, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
 import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
@@ -517,8 +517,18 @@ export default function Simulator() {
 
   // --- plate-redesign --- the visitor put the page in a look without a theme (the Spectrum card, a saved look): a mode change keeps it
   const plainLookChosenRef = useRef(false);
+  useEffect(() => {
+    // (the choice outlives a reload of the page, whose address cannot say it: lib/studioLooks.ts)
+    const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    plainLookChosenRef.current = plainLookKept(entry?.type, () => window.sessionStorage);
+    if (!plainLookChosenRef.current) notePlainLook(false, () => window.sessionStorage);
+  }, []);
   const update = useCallback((patch: Partial<SimulatorSettings>) => {
-    if (patch.themeId === "") plainLookChosenRef.current = true; // --- plate-redesign ---
+    if (patch.themeId !== undefined) {
+      // --- plate-redesign ---
+      plainLookChosenRef.current = patch.themeId === "";
+      notePlainLook(plainLookChosenRef.current, () => window.sessionStorage);
+    }
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
