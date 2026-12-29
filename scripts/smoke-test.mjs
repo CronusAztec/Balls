@@ -26376,7 +26376,8 @@ await smokeBlock("phone-studio", async () => {
         await dock.locator("button").first().tap();
         const readout = p.locator('.studio-transport [data-fast-export="running"]');
         const running = await readout.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
-        await p.waitForTimeout(300);
+        // (the frames are counted once the export is prepared)
+        await p.waitForFunction(() => /\/\d+/.test(document.querySelector('.studio-transport [data-fast-export="running"] span[data-export-detail]')?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
         const seen = await p.evaluate(() => {
           const readout = document.querySelector('.studio-transport [data-fast-export="running"]');
           const cancel = readout?.querySelector("button");
