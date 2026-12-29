@@ -533,17 +533,28 @@ export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeom
   return 0;
 }
 
-/** Words that lead on to the next one (articles and short prepositions, en, es and pl): a line of a hook never ends on one. */
-const LEADS_ON = new Set("a an the to of at and or el la los las un una al del de en y o w z i u na do po ze we za od pod dla".split(" "));
+/** Words that lead on to the next one (articles, short prepositions and possessives, en, es and pl): a line of a hook never ends on one. */
+const LEADS_ON = new Set("a an the to of at and its or el la los las un una al del de en su y o w z i u na do po ze we za od pod dla co jej swój".split(" "));
 
-/** A hook's two lines with such a word taken over to the second, where it fits there and the first keeps two words, or one long one. */
+/**
+ * A hook's two lines with such words taken over to the second, while it has the room and the first keeps two words, or one long
+ * one; and with a Polish "się" that opens the second taken back to its verb at the end of the first, where it fits there (one
+ * before an infinitive belongs to that: "przestaną / się zderzać").
+ */
 function tidyBreak(ctx: ClipMeasurer, lines: string[], font: string, maxWidth: number): string[] {
   if (lines.length !== 2) return lines;
-  const first = lines[0].split(" ");
-  if (first.length < 2 || !LEADS_ON.has(first[first.length - 1].toLowerCase())) return lines;
-  if (first.length === 2 && characters(first[0]).length < 7) return lines;
-  const second = `${first.pop()} ${lines[1]}`;
-  return clipWidth(ctx, second, font) <= maxWidth ? [first.join(" "), second] : lines;
+  let [first, second] = lines;
+  if (/^się \S/u.test(second) && !/^się \S*ć(?!\p{L})/u.test(second) && clipWidth(ctx, `${first} się`, font) <= maxWidth) return [`${first} się`, second.slice(4)];
+  for (;;) {
+    const words = first.split(" ");
+    const last = words.pop()!;
+    if (words.length === 0 || !LEADS_ON.has(last.toLowerCase())) break;
+    if (words.length === 1 && characters(words[0]).length < 7) break;
+    if (clipWidth(ctx, `${last} ${second}`, font) > maxWidth) break;
+    first = words.join(" ");
+    second = `${last} ${second}`;
+  }
+  return [first, second];
 }
 
 /** The fit of a frame's words in `g`: the rule of DESIGN.md §6 (the verdict 150 down to 96 by 6, the hook 112, or 96 on two lines down to 72 by 8). */

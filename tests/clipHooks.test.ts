@@ -156,6 +156,15 @@ describe("the break of a question on two lines", () => {
     expect(linesOf("¿Llegan todas al mismo punto?", "ellipseFoci", "es")).toEqual(["¿Llegan todas", "al mismo punto?"]);
   });
 
+  it("never opens the second line with a Polish \"się\": it stays with its verb", () => {
+    for (const mode of HOUSE_MODES) expect(linesOf(messages.pl.ClipHooks[mode], mode, "pl")[1] ?? "", mode).not.toMatch(/^się\s(?!\S*ć(?!\p{L}))/u);
+    expect(linesOf("Czy przebije się do domu?", "glass", "pl")).toEqual(["Czy przebije się", "do domu?"]);
+    expect(linesOf("Kiedy przestaną się zderzać?", "collide", "pl")).toEqual(["Kiedy przestaną", "się zderzać?"]); // (the infinitive's own)
+    // two such words in a row go over together, and a possessive leads on as an article does
+    expect(linesOf("¿Llegará a su forma final?", "mergeRing", "es")).toEqual(["¿Llegará", "a su forma final?"]);
+    expect(linesOf("Zgadniesz, co to za melodia?", "songRing", "pl")).toEqual(["Zgadniesz,", "co to za melodia?"]);
+  });
+
   it("keeps the most even break where the first line would be left with one short word, and after any other word", () => {
     expect(linesOf("Toca una melodía conocida", "beatMachine", "es")).toEqual(["Toca una", "melodía conocida"]);
     expect(linesOf("Every colour finds its ring", "colourSort", "en")).toEqual(["Every colour", "finds its ring"]);
