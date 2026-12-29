@@ -15,7 +15,7 @@ import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
 import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
-import { paintAround, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
+import { paintAround, shrinkHud, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
@@ -565,6 +565,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       // is being recorded: the compositor draws it there
       headOnStageRef.current = false;
       stageShrinkRef.current = 1;
+      let headBottom = 0; // (the strip's end: 0 with no strip)
       if (stageHead) {
         const preview = headPreview(W, H, side, oy + side / 2);
         const strip = !recordingRef.current && now >= headOffUntilRef.current && canvas.width > 0 && canvas.height > 0 ? headStage(W, H, side, oy + side / 2) : null;
@@ -573,7 +574,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
           shrinkStage(ctx, canvas, strip.shrink, ground);
           stageShrinkRef.current = strip.shrink;
           drawHead(ctx, stageHead, strip.geometry);
-          liveHud.topBand(strip.bottom);
+          headBottom = strip.bottom;
           headOnStageRef.current = true;
         } else if (!preview.overSquare) drawHead(ctx, stageHead, preview.geometry);
       }
@@ -593,6 +594,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         if (captionLayer.usesTop) liveHud.topBand(captionLayer.stackEdges.top);
         if (captionLayer.usesBottom) liveHud.bottomBand(captionLayer.stackEdges.bottom);
         if (realTimeBadge) noteCornerReadouts(liveHud, badgeSquare, true, 1, badgeInset); // --- slow-motion --- (the race's real-time badge)
+        // --- plate-redesign --- the words above lie in the picture: where the stage drew it smaller, they went with it
+        shrinkHud(liveHud, canvas.width, canvas.height, stageShrinkRef.current);
+        if (headBottom > 0) liveHud.topBand(headBottom);
         liveFrame.nowMs = now;
         if (recExport) {
           liveRecording.startMs = clipStartRef.current;

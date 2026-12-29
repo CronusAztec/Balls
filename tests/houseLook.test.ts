@@ -212,7 +212,7 @@ describe("the canvas' wiring of the house look", () => {
     expect(canvas).toContain("drawHead(ctx, block, stage.geometry);");
     expect(canvas).toContain("headBottom = stage.bottom;");
     // the strip comes before the live watermark pass, which is the canvas' last and keeps its own size
-    expect(canvas.indexOf("shrinkStage(ctx, canvas, stage.shrink, paintGround);")).toBeLessThan(canvas.indexOf("hud.topBand(Math.max(modeTopHud, headBottom));"));
+    expect(canvas.indexOf("shrinkStage(ctx, canvas, stage.shrink, paintGround);")).toBeLessThan(canvas.indexOf("if (headBottom > 0) hud.topBand(headBottom);"));
     // a recording's first frame is the canvas as it stands: the preview leaves the stage first, and the page waits for that frame
     expect(canvas).toContain("const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;");
     expect(canvas).toContain("} else if (headOff && preview.overSquare) {");

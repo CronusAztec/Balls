@@ -228,6 +228,7 @@ import {
 } from "@/lib/settings";
 import { dropPresetRun, loadPresetRuns, presetRunOf, savePresetRun, type PresetRuns } from "@/lib/presetRuns"; // --- kept-run --- (round five S3.1) the run a saved preset keeps
 import { scrollBehavior } from "@/lib/reducedMotion"; // --- review fix (ui-i18n) --- no smooth scrolling under reduced motion
+import { frameGround } from "./shrinkStage"; // --- plate-redesign ---
 // --- paywall-gate --- the Unlock dialog ("Remove the watermark"; Publish is a Pro feature)
 import { UnlockDialogHost } from "@/components/billing/UnlockDialog";
 // --- end paywall-gate ---
@@ -5483,7 +5484,7 @@ export default function Simulator() {
     </div>
   );
   const stage = (
-    <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": s.backgroundColors[0] } as CSSProperties}>
+    <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": frameGround(s.backgroundType, s.backgroundColors) /* --- plate-redesign --- */ } as CSSProperties}>
       <div className="stage-work">
         {/* --- plate-redesign --- below 1024 px: the row with the mode and the clock (the clock opens the notes sheet) */}
         {!wide && <StageStrip {...stripProps} fpsReadout={null} recording={isRecording} />}

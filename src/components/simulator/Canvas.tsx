@@ -130,7 +130,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunBase, type RunColors } from "@/lib/houseColors"; // --- plate-redesign ---
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
+import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
@@ -4948,7 +4948,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         liveSquare.side = sq;
         const recording = recordingRef.current;
         const titleInset = !recording && (size.width - sq) / 2 < 170 ? 52 : 0;
-        hud.topBand(Math.max(modeTopHud, headBottom)); // (--- plate-redesign --- the head block previewed over the square)
+        hud.topBand(modeTopHud);
         if (teamLayer.isActive() && teamLayer.scoreboardRect(ctx, size.width, size.height, teamInset, liveBoard)) hud.block(liveBoard.x, liveBoard.y, liveBoard.w, liveBoard.h);
         if (arenaView?.field) hud.topBand(liveSquare.y0 + HUD_BAND * sq);
         // --- fl-card-badge --- (round two, B7b) the end card up: the card, the boxes and the fan-made line as blocks, so the badge takes
@@ -5018,6 +5018,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             noteEdgeText(hud, cx, liveEdge, p.topText, p.bottomText, loopHudRef.current && exportSize.height <= exportSize.width ? sq : 0 /* --- hud-room --- */);
           } else noteEdgeText(hud, cx, edgeLines, p.topText, p.bottomText);
         }
+        // --- plate-redesign --- the words above lie in the picture: where the stage drew it smaller, they went with it. The head block's
+        // own strip (or its preview over the square) is reported as it lies
+        shrinkHud(hud, canvas.width, canvas.height, stageShrinkRef.current);
+        if (headBottom > 0) hud.topBand(headBottom);
         if (!offline) {
           liveFrame.nowMs = now;
           if (exportSize) {

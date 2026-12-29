@@ -8,8 +8,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawHead, emptyHead, headStage, type HeadFrame } from "@/lib/recording/headBlock";
 import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads";
 import { arenaViewports, bannerAnchor } from "@/lib/splitScreen";
-import { shrinkStage, shrunkCrop, unshrunkX } from "@/components/simulator/shrinkStage";
+import { frameGround, shrinkHud, shrinkStage, shrunkCrop, unshrunkX } from "@/components/simulator/shrinkStage";
 import { BackgroundPainter } from "@/components/simulator/themeRenderer";
+import { LiveHud } from "@/lib/watermark/liveLayout";
 import { fakeCanvas, fakeDocument } from "./fakeCanvas";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -108,6 +109,47 @@ describe("the background round the live stage's smaller picture", () => {
     const canvas = read("src/components/simulator/Canvas.tsx");
     expect(canvas).toMatch(/shrinkStage\(ctx, canvas, stage\.shrink, paintGround\)/);
     expect(canvas).toMatch(/paintBackground: paintGround,/);
+  });
+});
+
+describe("the frame round the live canvas", () => {
+  it("has a gradient's first colour above the picture and its last below, as an export's bars", () => {
+    expect(frameGround("gradient", ["#c02020", "#2030c0"])).toBe("linear-gradient(#c02020 50%, #2030c0 50%)");
+    expect(frameGround("solid", ["#0b0b0d", "#2030c0"])).toBe("#0b0b0d");
+    expect(frameGround("image", ["#0b0b0d", "#2030c0"])).toBe("#0b0b0d");
+    expect(read("src/components/simulator/Simulator.tsx")).toContain('"--frame-ground": frameGround(s.backgroundType, s.backgroundColors)');
+    expect(read("src/app/globals.css")).toMatch(/background: var\(--frame-ground, #000\)/);
+  });
+});
+
+describe("the watermark's badge beside a smaller picture", () => {
+  it("is told where the words lie once the stage drew the picture smaller, not where they were", () => {
+    const stage = headStage(800, 450, 450, 225)!;
+    const canvas = fakeCanvas(1600, 900);
+    shrinkStage(canvas.ctx as unknown as CanvasRenderingContext2D, canvas as unknown as HTMLCanvasElement, stage.shrink, () => {});
+    const [, , , , , x, y, w, h] = canvas.ctx.calls.find((c) => c.name === "drawImage")!.args as number[];
+    const hud = new LiveHud().reset(2);
+    hud.block(175, 0, 60, 20); // (an arena's name in the square's corner)
+    hud.bottomBand(400);
+    shrinkHud(hud, 1600, 900, stage.shrink);
+    const shown = [x + (350 / 1600) * w, y, (120 / 1600) * w, (40 / 900) * h];
+    shown.forEach((v, i) => expect(Math.abs(hud.blocks[i] - v)).toBeLessThan(1));
+    expect(Math.abs(hud.bottom - (y + (800 / 900) * h))).toBeLessThan(1);
+    expect(hud.top).toBe(-Infinity);
+    const still = new LiveHud().reset(1);
+    still.block(1, 2, 3, 4);
+    shrinkHud(still, 800, 450, 1);
+    expect(still.blocks).toEqual([1, 2, 3, 4]);
+  });
+
+  it("is told so by both canvases, after everything of the picture and before the strip", () => {
+    for (const [file, hud] of [["Canvas.tsx", "hud"], ["splitScreenCanvas.tsx", "liveHud"]]) {
+      const text = read(`src/components/simulator/${file}`);
+      const at = text.indexOf(`shrinkHud(${hud}, canvas.width, canvas.height, stageShrinkRef.current);`);
+      expect(at, file).toBeGreaterThan(text.lastIndexOf("noteEdgeText("));
+      expect(text.indexOf("if (headBottom > 0)", at), file).toBeGreaterThan(at);
+      expect(at, file).toBeLessThan(text.lastIndexOf("stampLiveFrame(liveFrame)"));
+    }
   });
 });
 
