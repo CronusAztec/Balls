@@ -14,6 +14,7 @@ import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, clipFontsLoaded, textFont } from "./clipType"; // --- plate-redesign ---
 import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { capitalFirst, plainWords } from "@/lib/recording/clipText"; // --- plate-redesign ---
 import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
 import { paintAround, shrinkHud, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
 import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
@@ -562,7 +563,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         edgeTextBounds(edgeLines, 0, captionView);
         captionView.dtMs = playing ? dt : 0;
         captionView.clipTimeSec = recordingRef.current ? Math.max(0, now - clipStartRef.current - Math.max(0, slowLagOf(slots, n) - clipLag0Ref.current)) / 1000 : -1; // --- review fix (modes-gerald-odd) --- (on the run's pace)
+        captionView.house = house; // --- plate-redesign --- (a planned clip's words are the head blocks': its hook the race's)
         captionLayer.draw(ctx, sp.engines[0], captionOptions, captionView);
+        if (stageHead && captionLayer.head.hook && !(p.loopHud?.house?.title ?? p.houseHook?.title)?.trim()) stageHead.hook = capitalFirst(plainWords(captionLayer.head.hook, locale), locale); // --- plate-redesign ---
       } else captionLayer.clear();
 
       // --- slow-motion --- (review fix) the real-time badge, once for the race, where the page's canvas draws it (live, above the

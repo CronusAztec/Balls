@@ -1,8 +1,7 @@
-import { captionWordsOf, clipShareUrl, type ClipPlan } from "./planner";
+import { clipShareUrl, type ClipPlan } from "./planner";
+import { SERIES_ROSTER } from "./playbook";
 import { applyTheme, plainLookPatch, themeById, themeCarryOver } from "@/lib/themes";
-import { HOUSE_QUESTION, HOUSE_THEME_ID, isHouseLook } from "@/lib/clipLook";
-import { headPart } from "@/lib/captions";
-import { LOOP_HUD_TEXT_MAX } from "@/lib/loop/loopSettings";
+import { CLIP, HOUSE_QUESTION, HOUSE_THEME_ID, isHouseLook } from "@/lib/clipLook";
 import { spectrumStart, startSettings } from "@/lib/studioLooks";
 import type { SimulatorSettings } from "@/lib/settings";
 
@@ -11,8 +10,10 @@ import type { SimulatorSettings } from "@/lib/settings";
  * planner's Open and its Render all: useViralBot.ts). The planner plans in the bot's own look (themes, glow, captions over the
  * picture), and its plans, scores, links and files of numbers stay as they are; the page shows and exports the clip in the look
  * the page is in:
- *  - the house look, for a page in it and for one whose look nobody chose: flat ground, the house's colours, no glow, no bursts, the
- *    plan's hook where the head block has its hook, its count as the mode's own counter and its closing words as the verdict;
+ *  - the house look, for a page in it and for one whose look nobody chose: flat ground, the house's colours (the series' cast
+ *    too), no glow, no bursts, the plan's hook where the head block has its hook, its count as the mode's own counter and its
+ *    closing words as the verdict. The words stay the plan's captions, marked for the head block (lib/captions.ts `headPart()`), so
+ *    the Captions panel edits what the clip says, and a title typed for the question still wins;
  *  - another theme a visitor chose, or the mode's own colours (the Spectrum card): the visitor's look with the plan's captions
  *    as planned.
  * Only looks change. The mode, the seed, the pace, the length, the sides, the sounds and the end hold are the plan's, so the run and what the
@@ -44,26 +45,31 @@ export const HOUSE_LOOK_FIELDS = [
   "plBadge", "plPills", "flStage", "flArenaStyle", "flDmgNumbers", "ogHud", "lcHud", "journeyHud", "sgHud", "loopHud",
 ] as const satisfies readonly (keyof SimulatorSettings)[];
 
+/**
+ * The series' cast in the house's set of eight, each member in the colour nearest its own (Tang, an orange between two that are taken,
+ * in the bone the set has left). Their names say no colour, so words and picture agree; a member recoloured by hand is not the cast's.
+ */
+const CAST_COLORS: Readonly<Record<string, string>> = { Blaze: CLIP.vermilion, Wave: CLIP.cobalt, Volt: CLIP.amber, Moss: CLIP.viridian, Nova: CLIP.violet, Tang: CLIP.bone };
+const houseCast = (teams: SimulatorSettings["teams"]) => teams.map((team) => ({ ...team, color: SERIES_ROSTER.some((r) => r.name === team.name && r.color === team.color) ? (CAST_COLORS[team.name] ?? team.color) : team.color }));
+
 /** A visitor's own look on settings from the planner or the start look. */
 function inPageLook(settings: SimulatorSettings, page: DoorPage): SimulatorSettings {
   return doorLook(page) === "theme" && page.settings ? { ...settings, ...themeCarryOver(page.settings) } : { ...settings, ...plainLookPatch(settings, spectrumStart(settings.mode)) };
 }
 
 /** The settings a planned clip goes on the page with. */
-export function clipAtDoor(clip: Pick<ClipPlan, "settings" | "hook">, page: DoorPage = {}): SimulatorSettings {
+export function clipAtDoor(clip: Pick<ClipPlan, "settings">, page: DoorPage = {}): SimulatorSettings {
   if (doorLook(page) !== "house") return inPageLook(clip.settings, page);
   const plan = clip.settings;
   const start = startSettings(plan.mode);
   const out: SimulatorSettings = { ...plan };
   for (const key of HOUSE_LOOK_FIELDS) Object.assign(out, { [key]: start[key] });
-  const captions = plan.captions.map((c) => ({ ...c, style: { ...c.style }, head: true as const }));
-  const drawn = captionWordsOf(captions, captions.flatMap((c, i) => (headPart(c) === "hook" ? [i] : [])));
-  const hook = clip.hook.trim();
   return {
     ...applyTheme(out, HOUSE_THEME_ID),
     ...HOUSE_QUESTION,
-    captions,
-    loopHudTitle: hook && hook.length <= LOOP_HUD_TEXT_MAX ? hook : drawn,
+    teams: houseCast(plan.teams),
+    captions: plan.captions.map((c) => ({ ...c, style: { ...c.style }, head: true as const })),
+    loopHudTitle: "", // (the hook is its captions')
     // the series label the bot look writes over or under the ring: the quiet line over the hook
     loopHudSubtitle: (plan.topText || plan.bottomText).trim(),
     topText: "",
