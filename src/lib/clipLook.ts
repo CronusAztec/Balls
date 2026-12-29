@@ -62,8 +62,8 @@ export const HOUSE_MODES: readonly string[] = [
   "ellipseFoci",
   "battle", // (the contests between sides: sideHouse.ts; battleHouseRenderer.ts)
   "territory", // (territoryHouseRenderer.ts)
-  "stringBattle", // (its web style: stringBattleHouseRenderer.ts)
-  "landClaim", // (its wall layout: landClaimHouseRenderer.ts)
+  "stringBattle", // (its three styles: stringBattleHouseRenderer.ts, the web and neon; stringCircleHouseRenderer.ts, the circle)
+  "landClaim", // (its two layouts: landClaimHouseRenderer.ts, the wall; landClaimPyramidRenderer.ts, the pyramid)
   "ctf", // (the fields with their own lines: ctfHouseRenderer.ts, vermilion against cobalt)
   "maze", // (mazeHouseRenderer.ts)
   "race", // (raceHouseRenderer.ts)

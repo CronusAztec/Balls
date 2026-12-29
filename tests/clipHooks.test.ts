@@ -5,7 +5,8 @@ import { HOUSE_MODES } from "@/lib/clipLook";
 import { loopHudHouseLine, loopHudHouseWords } from "@/lib/loop/hud";
 import { LOOP_HUD_TEXT_MAX } from "@/lib/loop/loopSettings";
 import { MODE_IDS } from "@/lib/physics/types";
-import { HEAD, counterReserve, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
+import { houseCount, houseCountRoom } from "@/components/simulator/houseEvents";
+import { HEAD, beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headPlace, type HeadContent, type HeadCounter } from "@/lib/recording/headBlock";
 import { HOOK_LINE_MAX as LINE_MAX, hookFaces as faces } from "./houseHookFit"; // (the one measurer of a hook's fit, shared with the music and the loop modes' tests)
 
 /*
@@ -129,6 +130,53 @@ describe("the default hooks (ClipHooks)", () => {
         expect(lay.leftWidth, at).toBeGreaterThan(0.5 * (g.x1 - g.x0)); // (the counter leaves the hook more than half the block)
       }
     }
+  });
+});
+
+describe("a count that passes a thousand beside its hook", () => {
+  /** What the canvas hands while each of them runs: the counts in the order they are seen, and the reserve they keep. */
+  const RUNS: { mode: string; label: string; digits: number; at: (locale: string) => HeadCounter[]; source: string }[] = [
+    { mode: "doublePendulum", label: "canvasHouseDpPlucks", digits: 4, at: (l) => [0, 9, 512, 999, 1000, 1186].map((n) => ({ value: houseCount(n, l) })), source: 'handCounter(dpCount, prog.spar || prog.strings > 0 ? houseCountRoom(4, L.locale) : "")' },
+    { mode: "orbGrid", label: "canvasHouseOrbs", digits: 4, at: (l) => [{ value: "25.5", unit: "s" }, { value: "9.9", unit: "s" }, { value: "0.1", unit: "s" }, { value: houseCount(1089, l) }], source: "label: HW.orbs }, houseCountRoom(4, L.locale))" },
+    { mode: "collide", label: "canvasCollideCount", digits: 5, at: (l) => [0, 7, 999, 1000, 9_999, 10_000, 40_650].map((n) => ({ value: houseCount(n, l) })), source: "collideHouseReserve(cpView, L.locale))" },
+    { mode: "multipliers", label: "canvasMpHome", digits: 4, at: () => [0, 999, 1000, 2048].map((n) => ({ value: String(n) })), source: 'label: multLabels.home }, "0000")' },
+    { mode: "illusion", label: "canvasCollideCount", digits: 4, at: (l) => [0, 999, 1000, 9_999].map((n) => ({ value: houseCount(n, l) })), source: "label: L.collideCount ?? DEFAULT_LABELS.collideCount! }, houseCountRoom(4, L.locale))" },
+  ];
+
+  it("keeps the hook's size and its lines from the first frame on, at 9:16, 4:5, 500 by 500 and 16:9, in three languages", () => {
+    const canvas = read("src/components/simulator/Canvas.tsx");
+    for (const run of RUNS) {
+      expect(canvas, run.mode).toContain(run.source);
+      for (const locale of LOCALES) {
+        const hook = messages[locale].ClipHooks[run.mode];
+        for (const [width, height] of [[1080, 1920], [1080, 1350], [500, 500], [1280, 720]] as const) {
+          const { geometry } = headPlace(width, height);
+          const seen = run.at(locale).map((count) => {
+            beginHead(emptyHead(), undefined, locale);
+            handHook(hook);
+            handCounter({ ...count, label: messages[locale].Simulator[run.label] }, houseCountRoom(run.digits, locale));
+            const lay = headLayout(faces(), endHead()!, geometry);
+            return [lay.size, ...lay.lines];
+          });
+          for (const lines of seen) expect(lines, `${locale} ${run.mode} ${width}x${height}`).toEqual(seen[0]);
+          expect(seen[0].slice(1).join(" "), `${locale} ${run.mode} ${width}x${height}`).toBe(hook);
+        }
+      }
+    }
+  });
+
+  it("is given its room by the numeral the caller names, never less than the count's own, and none beside a verdict", () => {
+    const reserveOf = (value: string, reserve?: string) => {
+      beginHead(emptyHead(), undefined, "en");
+      handCounter({ value }, reserve);
+      return endHead()!.reserve;
+    };
+    expect([reserveOf("7"), reserveOf("7", "0,000"), reserveOf("7", "1,000"), reserveOf("12,345", "0,000"), reserveOf("25.5", "0000")]).toEqual(["000", "0,000", "0,000", "00,000", "0000"]);
+    expect([houseCountRoom(4, "en"), houseCountRoom(4, "pl"), houseCountRoom(4, "es"), houseCountRoom(5, "en")]).toEqual(["0,000", "0000", "0000", "00,000"]);
+    beginHead(emptyHead(), undefined, "en");
+    handVerdict("Time.", { value: "1,186" });
+    handCounter({ value: "7" }, "0,000");
+    expect(endHead()!.reserve).toBeUndefined();
   });
 });
 

@@ -8,9 +8,10 @@ import { LCP_SOLO_COLOR, LCP_SOLO_NAME } from "@/lib/physics/landClaimPyramid";
 import { LAND_CLAIM_PYRAMID_DATA_KEYS, LandClaimPyramidLayer, lcPyramidBallsOnFloor, writeLandClaimPyramidDataset } from "./landClaimPyramidRenderer";
 import { EndBannerLayer, type EndBannerText } from "./endBanner"; // --- verdict-plate ---
 // --- plate-redesign --- (the wall layout in the house look: landClaimHouseRenderer.ts draws it; every word in the clip's type)
-import { handCounter } from "@/lib/recording/headBlock";
+import { counterOfText, handCounter } from "@/lib/recording/headBlock";
 import { clipFont, sentenceCase } from "./clipType";
 import { drawLandClaimHouseBand, drawLandClaimHouseBodies, landClaimHouseBlocks, LAND_CLAIM_HOUSE_ROWS } from "./landClaimHouseRenderer";
+import { houseSeconds } from "./houseEvents";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 import { houseLead, houseSideColor, houseSideName, sideWords } from "./sideHouse";
 
@@ -236,9 +237,9 @@ export class LandClaimLayer {
   private readonly houseColor = (team: number) => this.colorOf(team);
   private readonly houseName = (team: number) => this.nameOf(team);
 
-  /** The house look's frame when this battle is drawn in it: the wall layout (the pyramid keeps its own picture; Canvas.tsx opens no head block for it). */
-  private houseOf(view: LandClaimView): HouseFrame | null {
-    return view.pyramid ? null : houseFrame();
+  /** The house look's frame when this battle is drawn in it: the wall layout here, the pyramid by its own layer, which reads the same frame. */
+  private houseOf(): HouseFrame | null {
+    return houseFrame();
   }
   /** The offscreen arena (device pixels): its floor and blocks, what it was built for, and the column versions it shows. */
   private layer: HTMLCanvasElement | null = null;
@@ -331,7 +332,7 @@ export class LandClaimLayer {
   /** Rebuilds the competitors' looks when the roster, the competitor count or the labels changed. */
   private refreshLooks(view: LandClaimView, o: LandClaimRenderOptions) {
     // --- plate-redesign --- (the house look: a side takes the ordered set's colour and its name; a roster's own stay)
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     const house = h ? `${h.ground}|${h.color}` : "";
     const sideNames = h ? sideWords().names : null;
     if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels && house === this.lookHouse && sideNames === this.lookNames) return;
@@ -396,7 +397,7 @@ export class LandClaimLayer {
     }
     // --- plate-redesign --- the house look: the wall one bone line (the run's start is on it), the taken and the knocked
     // blocks flat (drawPops() and drawFlying() read `flat`)
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     this.flat = !!h;
     if (h) {
       ctx.beginPath();
@@ -822,7 +823,7 @@ export class LandClaimLayer {
     const teams = Math.max(1, view.teams);
     this.lod = n > CROWD_BALLS ? 2 : n > MANY_BALLS ? 1 : 0;
     // --- plate-redesign --- the house look: flat discs, a path a side
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     if (h) {
       this.lod = 2;
       drawLandClaimHouseBodies(ctx, balls, teams, h, this.houseColor);
@@ -933,7 +934,7 @@ export class LandClaimLayer {
     this.title = view.settings.title || o.labels.title; // --- plate-redesign --- (as it is written: no capitals in a clip's words, in any look)
     // --- plate-redesign --- the house look: the band a ruled score, a row a side; who leads is the head block's counter under
     // that side's square, the winner its verdict with its share of the land. No title, no confetti.
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     if (h) {
       ctx.restore();
       const W = sideWords();
@@ -942,6 +943,22 @@ export class LandClaimLayer {
       this.confetti = 0;
       const total = Math.max(1, view.total);
       const pct = (t: number) => Math.round((100 * Math.max(0, view.land[t] ?? 0)) / total);
+      if (view.pyramid && view.teams < 2) {
+        // --- land-claim-pyramid --- (one colour alone has no rival: no band, the blocks still standing are the counter)
+        this.hudDrawn = false;
+        if (view.finished && !view.ate && view.remaining === 0) {
+          // (every block down, and no rebuild to come: the verdict, with the time it took)
+          const words = this.endBanner.text;
+          words.title = W.down;
+          words.sub = words.note = words.color = "";
+          words.swatch = undefined;
+          words.result = houseSeconds((view.pyramid.firstClearSec >= 0 ? view.pyramid.firstClearSec : view.finishedMs / 1000));
+          this.bannerDrawn = true;
+          this.endBanner.drawAt(ctx, words, f.sqLeft + S / 2, f.cy, S, o.nowMs - view.finishedMs);
+        }
+        const parts = view.ate ? null : counterOfText(o.labels.left(view.pyramid.shown));
+        if (parts) handCounter(parts.label ? parts : { value: parts.value, label: parts.unit }, String(view.total)); // ("1113 blocks left": the words over the number)
+      }
       if (this.hudDrawn) {
         const teams = view.teams;
         const more = teams > LAND_CLAIM_HOUSE_ROWS ? teams - (LAND_CLAIM_HOUSE_ROWS - 1) : 0;
@@ -964,7 +981,7 @@ export class LandClaimLayer {
         this.bannerDrawn = true;
         // (the shared end banner's layer hands it to the head block and keeps `shown` for the page's run status)
         this.endBanner.drawAt(ctx, words, f.sqLeft + S / 2, f.cy, S, o.nowMs - view.finishedMs);
-      } else if (!view.finished) {
+      } else if (!view.finished && !(view.pyramid && view.teams < 2)) {
         const lead = houseLead(view.land, view.teams, view.leader);
         handCounter({ value: String(pct(lead.side)), unit: "%", label: W.leads, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
       }

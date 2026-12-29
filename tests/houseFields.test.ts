@@ -12,13 +12,14 @@ import { DEFAULT_MAZE_LABELS, MazeLayer, type MazeRenderOptions } from "@/compon
 import { DEFAULT_RACE_LABELS, RaceLayer, type CanvasRaceOptions, type RaceRenderOptions } from "@/components/simulator/raceRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { textFont } from "@/components/simulator/clipType";
-import { HOUSE_LIST, drawHouseList, houseListRow, houseSides, type HouseListRow } from "@/components/simulator/sideHouse";
+import { HOUSE_LIST, drawHouseList, houseListRow, houseSideNames, houseSides, type HouseListRow } from "@/components/simulator/sideHouse";
+import { defaultRacerNames } from "@/components/simulator/sections/RaceSection";
 import { PD_PLATFORM } from "@/lib/physics/modes/paddle";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { TRACK_X0, TRACK_X1 } from "@/lib/physics/raceTrack";
-import { racerColor } from "@/lib/raceRoster";
+import { RACER_NAME_KEYS, racerColor } from "@/lib/raceRoster";
 import { beginHead, emptyHead, endHead, type HeadFrame } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
@@ -127,7 +128,7 @@ const NO_EMOJI = /\p{Extended_Pictographic}/u;
 const arenaOptions = (): ArenaRenderOptions => ({ wallColor: () => "#38bdf8", wallThickness: 4, showWallGlow: true, showGlow: true, showTrails: true, roster: null, showNames: false, numbers: true, labels: DEFAULT_ARENA_LABELS, ctfGoal: 3, trailThickness: 1 });
 const paddleOptions = (): JdmRhythmRenderOptions => ({ wallColor: () => "#38bdf8", wallThickness: 4, showWallGlow: true, showGlow: true, showTrails: true, bodyColor: CLIP.vermilion });
 const mazeOptions = (nowMs: number): MazeRenderOptions => ({ dpr: 1, roster: [], showNames: false, showWallGlow: true, labels: DEFAULT_MAZE_LABELS, nowMs, width: SIDE, height: SIDE }) as MazeRenderOptions;
-const RACE_NAMES = ["Red", "Blue", "Green", "Gold", "Purple", "Orange", "Pink", "Cyan", "Lime", "White", "Brown", "Teal", "Indigo", "Silver", "Maroon", "Mint"];
+const RACE_NAMES = ["Red", "Blue", "Amber", "Green", "White", "Violet", "Rose", "Teal", "Orange", "Lime", "Cyan", "Brown", "Indigo", "Silver", "Maroon", "Mint"];
 const raceOptions = (): RaceRenderOptions => ({ wallColor: () => "#38bdf8", wallThickness: 4, showGlow: true, showTrails: true, trailThickness: 1 });
 const racePage = (patch: Partial<CanvasRaceOptions> = {}): CanvasRaceOptions => ({ names: RACE_NAMES, colors: RACE_NAMES.map((_, i) => racerColor(i)), emoji: RACE_NAMES.map(() => ""), showStandings: false, showMiniMap: false, cupEnabled: false, cup: null, cupTitle: "", runKeyPrefix: "t", labels: DEFAULT_RACE_LABELS, ...patch });
 
@@ -609,14 +610,29 @@ describe("Race in the house look", () => {
     expect(head!.sub).toMatch(/^\w+ (passes \w+|takes the lead)$/);
   });
 
-  it("keeps the default names true: each slot a pigment of its name, and a visitor's own colour before it", () => {
+  it("keeps the default names true: the ordered set first, as in every contest between sides, and a visitor's own colour before it", () => {
     expect(RACE_HOUSE_COLORS).toHaveLength(16);
     expect(new Set(RACE_HOUSE_COLORS).size).toBe(16);
     for (const color of RACE_HOUSE_COLORS) expect(color).toMatch(HEX);
-    expect(RACE_HOUSE_COLORS.slice(0, 5)).toEqual([CLIP.vermilion, CLIP.cobalt, CLIP.viridian, CLIP.amber, CLIP.violet]);
+    expect(RACE_HOUSE_COLORS.slice(0, 5)).toEqual([CLIP.vermilion, CLIP.cobalt, CLIP.amber, CLIP.viridian, CLIP.bone]);
+    expect(RACE_HOUSE_COLORS.slice(0, 8)).toEqual([...CLIP_SET]);
     expect([raceHouseColor(0, racerColor(0)), raceHouseColor(1, racerColor(1))]).toEqual([CLIP.vermilion, CLIP.cobalt]);
     expect(raceHouseColor(0, "#123456")).toBe("#123456");
     expect(raceHouseColor(17, racerColor(17))).toMatch(HEX);
+  });
+
+  it("names a racer in the panel as the clip does, by the names of the other contests, in three languages; the page's own names in any other look", () => {
+    for (const [locale, messages] of [["en", en], ["pl", pl], ["es", es]] as const) {
+      const t = (key: string) => (messages.Controls as Record<string, unknown>)[key] as string;
+      const list = messages.Simulator.canvasHouseSideNames;
+      const names = defaultRacerNames(t, { themeId: "plate" }, list);
+      expect(names, locale).toHaveLength(RACE_HOUSE_COLORS.length);
+      expect(names.slice(0, 8), locale).toEqual(houseSideNames({ mode: "territory", themeId: "plate" }, 8, list));
+      expect(new Set(names).size, locale).toBe(16); // (no colour of the sixteen goes by another's name)
+      expect(defaultRacerNames(t, { themeId: "neon" }, list), locale).toEqual(RACER_NAME_KEYS.map(t));
+    }
+    // both callers of the page take the one function: the panel and the clip's own roster
+    for (const file of ["src/components/simulator/Simulator.tsx", "src/components/simulator/sections/RaceSection.tsx"]) expect(read(file), file).toMatch(/raceRoster\(s\.teams, defaultRacerNames\((ct|t), s, /);
   });
 
   it("rules the standings as a list in the left column when the visitor has them on, with the leader's word and the gaps", () => {

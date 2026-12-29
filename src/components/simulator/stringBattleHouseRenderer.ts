@@ -6,12 +6,16 @@
  * ghost lines. Under the lives rule a ball carries its lives as small squares. A ball that was just hit and cannot be
  * hit again stands inside a bone ring.
  *
+ * The neon style is the same battle as a print: every thread runs on past its ball to the far side of the ring, as the
+ * style's infinite lines do, the balls are plain discs, and each line leaves a thin trace of its colour on the ground, so
+ * the moiré builds up flat (`printStringBattleHouse()`): it settles at the balls' own pigments and never burns to white.
+ *
  * stringBattleRenderer.ts calls these while the look is open (`houseFrame()`). No halo, no pulse, no flash, no badge, no
  * panel, no confetti. Draw only, on the battle's simulation clock; what looks random is hashed from a burst's own seed.
  */
 import { SB_BURST_MS, ghostLifeMs, type StringBattleView } from "@/lib/physics/modes/stringBattle";
 import type { Ball } from "@/lib/physics/types";
-import { CLIP } from "@/lib/clipLook";
+import { CLIP, clipMix } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { drawHousePieces, drawHouseWiden } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
@@ -27,7 +31,62 @@ export const SB_HOUSE_THREAD = 2;
 /** Lives are drawn as squares up to this many (more: the numeral on the ball). */
 export const SB_HOUSE_LIVES_MAX = 6;
 
-/** World space, under the balls: the ring, the threads leaving and the live threads with their knots. Returns the live threads drawn. */
+/**
+ * The neon style's print: how much of its colour a line lays down in 1/60 s of the run, how much of the ground that colour
+ * keeps, and a line's weight in hairlines (1 px at 1080).
+ */
+export const SB_HOUSE_PRINT = { lay: 0.14, ground: 0.5, weight: 1 / 3 } as const;
+
+/** Where a thread from the ring at (ax, ay) through (bx, by) meets the ring again, in `out`; false for a ball on its anchor. */
+export function stringBattleFarEnd(view: Pick<StringBattleView, "cx" | "cy">, ax: number, ay: number, bx: number, by: number, out: { x: number; y: number }): boolean {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.hypot(dx, dy);
+  if (!(d > 1e-6)) return false;
+  const t = (-2 * ((ax - view.cx) * dx + (ay - view.cy) * dy)) / d;
+  // (an anchor sits on the ring, so the line's other end is one chord on; never short of the ball)
+  const k = Math.max(t, d) / d;
+  out.x = ax + dx * k;
+  out.y = ay + dy * k;
+  return true;
+}
+
+const far = { x: 0, y: 0 };
+
+/**
+ * One frame of the neon style's print, on its own transparent layer: each live thread's whole line, laid over what is
+ * there in its ball's pigment, `simDtMs` of the run at a time. Returns the lines laid.
+ */
+export function printStringBattleHouse(ctx: CanvasRenderingContext2D, view: StringBattleView, simDtMs: number, h: HouseFrame, colorOf: (slot: number) => string, at: (slot: number) => Ball | null): number {
+  if (!(simDtMs > 0)) return 0;
+  let lines = 0;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = Math.min(0.3, SB_HOUSE_PRINT.lay * (simDtMs / (1000 / 60)));
+  ctx.lineWidth = SB_HOUSE_PRINT.weight * h.hair;
+  ctx.lineCap = "butt";
+  for (const f of view.fighters) {
+    if (!f.alive || f.strings.length === 0) continue;
+    const B = at(f.slot);
+    if (!B) continue;
+    ctx.strokeStyle = clipMix(colorOf(f.slot), h.ground, SB_HOUSE_PRINT.ground);
+    ctx.beginPath();
+    for (const s of f.strings) {
+      if (!stringBattleFarEnd(view, s.ax, s.ay, B.x, B.y, far)) continue;
+      ctx.moveTo(s.ax, s.ay);
+      ctx.lineTo(far.x, far.y);
+      lines++;
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  return lines;
+}
+
+/**
+ * World space, under the balls: the ring, the threads leaving and the live threads with their knots. `neon` draws each
+ * thread on past its ball to the far side of the ring, a hairline mixed towards the ground; `ring` strokes the ring
+ * itself where it bends (the neon style's Wobble). Returns the live threads drawn.
+ */
 export function drawStringBattleHouseStage(
   ctx: CanvasRenderingContext2D,
   view: StringBattleView,
@@ -35,6 +94,8 @@ export function drawStringBattleHouseStage(
   h: HouseFrame,
   colorOf: (slot: number) => string,
   at: (slot: number) => Ball | null,
+  neon = false,
+  ring?: (radius: number) => void,
 ): number {
   let threads = 0;
   ctx.save();
@@ -46,7 +107,8 @@ export function drawStringBattleHouseStage(
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
   ctx.beginPath();
-  ctx.arc(view.cx, view.cy, view.radius + h.line / 2, 0, TWO_PI);
+  if (ring) ring(view.radius + h.line / 2);
+  else ctx.arc(view.cx, view.cy, view.radius + h.line / 2, 0, TWO_PI);
   ctx.stroke();
   // the threads leaving: a cut one recoils to both its ends; a knocked-out ball's stay as ghost lines for their moment
   for (let i = 0; i < view.ghostCount; i++) {
@@ -82,6 +144,17 @@ export function drawStringBattleHouseStage(
     const B = at(f.slot);
     if (!B) continue;
     const color = colorOf(f.slot);
+    if (neon) {
+      ctx.strokeStyle = clipMix(color, h.ground, 0.25);
+      ctx.lineWidth = h.hair;
+      ctx.beginPath();
+      for (const s of f.strings) {
+        if (!stringBattleFarEnd(view, s.ax, s.ay, B.x, B.y, far)) continue;
+        ctx.moveTo(B.x, B.y);
+        ctx.lineTo(far.x, far.y);
+      }
+      ctx.stroke();
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = SB_HOUSE_THREAD * h.hair;
     ctx.beginPath();
@@ -111,7 +184,8 @@ export interface StringBattleHouseBodies {
 
 /**
  * World space, in place of the balls: flat discs with their figure (the live threads under the strings rule; the lives as
- * squares over the ball otherwise), the shield's ring, a roster's names and the knockouts.
+ * squares over the ball otherwise; none in the `neon` style, whose balls are plain), the shield's ring, a roster's names
+ * and the knockouts.
  */
 export function drawStringBattleHouseBodies(
   ctx: CanvasRenderingContext2D,
@@ -123,6 +197,7 @@ export function drawStringBattleHouseBodies(
   shielded: (slot: number) => boolean,
   nameOf: ((slot: number) => string) | null,
   out: StringBattleHouseBodies,
+  neon = false,
 ): StringBattleHouseBodies {
   out.figures.length = 0;
   out.shielded = "";
@@ -156,8 +231,10 @@ export function drawStringBattleHouseBodies(
       ctx.stroke();
     }
     const shown = strings ? f.strings.length : f.lives;
-    out.figures[f.slot] = String(shown);
-    if (!strings && view.settings.lives <= SB_HOUSE_LIVES_MAX) {
+    if (!neon) out.figures[f.slot] = String(shown);
+    if (neon) {
+      // (the style's balls carry no figure: the head block counts)
+    } else if (!strings && view.settings.lives <= SB_HOUSE_LIVES_MAX) {
       drawHouseLives(ctx, B.x, B.y - r - 0.62 * r, view.settings.lives, f.lives, 0.36 * r, color, h);
     } else {
       const fs = (shown >= 10 ? 1.0 : 1.3) * r;

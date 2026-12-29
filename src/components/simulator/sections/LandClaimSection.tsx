@@ -162,7 +162,7 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
       <Slider t={t} search={search} matches={matches} labelKey="lcTeams" tipKey={wall ? "lcTeamsTip" : "lcTeamsTipPyramid" /* --- low-findings-2 --- (the pyramid's own words: from one, alone in yellow) */} value={s.lcTeams} range={wall ? LC_WALL_TEAMS_RANGE : LCP_TEAMS_RANGE /* --- land-claim-pyramid --- (a battle from two, a pyramid from one) */} settingKey="lcTeams" /* --- review fix (unlimited-sizes) --- an inline range: widened, and its memory-safety note, by the setting's name */ onChange={(v) => update({ lcTeams: v })} display={String(s.lcTeams)} />
       {!search && (
         <p className="text-xs text-ink-3 leading-relaxed" data-testid="lc-teams-note">
-          {fromRoster > 0 ? t("lcRosterNote", { count: fromRoster, teams: s.lcTeams }) : !wall && s.lcTeams <= 1 ? t("lcpSoloNote", { name: LCP_SOLO_NAME }) /* --- low-findings-2 --- (a pyramid played alone: the clip's yellow) */ : t("lcPaletteNote", { names: (sides ?? LC_PALETTE.map((p) => p.name)).slice(0, Math.min(4, Math.max(2, s.lcTeams))).join(" · ") })}
+          {fromRoster > 0 ? t("lcRosterNote", { count: fromRoster, teams: s.lcTeams }) : !wall && s.lcTeams <= 1 ? t("lcpSoloNote", { name: sides?.[0] ?? LCP_SOLO_NAME }) /* --- low-findings-2 --- (a pyramid played alone: the clip's yellow) */ : t("lcPaletteNote", { names: (sides ?? LC_PALETTE.map((p) => p.name)).slice(0, Math.min(4, Math.max(2, s.lcTeams))).join(" · ") })}
         </p>
       )}
       <Slider t={t} search={search} matches={matches} labelKey="lcBalls" tipKey="lcBallsTip" value={s.lcBalls} range={RANGES.lcBalls} onChange={(v) => update({ lcBalls: v })} display={t("lcBallsEach", { count: s.lcBalls })} />

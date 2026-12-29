@@ -135,8 +135,11 @@ export function handHook(text: string, alpha = 1, sub = ""): boolean {
 /**
  * Hands the counter over: its parts, or a line the block splits (`counterOfText`). The first counter of a frame stays (the
  * canvas' own counters come before a loop HUD's). False when no head block is being drawn (the caller draws its own HUD).
+ * `reserve` is the widest numeral the count is meant to reach ("0,000" for one that passes a thousand in its clip): its room
+ * is kept from the first frame on, so the hook beside it never goes from one line to two while it is read. A count without
+ * one, and a count past the one given, keeps `counterReserve()`'s room.
  */
-export function handCounter(counter: HeadCounter | string): boolean {
+export function handCounter(counter: HeadCounter | string, reserve = ""): boolean {
   if (!open) return false;
   if (open.counter || open.note) return true;
   if (typeof counter === "string") {
@@ -146,7 +149,8 @@ export function handCounter(counter: HeadCounter | string): boolean {
     else open.note = words;
   } else if (counter.value) open.counter = localCounter(counter, open.locale);
   if (open.counter) {
-    open.reserve = counterReserve(open.counter);
+    const own = counterReserve(open.counter);
+    open.reserve = digits(reserve) > digits(own) ? zeros(reserve) : own;
     open.tick = countTick(open, open.counter.value);
   }
   return true;
@@ -291,6 +295,7 @@ function part(before: string, value: string, after: string): HeadCounter {
 /* ------------------------------------------------------------------ a counter's room and its decimal mark */
 
 const zeros = (text: string) => text.replace(/\d/g, "0");
+const digits = (text: string) => text.replace(/\D/g, "").length;
 
 /**
  * The widest numeral a running counter is given room for, as digits to measure: with a total ("12 / 200"), the total's

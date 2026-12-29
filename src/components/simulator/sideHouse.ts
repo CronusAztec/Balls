@@ -27,15 +27,18 @@ export interface SideWords {
   health: string;
   board: string;
   land: string;
+  down: string;
   threads: string;
   held: string;
   cuts: string;
+  /** String Battle's circle style: the label under the share of the wall a side holds. */
+  rim: string;
   /** The quiet line while two are left. */
   duel: string;
 }
 
 /** The names in one message ("Red, Blue, Amber, …"), in order. */
-function namesIn(list: string): string[] {
+export function houseNamesIn(list: string): string[] {
   return list.split(",").map((name) => name.trim()).filter(Boolean);
 }
 
@@ -43,7 +46,7 @@ function namesIn(list: string): string[] {
 let namesOf = "";
 let names: string[] = [];
 
-const words: SideWords = { names: [], leads: "", left: "", health: "", board: "", land: "", threads: "", held: "", cuts: "", duel: "" };
+const words: SideWords = { names: [], leads: "", left: "", health: "", board: "", land: "", down: "", threads: "", held: "", cuts: "", rim: "", duel: "" };
 
 /** Takes the page's words for the frame that follows (null: the English ones). Called by the canvas as it opens the look. */
 export function houseSides(from?: HouseWords | null): SideWords {
@@ -51,7 +54,7 @@ export function houseSides(from?: HouseWords | null): SideWords {
   const list = from?.sideNames || D.sideNames || "";
   if (list !== namesOf) {
     namesOf = list;
-    names = namesIn(list);
+    names = houseNamesIn(list);
   }
   words.names = names;
   words.leads = from?.sideLeads ?? D.sideLeads ?? "";
@@ -59,9 +62,11 @@ export function houseSides(from?: HouseWords | null): SideWords {
   words.health = from?.battleHealth ?? D.battleHealth ?? "";
   words.board = from?.tyBoard ?? D.tyBoard ?? "";
   words.land = from?.lcLand ?? D.lcLand ?? "";
+  words.down = from?.lcDown ?? D.lcDown ?? "";
   words.threads = from?.sbThreads ?? D.sbThreads ?? "";
   words.held = from?.sbHeld ?? D.sbHeld ?? "";
   words.cuts = from?.sbCuts ?? D.sbCuts ?? "";
+  words.rim = from?.scRim ?? D.scRim ?? "";
   words.duel = from?.sbDuel ?? D.sbDuel ?? "";
   return words;
 }
@@ -72,36 +77,10 @@ export function sideWords(): SideWords {
   return words;
 }
 
-/** Whether String Battle's `style` is drawn in the look: its web style (the neon style's paint and the circle style's flags and fans keep their own picture). */
-export function houseDrawsStringBattle(style: string | null | undefined): boolean {
-  return style === "web";
-}
-
-/** What `houseDrawsVariant()` reads of the engine. */
-export interface HouseVariantSource {
-  isStringBattleMode(): boolean;
-  getStringBattleView(): { settings: { style: string } };
-  isLandClaimMode(): boolean;
-  getLandClaimView(): { pyramid: unknown };
-}
-
-/**
- * Whether the layout now playing is one the look draws. A mode of `HOUSE_MODES` may keep a layout of its own: String
- * Battle its neon and circle styles, Land Claim its pyramid. Canvas.tsx opens no head block for those, so they play
- * today's picture in the theme's colours, as a mode outside the list does.
- */
-export function houseDrawsVariant(engine: HouseVariantSource): boolean {
-  if (engine.isStringBattleMode()) return houseDrawsStringBattle(engine.getStringBattleView().settings.style);
-  if (engine.isLandClaimMode()) return !engine.getLandClaimView().pyramid;
-  return true;
-}
-
-/** What `houseSideNames()` reads of a run's settings (its mode, its theme, and the layout where a mode has several). */
+/** What `houseSideNames()` reads of a run's settings: its mode and its theme. */
 export interface HouseSideSettings {
   mode: string;
   themeId?: string | null;
-  sbStyle?: string;
-  lcLayout?: string;
 }
 
 /** The contests whose winner the seed finder and the rigged outcomes pick by name. */
@@ -109,16 +88,14 @@ const NAMED_CONTESTS: ReadonlySet<string> = new Set(["stringBattle", "territory"
 
 /**
  * The first `count` sides' names for the page (the seed finder's winners, the palette lines of the panels): what the clip
- * will call them, where these settings play in the look (its theme, and a layout the look draws); null where they do not,
+ * will call them, where these settings play in the look (its theme, and a mode the look draws); null where they do not,
  * and the page keeps the mode's own palette names. `list` is the page's message (`Simulator.canvasHouseSideNames`). Past
  * the eight the clip's names start over; a list to pick from tells two apart by a number ("Red 2").
  */
 export function houseSideNames(settings: HouseSideSettings, count: number, list?: string | null): string[] | null {
   const { mode } = settings;
   if (!isHouseLook(settings) || !NAMED_CONTESTS.has(mode) || !houseLookDraws(mode)) return null;
-  if (mode === "stringBattle" && !houseDrawsStringBattle(settings.sbStyle)) return null;
-  if (mode === "landClaim" && settings.lcLayout === "pyramid") return null;
-  const from = namesIn(list || DEFAULT_HOUSE_WORDS.sideNames || "");
+  const from = houseNamesIn(list || DEFAULT_HOUSE_WORDS.sideNames || "");
   if (from.length === 0) return null;
   return Array.from({ length: Math.max(0, Math.trunc(count) || 0) }, (_, i) => {
     const round = Math.floor(i / from.length);

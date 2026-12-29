@@ -147,12 +147,12 @@ export function teamChoiceNames(settings: Pick<SimulatorSettings, "mode" | "ball
   // (--- fl-overhaul --- Stage 5: slots A–F – a 3v3's teams, a bracket's pinned entrants, a boss rush's boss and challengers)
   if (settings.mode === "fightLeague") return flSideNames(settings.flMatch, [settings.flFighterA, settings.flFighterB, settings.flFighterC, settings.flFighterD, settings.flFighterE, settings.flFighterF], challengers);
   const count = effectiveBallCount(settings);
-  // --- string-circle --- the circle style's balls past the roster play the line-up's countries, named by their codes (TR, IN…) as on the canvas
-  if (settings.mode === "stringBattle" && settings.sbStyle === "circle") return circleLineup(settings.teams.slice(0, count), count).map((l, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : l.name));
-  // --- end string-circle ---
   // --- plate-redesign --- the house look's contests: the roster's names, then the ordered set's as the canvas says them (sideHouse.ts)
   const sides = houseNames ? houseSideNames(settings, count, houseNames) : null;
   if (sides) return sides.map((side, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : side));
+  // --- string-circle --- the circle style's balls past the roster play the line-up's countries, named by their codes (TR, IN…) as on the canvas
+  if (settings.mode === "stringBattle" && settings.sbStyle === "circle") return circleLineup(settings.teams.slice(0, count), count).map((l, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : l.name));
+  // --- end string-circle ---
   // --- odd-string-battle --- the String Battle's balls go by the roster's names, then by their palette names (HOTPINK, AQUA…)
   if (settings.mode === "stringBattle") return Array.from({ length: count }, (_, i) => (i < settings.teams.length ? settings.teams[i].name || name("team", i + 1) : stringBattleBallName(i)));
   // --- odd-territory --- Territory's teams go by the roster's names, then by their palette names (PINK, CYAN, LIME, GOLD)

@@ -8,9 +8,10 @@ import { DEFAULT_HOUSE_WORDS } from "@/components/simulator/houseEvents";
 import { LAND_CLAIM_HOUSE_ROWS, landClaimHouseBlocks } from "@/components/simulator/landClaimHouseRenderer";
 import { DEFAULT_LAND_CLAIM_LABELS, LandClaimLayer, type LandClaimRenderOptions } from "@/components/simulator/landClaimRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { HOUSE_HATCH_STEP, drawHouseHatch, drawHouseLives, houseDrawsStringBattle, houseDrawsVariant, houseLead, houseSideColor, houseSideName, houseSideNames, houseSides, sideWords } from "@/components/simulator/sideHouse";
+import { HOUSE_HATCH_STEP, drawHouseHatch, drawHouseLives, houseLead, houseSideColor, houseSideName, houseSideNames, houseSides, sideWords } from "@/components/simulator/sideHouse";
 import { SB_HOUSE_LIVES_MAX, SB_HOUSE_THREAD } from "@/components/simulator/stringBattleHouseRenderer";
 import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRenderOptions } from "@/components/simulator/stringBattleRenderer";
+import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer } from "@/components/simulator/stringCircleRenderer";
 import { DEFAULT_TERRITORY_LABELS, TerritoryLayer, type TerritoryRenderOptions } from "@/components/simulator/territoryRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, houseLookDraws } from "@/lib/clipLook";
@@ -25,7 +26,7 @@ import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
 
 /*
  * --- plate-redesign --- The four contests between sides in the house look: Battle, String Battle (its web style),
- * Territory and Land Claim (its wall layout). A side takes the ordered set's colour (vermilion against cobalt first) and
+ * Territory and Land Claim (its wall layout); the other styles and the pyramid are in tests/houseStyles.test.ts. A side takes the ordered set's colour (vermilion against cobalt first) and
  * that colour's name, a numeral stands on its tile in the ground colour, health and tug bars are hairlines, lost ground is
  * hatched or a ghost outline, and the frame is flat: no glow, no gradient, no see-through paint. The count is the head
  * block's counter (a side's square before its label where one side leads) and the ending its verdict, with the winner's
@@ -249,25 +250,40 @@ describe("the sides of a contest (sideHouse.ts)", () => {
       expect(teamChoiceNames(s, say, undefined, pl.Simulator.canvasHouseSideNames), mode).toEqual(["Czerwony", "Niebieski", "Bursztynowy"]);
       expect(teamChoiceNames({ ...s, themeId: "neon" }, say, undefined, list), mode).not.toContain("Red");
     }
-    // a layout the look does not draw keeps its own names, and so does a mode that has no sides of its own
-    expect(houseSideNames({ mode: "landClaim", themeId: "plate", lcLayout: "pyramid" }, 3, list)).toBeNull();
-    expect(houseSideNames({ mode: "stringBattle", themeId: "plate", sbStyle: "neon" }, 3, list)).toBeNull();
+    // every layout of a contest goes by them: String Battle's circle too, whose countries are another look's; a mode that has
+    // no sides of its own does not
+    expect(teamChoiceNames({ ...defaultSettings("landClaim"), lcLayout: "pyramid", lcTeams: 3, teams: [], themeId: "plate" }, say, undefined, list)).toEqual(["Red", "Blue", "Amber"]);
+    expect(teamChoiceNames({ ...defaultSettings("stringBattle"), sbStyle: "circle", sbBalls: 3, teams: [], themeId: "plate" }, say, undefined, list)).toEqual(["Red", "Blue", "Amber"]);
     expect(houseSideNames({ mode: "classic", themeId: "plate" }, 3, list)).toBeNull();
     // past the eight a list to pick from tells two apart
     expect(houseSideNames({ mode: "maze", themeId: "plate" }, 10, list)!.slice(7)).toEqual(["Teal", "Red 2", "Blue 2"]);
   });
 
-  it("draws only the layouts it has: String Battle's web style and Land Claim's wall, each other layout in its own picture", () => {
-    expect(["web", "neon", "circle", "", null, undefined].map(houseDrawsStringBattle)).toEqual([true, false, false, false, false, false]);
-    const engine = (sb: string | null, pyramid: unknown) => ({ isStringBattleMode: () => sb !== null, getStringBattleView: () => ({ settings: { style: sb ?? "" } }), isLandClaimMode: () => pyramid !== undefined, getLandClaimView: () => ({ pyramid }) });
-    expect(houseDrawsVariant(engine(null, undefined))).toBe(true);
-    expect([houseDrawsVariant(engine("web", undefined)), houseDrawsVariant(engine("neon", undefined)), houseDrawsVariant(engine("circle", undefined))]).toEqual([true, false, false]);
-    expect([houseDrawsVariant(engine(null, null)), houseDrawsVariant(engine(null, { levels: 5 }))]).toEqual([true, false]);
-    // the real engines: the start looks are drawn, the neon style and the pyramid are not
-    for (const mode of SIDE_MODES) expect(houseDrawsVariant(engineOf(START[mode])), mode).toBe(true);
-    expect(houseDrawsVariant(engineOf("mode=stringBattle&sbs=neon"))).toBe(engineOf("mode=stringBattle&sbs=neon").getStringBattleView().settings.style === "web");
+  it("draws every layout a mode has: String Battle's three styles and Land Claim's wall and pyramid open the look alike", () => {
+    vi.stubGlobal("document", fakeDocument());
+    // (one rule for the canvas, the mode's name: no style or layout is kept out)
+    expect([...SIDE_MODES].map((mode) => houseLookDraws(mode))).toEqual([true, true, true, true]);
+    const layouts = [
+      ["mode=stringBattle", "web", false],
+      ["mode=stringBattle&sbst=neon", "neon", false],
+      ["mode=stringBattle&sbst=circle", "circle", true],
+    ] as const;
+    expect(layouts.map(([query]) => engineOf(query).getStringBattleView().settings.style)).toEqual(layouts.map(([, style]) => style));
+    expect([!!engineOf("mode=landClaim").getLandClaimView().pyramid, !!engineOf("mode=landClaim&lcl=pyramid").getLandClaimView().pyramid]).toEqual([false, true]);
+    // each layout names its first side as the page does: the ordered set's first
+    for (const [query, style, circle] of layouts) {
+      const engine = engineOf(query);
+      const view = engine.getStringBattleView();
+      const layer = circle ? new StringCircleLayer() : new StringBattleLayer();
+      frameOpen(0);
+      if (layer instanceof StringCircleLayer) layer.drawStage(recorder().g, view, engine.getBalls(), { dpr: 1, roster: [], showNames: false, wallThickness: 4, labels: DEFAULT_STRING_CIRCLE_LABELS, nowMs: 0, width: SIDE, height: SIDE });
+      else layer.drawStage(recorder().g, view, engine.getBalls(), stringOptions(0));
+      expect([layer.nameOf(0), layer.nameOf(1), layer.colorOf(0), layer.colorOf(1)], style).toEqual(["Red", "Blue", CLIP.vermilion, CLIP.cobalt]);
+      endHead();
+      endHouse();
+    }
     const canvas = read("src/components/simulator/Canvas.tsx");
-    expect(canvas).toContain("const house = houseRef.current && houseLookDraws(engine.getCurrentModeName()) && houseDrawsVariant(engine);");
+    expect(canvas).toContain("const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());");
   });
 
   it("shows who leads: the side the mode names, else the one that holds the most, and no square while two are level", () => {
@@ -648,7 +664,7 @@ describe("Land Claim's wall in the house look", () => {
     expect(words(rec.drawn).filter((w) => /wins/i.test(w))).toEqual([]);
   });
 
-  it("keeps today's picture in every other look and for the pyramid, the palette's names and the words in sentence case", () => {
+  it("keeps today's picture in every other look, the palette's names and the words in sentence case", () => {
     vi.stubGlobal("document", fakeDocument());
     vi.stubGlobal("Path2D", FakePath);
     const engine = engineOf(START.landClaim);

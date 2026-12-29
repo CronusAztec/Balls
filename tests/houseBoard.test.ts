@@ -25,7 +25,7 @@ import {
   drawCollideArena,
   drawCollideBodies,
   drawCollideOverlay,
-  reserveCollideHouseCounter,
+  collideHouseReserve,
   type CollideLabelPlate,
   type CollideRenderOptions,
 } from "@/components/simulator/collideRenderer";
@@ -36,7 +36,7 @@ import { HUE_BUCKETS } from "@/lib/physics/modes/collide";
 import { BRICK_REBUILD_LOOK, BR_COLOURS } from "@/lib/physics/brickRebuildSettings";
 import { KIND_WALL, SHOT_LANDED } from "@/lib/physics/modes/bullseye";
 import type { ObstacleHit } from "@/lib/physics/types";
-import { beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headOpen, headPlace } from "@/lib/recording/headBlock";
+import { beginHead, counterReserve, emptyHead, endHead, handCounter, handHook, handVerdict, headLayout, headPlace } from "@/lib/recording/headBlock";
 import { settingsFromSearchParams } from "@/lib/settings";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
@@ -493,8 +493,7 @@ describe("Collision Playground in the house look", () => {
         const at = (view: typeof run & { collisions: number }) => {
           beginHead(emptyHead(), undefined, locale);
           handHook(m.ClipHooks.collide);
-          handCounter(collideHouseCounter(view, m.Simulator.canvasCollideCount, m.Simulator.canvasCollideLeft, locale));
-          reserveCollideHouseCounter(headOpen(), view, locale);
+          handCounter(collideHouseCounter(view, m.Simulator.canvasCollideCount, m.Simulator.canvasCollideLeft, locale), collideHouseReserve(view, locale));
           const lay = headLayout(hookFaces(), endHead()!, geometry);
           return [lay.size, ...lay.lines];
         };
@@ -506,15 +505,14 @@ describe("Collision Playground in the house look", () => {
     // the pour counts of a total and keeps its own room; a verdict and a frame outside the look are left alone
     const pour = { ...run, pourActive: true, collisions: 40_650 };
     beginHead(emptyHead(), undefined, "en");
-    handCounter(collideHouseCounter(pour, "collisions", "orbs left", "en"));
-    reserveCollideHouseCounter(headOpen(), pour, "en");
+    handCounter(collideHouseCounter(pour, "collisions", "orbs left", "en"), collideHouseReserve(pour, "en"));
     expect(endHead()!.reserve).toBe(counterReserve({ value: "300", unit: "/ 300" }));
     beginHead(emptyHead(), undefined, "en");
     handVerdict("Empty.", { value: "300", label: "orbs poured out" });
-    reserveCollideHouseCounter(headOpen(), run, "en");
+    handCounter(collideHouseCounter({ ...run, collisions: 7 }, "collisions", "orbs left", "en"), collideHouseReserve(run, "en"));
     expect(endHead()!.reserve).toBeUndefined();
-    expect(() => reserveCollideHouseCounter(null, run)).not.toThrow();
-    expect(canvasSource).toContain("reserveCollideHouseCounter(headOpen(), cpView, L.locale);");
+    expect(() => handCounter("1", collideHouseReserve({ ...run }))).not.toThrow();
+    expect(canvasSource).toContain("L.locale), collideHouseReserve(cpView, L.locale));");
   });
 
   it("maps the physics' size buckets onto the ramp: the biggest vermilion, the smallest bone, a run of one size all vermilion", () => {

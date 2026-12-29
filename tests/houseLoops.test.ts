@@ -423,7 +423,7 @@ describe("Double Pendulum in the house look", () => {
   it("hands the strings plucked, the hits or the seconds to the head block", () => {
     // in parts, the words the label over the numeral: "1,186 strings plucked" on one line took the hook's room
     expect(canvasSource.includes("const dpCount: HeadCounter = prog.spar ? { value: houseCount(prog.hits, L.locale), label: HW.dpHits } : prog.strings > 0 ? { value: houseCount(prog.plucks, L.locale), label: HW.dpPlucks } : { value: String(Math.floor(prog.timeSec)), label: HW.dpChaos };")).toBe(true);
-    expect(canvasSource.includes("} else if (house && !replay) handCounter(dpCount);")).toBe(true);
+    expect(canvasSource.includes("} else if (house && !replay) handCounter(dpCount, prog.spar || prog.strings > 0 ? houseCountRoom(4, L.locale) : \"\");")).toBe(true);
     expect(canvasSource.includes("if (house) houseResult = dpCount;")).toBe(true); // the verdict's result: the same count under the same label
     expect([DEFAULT_HOUSE_WORDS.dpPlucks, DEFAULT_HOUSE_WORDS.dpHits, DEFAULT_HOUSE_WORDS.dpChaos]).toEqual(["strings plucked", "hits", "seconds of chaos"]);
     expect(canvasSource.includes("if (house && engine.isDoublePendulumMode()) break;")).toBe(true); // the finale throws no confetti in the house look
@@ -610,7 +610,7 @@ describe("Bouncing Orbs in the house look", () => {
     expect(canvasSource.includes("const grouped = (line: string) => line.replace(String(orbView.count), houseCount(orbView.count, L.locale));")).toBe(true);
     expect(canvasSource.includes("const orbs = grouped(OGL.hud(String(orbView.count)));")).toBe(true);
     // (with no landing to count down to, the count stands under a label of its own: the sentence on one row took the hook's room)
-    expect(canvasSource.includes("handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs });")).toBe(true);
+    expect(canvasSource.includes("handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs }, houseCountRoom(4, L.locale));")).toBe(true);
     expect([DEFAULT_HOUSE_WORDS.orbs, pl.Simulator.canvasHouseOrbs, es.Simulator.canvasHouseOrbs]).toEqual(["bouncing orbs", "skaczące kule", "esferas rebotando"]);
     expect(canvasSource.includes("bigBanner(OG.title, grouped(OG.sub), \"#a3e635\");")).toBe(true);
     expect(DEFAULT_ORB_GRID_LABELS.hud("1089").replace("1089", houseCount(1089, "en"))).toBe("1,089 bouncing orbs");

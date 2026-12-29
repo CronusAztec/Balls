@@ -5,8 +5,7 @@ import type { WobbleLayer } from "./wobbleRenderer";
 import { CLIP, clipRamp } from "@/lib/clipLook";
 import { textFont } from "./clipType";
 import { HOUSE_CROWD_TAILS, HOUSE_PULSE_MS, drawHouseRimPulse, drawHouseTail, houseTailFrom } from "./houseFeed";
-import { drawHousePieces, drawHouseWiden, houseCount, houseStruck } from "./houseEvents";
-import type { HeadFrame } from "@/lib/recording/headBlock";
+import { drawHousePieces, drawHouseWiden, houseCount, houseCountRoom, houseStruck } from "./houseEvents";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 
 /**
@@ -486,14 +485,12 @@ export function collideHouseCounter(view: Pick<CollideView, "antiActive" | "pour
 }
 
 /**
- * Gives the counter of the open frame (`head`: headBlock.ts `headOpen()`) the room of a count in five digits ("40,650") from
- * the first frame on. The head block keeps three digits for a plain count, and this one passes a thousand within the first
- * second: the hook beside it would go from one line to two while it is read. The pour's count of a total keeps its own room.
+ * The room the counter keeps from the first frame on (headBlock.ts `handCounter()`'s reserve): a count in five digits
+ * ("40,650"). The head block keeps three digits for a plain count, and this one passes a thousand within the first second:
+ * the hook beside it would go from one line to two while it is read. The pour's count of a total keeps its own room.
  */
-export function reserveCollideHouseCounter(head: Pick<HeadFrame, "counter" | "reserve" | "verdict"> | null, view: Pick<CollideView, "antiActive" | "pourActive" | "empty">, locale?: string): void {
-  if (!head || !head.counter || head.verdict || collideHouseChapter(view) >= 2) return;
-  const room = houseCount(10_000, locale).replace(/\d/g, "0");
-  if (head.counter.value.length <= room.length) head.reserve = room;
+export function collideHouseReserve(view: Pick<CollideView, "antiActive" | "pourActive" | "empty">, locale?: string): string {
+  return collideHouseChapter(view) >= 2 ? "" : houseCountRoom(5, locale);
 }
 
 /** The stage in the house look, under the orbs. */

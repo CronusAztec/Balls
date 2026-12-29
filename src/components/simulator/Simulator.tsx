@@ -4665,10 +4665,12 @@ export default function Simulator() {
         battleHealth: t("Simulator.canvasHouseBattleHealth"),
         tyBoard: t("Simulator.canvasHouseTyBoard"),
         lcLand: t("Simulator.canvasHouseLcLand"),
+        lcDown: t("Simulator.canvasHouseLcDown"),
         sbThreads: t("Simulator.canvasHouseSbThreads"),
         sbHeld: t("Simulator.canvasHouseSbHeld"),
         sbCuts: t("Simulator.canvasHouseSbCuts"),
         sbDuel: t("Simulator.canvasHouseSbDuel"),
+        scRim: t("Simulator.canvasHouseScRim"),
       },
       // --- jdm-illusions ---
       illusionRevealed: t("Simulator.canvasIllusionRevealed"),
@@ -5100,7 +5102,7 @@ export default function Simulator() {
   const raceRender = useMemo<CanvasRaceOptions | null>(() => {
     if (s.mode !== "race") return null;
     const ct = (key: string) => t(`Controls.${key}`);
-    const roster = raceRoster(s.teams, defaultRacerNames(ct), resolveRaceTrackSettings({ racers: s.rcRacers }).racers); // --- review fix (uncap-all) --- (a slot per racer of the grid)
+    const roster = raceRoster(s.teams, defaultRacerNames(ct, s, t("Simulator.canvasHouseSideNames")), resolveRaceTrackSettings({ racers: s.rcRacers }).racers); // --- review fix (uncap-all) --- (a slot per racer of the grid)
     const fill = (key: string, vars: Record<string, string | number>) => {
       let text = t(key);
       for (const [k, v] of Object.entries(vars)) text = text.replace(`[${k}]`, () => String(v)); // a name may hold "$&"
@@ -5136,7 +5138,7 @@ export default function Simulator() {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.mode, s.teams, s.rcRacers, s.rcStandings, s.rcMiniMap, s.rcCup, s.rcCupTitle, s.rcFeature, raceCup, t]);
+  }, [s.mode, s.teams, s.themeId, s.rcRacers, s.rcStandings, s.rcMiniMap, s.rcCup, s.rcCupTitle, s.rcFeature, raceCup, t]);
 
   // "Find Simulation" only makes sense for a run that can finish (see runNeverFinishes: endless modes, Rain, countdown off, cycles at never).
   const showFinder = settings.mode === "perfectFit" /* --- perfect-fit --- (the solution seeds and the beat) */ || settings.mode === "brickRebuild" /* --- brick-rebuild --- (its first smash's outcomes) */ || (settings.mode === "landClaim" && settings.lcLayout === "pyramid") /* --- land-claim-pyramid --- (the summit's fall is always there to find) */ || settings.mode === "orbGrid" /* --- orb-rhythm --- (a field that never settles still has its in-phase moment to find) */ || (settings.mode === "doublePendulum" && settings.dpFan) /* --- chaos-fan --- (a looping fan still has its split to find) */ || settings.mode === "hoops" /* --- bead-hoops --- (a looping run still has its lift order and its "all up" moment to find) */ || settings.mode === "ellipseFoci" /* --- ellipse-foci --- (the convergences on the beat, the longest collapse) */ || (settings.mode === "beatMachine" && settings.bmVariant === "marbles") /* --- beat-machine --- (the marble machine's seeded phrases) */ || (settings.mode === "vortex" && settings.vxRelease === "rings") /* --- funnel-spin --- (a looping ring run still has its last ring's vanish to put on a bar line) */ || (settings.mode === "colourSort" && !csSortSettles(settings.csRule)) /* --- colour-sort --- (its first sort's outcomes; a rule that lets balls back in only settles: nothing to find) */ || !runNeverFinishes(settings.mode, { ...modeSettingsOfSettings(settings), paintPicture: !!paintPicture /* --- review fix (modes-rhythm) --- */ }); // --- jdm-double-pendulum --- (endless) --- jdm-illusions --- (illusion) --- page-finder-request --- (A-g1 review) the mode settings Find searches with (modeSettingsOfSettings, as pageFinderRequest), so a later option's loop or finish reaches the decision too (Sand Plate's loop did not)

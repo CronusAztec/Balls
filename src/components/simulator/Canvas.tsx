@@ -17,7 +17,7 @@ import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, ty
 import { PolyrhythmHoldClock, polyrhythmBannerAt, polyrhythmBannerWidth } from "./polyrhythmRenderer"; // --- poly-hold --- --- poly-banner ---
 import { inLinePercent } from "@/lib/physics/phaseSpiral"; // --- phase-spiral ---
 // --- jdm-collisions ---
-import { collideHouseCounter, drawCollideArena, drawCollideBodies, drawCollideOverlay, reserveCollideHouseCounter, type CollideLabelPlate, type CollideRenderOptions } from "./collideRenderer";
+import { collideHouseCounter, drawCollideArena, drawCollideBodies, drawCollideOverlay, collideHouseReserve, type CollideLabelPlate, type CollideRenderOptions } from "./collideRenderer";
 // --- gerald-glass ---
 import { applyGlassCamera, drawGlassOverlay, drawGlassShards, drawGlassWorld, type GlassRenderOptions } from "./glassRenderer";
 // --- gerald-multipliers ---
@@ -129,10 +129,10 @@ import { flFontsLoaded } from "./fightLeague/text";
 // --- plate-redesign --- the house look (lib/clipLook.ts), the clip's type and its loader (clipType.ts) and the head block
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
-import { DEFAULT_HOUSE_WORDS, houseCount, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
-import { houseDrawsVariant, houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
+import { houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
 import { paddleHouseRoom } from "./paddleHouseRenderer"; // --- plate-redesign --- (Paddle Keep-Up's frame: the launch ring stays inside it)
 import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
@@ -1622,8 +1622,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // look's weight (8 px at 1080), through the switches the modes' renderers already read; the frame's head block opens
       // here and takes the words the canvas and the renderers hand over while they draw (lib/recording/headBlock.ts)
       // (a mode whose renderer does not draw the look yet plays its own look in the theme's colours: lib/clipLook.ts HOUSE_MODES)
-      // (String Battle is drawn in it in its web style; its neon and circle styles keep their own picture: sideHouse.ts)
-      const house = houseRef.current && houseLookDraws(engine.getCurrentModeName()) && houseDrawsVariant(engine); // (a mode of the look, in a layout the look draws: sideHouse.ts)
+      const house = houseRef.current && houseLookDraws(engine.getCurrentModeName());
       const houseVerdict = house && !!head.verdict; // (the frame before this one drew a verdict: the run is over)
       let p = pIn;
       if (house) {
@@ -3740,7 +3739,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           bigBanner(house ? L.homeVerdict ?? DEFAULT_LABELS.homeVerdict! : (L.madeItHome ?? DEFAULT_LABELS.madeItHome!)(multBoard.home), multBoard.lost > 0 ? `${sub} · ${(L.madeItHomeLost ?? DEFAULT_LABELS.madeItHomeLost!)(multBoard.lost)}` : sub, "#a3e635");
         }
         // --- plate-redesign --- (the board in the house look: the balls home are the head block's one count; multiplierRenderer.ts)
-        else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });
+        else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home }, "0000"); // (a tall course sends more than a thousand home)
         // --- end gerald-multipliers ---
         // --- shatter-demolition --- the banner once the last ring has fallen: the rings it got through and when it was out
         if (engine.isShatterMode() && engine.hasShatterEscaped() && collapseDone(engine.getShatterView())) {
@@ -3829,7 +3828,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             if (house) houseResult = dpCount;
             const summary = prog.spar ? (L.dpHits ?? DEFAULT_LABELS.dpHits!)(prog.hits) : prog.strings > 0 ? (L.dpPlucks ?? DEFAULT_LABELS.dpPlucks!)(prog.plucks) : (L.dpChaos ?? DEFAULT_LABELS.dpChaos!)(Math.round(prog.timeSec));
             bigBanner(L.dpDone ?? DEFAULT_LABELS.dpDone!, summary, "#a3e635");
-          } else if (house && !replay) handCounter(dpCount);
+          } else if (house && !replay) handCounter(dpCount, prog.spar || prog.strings > 0 ? houseCountRoom(4, L.locale) : ""); // (the strings pass a thousand in a clip: the hook keeps its lines)
         }
         // --- jdm-illusions --- lines / rings run for a set number of cycles: the figure is back where it started.
         // (--- end-banner --- over the lower half: the figure starts, and so ends, with its bodies in the upper one)
@@ -3848,7 +3847,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           } else if (illusionView.staged) {
             if (illusionView.revealed) handVerdict(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, { value: String(illusionView.count), label: linesLabel }, undefined, illusionView.finished ? 1 : stageReveal(illusionView, engine.getElapsedMs()));
             else handCounter({ value: String(illusionView.joined), unit: `/ ${illusionView.count}`, label: HW.dropBalls });
-          } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! });
+          } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! }, houseCountRoom(4, L.locale));
           else if (illusionView.finished) resultInParts(illusionView.cyclesDone, cyclesLabel);
           else if (illusionView.type === "rings") handCounter(houseSeconds(illusionHouseSecondsToLine(illusionView))); // (a cycle is 24 s and more: the seconds left until the balls are back in line)
           else handCounter(illusionView.settings.cycles > 0 ? { value: String(illusionView.cyclesDone), unit: `/ ${illusionView.settings.cycles}`, label: cyclesLabel } : { value: houseCount(illusionView.cyclesDone, L.locale), label: cyclesLabel });
@@ -3868,8 +3867,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && engine.isCollideMode()) {
           const cpView = engine.getCollideView();
           if (cpView.empty) houseResult = { value: String(cpView.count), label: L.collideOut ?? DEFAULT_LABELS.collideOut! };
-          else if (!replay) handCounter(collideHouseCounter(cpView, L.collideCount ?? DEFAULT_LABELS.collideCount!, L.collideLeft ?? DEFAULT_LABELS.collideLeft!, L.locale));
-          reserveCollideHouseCounter(headOpen(), cpView, L.locale); // (the room of five digits from the start: the hook keeps its lines)
+          else if (!replay) handCounter(collideHouseCounter(cpView, L.collideCount ?? DEFAULT_LABELS.collideCount!, L.collideLeft ?? DEFAULT_LABELS.collideLeft!, L.locale), collideHouseReserve(cpView, L.locale)); // (the room of five digits from the start: the hook keeps its lines)
         }
         if (engine.isCollideMode() && engine.getCollideView().empty) bigBanner(L.collideEmpty ?? DEFAULT_LABELS.collideEmpty!, (L.collideEmptySub ?? DEFAULT_LABELS.collideEmptySub!)(engine.getCollideView().count), "#a3e635");
         // --- gerald-vortex --- Sound Vortex: every ball swallowed – pew! (from the last swallow, through the hold before the end)
@@ -4013,7 +4011,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           } else if (!replay && orbView.settings.hud) {
             const left = orbCountdownMs(orbView, orbT);
             const orbs = grouped(OGL.hud(String(orbView.count)));
-            handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs });
+            handCounter(left > 0 ? { ...houseSeconds(left / 1000), label: orbs } : { value: houseCount(orbView.count, L.locale), label: HW.orbs }, houseCountRoom(4, L.locale)); // (the seconds and the count of a thousand orbs share one room: the hook keeps its lines)
           }
         } else if (orbView && (orbView.allSettled || orbView.finished)) {
           const OG = orbGridBanner(orbView, L.orbGrid ?? DEFAULT_ORB_GRID_LABELS);
@@ -4201,6 +4199,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const words = loopHudHouseWords(hudSpec, hudFrame);
         handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));
         if (hudSpec.house && !hudSpec.house.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
+        if (hudSpec.house && !hudSpec.house.title?.trim() && lcView?.pyramid && lcView.teams < 2) handHook(capitalFirst(hudSpec.title, hudSpec.locale)); // (a pyramid of one colour has nobody to claim more land than)
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside
