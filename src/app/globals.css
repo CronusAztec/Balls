@@ -3157,6 +3157,10 @@ header:has([inert] [data-pending]) {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* (and the speeds of the waiting run go where its icon is not enough: 1024 px) */
+  .studio-transport .stage-speeds[data-room-off] {
+    display: none;
+  }
 }
 /* --- plate-redesign --- Forced colours (Windows high contrast): the page's grounds, pictures and shadows go, and with them every
    state that was a fill. The slider gets its track and knob back, the switch its knob, and what is on, chosen or current takes

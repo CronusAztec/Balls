@@ -15786,7 +15786,7 @@ await smokeBlock("studio-fit", async () => {
     // where it is pressed, from the first screen, from a playing run and from a paused one
     const reach = {};
     // (a playing run's bar is the widest, in every language; Spanish has the longest words)
-    for (const [w, h, lang, state] of [[1280, 800, "en", "playing"], [1280, 800, "pl", "playing"], [1280, 800, "es", "playing"], [1280, 800, "es", "idle"], [1280, 800, "es", "paused"], [1440, 900, "es", "playing"]]) {
+    for (const [w, h, lang, state] of [[1280, 800, "en", "playing"], [1280, 800, "pl", "playing"], [1280, 800, "es", "playing"], [1280, 800, "es", "idle"], [1280, 800, "es", "paused"], [1440, 900, "es", "playing"], [1024, 768, "es", "playing"]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920&seed=7`, { waitUntil: "networkidle" });
       await hydrated(p);
@@ -15812,8 +15812,8 @@ await smokeBlock("studio-fit", async () => {
     }
     await p.setViewportSize({ width: 1280, height: 800 });
     check(
-      "1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name: from a playing run in en, pl and es, from the first screen and from a paused run",
-      Object.values(reach).length === 6 && Object.values(reach).every((r) => r.running && r.clear && !!r.name && r.cancelled),
+      "1024, 1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name: from a playing run in en, pl and es, from the first screen and from a paused run",
+      Object.values(reach).length === 7 && Object.values(reach).every((r) => r.running && r.clear && !!r.name && r.cancelled),
       `(${JSON.stringify(reach)})`,
     );
     // --- one-name --- (round two, C5) the Visual group's theme cards show their names whole in every language (a long one on

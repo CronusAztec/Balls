@@ -59,9 +59,9 @@ describe("the daily challenge in the notes column", () => {
 });
 
 describe("the notes column and the rail", () => {
-  it("shows the clock again when a found run comes and when a run starts", () => {
+  it("shows the clock again when a found run comes and when a run starts, again after its end too", () => {
     const page = source("components/simulator/Simulator.tsx");
-    expect(page).toMatch(/if \(wide && notesRef\.current\) notesRef\.current\.scrollTop = 0;\s*\}, \[wide, foundCount, isStarted\]\);/);
+    expect(page).toMatch(/if \(wide && !finished && notesRef\.current\) notesRef\.current\.scrollTop = 0;\s*\}, \[wide, foundCount, isStarted, finished\]\);/);
     expect(page).toContain('<div ref={notesRef} className="stage-notes">');
   });
 

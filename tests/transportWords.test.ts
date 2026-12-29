@@ -406,6 +406,40 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(read("src/app/globals.css")).toMatch(/\.studio-transport \[data-word-wide\]\[data-word-off\] \{\s*position: absolute;/);
   });
 
+  // --- plate-redesign --- 1024 px, a tablet held sideways: Copy share link stood 28 to 39 px past the bar, under the panel
+  it("a running export at 1024 px: the waiting run's speeds go where Record Video's icon is not enough, and come back when it ends", () => {
+    const part = (adds: number) => {
+      const attrs = new Set<string>();
+      return { width: () => (attrs.size ? 0 : adds), on: () => !attrs.size, getAttribute: () => null, setAttribute: (n: string) => void attrs.add(n), removeAttribute: (n: string) => void attrs.delete(n) };
+    };
+    // (Spanish: Reanudar, Restart, the gaps, Find, the readout, the share icon; its record word, its speeds, its track)
+    const model = (content: number) => {
+      const [record, speeds, track] = [part(96), part(140), part(72)];
+      const state = { exporting: true };
+      const bar: WordBar = {
+        get scrollWidth() {
+          return Math.max(content, 499 + record.width() + speeds.width() + track.width());
+        },
+        clientWidth: content,
+        children: [{ getBoundingClientRect: () => ({ top: 0, bottom: 40 }) }],
+        querySelector: (sel) => (sel === '[data-fast-export="running"]' ? (state.exporting ? {} : null) : sel === '[data-word-wide="record"]' ? record : sel === ".stage-speeds" ? speeds : null),
+        querySelectorAll: (sel) => (sel === `[${EXPORT_DETAIL}]` ? [track] : []),
+      };
+      return { bar, state, record, speeds, track };
+    };
+    const narrow = model(600);
+    fitTransportWords(narrow.bar, true);
+    expect(narrow.bar.scrollWidth).toBe(600);
+    expect([narrow.record.on(), narrow.speeds.on(), narrow.track.on()]).toEqual([false, false, true]);
+    narrow.state.exporting = false;
+    fitTransportWords(narrow.bar, true);
+    expect(narrow.speeds.on()).toBe(true);
+    const laptop = model(712);
+    fitTransportWords(laptop.bar, true);
+    expect(laptop.speeds.on(), "from 1280 px the speeds stay").toBe(true);
+    expect(fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8")).toMatch(/\.studio-transport \.stage-speeds\[data-room-off\] \{\s*display: none;/);
+  });
+
   it("Link copied is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {
     for (const l of ["en", "pl", "es"]) {
       const m = JSON.parse(fs.readFileSync(path.join(process.cwd(), `messages/${l}.json`), "utf8"));

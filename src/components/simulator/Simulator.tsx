@@ -4469,11 +4469,12 @@ export default function Simulator() {
   useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
   const barSize = wide ? "md" : "sm"; // --- plate-redesign --- (the bar's buttons are 40 px high from 1024 px)
   // --- plate-redesign --- the notes column shows the clock again once a found run stands on the stage or a run starts: scrolled
-  // down to Find, it cut the clock in two for the whole run (from 1024 px only: below, the notes are a sheet of their own)
+  // down to Find, it cut the clock in two for the whole run (from 1024 px only: below, the notes are a sheet of their own). A run
+  // that starts over after its end counts; the end itself does not, as somebody may be in a field of the column then
   const notesRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (wide && notesRef.current) notesRef.current.scrollTop = 0;
-  }, [wide, foundCount, isStarted]);
+    if (wide && !finished && notesRef.current) notesRef.current.scrollTop = 0;
+  }, [wide, foundCount, isStarted, finished]);
   const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);

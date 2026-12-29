@@ -19,7 +19,8 @@ import { useLayoutEffect, type RefObject } from "react";
  * --- plate-redesign --- From 1024 px the bar is one line that never wraps, and a running fast export's readout is wider than
  * the button it replaces: the bar ran on under the settings panel, Cancel and Copy share link with it. There the readout is
  * its icon, the percentage and Cancel first (`data-export-detail`: its track, then its frame count, come back where they fit),
- * the room held for a run's controls goes, and Record Video falls to its icon if the line is still too long.
+ * the room held for a run's controls goes, and Record Video falls to its icon if the line is still too long. Where that is not
+ * enough (1024 px, a tablet held sideways) the speeds of the run on the stage go too, as they do below 1024 px: it waits meanwhile.
  */
 
 /** The bar's words, best first: the first to show and the last to go (Restart's, a run's own, last of all). */
@@ -92,16 +93,19 @@ export function fitTransportWords(bar: WordBar, oneLine = false): TransportWord[
     room.removeAttribute(ROOM_OFF);
     if (!fits(bar)) room.setAttribute(ROOM_OFF, "");
   }
-  // --- plate-redesign --- (the two the one-line bar takes away while an export runs are back in every other state)
+  // --- plate-redesign --- (what the one-line bar takes away while an export runs is back in every other state)
   const exporting = !!bar.querySelector('[data-fast-export="running"]');
   const record = bar.querySelector('[data-word-wide="record"]') as WordLabel | null;
   const details = exporting ? Array.from(bar.querySelectorAll(`[${EXPORT_DETAIL}]`)) : [];
+  const speeds = bar.querySelector(".stage-speeds") as WordLabel | null;
   record?.removeAttribute(WORD_OFF);
+  speeds?.removeAttribute(ROOM_OFF);
   for (const detail of details) detail.removeAttribute(WORD_OFF);
   if (exporting && oneLine) {
     room?.setAttribute(ROOM_OFF, "");
     for (const detail of details) detail.setAttribute(WORD_OFF, "");
     if (!fits(bar)) record?.setAttribute(WORD_OFF, "");
+    if (!fits(bar)) speeds?.setAttribute(ROOM_OFF, "");
     // (the track, the last in the page, before the wider frame count)
     for (const detail of details.reverse()) {
       detail.removeAttribute(WORD_OFF);

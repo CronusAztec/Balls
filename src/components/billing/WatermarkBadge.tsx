@@ -30,13 +30,6 @@ export function IconWatermark({ size = 20, className }: { size?: number; classNa
  * --- plate-redesign --- `quiet`: the tag without its picture, for the studio's bar and notes from 1024 px, where one line
  * under the bar says it in words, and for the panels' own video buttons, which have FreeClipsLine under them. The explanation stays in the button's accessible name and on the tag, as before.
  */
-/** --- plate-redesign --- What a panel says under its video-making button, in words: free clips carry a small watermark. Nothing for Pro. */
-export function FreeClipsLine() {
-  const t = useTranslations("Watermark");
-  const { status } = useEntitlement();
-  return status === "free" ? <p className="text-xs leading-snug text-ink-3">{t("footNote")}</p> : null;
-}
-
 export default function WatermarkBadge({ className, tone = "accent", compact = false, quiet = false }: { className?: string; tone?: "accent" | "inherit"; compact?: boolean; quiet?: boolean }) {
   const t = useTranslations("Watermark");
   const { status } = useEntitlement();
@@ -63,4 +56,11 @@ export default function WatermarkBadge({ className, tone = "accent", compact = f
       <span className="sr-only">{` – ${tip}`}</span>
     </span>
   );
+}
+
+/** --- plate-redesign --- What a panel says under its video-making button, in words: free clips carry a small watermark. Nothing for Pro. */
+export function FreeClipsLine() {
+  const t = useTranslations("Watermark");
+  const { status } = useEntitlement();
+  return status === "free" ? <p className="text-xs leading-snug text-ink-3">{t("footNote")}</p> : null;
 }
