@@ -5,7 +5,7 @@ import { gapWrap, type Ball, type ModeId } from "@/lib/physics/types";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { ringArc } from "@/components/simulator/ringArc"; // --- ring-arc --- (round two, B8)
-import { CLIP, clipHair, clipLine, clipWaiting } from "@/lib/clipLook";
+import { CLIP, CLIP_UNIT, clipHair, clipLine, clipWaiting } from "@/lib/clipLook";
 import { beginHead, drawHead, emptyHead, endHead, handCounter, handHook, headPlace, type HeadFrame } from "@/lib/recording/headBlock";
 import { clipFontsReady } from "@/components/simulator/clipType";
 import { HouseBreakLog, beginHouse, drawHouseHits, endHouse, houseRingReach, houseSwarmTailFrom, type HouseFrame } from "@/components/simulator/ringHouseRenderer";
@@ -84,6 +84,16 @@ export interface PreviewPalette {
 }
 
 const ends: SegmentEnds = { x1: 0, y1: 0, x2: 0, y2: 0 };
+
+/** --- plate-redesign --- The head block's margin at 1080 (headBlock.ts), and the most a field is drawn larger. */
+const WORDS_MARGIN = 64;
+const RING_SCALE_MAX = 1.3;
+
+/** How much larger a mode of one ring is drawn: its ring as wide as the words over it are set, as in the clip (1 for every other field). */
+export function previewRingScale(mode: ModeId, radius: number, side: number, line: number): number {
+  if ((mode !== "multiply" && mode !== "grow") || !(radius > 0)) return 1;
+  return Math.min(RING_SCALE_MAX, Math.max(1, (side / 2 - (WORDS_MARGIN * side) / CLIP_UNIT - line) / radius));
+}
 
 /** Every ring: the next one to break in the wall colour, the ones behind it waiting, a broken one a hairline where it stood. */
 function drawRings(ctx: CanvasRenderingContext2D, engine: PhysicsEngine, cx: number, cy: number, side: number, line: number, palette: PreviewPalette): void {
@@ -227,7 +237,10 @@ export function drawPreview(ctx: CanvasRenderingContext2D, engine: PhysicsEngine
   ctx.rect(place.square.x, place.square.y, place.square.side, place.square.side);
   ctx.clip();
   ctx.translate(place.square.x + place.square.side / 2, place.square.y + place.square.side / 2);
-  ctx.scale(place.square.side / side, place.square.side / side);
+  const k = previewRingScale(scene.mode, engine.getCircularWalls()[0]?.radius ?? 0, side, clipLine(side));
+  ctx.scale((k * place.square.side) / side, (k * place.square.side) / side);
+  h.line /= k; // (a line keeps the look's weight on the picture)
+  h.hair /= k;
   ctx.translate(-cx, -cy);
   if (scene.mode === "drop") {
     const view = engine.getDropView();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawPreview } from "@/components/site/livePreviewEngine";
+import { drawPreview, previewRingScale } from "@/components/site/livePreviewEngine";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { fakeCanvas } from "./fakeCanvas";
 
@@ -46,5 +46,20 @@ describe("ring-arc: the landing's live preview", () => {
       { name: "arc", args: [200, 200, 100, 0.25, 1.25] },
       { name: "arc", args: [200, 200, 100, 1.75, TWO_PI + 0.25] },
     ]);
+  });
+});
+
+// --- plate-redesign --- the hero's clip draws a mode of one ring as wide as the words over it, as the clip does
+describe("the live preview's field", () => {
+  it("draws one ring as wide as the head block, at most 1.3 times its size, and leaves every other field as it is", () => {
+    const [side, line] = [450, 450 / 135];
+    const room = side / 2 - (64 * side) / 1080 - line;
+    for (const mode of ["multiply", "grow"] as const) {
+      expect(170 * previewRingScale(mode, 170, side, line)).toBeCloseTo(room, 9);
+      expect(previewRingScale(mode, 100, side, line)).toBe(1.3);
+      expect(previewRingScale(mode, 220, side, line)).toBe(1);
+      expect(previewRingScale(mode, 0, side, line)).toBe(1);
+    }
+    for (const mode of ["classic", "drop"] as const) expect(previewRingScale(mode, 100, side, line)).toBe(1);
   });
 });
