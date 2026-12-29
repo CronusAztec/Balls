@@ -2358,6 +2358,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         starRender.wallThickness = p.wallThickness;
         starRender.showGlow = p.showGlow;
         starRender.showWallGlow = p.showWallGlow;
+        starRender.dpr = scale * (fieldView?.k ?? 1); // --- plate-redesign --- (the chords as sharp as the enlarged circle)
         starLayer.drawStage(ctx, starView, starRender);
       }
 
@@ -2410,7 +2411,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- drawing-machine --- Drawing Machines: the wood, the paper, its trace and the rollers – or the sky, the orbits, the chords and the sun
       const drawingView = engine.isDrawingMachineMode() ? engine.getDrawingMachineView() : null;
       if (drawingView) {
-        drawingRender.dpr = scale;
+        drawingRender.dpr = scale * (fieldView?.k ?? 1);
         drawingRender.showGlow = p.showGlow;
         drawingLayer.drawStage(ctx, drawingView, drawingRender);
       }

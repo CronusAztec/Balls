@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawChaosFan, fanHouseColor } from "@/components/simulator/chaosFanRenderer";
-import { DP_HOUSE_RING, DP_HOUSE_ROD, DP_HOUSE_START, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
+import { DP_HOUSE_RING, DP_HOUSE_ROD, DP_HOUSE_START, DP_HOUSE_TRAIL_SHARE, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
 import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, ellipseHouseVerdict, type EllipseFociRenderOptions } from "@/components/simulator/ellipseFociRenderer";
 import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseAllUp, hoopsHouseColor, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseLine, hoopsHouseRate } from "@/components/simulator/hoopsRenderer";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds, houseSettle } from "@/components/simulator/houseEvents";
@@ -353,8 +353,9 @@ describe("Double Pendulum in the house look", () => {
     for (let p = 0; p < count; p++) expect(fills(drawn), `pendulum ${p}`).toContain(dpHouseColor(p, count));
     // the rods: bone, at a share of the line weight
     expect(drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && Math.abs(d.width - DP_HOUSE_ROD * h.line) < 1e-9)).toBe(true);
-    // the trails: flat, in the played tone of each pendulum's colour
-    for (let p = 0; p < count; p++) expect(fills(drawn), `trail ${p}`).toContain(housePlayed(dpHouseColor(p, count), h.ground));
+    // the trails: flat, in a tone of each pendulum's colour (a quarter into the ground)
+    expect(DP_HOUSE_TRAIL_SHARE).toBe(0.25);
+    for (let p = 0; p < count; p++) expect(fills(drawn), `trail ${p}`).toContain(housePlayed(dpHouseColor(p, count), h.ground, DP_HOUSE_TRAIL_SHARE));
     // the strings wait in the look's waiting tone
     expect(strokes(drawn)).toContain(h.waiting);
   });
@@ -369,7 +370,7 @@ describe("Double Pendulum in the house look", () => {
       expectFlat(ctx, drawn, `the strings at ${runMs} ms`);
       return { h, lines: drawn.filter((d) => d.name === "stroke") };
     };
-    expect([DP_HOUSE_START, DP_HOUSE_RING]).toEqual([0.5, 1.4]);
+    expect([DP_HOUSE_START, DP_HOUSE_RING]).toEqual([0.5, 0.8]);
     const rest = strings(Infinity);
     expect(rest.lines.length).toBeGreaterThan(3);
     expect(new Set(rest.lines.map((d) => d.stroke))).toEqual(new Set([rest.h.waiting]));
@@ -379,7 +380,7 @@ describe("Double Pendulum in the house look", () => {
     const struck = strings(100);
     expect(struck.lines.length).toBe(rest.lines.length);
     expect(new Set(struck.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, struck.h.waiting, 0.5)]));
-    for (const d of struck.lines) expect(d.width).toBeCloseTo(weight * (1 + 1.4 * 0.5), 9);
+    for (const d of struck.lines) expect(d.width).toBeCloseTo(weight * (1 + 0.8 * 0.5), 9);
     // settling, and settled
     const mid = strings(HOUSE_START.hold + HOUSE_START.ms / 2);
     expect(new Set(mid.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, mid.h.waiting, 0.125)]));
