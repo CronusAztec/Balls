@@ -15641,6 +15641,7 @@ await smokeBlock("studio-fit", async () => {
         q.on("pageerror", (e) => died.push(e.message));
         await q.goto(`${BASE}/en/simulator/?mode=classic&seed=5&theme=plate`, { waitUntil: "networkidle" });
         await hydrated(q);
+        await q.waitForSelector("canvas[data-world]", { state: "attached", timeout: 30000 }); // (the run's canvas has drawn once)
         await q.evaluate(() => {
           window.__worlds = [];
           new MutationObserver((list) => list.forEach((m) => window.__worlds.push(m.target.dataset.world))).observe(document.querySelector("canvas[data-world]"), { attributes: true, attributeFilter: ["data-world"] });
