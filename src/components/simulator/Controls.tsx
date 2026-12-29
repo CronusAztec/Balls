@@ -1760,14 +1760,16 @@ export default function Controls(props: ControlsProps) {
       const view = window.visualViewport;
       const foot = view ? Math.min(view.height + view.offsetTop, window.innerHeight) : Math.min(window.innerHeight, document.documentElement.clientHeight);
       const bar = transport.querySelector<HTMLElement>(":scope > :first-child")?.offsetHeight ?? 44;
-      const room = foot - desk.offsetHeight - (bar + 16) - timeline - (area.getBoundingClientRect().top + pad) - pad;
+      // (a finished clip's result is a row between the frame and the bar here: nothing lies over the picture)
+      const result = root.querySelector<HTMLElement>(".export-result")?.offsetHeight ?? 0;
+      const room = foot - desk.offsetHeight - (bar + 16) - result - timeline - (area.getBoundingClientRect().top + pad) - pad;
       const scale = Math.min(1, Math.max(0.2, Math.floor((room / seenH) * 100) / 100));
       const shrink = Math.round(frame.offsetHeight - seenH * scale);
       setStageFit((fit) => (fit && fit.scale === scale && fit.shrink === shrink && fit.cutX === cutX && fit.cutY === cutY ? fit : { scale, shrink, cutX, cutY }));
     };
     measure();
     const watch = new ResizeObserver(measure);
-    for (const sel of [".stage-frame", ".stage-world", ".studio-transport", ".studio-desk"]) {
+    for (const sel of [".stage-frame", ".stage-world", ".studio-transport", ".studio-desk", ".stage-foot"]) {
       const el = root.querySelector(sel);
       if (el) watch.observe(el);
     }

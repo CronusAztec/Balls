@@ -145,6 +145,8 @@ describe("the export result", () => {
     // the dock yields its place on a phone while a result shows, and the studio's foot keeps the room for it
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.studio-stage-column:has\(\.export-result\) \.run-dock \{\s*display: none;/);
+    // --- plate-redesign --- and to a running export, whose readout with Cancel is the row under it
+    expect(css).toMatch(/\.studio-stage-column:has\(\[data-fast-export="running"\]\) \.run-dock \{\s*display: none;/);
     // --- plate-redesign --- (the phone layout) the room is the bar's second row, as tall as the dock in every state: the
     // page's foot is the rail's alone
     expect(css).toMatch(/\.studio-main:has\(\.studio:not\(\.studio-sheet-open\) \.export-result\) \{\s*padding-bottom: var\(--studio-rail-h\);/);

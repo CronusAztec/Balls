@@ -1093,6 +1093,18 @@ dialog.ui-dialog[open] {
     .export-result[data-whole] .export-result-sub {
       white-space: normal;
     }
+    /* (--- plate-redesign --- the done line shows whole on that tap or not at all: cut short it was "· Expo…", which says
+       nothing. It stays in the status for a screen reader) */
+    .export-result:not([data-whole]) .export-result-sub {
+      position: relative;
+    }
+    .export-result:not([data-whole]) .export-result-line {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
   /* --- plate-redesign --- (a phone held sideways: a 9:16 frame of 203 to 240 px) the words above the buttons */
   @container export-result (width < 20rem) {
@@ -2249,6 +2261,11 @@ dialog.ui-dialog[open] {
     .studio-stage-column:has(.export-result) .run-dock {
       display: none;
     }
+    /* (and to a running export: its readout with Cancel is the bar's second row, which the dock lies over. Exporting a
+       finished run showed no progress and offered no Cancel) */
+    .studio-stage-column:has([data-fast-export="running"]) .run-dock {
+      display: none;
+    }
     /* --- studio-first-open --- (the skeleton: no sheet) */
     [data-studio-skeleton] .studio-panel {
       display: none;
@@ -2364,6 +2381,17 @@ dialog.ui-dialog[open] {
     }
     .studio-transport [data-fast-export="running"] svg {
       display: none;
+    }
+    /* (as wide as the frame the frame count was cut in its word: the per cent and Cancel stay, at the readout's two ends) */
+    .studio-transport [data-fast-export="running"] > div {
+      justify-content: space-between;
+    }
+    .studio-transport span[data-export-detail] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     .studio-rail {
       grid-area: rail;

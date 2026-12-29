@@ -26641,8 +26641,10 @@ await smokeBlock("export-result", async () => {
         position: getComputedStyle(result).position,
         whole: result.hasAttribute("data-whole"),
         cut: (() => {
+          // (--- plate-redesign --- the done line is out of sight until a tap, not cut in its first word)
           const sub = result.querySelector(".export-result-sub");
-          return sub ? sub.scrollWidth > sub.clientWidth + 1 : null;
+          const line = sub?.querySelector(".export-result-line")?.getBoundingClientRect();
+          return sub ? sub.scrollWidth > sub.clientWidth + 1 || (!!line && line.width <= 1) : null;
         })(),
         name: result.querySelector('[data-testid="fast-export-file"]')?.textContent ?? null,
         length: meta ? [...meta.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("") : null,

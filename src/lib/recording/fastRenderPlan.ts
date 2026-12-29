@@ -363,6 +363,15 @@ export function audioTimestampUs(offset: number, sampleRate = EXPORT_SAMPLE_RATE
 
 export type FastExportPhase = "prepare" | "frames" | "audio" | "finish";
 
+/**
+ * --- plate-redesign --- The frames the progress counts to: the clip's, or, where the run's own length is known (`expectedSec`), that
+ * many, never more than the clip's. A run that turns out longer is counted on: the bar waits at the end of its frames.
+ */
+export function expectedExportFrames(durationSec: number, expectedSec: number | undefined, fps: number): number {
+  const known = expectedSec !== undefined && Number.isFinite(expectedSec) && expectedSec > 0;
+  return Math.round((known ? Math.min(durationSec, expectedSec) : durationSec) * fps);
+}
+
 /** Overall progress 0–1: the frames are most of the work, then the audio mix and its encoding, then the muxing. */
 export function exportProgress(phase: FastExportPhase, fraction: number): number {
   const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));

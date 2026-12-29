@@ -126,7 +126,7 @@ import { barSeconds } from "@/lib/simulation/outcomes";
 // --- end loop-foundation ---
 // --- bead-hoops --- Spinning Hoops (beads on spinning hoops climb in order as the spin passes each hoop's critical speed)
 import { hoopsClipSec, hoopsSettingsOf } from "@/lib/physics/hoopsFields";
-import { resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
+import { END_STOP_DELAY_MS, expectedExportFrames, resolveFastExportFps, type EndHolds } from "@/lib/recording/fastRenderPlan";
 import { FastExportButton, FastExportStatus, type FastExportState } from "./sections/FastExportSection";
 import ExportResult, { exportResultReducer, type ExportResultState } from "./studio/ExportResult"; // --- export-result --- (round four S2.2)
 // --- project-files ---
@@ -3329,6 +3329,13 @@ export default function Simulator() {
     const resolution = resolutionToSize(s.recordingResolution);
     const fps = resolveFastExportFps(s.fastExportFps);
     const clipSec = !batchJob && typeof untilSec === "number" ? exportSecondsOf(s.recordingDuration, untilSec) : s.recordingDuration; // --- whole-run-export ---
+    // --- plate-redesign --- the progress counts to the finished run's own end (with the page's holds and the recorder's 0.5 s), not
+    // to the Clip Length: a 9 s run in a 30 s clip counted to 1800 and jumped from a third to the end
+    let expectedSec: number | undefined;
+    if (!batchJob && typeof untilSec === "number") {
+      const holds = fastExportEndHolds(page, teamsPlayRef.current);
+      expectedSec = untilSec + (holds.preMs + holds.postMs + END_STOP_DELAY_MS) / 1000;
+    }
     if (!fastRenderSupported()) {
       setFastExport({ status: "fallback", reason: "webcodecs" });
       void toggleRecording();
@@ -3336,7 +3343,7 @@ export default function Simulator() {
     }
     const controller = new AbortController();
     fastAbortRef.current = controller;
-    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: Math.round(clipSec * fps), clipSec: 0, elapsedMs: 0 });
+    setFastExport({ status: "running", phase: "prepare", progress: 0, frame: 0, frames: expectedExportFrames(clipSec, expectedSec, fps), clipSec: 0, elapsedMs: 0 });
     if (!(await pickExportFormat(resolution.width, resolution.height, fps))) {
       fastAbortRef.current = null;
       setFastExport({ status: "fallback", reason: "codecs" });
@@ -3379,6 +3386,7 @@ export default function Simulator() {
         world: { width: page.config.width, height: page.config.height },
         resolution,
         durationSec: clipSec, // --- whole-run-export --- (the Clip Length, or a finished run's whole length)
+        expectedSec, // --- plate-redesign ---
         slowMoStretch: s.slowMoOnNearMiss && s.slowMotion ? slowMoStretchOf(Math.max(0, s.slowMoFactor), 1000 * clipSec) : 1, // --- unlimited-sizes --- (1 / the factor from the slider's minimum up, as always; below it the bounded lag, so 0 stays finite) // --- review fix (modes-gerald-odd) --- (the clip is extended by the slow motion's lag) --- slow-motion --- (none with the switch off: the stored setting AND the switch)
         fps,
         audio: audioRef.current,
