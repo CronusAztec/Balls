@@ -534,7 +534,7 @@ describe("Wide sliders in every section of the panel", () => {
     const link = (query: string) => settingsFromSearchParams(new URLSearchParams(`mode=doublePendulum&${query}`));
     /** The panel's warn lines (the arms' and the pendulums' notes), in order. */
     const notes = (s: SimulatorSettings) => [...intl(createElement(DoublePendulumSection, props(s))).matchAll(/<p class="text-xs text-warn">([^<]*)<\/p>/g)].map((m) => m[1]);
-    const builds = (n: string) => `Memory-safety ceiling: the run builds at most ${n} of these (ARENA FULL); the link keeps your number.`;
+    const builds = (n: string) => `Memory-safety ceiling: the run builds at most ${n} of these (Arena full); the link keeps your number.`;
     expect([chainCountCeiling(64), chainCountCeiling(40), chainCountCeiling(2)]).toEqual([4, 10, 1024]);
     for (const [query, want] of [
       ["dpsg=64&dpn=5", [builds("4")]],

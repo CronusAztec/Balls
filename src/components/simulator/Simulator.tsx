@@ -484,7 +484,7 @@ export default function Simulator() {
   const [searchOutcome, setSearchOutcome] = useState<FinderOutcomeKind>("duration");
   // --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
   // paused, and the page used to say so only under the stage: no ready screen, a grey Resume, the old run's time on the clock
-  // (on a phone "Found!" was under the fold). Every found result sets `foundHeld` (runFinderWith's own `isStarted` is stale, so
+  // (on a phone "Found:" was under the fold). Every found result sets `foundHeld` (runFinderWith's own `isStarted` is stale, so
   // it never asks), and the page reads `foundReady` as it renders: the ready screen with the found length, a primary Resume.
   // Nothing clears the flag by hand at the many places that let a found run go: it falls with the result, or as the run plays
   const [foundHeld, setFoundHeld] = useState(false);
@@ -1583,7 +1583,7 @@ export default function Simulator() {
   // scale or root, or of the loaded melody while it is the source, re-plans and restarts the run and drops a found result; the
   // note counter follows live. --- review fix (beat-machine) --- Only while Beat Machines is the mode: the scale, the root and
   // the loaded melody are every mode's, so in another mode a change of them only moves the remembered key (a found Classic
-  // seed keeps its "Found!" line), and a later switch to Beat Machines plans the run with them (the mode's init) without a
+  // seed keeps its "Found:" line), and a later switch to Beat Machines plans the run with them (the mode's init) without a
   // second restart here.
   const bmRunKey = [...BM_RESTART_FIELDS.map((key) => String(s[key])), s.scale, s.rootNote, s.bmSource === "melody" ? `${customSoundId}:${customSoundNoteCount}` : ""].join("|");
   const bmRunKeyRef = useRef(bmRunKey);
@@ -4501,7 +4501,7 @@ export default function Simulator() {
 
   // --- run-link --- the copied link carries the pinned seed (`runSeed`: the end card's link to the run just watched, null for
   // none), and on a phone the button opens the system share sheet where there is one (the clipboard when it is closed with
-  // an error, not when the visitor cancels it). "Link copied!" shows as a chip for 2 s at every width.
+  // an error, not when the visitor cancels it). "Link copied" shows as a chip for 2 s at every width.
   // --- share-midrun --- (round four S4.1, D7) the bar's Share (no `runSeed`) carries the seed of the run on the stage once a
   // run has started, pinned or not (lib/runLink.ts shareSeedOf), so a link copied mid-run replays the run being watched; before
   // a run, in a split-screen race and under a daily challenge it carries the link's own seed, as before
@@ -5468,7 +5468,7 @@ export default function Simulator() {
       <div className="studio-stage-area stage-vignette relative">
         {/* --- export-result --- (round four S2.2) the foot of the stage (globals.css): the chip, and the last clip's result under it */}
         <div className="stage-foot">
-          {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
+          {/* --- run-link --- "Link copied" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
           {shareCopied && (
             <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink animate-fadeIn" role="status" data-testid="share-copied">
               <IconCheck size={14} className="text-ok" />
@@ -5716,7 +5716,7 @@ export default function Simulator() {
             {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
-          <Button variant="secondary" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+          <Button variant="secondary" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied is shorter in every language) */>
             <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>

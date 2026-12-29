@@ -34,10 +34,10 @@ export function showsSwarmLimit(mode: ModeId): boolean {
   return RESPAWN_MODES.includes(mode) || BOUNCE_MATH_SPAWN_MODES.includes(mode);
 }
 
-const ARENA_OPTIONS: Record<ConveyorArena, { icon: string; labelKey: string; hintKey: string }> = {
-  rings: { icon: "◎", labelKey: "cvArenaRings", hintKey: "cvHintRings" },
-  bowl: { icon: "◡", labelKey: "cvArenaBowl", hintKey: "cvHintBowl" },
-  pegs: { icon: "⁘", labelKey: "cvArenaPegs", hintKey: "cvHintPegs" },
+const ARENA_OPTIONS: Record<ConveyorArena, { labelKey: string; hintKey: string }> = {
+  rings: { labelKey: "cvArenaRings", hintKey: "cvHintRings" },
+  bowl: { labelKey: "cvArenaBowl", hintKey: "cvHintBowl" },
+  pegs: { labelKey: "cvArenaPegs", hintKey: "cvHintPegs" },
 };
 
 
@@ -68,7 +68,7 @@ export default function ConveyorSection({ t, search, matches, settings: s, updat
           <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("cvArena")}>
             {CONVEYOR_ARENAS.map((id) => (
               <button type="button" key={id} onClick={() => update({ cvArena: id })} aria-pressed={s.cvArena === id} className={segCell(s.cvArena === id)} data-testid={`conveyor-arena-${id}`}>
-                <span aria-hidden="true">{ARENA_OPTIONS[id].icon}</span> {t(ARENA_OPTIONS[id].labelKey)}
+                {t(ARENA_OPTIONS[id].labelKey)}
               </button>
             ))}
           </div>

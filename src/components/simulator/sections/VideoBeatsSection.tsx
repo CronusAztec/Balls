@@ -217,7 +217,7 @@ function WaveformEditor({ peaks, duration, markers, onsets, detected, downbeat, 
           onChange={(e) => setStart(Number(e.target.value))}
           disabled={viewSpan >= total}
           aria-label={scrollLabel}
-          className="flex-1 h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-40"
+          className="min-w-0 flex-1 disabled:opacity-40"
         />
         <button type="button" className={`${smallBtn} ${offBtn}`} onClick={() => zoom(0.5)} aria-label={zoomInLabel} title={zoomInLabel}>
           +

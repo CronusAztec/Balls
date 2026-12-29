@@ -11,7 +11,7 @@ import { drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeText
 import { recordingTextLayout, type RecordingCrop } from "@/lib/recording/recorder";
 import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
-import { ACCENT } from "@/lib/site";
+import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
@@ -56,12 +56,11 @@ export interface SplitScreenCanvasOptions {
 }
 
 const DEFAULT_TEXT: SplitScreenLabels = {
-  escaped: (label) => `${label} escaped first!`,
-  finished: (label) => `${label} finished first!`,
-  tie: (labels) => `${labels} tie!`,
+  escaped: (label) => `${label} escaped first.`,
+  finished: (label) => `${label} finished first.`,
+  tie: (labels) => `${labels} tie.`,
   seconds: (s) => `${s} s`,
 };
-const MEDALS = ["🥇", "🥈", "🥉", "4"];
 const TWO_PI = Math.PI * 2;
 /** How often (ms) the race's numbers are mirrored onto the element (data-split-*) for tools and the smoke test. */
 const DATASET_MS = 150;
@@ -91,17 +90,6 @@ function slowLagOf(slots: readonly (ArenaSlot | undefined)[], n: number): number
 /** The page's background look (the canvas' sides and the recording's letterbox bars show it, like a single canvas). */
 function lookOf(p: CanvasProps, image: HTMLImageElement | null): BackgroundLook {
   return { type: p.backgroundType ?? "solid", colors: p.backgroundColors ?? DEFAULT_BACKGROUND_COLORS, dim: p.backgroundDim ?? 0.35, image };
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
 }
 
 function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasProps; split: SplitScreenCanvasOptions; Inner: CanvasComponent; handleRef: ForwardedRef<CanvasHandle> }) {
@@ -380,17 +368,17 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const text = sp.text ?? DEFAULT_TEXT;
         const marks = runner.marksOf();
         labelPlaces = sp.labels.map((_, i) => standings.order.indexOf(i));
-        // Each arena's label, with its medal and time once it escaped or finished (built here, not every frame).
+        // Each arena's label, with its place and time once it escaped or finished (built here, not every frame).
         labelTexts = sp.labels.map((label, i) => {
           const m = marks[i];
           const ms = m ? (m.escapeMs >= 0 ? m.escapeMs : m.finishMs) : -1;
           const place = labelPlaces[i];
-          return place >= 0 && ms >= 0 ? `${MEDALS[place] ?? place + 1} ${label} · ${text.seconds(formatRaceSeconds(ms))}` : label;
+          return place >= 0 && ms >= 0 ? `${place + 1}. ${label} · ${text.seconds(formatRaceSeconds(ms))}` : label;
         });
         let next = "";
         if (standings.winners.length > 0) {
           const names = standings.winners.map((i) => sp.labels[i] ?? String(i + 1));
-          next = `🏁 ${names.length > 1 ? text.tie(names.join(" & ")) : standings.kind === "escaped" ? text.escaped(names[0]) : text.finished(names[0])}`;
+          next = names.length > 1 ? text.tie(names.join(" & ")) : standings.kind === "escaped" ? text.escaped(names[0]) : text.finished(names[0]);
           bannerSub = text.seconds(formatRaceSeconds(standings.timeMs));
         }
         if (next !== bannerText) bannerSince = now;
@@ -415,17 +403,14 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const x = vp.x + 0.35 * fs;
         const y = bottomRow ? vp.y + vp.height - 0.35 * fs - h - (live ? 56 : 0) : vp.y + 0.35 * fs + (live && vp.y <= oy + 1 ? 52 : 0);
         liveHud.block(x, y, w, h); // --- watermark-everywhere --- (the badge keeps clear of the arena labels)
-        roundRect(ctx, x, y, w, h, h / 2);
-        ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = place === 0 ? ACCENT : "rgba(255, 255, 255, 0.25)";
-        ctx.stroke();
+        // --- plate-redesign --- a flat plate, turned over for the arena that came first
+        ctx.fillStyle = place === 0 ? CLIP.bone : clipAlpha(CLIP.ground, 0.72);
+        ctx.fillRect(x, y, w, h);
         ctx.beginPath();
         ctx.arc(x + pad + dot / 2, y + h / 2, dot / 2, 0, TWO_PI);
-        ctx.fillStyle = sp.colors[i] ?? ACCENT;
+        ctx.fillStyle = sp.colors[i] ?? CLIP.vermilion;
         ctx.fill();
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = place === 0 ? CLIP.ground : CLIP.bone;
         ctx.fillText(text, x + pad + dot + 0.4 * fs, y + h / 2 + 0.5);
         ctx.restore();
       }
@@ -456,22 +441,16 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const w2 = ctx.measureText(bannerSub).width;
         const w = Math.min(0.96 * side, Math.max(w1, w2) + 1.6 * fs);
         const h = 2.3 * fs;
-        roundRect(ctx, -w / 2, -h / 2, w, h, 0.5 * fs);
-        ctx.fillStyle = "rgba(8, 10, 6, 0.82)";
-        ctx.shadowColor = ACCENT;
-        ctx.shadowBlur = 18;
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = ACCENT;
-        ctx.stroke();
+        // --- plate-redesign --- (a flat plate: no outline, no glow)
+        ctx.fillStyle = clipAlpha(CLIP.ground, 0.88);
+        ctx.fillRect(-w / 2, -h / 2, w, h);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = CLIP.bone;
         ctx.font = clipFont(fs, 600);
         ctx.fillText(bannerText, 0, -0.38 * fs, 0.92 * side);
-        ctx.fillStyle = ACCENT;
-        ctx.font = textFont(0.6 * fs, 600);
+        ctx.fillStyle = CLIP.dim;
+        ctx.font = textFont(0.6 * fs, 500);
         ctx.fillText(bannerSub, 0, 0.62 * fs);
         ctx.restore();
       }

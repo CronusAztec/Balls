@@ -97,7 +97,7 @@ export function RoleGlyph({ role, title, className }: { role: FlRole; title: str
   );
 }
 
-/** A fighter's body as a CSS ball (`size` px): the body colour, the accent as a ring, a glow when the look has one; "?" for random. */
+/** A fighter's body as a CSS ball (`size` px): the body colour, the accent as a ring; "?" for random. --- plate-redesign --- Flat, as the clip's house look draws a fighter. */
 export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: number }) {
   if (!row) {
     return (
@@ -106,7 +106,6 @@ export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: 
       </span>
     );
   }
-  const glow = row.look?.glow;
   return (
     <span
       aria-hidden="true"
@@ -114,8 +113,8 @@ export function MiniBall({ row, size = 28 }: { row: FlFighterRow | null; size?: 
       style={{
         width: size,
         height: size,
-        background: `radial-gradient(circle at 35% 30%, color-mix(in srgb, ${row.body} 70%, white) 0%, ${row.body} 55%, color-mix(in srgb, ${row.body} 75%, black) 100%)`,
-        boxShadow: `inset 0 0 0 ${Math.max(2, Math.round(size / 9))}px ${row.accent}${glow ? `, 0 0 ${Math.round(size / 3)}px ${glow}` : ""}`,
+        background: row.body,
+        boxShadow: `inset 0 0 0 ${Math.max(2, Math.round(size / 9))}px ${row.accent}`,
       }}
     />
   );

@@ -632,11 +632,11 @@ describe("the badges with Slow motion off (--- slow-motion ---): the real-time b
     // on (the default): No limits off draws nothing, as it always did
     expect(draw(OFF_VIEW, slow, false)).toEqual([]);
     // off: the badge, whatever No limits says – and nothing while the run keeps up
-    expect(draw(OFF_VIEW, slow, true)).toEqual(["x0.4 REAL TIME"]);
+    expect(draw(OFF_VIEW, slow, true)).toEqual(["x0.4 real time"]);
     expect(draw(OFF_VIEW, { slow: false, ratio: 1 }, true)).toEqual([]);
     // a full arena or a crowd belong to No limits: never with it off, all three with it on
-    expect(draw({ ...OFF_VIEW, full: true, crowd: 50 }, slow, true)).toEqual(["x0.4 REAL TIME"]);
-    expect(draw({ ...OFF_VIEW, on: true, full: true, crowd: 50 }, slow, false)).toEqual(["ARENA FULL", "x0.4 REAL TIME", "53 BALLS"]);
+    expect(draw({ ...OFF_VIEW, full: true, crowd: 50 }, slow, true)).toEqual(["x0.4 real time"]);
+    expect(draw({ ...OFF_VIEW, on: true, full: true, crowd: 50 }, slow, false)).toEqual(["Arena full", "x0.4 real time", "53 balls"]);
   });
 
   it("draws a split-screen race's real-time badge once, from the lanes' clock, while the race falls behind", () => {
@@ -660,7 +660,7 @@ describe("the badges with Slow motion off (--- slow-motion ---): the real-time b
     expect(badge.slow).toBe(true);
     expect(badge.time.ratio).toBeLessThan(0.9);
     expect(behind.drawn).toBe(true);
-    expect(behind.texts).toEqual([`x${formatRealTime(badge.time.ratio)} REAL TIME`]); // the badge alone: no crowd, no ARENA FULL
+    expect(behind.texts).toEqual([`x${formatRealTime(badge.time.ratio)} real time`]); // the badge alone: no crowd, no ARENA FULL
     // paused: no badge; a new race (the page engine's clock back): it starts over too
     expect(frame(false).drawn).toBe(false);
     for (let i = 0; i < 120; i++) frame(true, 3000 + i);

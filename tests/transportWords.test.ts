@@ -199,7 +199,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(idle).toContain('<div className="col-start-1 row-start-1 flex items-center gap-1.5">');
     expect(idle).toContain('{t("Simulator.startSimulator")}');
     expect(idle).toContain('{t("Simulator.restartSimulation")}');
-    expect(bar).toMatch(/data-word-steady \/\* --- transport-words --- \(Link copied! is shorter in every language\) \*\/>/);
+    expect(bar).toMatch(/data-word-steady \/\* --- transport-words --- \(Link copied is shorter in every language\) \*\/>/);
     expect(sim).toContain("useTransportWords(transportRef);");
     const fast = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/sections/FastExportSection.tsx"), "utf8");
     expect(fast).toContain("<span className={labelClassName} data-word={labelWord");
@@ -355,7 +355,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     expect(moved.words).toBeGreaterThan(50);
   });
 
-  it("Link copied! is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {
+  it("Link copied is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {
     for (const l of ["en", "pl", "es"]) {
       const m = JSON.parse(fs.readFileSync(path.join(process.cwd(), `messages/${l}.json`), "utf8"));
       expect(m.Simulator.shareLinkCopied.length, l).toBeLessThan(m.Simulator.shareLink.length);

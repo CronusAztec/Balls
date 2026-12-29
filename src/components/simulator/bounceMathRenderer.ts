@@ -1,6 +1,7 @@
 import type { BounceMathView } from "@/lib/physics/bounceMathRuntime";
 import { formatBounceValue } from "@/lib/simulation/bounceMath";
-import { ACCENT } from "@/lib/site";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { clipFont, sentenceCase } from "@/lib/recording/clipText"; // --- plate-redesign ---
 
 /**
  * --- bounce-math --- The canvas' side of bounce math: the rules' wall thickness and wobble (canvas parameters the engine's
@@ -8,6 +9,9 @@ import { ACCENT } from "@/lib/site";
  * and gravity of the ball that bounced last and every rule's fire count, inside the square the recorder crops (so clips
  * have it), clear of the other HUDs – and the `data-bm-*` mirror for tools and the smoke test. Nothing here touches the
  * physics.
+ * --- plate-redesign --- The badge is a read-out, not a decoration: words in the clip's narrow face on flat plates of its
+ * ground, the ball's values in bone, the rules' counts in the dim grey, and a rule that has just fired in bone. No pills,
+ * no outlines, no colour of its own and no glow.
  */
 
 export interface BounceMathHudLabels {
@@ -95,26 +99,26 @@ export class BounceMathLayer {
     const chips = this.chips;
     this.chipCount = 0;
     if (view.hasBall) {
-      this.addChip(`${labels.bounce} ${formatBounceValue(view.bounciness)}`, "#fbbf24", false);
-      this.addChip(`${labels.speed} ${formatBounceValue(view.speed)}`, "#22d3ee", false);
-      this.addChip(`${labels.size} ${formatBounceValue(view.size)}`, "#a78bfa", false);
+      this.addChip(`${sentenceCase(labels.bounce)} ${formatBounceValue(view.bounciness)}`, CLIP.bone, false);
+      this.addChip(`${sentenceCase(labels.speed)} ${formatBounceValue(view.speed)}`, CLIP.bone, false);
+      this.addChip(`${sentenceCase(labels.size)} ${formatBounceValue(view.size)}`, CLIP.bone, false);
     }
-    this.addChip(`${labels.gravity} ${formatBounceValue(view.gravity)}`, "#60a5fa", false);
+    this.addChip(`${sentenceCase(labels.gravity)} ${formatBounceValue(view.gravity)}`, CLIP.bone, false);
     const firstRuleChip = this.chipCount;
     const age = nowMs - view.lastFireMs;
     const popping = age >= 0 && age < POP_MS;
     if (view.fires.length <= MAX_RULE_CHIPS) {
-      for (let i = 0; i < view.fires.length; i++) this.addChip(labels.rule(i + 1, formatBounceValue(view.fires[i])), ACCENT, popping && view.lastRule === i);
-    } else this.addChip(`Σ ×${formatBounceValue(view.totalFires)}`, ACCENT, popping);
+      for (let i = 0; i < view.fires.length; i++) this.addChip(labels.rule(i + 1, formatBounceValue(view.fires[i])), CLIP.dim, popping && view.lastRule === i);
+    } else this.addChip(`Σ ×${formatBounceValue(view.totalFires)}`, CLIP.dim, popping);
     const count = this.chipCount;
 
     const { x0, y0, side } = place;
-    const fs = Math.max(10, 0.028 * side);
+    const fs = Math.max(12, 0.034 * side); // (the narrow face is a size up for the same width)
     const pad = 0.025 * side;
     const h = 1.55 * fs;
     const gap = 0.35 * fs;
     ctx.save();
-    ctx.font = `800 ${fs.toFixed(1)}px sans-serif`;
+    ctx.font = clipFont(fs);
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     // Lay the chips out in rows (values first, a new row for the rule counts), right to left in the top-right corner.
@@ -155,20 +159,11 @@ export class BounceMathLayer {
       ctx.save();
       ctx.translate(cx + w / 2, y + h / 2);
       if (scale !== 1) ctx.scale(scale, scale);
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = "rgba(8, 8, 10, 0.72)";
-      ctx.beginPath();
-      roundRect(ctx, -w / 2, -h / 2, w, h, h / 2);
-      ctx.fill();
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = CLIP.ground;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
       ctx.globalAlpha = 1;
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = chip.color;
-      if (chip.pop) {
-        ctx.shadowColor = chip.color;
-        ctx.shadowBlur = 16;
-      }
-      ctx.stroke();
-      ctx.fillStyle = chip.pop ? "#ffffff" : chip.color;
+      ctx.fillStyle = chip.pop ? CLIP.bone : chip.color;
       ctx.fillText(chip.text, -w / 2 + 0.55 * fs, 0);
       ctx.restore();
       if (cx < minX) minX = cx;
@@ -184,16 +179,6 @@ export class BounceMathLayer {
     this.rect.h = totalH;
     this.drawn = true;
   }
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
 }
 
 /** Mirrors the readout onto the canvas element (`data-bm-*`, `data-bm-time`: the simulation clock in s) for tools and the smoke test. */

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import Button, { type ButtonSize, type ButtonVariant } from "@/components/ui/Button";
-import { IconSparkle } from "@/components/ui/icons";
+import { IconVideo } from "@/components/ui/icons";
 import type { MakeClipKind } from "@/lib/bot/makeClip"; // --- make-clip-start ---
 import type { ModeId } from "@/lib/physics/types"; // --- make-clip-status ---
 
@@ -54,7 +54,7 @@ export default function MakeClipButton({ make, variant = "primary", size = "md",
       aria-disabled={make.busy || undefined}
       aria-busy={make.busy || undefined}
       title={t("makeClipTip")}
-      icon={<IconSparkle size={16} className={make.busy ? "animate-pulse" : undefined} />}
+      icon={<IconVideo size={16} className={make.busy ? "animate-pulse" : undefined} />}
       data-testid={testId}
       data-make-state={make.busy ? "busy" : make.made ? "made" : "idle"}
     >

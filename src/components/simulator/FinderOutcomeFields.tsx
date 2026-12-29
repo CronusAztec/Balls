@@ -454,7 +454,7 @@ export function outcomeButtonText(t: Translate, outcome: FinderOutcomeKind | nul
   }
 }
 
-/** The panel's "Found!" line for an outcome result; null for a duration result. */
+/** The panel's "Found:" line for an outcome result; null for a duration result. */
 export function outcomeFoundText(t: Translate, result: FinderResult, c: OutcomeTextContext): string | null {
   switch (result.outcome) {
     case "never-escapes":

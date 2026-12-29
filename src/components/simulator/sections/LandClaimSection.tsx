@@ -40,16 +40,16 @@ export interface LandClaimSectionProps {
 /** Search keys of the controls rendered here (added to SECTION_KEYS.ball in Controls.tsx so the search box finds them). */
 export const LAND_CLAIM_KEYS = ["lcPreset", "lcRule", "lcArena", "lcTeams", "lcBalls", "lcCols", "lcRows", "lcEvery", "lcDuration", "lcTitle", "lcHud", "lcCaption", ...LAND_CLAIM_PYRAMID_KEYS /* --- land-claim-pyramid --- */];
 
-const RULE_OPTIONS: Record<LcRule, { icon: string; labelKey: string; hintKey: string }> = {
-  knock: { icon: "💥", labelKey: "lcRuleKnock", hintKey: "lcHintKnock" },
-  claim: { icon: "🎨", labelKey: "lcRuleClaim", hintKey: "lcHintClaim" },
-  steal: { icon: "🔁", labelKey: "lcRuleSteal", hintKey: "lcHintSteal" },
+const RULE_OPTIONS: Record<LcRule, { labelKey: string; hintKey: string }> = {
+  knock: { labelKey: "lcRuleKnock", hintKey: "lcHintKnock" },
+  claim: { labelKey: "lcRuleClaim", hintKey: "lcHintClaim" },
+  steal: { labelKey: "lcRuleSteal", hintKey: "lcHintSteal" },
 };
 
-const ARENA_OPTIONS: Record<LcArena, { icon: string; labelKey: string }> = {
-  square: { icon: "■", labelKey: "lcArenaSquare" },
-  hexagon: { icon: "⬢", labelKey: "lcArenaHexagon" },
-  circle: { icon: "●", labelKey: "lcArenaCircle" },
+const ARENA_OPTIONS: Record<LcArena, { labelKey: string }> = {
+  square: { labelKey: "lcArenaSquare" },
+  hexagon: { labelKey: "lcArenaHexagon" },
+  circle: { labelKey: "lcArenaCircle" },
 };
 
 const PRESET_LABELS: Record<LcPresetId, string> = {
@@ -134,7 +134,7 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
           <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("lcRule")} data-testid="lc-rule">
             {LC_RULES.map((rule) => (
               <button type="button" key={rule} onClick={() => update({ lcRule: rule })} aria-pressed={s.lcRule === rule} className={segCell(s.lcRule === rule)} data-rule={rule}>
-                <span aria-hidden="true">{RULE_OPTIONS[rule].icon}</span> {t(RULE_OPTIONS[rule].labelKey)}
+                {t(RULE_OPTIONS[rule].labelKey)}
               </button>
             ))}
           </div>
@@ -152,7 +152,7 @@ export default function LandClaimSection({ t, search, matches, settings: s, upda
           <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("lcArena")} data-testid="lc-arena">
             {LC_ARENAS.map((arena) => (
               <button type="button" key={arena} onClick={() => update({ lcArena: arena })} aria-pressed={s.lcArena === arena} className={segCell(s.lcArena === arena)} data-arena={arena}>
-                <span aria-hidden="true">{ARENA_OPTIONS[arena].icon}</span> {t(ARENA_OPTIONS[arena].labelKey)}
+                {t(ARENA_OPTIONS[arena].labelKey)}
               </button>
             ))}
           </div>

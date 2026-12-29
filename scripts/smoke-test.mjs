@@ -2414,12 +2414,12 @@ await page.goto(`${BASE}/en/simulator/?mode=box`, { waitUntil: "networkidle" });
 {
   const runFinder = async () => {
     await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-    const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 90_000 }).then(() => true).catch(() => false);
-    return done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+    const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 90_000 }).then(() => true).catch(() => false);
+    return done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   };
   let text = await runFinder();
   let countdown = 30;
-  if (!/Found!/.test(text)) {
+  if (!/Found:/.test(text)) {
     const closestText = await page.getByText(/Closest/).first().innerText().catch(() => "");
     const closest = Number((closestText.match(/([\d.]+)s/) || [])[1]);
     if (closest > 0) {
@@ -2430,7 +2430,7 @@ await page.goto(`${BASE}/en/simulator/?mode=box`, { waitUntil: "networkidle" });
     }
     text += ` [closest ${closest}s → countdown ${countdown}]`;
   }
-  check("find simulation finds a 30 s bouncing shapes run", /Found! (29\.[5-9]|30\.[0-5])s/.test(text), `(${text})`);
+  check("find simulation finds a 30 s bouncing shapes run", /Found: (29\.[5-9]|30\.[0-5])s/.test(text), `(${text})`);
 }
 });
 
@@ -3100,8 +3100,8 @@ await smokeBlock("find-simulation", async () => {
 await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
 await page.waitForTimeout(100);
-const found = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
-const resultText = found ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+const found = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+const resultText = found ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
 check("find simulation completes", found, `(${resultText})`);
 // --- page-finder-request --- (round two A2a) Find on the Lines start look searches its string art: the page's request is the
 // bot's and the export's (modeSettingsOfSettings), so it carries Strings to Finish. Before, it read as endless ("This run never
@@ -3111,9 +3111,9 @@ check("find simulation completes", found, `(${resultText})`);
   const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ });
   const label = (await button.innerText()).trim();
   await button.click();
-  const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation|This run never ends/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const done = await page.getByText(/Found: [\d.]+s|Didn't find simulation|This run never ends/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
   const text = done ? await page.locator("body").innerText() : "";
-  const run = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+  const run = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   const seed = (/Seed: -?\d+ \(\d+ tested\)/.exec(text) || ["no seed"])[0];
   check(
     "find simulation on the Lines start look finds a run within 23.5 s ± 0.5 s (the page's request carries Strings to Finish)",
@@ -3137,9 +3137,9 @@ check("find simulation completes", found, `(${resultText})`);
     labels[mode] = (await button.innerText()).trim();
     if (mode !== "runner") continue;
     await button.click();
-    const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    const done = await page.getByText(/Found: [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
     const text = done ? await page.locator("body").innerText() : "";
-    labels.found = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+    labels.found = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   }
   check(
     "find simulation after a share code of a paced mode searches for its own run (Beat Runner 22 s, the Maze 15 s), not the 30 s of the page it replaced",
@@ -3177,9 +3177,9 @@ check("find simulation completes", found, `(${resultText})`);
     const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ });
     const label = (await button.innerText().catch(() => "")).trim();
     await button.click().catch(() => {});
-    const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    const done = await page.getByText(/Found: [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
     const text = done ? await page.locator("body").innerText() : "";
-    rows[mode] = { label, sec, found: Number((/Found! ([\d.]+)s/.exec(text) || [])[1]) };
+    rows[mode] = { label, sec, found: Number((/Found: ([\d.]+)s/.exec(text) || [])[1]) };
   }
   check(
     "find simulation on Ball Drop's and Land Claim's first runs searches for their own 14.5 s and 10 s and finds a run there",
@@ -3214,9 +3214,9 @@ check("find simulation completes", found, `(${resultText})`);
     await page.waitForFunction((s) => [...document.querySelectorAll("button")].some((b) => (b.textContent ?? "").includes(`Find ${s}s Simulation`)), sec, { timeout: 15000 }).catch(() => {});
     const label = (await button.innerText().catch(() => "")).trim();
     await button.click().catch(() => {});
-    const done = await page.getByText(/Found! [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+    const done = await page.getByText(/Found: [\d.]+s|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
     const text = done ? await page.locator("body").innerText() : "";
-    const found = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+    const found = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
     let end = NaN;
     if (Number.isFinite(found)) {
       await page.getByRole("button", { name: /Start Simulator|Resume/ }).first().click().catch(() => {});
@@ -3241,7 +3241,7 @@ check("find simulation completes", found, `(${resultText})`);
 // --- find-answers --- (round three S1.3) Find on a run that plays answers on the stage. The found run waits at its start,
 // paused: the ready screen says Ready to start with the found length and the warning, Resume is the bar's primary button and
 // the clock reads 0.0s (before: no ready screen, a grey Resume, the old run's time on the clock or the 0.1s the found run had
-// stepped on to before the pause reached the canvas, and on a phone "Found!" under the fold). Resume takes the ready screen
+// stepped on to before the pause reached the canvas, and on a phone "Found:" under the fold). Resume takes the ready screen
 // away and plays the found run to its found length. Record Video on the waiting run records it from its start (the run
 // stayed paused: a clip of one frozen frame). A setting change that lets the found run go
 // takes the ready screen with it. Make me a clip pressed on a playing run leaves no ready screen over its clip. (Ball Drop:
@@ -3269,10 +3269,10 @@ check("find simulation completes", found, `(${resultText})`);
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     const playedTo = await clockReaches(2.5);
     await page.getByRole("button", { name: /Find 14\.5s Simulation/ }).click();
-    const line = page.getByText(/Found! [\d.]+s|Didn't find simulation/).first();
+    const line = page.getByText(/Found: [\d.]+s|Didn't find simulation/).first();
     const text = await line.waitFor({ timeout: 120000 }).then(() => line.innerText()).catch(() => "timeout");
     await page.waitForTimeout(300);
-    return { playedTo, found: Number((/Found! ([\d.]+)s/.exec(text) || [])[1]), held: await stageNow(), seed: (await canvasData()).seed };
+    return { playedTo, found: Number((/Found: ([\d.]+)s/.exec(text) || [])[1]), held: await stageNow(), seed: (await canvasData()).seed };
   };
 
   // 1. the ready screen, the primary Resume and 0.0s; Resume plays the found run to its length
@@ -3323,7 +3323,7 @@ check("find simulation completes", found, `(${resultText})`);
     await field.fill(String(was + 10), { timeout: 5000 }).catch(() => {});
     await field.press("Enter", { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(600);
-    const dropped = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count(), speed: Number(await field.inputValue().catch(() => "NaN")) };
+    const dropped = { ...(await stageNow()), found: await page.getByText(/Found: [\d.]+s/).count(), speed: Number(await field.inputValue().catch(() => "NaN")) };
     check(
       "find simulation on a playing run: a setting change that lets the found run go takes the ready screen and its warning with it (Resume is grey again)",
       Number.isFinite(again.found) && again.held.readyShown === 1 && Number.isFinite(was) && dropped.speed === was + 10 && dropped.found === 0 && dropped.readyShown === 0 && dropped.warning === 0 && dropped.first === "Resume",
@@ -3340,7 +3340,7 @@ check("find simulation completes", found, `(${resultText})`);
     await page.getByTestId("make-clip").click({ timeout: 10000 }).catch(() => {});
     const made = await page.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 60000 }).then(() => true).catch(() => false);
     await page.waitForTimeout(1200);
-    const clip = { ...(await stageNow()), found: await page.getByText(/Found! [\d.]+s/).count() };
+    const clip = { ...(await stageNow()), found: await page.getByText(/Found: [\d.]+s/).count() };
     const t0 = await simClock();
     await page.waitForTimeout(600);
     const t1 = await simClock();
@@ -3411,7 +3411,7 @@ check("find simulation completes", found, `(${resultText})`);
       });
       const named = await pp.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count();
       await button.tap({ timeout: 10000 });
-      const found = await pp.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      const found = await pp.getByText(/Found: [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
       await pp.waitForTimeout(300);
       const stage = {
         ready: await pp.getByText(/Ready to start simulation for [\d.]+s/).count(),
@@ -3434,7 +3434,7 @@ check("find simulation completes", found, `(${resultText})`);
           header: header && Math.round(header.bottom),
           sheet: Math.round(box("#studio-notes")?.top ?? 0),
           ready: Number((/Ready to start simulation for ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
-          found: Number((/Found! ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
+          found: Number((/Found: ([\d.]+)s/.exec(document.body.innerText) || [])[1]),
           focus: a && a === first ? `transport: ${(a.textContent ?? "").trim()}` : `${a?.tagName ?? "none"} ${a?.getAttribute("data-testid") ?? ""}`.trim(),
         };
       });
@@ -4581,10 +4581,10 @@ const findAndRecordTeams = async (query, name) => {
   await page.goto(`${BASE}/en/simulator/?mode=classic&${query}&res=500x500`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
   await page.waitForTimeout(100);
-  const result = page.getByText(/Found!|Didn't find simulation/).first();
+  const result = page.getByText(/Found:|Didn't find simulation/).first();
   const found = await result.waitFor({ timeout: 180000 }).then(() => true).catch(() => false);
   const text = found ? await result.innerText() : "timeout";
-  const runSec = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+  const runSec = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   // The panel hides the length slider while a found run is loaded; the link carries it (`dur`).
   await page.waitForTimeout(500);
   const duration = Number(new URLSearchParams(page.url().split("?")[1] || "").get("dur"));
@@ -5635,14 +5635,14 @@ await smokeBlock("obstacle-editor", async () => {
 }
 // 20b. A found seed and the layout: with a found seed the compact ready bar quotes the found run's length together with the
 // "do not change settings" warning; moving an obstacle drops the seed, so the bar stops quoting it, the warning goes and the
-// finder panel no longer says "Found!". (A 60 s target: runs with this layout are long, so the finder hits one quickly.)
+// finder panel no longer says "Found:". (A 60 s target: runs with this layout are long, so the finder hits one quickly.)
 {
   const layout = "p:0.5,0,6;b:-0.3,-0.2,10";
   await page.goto(`${BASE}/en/simulator/?mode=classic&obs=${encodeURIComponent(layout)}`, { waitUntil: "networkidle" });
   await page.locator("#find-duration").evaluate(setRangeValue, "60");
   await page.getByRole("button", { name: /Find 60s Simulation/ }).click();
   await page.waitForTimeout(100);
-  const outcomeText = page.getByText(/Found! \d|Didn't find simulation/).first();
+  const outcomeText = page.getByText(/Found: \d|Didn't find simulation/).first();
   const outcome = await outcomeText.waitFor({ timeout: 150000 }).then(() => outcomeText.innerText()).catch(() => "timeout");
   const bar = page.getByTestId("obstacle-ready-bar");
   const foundBar = ((await bar.innerText().catch(() => "")) || "").replace(/\s+/g, " ");
@@ -5663,11 +5663,11 @@ await smokeBlock("obstacle-editor", async () => {
   const moved = (new URL(page.url()).searchParams.get("obs") ?? "").split(";")[0];
   const movedBar = ((await bar.innerText().catch(() => "")) || "").replace(/\s+/g, " ");
   const warnedAfter = await page.getByTestId("obstacle-ready-warning").isVisible().catch(() => false);
-  const foundAfter = await page.getByText(/Found! \d/).count();
+  const foundAfter = await page.getByText(/Found: \d/).count();
   check(
     "a found seed: the ready bar quotes it with the warning; moving an obstacle drops the seed, its length and the warning",
-    /Found!/.test(outcome) && /Ready to start simulation for \d+(\.\d)?s/.test(foundBar) && warned && moved !== "p:0.5,0,6" && /Ready to start the simulation/.test(movedBar) && !/simulation for/.test(movedBar) && !warnedAfter && foundAfter === 0,
-    `(finder: "${outcome}", bar "${foundBar}" warning=${warned} → moved ${moved}: bar "${movedBar}" warning=${warnedAfter}, "Found!" shown ${foundAfter}×)`,
+    /Found:/.test(outcome) && /Ready to start simulation for \d+(\.\d)?s/.test(foundBar) && warned && moved !== "p:0.5,0,6" && /Ready to start the simulation/.test(movedBar) && !/simulation for/.test(movedBar) && !warnedAfter && foundAfter === 0,
+    `(finder: "${outcome}", bar "${foundBar}" warning=${warned} → moved ${moved}: bar "${movedBar}" warning=${warnedAfter}, "Found:" shown ${foundAfter}×)`,
   );
 }
 // 20c. The ball stays in its ring. Grow with the panel's first spinner (s:0,-0.3,50,0,20): the spinner's push-out used to
@@ -6348,8 +6348,8 @@ await smokeBlock("rigged", async () => {
 {
   const rigQuery = () => new URLSearchParams(page.url().split("?")[1] || "");
   const finderResult = async (timeout = 120_000) => {
-    const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout }).then(() => true).catch(() => false);
-    return done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+    const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout }).then(() => true).catch(() => false);
+    return done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   };
   await page.goto(`${BASE}/en/simulator/?mode=classic&ne=1&wc=3&gap=0.6`, { waitUntil: "networkidle" });
   await page.getByLabel("Show advanced options").check();
@@ -6464,7 +6464,7 @@ await smokeBlock("rigged", async () => {
     await button.click();
     const text = await finderResult();
     const ready = await page.getByText(/Ready to start simulation for 30\.0s/).first().isVisible().catch(() => false);
-    check("Find Simulation finds a run without an escape", options.join(",") === "duration,never-escapes,escapes-at" && labelled && /Found! No escape in 30\.0s/.test(text) && ready, `(options=${options.join(",")}, "${text}", ready=${ready})`);
+    check("Find Simulation finds a run without an escape", options.join(",") === "duration,never-escapes,escapes-at" && labelled && /Found: no escape in 30\.0s/.test(text) && ready, `(options=${options.join(",")}, "${text}", ready=${ready})`);
   }
   // Multiply never ends, so it had no finder; its outcomes give it one: the first escape at a chosen second. (2 s, not 4 s:
   // about one default seed in twenty gets out within ±0.5 s of 2 s, but only one in two hundred of 4 s – the ring's gap is
@@ -6490,7 +6490,7 @@ await smokeBlock("rigged", async () => {
     const labelled = await button.isVisible();
     await button.click();
     const text = await finderResult();
-    check("Find Simulation finds a race the chosen team wins", labelled && /Found! Blue wins/.test(text), `("${text}")`);
+    check("Find Simulation finds a race the chosen team wins", labelled && /Found: Blue wins/.test(text), `("${text}")`);
   }
 }
 // --- end rigged ---
@@ -6600,8 +6600,8 @@ await smokeBlock("timeline", async () => {
   await page.getByRole("button", { name: "8x", exact: true }).click();
   const midRun = await reachTime(3.3);
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const foundText = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 180_000 }).then(() => page.getByText(/Found!|Didn't find simulation/).first().innerText()).catch(() => "timeout");
-  const foundSec = Number((/Found! ([\d.]+)s/.exec(foundText) || [])[1]);
+  const foundText = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 180_000 }).then(() => page.getByText(/Found:|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const foundSec = Number((/Found: ([\d.]+)s/.exec(foundText) || [])[1]);
   let beforeEnd = -1;
   let runningBefore = false;
   let afterEnd = -1;
@@ -6900,9 +6900,9 @@ await smokeBlock("odd-string-battle", async () => {
   const button = page.getByRole("button", { name: /Find a Run ACID Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  check("Find Simulation finds a string battle the chosen ball wins", labelled && /Found! ACID wins/.test(text), `("${text}")`);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  check("Find Simulation finds a string battle the chosen ball wins", labelled && /Found: ACID wins/.test(text), `("${text}")`);
 }
 {
   // Find Simulation with nine lives: a battle outlasts the 30 s duration, so the finder follows every one to its end (the
@@ -6914,13 +6914,13 @@ await smokeBlock("odd-string-battle", async () => {
   await page.locator("#find-winner").selectOption("2");
   const hint = await page.getByTestId("finder-outcome-hint").innerText().catch(() => "");
   await page.getByRole("button", { name: /Find a Run ACID Wins/ }).click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 180_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 180_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   const foundSec = Number((/\(([\d.]+)s\)/.exec(text) || [])[1]);
   await page.waitForTimeout(500);
   const dur = Number(new URLSearchParams(page.url().split("?")[1] || "").get("dur") ?? 30); // the link leaves out the default 30 s
   let data = {};
-  if (/Found! ACID wins/.test(text)) {
+  if (/Found: ACID wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.sbFinished === "1", null, { timeout: 90_000 }).catch(() => {});
@@ -6929,7 +6929,7 @@ await smokeBlock("odd-string-battle", async () => {
   }
   check(
     "Find Simulation follows a nine-life string battle to its end: the found battle is really ACID's, recorded whole",
-    /last one standing/.test(hint) && /Found! ACID wins/.test(text) && foundSec > 0 && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "Acid" /* --- plate-redesign --- (the canvas names a side in sentence case; the page's finder line keeps the palette's) */ && data.sbAlive === "1" && dur >= Math.min(120, foundSec + 3 - 0.05) && dur < foundSec + 4.05,
+    /last one standing/.test(hint) && /Found: ACID wins/.test(text) && foundSec > 0 && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "Acid" /* --- plate-redesign --- (the canvas names a side in sentence case; the page's finder line keeps the palette's) */ && data.sbAlive === "1" && dur >= Math.min(120, foundSec + 3 - 0.05) && dur < foundSec + 4.05,
     `("${text}", dur=${dur}, played: ${JSON.stringify({ seed: data.seed, finished: data.sbFinished, winner: data.sbWinner, name: data.sbWinnerName, alive: data.sbAlive, lives: data.sbLives, kills: data.sbKills })}, hint="${hint}")`, // (the seed: a failure replays)
   );
 }
@@ -7918,7 +7918,7 @@ await smokeBlock("project-files", async () => {
   await page.waitForTimeout(600); // the short link is re-encoded 150 ms after the last change
   const longLink = page.url();
   await page.getByRole("button", { name: /Copy share link/ }).click();
-  await page.getByText("Link copied!").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.getByText("Link copied").waitFor({ timeout: 5000 }).catch(() => {});
   const shortLink = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
   const codeMatch = /\/en\/simulator\/\?c=([A-Za-z0-9_-]+)$/.exec(shortLink);
   check("the share button copies a short ?c= link", !!codeMatch, `(${shortLink.length} chars, long link ${longLink.length}: ${shortLink.slice(0, 90)}…)`);
@@ -8162,7 +8162,7 @@ await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
   // --- review fix (modes-rhythm) --- another world can play a race out differently (float rounding). --- world --- The frame's
   // shape decides the world (lib/simulation/world.ts): a resize that keeps it (16:9 → 16:9) keeps the found race – the drawing
   // rescales, the run is the same – and a resize into the square frame (a narrow window) changes the world, so it drops the
-  // found run: its "Ready to start simulation for …" promise and the Found! line go with it
+  // found run: its "Ready to start simulation for …" promise and the Found: line go with it
   if (found) {
     const fmt = (b) => (b ? `${Math.round(b.width)}×${Math.round(b.height)}` : "?");
     const box0 = await page.locator("main canvas").boundingBox();
@@ -8176,7 +8176,7 @@ await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
     await page.waitForTimeout(600);
     const box2 = await page.locator("main canvas").boundingBox();
     const ready = await page.getByText(/Ready to start simulation for/).count();
-    const foundLine = await page.getByText(/Found! [\d.]+s/).count();
+    const foundLine = await page.getByText(/Found: [\d.]+s/).count();
     const squareWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
     const resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
     check(
@@ -8271,9 +8271,9 @@ await smokeBlock("jdm-arena-games", async () => {
   // rounded up.
   await page.goto(`${BASE}/en/simulator/?mode=battle`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  const foundSec = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  const foundSec = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   const dur = new URL(page.url()).searchParams.get("dur");
   let replay = NaN;
   if (foundSec > 0) {
@@ -8282,7 +8282,7 @@ await smokeBlock("jdm-arena-games", async () => {
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.arenaFinished === "1", null, { timeout: 60000 }).catch(() => {});
     replay = Number((await canvasData()).arenaFinishSec);
   }
-  check("find simulation finds a 30 s battle that replays to its length", /Found! (29\.[5-9]|30\.[0-5])s/.test(text) && Math.abs(replay - foundSec) <= 0.051 && dur === String(Math.ceil(replay + 3 - 1e-9)), `(${text}, dur=${dur}, replay ${replay}s)`);
+  check("find simulation finds a 30 s battle that replays to its length", /Found: (29\.[5-9]|30\.[0-5])s/.test(text) && Math.abs(replay - foundSec) <= 0.051 && dur === String(Math.ceil(replay + 3 - 1e-9)), `(${text}, dur=${dur}, replay ${replay}s)`);
   // The found seed fights the same battle on another canvas: after a resize (a phone rotation, a smaller window) Restart
   // replays it to the same end with the same winner – the battle's margins scale with the field, like its speeds.
   if (replay > 0) {
@@ -8316,12 +8316,12 @@ await smokeBlock("jdm-arena-games", async () => {
 {
   // --- review fix (modes-rhythm) --- the finder runs the seed with the page's Cinematic switch (the director draws from the
   // run's random numbers), and a battle's speeds scale with the field: a battle found with Cinematic off, the window resized
-  // before Start, keeps its seed and its "Found!" line and replays to the length it was found with
+  // before Start, keeps its seed and its "Found:" line and replays to the length it was found with
   await page.goto(`${BASE}/en/simulator/?mode=battle&cine=0`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  const foundSec = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  const foundSec = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   let replay = NaN;
   let kept = false;
   let resized = false;
@@ -8331,7 +8331,7 @@ await smokeBlock("jdm-arena-games", async () => {
     await page.waitForTimeout(600);
     const box1 = await page.locator("main canvas").boundingBox();
     resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
-    kept = (await page.getByText(/Found! [\d.]+s/).count()) > 0;
+    kept = (await page.getByText(/Found: [\d.]+s/).count()) > 0;
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click().catch(() => {});
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.arenaFinished === "1", null, { timeout: 60000 }).catch(() => {});
@@ -9141,10 +9141,10 @@ await smokeBlock("batch-render", async () => {
     await page.goto(`${BASE}/en/simulator/?mode=classic&res=500x500&xfps=30`, { waitUntil: "networkidle" });
     let foundText = "";
     // (1000 seeds miss a 30 s run now and then – about one search in a hundred: search again)
-    for (let attempt = 0; attempt < 3 && !/^Found! \d/.test(foundText); attempt++) {
+    for (let attempt = 0; attempt < 3 && !/^Found: \d/.test(foundText); attempt++) {
       await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
       await page.waitForTimeout(100);
-      const foundLine = page.getByText(/Found! \d|Didn't find simulation/).first();
+      const foundLine = page.getByText(/Found: \d|Didn't find simulation/).first();
       foundText = await foundLine.waitFor({ timeout: 180000 }).then(() => foundLine.innerText()).catch(() => "timeout");
     }
     await page.waitForTimeout(500);
@@ -9184,12 +9184,12 @@ await smokeBlock("batch-render", async () => {
     const sweepStopped = await page.waitForFunction(() => document.querySelector("[data-batch]")?.getAttribute("data-batch") === "stopped", null, { timeout: 300000 }).then(() => true).catch(() => false);
     await page.waitForTimeout(500);
     const sweepRows = await batchRows();
-    const foundAfter = await page.getByText(/Found! \d/).first().innerText({ timeout: 2000 }).catch(() => "");
+    const foundAfter = await page.getByText(/Found: \d/).first().innerText({ timeout: 2000 }).catch(() => "");
     const ready = await page.getByText(/Ready to start simulation for/).first().innerText({ timeout: 2000 }).catch(() => "");
     const after = { found: foundAfter, seed: await seedLine(), clip: clipLength(), digest: await fastDigest(), escape: await firstEscape() };
     check(
       "batch render: a batch that changes settings gives back the run Find Simulation found (the panel, the clip length, the fast export's frames, the page's own run)",
-      /^Found! \d/.test(before.found) && /^Seed: -?\d+/.test(before.seed) && !!before.digest && before.escape !== "none" && sweepStopped && sweepRows[0]?.status === "done" && /Ready to start simulation for/.test(ready) && JSON.stringify(after) === JSON.stringify(before),
+      /^Found: \d/.test(before.found) && /^Seed: -?\d+/.test(before.seed) && !!before.digest && before.escape !== "none" && sweepStopped && sweepRows[0]?.status === "done" && /Ready to start simulation for/.test(ready) && JSON.stringify(after) === JSON.stringify(before),
       `(before: ${JSON.stringify(before)}; after the batch (${sweepRows.map((r) => r.file || r.status).join(", ")}): ${JSON.stringify(after)}, "${ready}")`,
     );
   } else {
@@ -9361,8 +9361,8 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   await page.goto(`${BASE}/en/simulator/?mode=classic&wc=4&gap=0.5&ac=2&al=grid`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.splitDrawn === "2", null, { timeout: 15000 }).catch(() => {});
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 240000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 240000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   await page.waitForTimeout(300);
   const ar = new URL(page.url()).searchParams.get("ar") || "";
   const seeds = [...ar.matchAll(/~s(-?\d+)/g)].map((m) => Number(m[1]));
@@ -9375,16 +9375,16 @@ const splitNums = (value) => (value || "").split(",").map(Number);
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.splitFinished === "1", null, { timeout: 90000 }).catch(() => {});
     finishes = ((await canvasData()).splitFinish || "").split(",").map(Number);
   }
-  const foundSec = Number((/Found! ([\d.]+)s/.exec(text) || [])[1]);
+  const foundSec = Number((/Found: ([\d.]+)s/.exec(text) || [])[1]);
   check(
     "split screen: Find Simulation finds a seed for every arena, stored in the link, and the race replays them",
-    /Found!/.test(text) && seeds.length === 2 && engineSeeds[0] === seeds[0] && engineSeeds[1] === seeds[1] && finishes.length === 2 && finishes.every((f) => f > 0) && Math.abs(Math.max(...finishes) / 1000 - foundSec) <= 0.2,
+    /Found:/.test(text) && seeds.length === 2 && engineSeeds[0] === seeds[0] && engineSeeds[1] === seeds[1] && finishes.length === 2 && finishes.every((f) => f > 0) && Math.abs(Math.max(...finishes) / 1000 - foundSec) <= 0.2,
     `(${text}, ar=${ar}, engines ${data.splitSeeds}, finishes ${finishes.join(",")})`,
   );
 }
 {
   // Cancelling Find Simulation – or changing the mode – while another arena is searched applies nothing of the search: the
-  // first arena's run was already found, but no "Found!", no seeds in the link and no page engine put back into the mode
+  // first arena's run was already found, but no "Found:", no seeds in the link and no page engine put back into the mode
   // the search started with. (Arena B – a slow ball, no gravity – takes a long search, so there is time to act during it.)
   const url = `${BASE}/en/simulator/?mode=classic&wc=4&gap=0.5&ac=2&ar=${encodeURIComponent("A|B~v50~g0")}`;
   const searchSecondArena = async () => {
@@ -9408,9 +9408,9 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   const cancelAr = new URL(page.url()).searchParams.get("ar") || "";
   const cancelData = await canvasData();
   check(
-    "split screen: cancelling Find Simulation while another arena is searched applies nothing (no Found!, no seeds)",
-    cancelled.reached && idle && !/Found!|Ready to start simulation for/.test(cancelText) && !/~s-?\d/.test(cancelAr) && cancelData.splitModes === "classic,classic",
-    `(reached arena B=${cancelled.reached}, idle=${idle}, found shown=${/Found!/.test(cancelText)}, ar=${cancelAr}, modes ${cancelData.splitModes})`,
+    "split screen: cancelling Find Simulation while another arena is searched applies nothing (no Found:, no seeds)",
+    cancelled.reached && idle && !/Found:|Ready to start simulation for/.test(cancelText) && !/~s-?\d/.test(cancelAr) && cancelData.splitModes === "classic,classic",
+    `(reached arena B=${cancelled.reached}, idle=${idle}, found shown=${/Found:/.test(cancelText)}, ar=${cancelAr}, modes ${cancelData.splitModes})`,
   );
   const switched = await searchSecondArena();
   await pickModeCard("Portal");
@@ -9422,8 +9422,8 @@ const splitNums = (value) => (value || "").split(",").map(Number);
   const switchUrl = new URL(page.url()).searchParams;
   check(
     "split screen: changing the mode while another arena is searched leaves every arena in the new mode",
-    switched.reached && switchUrl.get("mode") === "portal" && switchData.splitModes === "portal,portal" && !/Found!|Ready to start simulation for/.test(switchText) && !/~s-?\d/.test(switchUrl.get("ar") || ""),
-    `(reached arena B=${switched.reached}, batch ${switched.batchMs} ms, mode=${switchUrl.get("mode")}, modes ${switchData.splitModes}, found shown=${/Found!/.test(switchText)}, ar=${switchUrl.get("ar")})`,
+    switched.reached && switchUrl.get("mode") === "portal" && switchData.splitModes === "portal,portal" && !/Found:|Ready to start simulation for/.test(switchText) && !/~s-?\d/.test(switchUrl.get("ar") || ""),
+    `(reached arena B=${switched.reached}, batch ${switched.batchMs} ms, mode=${switchUrl.get("mode")}, modes ${switchData.splitModes}, found shown=${/Found:/.test(switchText)}, ar=${switchUrl.get("ar")})`,
   );
 }
 {
@@ -14723,16 +14723,16 @@ await smokeBlock("odd-territory", async () => {
   const button = page.getByRole("button", { name: /Find a Run CYAN Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   let data = {};
-  if (/Found! CYAN wins/.test(text)) {
+  if (/Found: CYAN wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.tyFinished === "1", null, { timeout: 60_000 }).catch(() => {});
     data = await canvasData();
   }
-  check("Find Simulation finds a territory battle the chosen team wins, and it plays out that way", labelled && /countdown/i.test(hint) && /Found! CYAN wins/.test(text) && data.tyWinner === "1", `("${text}", hint="${hint}", replay winner=${data.tyWinner})`);
+  check("Find Simulation finds a territory battle the chosen team wins, and it plays out that way", labelled && /countdown/i.test(hint) && /Found: CYAN wins/.test(text) && data.tyWinner === "1", `("${text}", hint="${hint}", replay winner=${data.tyWinner})`);
 }
 {
   // A countdown past the search's horizon (the page's Find Duration + 30 s = 60 s): the search follows each run to its
@@ -14742,9 +14742,9 @@ await smokeBlock("odd-territory", async () => {
   await page.locator("#find-winner").selectOption("0");
   const note = await page.getByTestId("rigged-note").innerText().catch(() => "");
   await page.getByRole("button", { name: /Find a Run PINK Wins/ }).click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  check("Find Simulation follows a 120 s territory countdown past its 60 s horizon: the Forced Winner's run is found", /Rigged: PINK wins/.test(note) && /Found! PINK wins \(120\.0s\)/.test(text), `("${text}", note="${note}")`);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  check("Find Simulation follows a 120 s territory countdown past its 60 s horizon: the Forced Winner's run is found", /Rigged: PINK wins/.test(note) && /Found: PINK wins \(120\.0s\)/.test(text), `("${text}", note="${note}")`);
 }
 // --- end odd-territory ---
 });
@@ -14901,17 +14901,17 @@ await smokeBlock("odd-maze", async () => {
   const button = page.getByRole("button", { name: /Find a Run AQUA Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   let data = {};
-  if (/Found! AQUA wins/.test(text)) {
+  if (/Found: AQUA wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.mzFinished === "1", null, { timeout: 90_000 }).catch(() => {});
     await page.waitForTimeout(300);
     data = await canvasData();
   }
-  check("Find Simulation finds a maze race the chosen ball wins, and it plays back", labelled && /Found! AQUA wins/.test(text) && data.mzFinished === "1" && data.mzWinner === "1" && data.mzWinnerName === "AQUA", `("${text}", played: ${JSON.stringify({ finished: data.mzFinished, winner: data.mzWinner, name: data.mzWinnerName })})`);
+  check("Find Simulation finds a maze race the chosen ball wins, and it plays back", labelled && /Found: AQUA wins/.test(text) && data.mzFinished === "1" && data.mzWinner === "1" && data.mzWinnerName === "AQUA", `("${text}", played: ${JSON.stringify({ finished: data.mzFinished, winner: data.mzWinner, name: data.mzWinnerName })})`);
 }
 {
   // A typed Maze Size of 150 columns (under the 200-column ceiling): the maze sits in the world's 450 px square, a cell is
@@ -18338,9 +18338,9 @@ const orbSoundRun = async (query, ms) => {
       { timeout: 15000 },
     )
     .catch(() => {});
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const text = done ? await page.locator("body").innerText() : "";
-  const found = /Found! Still bouncing after 30\.0s/.test(text);
+  const found = /Found: still bouncing after 30\.0s/.test(text);
   const hit = /Seed: (-?\d+) \((\d+) tested\)/.exec(text);
   const still = found ? await playToEnd() : {};
   check(
@@ -18351,13 +18351,13 @@ const orbSoundRun = async (query, ms) => {
 }
 {
   // --- review fix (orb-grid) --- A change of the field drops a found seed and its promise: after Find 30s Simulation on a
-  // 12 × 12 field, 14 columns (typed into the number field) restart the run unpinned, and "Found! …", "Ready to start
+  // 12 × 12 field, 14 columns (typed into the number field) restart the run unpinned, and "Found: …", "Ready to start
   // simulation for …" and the do-not-change-settings warning go with the seed.
   await page.goto(`${BASE}/en/simulator/?mode=orbGrid&ogModel=decay&ogC=12&ogR=12`, { waitUntil: "networkidle" }); // (--- orb-rhythm --- the decay model's run-length search)
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
   const ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 90000 }).then(() => true).catch(() => false);
   const promise = async () => ({
-    found: await page.getByText(/Found! [\d.]+s/).count(),
+    found: await page.getByText(/Found: [\d.]+s/).count(),
     ready: await page.getByText(/Ready to start simulation for/).count(),
     warning: await page.getByText(/Please do not change settings during playback/).count(),
   });
@@ -18369,7 +18369,7 @@ const orbSoundRun = async (query, ms) => {
   const after = await promise();
   const ogC = new URLSearchParams(page.url().split("?")[1] || "").get("ogC");
   check(
-    "orbGrid: a change of the field drops a found seed's promise – Found!, Ready to start simulation for … and the warning",
+    "orbGrid: a change of the field drops a found seed's promise – Found:, Ready to start simulation for … and the warning",
     ready && before.found >= 1 && before.ready >= 1 && before.warning >= 1 && ogC === "14" && after.found === 0 && after.ready === 0 && after.warning === 0,
     `(found: ${JSON.stringify(before)} → 14 columns (ogC=${ogC}): ${JSON.stringify(after)})`,
   );
@@ -18849,11 +18849,11 @@ await smokeBlock("fight-league", async () => {
   const button = page.getByRole("button", { name: /Find a Run A · Thor Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   const foundSec = Number((/\(([\d.]+)s\)/.exec(text) || [])[1]);
   let data = {};
-  if (/Found! A · Thor wins/.test(text)) {
+  if (/Found: A · Thor wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.flFinished === "1", null, { timeout: 90_000 }).catch(() => {});
@@ -18861,7 +18861,7 @@ await smokeBlock("fight-league", async () => {
   }
   check(
     "Find Simulation finds a duel A (Thor) wins, and it plays out that way",
-    labelled && /Found! A · Thor wins/.test(text) && data.flWinner === "Thor" && Math.abs(Number(data.flFinishSec) - foundSec) < 0.1,
+    labelled && /Found: A · Thor wins/.test(text) && data.flWinner === "Thor" && Math.abs(Number(data.flFinishSec) - foundSec) < 0.1,
     `("${text}", replay: winner ${data.flWinner} at ${data.flFinishSec} s)`,
   );
 }
@@ -19106,10 +19106,10 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   const button = page.getByRole("button", { name: /Find: Clutch win/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|No “|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|No “|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|No “|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|No “|Didn't find simulation/).first().innerText() : "timeout";
   let data = {};
-  if (/Found! Clutch win/.test(text)) {
+  if (/Found: Clutch win/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.flFinished === "1", null, { timeout: 90_000 }).catch(() => {});
@@ -19118,7 +19118,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   }
   check(
     "Find Simulation finds a 'clutch' Thor vs Loki, and the replay shows CLUTCH!",
-    labelled && /Found! Clutch win/.test(text) && (data.flBanners || "").split(",").includes("clutch") && (data.flStory || "").split(",").includes("clutch"),
+    labelled && /Found: Clutch win/.test(text) && (data.flBanners || "").split(",").includes("clutch") && (data.flStory || "").split(",").includes("clutch"),
     `("${text}", replay: winner ${data.flWinner}, HP ${data.flHp}, story "${data.flStory}", banners "${data.flBanners}")`,
   );
 }
@@ -19138,8 +19138,8 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   await page.getByTestId("fl-clip-story").selectOption("any");
   const started = Date.now();
   await page.getByTestId("fl-make-clip").click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   const tookSec = (Date.now() - started) / 1000;
   await page.waitForFunction(() => document.querySelector('[data-testid="fl-clip-block"]')?.getAttribute("data-fl-clip-state") === "found", null, { timeout: 10_000 }).catch(() => {});
   const plan = (await block.getAttribute("data-fl-clip-plan")) || "";
@@ -19149,7 +19149,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   const q = new URLSearchParams(page.url().split("?")[1] || "");
   const caption = q.get("cap") || "";
   let d = {};
-  if (/Found!/.test(text)) {
+  if (/Found:/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.flFinished === "1", null, { timeout: 90_000 }).catch(() => {});
@@ -19159,7 +19159,7 @@ const flBoxRowsFor = (d, rows) => (d.flStage === "noir" ? "1" : rows);
   const fraction = finish / clipSec;
   check(
     "fight league: Make a clip (standard, any KO) finds a seed, sets a 25 s clip with a 'Who wins?' caption and a 'Thor vs Loki' Top Text, and the replay's KO lands at 80–90 % of it",
-    /Found!/.test(text) && tookSec <= 120 && plan === "standard|any|82-88" && clipSec === 25 && /Who wins\?/.test(caption) && q.get("top") !== null && fraction >= 0.8 && fraction <= 0.9 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner,
+    /Found:/.test(text) && tookSec <= 120 && plan === "standard|any|82-88" && clipSec === 25 && /Who wins\?/.test(caption) && q.get("top") !== null && fraction >= 0.8 && fraction <= 0.9 && Math.abs(planned - fraction) < 0.02 && !!d.flWinner,
     `("${text}" in ${tookSec.toFixed(1)} s, plan ${plan}, HP ${q.get("flHp")}, clip ${clipSec} s, planned KO ${planned}, replay KO at ${d.flFinishSec} s = ${(100 * fraction).toFixed(1)} %, winner ${d.flWinner}, top "${q.get("top")}", cap ${caption.slice(0, 80)})`,
   );
 }
@@ -19463,30 +19463,30 @@ await smokeBlock("land-claim", async () => {
   const button = page.getByRole("button", { name: /Find a Run BLUE Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   let data = {};
-  if (/Found! BLUE wins/.test(text)) {
+  if (/Found: BLUE wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.lcFinished === "1", null, { timeout: 60_000 }).catch(() => {});
     data = await canvasData();
   }
-  check("Find Simulation finds a land claim battle the chosen colour wins, and it plays back", labelled && /Found! BLUE wins/.test(text) && data.lcFinished === "1" && data.lcWinner === "1" && data.lcWinnerName === "Blue" /* --- plate-redesign --- (as above) */, `("${text}", played: ${JSON.stringify({ finished: data.lcFinished, winner: data.lcWinner, name: data.lcWinnerName })})`);
+  check("Find Simulation finds a land claim battle the chosen colour wins, and it plays back", labelled && /Found: BLUE wins/.test(text) && data.lcFinished === "1" && data.lcWinner === "1" && data.lcWinnerName === "Blue" /* --- plate-redesign --- (as above) */, `("${text}", played: ${JSON.stringify({ finished: data.lcFinished, winner: data.lcWinner, name: data.lcWinnerName })})`);
   await page.goto(`${BASE}/en/simulator/?mode=landClaim&lcb=1&lce=16`, { waitUntil: "networkidle" });
   await page.locator("#find-outcome").selectOption("duration").catch(() => {});
   await page.locator("#find-duration").evaluate(setRangeValue, "30");
   await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
-  const outcome = page.getByText(/Found! \d|Didn't find simulation/).first();
+  const outcome = page.getByText(/Found: \d|Didn't find simulation/).first();
   const at = await outcome.waitFor({ timeout: 150_000 }).then(() => outcome.innerText()).catch(() => "timeout");
   let played = {};
-  if (/Found!/.test(at)) {
+  if (/Found:/.test(at)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.lcFinished === "1", null, { timeout: 60_000 }).catch(() => {});
     played = await canvasData();
   }
-  check("Find Simulation finds a land claim battle that ends at a chosen second (30 s), and it plays back", /Found!/.test(at) && played.lcFinished === "1" && Math.abs(Number(played.lcEndMs) / 1000 - 30) <= 0.55 && Number(played.lcWinner) >= 0, `("${at}", played: ${JSON.stringify({ finished: played.lcFinished, end: played.lcEndMs, winner: played.lcWinnerName })})`);
+  check("Find Simulation finds a land claim battle that ends at a chosen second (30 s), and it plays back", /Found:/.test(at) && played.lcFinished === "1" && Math.abs(Number(played.lcEndMs) / 1000 - 30) <= 0.55 && Number(played.lcWinner) >= 0, `("${at}", played: ${JSON.stringify({ finished: played.lcFinished, end: played.lcEndMs, winner: played.lcWinnerName })})`);
 }
 {
   // The clip's numbers: the 1144-block preset (52 × 22, four countries starting with a ball each) – 30+ fps at 2× with its crowd,
@@ -19690,17 +19690,17 @@ await smokeBlock("string-circle", async () => {
   const button = page.getByRole("button", { name: /Find a Run US Wins/ });
   const labelled = await button.isVisible();
   await button.click();
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   let data = {};
-  if (/Found! US wins/.test(text)) {
+  if (/Found: US wins/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "8x", exact: true }).click();
     await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.sbFinished === "1", null, { timeout: 90_000 }).catch(() => {});
     await page.waitForTimeout(300);
     data = await canvasData();
   }
-  check("Find Simulation finds a string circle battle the chosen flag wins, and it plays back", labelled && /Found! US wins/.test(text) && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "US", `("${text}", played: ${JSON.stringify({ finished: data.sbFinished, winner: data.sbWinner, name: data.sbWinnerName, lives: data.sbLives })})`);
+  check("Find Simulation finds a string circle battle the chosen flag wins, and it plays back", labelled && /Found: US wins/.test(text) && data.sbFinished === "1" && data.sbWinner === "2" && data.sbWinnerName === "US", `("${text}", played: ${JSON.stringify({ finished: data.sbFinished, winner: data.sbWinner, name: data.sbWinnerName, lives: data.sbLives })})`);
 }
 {
   // The mega preset: twelve flags (the roster's six, then the line-up's next six by their codes) – 30+ fps on the page, and a
@@ -20452,7 +20452,7 @@ const orbBoxPixels = (box) =>
   await page.locator("#find-escape-at").evaluate(setRangeValue, "30").catch(() => {});
   const started = Date.now();
   await page.getByRole("button", { name: /Find a Run in Phase at 30\.0s/ }).click({ timeout: 10000 }).catch(() => {});
-  const found = await page.getByText(/Found! In phase at 30\.0s/).first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+  const found = await page.getByText(/Found: in phase at 30\.0s/).first().waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
   const took = Date.now() - started;
   let data = {};
   if (found) {
@@ -22377,7 +22377,7 @@ await smokeBlock("bead-hoops", async () => {
     const button = page.getByRole("button", { name: /Find [\d.]+s Simulation/ }).first();
     const label = (await button.innerText().catch(() => "")).trim();
     await button.click().catch(() => {});
-    const result = page.getByText(/Found! [\d.]+s|Didn't find simulation/).first();
+    const result = page.getByText(/Found: [\d.]+s|Didn't find simulation/).first();
     const text = await result.waitFor({ timeout: 60_000 }).then(() => result.innerText()).catch(() => "timeout");
     return { label, text };
   };
@@ -22388,7 +22388,7 @@ await smokeBlock("bead-hoops", async () => {
   const fromCard = cardUrl ? await findHoops(cardUrl) : { label: "", text: "no card link" };
   check(
     "Find aims at Spinning Hoops' start look's 19 s on the start look reloaded and on the landing card's link, and finds a run",
-    [reloaded, fromCard].every((row) => /Find 19s Simulation/.test(row.label) && /Found! 19(\.0)?s/.test(row.text)) && /hpr=18/.test(cardUrl),
+    [reloaded, fromCard].every((row) => /Find 19s Simulation/.test(row.label) && /Found: 19(\.0)?s/.test(row.text)) && /hpr=18/.test(cardUrl),
     `(${JSON.stringify({ reloaded, fromCard, cardUrl })})`,
   );
 }
@@ -22398,23 +22398,23 @@ await smokeBlock("bead-hoops", async () => {
   const options = await page.locator("#find-outcome option").evaluateAll((els) => els.map((e) => e.value)).catch(() => []);
   await page.locator("#find-outcome").selectOption("lift-order").catch(() => {});
   await page.getByRole("button", { name: /Find a Run in Strict Size Order/ }).click();
-  const order = page.getByText(/Found!|Didn't find simulation/).first();
+  const order = page.getByText(/Found:|Didn't find simulation/).first();
   const orderText = await order.waitFor({ timeout: 60_000 }).then(() => order.innerText()).catch(() => "timeout");
   const dur = new URLSearchParams(page.url().split("?")[1] || "").get("dur");
-  check("Find Simulation offers Lifts in size order and All up within for a looping Spinning Hoops run and finds one in strict size order (a clip of one whole cycle)", options.join(",") === "lift-order,all-up-by" && /Found! The beads lift in strict size order/.test(orderText) && dur === "29", `(${JSON.stringify({ options, text: orderText, dur })})`);
+  check("Find Simulation offers Lifts in size order and All up within for a looping Spinning Hoops run and finds one in strict size order (a clip of one whole cycle)", options.join(",") === "lift-order,all-up-by" && /Found: the beads lift in strict size order/.test(orderText) && dur === "29", `(${JSON.stringify({ options, text: orderText, dur })})`);
   await page.locator("#find-outcome").selectOption("all-up-by").catch(() => {});
   await page.locator("#find-all-up-by").evaluate(setRangeValue, "20").catch(() => {});
   await page.getByRole("button", { name: /Find All Up within 20\.0s/ }).click();
-  const found = page.getByText(/Found! All up at|Didn't find simulation/).first();
+  const found = page.getByText(/Found: all up at|Didn't find simulation/).first();
   const at = await found.waitFor({ timeout: 60_000 }).then(() => found.innerText()).catch(() => "timeout");
   let played = {};
-  if (/Found!/.test(at)) {
+  if (/Found:/.test(at)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "4x", exact: true }).click();
     await page.waitForFunction(() => !!document.querySelector("main canvas")?.dataset.hoopsAllUp, null, { timeout: 30_000 }).catch(() => {});
     played = await canvasData();
   }
-  check("Find Simulation finds a Spinning Hoops run with every bead up within 20 s, and it plays back", /Found! All up at \d/.test(at) && Number(played.hoopsAllUp) > 0 && Number(played.hoopsAllUp) <= 20 && played.hoopsOrdered === "1", `("${at}", played: ${JSON.stringify({ allUp: played.hoopsAllUp, order: played.hoopsOrder })})`);
+  check("Find Simulation finds a Spinning Hoops run with every bead up within 20 s, and it plays back", /Found: all up at \d/.test(at) && Number(played.hoopsAllUp) > 0 && Number(played.hoopsAllUp) <= 20 && played.hoopsOrdered === "1", `("${at}", played: ${JSON.stringify({ allUp: played.hoopsAllUp, order: played.hoopsOrder })})`);
 }
 {
   // ⚡ A fast export with Export whole loops (on by default) of a 30 s clip: one whole cycle (28.6 s), the HUD in its frames,
@@ -22633,12 +22633,12 @@ await smokeBlock("ellipse-foci", async () => {
   const findButton = page.getByRole("button", { name: /Put the Convergences on the Beat/ });
   const labelled = await findButton.isVisible().catch(() => false);
   await findButton.click().catch(() => {});
-  const foundText = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 30_000 }).then(() => page.getByText(/Found!|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const foundText = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 30_000 }).then(() => page.getByText(/Found:|Didn't find simulation/).first().innerText()).catch(() => "timeout");
   await page.waitForTimeout(400);
   const foundQuery = new URLSearchParams(page.url().split("?")[1] || "");
   check(
     "Find Simulation offers Converges on the beat and Longest collapse, and puts a 100 BPM page's convergences on its bar lines (4.8 s, two bars)",
-    outcomes.join(",") === "converge-on-beat,longest-collapse" && labelled && /Found! A convergence every 4\.80s \(2 bars\)/.test(foundText) && foundQuery.get("efT") === "4.8" && foundQuery.get("dur") === "20",
+    outcomes.join(",") === "converge-on-beat,longest-collapse" && labelled && /Found: a convergence every 4\.80s \(2 bars\)/.test(foundText) && foundQuery.get("efT") === "4.8" && foundQuery.get("dur") === "20",
     `(${JSON.stringify({ outcomes, labelled, foundText, query: foundQuery.toString() })})`,
   );
 }
@@ -22854,9 +22854,9 @@ await smokeBlock("colour-sort", async () => {
   const button = page.getByRole("button", { name: /Find a Sort within 40(\.0)?s/ });
   const labelled = await button.isVisible().catch(() => false);
   await button.click().catch(() => {});
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  const at = /Found! All sorted at ([\d.]+)s/.exec(text);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  const at = /Found: all sorted at ([\d.]+)s/.exec(text);
   const query = new URLSearchParams(page.url().split("?")[1] || "");
   let played = {};
   if (at) {
@@ -23136,11 +23136,11 @@ await smokeBlock("chaos-fan", async () => {
   }
   await page.locator("#find-diverge-at").evaluate(setRangeValue, "7").catch(() => {});
   await page.getByRole("button", { name: /Find a Run That Splits at 7\.0s/ }).click();
-  const found = page.getByText(/Found! The fan splits at|Didn't find simulation/).first();
+  const found = page.getByText(/Found: the fan splits at|Didn't find simulation/).first();
   const text = await found.waitFor({ timeout: 90_000 }).then(() => found.innerText()).catch(() => "timeout");
   const dur = new URLSearchParams(page.url().split("?")[1] || "").get("dur");
   let played = {};
-  if (/Found!/.test(text)) {
+  if (/Found:/.test(text)) {
     await page.getByRole("button", { name: /Start Simulator/ }).click();
     await page.getByRole("button", { name: "4x", exact: true }).click();
     await page.waitForFunction(() => !!document.querySelector("main canvas")?.dataset.dpFanSplit, null, { timeout: 30_000 }).catch(() => {});
@@ -23148,7 +23148,7 @@ await smokeBlock("chaos-fan", async () => {
   }
   check(
     "Find Simulation offers Splits at for a looping chaos fan and finds a run that splits at 7 s ± 0.5 s (a clip of one whole loop), and it plays back",
-    options.join(",") === "diverges-at" && /Found! The fan splits at \d/.test(text) && dur === "20" && Math.abs(Number(played.dpFanSplit) - 7) <= 0.5 + 1 / 60,
+    options.join(",") === "diverges-at" && /Found: the fan splits at \d/.test(text) && dur === "20" && Math.abs(Number(played.dpFanSplit) - 7) <= 0.5 + 1 / 60,
     `(${JSON.stringify({ options, text, dur, split: played.dpFanSplit })})`,
   );
 }
@@ -23543,12 +23543,12 @@ await smokeBlock("beat-machine", async () => {
   const busyButton = page.getByRole("button", { name: /Find the Busiest Tune/ });
   const busyLabelled = await busyButton.isVisible().catch(() => false);
   await busyButton.click().catch(() => {});
-  const busyText = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Found!|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const busyText = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Found:|Didn't find simulation/).first().innerText()).catch(() => "timeout");
   await page.waitForTimeout(400);
   const busyQuery = new URLSearchParams(page.url().split("?")[1] || "");
   check(
     "Find Simulation offers No tube conflict and Most marbles in flight for the marble machine and finds the busiest tune (whole loops in the clip)",
-    bmOutcomes.join(",") === "no-tube-conflict,most-in-flight" && busyLabelled && /Found! Up to \d+ marbles in flight at once/.test(busyText) && busyQuery.get("dur") !== null && Number(busyQuery.get("dur")) >= 19,
+    bmOutcomes.join(",") === "no-tube-conflict,most-in-flight" && busyLabelled && /Found: up to \d+ marbles in flight at once/.test(busyText) && busyQuery.get("dur") !== null && Number(busyQuery.get("dur")) >= 19,
     `(${JSON.stringify({ outcomes: bmOutcomes, labelled: busyLabelled, text: busyText, query: busyQuery.toString() })})`,
   );
   // --- review fix (beat-machine) --- the Sound section's scale is part of a Beat Machines run (its bars and notes): a change
@@ -23560,9 +23560,9 @@ await smokeBlock("beat-machine", async () => {
     const to = from === "minor" ? "major" : "minor";
     await scaleSelect.selectOption(to).catch(() => {});
     await page.waitForTimeout(600);
-    const left = await page.getByText(/Found!/).count();
+    const left = await page.getByText(/Found:/).count();
     const scale = await scaleSelect.inputValue().catch(() => "");
-    check("Beat Machines: a scale change re-plans the run and drops its found tune", /Found!/.test(busyText) && scale === to && left === 0, `(${JSON.stringify({ found: busyText, from, to: scale, foundLinesLeft: left })})`);
+    check("Beat Machines: a scale change re-plans the run and drops its found tune", /Found:/.test(busyText) && scale === to && left === 0, `(${JSON.stringify({ found: busyText, from, to: scale, foundLinesLeft: left })})`);
   }
 
   // ⚡ A fast export of a 20 s staircase clip with Export whole loops (on by default): two whole 9 s loops, and the export's
@@ -23608,7 +23608,7 @@ await smokeBlock("beat-machine", async () => {
 }
 {
   // --- review fix (beat-machine) --- the scale, the root and the loaded melody are every mode's: outside Beat Machines a change
-  // of them leaves a found seed alone (Classic: the "Found!" line, the ready bar and the seed stay). A 30 s classic search
+  // of them leaves a found seed alone (Classic: the "Found:" line, the ready bar and the seed stay). A 30 s classic search
   // practically never misses, but its seeds come from Date.now(), so it keeps up to three tries.
   await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
   let ready = false;
@@ -23617,7 +23617,7 @@ await smokeBlock("beat-machine", async () => {
     else await page.getByRole("button", { name: /Find 30s Simulation/ }).click();
     ready = await page.getByText(/Ready to start simulation for/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
   }
-  const foundText = ready ? await page.getByText(/Found!/).first().innerText().catch(() => "") : "";
+  const foundText = ready ? await page.getByText(/Found:/).first().innerText().catch(() => "") : "";
   const seed = (await canvasData()).seed;
   await page.getByRole("button", { name: /Custom Sound/ }).click().catch(() => {});
   // (the root note shows once the scale is not chromatic)
@@ -23626,15 +23626,15 @@ await smokeBlock("beat-machine", async () => {
   await rootD.click({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(600);
   const after = {
-    found: await page.getByText(/Found!/).first().isVisible().catch(() => false),
+    found: await page.getByText(/Found:/).first().isVisible().catch(() => false),
     ready: await page.getByText(/Ready to start simulation for/).first().isVisible().catch(() => false),
     seed: (await canvasData()).seed,
     scale: await page.locator("#scale-select").inputValue().catch(() => ""),
     root: await rootD.getAttribute("aria-pressed").catch(() => null),
   };
   check(
-    "outside Beat Machines a scale and root change keeps a found seed (Classic: Found!, the ready bar and the seed stay)",
-    ready && /Found!/.test(foundText) && !!seed && after.found && after.ready && after.seed === seed && after.scale === "pentatonic" && after.root === "true",
+    "outside Beat Machines a scale and root change keeps a found seed (Classic: Found:, the ready bar and the seed stay)",
+    ready && /Found:/.test(foundText) && !!seed && after.found && after.ready && after.seed === seed && after.scale === "pentatonic" && after.root === "true",
     `(${JSON.stringify({ foundText, seed, after })})`,
   );
 }
@@ -23793,14 +23793,14 @@ await smokeBlock("funnel-spin", async () => {
   const findButton = page.getByRole("button", { name: /Find the last ring on a bar/ });
   const labelled = await findButton.isVisible().catch(() => false);
   await findButton.click().catch(() => {});
-  const foundText = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 30_000 }).then(() => page.getByText(/Found!|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const foundText = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 30_000 }).then(() => page.getByText(/Found:|Didn't find simulation/).first().innerText()).catch(() => "timeout");
   await page.waitForTimeout(400);
   const foundQuery = new URLSearchParams(page.url().split("?")[1] || "");
   const interval = Number(foundQuery.get("vxwi"));
   const vanish = Number(/vanishes at ([\d.]+)s/.exec(foundText)?.[1] ?? NaN);
   check(
     "Find Simulation offers Last ring on a bar and puts a 100 BPM page's last ring on a bar line by the wave interval",
-    outcomes.includes("ring-on-bar") && labelled && /Found! Wave interval/.test(foundText) && Number.isFinite(interval) && interval !== 4.5 && Math.abs(vanish / 2.4 - Math.round(vanish / 2.4)) * 2.4 <= 0.021,
+    outcomes.includes("ring-on-bar") && labelled && /Found: wave interval/.test(foundText) && Number.isFinite(interval) && interval !== 4.5 && Math.abs(vanish / 2.4 - Math.round(vanish / 2.4)) * 2.4 <= 0.021,
     `(${JSON.stringify({ outcomes, labelled, foundText, query: foundQuery.toString() })})`,
   );
 }
@@ -24036,9 +24036,9 @@ let lcpPresetUrl = "";
   const button = page.getByRole("button", { name: /Find a Run Where the Summit Falls Last/ });
   const labelled = await button.isVisible().catch(() => false);
   await button.click().catch(() => {});
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  const at = /Found! The summit falls last, at ([\d.]+)s/.exec(text);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  const at = /Found: the summit falls last, at ([\d.]+)s/.exec(text);
   const query = new URLSearchParams(page.url().split("?")[1] || "");
   let played = {};
   if (at) {
@@ -24308,8 +24308,8 @@ const RE_PRESET = "mode=classic&wc=11&gap=0.8&s=500&regl=spiral&ress=30&resp=tog
   const button = page.getByRole("button", { name: /Find a Run Through the First Ring at 3\.0s/ });
   const labelled = await button.isVisible().catch(() => false);
   await button.click().catch(() => {});
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
   const at = /Through the first ring at ([\d.]+)s/.exec(text);
   let played = {};
   if (at) {
@@ -24880,9 +24880,9 @@ await smokeBlock("brick-rebuild", async () => {
   const button = page.getByRole("button", { name: /Find a Smash Cleared by 30(\.0)?s/ });
   const labelled = await button.isVisible().catch(() => false);
   await button.click().catch(() => {});
-  const done = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
-  const text = done ? await page.getByText(/Found!|Didn't find simulation/).first().innerText() : "timeout";
-  const at = /Found! The last brick falls at ([\d.]+)s/.exec(text);
+  const done = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 120_000 }).then(() => true).catch(() => false);
+  const text = done ? await page.getByText(/Found:|Didn't find simulation/).first().innerText() : "timeout";
+  const at = /Found: the last brick falls at ([\d.]+)s/.exec(text);
   const query = new URLSearchParams(page.url().split("?")[1] || "");
   let played = {};
   if (at) {
@@ -25234,14 +25234,14 @@ await smokeBlock("perfect-fit", async () => {
   const floorButton = page.getByRole("button", { name: /Find the Most Pieces on the Floor/ });
   const floorLabelled = await floorButton.isVisible().catch(() => false);
   await floorButton.click().catch(() => {});
-  const floorText = await page.getByText(/Found!|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Found!|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const floorText = await page.getByText(/Found:|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Found:|Didn't find simulation/).first().innerText()).catch(() => "timeout");
   await page.waitForTimeout(400);
   const floorQuery = new URLSearchParams(page.url().split("?")[1] || "");
   await page.locator("#find-outcome").selectOption("landings-on-beat").catch(() => {});
   const beatButton = page.getByRole("button", { name: /Put Every Landing on the Beat/ });
   const beatLabelled = await beatButton.isVisible().catch(() => false);
   await beatButton.click().catch(() => {});
-  const beatText = await page.getByText(/Done! Every landing on the beat|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Done! Every landing on the beat|Didn't find simulation/).first().innerText()).catch(() => "timeout");
+  const beatText = await page.getByText(/Done: every landing on the beat|Didn't find simulation/).first().waitFor({ timeout: 60_000 }).then(() => page.getByText(/Done: every landing on the beat|Didn't find simulation/).first().innerText()).catch(() => "timeout");
   await page.waitForTimeout(400);
   const beatQuery = new URLSearchParams(page.url().split("?")[1] || "");
   await page.getByRole("button", { name: /Start Simulator/ }).click().catch(() => {});
@@ -25250,7 +25250,7 @@ await smokeBlock("perfect-fit", async () => {
   const beatRun = await canvasData();
   check(
     "Find Simulation offers Most pieces on the floor and Every landing on the beat: the floor search keeps its solution seed, the beat puts every landing on the grid",
-    pfOutcomes.join(",") === "most-on-floor,landings-on-beat" && floorLabelled && /Found! \d+ of 36 pieces land on the floor/.test(floorText) && Number(floorQuery.get("pfSd")) > 0 && beatLabelled && /Every landing on the beat of 120 BPM/.test(beatText) && beatQuery.get("pfB") === "1" && Number(beatRun.pfBeat) === 0.5 && Number(beatRun.pfLanded) >= 6 && Number(beatRun.pfBeatError) < 1e-3 && Number(beatQuery.get("dur")) >= 24,
+    pfOutcomes.join(",") === "most-on-floor,landings-on-beat" && floorLabelled && /Found: \d+ of 36 pieces land on the floor/.test(floorText) && Number(floorQuery.get("pfSd")) > 0 && beatLabelled && /Every landing on the beat of 120 BPM/.test(beatText) && beatQuery.get("pfB") === "1" && Number(beatRun.pfBeat) === 0.5 && Number(beatRun.pfLanded) >= 6 && Number(beatRun.pfBeatError) < 1e-3 && Number(beatQuery.get("dur")) >= 24,
     `(${JSON.stringify({ outcomes: pfOutcomes, floorLabelled, floorText, floorQuery: floorQuery.toString(), beatLabelled, beatText, beatQuery: beatQuery.toString(), run: { beat: beatRun.pfBeat, landed: beatRun.pfLanded, error: beatRun.pfBeatError, loop: beatRun.pfLoop } })})`,
   );
 
@@ -26474,7 +26474,7 @@ await smokeBlock("run-end-dock", async () => {
 // the scroll and the stage frame stay put and the result is wholly on the screen; Download again saves the same file, Close
 // takes it away, and a Free clip carries the watermark tag. After Record Video stops (which said nothing before) the same
 // result shows, without a length. On a phone the result takes the run-end dock's place, which comes back once it is closed;
-// (--- plate-redesign --- from 1024 px it stands in the notes column beside the frame.) "Link copied!" never covers it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
+// (--- plate-redesign --- from 1024 px it stands in the notes column beside the frame.) "Link copied" never covers it. (S2 review) A tap on the words shows a phone's done line whole; held sideways
 // (740 × 360) the transport bar stands above the result's row; from a page scrolled down nothing moves for the result or the
 // chip; a card under 34rem is one row; Close from the keyboard hands the focus to the bar; Start takes an old result away.
 await smokeBlock("export-result", async () => {
@@ -26716,7 +26716,7 @@ await smokeBlock("export-result", async () => {
   );
   const c = laptop.copied;
   check(
-    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied!\" shows over the frame's foot, clear of the result",
+    "export-result: Copy link to this run copies the clip's link with its seed, and \"Link copied\" shows over the frame's foot, clear of the result",
     !!c?.chip && !!c.result && (c.chip.bottom <= c.result.top || c.chip.right <= c.result.left) && /[?&]seed=\d+/.test(laptop.link ?? ""),
     `(${JSON.stringify({ chip: c?.chip, result: c?.result && { top: c.result.top, bottom: c.result.bottom }, link: laptop.link })})`,
   );
@@ -26771,7 +26771,7 @@ await smokeBlock("export-result", async () => {
   );
   const scrolled = await clip({ width: 1280, height: 720, touch: false, scroll: 150, copy: true, keys: true, shot: "1280x720-scrolled" });
   check(
-    "export-result: from a 1280 × 720 page scrolled down 150 px the result and then \"Link copied!\" come with the page unmoved (it jumped up 84 px and 31 px), and Close from the keyboard hands the focus back to the bar",
+    "export-result: from a 1280 × 720 page scrolled down 150 px the result and then \"Link copied\" come with the page unmoved (it jumped up 84 px and 31 px), and Close from the keyboard hands the focus back to the bar",
     fastShown(scrolled) && near(scrolled.before.y, 150) && !!scrolled.copied?.chip && near(scrolled.copied.y, scrolled.before.y) && scrolled.closed?.results === 0 && near(scrolled.closed.y, scrolled.before.y) && scrolled.closed.focus?.tag === "BUTTON" && scrolled.closed.focus.inBar === true,
     `(${JSON.stringify({ ...brief(scrolled), copied: scrolled.copied && { y: scrolled.copied.y, chip: scrolled.copied.chip }, closed: scrolled.closed && { y: scrolled.closed.y, results: scrolled.closed.results, focus: scrolled.closed.focus } })})`,
   );
@@ -28062,7 +28062,7 @@ await smokeBlock("midrun-share-record", async () => {
       shared.at = await clockReaches(p, 3);
       shared.seed = (await canvasOf(p)).seed;
       await press(p, /Copy share link/);
-      await p.getByText("Link copied!").first().waitFor({ timeout: 5000 }).catch(() => {});
+      await p.getByText("Link copied").first().waitFor({ timeout: 5000 }).catch(() => {});
       shared.link = await p.evaluate(() => navigator.clipboard.readText()).catch(() => "");
       shared.seedAfter = (await canvasOf(p)).seed;
       shared.end = await toEnd(p);
@@ -28232,11 +28232,11 @@ await smokeBlock("midrun-share-record", async () => {
       run.tapSearching = tapped?.searching ?? null;
       run.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 120000 }).then(() => true).catch(() => false);
       await p.waitForTimeout(300); // (the canvas draws the found run, and its data-seed, a frame after the search's end)
-      run.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
+      run.line = ((await p.getByText(/Found: [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
       const stage = { clock: await clockOf(p), ...(await canvasOf(p)) };
-      run.foundSeed = /^Found! /.test(run.line) ? stage.seed : null; // (the found run waits on the stage)
+      run.foundSeed = /^Found: /.test(run.line) ? stage.seed : null; // (the found run waits on the stage)
       run.waiting = run.foundSeed !== null ? stage.clock : null;
-      if (run.tapSearching === false && /^(Found! |Didn't find)/.test(run.line)) {
+      if (run.tapSearching === false && /^(Found: |Didn't find)/.test(run.line)) {
         found.early.push({ attempt, searching: run.searching, tap: run.tap, line: run.line, stage });
         if (attempt < FOUND_TAP_ATTEMPTS) continue; // (the context closes below)
         throw new Error(`the search was over before Record Video's click reached the page in all ${FOUND_TAP_ATTEMPTS} attempts`);
@@ -28440,7 +28440,7 @@ await smokeBlock("midrun-share-record", async () => {
       forced.landed = await p.waitForFunction((s) => document.querySelector("main canvas")?.getAttribute("data-seed") === String(s), FORCED_SEED, { timeout: 30000 }).then(() => true).catch(() => false);
       forced.searchOver = await p.waitForFunction(() => ![...document.querySelectorAll(".studio-transport button")].some((b) => /Cancel Search/.test(b.textContent ?? "")), null, { timeout: 30000 }).then(() => true).catch(() => false);
       await p.waitForTimeout(300);
-      forced.line = ((await p.getByText(/Found! [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
+      forced.line = ((await p.getByText(/Found: [\d.]+s|Didn't find simulation/).first().innerText({ timeout: 3000 }).catch(() => "")) ?? "").trim();
       forced.found = { clock: await clockOf(p), ...(await canvasOf(p)), stop: await shown(/Stop & Export/) };
       await press(p, /Stop & Export/); // (well past record-tap's 700 ms from the Record: the clip played over a second)
       forced.file = !!(await download);
@@ -28459,7 +28459,7 @@ await smokeBlock("midrun-share-record", async () => {
   const forcedLinkSeed = /[?&]seed=(-?\d+)/.exec(forced.link ?? "")?.[1] ?? null;
   const forcedSetUp =
     !forced.error && forced.before?.clock >= 1.5 && forced.searching && forced.find?.clicks === 1 && forced.find.held >= 1 && forced.firstFrame && forced.played && forced.clip.clock >= 1 && forced.clip.stop && forced.clip.searching && forced.clip.held >= 1 && forced.clip.seed !== null && forced.clip.seed !== String(FORCED_SEED) && forced.clip.seed === forced.before.seed;
-  const forcedLanded = forcedSetUp && forced.released >= 1 && forced.landed && forced.searchOver && /^Found! /.test(forced.line) && forced.found.seed === String(FORCED_SEED) && forced.found.clock === 0 && forced.found.stop && forced.file && forced.result && forced.stage === String(FORCED_SEED);
+  const forcedLanded = forcedSetUp && forced.released >= 1 && forced.landed && forced.searchOver && /^Found: /.test(forced.line) && forced.found.seed === String(FORCED_SEED) && forced.found.clock === 0 && forced.found.stop && forced.file && forced.result && forced.stage === String(FORCED_SEED);
   check(
     "midrun-share-record: a find forced to land under a running recording (Classic, 1280 × 720: the clip's run played a second, then the stage goes to the found seed 736230139 at 0.0 with Stop still shown) leaves the clip its own run: the result offers Copy link to this run and its link carries the seed the clip played, not the found seed on the stage",
     forcedLanded && forced.copy === 1 && forcedLinkSeed !== null && forcedLinkSeed === forced.clip.seed && forcedLinkSeed !== String(FORCED_SEED),
@@ -28773,7 +28773,7 @@ await smokeBlock("frame-guide", async () => {
       await p.waitForTimeout(400);
       mark.shorter = await clockOf(p);
       await p.getByRole("button", { name: /Find [\d.]+s Simulation/ }).first().click();
-      mark.found = await p.getByText(/Found! [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
+      mark.found = await p.getByText(/Found: [\d.]+s/).first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false);
       await p.waitForTimeout(300);
       mark.afterFind = await clockOf(p);
     } catch (err) {

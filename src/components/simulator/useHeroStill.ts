@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import type { FastRenderHost } from "@/lib/recording/fastRender";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { renderStills } from "@/lib/thumbnails/stillRender";
 import { THUMB_MAX_BYTES, THUMB_SIZE, backdropOf, dataUrlBytes, drawHeroThumbnail, encodeUnderBudget, heroRenderScale, heroSourceRect, type HeroCamera } from "@/lib/thumbnails/heroFrame";
 import { prepareStamp, sealVerdict, sealWatermark, stampFrame } from "@/lib/watermark/seal"; // --- watermark-everywhere ---
@@ -136,7 +137,7 @@ export function useHeroStill(options: HeroStillOptions): void {
             onFrame: (canvas, sec, info) => {
               // --- still-hud --- (Lane E, E5) the badge clear of the HUD the frame drew (an anchored banner, a counter), as the fast export's
               const hud = info.hud ? { report: info.hud, source: { x: rect.x * scale, y: rect.y * scale, side: rect.side * scale } } : null;
-              drawHeroThumbnail(ctx, canvas, scale, rect, size, { tint: request.tint ?? "#93d119", backdrop: stageBackdrop(canvas) });
+              drawHeroThumbnail(ctx, canvas, scale, rect, size, { tint: request.tint ?? CLIP.vermilion /* --- plate-redesign --- (the clip's subject colour) */, backdrop: stageBackdrop(canvas) });
               stampFrame(ctx, seal, { width: size, height: size, clipMs: sec * 1000, hud }); // --- watermark-everywhere --- (last, over the frame)
               let frame: HeroStillFrame;
               if (request.format === "png") {

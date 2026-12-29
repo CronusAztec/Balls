@@ -17,9 +17,9 @@ import { LC_LAYOUTS, LCP_BLOCK_CEILING, lcPyramidBallsAfter, lcPyramidClipSec, l
 /** Search keys of the controls rendered here (LandClaimSection adds them to its own, so the search box and the palette find them). */
 export const LAND_CLAIM_PYRAMID_KEYS = ["lcLayout", "lcPyramidSize", "lcSteps", "lcBlocks", "lcRebuild", "lcRebuildSec"];
 
-const LAYOUT_OPTIONS: Record<LcLayout, { icon: string; labelKey: string }> = {
-  wall: { icon: "▦", labelKey: "lcLayoutWall" },
-  pyramid: { icon: "◭", labelKey: "lcLayoutPyramid" },
+const LAYOUT_OPTIONS: Record<LcLayout, { labelKey: string }> = {
+  wall: { labelKey: "lcLayoutWall" },
+  pyramid: { labelKey: "lcLayoutPyramid" },
 };
 
 
@@ -56,7 +56,7 @@ export default function LandClaimPyramidSection({ t, search, matches, settings: 
           <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("lcLayout")} data-testid="lc-layout">
             {LC_LAYOUTS.map((layout) => (
               <button type="button" key={layout} onClick={() => update({ lcLayout: layout })} aria-pressed={s.lcLayout === layout} className={segCell(s.lcLayout === layout)} data-layout={layout}>
-                <span aria-hidden="true">{LAYOUT_OPTIONS[layout].icon}</span> {t(LAYOUT_OPTIONS[layout].labelKey)}
+                {t(LAYOUT_OPTIONS[layout].labelKey)}
               </button>
             ))}
           </div>

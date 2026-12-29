@@ -166,7 +166,7 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
         );
       })}
       {message && (
-        <p role={message.error ? "alert" : "status"} className={`text-xs ${message.error ? "text-red-500" : "text-ink-2"}`} data-testid="fl-clip-message">
+        <p role={message.error ? "alert" : "status"} className={`text-xs ${message.error ? "text-danger" : "text-ink-2"}`} data-testid="fl-clip-message">
           {message.text}
         </p>
       )}

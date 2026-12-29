@@ -32,12 +32,12 @@ export interface ObstaclesSectionProps {
 /** Search keys of the Obstacles section (SECTION_KEYS.obstacles in Controls.tsx). */
 export const OBSTACLE_KEYS = ["obstacles", "obstacleAdd", "obstacleClear", "bumperBoost"];
 
-/** Icon and translation key of each kind. */
-export const OBSTACLE_KIND_LABELS: Record<ObstacleKind, { icon: string; labelKey: string }> = {
-  peg: { icon: "●", labelKey: "obstacleKindPeg" },
-  bumper: { icon: "◎", labelKey: "obstacleKindBumper" },
-  blocker: { icon: "▬", labelKey: "obstacleKindBlocker" },
-  spinner: { icon: "⟳", labelKey: "obstacleKindSpinner" },
+/** The translation key of each kind. */
+export const OBSTACLE_KIND_LABELS: Record<ObstacleKind, { labelKey: string }> = {
+  peg: { labelKey: "obstacleKindPeg" },
+  bumper: { labelKey: "obstacleKindBumper" },
+  blocker: { labelKey: "obstacleKindBlocker" },
+  spinner: { labelKey: "obstacleKindSpinner" },
 };
 
 /** A signed coordinate with two decimals ("+0.25", "−0.40", "0.00"; a far one short: "+1.2K"). */
@@ -61,14 +61,11 @@ function RowSlider({ label, ariaLabel, value, range, display, onChange, signed =
 /** One row of the list: kind, number and position, the size (length, angle, rpm for bars) and a remove button. */
 function ObstacleRow({ t, obstacle: o, index, onChange, onRemove }: { t: Translate; obstacle: EditorObstacle; index: number; onChange: (patch: Partial<EditorObstacle>) => void; onRemove: () => void }) {
   const n = index + 1;
-  const { icon, labelKey } = OBSTACLE_KIND_LABELS[o.kind];
+  const { labelKey } = OBSTACLE_KIND_LABELS[o.kind];
   const circle = isCircleKind(o.kind);
   return (
     <div className="border-t border-line py-2.5 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
       <div className="flex items-center gap-2 text-xs">
-        <span aria-hidden="true" className="text-ink-3 w-3 text-center">
-          {icon}
-        </span>
         <span className="font-semibold text-ink">
           {t(labelKey)} {n}
         </span>
@@ -120,7 +117,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
             <select id="obstacle-kind-select" value={kind} onChange={(e) => setKind(e.target.value as ObstacleKind)} aria-label={t("obstacleKind")} className={`${selectClass} flex-1 min-w-0 text-sm`}>
               {OBSTACLE_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {OBSTACLE_KIND_LABELS[k].icon} {t(OBSTACLE_KIND_LABELS[k].labelKey)}
+                  {t(OBSTACLE_KIND_LABELS[k].labelKey)}
                 </option>
               ))}
             </select>

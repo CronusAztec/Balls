@@ -30,7 +30,7 @@ export default function CountryPicker({ t, index, team, onPick }: { t: Translate
       className={`${selectClass} w-14! shrink-0 pl-2! pr-6! text-base! leading-none bg-position-[right_4px_center]!`} // --- plate-redesign --- (the kit's select, wide enough for a flag and its arrow)
       data-testid="team-country"
     >
-      <option value="">🌍</option>
+      <option value="">+</option>
       {options.map((c) => (
         <option key={c.code} value={c.code}>
           {c.flag} {c.name}

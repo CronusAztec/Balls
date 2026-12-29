@@ -19,10 +19,10 @@ export interface MazeSectionProps {
 /** Search keys of the controls rendered here (added to SECTION_KEYS.ball in Controls.tsx so the search box finds them). */
 export const MAZE_KEYS = ["mzBrain", "mzHand", "mzBalls", "mzCols", "mzSpeed", "mzGravity", "mzTrail", "mzTrailColor", "mzTrailOwn", "mzFog", "mzWallColor", "mzDuration", "mzFirstOut" /* --- finales-in-clip --- */, "mzBadge", "mzHud"];
 
-const BRAIN_OPTIONS: Record<MazeBrain, { icon: string; labelKey: string; hintKey: string }> = {
-  bounce: { icon: "🎱", labelKey: "mzBrainBounce", hintKey: "mzHintBounce" },
-  wallFollow: { icon: "✋", labelKey: "mzBrainWallFollow", hintKey: "mzHintWallFollow" },
-  explorer: { icon: "🧭", labelKey: "mzBrainExplorer", hintKey: "mzHintExplorer" },
+const BRAIN_OPTIONS: Record<MazeBrain, { labelKey: string; hintKey: string }> = {
+  bounce: { labelKey: "mzBrainBounce", hintKey: "mzHintBounce" },
+  wallFollow: { labelKey: "mzBrainWallFollow", hintKey: "mzHintWallFollow" },
+  explorer: { labelKey: "mzBrainExplorer", hintKey: "mzHintExplorer" },
 };
 
 const HAND_OPTIONS: Record<MazeHand, string> = { left: "mzHandLeft", right: "mzHandRight", alternate: "mzHandAlternate" };
@@ -54,7 +54,7 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
           <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("mzBrain")}>
             {MZ_BRAINS.map((id) => (
               <button type="button" key={id} onClick={() => update({ mzBrain: id })} aria-pressed={s.mzBrain === id} className={segCell(s.mzBrain === id)}>
-                <span aria-hidden="true">{BRAIN_OPTIONS[id].icon}</span> {t(BRAIN_OPTIONS[id].labelKey)}
+                {t(BRAIN_OPTIONS[id].labelKey)}
               </button>
             ))}
           </div>

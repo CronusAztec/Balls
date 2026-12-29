@@ -18,12 +18,12 @@ export interface TerritorySectionProps {
 /** Search keys of the controls rendered here (added to SECTION_KEYS.ball in Controls.tsx so the search box finds them). */
 export const TERRITORY_KEYS = ["tyTeams", "tyBallsPerTeam", "tyPowers", "tyPowerEvery", "tyRadius", "tyCols", "tyDuration", "tyPegs", "tyBadge", "tyHud"];
 
-const POWER_OPTIONS: Record<TyPower, { icon: string; labelKey: string; hintKey: string }> = {
-  none: { icon: "⚪", labelKey: "tyPowerNone", hintKey: "tyHintNone" },
-  vortex: { icon: "🌀", labelKey: "tyPowerVortex", hintKey: "tyHintVortex" },
-  bomber: { icon: "💣", labelKey: "tyPowerBomber", hintKey: "tyHintBomber" },
-  painter: { icon: "🖌️", labelKey: "tyPowerPainter", hintKey: "tyHintPainter" },
-  ghost: { icon: "👻", labelKey: "tyPowerGhost", hintKey: "tyHintGhost" },
+const POWER_OPTIONS: Record<TyPower, { labelKey: string; hintKey: string }> = {
+  none: { labelKey: "tyPowerNone", hintKey: "tyHintNone" },
+  vortex: { labelKey: "tyPowerVortex", hintKey: "tyHintVortex" },
+  bomber: { labelKey: "tyPowerBomber", hintKey: "tyHintBomber" },
+  painter: { labelKey: "tyPowerPainter", hintKey: "tyHintPainter" },
+  ghost: { labelKey: "tyPowerGhost", hintKey: "tyHintGhost" },
 };
 
 
@@ -80,12 +80,12 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
           </label>
           {Array.from({ length: teams }, (_, team) => (
             <div key={team} className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full shrink-0" style={{ background: teamColor(team), boxShadow: `0 0 8px ${teamColor(team)}` }} aria-hidden="true" />
+              <span className="w-3 h-3 rounded-full shrink-0" style={{ background: teamColor(team) }} aria-hidden="true" />
               <span className="w-20 shrink-0 truncate text-sm text-ink-2">{teamName(team)}</span>
               <select value={powers[team]} onChange={(e) => setPower(team, e.target.value as TyPower)} aria-label={t("tyPowerOf", { team: teamName(team) })} className={`${selectClass} text-sm py-1.5`}>
                 {TY_POWERS.map((id) => (
                   <option key={id} value={id}>
-                    {POWER_OPTIONS[id].icon} {t(POWER_OPTIONS[id].labelKey)}
+                    {t(POWER_OPTIONS[id].labelKey)}
                   </option>
                 ))}
               </select>
@@ -95,7 +95,7 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
             <ul className="text-xs text-ink-3 leading-relaxed space-y-0.5" data-testid="territory-power-hints">
               {TY_POWERS.filter((id) => used.has(id)).map((id) => (
                 <li key={id}>
-                  <span aria-hidden="true">{POWER_OPTIONS[id].icon}</span> {t(POWER_OPTIONS[id].hintKey)}
+                  {t(POWER_OPTIONS[id].hintKey)}
                 </li>
               ))}
             </ul>
