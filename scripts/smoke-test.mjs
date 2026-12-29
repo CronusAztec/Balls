@@ -15785,39 +15785,35 @@ await smokeBlock("studio-fit", async () => {
     // settings panel at 1280 px, Cancel and Copy share link with it. Every button of the bar stays left of the panel, on top
     // where it is pressed, from the first screen, from a playing run and from a paused one
     const reach = {};
-    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+    // (a playing run's bar is the widest, in every language; Spanish has the longest words)
+    for (const [w, h, lang, state] of [[1280, 800, "en", "playing"], [1280, 800, "pl", "playing"], [1280, 800, "es", "playing"], [1280, 800, "es", "idle"], [1280, 800, "es", "paused"], [1440, 900, "es", "playing"]]) {
       await p.setViewportSize({ width: w, height: h });
-      for (const lang of ["en", "pl", "es"]) {
-        const states = (reach[`${lang} ${w}`] = {});
-        for (const state of ["idle", "playing", "paused"]) {
-          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920&seed=7`, { waitUntil: "networkidle" });
-          await hydrated(p);
-          const first = p.locator(".studio-transport button").first();
-          if (state !== "idle") await first.click();
-          await p.waitForTimeout(400);
-          if (state === "paused") await first.click();
-          await p.locator(".studio-transport [data-fast-export] button").click();
-          await p.locator('.studio-transport [data-fast-export="running"]').waitFor({ timeout: 15000 }).catch(() => {});
-          await p.waitForTimeout(500);
-          states[state] = await p.evaluate(() => {
-            const bar = document.querySelector(".studio-transport");
-            const panel = document.querySelector(".studio-panel").getBoundingClientRect().left;
-            const buttons = [...bar.querySelectorAll("button")].filter((b) => getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().width > 0).map((b) => {
-              const r = b.getBoundingClientRect();
-              return { right: Math.round(r.right), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
-            });
-            const run = bar.querySelector('[data-fast-export="running"]');
-            return { running: !!run, name: run?.querySelector('[role="progressbar"]')?.getAttribute("aria-label") ?? null, clear: buttons.every((b) => b.hit && b.right <= panel), rights: buttons.map((b) => b.right), panel };
-          });
-          await p.locator('.studio-transport [data-fast-export="running"] button').click({ timeout: 5000 }).catch(() => {});
-          states[state].cancelled = await p.locator('[data-fast-export="cancelled"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
-        }
-      }
+      await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920&seed=7`, { waitUntil: "networkidle" });
+      await hydrated(p);
+      const first = p.locator(".studio-transport button").first();
+      if (state !== "idle") await first.click();
+      await p.waitForTimeout(400);
+      if (state === "paused") await first.click();
+      await p.locator(".studio-transport [data-fast-export] button").click();
+      await p.locator('.studio-transport [data-fast-export="running"]').waitFor({ timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(500);
+      reach[`${lang} ${w} ${state}`] = await p.evaluate(() => {
+        const bar = document.querySelector(".studio-transport");
+        const panel = document.querySelector(".studio-panel").getBoundingClientRect().left;
+        const buttons = [...bar.querySelectorAll("button")].filter((b) => getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().width > 0).map((b) => {
+          const r = b.getBoundingClientRect();
+          return { right: Math.round(r.right), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+        });
+        const run = bar.querySelector('[data-fast-export="running"]');
+        return { running: !!run, name: run?.querySelector('[role="progressbar"]')?.getAttribute("aria-label") ?? null, clear: buttons.every((b) => b.hit && b.right <= panel), rights: buttons.map((b) => b.right), panel };
+      });
+      await p.locator('.studio-transport [data-fast-export="running"] button').click({ timeout: 5000 }).catch(() => {});
+      reach[`${lang} ${w} ${state}`].cancelled = await p.locator('[data-fast-export="cancelled"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
     }
     await p.setViewportSize({ width: 1280, height: 800 });
     check(
-      "1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name, from the first screen, a playing run and a paused one in en, pl and es",
-      Object.values(reach).every((states) => Object.values(states).every((r) => r.running && r.clear && !!r.name && r.cancelled)),
+      "1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name: from a playing run in en, pl and es, from the first screen and from a paused run",
+      Object.values(reach).length === 6 && Object.values(reach).every((r) => r.running && r.clear && !!r.name && r.cancelled),
       `(${JSON.stringify(reach)})`,
     );
     // --- one-name --- (round two, C5) the Visual group's theme cards show their names whole in every language (a long one on
