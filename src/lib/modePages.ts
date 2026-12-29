@@ -1,4 +1,4 @@
-import type { ModeId } from "@/lib/physics/types";
+import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
 import { GALLERY, galleryHref, type GalleryPreset, type LocalizedText } from "@/content/gallery";
 import { looksOf, type LookKind } from "@/content/looks";
@@ -30,7 +30,7 @@ export function modeOfSlug(slug: string): ModeId | null {
   return modePageModes().find((mode) => modeSlug(mode) === slug) ?? null;
 }
 
-/** The social card of a mode page: public/og/modes/<slug>.jpg (scripts/generate-og-cards.mjs, from the mode's card picture). */
+/** The social card of a mode page: public/og/modes/<slug>.jpg (scripts/generate-og-cards.mjs). */
 export function modeOgImagePath(mode: ModeId): string {
   return `/og/modes/${modeSlug(mode)}.jpg`;
 }
@@ -222,15 +222,14 @@ export const MODE_PAGE_INTROS: readonly ModeId[] = ["accumulation", "colorMatch"
 export const MODE_PAGE_HOW: readonly ModeId[] = ["classic"];
 
 /**
- * (E3 review) The modes whose card picture carries words drawn on the canvas (a counter, a banner, a caption): their Polish and
- * Spanish social cards are drawn from the same moment rendered in that language (public/og/modes/<locale>/<slug>.jpg), so a
- * link preview never shows English words to a Polish or Spanish reader. Every other card has no words and serves every language.
- * (--- conveyor-count --- Lane E, E6: the Conveyor Belt's card shows its big counter and the word under it.)
- * (--- mode-card-words --- round four: Mode Lab's card shows Ring Breaker's title and its RINGS and BALLS counters.)
+ * (E3 review) The modes whose social card carries words: their Polish and Spanish cards are drawn in that language
+ * (public/og/modes/<locale>/<slug>.jpg), so a link preview never shows English words to a Polish or Spanish reader.
+ * --- plate-redesign --- Every mode, since the card prints the mode's name and what it does (before, the nineteen whose picture
+ * had words on the canvas).
  */
-export const MODE_CARD_WORDS: readonly ModeId[] = ["accumulation", "battle", "blueprint" /* --- mode-card-words --- (Ring Breaker's title and counters) */, "brickRebuild", "bullseye", "colorMatch", "conveyor", "ctf", "illusion", "lines" /* --- string-art --- (its strings counter) */, "mergeRing", "multipliers", "paint", "perfectFit", "portal", "race", "songRing", "spiralGlass", "territory"];
+export const MODE_CARD_WORDS: readonly ModeId[] = MODE_IDS;
 
-/** The social card of a mode page in a language: its own picture for a mode with words in a language other than English. */
+/** The social card of a mode page in a language: its own for a mode with words in a language other than English. */
 export function modeOgImagePathIn(mode: ModeId, locale: string): string {
   return locale !== "en" && MODE_CARD_WORDS.includes(mode) ? `/og/modes/${locale}/${modeSlug(mode)}.jpg` : modeOgImagePath(mode);
 }

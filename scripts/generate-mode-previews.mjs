@@ -25,8 +25,8 @@
  *
  * --- mode-pages --- (E3 review) CARD_LOCALE=pl (or es) renders the card pictures with the page in that language, so the words a
  * mode draws on its canvas (its counters and banners) are Polish or Spanish, into OUT_DIR (default: the system's temp folder)
- * instead of public/modes, and no gallery: the pictures the mode pages' Polish and Spanish social cards are drawn from
- * (scripts/generate-og-cards.mjs --modes --locale pl --pictures <OUT_DIR>; MODE_CARD_WORDS in src/lib/modePages.ts lists them).
+ * instead of public/modes, and no gallery. (--- plate-redesign --- The social cards no longer read them:
+ * scripts/generate-og-cards.mjs renders its own frames.)
  */
 import { chromium } from "playwright";
 import fs from "fs";

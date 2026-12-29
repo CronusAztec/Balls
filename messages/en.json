@@ -7616,10 +7616,10 @@
   "Seo": {
     "breadcrumbHome": "Home",
     "cardAlt": "{siteName}. {title} {sub}",
-    "defaultAlt": "The {siteName} simulator: a ball bouncing out of rings of colour.",
+    "defaultAlt": "The {siteName} simulator: a ball on its way out of its rings.",
     "card": {
       "home": {
-        "title": "Satisfying ball physics, made for TikTok.",
+        "title": "Set a ball loose. Post what happens.",
         "sub": "Pick a mode, tune the physics, export a vertical clip. Free, in your browser."
       },
       "simulator": {
@@ -7635,8 +7635,8 @@
         "sub": "A graphics card encodes the clips and a queue runs batches. Free to download."
       },
       "pricing": {
-        "title": "Play and export for free",
-        "sub": "Pro drops the watermark. Pay by card or crypto."
+        "title": "Free with a watermark. Pro without.",
+        "sub": "Every mode and every setting is free. Pay for Pro by card or crypto."
       },
       "about": {
         "title": "Why {siteName} exists",

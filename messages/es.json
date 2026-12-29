@@ -7616,10 +7616,10 @@
   "Seo": {
     "breadcrumbHome": "Inicio",
     "cardAlt": "{siteName}. {title} {sub}",
-    "defaultAlt": "El simulador de {siteName}: una pelota rebota entre anillos de colores.",
+    "defaultAlt": "El simulador de {siteName}: una pelota sale de sus anillos.",
     "card": {
       "home": {
-        "title": "Física de pelotas satisfactoria.",
+        "title": "Suelta una pelota. Publica lo que pase.",
         "sub": "Elige un modo, ajusta la física y exporta un clip vertical para TikTok. Gratis."
       },
       "simulator": {
@@ -7635,8 +7635,8 @@
         "sub": "La tarjeta gráfica codifica los clips y una cola procesa lotes. Descarga gratis."
       },
       "pricing": {
-        "title": "Juega y exporta gratis",
-        "sub": "Pro quita la marca de agua. Paga con tarjeta o cripto."
+        "title": "Gratis con marca de agua. Pro sin ella.",
+        "sub": "Todos los modos y ajustes son gratis. Pro se paga con tarjeta o cripto."
       },
       "about": {
         "title": "Por qué existe {siteName}",
