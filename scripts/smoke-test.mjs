@@ -79,6 +79,12 @@ const runAt = () => {
   const seconds = performance.now() / 1000;
   return { seconds, text: `${smoke.current() ?? "between blocks"}, ${seconds.toFixed(1)} s` };
 };
+// --- page-crash --- A page whose renderer dies (the system ran out of memory, say) answers nothing more, and Playwright waits
+// for it without end: the run stood still for half an hour with no line. It fails at once now, naming the block.
+page.on("crash", () => {
+  console.log(`❌ the shared page crashed (${runAt().text}): the rest of the suite did not run`);
+  process.exit(1);
+});
 /** @type {Map<string, { seconds: number, text: string }[]>} each entry of `errors`, with where and when it was added (once per time) */
 const errorAt = new Map();
 /** Adds an entry to `errors` and notes where and when. */
@@ -3353,8 +3359,8 @@ check("find simulation completes", found, `(${resultText})`);
 
   // 5. beside the desk (this 1400 px page) the bar's Find is the one Find button, before a search and while it runs (the
   // Find block's own button is for the sheet layout: there, but not shown), so every Find lookup of this suite finds one.
-  // (A target between two steps of the 60 Hz clock with a tolerance of 0.1 ms: no run meets it, so the search runs until it
-  // is cancelled.)
+  // (A target of an hour with a tolerance of 0.1 ms: no Classic run reaches it, so the search goes on, about 9 s here, until it
+  // is cancelled. 30.01 s, as before, is rounded to 30 s, which a lucky seed meets.)
   {
     await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
     // --- plate-redesign --- (from 1024 px the block's own button is drawn at the foot of the notes column's Find rows, for the
@@ -3362,7 +3368,7 @@ check("find simulation completes", found, `(${resultText})`);
     const own = () => page.locator(".studio-finder-go").evaluate((el) => ({ display: getComputedStyle(el).display, buttons: el.querySelectorAll('button[data-testid="finder-go"]').length, hidden: el.getAttribute("aria-hidden"), tab: el.querySelector('button[data-testid="finder-go"]')?.tabIndex ?? null, inNotes: !!el.closest(".stage-notes") })).catch(() => null);
     const apart = (o) => !!o && o.display !== "none" && o.buttons === 1 && o.hidden === "true" && o.tab === -1 && o.inNotes;
     const idle = { find: await page.getByRole("button", { name: /^Find [\d.]+s Simulation$/ }).count(), cancel: await page.getByRole("button", { name: "Cancel Search", exact: true }).count(), own: await own() };
-    await page.locator('input[data-number-field="findDuration"]').fill("30.01");
+    await page.locator('input[data-number-field="findDuration"]').fill("3600");
     await page.locator('input[data-number-field="findDuration"]').press("Enter");
     await page.locator("#find-tolerance").fill("0.0001");
     await page.locator("#find-tolerance").press("Enter");
@@ -3466,7 +3472,8 @@ check("find simulation completes", found, `(${resultText})`);
 // from under the finger; on a phone held sideways the freed room went to the other buttons' words, which moved it 95 to
 // 140 px to the left. Start's room now stays, unseen: a span, never a button, so there is nothing to press, to focus or to
 // start with a key while a search runs. At 1280 px the bar did not move, and does not now. (The search that lasts: a target
-// between two steps with a tolerance of 0.1 ms, cancelled once measured. The found run: Ball Drop's 14.5 s.)
+// of an hour, which no Classic run reaches, cancelled once measured. 30.01 s, as before, is rounded to 30 s, which a lucky
+// seed meets. The found run: Ball Drop's 14.5 s.)
 {
   const views = [
     ["phone", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
@@ -3507,7 +3514,7 @@ check("find simulation completes", found, `(${resultText})`);
       // --- plate-redesign --- (under 1024 px the Find block is in the notes, which the row's clock opens and closes)
       const clock = pp.getByTestId("stage-time");
       if (options.hasTouch) await clock.tap();
-      await pp.locator('input[data-number-field="findDuration"]').fill("30.01");
+      await pp.locator('input[data-number-field="findDuration"]').fill("3600");
       await pp.locator('input[data-number-field="findDuration"]').press("Enter");
       await pp.locator("#find-tolerance").fill("0.0001");
       await pp.locator("#find-tolerance").press("Enter");
