@@ -296,7 +296,7 @@ describe("a ruled list (sideHouse.ts drawHouseList)", () => {
     };
     expect(at(600)).toBe(textFont(HOUSE_LIST.words, 500));
     const steps: string[] = [];
-    for (let width = 600; width > 70; width -= 2) {
+    for (let width = 600; width > 2.5 * HOUSE_LIST.words; width -= 2) {
       const font = at(width);
       const step = !font ? "none" : !font.includes("Archivo Clip") ? "wide" : "narrow";
       if (step === "narrow") expect(Number(/([\d.]+)px/.exec(font)![1]), `${width}`).toBeGreaterThanOrEqual(HOUSE_LIST.small * HOUSE_LIST.words - 0.05);

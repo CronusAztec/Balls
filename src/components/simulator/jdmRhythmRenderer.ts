@@ -6,7 +6,8 @@ import { handCounter, handHook } from "@/lib/recording/headBlock";
 import { CLIP } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { PaddleHouseFlights, PaddleHouseHold, drawPaddleHouseBand, drawPaddleHouseWorld } from "./paddleHouseRenderer";
-import { drawRunnerHouseBody, drawRunnerHouseParticles, drawRunnerHouseRow, drawRunnerHouseWorld } from "./runnerHouseRenderer";
+import { closeHouseView, openHouseView } from "./houseView";
+import { drawRunnerHouseBody, drawRunnerHouseParticles, drawRunnerHouseRow, drawRunnerHouseWorld, runnerHouseView } from "./runnerHouseRenderer";
 import { houseFrame } from "./ringHouseRenderer";
 
 /**
@@ -169,6 +170,7 @@ export class RunnerLayer {
 
   applyCamera(ctx: CanvasRenderingContext2D, view: RunnerView) {
     ctx.translate(-view.camX * view.field.unit, 0);
+    if (houseFrame()) openHouseView(ctx, runnerHouseView(view)); // --- plate-redesign --- (the course larger, at the look's own weights: houseView.ts)
   }
 
   /** The range of course x (cube lengths) in view, with a margin. */
@@ -557,6 +559,7 @@ export class RunnerLayer {
     // badge, no flash over the frame: a crash is the square's pieces.
     const house = houseFrame();
     if (house) {
+      closeHouseView();
       const onBeat = L.onBeat ?? DEFAULT_JDM_RHYTHM_LABELS.onBeat!;
       const tempo = (L.tempo ?? DEFAULT_JDM_RHYTHM_LABELS.tempo!)(Math.round(view.bpm));
       handHook("", 1, view.auto ? tempo : `${tempo} · ${L.attempt(view.attempt)}`);

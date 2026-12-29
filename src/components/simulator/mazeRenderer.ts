@@ -9,6 +9,7 @@ import { handCounter } from "@/lib/recording/headBlock";
 import { clipFont, sentenceCase } from "./clipType";
 import { houseSeconds } from "./houseEvents";
 import { drawMazeHouseList, drawMazeHouseBodies, drawMazeHouseHits, drawMazeHouseWalls, mazeHouseLeader, mazeHousePath, mazeHouseWall } from "./mazeHouseRenderer";
+import { houseMargin, houseViewNow } from "./houseView"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 import { houseSideColor, houseSideName, type HouseListRow } from "./sideHouse";
 
@@ -904,7 +905,7 @@ export class MazeLayer {
         const lead = view.verdict === "exit" && view.winner >= 0 ? view.winner : mazeHouseLeader(view);
         if (lead >= 0) handCounter({ value: String(view.runners[lead].exited ? 0 : view.runners[lead].dist), label: L.toExit ?? DEFAULT_MAZE_LABELS.toExit!, swatch: this.colorOf(lead) });
       }
-      this.houseBand = drawMazeHouseList(ctx, view, h, this.houseBodies.colorOf, this.houseBodies.nameOf, L.out, this.houseRows, sx + side - margin, sy + 0.8 * side) > 0;
+      this.houseBand = drawMazeHouseList(ctx, view, h, this.houseBodies.colorOf, this.houseBodies.nameOf, L.out, this.houseRows, sx + side - (houseViewNow() ? houseMargin(side) : margin), sy + 0.8 * side) > 0;
       this.endBanner.endFrame();
       return 0;
     }

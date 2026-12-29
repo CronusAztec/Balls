@@ -16,10 +16,10 @@ import { WALL_BOTTOM, WALL_LEFT, WALL_RIGHT, WALL_TOP, type ArenaView } from "@/
 import type { Ball } from "@/lib/physics/types";
 import { CLIP, CLIP_SET, CLIP_UNIT, clipMix } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
-import { HOUSE_STRIKE, drawHouseStrike, houseSwell } from "./houseFeed";
+import { HOUSE_STRIKE, houseSwell } from "./houseFeed";
 import { HOUSE_PIECES_MS, HOUSE_WIDEN_MS, drawHousePieces, drawHouseWiden } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
-import { drawHouseHatch } from "./sideHouse";
+import { drawHouseHatch, drawHouseWallStrikes } from "./sideHouse";
 
 const TWO_PI = Math.PI * 2;
 
@@ -99,20 +99,18 @@ export function drawBattleHouseStage(ctx: CanvasRenderingContext2D, view: ArenaV
   // a wall that was just hit swells and settles (the zone's edge is the wall the squares meet)
   const hw = f.halfW * z;
   const hh = f.halfH * z;
-  const walls = f.kind === "circle" ? 8 : 4;
-  for (let w = 0; w < walls; w++) {
-    const age = now - view.wallHitMs[w];
-    if (!(age >= 0) || age >= HOUSE_STRIKE.ms) continue;
-    if (f.kind === "circle") {
+  const since = (wall: number) => now - view.wallHitMs[wall];
+  if (f.kind !== "circle") drawHouseWallStrikes(ctx, f.cx - hw, f.cy - hh, f.cx + hw, f.cy + hh, { top: since(WALL_TOP), right: since(WALL_RIGHT), bottom: since(WALL_BOTTOM), left: since(WALL_LEFT) }, h);
+  else {
+    for (let w = 0; w < 8; w++) {
+      const age = since(w);
+      if (!(age >= 0) || age >= HOUSE_STRIKE.ms) continue;
       ctx.strokeStyle = h.color;
       ctx.lineWidth = h.line * (1 + (HOUSE_STRIKE.swell - 1) * houseSwell(age, HOUSE_STRIKE.ms));
       ctx.beginPath();
       ctx.arc(f.cx, f.cy, f.radius * z, (w * TWO_PI) / 8, ((w + 1) * TWO_PI) / 8);
       ctx.stroke();
-    } else if (w === WALL_TOP) drawHouseStrike(ctx, f.cx - hw, f.cy - hh, f.cx + hw, f.cy - hh, age, h);
-    else if (w === WALL_RIGHT) drawHouseStrike(ctx, f.cx + hw, f.cy - hh, f.cx + hw, f.cy + hh, age, h);
-    else if (w === WALL_BOTTOM) drawHouseStrike(ctx, f.cx - hw, f.cy + hh, f.cx + hw, f.cy + hh, age, h);
-    else if (w === WALL_LEFT) drawHouseStrike(ctx, f.cx - hw, f.cy - hh, f.cx - hw, f.cy + hh, age, h);
+    }
   }
   // the power-ups: a bone outline with its sign (a cross heals, a shield shields, a bolt speeds); it waits dimmer before it goes
   for (const p of view.powerUps) {

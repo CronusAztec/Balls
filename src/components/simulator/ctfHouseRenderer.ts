@@ -17,9 +17,10 @@ import { WALL_BOTTOM, WALL_LEFT, WALL_RIGHT, WALL_TOP, type ArenaView } from "@/
 import type { Ball } from "@/lib/physics/types";
 import { CLIP, CLIP_UNIT, clipMix } from "@/lib/clipLook";
 import { clipFont, fillTabular, textFont } from "./clipType";
-import { drawHouseStrike, drawHouseTail } from "./houseFeed";
+import { drawHouseTail } from "./houseFeed";
 import { HOUSE_WIDEN_MS, drawHouseWiden, houseStruck } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
+import { drawHouseWallStrikes } from "./sideHouse";
 
 /** How far a half is mixed from the ground toward its side's colour: while the game runs, at a capture's first frame, and the winner's at the end. */
 export const CTF_HOUSE_HALF = { rest: 0.12, capture: 0.3, won: 0.24 } as const;
@@ -35,7 +36,7 @@ export const CTF_HOUSE_HIT_SWELL = 0.3;
 /** The points of its way a square's tail keeps: every square's, and a carrier's. */
 export const CTF_HOUSE_TAIL = { square: 8, carrier: 20 } as const;
 /** The band over the field at 1080: its words and the squares beside the names. */
-export const CTF_HOUSE_BAND = { words: 30, square: 20 } as const;
+export const CTF_HOUSE_BAND = { words: 34, square: 22 } as const;
 
 export interface CtfHouseOptions {
   showTrails: boolean;
@@ -130,13 +131,8 @@ export function drawCtfHouseStage(ctx: CanvasRenderingContext2D, view: ArenaView
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
   ctx.strokeRect(x0, y0, 2 * f.halfW, 2 * f.halfH);
-  for (let w = 0; w < 4; w++) {
-    const age = now - view.wallHitMs[w];
-    if (w === WALL_TOP) drawHouseStrike(ctx, x0, y0, x1, y0, age, h);
-    else if (w === WALL_RIGHT) drawHouseStrike(ctx, x1, y0, x1, y1, age, h);
-    else if (w === WALL_BOTTOM) drawHouseStrike(ctx, x0, y1, x1, y1, age, h);
-    else if (w === WALL_LEFT) drawHouseStrike(ctx, x0, y0, x0, y1, age, h);
-  }
+  const since = (wall: number) => now - view.wallHitMs[wall];
+  drawHouseWallStrikes(ctx, x0, y0, x1, y1, { top: since(WALL_TOP), right: since(WALL_RIGHT), bottom: since(WALL_BOTTOM), left: since(WALL_LEFT) }, h);
   // the flags that stand or lie: at home, or where a carrier lost one
   for (let team = 0; team < view.flags.length; team++) {
     const flag = view.flags[team];

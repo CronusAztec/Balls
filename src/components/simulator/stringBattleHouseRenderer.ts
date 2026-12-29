@@ -28,6 +28,14 @@ export const SB_HOUSE_CUT_PIECES = 5;
 export const SB_HOUSE_BURST_PIECES = 12;
 /** A live thread's weight, in hairlines (a thread is the picture here: it has to read at 390 px). */
 export const SB_HOUSE_THREAD = 2;
+/** How much of the winner's colour lies over the ring at the end (battleHouseRenderer.ts has the same step). */
+export const SB_HOUSE_WON = 0.16;
+
+/** A ball's and its threads' colour: its side's, and the ghost colour for one that is still up when another has won (a battle decided by the clock). */
+export function stringBattleHouseInk(view: Pick<StringBattleView, "finished" | "winner">, slot: number, colorOf: (slot: number) => string): string {
+  return view.finished && view.winner >= 0 && view.winner !== slot ? CLIP.ghost : colorOf(slot);
+}
+
 /** Lives are drawn as squares up to this many (more: the numeral on the ball). */
 export const SB_HOUSE_LIVES_MAX = 6;
 
@@ -103,6 +111,13 @@ export function drawStringBattleHouseStage(
   ctx.shadowBlur = 0;
   ctx.setLineDash([]);
   ctx.lineCap = "round";
+  // the winner takes the ring, as a battle's winner takes the ground it kept (not under the neon style's print)
+  if (!neon && view.finished && view.winner >= 0) {
+    ctx.fillStyle = clipMix(h.ground, colorOf(view.winner), SB_HOUSE_WON);
+    ctx.beginPath();
+    ctx.arc(view.cx, view.cy, view.radius, 0, TWO_PI);
+    ctx.fill();
+  }
   // the ring: one bone line (the run's start is on it: h.line)
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
@@ -143,7 +158,7 @@ export function drawStringBattleHouseStage(
     if (!f.alive || f.strings.length === 0) continue;
     const B = at(f.slot);
     if (!B) continue;
-    const color = colorOf(f.slot);
+    const color = stringBattleHouseInk(view, f.slot, colorOf);
     if (neon) {
       ctx.strokeStyle = clipMix(color, h.ground, 0.25);
       ctx.lineWidth = h.hair;
@@ -212,7 +227,7 @@ export function drawStringBattleHouseBodies(
     const B = at(f.slot);
     if (!B) continue;
     const r = B.radius;
-    const color = colorOf(f.slot);
+    const color = stringBattleHouseInk(view, f.slot, colorOf);
     // (a rim in the ground colour keeps the disc whole where the threads of others cross it)
     ctx.fillStyle = h.ground;
     ctx.beginPath();

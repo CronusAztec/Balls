@@ -20,7 +20,7 @@ const TWO_PI = Math.PI * 2;
 /** The rows the band lists (more sides: the leaders, and "+N more" in the last row). */
 export const LAND_CLAIM_HOUSE_ROWS = 4;
 /** The band's sizes at 1080: its words, the squares before them, a row's height and the bar's. */
-export const LAND_CLAIM_HOUSE_BAND = { words: 30, square: 20, row: 44, bar: 6 } as const;
+export const LAND_CLAIM_HOUSE_BAND = { words: 34, square: 22, row: 43, bar: 8 } as const;
 
 /** The band keeps this share of the square clear above the arena: the wall's line at its heaviest, the start's. */
 export const LAND_CLAIM_HOUSE_FOOT = 0.04;

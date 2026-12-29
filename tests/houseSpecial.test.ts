@@ -319,6 +319,12 @@ describe("the Beat Runner", () => {
     expect(head!.verdict).toMatchObject({ text: "Level complete." });
     expect(head!.counter).toMatchObject({ value: String(view.onBeat), unit: `/ ${view.landings}`, label: "on the beat" });
     expectFlat(rec.ctx, rec.drawn, "runner end");
+    // (the last frame is the run: every landing stands on the ground as a line of its colour, over its own cell of the row)
+    const n = view.course.events.length;
+    for (let i = 0; i < n; i++) {
+      const mark = rec.drawn.filter((d) => d.name === "fillRect" && d.fill === (i < view.cleared ? runnerHouseMarkColor(i, n) : CLIP.ghost));
+      expect(mark.some((d) => Math.abs(Number(d.args[1]) + Number(d.args[3]) - view.field.floorY) < 1e-6 && Number(d.args[3]) > 6 * view.field.unit), `landing ${i}`).toBe(true);
+    }
   });
 
   it("wears the face a visitor chose, in the look too: only the mode's own old face stays out", () => {

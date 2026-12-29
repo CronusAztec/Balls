@@ -9,6 +9,7 @@ import { MZ_E, MZ_N, MZ_S, MZ_W, mazeWallH, mazeWallV } from "@/lib/physics/maze
 import type { MazeView } from "@/lib/physics/modes/maze";
 import type { Ball } from "@/lib/physics/types";
 import { textFont } from "./clipType";
+import { HOUSE_VIEW_MAZE, houseViewNow } from "./houseView";
 import { drawHouseWiden } from "./houseEvents";
 import { HOUSE_START, houseStartWeight, houseSwell } from "./houseFeed";
 import type { HouseFrame } from "./ringHouseRenderer";
@@ -235,8 +236,8 @@ export function mazeHouseLeader(view: Pick<MazeView, "count" | "runners">): numb
   return best;
 }
 
-/** The list beside the maze: how wide it may be (a share of the field's short side) and how many runners it lists. */
-export const MAZE_HOUSE_LIST = { width: 0.19, air: 0.02, listed: 12 } as const;
+/** The list beside the maze: how wide it may be (shares of the field's short side; `column`: beside a maze the look has moved to the margin) and how many runners it lists. */
+export const MAZE_HOUSE_LIST = { width: 0.19, column: 0.32, air: 0.02, listed: 12 } as const;
 
 /**
  * Screen space, beside the maze on its right: the runners as a ruled list (sideHouse.ts), each with its square, its name
@@ -258,8 +259,12 @@ export function drawMazeHouseList(
   const n = view.count;
   if (n < 2 || n > MAZE_HOUSE_LIST.listed) return 0;
   const f = view.field;
-  const x = f.left + f.width + MAZE_HOUSE_LIST.air * h.side;
-  const width = Math.min(MAZE_HOUSE_LIST.width * h.side, right - x);
+  // (while the look's view is on the maze it stands at the words' left margin, and the list is the column that ends at `right`, their right one)
+  const at = houseViewNow();
+  const top = at ? at.k * f.top + at.y - 0.5 * at.k * f.wall : f.top;
+  const from = at ? at.k * (f.left + f.width) + at.x + HOUSE_VIEW_MAZE.gap * h.side : f.left + f.width + MAZE_HOUSE_LIST.air * h.side;
+  const width = Math.min((at ? MAZE_HOUSE_LIST.column : MAZE_HOUSE_LIST.width) * h.side, right - from);
+  const x = at ? right - width : from;
   let lead = -1;
   for (let k = 0; k < n; k++) {
     const r = view.runners[k];
@@ -273,5 +278,5 @@ export function drawMazeHouseList(
   let out = false;
   for (let k = 0; k < n; k++) if (view.runners[k].exited) out = true;
   if (!out && lead >= 0) rows[lead].strong = true; // (until somebody is out, the leader's number is the bright one)
-  return drawHouseList(ctx, rows, n, x, f.top, width, bottom, h);
+  return drawHouseList(ctx, rows, n, x, top, width, bottom, h);
 }
