@@ -624,7 +624,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       // --- plate-redesign --- the layer over the frame, once the canvas is done: the page's view only, never in a recorded frame
       if (frameLayer) {
         const look = lookOf(p, bgImageRef.current);
-        frameLayer.paint({ head: stageHead, strip: stripView, worldWidth: W, ground, groundKey: `${look.type}|${look.colors.join()}|${look.dim}|${look.image?.src ?? ""}|${house}`, faces: clipFontsLoaded() });
+        frameLayer.paint({ head: stageHead, strip: stripView, worldWidth: W, ground, groundKey: `${look.type}|${look.colors.join()}|${look.dim}|${house}`, groundImage: look.image, faces: clipFontsLoaded() });
         if (stripView) stageShrinkRef.current = stripView.shrink; // (pictureX(): a pointer follows the picture that is seen)
       }
 

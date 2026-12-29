@@ -23,6 +23,8 @@ interface Backdrop {
   canvas: HTMLCanvasElement | null;
 }
 
+/** The frame sizes an export's backdrop is kept for. */
+const EXPORT_SIZES = 2;
 const emptyBackdrop = (): Backdrop => ({ key: "", canvas: null });
 
 /** The square an export draws over its backdrop (frame px): only the bars around it are blitted. */
@@ -35,7 +37,8 @@ export interface FlExportSquare {
 
 export class FlStagePainter {
   private readonly live = emptyBackdrop();
-  private readonly exported = emptyBackdrop();
+  /** One for each frame size asked for (the page's own bars and a recording's stand side by side: one cache would be drawn anew twice a frame), the oldest going first. */
+  private readonly exported = new Map<string, Backdrop>();
   private tile: HTMLCanvasElement | null = null;
   private plate: Sprite | null = null;
   private plateKey = "";
@@ -114,7 +117,13 @@ export class FlStagePainter {
    * `square` are blitted – the square is drawn over the rest – or the whole frame without one.
    */
   paintExport(ctx: CanvasRenderingContext2D, pal: FlStagePalette, w: number, h: number, square: FlExportSquare | null = null) {
-    const c = this.backdrop(this.exported, pal, w, h, 1);
+    const size = `${w}x${h}`;
+    let kept = this.exported.get(size);
+    if (!kept) {
+      for (const oldest of this.exported.keys()) if (this.exported.size >= EXPORT_SIZES) this.exported.delete(oldest);
+      this.exported.set(size, (kept = emptyBackdrop()));
+    }
+    const c = this.backdrop(kept, pal, w, h, 1);
     if (!c) return;
     ctx.save();
     ctx.globalAlpha = 1;

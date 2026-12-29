@@ -1637,7 +1637,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const groundKey = (inLook: boolean) => {
       const look = backgroundLook();
       const own = engine.isFightLeagueMode() && !inLook ? framesDrawnRef.current : engine.isBeatMachineMode() && machineLayer.fillsFrame;
-      return `${look.type}|${look.colors.join()}|${look.dim}|${look.image?.src ?? ""}|${engine.getCurrentModeName()}|${own}`;
+      return `${look.type}|${look.colors.join()}|${look.dim}|${engine.getCurrentModeName()}|${own}`;
     };
 
     const draw = (ts?: number) => {
@@ -5057,7 +5057,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- end watermark-everywhere ---
       // --- plate-redesign --- the layer over the frame, once the canvas is done: the page's view only, never in a recorded frame
       if (frameLayer) {
-        frameLayer.paint({ head: block, strip: stripView, worldWidth: size.width, ground: paintGround, groundKey: groundKey(!!block), faces: clipFontsLoaded() });
+        frameLayer.paint({ head: block, strip: stripView, worldWidth: size.width, ground: paintGround, groundKey: groundKey(!!block), groundImage: bgImageRef.current, faces: clipFontsLoaded() });
         if (stripView) stageShrinkRef.current = stripView.shrink; // (pictureX(): a pointer follows the picture that is seen)
       }
 

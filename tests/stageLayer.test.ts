@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHead, headPlace, headStage, type HeadFrame } from "@/lib/recording/headBlock";
 import { barHead, headKey, StageLayer, type LayerFrame } from "@/components/simulator/stageLayer";
 import { shrunkCrop } from "@/components/simulator/shrinkStage";
+import { FlStagePainter } from "@/components/simulator/fightLeague/stage";
+import { STAGE_PALETTES } from "@/components/simulator/fightLeague/palette";
 import { drawsOf, fakeCanvas, type FakeCanvas } from "./fakeCanvas";
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
@@ -50,7 +52,7 @@ function phoneFrame(sheet = { open: false }) {
   return { layer, source, stage: new StageLayer(layer as unknown as HTMLCanvasElement, source as unknown as HTMLCanvasElement) };
 }
 const grounds: unknown[][] = [];
-const frame = (over: Partial<LayerFrame> = {}): LayerFrame => ({ head: head(), strip: null, worldWidth: 450, ground: (_c, w, h, crop) => grounds.push([w, h, crop]), groundKey: "a", faces: true, ...over });
+const frame = (over: Partial<LayerFrame> = {}): LayerFrame => ({ head: head(), strip: null, worldWidth: 450, ground: (_c, w, h, crop) => grounds.push([w, h, crop]), groundKey: "a", groundImage: null, faces: true, ...over });
 beforeEach(() => void (grounds.length = 0));
 
 describe("the layer over the stage's frame", () => {
@@ -120,6 +122,55 @@ describe("the layer over the stage's frame", () => {
     expect(stage.hasBar()).toBe(true);
     sheet.open = true;
     expect(stage.hasBar()).toBe(false);
+  });
+
+  it("follows a format picked in the open sheet, whose frame is seen scaled down", () => {
+    const sheet = { open: false };
+    const { layer, source, stage } = phoneFrame(sheet);
+    stage.paint(frame({ head: null }));
+    // the sheet opens (the frame at half its size), then the frame turns square and the picture fills it
+    sheet.open = true;
+    const box = { left: 100, top: 20, width: 225, height: 225, right: 325, bottom: 245 };
+    for (const c of [layer, source]) Object.assign(c, { getBoundingClientRect: () => box, offsetWidth: 450 });
+    for (const call of watchers) call();
+    stage.paint(frame({ head: null }));
+    expect([layer.width, layer.height]).toEqual([900, 900]);
+    expect(layer.ctx.calls.filter((c) => c.name === "rect").map((c) => c.args).slice(-2)).toEqual([[0, 0, 900, 900], [0, 0, 900, 900]]);
+    // the sheet closes: the place is read again at full size, without a resize
+    sheet.open = false;
+    const whole = { left: 10, top: 20, width: 450.4, height: 450.4, right: 460.4, bottom: 470.4 };
+    for (const c of [layer, source]) Object.assign(c, { getBoundingClientRect: () => whole });
+    stage.paint(frame({ head: null }));
+    expect([layer.width, layer.height]).toEqual([901, 901]);
+  });
+
+  it("knows the page's background picture as an object, never by its address", () => {
+    const { stage } = phoneFrame();
+    const picture = {};
+    stage.paint(frame({ groundImage: picture }));
+    stage.paint(frame({ groundImage: picture }));
+    expect(grounds).toHaveLength(1);
+    stage.paint(frame({ groundImage: {} }));
+    expect(grounds).toHaveLength(2);
+    // (a visitor's picture is a data: URL, megabytes long: no part of a key that every frame builds)
+    for (const file of ["Canvas.tsx", "splitScreenCanvas.tsx"]) expect(read(`src/components/simulator/${file}`), file).not.toMatch(/image\?\.src/);
+  });
+
+  it("keeps Fight League's bars for the page's frame and a recording's side by side", () => {
+    let made = 0;
+    vi.stubGlobal("document", { createElement: () => (made++, fakeCanvas()) });
+    const painter = new FlStagePainter();
+    const out = fakeCanvas(1080, 1920).ctx as unknown as CanvasRenderingContext2D;
+    const paint = (w: number, h: number) => painter.paintExport(out, STAGE_PALETTES.night, w, h);
+    paint(1080, 1920);
+    paint(794, 1412);
+    const first = made;
+    expect(first).toBeGreaterThan(1);
+    for (let i = 0; i < 10; i++) {
+      paint(1080, 1920);
+      paint(794, 1412);
+    }
+    expect(made).toBe(first);
   });
 
   it("names every part of a head block in its key", () => {

@@ -31,8 +31,10 @@ export interface LayerFrame {
   /** The world's px on the canvas: its width. */
   worldWidth: number;
   ground: GroundPainter;
-  /** What the ground is painted from: the bars are painted again only when this changes. */
+  /** What the ground is painted from: the bars are painted again only when this or the picture changes. */
   groundKey: string;
+  /** The page's background picture, compared as an object: its address is the whole file (a data: URL), no key for every frame. */
+  groundImage: unknown;
   /** Whether the clip's faces are loaded (the words are drawn again when they arrive). */
   faces: boolean;
 }
@@ -56,7 +58,10 @@ export class StageLayer {
   private readonly picture: LayerPicture = { x: 0, y: 0, width: 0, height: 0 };
   private readonly watch: ResizeObserver | null;
   private stale = true;
+  /** The place was read under the sheet's scale, to the nearest px: it is read again without it. */
+  private scaled = false;
   private drawn = "";
+  private image: unknown = null;
 
   constructor(
     private readonly layer: HTMLCanvasElement,
@@ -76,13 +81,18 @@ export class StageLayer {
     return this.layer.closest(".studio-sheet-open") !== null;
   }
 
-  /** The canvas' place in the frame, read again after a change of size (never under the sheet's transform). */
+  /**
+   * The canvas' place in the frame, read again after a change of size. The open sheet scales the frame, never its layout: the
+   * layer keeps the px of the unscaled box, and a format picked in the sheet has its own bars at once.
+   */
   private measure(): boolean {
-    if (this.stale && !this.cropped) {
+    const cropped = this.cropped;
+    if (this.stale || (this.scaled && !cropped)) {
       const frame = this.layer.getBoundingClientRect();
       const box = this.source.getBoundingClientRect();
       if (!(frame.width > 0 && frame.height > 0 && box.width > 0 && box.height > 0)) return false;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = cropped && this.layer.offsetWidth > 0 ? frame.width / this.layer.offsetWidth : 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) / scale;
       const width = Math.round(frame.width * dpr);
       const height = Math.round(frame.height * dpr);
       if (this.layer.width !== width || this.layer.height !== height) {
@@ -96,6 +106,7 @@ export class StageLayer {
       this.picture.width = Math.round((box.right - frame.left) * kx) - this.picture.x;
       this.picture.height = Math.round((box.bottom - frame.top) * ky) - this.picture.y;
       this.stale = false;
+      this.scaled = cropped;
       this.drawn = "";
     }
     return this.picture.width > 0;
@@ -116,8 +127,9 @@ export class StageLayer {
     const view = !!frame.head && !!frame.strip;
     if (!view) {
       const key = `${frame.groundKey}\n${bar ? `${headKey(frame.head)}\n${frame.faces}` : ""}`;
-      if (key === this.drawn) return;
+      if (key === this.drawn && frame.groundImage === this.image) return;
       this.drawn = key;
+      this.image = frame.groundImage;
     } else this.drawn = "view";
     const k = picture.width / source.width;
     const shrink = view ? frame.strip!.shrink : 1;
