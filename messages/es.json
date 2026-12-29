@@ -768,7 +768,7 @@
     "themeTrailStart": "Color del rastro 1",
     "themeTrailEnd": "Color del rastro 2",
     "modePolyrhythm": "Metrónomos y polirritmos",
-    "prDesc": "Voces que marcan su propio tempo. Cada tic toca una nota. Cuando todas coinciden, la pantalla destella y suena un acorde.",
+    "prDesc": "Voces que marcan su propio tempo. Cada tic toca una nota. Cuando todas coinciden, suena un acorde.",
     "prLayout": "Disposición",
     "prLayoutTip": "Anillos: un punto en cada anillo da un número entero de vueltas por ciclo y suena al pasar por las 12. Arcos: los puntos cruzan un círculo y suenan en ambos extremos. Metrónomos: una cuadrícula de péndulos que suenan en ambos extremos. Espiral: puntos en órbita cuyos tics caen sobre una espiral. Puedes cambiar la disposición en plena partida.",
     "prLayoutRings": "Anillos",
@@ -1076,7 +1076,7 @@
     "timelineAuto": "Auto",
     "timelineAutoTip": "Automatizado por la línea de tiempo: el valor sigue sus fotogramas clave. Edítalos en la sección Línea de tiempo.",
     "modeDoublePendulum": "Doble péndulo",
-    "dpDesc": "Dobles péndulos caóticos oscilan sobre un arpa. Cada cuerda que cruza una bola toca su nota y la última bola pinta una estela arcoíris. Añade péndulos, un tercer brazo o deja que dos se enfrenten.",
+    "dpDesc": "Dobles péndulos caóticos oscilan sobre un arpa. Cada cuerda que cruza una bola toca su nota y la última bola deja una larga estela. Añade péndulos, un tercer brazo o deja que dos se enfrenten.",
     "dpGroupRig": "Configuración",
     "dpGroupStart": "Inicio",
     "dpGroupPhysics": "Física",
@@ -1172,7 +1172,7 @@
     "wallWobbleTip": "Las paredes circulares se abomban donde las golpea una pelota; el bulto recorre la pared y se apaga como gelatina. Solo visual: la física, las semillas y Buscar simulación no cambian.",
     "wallWobbleOff": "No",
     "modeStringBattle": "Batalla de hilos",
-    "sbDesc": "Cada rebote en la pared ancla un hilo brillante del anillo a la bola. La regla de combate decide quién paga por cruzar un hilo. Gana la última bola en pie.",
+    "sbDesc": "Cada rebote en la pared ancla un hilo del anillo a la bola. La regla de combate decide quién paga por cruzar un hilo. Gana la última bola en pie.",
     "sbRule": "Regla de combate",
     "sbRuleTip": "Corte: una bola que cruza un hilo rival lo corta y el dueño del hilo pierde una vida. Toque: los hilos son láseres y la bola que toca un hilo rival pierde ella misma una vida. Choque: en cada choque pierde una vida la bola más lenta. Tras perder una vida, la bola queda protegida un momento.",
     "sbRuleCut": "Corte",
@@ -1210,9 +1210,9 @@
     "sbPaletteNote": "Paleta: {names}; o crea una plantilla en Equipos y marcador.",
     "modePowerLayers": "Capas de poder",
     "plTitle": "Capas de poder",
-    "plDesc": "Una pila de capas arcoíris separa la pelota de la libertad. Cada golpe destruye tantas capas como indica el poder y luego el poder crece. Cuando se rompe la última capa, la pelota sale libre.",
+    "plDesc": "Una pila de capas finas separa la pelota de la libertad. Cada golpe destruye tantas capas como indica el poder y luego el poder crece. Cuando se rompe la última capa, la pelota sale libre.",
     "plLayers": "Capas",
-    "plLayersTip": "Cuántas capas arcoíris finas tiene la pila. El rango habitual del deslizador es de 20 a 800, y un número escrito puede superarlo. Una partida crea como mucho 5000. Si el poder se duplica en cada golpe, 120 capas caen en 7 golpes y 800 en 10.",
+    "plLayersTip": "Cuántas capas finas tiene la pila. El rango habitual del deslizador es de 20 a 800, y un número escrito puede superarlo. Una partida crea como mucho 5000. Si el poder se duplica en cada golpe, 120 capas caen en 7 golpes y 800 en 10.",
     "plSequence": "Secuencia de poder",
     "plSequenceTip": "Cómo crece el poder tras cada golpe: duplicar (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), los primos (2, 3, 5, 7 …), +1 por golpe (1, 2, 3 …) o caos: cada poder se sortea con la semilla entre 0 y el doble del récord, así que algunos golpes destruyen decenas de capas y otros no cambian nada.",
     "plSeqDouble": "Duplicar (x2)",
@@ -1591,7 +1591,7 @@
     "byPerfectInfo": "El tiro {shot} está amañado para dar en el centro.",
     "byPerfectBeyond": "El tiro perfecto llega después del último de los {shots} tiros, así que ningún tiro está amañado.",
     "mrTitle": "Anillo de fusión",
-    "mrDesc": "Las bolas caen por un conducto a un anillo arcoíris y se apilan. Dos bolas del mismo nivel se fusionan en el siguiente. La tirada termina con la forma final o un desborde.",
+    "mrDesc": "Las bolas caen por un conducto a un anillo y se apilan. Dos bolas del mismo nivel se fusionan en el siguiente. La tirada termina con la forma final o un desborde.",
     "mrTiers": "Niveles",
     "mrTiersTip": "Cuántos niveles tiene la escalera, de 5 a 10. El nivel más alto es la forma final. Más niveles son más fusiones antes de que aparezca.",
     "mrInterval": "Intervalo de caída",
@@ -1605,7 +1605,7 @@
     "mrRunInfo": "{tiers} niveles. La semilla decide cuándo aparece la forma final o se desborda el anillo, así que Buscar simulación puede dar con la duración de tu clip.",
     "modeSpiralGlass": "Espiral de cristal",
     "sgTitle": "Espiral de cristal",
-    "sgDesc": "Las bolas corren por una espiral de cristal esmerilado y lo van rompiendo de fuera hacia dentro. Cada vuelta por la insignia añade una bola. La tirada termina cuando no queda cristal.",
+    "sgDesc": "Las bolas corren por una espiral de cristal esmerilado y lo van rompiendo de fuera hacia dentro. Cada vuelta añade una bola. La tirada termina cuando no queda cristal.",
     "sgTurns": "Vueltas",
     "sgTurnsTip": "Cuántas vueltas da la espiral. El rango habitual del deslizador es de 3 a 10, y un número escrito puede superarlo. Una partida crea como mucho 24. Cada vuelta es una banda de 36 losetas de cristal, y más vueltas son una tirada más larga.",
     "sgGlassHp": "Resistencia del cristal",
@@ -1733,7 +1733,7 @@
     "tyHud": "Marcador de porcentajes",
     "tyHudTip": "La franja sobre el tablero: Elige un bando, la cuenta atrás, la línea con la parte de cada equipo y la barra de porcentajes en directo. Con una plantilla de equipos también sustituye al marcador.",
     "modeMaze": "Escape del laberinto",
-    "mzDesc": "Un laberinto con una entrada roja arriba y una salida abajo. Las bolas caen una tras otra, se abren paso rebotando y pintan cada celda por la que pasan. Gana la primera que sale.",
+    "mzDesc": "Un laberinto con una entrada arriba y una salida abajo. Las bolas caen una tras otra, se abren paso rebotando y pintan cada celda por la que pasan. Gana la primera que sale.",
     "mzBrain": "Cerebro",
     "mzBrainTip": "Cómo encuentran el camino las bolas. Rebote: física pura, rebotan por los pasillos. Mano en la pared: en cada cruce mantiene una mano en la pared y siempre encuentra la salida. Exploradora: prefiere los pasillos que aún no ha recorrido y retrocede desde los callejones sin salida.",
     "mzBrainBounce": "Rebote",
@@ -1834,7 +1834,7 @@
     "splatGrowNote": "En Crecer las manchas solo pintan el anillo: la pelota crece hasta llenarlo.",
     "modeOrbGrid": "Esferas saltarinas",
     "ogTitle": "Esferas saltarinas",
-    "ogDesc": "Miles de esferas, cada una botando en su sitio. Sus tempos cambian a lo largo del campo, así que lo recorren ondas y todas aterrizan a la vez al final de cada ciclo. El modelo de decaimiento deja que se detengan.",
+    "ogDesc": "Más de mil esferas, cada una botando en su sitio. Sus tempos cambian a lo largo del campo, así que lo recorren ondas y todas aterrizan a la vez al final de cada ciclo. El modelo de decaimiento deja que se detengan.",
     "ogFieldHeading": "Campo",
     "ogVariationHeading": "Variación",
     "ogLookHeading": "Aspecto",
@@ -2625,11 +2625,11 @@
     },
     "paint": {
       "name": "Pintar",
-      "description": "La pelota pinta una estela arcoíris y un contador sube hasta el 100%. ¿Cubrirá todo el círculo?"
+      "description": "La pelota pinta por donde pasa y un contador sube hasta el 100%. ¿Cubrirá todo el círculo?"
     },
     "target": {
       "name": "Objetivo",
-      "description": "Dianas numeradas en la pared. Acierta en orden y cada una se rompe. Si fallas, parpadea en rojo."
+      "description": "Dianas numeradas en la pared. Acierta en orden y cada una se rompe. Si golpea otra, solo rebota."
     },
     "grow": {
       "name": "Crecer",
@@ -2661,7 +2661,7 @@
     },
     "polyrhythm": {
       "name": "Metrónomos y polirritmos",
-      "description": "Cientos de voces marcan su propio tempo y se desfasan. Luego todas golpean a la vez con un destello."
+      "description": "Cada punto lleva su propio tempo, así que se van separando. Luego todos golpean a la vez."
     },
     "collide": {
       "name": "Parque de colisiones",
@@ -2685,15 +2685,15 @@
     },
     "stringBattle": {
       "name": "Batalla de hilos",
-      "description": "Cada rebote deja un hilo brillante. Corta el hilo de un rival y pierde una vida. Gana la última pelota en pie."
+      "description": "Cada rebote deja un hilo. Quien pierde su último hilo queda fuera. Gana la última pelota en pie."
     },
     "powerLayers": {
       "name": "Capas de poder",
-      "description": "Una pelota rebota contra una pila de cientos de capas arcoíris. Cada golpe destruye más. El poder se duplica."
+      "description": "Una pelota rebota contra una pila de cientos de capas finas. Cada golpe destruye más. El poder se duplica."
     },
     "race": {
       "name": "Gran Premio de Cuadrados",
-      "description": "Cuadrados compiten por una pista con rebotadores, embudos y turbos. Clasificación en directo, podio y confeti."
+      "description": "Cuadrados compiten por una pista con rebotadores, embudos y turbos. Los tres primeros suben al podio."
     },
     "battle": {
       "name": "Battle Royale de cuadrados",
@@ -2721,11 +2721,11 @@
     },
     "bullseye": {
       "name": "Diana",
-      "description": "Las pelotas cruzan una fila de clavos y caen en una diana. Cada anillo puntúa. En el centro, pleno con confeti."
+      "description": "Las pelotas cruzan una fila de clavos y caen en una diana. Cada anillo puntúa y el centro es pleno."
     },
     "mergeRing": {
       "name": "Anillo de fusión",
-      "description": "Las bolas caen en un anillo arcoíris y se fusionan nivel a nivel. ¿Aparece la forma final antes de que se desborde?"
+      "description": "Las bolas caen en un anillo y se fusionan nivel a nivel. ¿Aparece la forma final antes de que se desborde?"
     },
     "spiralGlass": {
       "name": "Espiral de cristal",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Escape del laberinto",
-      "description": "Las pelotas caen en un laberinto brillante y rebotan hasta la salida, pintando cada pasillo que cruzan. Gana la primera."
+      "description": "Las pelotas caen en un laberinto y rebotan hasta la salida, pintando cada pasillo que cruzan. Gana la primera."
     },
     "conveyor": {
       "name": "Cinta transportadora",
@@ -2761,7 +2761,7 @@
     },
     "orbGrid": {
       "name": "Esferas saltarinas",
-      "description": "Miles de esferas botan cada una en su sitio. Las ondas recorren el campo hasta que todas aterrizan a la vez."
+      "description": "Más de mil esferas botan, cada una en su sitio. Las ondas recorren el campo hasta que todas aterrizan a la vez."
     },
     "fightLeague": {
       "name": "Liga de combate",
@@ -5039,10 +5039,10 @@
       "hoops": "Cada aro lleva una cuenta y todos giran cada vez más rápido. A cierta velocidad la cuenta sube por su aro, primero en el más grande. Cada cuenta que se eleva toca su propia nota.",
       "lines": "Cada vez que la bola toca la pared, una línea une ese punto con la bola. Las líneas la siguen vaya donde vaya. Rebote a rebote, dibuja su propio arte con hilos.",
       "multiply": "Cada vez que una bola escapa por el hueco, aparecen bolas nuevas. La cuenta no deja de subir y una sola bola se convierte en un enjambre en segundos.",
-      "paint": "La bola deja un rastro de arcoíris por donde pasa. Un contador muestra cuánto del círculo ha cubierto y sube hacia el 100%. Carga una imagen y el rastro la irá descubriendo.",
+      "paint": "La pelota deja una franja gruesa de pintura por donde pasa. Un contador muestra cuánto del círculo ha cubierto y sube hacia el 100%. Carga una imagen y la pintura la irá descubriendo.",
       "portal": "Los portales van en parejas del mismo color. La bola entra por uno y sale por su gemelo. Tras unos cuantos viajes, el portal se apaga y deja un hueco para escapar.",
       "shatter": "Cada anillo está hecho de tramos agrietados. Cada golpe arranca uno, con una nota que sube anillo a anillo. Cuando la bola se abre paso, todo el muro se viene abajo.",
-      "target": "Alrededor de la pared hay dianas numeradas. La bola debe darles en orden, de la más alta a la más baja, y cada una se rompe. Si golpea la equivocada, esa diana destella en rojo."
+      "target": "Alrededor de la pared hay dianas numeradas. La bola debe darles en orden, de la más alta a la más baja, y cada una se rompe. Con cualquier otra, solo rebota."
     },
     "how": {
       "classic": "La bola rebota dentro de una pila de anillos que giran, cada uno con un hueco. Un anillo se rompe cuando la bola se cuela por su hueco, y el siguiente pasa a ser la pared. La partida termina cuando la bola sale del último."
@@ -5065,7 +5065,7 @@
       },
       "multiply": {
         "1": "Cuántas pelotas nuevas aparecen cada vez que una se escapa por el hueco.",
-        "2": "Con cada escape suena una nota más alta y la partida acaba con una explosión cuando el enjambre llega al límite."
+        "2": "Con cada escape suena una nota más alta y la partida acaba cuando el enjambre llega al límite."
       },
       "target": {
         "1": "Cuántos objetivos numerados hay en la pared para romperlos en orden.",
@@ -5163,13 +5163,13 @@
       },
       "paddle": {
         "1": "Lo bien que juega la plataforma, y por debajo del 100% empieza a fallar de vez en cuando.",
-        "2": "Cuántos fallos permiten los corazones sobre el campo antes de que acabe el juego.",
+        "2": "Cuántos fallos se permiten antes de que acabe el juego.",
         "3": "Cuánto un golpe fuera del centro de la plataforma lanza la pelota de lado y le da efecto."
       },
       "doublePendulum": {
         "1": "Dos brazos forman el clásico doble péndulo, y un tercero añade un latigazo salvaje en la punta.",
         "2": "Cuántos péndulos cuelgan del mismo pivote, que al principio oscilan como uno solo y luego se separan.",
-        "3": "Dos péndulos simétricos cuelgan uno junto al otro, y cada choque de sus bolas destella y suena grave."
+        "3": "Dos péndulos simétricos cuelgan uno junto al otro, y cada choque de sus bolas suena grave."
       },
       "vortex": {
         "1": "Cuántas bolas bajan en espiral por el vórtice, y cada una toca todos los anillos camino del agujero.",
@@ -5182,7 +5182,7 @@
         "3": "Cada impacto aplasta la esfera durante un instante, como una pelota de gelatina."
       },
       "box": {
-        "1": "Por la caja rebotan cuadrados, círculos o un logo estilo DVD, y un golpe en la esquina destella.",
+        "1": "Por la caja rebotan cuadrados, círculos o un logo estilo DVD, y un golpe en la esquina destaca.",
         "2": "Cuántas formas salen del centro y se atraviesan entre sí, así que cada una mantiene su ritmo.",
         "3": "El número de cada forma baja con cada rebote, y la partida acaba cuando todas llegan a cero."
       },
@@ -5234,7 +5234,7 @@
       },
       "lines": {
         "1": "Un pequeño punto en el centro hace rebotar la pelota, así que el dibujo de hilos cambia de forma.",
-        "2": "Cuántos hilos ata la pelota antes de que el dibujo terminado destelle con un acorde."
+        "2": "Cuántos hilos ata la pelota antes de que el dibujo quede listo y suene un acorde."
       },
       "paint": {
         "1": "Cada rebote dirige la pelota hacia la mayor zona sin pintar, así que el círculo se llena en un clip.",
@@ -5250,14 +5250,14 @@
         "2": "Llena tres rectángulos con las doce formas de cinco cuadrados, o completa y limpia líneas de un pozo de Tetris."
       },
       "bullseye": {
-        "1": "Cuántas bolas vuelan hacia la diana, y el cartel final muestra el total y el mejor tiro.",
+        "1": "Cuántas bolas vuelan hacia la diana, y la puntuación final suma todos los tiros.",
         "2": "Cuántos anillos que puntúan tiene la diana, y con menos anillos cada uno es más ancho.",
         "3": "La diana se desliza a izquierda y derecha y arrastra las bolas clavadas en ella."
       },
       "spiralGlass": {
         "1": "Cuántas vueltas da la espiral de cristal, y con más vueltas la partida dura más.",
         "2": "Cuántos golpes aguanta una loseta antes de romperse, y el cristal grueso deja a las bolas fuera más tiempo.",
-        "3": "Cuántas bolas caben a la vez en la espiral, y la insignia sigue contando cuando ya está llena."
+        "3": "Cuántas bolas caben a la vez en la espiral, y después las vueltas ya no añaden más."
       },
       "glass": {
         "1": "Cuántos paneles tiene la primera etapa, y las etapas más hondas tienen más, así que los golpes se aceleran.",
@@ -5265,7 +5265,7 @@
         "3": "Cuántas etapas de cristal atraviesa la pelota antes de llegar a casa."
       },
       "powerLayers": {
-        "1": "Cuántas capas finas de arcoíris hay entre la pelota y la libertad.",
+        "1": "Cuántas capas finas hay entre la pelota y la libertad.",
         "2": "Cómo crece el poder de la pelota tras cada golpe, duplicándose, subiendo como Fibonacci o saltando al azar.",
         "3": "Cuántas veces por segundo rebota la pelota, y con rebotes más rápidos la partida es más corta."
       },
@@ -6315,7 +6315,7 @@
     "metaTitle": "Precios – {siteName}",
     "metaDescription": "Juega con todos los modos y exporta vídeos gratis, con una pequeña marca de agua. Pro la quita por {monthly} al mes o {yearly} al año, con tarjeta o cripto.",
     "eyebrow": "Precios",
-    "title": "Gratis con marca de agua. Pro sin ella.",
+    "title": "Gratis con marca de agua. Pro sin ella.",
     "lede": "Todos los modos, ajustes y sonidos son gratis, sin cuenta. Crear vídeos también. Los vídeos gratuitos llevan una pequeña marca de agua. Pro los exporta limpios y añade el envío rápido a TikTok, Instagram y YouTube.",
     "testMode": "Las licencias están en modo de prueba. Los pagos aún no están configurados.",
     "why": "Los vídeos gratuitos llevan una pequeña marca de agua. Pro la quita.",
@@ -7691,6 +7691,8 @@
     "about": {
       "title": "Descripciones",
       "intro": "Tres longitudes. Copia la que encaje y deja el nombre tal como está escrito.",
+      "copy": "Copiar",
+      "copied": "Copiado",
       "shortLabel": "Corta · {words} palabras",
       "mediumLabel": "Media · {words} palabras",
       "longLabel": "Larga · {words} palabras",
@@ -7700,7 +7702,7 @@
     },
     "brand": {
       "title": "Logotipo y colores",
-      "intro": "La marca es una bola roja justo fuera del hueco de un anillo abierto, sobre un cuadrado negro.",
+      "intro": "La marca es una bola roja justo fuera del hueco de un anillo abierto, sobre un cuadrado negro. Pulsa un archivo para descargarlo.",
       "logoAlt": "Logotipo de {siteName}",
       "cardAlt": "Tarjeta de {siteName} para compartir",
       "fileSvg": "Logotipo, SVG",

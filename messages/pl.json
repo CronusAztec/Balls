@@ -768,7 +768,7 @@
     "themeTrailStart": "Kolor śladu 1",
     "themeTrailEnd": "Kolor śladu 2",
     "modePolyrhythm": "Metronomy i polirytmy",
-    "prDesc": "Głosy tykające we własnym tempie. Każde tyknięcie gra nutę. Gdy wszystkie tykną naraz, ekran błyska i rozbrzmiewa akord.",
+    "prDesc": "Głosy tykające we własnym tempie. Każde tyknięcie gra nutę. Gdy wszystkie tykną naraz, rozbrzmiewa akord.",
     "prLayout": "Układ",
     "prLayoutTip": "Okręgi: kropka na każdym okręgu obiega go całkowitą liczbę razy na cykl i tyka na godzinie 12. Łuki: kropki przesuwają się w poprzek koła i tykają na obu końcach. Metronomy: siatka wahadeł tykających w obu skrajnych położeniach. Spirala: krążące kropki, których punkty tyknięć leżą na spirali. Układ możesz zmienić w trakcie.",
     "prLayoutRings": "Okręgi",
@@ -1076,7 +1076,7 @@
     "timelineAuto": "Auto",
     "timelineAutoTip": "Sterowane przez oś czasu: wartość podąża za klatkami kluczowymi. Edytuj je w sekcji Oś czasu.",
     "modeDoublePendulum": "Podwójne wahadło",
-    "dpDesc": "Chaotyczne podwójne wahadła kołyszą się nad harfą. Każda struna, którą przetnie kulka, gra swoją nutę, a ostatnia kulka maluje tęczowy ślad. Dodaj wahadła, trzecie ramię albo pozwól dwóm stoczyć sparing.",
+    "dpDesc": "Chaotyczne podwójne wahadła kołyszą się nad harfą. Każda struna, którą przetnie kulka, gra swoją nutę, a ostatnia kulka zostawia długi ślad. Dodaj wahadła, trzecie ramię albo pozwól dwóm stoczyć sparing.",
     "dpGroupRig": "Układ",
     "dpGroupStart": "Start",
     "dpGroupPhysics": "Fizyka",
@@ -1172,7 +1172,7 @@
     "wallWobbleTip": "Okrągłe ściany wybrzuszają się tam, gdzie uderzy piłka; wybrzuszenie obiega ścianę i gaśnie jak galaretka. Tylko efekt wizualny – fizyka, ziarna i Znajdź symulację się nie zmieniają.",
     "wallWobbleOff": "Wył.",
     "modeStringBattle": "Bitwa na nici",
-    "sbDesc": "Każde odbicie od ściany przyczepia świecącą nić od pierścienia do kulki. Zasada walki decyduje, kto płaci za przekroczenie nici. Wygrywa ostatnia kulka na placu boju.",
+    "sbDesc": "Każde odbicie od ściany przyczepia nić od pierścienia do kulki. Zasada walki decyduje, kto płaci za przekroczenie nici. Wygrywa ostatnia kulka na placu boju.",
     "sbRule": "Zasada walki",
     "sbRuleTip": "Cięcie: kulka, która przetnie nić rywala, zrywa ją, a właściciel nici traci życie. Dotyk: nici są laserami, a kulka, która dotknie nici rywala, sama traci życie. Zderzenie: przy zderzeniu życie traci wolniejsza kulka. Po utracie życia kulka jest przez chwilę chroniona.",
     "sbRuleCut": "Cięcie",
@@ -1210,9 +1210,9 @@
     "sbPaletteNote": "Paleta: {names} – albo ustaw skład w sekcji Drużyny i tablica wyników.",
     "modePowerLayers": "Warstwy mocy",
     "plTitle": "Warstwy mocy",
-    "plDesc": "Między piłką a wolnością stoi stos tęczowych warstw. Każde uderzenie niszczy tyle warstw, ile wynosi moc, a potem moc rośnie. Gdy pęknie ostatnia warstwa, piłka wypada na wolność.",
+    "plDesc": "Między piłką a wolnością stoi stos cienkich warstw. Każde uderzenie niszczy tyle warstw, ile wynosi moc, a potem moc rośnie. Gdy pęknie ostatnia warstwa, piłka wypada na wolność.",
     "plLayers": "Warstwy",
-    "plLayersTip": "Ile cienkich tęczowych warstw ma stos. Zwykły zakres suwaka to 20–800, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Gdy moc podwaja się przy każdym uderzeniu, 120 warstw znika w 7 uderzeniach, a 800 w 10.",
+    "plLayersTip": "Ile cienkich warstw ma stos. Zwykły zakres suwaka to 20–800, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 5000. Gdy moc podwaja się przy każdym uderzeniu, 120 warstw znika w 7 uderzeniach, a 800 w 10.",
     "plSequence": "Ciąg mocy",
     "plSequenceTip": "Jak rośnie moc po każdym uderzeniu: podwajanie (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), liczby pierwsze (2, 3, 5, 7 …), +1 za uderzenie (1, 2, 3 …) albo chaos, w którym każda moc jest losowana z ziarna od 0 do dwukrotności dotychczasowego rekordu, więc jedne uderzenia niszczą dziesiątki warstw, a inne niczego nie zmieniają.",
     "plSeqDouble": "Podwajanie (x2)",
@@ -1591,7 +1591,7 @@
     "byPerfectInfo": "Strzał {shot} jest ustawiony na dziesiątkę.",
     "byPerfectBeyond": "Idealny strzał wypada po ostatnim z {shots} strzałów, więc żaden strzał nie jest ustawiony.",
     "mrTitle": "Pierścień fuzji",
-    "mrDesc": "Kulki spadają rynną do tęczowego pierścienia i układają się w stos. Dwie kulki tego samego poziomu łączą się w kolejny. Bieg kończy ostateczna forma albo przepełnienie.",
+    "mrDesc": "Kulki spadają rynną do pierścienia i układają się w stos. Dwie kulki tego samego poziomu łączą się w kolejny. Bieg kończy ostateczna forma albo przepełnienie.",
     "mrTiers": "Poziomy",
     "mrTiersTip": "Ile poziomów ma drabinka, od 5 do 10. Najwyższy poziom to ostateczna forma. Więcej poziomów to więcej fuzji, zanim się pojawi.",
     "mrInterval": "Odstęp zrzutów",
@@ -1605,7 +1605,7 @@
     "mrRunInfo": "{tiers} poziomów. Ziarno decyduje, kiedy pojawi się ostateczna forma albo pierścień się przepełni, więc Znajdź symulację może trafić w długość klipu.",
     "modeSpiralGlass": "Szklana spirala",
     "sgTitle": "Szklana spirala",
-    "sgDesc": "Kulki biegną po spirali z matowego szkła i wykruszają je od zewnątrz do środka. Każde okrążenie obok odznaki dodaje kulkę. Bieg kończy się, gdy szkła już nie ma.",
+    "sgDesc": "Kulki biegną po spirali z matowego szkła i wykruszają je od zewnątrz do środka. Każde okrążenie dodaje kulkę. Bieg kończy się, gdy szkła już nie ma.",
     "sgTurns": "Zwoje",
     "sgTurnsTip": "Ile zwojów ma spirala. Zwykły zakres suwaka to 3–10, a wpisana liczba może go przekroczyć. Przebieg buduje najwyżej 24. Każdy zwój to pas 36 szklanych płytek, a więcej zwojów to dłuższy bieg.",
     "sgGlassHp": "Wytrzymałość szkła",
@@ -1733,7 +1733,7 @@
     "tyHud": "Pasek procentów",
     "tyHudTip": "Pas nad planszą: Wybierz stronę, odliczanie, linia z udziałem każdej drużyny i pasek procentów na żywo. Przy składzie drużyn zastępuje też tablicę wyników.",
     "modeMaze": "Ucieczka z labiryntu",
-    "mzDesc": "Labirynt z czerwonym wejściem u góry i wyjściem na dole. Kulki wpadają jedna po drugiej, przebijają się przez korytarze i malują każdą komórkę, przez którą przejdą. Wygrywa pierwsza, która wyjdzie.",
+    "mzDesc": "Labirynt z wejściem u góry i wyjściem na dole. Kulki wpadają jedna po drugiej, przebijają się przez korytarze i malują każdą komórkę, przez którą przejdą. Wygrywa pierwsza, która wyjdzie.",
     "mzBrain": "Mózg",
     "mzBrainTip": "Jak kulki szukają drogi. Odbijanie: czysta fizyka, kulki rykoszetują po korytarzach. Ręka na ścianie: na każdym skrzyżowaniu trzyma rękę na ścianie i zawsze znajduje wyjście. Odkrywca: wybiera korytarze, w których jeszcze nie był, i wycofuje się ze ślepych zaułków.",
     "mzBrainBounce": "Odbijanie",
@@ -1834,7 +1834,7 @@
     "splatGrowNote": "W trybie Rośnij plamy tylko malują pierścień – piłka rośnie, aż go wypełni.",
     "modeOrbGrid": "Skaczące kule",
     "ogTitle": "Skaczące kule",
-    "ogDesc": "Tysiące kul, a każda podskakuje na swoim miejscu. Ich tempa zmieniają się w poprzek pola, więc przetaczają się przez nie fale, a na końcu cyklu wszystkie kule lądują razem. Model wygasania pozwala im spocząć.",
+    "ogDesc": "Ponad tysiąc kul, a każda podskakuje na swoim miejscu. Ich tempa zmieniają się w poprzek pola, więc przetaczają się przez nie fale, a na końcu cyklu wszystkie kule lądują razem. Model wygasania pozwala im spocząć.",
     "ogFieldHeading": "Pole",
     "ogVariationHeading": "Zróżnicowanie",
     "ogLookHeading": "Wygląd",
@@ -2625,11 +2625,11 @@
     },
     "paint": {
       "name": "Malowanie",
-      "description": "Piłka maluje tęczowy ślad, a licznik rośnie do 100%. Czy pokryje cały okrąg?"
+      "description": "Piłka maluje wszystko po drodze, a licznik rośnie do 100%. Czy pokryje całe koło?"
     },
     "target": {
       "name": "Cel",
-      "description": "Ponumerowane cele na ścianie. Trafiaj po kolei, a każdy pęka. Pudło błyska na czerwono."
+      "description": "Ponumerowane cele na ścianie. Trafiaj po kolei, a każdy pęknie. Zły numer tylko odbija piłkę."
     },
     "grow": {
       "name": "Rośnij",
@@ -2661,7 +2661,7 @@
     },
     "polyrhythm": {
       "name": "Metronomy i polirytmy",
-      "description": "Setki głosów tykają we własnym tempie i rozjeżdżają się. Potem wszystkie uderzają naraz z błyskiem."
+      "description": "Każda kropka tyka we własnym tempie, aż wszystkie się rozjadą. Potem znów uderzają naraz."
     },
     "collide": {
       "name": "Poligon zderzeń",
@@ -2685,15 +2685,15 @@
     },
     "stringBattle": {
       "name": "Bitwa na nici",
-      "description": "Każde odbicie zostawia świecącą nić. Przetnij nić wroga, a straci życie. Wygrywa ostatnia piłka w grze."
+      "description": "Każde odbicie zostawia nić. Kto straci ostatnią nić, odpada. Wygrywa ostatnia piłka w grze."
     },
     "powerLayers": {
       "name": "Warstwy mocy",
-      "description": "Piłka odbija się od stosu setek tęczowych warstw. Każde uderzenie niszczy ich więcej. Moc się podwaja."
+      "description": "Piłka odbija się od stosu setek cienkich warstw. Każde uderzenie niszczy ich więcej. Moc się podwaja."
     },
     "race": {
       "name": "Wyścig kwadratów Grand Prix",
-      "description": "Kwadraty pędzą w dół toru z odbijaczami, lejami i dopalaczami. Tabela na żywo, podium i konfetti."
+      "description": "Kwadraty pędzą w dół toru z odbijaczami, lejami i dopalaczami. Trzy pierwsze stają na podium."
     },
     "battle": {
       "name": "Battle Royale kwadratów",
@@ -2721,11 +2721,11 @@
     },
     "bullseye": {
       "name": "W dziesiątkę",
-      "description": "Piłki lecą przez kołki na tarczę. Każdy pierścień daje punkty. Trafienie w środek to dziesiątka z konfetti."
+      "description": "Piłki lecą przez kołki na tarczę. Każdy pierścień daje punkty, a sam środek to dziesiątka."
     },
     "mergeRing": {
       "name": "Pierścień fuzji",
-      "description": "Kulki spadają do tęczowego pierścienia i łączą się poziom po poziomie. Czy ostateczna forma pojawi się przed przepełnieniem?"
+      "description": "Kulki spadają do pierścienia i łączą się poziom po poziomie. Czy ostateczna forma powstanie, zanim pierścień się przepełni?"
     },
     "spiralGlass": {
       "name": "Szklana spirala",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Ucieczka z labiryntu",
-      "description": "Piłki wpadają do świecącego labiryntu i szukają wyjścia, malując każdy korytarz na swojej drodze. Wygrywa pierwsza."
+      "description": "Piłki wpadają do labiryntu i szukają wyjścia, malując każdy korytarz po drodze. Wygrywa pierwsza."
     },
     "conveyor": {
       "name": "Taśmociąg",
@@ -2761,7 +2761,7 @@
     },
     "orbGrid": {
       "name": "Skaczące kule",
-      "description": "Tysiące kul skaczą, każda w swoim miejscu. Przez pole przetaczają się fale, aż wszystkie wylądują razem."
+      "description": "Ponad tysiąc kul skacze, każda w swoim miejscu. Przez pole przetaczają się fale, aż wszystkie wylądują razem."
     },
     "fightLeague": {
       "name": "Liga walk",
@@ -5039,10 +5039,10 @@
       "hoops": "Na każdej obręczy siedzi jeden koralik, a obręcze kręcą się coraz szybciej. Przy pewnej prędkości koralik wspina się w górę, najpierw na największej obręczy. Każdy, który się uniesie, gra własną nutę.",
       "lines": "Przy każdym uderzeniu w ścianę linia łączy to miejsce z piłką. Linie podążają za nią, dokądkolwiek leci. Odbicie po odbiciu powstaje obraz z nitek.",
       "multiply": "Za każdym razem, gdy piłka wymknie się przez szczelinę, pojawiają się nowe. Licznik rośnie bez przerwy, a z jednej piłki w kilka sekund robi się rój.",
-      "paint": "Piłka zostawia tęczowy ślad, gdziekolwiek leci. Licznik pokazuje, jaką część koła już pokryła, i pnie się do 100%. Wczytaj obrazek, a ślad zacznie go odsłaniać.",
+      "paint": "Piłka zostawia gruby pas farby, gdziekolwiek leci. Licznik pokazuje, jaką część koła już pokryła, i pnie się do 100%. Wczytaj obrazek, a farba zacznie go odsłaniać.",
       "portal": "Portale występują w parach jednego koloru. Piłka wpada do jednego i wylatuje z bliźniaczego. Po kilku przejściach portal się wypala i zostawia szczelinę na ucieczkę.",
       "shatter": "Każdy pierścień składa się z popękanych fragmentów. Każde uderzenie odłupuje jeden, a nuta rośnie z pierścienia na pierścień. Gdy piłka wybije sobie drogę, cała ściana się rozpada.",
-      "target": "Wokół ściany czekają ponumerowane cele. Piłka musi trafiać w nie po kolei, od najwyższego numeru, a każdy trafiony pęka. Gdy trafi w zły, ten błyska na czerwono."
+      "target": "Wokół ściany czekają ponumerowane cele. Piłka musi trafiać w nie po kolei, od najwyższego numeru, a każdy trafiony pęka. Każdy inny cel tylko ją odbija."
     },
     "how": {
       "classic": "Piłka odbija się w stosie obracających się pierścieni, a każdy ma jedną szczelinę. Pierścień pęka, gdy piłka prześlizgnie się przez jego szczelinę, i ścianą staje się następny. Przebieg kończy się, gdy piłka wydostanie się z ostatniego."
@@ -5065,7 +5065,7 @@
       },
       "multiply": {
         "1": "Ile nowych piłek pojawia się za każdym razem, gdy jedna wymknie się przez szczelinę.",
-        "2": "Każda ucieczka gra wyższą nutę, a gdy rój dojdzie do limitu, przebieg kończy się wybuchem."
+        "2": "Każda ucieczka gra wyższą nutę, a przebieg kończy się, gdy rój dojdzie do limitu."
       },
       "target": {
         "1": "Ile ponumerowanych celów stoi na ścianie i czeka na trafienie po kolei.",
@@ -5163,13 +5163,13 @@
       },
       "paddle": {
         "1": "Jak dobrze gra platforma, a poniżej 100% zaczyna czasem pudłować.",
-        "2": "Na ile pudeł pozwalają serca nad polem, zanim gra się skończy.",
+        "2": "Ile pudeł wolno mieć, zanim gra się skończy.",
         "3": "Jak mocno uderzenie poza środkiem platformy wybija piłkę w bok i ją podkręca."
       },
       "doublePendulum": {
         "1": "Dwa ramiona to klasyczne wahadło podwójne, a trzecie dodaje na końcu dziki bicz.",
         "2": "Ile wahadeł wisi na jednym zaczepie, najpierw kołysząc się jak jedno, a potem rozbiegając się na boki.",
-        "3": "Dwa lustrzane wahadła wiszą obok siebie, a każde zderzenie ich kulek błyska i gra niski dźwięk."
+        "3": "Dwa lustrzane wahadła wiszą obok siebie, a każde zderzenie ich kulek gra niski dźwięk."
       },
       "vortex": {
         "1": "Ile kulek spływa wirem do dziury, a każda gra po drodze wszystkie pierścienie.",
@@ -5182,7 +5182,7 @@
         "3": "Każde uderzenie na ułamek sekundy zgniata kulę jak galaretkę."
       },
       "box": {
-        "1": "Po pudełku odbijają się kwadraty, koła albo logo w stylu DVD, a trafienie w róg błyska.",
+        "1": "Po pudełku odbijają się kwadraty, koła albo logo w stylu DVD, a trafienie w róg jest wyróżnione.",
         "2": "Ile kształtów startuje ze środka, a przenikają się nawzajem, więc każdy trzyma własny rytm.",
         "3": "Liczba na każdym kształcie spada z każdym uderzeniem w ściankę, a przebieg kończy się, gdy wszystkie dojdą do zera."
       },
@@ -5234,7 +5234,7 @@
       },
       "lines": {
         "1": "Na środku stoi mała kropka, od której odbija się piłka, więc wzór z nici wychodzi inny.",
-        "2": "Ile nici zawiąże piłka, zanim gotowy obraz błyśnie z akordem."
+        "2": "Ile nici zawiąże piłka, zanim obraz będzie gotowy i zabrzmi akord."
       },
       "paint": {
         "1": "Każde odbicie kieruje piłkę ku największej niepomalowanej plamie, więc koło zapełnia się w jednym klipie.",
@@ -5250,14 +5250,14 @@
         "2": "Wypełnij trzy prostokąty dwunastoma kształtami z pięciu kwadratów albo zapełniaj i zbijaj całe linie studni Tetrisa."
       },
       "bullseye": {
-        "1": "Ile kulek leci w tarczę, a końcowy baner pokazuje sumę i najlepszy strzał.",
+        "1": "Ile kulek leci w tarczę, a wynik na końcu sumuje wszystkie strzały.",
         "2": "Ile punktowanych pierścieni ma tarcza, a im mniej pierścieni, tym każdy szerszy.",
         "3": "Tarcza jeździ w lewo i w prawo i wozi kulki, które w niej utkwiły."
       },
       "spiralGlass": {
         "1": "Ile zwojów ma szklana spirala, a więcej zwojów to dłuższy przebieg.",
         "2": "Ile uderzeń wytrzyma szklana płytka, zanim pęknie, więc grube szkło dłużej trzyma kulki na zewnątrz.",
-        "3": "Ile kulek spirala mieści naraz, a odznaka liczy dalej, gdy jest już pełna."
+        "3": "Ile kulek spirala mieści naraz, a potem okrążenia już żadnej nie dodają."
       },
       "glass": {
         "1": "Ile tafli ma pierwszy etap, a głębsze etapy mają ich więcej, więc uderzenia przyspieszają.",
@@ -5265,7 +5265,7 @@
         "3": "Przez ile etapów szkła piłka się przebija, zanim dotrze do domu."
       },
       "powerLayers": {
-        "1": "Ile cienkich tęczowych warstw dzieli piłkę od wolności.",
+        "1": "Ile cienkich warstw dzieli piłkę od wolności.",
         "2": "Jak rośnie moc piłki po każdym uderzeniu, podwajając się, rosnąc jak ciąg Fibonacciego albo skacząc losowo.",
         "3": "Ile razy na sekundę odbija się piłka, a szybsze odbicia to krótszy przebieg."
       },
@@ -6315,7 +6315,7 @@
     "metaTitle": "Cennik – {siteName}",
     "metaDescription": "Baw się każdym trybem i eksportuj filmy za darmo, z małym znakiem wodnym. Pro usuwa go za {monthly} miesięcznie lub {yearly} rocznie, kartą lub w krypto.",
     "eyebrow": "Cennik",
-    "title": "Za darmo ze znakiem wodnym. Pro bez niego.",
+    "title": "Za darmo ze znakiem wodnym. Pro bez niego.",
     "lede": "Każdy tryb, każde ustawienie i każdy dźwięk są darmowe, bez konta. Tworzenie filmów też. Darmowe filmy mają mały znak wodny. Pro eksportuje je bez niego i dodaje szybkie udostępnianie na TikToku, Instagramie i YouTube.",
     "testMode": "Licencjonowanie działa w trybie testowym. Płatności nie są jeszcze skonfigurowane.",
     "why": "Darmowe filmy mają mały znak wodny. Pro go usuwa.",
@@ -7691,6 +7691,8 @@
     "about": {
       "title": "Opisy",
       "intro": "Trzy długości. Skopiuj tę, która pasuje, i zostaw nazwę tak, jak jest zapisana.",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano",
       "shortLabel": "Krótki · {words} słów",
       "mediumLabel": "Średni · {words} słów",
       "longLabel": "Długi · {words} słów",
@@ -7700,7 +7702,7 @@
     },
     "brand": {
       "title": "Logo i kolory",
-      "intro": "Znak to czerwona kula tuż za przerwą otwartego pierścienia, na czarnym kafelku.",
+      "intro": "Znak to czerwona kula tuż za przerwą otwartego pierścienia, na czarnym kafelku. Naciśnij plik, aby go pobrać.",
       "logoAlt": "Logo {siteName}",
       "cardAlt": "Karta {siteName} do udostępniania",
       "fileSvg": "Logo, SVG",
