@@ -1784,7 +1784,7 @@ await smokeBlock("core-every-mode", async () => {
       ...(await p.evaluate(() => {
         const all = [...document.querySelectorAll("main canvas")];
         const c = all.find((el) => el.getBoundingClientRect().width > 100);
-        return { role: c?.getAttribute("role") ?? null, label: c?.getAttribute("aria-label") ?? null, hiddenNamed: all.filter((el) => el !== c && (el.hasAttribute("role") || el.hasAttribute("aria-label"))).length, canvases: all.length };
+        return { role: c?.getAttribute("role") ?? null, label: c?.getAttribute("aria-label") ?? null, hiddenNamed: all.filter((el) => el !== c && (el.hasAttribute("role") || el.hasAttribute("aria-label"))).length, canvases: all.filter((el) => el.dataset.testid !== "stage-layer").length /* (the frame's layer is no run's canvas) */ };
       })),
       byRole: await p.locator("main").getByRole("img", { name: expected, exact: true }).count(),
     });
@@ -5530,7 +5530,7 @@ await smokeBlock("obstacle-editor", async () => {
       .split(";")
       .filter(Boolean)
       .map((part) => [part.split(":")[0], ...part.split(":")[1].split(",").map(Number)]);
-  const box = await page.locator("main canvas").boundingBox();
+  const box = await page.locator("main canvas").first().boundingBox();
   const R = (Math.min(box.width, box.height) / 2) * 0.75;
   const at = (ax, ay) => ({ x: box.x + box.width / 2 + ax * R, y: box.y + box.height / 2 + ay * R });
   /** Lets the page commit a change (React state → URL) and the canvas draw a frame or two. */
@@ -5673,8 +5673,8 @@ await smokeBlock("obstacle-editor", async () => {
   const warned = await page.getByTestId("obstacle-ready-warning").isVisible().catch(() => false);
   // --- timeline --- the Find button can sit below the fold (the panel's section list grew), and clicking it scrolls the page
   // until the canvas is out of view: bring the canvas back before measuring where to drag.
-  await page.locator("main canvas").scrollIntoViewIfNeeded();
-  const box = await page.locator("main canvas").boundingBox();
+  await page.locator("main canvas").first().scrollIntoViewIfNeeded();
+  const box = await page.locator("main canvas").first().boundingBox();
   const R = (Math.min(box.width, box.height) / 2) * 0.75;
   const at = (ax, ay) => ({ x: box.x + box.width / 2 + ax * R, y: box.y + box.height / 2 + ay * R });
   const from = at(0.5, 0);
@@ -6971,10 +6971,10 @@ await smokeBlock("odd-string-battle", async () => {
     await page.keyboard.press("Space");
     await page.waitForTimeout(200);
     const before = await canvasData();
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize(size);
     await page.waitForTimeout(400);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     const held = await canvasData();
     await page.keyboard.press("Space");
     await page.waitForTimeout(600);
@@ -7044,7 +7044,7 @@ await smokeBlock("world", async () => {
   await page.waitForTimeout(500);
   const stillReady = await page.getByText(/Found\. This run lasts/).first().isVisible().catch(() => false);
   const seedAfter = (await canvasData()).seed;
-  const worldAfter = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+  const worldAfter = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForTimeout(300);
   check("a found seed survives a window resize (the world is the same, the drawing rescaled)", foundReady && stillReady && !!foundSeed && seedAfter === foundSeed && worldAfter === "800x450", `(found ${foundReady} seed ${foundSeed}, after the resize ready ${stillReady} seed ${seedAfter}, world ${worldAfter})`);
@@ -8189,19 +8189,19 @@ await page.getByRole("button", { name: /Find 22s Simulation/ }).click();
   // found run: its "Found. This run lasts …" promise and the Found: line go with it
   if (found) {
     const fmt = (b) => (b ? `${Math.round(b.width)}×${Math.round(b.height)}` : "?");
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize({ width: 800, height: 1300 });
     await page.waitForTimeout(600);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     // --- plate-redesign --- (as a visitor sees it: below 1024 px the line is under the bar, and the closed notes sheet holds its own)
     const keptReady = await page.getByText(/Found\. This run lasts/).filter({ visible: true }).count();
-    const keptWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+    const keptWorld = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
     await page.setViewportSize({ width: 600, height: 900 });
     await page.waitForTimeout(600);
-    const box2 = await page.locator("main canvas").boundingBox();
+    const box2 = await page.locator("main canvas").first().boundingBox();
     const ready = await page.getByText(/Found\. This run lasts/).count();
     const foundLine = await page.getByText(/Found: [\d.]+s/).count();
-    const squareWorld = await page.locator("main canvas").evaluate((c) => c.dataset.world ?? "");
+    const squareWorld = await page.locator("main canvas").first().evaluate((c) => c.dataset.world ?? "");
     const resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
     check(
       "a resize that keeps the frame's shape keeps a found race; one into the square frame changes the world and drops it",
@@ -8311,12 +8311,12 @@ await smokeBlock("jdm-arena-games", async () => {
   // replays it to the same end with the same winner – the battle's margins scale with the field, like its speeds.
   if (replay > 0) {
     const first = await canvasData();
-    const boxBefore = await page.locator("main canvas").boundingBox();
+    const boxBefore = await page.locator("main canvas").first().boundingBox();
     const restartButton = page.getByRole("button", { name: /Restart Simulation/ });
     const ended = await restartButton.waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
     await page.setViewportSize({ width: 640, height: 1040 }); // --- plate-redesign --- (was 760 px wide: that canvas is within 9 px of the 1400 × 900 frame's, no resize to speak of)
     await page.waitForTimeout(600);
-    const boxAfter = await page.locator("main canvas").boundingBox();
+    const boxAfter = await page.locator("main canvas").first().boundingBox();
     let again = NaN;
     let winner = "";
     if (ended) {
@@ -8350,10 +8350,10 @@ await smokeBlock("jdm-arena-games", async () => {
   let kept = false;
   let resized = false;
   if (foundSec > 0) {
-    const box0 = await page.locator("main canvas").boundingBox();
+    const box0 = await page.locator("main canvas").first().boundingBox();
     await page.setViewportSize({ width: 800, height: 1300 });
     await page.waitForTimeout(600);
-    const box1 = await page.locator("main canvas").boundingBox();
+    const box1 = await page.locator("main canvas").first().boundingBox();
     resized = !!box0 && !!box1 && (Math.abs(box0.width - box1.width) > 20 || Math.abs(box0.height - box1.height) > 20);
     kept = (await page.getByText(/Found: [\d.]+s/).count()) > 0;
     await page.getByRole("button", { name: /Start Simulator/ }).click();

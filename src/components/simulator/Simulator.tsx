@@ -3005,6 +3005,7 @@ export default function Simulator() {
     if (from && to && from !== to) moveRunClock(from, to, clockClipSec);
   }, [wide, clockClipSec]);
   const worldBoxRef = useRef<HTMLDivElement>(null);
+  const stageLayerRef = useRef<HTMLCanvasElement>(null); // --- plate-redesign --- (the layer over the frame: stageLayer.ts)
   // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
   useEffect(() => {
     const el = worldBoxRef.current;
@@ -5583,10 +5584,13 @@ export default function Simulator() {
               growLook={growLook} // --- loop-foundation ---
               loopHud={loopHudSpec} // --- loop-foundation ---
               ringEscape={ringEscapeLook} // --- ring-escape ---
+              stageLayer={stageLayerRef} // --- plate-redesign ---
               stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner; --- lab-stage-name --- round four M3.3: a Mode Lab game's own)
             />
           )}
           </div>
+          {/* --- plate-redesign --- what the clip has round the canvas' picture: its ground and the head block (stageLayer.ts) */}
+          <canvas ref={stageLayerRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-testid="stage-layer" />
           {/* --- plate-redesign --- (no REC pill over the frame: the bar's solid button with the red dot, the clock's dot and the
               state line say that a clip is recorded) */}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at

@@ -12,10 +12,11 @@ import { recordingTextLayout, type RecordingCrop } from "@/lib/recording/recorde
 import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
-import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
-import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { clipFont, clipFontsLoaded, textFont } from "./clipType"; // --- plate-redesign ---
+import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
 import { paintAround, shrinkHud, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
+import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
@@ -286,6 +287,15 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     const liveRecording = { startMs: 0, width: 0, height: 0 };
     const liveFrame: LiveFrame = { canvas, ctx, nowMs: 0, recording: null, hud: liveHud };
     void primeLiveWatermark();
+    // --- plate-redesign --- the layer over the stage's frame (stageLayer.ts), as a single canvas has it
+    const layerCanvas = propsRef.current.stageLayer?.current;
+    const frameLayer = layerCanvas ? new StageLayer(layerCanvas, canvas) : null;
+    /** The ground in the bars: the arenas' own in the house look, else the page's. */
+    const ground: GroundPainter = (c, width, height, crop) => {
+      const first = slotsRef.current[0]?.renderer;
+      if (first && publishedHead(first.canvas)) first.paintBackground(c, width, height, crop);
+      else painter.paintExport(c, width, height, crop, lookOf(propsRef.current, bgImageRef.current));
+    };
     const gate = new FrameGate(); // --- review fix (performance) ---
     // --- slow-motion --- With the Slow motion switch off the race plays in real time (lib/simulation/realTime.ts RealTimeLanes):
     // one wall clock, one budget and one draw decision for every arena, a debt per arena paid by its own whole steps (a step the
@@ -566,17 +576,20 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       headOnStageRef.current = false;
       stageShrinkRef.current = 1;
       let headBottom = 0; // (the strip's end: 0 with no strip)
+      let stripView: HeadStage | null = null; // (the strip the layer shows over a canvas a recorder reads)
       if (stageHead) {
         const preview = headPreview(W, H, side, oy + side / 2);
-        const strip = !recordingRef.current && now >= headOffUntilRef.current && canvas.width > 0 && canvas.height > 0 ? headStage(W, H, side, oy + side / 2) : null;
-        const ground: GroundPainter = (c, width, height, crop) => slots[0]?.renderer?.paintBackground(c, width, height, crop);
+        const inBar = frameLayer?.hasBar() ?? false; // (the layer holds the hook there, as the clip does)
+        const room = !inBar && canvas.width > 0 && canvas.height > 0 ? headStage(W, H, side, oy + side / 2) : null;
+        const strip = !recordingRef.current && now >= headOffUntilRef.current ? room : null;
+        if (!strip) stripView = room;
         if (strip) {
           shrinkStage(ctx, canvas, strip.shrink, ground);
           stageShrinkRef.current = strip.shrink;
           drawHead(ctx, stageHead, strip.geometry);
           headBottom = strip.bottom;
           headOnStageRef.current = true;
-        } else if (!preview.overSquare) drawHead(ctx, stageHead, preview.geometry);
+        } else if (!inBar && !preview.overSquare) drawHead(ctx, stageHead, preview.geometry);
       }
 
       // --- watermark-everywhere --- The composed frame's last pass: the watermark of a visitor without a Pro licence, once for
@@ -608,6 +621,12 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         stampLiveFrame(liveFrame);
       }
       // --- end watermark-everywhere ---
+      // --- plate-redesign --- the layer over the frame, once the canvas is done: the page's view only, never in a recorded frame
+      if (frameLayer) {
+        const look = lookOf(p, bgImageRef.current);
+        frameLayer.paint({ head: stageHead, strip: stripView, worldWidth: W, ground, groundKey: `${look.type}|${look.colors.join()}|${look.dim}|${look.image?.src ?? ""}|${house}`, faces: clipFontsLoaded() });
+        if (stripView) stageShrinkRef.current = stripView.shrink; // (pictureX(): a pointer follows the picture that is seen)
+      }
 
       // The race's numbers on the element, for tools and the smoke test.
       if (now - lastData >= DATASET_MS) {
@@ -658,7 +677,10 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       if (realTime) lanes.drew(performance.now() - paintStart); // --- review fix --- (the arenas' pictures and the stage's)
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      frameLayer?.dispose(); // --- plate-redesign ---
+    };
   }, [size, world, viewports]);
 
   // The data attributes go with the race.

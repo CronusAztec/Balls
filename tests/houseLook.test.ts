@@ -214,8 +214,9 @@ describe("the canvas' wiring of the house look", () => {
     // the strip comes before the live watermark pass, which is the canvas' last and keeps its own size
     expect(canvas.indexOf("shrinkStage(ctx, canvas, stage.shrink, paintGround);")).toBeLessThan(canvas.indexOf("if (headBottom > 0) hud.topBand(headBottom);"));
     // a recording's first frame is the canvas as it stands: the preview leaves the stage first, and the page waits for that frame
-    expect(canvas).toContain("const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;");
-    expect(canvas).toContain("} else if (headOff && preview.overSquare) {");
+    expect(canvas).toContain("const strip = !offline && !obstacleEditingRef.current && !inBar ? headStage(size.width, size.height, sq, cy) : null;");
+    expect(canvas).toContain("const stage = !recordingRef.current && !headOff ? strip : null;");
+    expect(canvas).toContain("} else if (inBar || (headOff && preview.overSquare)) {"); // (the frame's own bar has the block: stageLayer.ts)
     expect(canvas).toContain("headOffUntilRef.current = performance.now() + HEAD_OFF_MS;");
     const page = read("src/components/simulator/Simulator.tsx");
     const wait = "if (canvasRef.current?.prepareRecording?.()) await waitForDrawnFrame(() => canvasRef.current?.framesDrawn() ?? Infinity, canvasRef.current?.framesDrawn() ?? 0, 500);";

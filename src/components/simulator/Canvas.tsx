@@ -131,7 +131,8 @@ import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunB
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont, verdictWords } from "./clipType";
 import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
+import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
@@ -537,6 +538,8 @@ export interface CanvasProps {
   videoBackground?: VideoBackgroundLayer | null;
   /** --- split-screen --- A split-screen race: its engines, layout and labels (null / one engine = this canvas alone); see splitScreenCanvas.tsx. */
   splitScreen?: SplitScreenCanvasOptions | null;
+  /** --- plate-redesign --- The layer over the stage's frame, where the page has one: the bars' ground, and the clip's head block in the bar (stageLayer.ts). */
+  stageLayer?: React.RefObject<HTMLCanvasElement | null>;
   // --- orb-grid ---
   /**
    * The arenas drawn into one frame (a split-screen arena's canvas gets their count): Bouncing Orbs picks its quality level for
@@ -805,6 +808,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     loopHud = null, // --- loop-foundation ---
     ringEscape = null, // --- ring-escape ---
     stageLabel = "", // --- canvas-label ---
+    stageLayer, // --- plate-redesign ---
   },
   ref,
 ) {
@@ -1519,6 +1523,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const liveEdge = emptyEdgeTextLines();
     const liveRecording = { startMs: 0, width: 0, height: 0 };
     const liveFrame: LiveFrame = { canvas, ctx, nowMs: 0, recording: null, hud: liveHud };
+    const frameLayer = !offline && stageLayer?.current ? new StageLayer(stageLayer.current, canvas) : null; // --- plate-redesign ---
     if (!offline) void primeLiveWatermark();
     void clipFontsReady(); // --- plate-redesign --- (the clip's faces, the Polish file too: the fast export's first frame waits for them, ready())
     // --- plate-redesign --- the house look's props: the settings' own, with the glows off and the walls at the look's weight
@@ -1625,6 +1630,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       bgPainter().paintExport(c, width, height, crop, backgroundLook());
       if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
       if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
+    };
+
+    // --- plate-redesign --- (what those bars are painted from: the layer over the stage's frame paints them again only when it
+    // changes. Fight League's own stage carries its fighters' plates there, which change with the fight)
+    const groundKey = (inLook: boolean) => {
+      const look = backgroundLook();
+      const own = engine.isFightLeagueMode() && !inLook ? framesDrawnRef.current : engine.isBeatMachineMode() && machineLayer.fillsFrame;
+      return `${look.type}|${look.colors.join()}|${look.dim}|${look.image?.src ?? ""}|${engine.getCurrentModeName()}|${own}`;
     };
 
     const draw = (ts?: number) => {
@@ -4901,8 +4914,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // the world, and only while nothing is recorded: a clip's block is drawn by the compositor at export resolution
       // (recorder.ts)
       let headBottom = 0;
+      let stripView: HeadStage | null = null; // (the strip the layer shows over a canvas a recorder reads)
+      const block = endHead();
       {
-        const block = endHead();
         if (block) {
           const sq = Math.min(size.width, size.height);
           const preview = headPreview(size.width, size.height, sq, cy, !recordingRef.current && (size.width - sq) / 2 < 170 ? 52 : 0);
@@ -4911,7 +4925,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // these pixels, and not while obstacles are edited, whose pointers are mapped to the picture at full size)
           // and not on the frames a recording about to start copies as they stand (prepareRecording())
           const headOff = !offline && performance.now() < headOffUntilRef.current;
-          const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
+          // and not where the frame's own layer holds the block, in the bar above the square as in the clip (stageLayer.ts); on
+          // the frames a recorder reads, that layer shows the stage with its strip, so nothing on it moves
+          const inBar = frameLayer?.hasBar() ?? false;
+          const strip = !offline && !obstacleEditingRef.current && !inBar ? headStage(size.width, size.height, sq, cy) : null;
+          const stage = !recordingRef.current && !headOff ? strip : null;
+          if (!stage) stripView = strip;
           headOnStageRef.current = false;
           stageShrinkRef.current = 1;
           if (stage && canvas.width > 0 && canvas.height > 0 /* (a canvas without a size cannot be copied) */) {
@@ -4923,7 +4942,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             ctx.restore();
             headBottom = stage.bottom;
             headOnStageRef.current = true;
-          } else if (headOff && preview.overSquare) {
+          } else if (inBar || (headOff && preview.overSquare)) {
             // (nothing over the picture: the clip's block is the compositor's)
           } else if (!offline && (!preview.overSquare || !recordingRef.current)) {
             ctx.save();
@@ -5035,6 +5054,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
       }
       // --- end watermark-everywhere ---
+      // --- plate-redesign --- the layer over the frame, once the canvas is done: the page's view only, never in a recorded frame
+      if (frameLayer) {
+        frameLayer.paint({ head: block, strip: stripView, worldWidth: size.width, ground: paintGround, groundKey: groundKey(!!block), faces: clipFontsLoaded() });
+        if (stripView) stageShrinkRef.current = stripView.shrink; // (pictureX(): a pointer follows the picture that is seen)
+      }
 
       // FPS estimate
       if (lastFpsSampleRef.current === 0) lastFpsSampleRef.current = now;
@@ -5075,9 +5099,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       window.removeEventListener("resize", resize);
+      frameLayer?.dispose(); // --- plate-redesign ---
       offline?.attach(null); // --- fast-render ---
     };
-  }, [physicsEngine, offline]); // --- fast-render --- (offline)
+  }, [physicsEngine, offline, stageLayer]); // --- fast-render --- (offline)
 
   // --- obstacle-editor --- Backspace / Delete remove the selected obstacle while the run is not going; the selection goes when it starts
   useEffect(() => {
