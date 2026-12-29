@@ -26386,7 +26386,7 @@ await smokeBlock("phone-studio", async () => {
           const cancel = readout?.querySelector("button");
           const r = cancel?.getBoundingClientRect();
           const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return { onTop: !!at && !!cancel?.contains(at), whole: !!r && r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44, frames: /\/(\d+)/.exec(readout?.textContent ?? "")?.[1] ?? null, dock: document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0 };
+          return { onTop: !!at && !!cancel?.contains(at), whole: !!r && r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44, frames: /\/(\d+)/.exec(readout?.querySelector("span[data-export-detail]")?.textContent ?? "")?.[1] ?? null, dock: document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0 };
         });
         await readout.locator("button").tap({ timeout: 5000 }).catch(() => {});
         const back = await p.waitForFunction(() => (document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0) > 0, null, { timeout: 15000 }).then(() => true).catch(() => false);
@@ -26977,8 +26977,11 @@ await smokeBlock("export-result", async () => {
   const near = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 1;
   const still = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && near(s.before?.frame?.bottom, s.after?.frame?.bottom);
   const inView = (g) => !!g?.result && g.result.top >= 0 && g.result.bottom <= g.ih && g.result.left >= 0 && g.result.right <= g.iw && g.sw <= g.iw;
+  // (--- plate-redesign --- with the sheet open the result was a row over the picture's foot: the picture gives it its row now, from
+  // the same top edge, and takes it back when the result is closed)
+  const madeRoom = (s) => near(s.before?.y, s.after?.y) && near(s.before?.frame?.top, s.after?.frame?.top) && s.after?.frame?.bottom <= s.after?.result?.top && s.after.frame.height >= 200 && JSON.stringify(s.closed?.frame) === JSON.stringify(s.before?.frame);
   const fastShown = (s) =>
-    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && still(s) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
+    !s.error && /^jumpingballslive-export\.(mp4|webm)$/.test(s.download?.name ?? "") && s.after?.results === 1 && s.after.result.source === "fast" && inView(s.after) && (s === open ? madeRoom(s) : still(s)) && /^Exported a \d+\.\d s (MP4|WEBM) in/.test(s.after.result.line ?? "") && /^\d+\.\d s · /.test(s.after.result.length ?? "") && s.after.result.name === s.download.name && !/Exported a/.test(s.after.notes);
   const savedAgain = (s) => !!s.again && s.again.name === s.download?.name && s.again.bytes === s.download.bytes && s.again.bytes > 10000 && s.closed?.results === 0;
   const brief = (s) => ({ error: s.error, download: s.download, again: s.again, before: s.before && { y: s.before.y, frame: s.before.frame, dock: s.before.dock }, after: s.after && { y: s.after.y, frame: s.after.frame, transport: s.after.transport, rail: s.after.rail, panel: s.after.panel, pad: s.after.pad, sw: s.after.sw, dock: s.after.dock, notes: s.after.notes.slice(0, 80), result: s.after.result }, closed: s.closed && { results: s.closed.results, dock: s.closed.dock } });
   const laptop = await clip({ width: 1280, height: 720, touch: false, copy: true, shot: "1280x720" });
@@ -26986,7 +26989,7 @@ await smokeBlock("export-result", async () => {
   const phone = await clip({ width: 390, height: 844, free: true, expand: true, toggle: true, shot: "390x844-free" });
   const open = await clip({ width: 390, height: 844, sheet: true, shot: "390x844-sheet" });
   check(
-    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves",
+    "export-result: after a fast export (1280 × 720, 820 × 1180, 390 × 844 with the sheet closed and open) one result is wholly on the screen with the file's name, length and size and the done line, the line under the bar says nothing more, and neither the page nor the stage frame moves (above an open sheet the frame leaves the result its row, and has it back once the result is closed)",
     [laptop, tablet, phone, open].every(fastShown),
     `(${JSON.stringify([laptop, tablet, phone, open].map(brief))})`,
   );
@@ -27004,8 +27007,8 @@ await smokeBlock("export-result", async () => {
   const still0 = (f) => f.name === "none" && f.opacity === "1";
   const fadedIn = (s) => (s === laptop ? !!s.fade && s.fade.parts.length >= 3 && !s.fade.fixed && one(s.fade.row) && s.fade.parts.every(still0) : !!s.fade) && (s === laptop || s.fade.parts.length >= 2) && (s === laptop || (s.fade.fixed ? none(s.fade.row) && s.fade.parts.every(one) : one(s.fade.row) && s.fade.parts.every(none)));
   check(
-    "export-result: the result fades in over 180 ms, its opacity alone (the block in a laptop's notes column, the card with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export",
-    [laptop, tablet, phone, open].every((s) => !s.error && sameFrame(s) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
+    "export-result: the result fades in over 180 ms, its opacity alone (the block in a laptop's notes column, the card with the sheet open, its words and buttons in the dock's place on a phone and a tablet), and the stage frame's rectangle is to the pixel the one before the export (above an open sheet it leaves the result its row)",
+    [laptop, tablet, phone, open].every((s) => !s.error && (s === open ? madeRoom(s) : sameFrame(s)) && fadedIn(s)) && !laptop.fade.fixed && !open.fade.fixed && tablet.fade.fixed && phone.fade.fixed,
     `(${JSON.stringify([laptop, tablet, phone, open].map((s) => ({ error: s.error, fade: s.fade, before: s.before && { y: s.before.y, frame: s.before.frame }, after: s.after && { y: s.after.y, frame: s.after.frame } })))})`,
   );
   // --- steady-desk --- (S3 review) on a phone the result fades in once: opening and closing the settings sheet over it plays
@@ -27037,7 +27040,7 @@ await smokeBlock("export-result", async () => {
     `(${JSON.stringify([tablet, phone].map((s) => brief(s).after))})`,
   );
   check(
-    "export-result: with the sheet open the result is one row over the frame's foot, right above the transport bar and the panel, wholly on the screen",
+    "export-result: with the sheet open the result is one row under the frame, right above the transport bar and the panel, wholly on the screen",
     fastShown(open) && open.after.open && !!open.after.panel && open.after.result.bottom <= open.after.transport.top + 1 && open.after.result.bottom <= open.after.panel.top && open.after.result.top >= open.after.header.bottom && open.after.result.beside && open.after.result.height <= 56 && open.after.result.buttons.every((b) => b.h >= 44),
     `(${JSON.stringify(brief(open).after)})`,
   );

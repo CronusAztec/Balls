@@ -1097,15 +1097,12 @@ dialog.ui-dialog[open] {
     }
     /* (--- plate-redesign --- the done line shows whole on that tap or not at all: cut short it was "· Expo…", which says
        nothing. It stays in the status for a screen reader) */
-    .export-result:not([data-whole]) .export-result-sub {
-      position: relative;
-    }
     .export-result:not([data-whole]) .export-result-line {
-      position: absolute;
+      display: inline-block;
       width: 1px;
       height: 1px;
       overflow: hidden;
-      clip-path: inset(50%);
+      opacity: 0;
     }
   }
   /* --- plate-redesign --- (a phone held sideways: a 9:16 frame of 203 to 240 px) the words above the buttons */
@@ -2246,6 +2243,11 @@ dialog.ui-dialog[open] {
       width: auto;
       margin: 0;
       animation-duration: 0s;
+    }
+    /* (--- plate-redesign --- grown upwards over the bar it covers all of it, not all but the buttons' top edges) */
+    .studio:not(.studio-sheet-open) .export-result[data-whole] {
+      min-height: 105px;
+      border-top: 1px solid var(--color-line);
     }
     .studio:not(.studio-sheet-open) .export-result > * {
       animation: var(--animate-appear);
