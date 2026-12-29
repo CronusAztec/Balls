@@ -4450,7 +4450,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         captionView.clipTimeSec = recordingRef.current ? Math.max(0, now - clipStartRef.current - Math.max(0, cam.getSlowLagMs() - clipLag0Ref.current)) / 1000 : -1;
         captionView.house = house; // --- plate-redesign ---
         captionLayer.draw(ctx, engine, captionOptions, captionView);
-        if (house) handCaptions(captionLayer.head); // --- plate-redesign ---
+        if (house) handCaptions(captionLayer.head, hudSpec ? !hudSpec.house?.title?.trim() : !!hookSpec && !hookSpec.title?.trim()); // --- plate-redesign ---
       } else captionLayer.clear();
 
       // --- bounce-math --- "Show values": the ball that bounced last and every rule's fire count, inside the recorded square (so

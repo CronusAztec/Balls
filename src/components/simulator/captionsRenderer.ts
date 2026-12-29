@@ -29,8 +29,8 @@ import {
   type CaptionRenderOptions,
 } from "@/lib/captions";
 import { TEXT_STACK } from "./clipType"; // --- plate-redesign ---
-import { handCounter, handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign ---
-import { verdictWords } from "@/lib/recording/clipText"; // --- plate-redesign ---
+import { handCounter, handHook, handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { capitalFirst, verdictWords } from "@/lib/recording/clipText"; // --- plate-redesign ---
 
 /**
  * Drawing of the animated captions (lib/captions.ts), created once with the canvas loop. `draw()` runs in screen
@@ -63,6 +63,8 @@ export interface CaptionView extends CaptionBounds {
 
 /** --- plate-redesign --- What a planned clip's captions say in the head block this frame (Canvas.tsx hands it over). */
 export interface CaptionHeadWords {
+  /** The clip's question: from the first frame until the verdict, whatever its captions' own end ("" none). */
+  hook: string;
   /** The count, where the mode has none of its own ("" none). */
   count: string;
   /** The closing words: from the run's first frame on, so a verdict that comes a moment before them is said in them ("" none). */
@@ -75,14 +77,16 @@ export interface CaptionHeadWords {
 
 // --- plate-redesign ---
 /**
- * Hands a planned clip's words to the head block, after everything the mode hands. The mode's own count stands; the clip's is
+ * Hands a planned clip's words to the head block, after everything the mode hands. Its hook takes the place of the mode's own
+ * question, but for `hook` false: a title is typed, or the question is switched off. The mode's own count stands; the clip's is
  * there for a mode without one. The closing words are the verdict from their start on; a mode that has its verdict by then, or a
  * moment before, says it in the clip's words, with its own result beside them, so the words never change while they are read.
  * A verdict that names a side keeps its name, and a question the clip leaves open is answered by the mode's verdict.
  */
-export function handCaptions(words: CaptionHeadWords): void {
+export function handCaptions(words: CaptionHeadWords, hook = true): void {
   const block = headOpen();
   if (!block) return;
+  if (hook && words.hook) handHook(capitalFirst(words.hook, block.locale), block.hookAlpha);
   if (words.count) handCounter(words.count);
   if (!words.end) return;
   if (!block.verdict) {
@@ -91,6 +95,9 @@ export function handCaptions(words: CaptionHeadWords): void {
     block.verdict = { text: verdictWords(words.end, block.locale), alpha: Math.max(block.verdict.alpha ?? 1, words.endIn) };
   }
 }
+
+/** A message on several captions with its next one: a stack at the top reads down, one at the bottom is stacked upwards (lib/bot/planner.ts `inReadingOrder()`). */
+const readOn = (said: string, line: string, position: Caption["position"]) => (!said || !line ? said || line : position === "bottom" ? `${line} ${said}` : `${said} ${line}`);
 // --- end plate-redesign ---
 
 const FONT_FAMILY = TEXT_STACK; // --- plate-redesign --- (the clip's text face, Archivo at its normal width: a caption is a running sentence at a size its author set, as wide and as heavy as it was; clipType.ts)
@@ -217,7 +224,7 @@ export class CaptionLayer {
   /** Where the top stack starts (its first caption's upper edge) and the bottom stack (its first caption's lower edge) this frame, screen px. */
   readonly starts = { top: 0, bottom: 0 };
   /** --- plate-redesign --- The head block's words of this frame (empty outside the house look). */
-  readonly head: CaptionHeadWords = { count: "", end: "", endIn: 0, asks: false };
+  readonly head: CaptionHeadWords = { hook: "", count: "", end: "", endIn: 0, asks: false };
   /** --- watermark-everywhere --- Where the top stack ends (its last caption's lower edge) and the bottom stack (its last caption's upper edge) this frame, screen px – NaN for an empty stack: the live watermark keeps clear of both. */
   readonly stackEdges = { top: Number.NaN, bottom: Number.NaN };
 
@@ -228,7 +235,7 @@ export class CaptionLayer {
 
   // --- plate-redesign ---
   private clearHead() {
-    this.head.count = this.head.end = "";
+    this.head.hook = this.head.count = this.head.end = "";
     this.head.endIn = 0;
     this.head.asks = false;
   }
@@ -272,6 +279,7 @@ export class CaptionLayer {
     let topRoom = 0;
     let centerRoom = 0;
     let bottomRoom = 0;
+    let answer = ""; // --- plate-redesign --- (a closing question's, once it is known)
     for (let i = 0; i < count; i++) {
       const c = captions[i];
       const slot = this.slots[i];
@@ -281,9 +289,12 @@ export class CaptionLayer {
       // --- plate-redesign --- the closing words are known before they are due (the mode's verdict may come a moment earlier)
       const part = view.house ? headPart(c) : null;
       slot.atHead = part !== null;
-      if (part === "end") {
+      // (a long message is planned on two captions, "UPSET! Wonder" over "Woman wins!": the head block says it whole)
+      if (part === "hook") this.head.hook = readOn(this.head.hook, c.text, c.position);
+      else if (part === "end") {
         this.head.asks = c.type === "question";
-        this.head.end = this.head.asks ? (slot.phase.reveal > 0 && c.answer ? captionAnswerText(c.answer, view.winner) : c.text || options.labels.question) : c.text;
+        this.head.end = readOn(this.head.end, c.text || (this.head.asks ? options.labels.question : ""), c.position);
+        if (this.head.asks && slot.phase.reveal > 0 && c.answer) answer = captionAnswerText(c.answer, view.winner);
       }
       if (!phaseVisible(slot.phase)) {
         if (wasVisible) this.summaryDirty = true;
@@ -373,7 +384,7 @@ export class CaptionLayer {
       slot.visible = true;
       if (!wasVisible) this.summaryDirty = true;
       drawn++;
-      // --- plate-redesign --- the head block's words take no room over the picture (a hook's are the head block's hook already)
+      // --- plate-redesign --- the head block's words take no room over the picture (a hook's are there from the first frame)
       if (part !== null) {
         if (part === "count") this.head.count = text;
         else if (part === "end") this.head.endIn = slot.phase.enter;
@@ -385,6 +396,7 @@ export class CaptionLayer {
       else if (c.position === "bottom") bottomRoom += room;
       else centerRoom += room;
     }
+    if (answer) this.head.end = answer; // --- plate-redesign ---
     this.drawn = drawn;
     this.usesTop = topRoom > 0;
     this.usesBottom = bottomRoom > 0;

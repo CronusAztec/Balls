@@ -222,9 +222,12 @@ export function captionSettingsOf(settings: CaptionSettings): CaptionSettings {
   return { captions: settings.captions.map((c) => ({ ...c, style: { ...c.style } })) };
 }
 
-/** What a mode change keeps: the captions (they are overlays, independent of the mode). */
+/**
+ * What a mode change keeps: the captions (they are overlays, independent of the mode). --- plate-redesign --- Not a planned
+ * clip's in the head block (`Caption.head`): they are that run's words, and in another mode "Full." would stand as its verdict.
+ */
 export function captionCarryOver(settings: CaptionSettings): CaptionSettings {
-  return captionSettingsOf(settings);
+  return { captions: captionSettingsOf(settings).captions.filter((c) => !c.head) };
 }
 
 /* ------------------------------------------------------------------ URL form */

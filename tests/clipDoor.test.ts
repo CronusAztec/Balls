@@ -8,9 +8,10 @@ import { runSync } from "@/lib/insights/score";
 import { startSettings, spectrumStart } from "@/lib/studioLooks";
 import { applyTheme, isThemeIntact, lookOf, THEME_LOOK_KEYS } from "@/lib/themes";
 import { settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
-import { editCaption, headPart, parseCaptions, serializeCaptions, type Caption } from "@/lib/captions";
-import { beginHead, emptyHead, endHead, handCounter, handVerdict, type HeadFrame } from "@/lib/recording/headBlock";
-import { handCaptions } from "@/components/simulator/captionsRenderer";
+import { captionCarryOver, defaultCaption, editCaption, headPart, parseCaptions, serializeCaptions, type Caption, type CaptionEngineView } from "@/lib/captions";
+import { beginHead, emptyHead, endHead, handCounter, handHook, handVerdict, type HeadFrame } from "@/lib/recording/headBlock";
+import { CaptionLayer, handCaptions, type CaptionView } from "@/components/simulator/captionsRenderer";
+import { CLIP } from "@/lib/clipLook";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -35,6 +36,23 @@ function planOf(id: string, locale: "en" | "pl" | "es" = "en"): ClipPlan {
   const plan = drain(planTemplateSteps(id, 7, platforms.includes("tiktok") ? "tiktok" : platforms[0], { copy: COPY[locale], locale, world: WORLD, ending: "resolved" }));
   plans.set(key, plan);
   return plan;
+}
+
+/** What the head block says of a clip's captions `sec` seconds into its run, in or out of the house look. */
+function saidAt(s: SimulatorSettings, sec: number, house = true) {
+  const layer = new CaptionLayer();
+  const drawn: string[] = [];
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (own, key) => own[key] ?? (key === "measureText" ? (text: string) => ({ width: 10 * text.length }) : (...args: unknown[]) => void (key === "fillText" && drawn.push(String(args[0])))),
+    set: (own, key, value) => ((own[key] = value), true),
+  }) as unknown as CanvasRenderingContext2D;
+  const engine: CaptionEngineView = {
+    getElapsedMs: () => sec * 1000, isSimulationFinished: () => false, getCircularWalls: () => [], getBrokenWalls: () => new Set(), getBalls: () => [],
+    hasBallEscaped: () => false, getStatsGeneration: () => 1, isShatterMode: () => false, getShatterSegments: () => [],
+  };
+  const view: CaptionView = { width: 1080, height: 1080, insetTop: 0, insetBottom: 0, topMin: 0, bottomMax: 1080, dtMs: 16, clipTimeSec: -1, house };
+  layer.draw(ctx, engine, { captions: s.captions, clipSec: s.recordingDuration, labels: { wall: "[n]/[total]", question: "?" } }, view);
+  return { ...layer.head, drawn };
 }
 
 /** A page in the look `themeId` names. */
@@ -69,13 +87,17 @@ describe("every template's clip in the house look", () => {
     expect(isThemeIntact(s)).toBe(true);
     expect(s.themeId).toBe(HOUSE_THEME_ID);
     expect(s.clipHook).toBe(true);
-    expect(s.loopHudTitle).toBe(plan.hook);
+    expect(s.loopHudTitle).toBe(""); // (the hook is its captions', whole)
+    expect(saidAt(s, 0.2)).toMatchObject({ hook: plan.hook, drawn: [] });
+    expect(s.teams.map((t) => t.name)).toEqual(plan.settings.teams.map((t) => t.name));
+    for (const team of s.teams) expect(Object.values(CLIP)).toContain(team.color);
+    expect(new Set(s.teams.map((t) => t.color)).size).toBe(s.teams.length);
     expect([s.topText, s.bottomText]).toEqual(["", ""]);
     expect(s.captions).toHaveLength(plan.settings.captions.length);
     for (const c of s.captions) expect(headPart(c)).not.toBeNull();
     expect(s.captions.map(({ text, start, end }) => ({ text, start, end }))).toEqual(plan.settings.captions.map(({ text, start, end }) => ({ text, start, end })));
     // the rest is the plan's, field by field
-    const mine = new Set<string>([...HOUSE_LOOK_FIELDS, ...THEME_LOOK_KEYS, "captions", "clipHook", "loopHudTitle", "loopHudSubtitle", "topText", "bottomText"]);
+    const mine = new Set<string>([...HOUSE_LOOK_FIELDS, ...THEME_LOOK_KEYS, "teams", "captions", "clipHook", "loopHudTitle", "loopHudSubtitle", "topText", "bottomText"]);
     for (const key of Object.keys(plan.settings) as (keyof SimulatorSettings)[]) if (!mine.has(key)) expect({ [key]: s[key] }).toEqual({ [key]: plan.settings[key] });
     // the run, its end hold and the Find target are the plan's
     // (the track's `banners` are what the mode writes over the picture itself, which the house look never draws: not the run)
@@ -90,11 +112,37 @@ describe("every template's clip in the house look", () => {
     expect(JSON.stringify(plan)).toBe(before);
   }, 60_000);
 
-  it.each(["pl", "es"] as const)("the %s hooks fit the head block's line whole", (locale) => {
+  it.each(["pl", "es"] as const)("the %s hooks are said whole", (locale) => {
     for (const id of ["get-out-classic", "who-wins-ctf", "who-wins-battle", "who-wins-string-battle", "on-the-beat-collide", "fill-grow"]) {
       const plan = planOf(id, locale);
-      expect(clipAtDoor(plan).loopHudTitle).toBe(plan.hook);
+      expect(saidAt(clipAtDoor(plan), 10).hook).toBe(plan.hook);
     }
+  });
+
+  it("a message planned on two captions is said whole: the hook and the closing words, from the top or the bottom", () => {
+    const pl = planOf("smash-target", "pl");
+    expect(pl.settings.captions.filter((c) => c.start > 0)).toHaveLength(2);
+    const asked = saidAt(clipAtDoor(pl), pl.timing.clipSec - 0.1);
+    expect([asked.end, asked.asks, asked.endIn > 0, asked.drawn]).toEqual(["Jeszcze jedno uderzenie?", true, true, []]);
+    const line = (text: string, start: number, position: Caption["position"]): Caption => ({ ...defaultCaption("text", { text }), start, position, head: true });
+    const s = { ...clipAtDoor(planOf("get-out-classic")), captions: [line("in 31 seconds?", 0, "bottom"), line("Can it escape", 0, "bottom"), line("UPSET! Wonder", 5, "top"), line("Woman wins!", 5, "top")] };
+    expect(saidAt(s, 1)).toMatchObject({ hook: "Can it escape in 31 seconds?", end: "UPSET! Wonder Woman wins!", endIn: 0 });
+    expect(saidAt(s, 1, false).drawn.length).toBeGreaterThan(0); // (another look draws them)
+  });
+
+  it("the cast's colours are the house's, a side recoloured by hand keeps its own", () => {
+    const plan = planOf("who-wins-ctf");
+    expect(clipAtDoor(plan).teams.map((t) => [t.name, t.color])).toEqual([["Blaze", CLIP.vermilion], ["Wave", CLIP.cobalt]]);
+    const own = { ...plan, settings: { ...plan.settings, teams: plan.settings.teams.map((t, i) => (i ? t : { ...t, color: "#123456" })) } };
+    expect(clipAtDoor(own).teams[0].color).toBe("#123456");
+    expect(clipAtDoor(plan, pageIn("neon")).teams).toEqual(plan.settings.teams);
+  });
+
+  it("another mode does not say the clip's words; a caption of the visitor's own goes along", () => {
+    const s = clipAtDoor(planOf("fill-grow"));
+    const mine = defaultCaption("text", { text: "Mine" });
+    expect(captionCarryOver({ captions: [...s.captions, mine] }).captions).toEqual([mine]);
+    expect(captionCarryOver({ captions: planOf("fill-grow").settings.captions }).captions).toHaveLength(planOf("fill-grow").settings.captions.length);
   });
 
   it("the bot look's series label is the quiet line over the hook", () => {
@@ -126,7 +174,7 @@ describe("links", () => {
     const s = clipAtDoor(plan);
     const read = settingsFromSearchParams(settingsToSearchParams(s));
     expect(read.captions).toEqual(s.captions);
-    expect([read.themeId, read.clipHook, read.loopHudTitle]).toEqual([s.themeId, true, plan.hook]);
+    expect([read.themeId, read.clipHook, read.loopHudTitle]).toEqual([s.themeId, true, ""]);
     const planned = settingsFromSearchParams(new URL(plan.shareUrl).searchParams);
     expect(planned.captions).toEqual(plan.settings.captions);
     expect(planned.captions.some((c) => "head" in c)).toBe(false);
@@ -162,7 +210,12 @@ describe("the words in the head block", () => {
     endHead();
     return f;
   };
-  const none = { count: "", end: "", endIn: 0, asks: false };
+  const none = { hook: "", count: "", end: "", endIn: 0, asks: false };
+
+  it("the clip's hook takes the mode's question's place, but not a typed title's", () => {
+    const say = (hook: boolean) => frame(() => { handHook("Will it get out?"); handCaptions({ ...none, hook: "can it escape in 31 seconds?" }, hook); }).hook;
+    expect([say(true), say(false)]).toEqual(["Can it escape in 31 seconds?", "Will it get out?"]);
+  });
 
   it("the closing words are the verdict from their start, never before", () => {
     expect(frame(() => handCaptions({ ...none, end: "FREE!" })).verdict).toBeNull();
