@@ -205,6 +205,11 @@ describe("Pendulum Wave in the house look", () => {
     expect(clock.frame({ finished: true, generation: 1, tick: 9 }, 16)).toBe(16);
     expect(clock.frame({ finished: true, generation: 1, tick: 9 }, 0)).toBe(16);
     expect(clock.frame({ finished: true, generation: 2, tick: 9 }, 16)).toBe(0);
+    // (the engine steps on through a clip's hold, and the mode's tick with it: the held time counts on, or the ring stood still)
+    expect(clock.frame({ finished: true, generation: 2, tick: 10 }, 16)).toBe(16);
+    expect(clock.frame({ finished: true, generation: 2, tick: 11 }, 16)).toBe(32);
+    expect(clock.frame({ finished: false, generation: 2, tick: 1 }, 16)).toBe(0);
+    expect(clock.frame({ finished: true, generation: 2, tick: 2 }, 16)).toBe(0);
 
     const engine = engineOf(START.pendulum);
     const h = beginHouse(SIDE);

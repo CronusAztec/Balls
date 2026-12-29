@@ -331,6 +331,12 @@ describe("the Conveyor Belt in the house look", () => {
     expect(conveyorHouseCounter(view, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: String(view.escaped), unit: `/ ${view.max}`, label: "out" });
     const bowl = { ...view, settings: { ...view.settings, arena: "bowl" as const, freeze: true }, loaded: 5, overflow: 2, frozen: 3 };
     expect(conveyorHouseCounter(bowl, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: "5", unit: `/ ${view.max}`, label: "loaded · 2 spilled · 3 frozen" });
+    // under the verdict: "All out." over the balls, not over "out" again; a run out of time and the other arenas keep their word
+    expect(conveyorHouseCounter(view, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe(view.settings.arena === "rings" && !view.timedOut ? "balls" : "out");
+    const rings = { ...view, settings: { ...view.settings, arena: "rings", freeze: false } } as unknown as typeof view;
+    expect(conveyorHouseCounter({ ...rings, timedOut: false }, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("balls");
+    expect(conveyorHouseCounter({ ...rings, timedOut: true }, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("out");
+    expect(conveyorHouseCounter(bowl, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("loaded · 2 spilled · 3 frozen");
     beginHouse(WORLD.width);
     const { g, drawn } = recorder(WORLD.width);
     new ConveyorLayer().drawOverlay(g, view, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
@@ -524,7 +530,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home }, "0000");');
     expect(canvasSource).toContain("else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));");
     // (a sort that ended with every ball home: the verdict and its whole count through the hold and the remix, so a clip's last frame carries the result)
-    expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });');
+    expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: L.ballsLabel });');
     expect(canvasSource).toContain('else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
     expect(canvasSource).toContain("resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);");
     expect(canvasSource).toContain("resultInParts(mpEnd.value, mpEnd.label);");

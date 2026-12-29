@@ -4107,8 +4107,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- gerald-conveyor --- Conveyor Belt: every ball out (or frozen) / the arena settled (through the hold before the end)
         if (conveyorView && conveyorBannerShown(conveyorView)) { // --- conveyor-all-out --- (E6 review: from the last ball out, with its chord)
           const CV = conveyorBanner(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS);
-          // (--- plate-redesign --- the house look's result is the counter as it ended: "out" over 8 / 8)
-          const cvEnd = conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS);
+          // (--- plate-redesign --- the house look's result is the counter as it ended: "balls" over 8 / 8, as the verdict says "All out.")
+          const cvEnd = conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS, L.ballsLabel);
           resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);
           bigBanner(CV.title, CV.sub, "#a3e635", conveyorBannerAt(conveyorView, size.width, size.height)); // --- end-banner --- (under the bowl and its pile, not over them; --- conveyor-count --- (Lane E, E6) above the rings and the pegs)
         }
@@ -4120,7 +4120,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // ends (the census falls as the balls mix again: the result is the sort's, not the frame's)
         if (csHouse && !replay) {
           const sortedLabel = L.sortedLabel ?? DEFAULT_LABELS.sortedLabel!;
-          if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });
+          if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: L.ballsLabel });
           else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });
         }
         // --- orb-grid --- Bouncing Orbs: every orb at rest (from the last landing, through the hold before the end) / the clip over
