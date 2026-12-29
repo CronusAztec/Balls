@@ -40,7 +40,7 @@ export default function LoopSection({ t, search, matches, settings: s, update }:
   const house = isHouseLook(s);
   const [switchKey, titleKey, lineKey] = house ? CLIP_HOOK_KEYS : LOOP_HUD_KEYS;
   const shown = house ? showsClipHook(s) : s.loopHud;
-  const own = house && hooks.has(s.mode) && (s.mode !== "illusion" || s.ilType === "lines" || s.ilType === "hidden") ? hooks(s.mode) : t("loopHudPlaceholder"); // (Circle Illusion's other two types have questions of their own)
+  const own = house && hooks.has(s.mode) && (s.mode !== "illusion" || s.ilType === "lines" || s.ilType === "whitespace") ? hooks(s.mode) : t("loopHudPlaceholder"); // (Circle Illusion's other two types have questions of their own)
   // --- end plate-redesign ---
   return (
     <div className="space-y-3" data-testid="loop-section" data-whole-loops={s.exportWholeLoops ? "1" : "0"} data-loop-hud={s.loopHud ? "1" : "0"}>

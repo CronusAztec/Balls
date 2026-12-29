@@ -323,6 +323,7 @@ export const SETTING_SEARCH_WORDS: Readonly<Record<string, Record<SearchLocale, 
   videoResolution: { en: "format size vertical aspect recording", pl: "format rozmiar pion proporcje nagrania", es: "formato tamaño vertical proporción de grabación" },
   topText: { en: "hook title headline caption text", pl: "haczyk tytuł nagłówek napis tekst", es: "gancho título titular texto" },
   clipHook: { en: "loop hud hook title headline text", pl: "hud pętli haczyk tytuł nagłówek napis tekst", es: "hud de bucle gancho título titular texto" }, // --- plate-redesign ---
+  clipHookLine: { en: "question loop hud subtitle text", pl: "pytanie hud pętli podtytuł tekst", es: "pregunta hud de bucle subtítulo texto" }, // --- plate-redesign ---
   bottomText: { en: "caption subtitle text", pl: "napis podpis tekst", es: "subtítulo texto" },
   customWatermark: { en: "logo", pl: "logo znak", es: "logo marca" },
   textSize: { en: "font", pl: "czcionka", es: "fuente" },
