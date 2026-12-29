@@ -24,6 +24,13 @@
  * (src/content/gallery.ts), each rendered from the card's query – its settings and pinned seed – at the card's `previewAt` second. GALLERY=1 renders only the gallery, GALLERY=neon-escape,string-art only those cards;
  * with MODES set (and no GALLERY) only mode previews are rendered, with neither both are.
  *
+ * --- plate-redesign --- The tall pictures of the mode pages, public/modes/tall/<en|pl|es>/<mode>.webp (THUMB_TALL_SIZE, 720 × 1280,
+ * under THUMB_TALL_MAX_BYTES): the frame of the card's run at the card's second as its 9:16 clip shows it, its hook, its counter and the free
+ * watermark included (scripts/lib/clip-frames.mjs, which renders as a visitor without Pro). The badge prints the address of the
+ * served build, so build that export for the live address (NEXT_PUBLIC_SITE_DOMAIN=jumpingballslive.com). They are drawn last, with
+ * the cards; TALL=1 draws them alone, TALL=0 leaves them out, TALL_LOCALE=pl,es narrows the languages. A mode page shows its tall
+ * picture as soon as the file is there, and the square one until then.
+ *
  * --- mode-pages --- (E3 review) CARD_LOCALE=pl (or es) renders the card pictures with the page in that language, so the words a
  * mode draws on its canvas (its counters and banners) are Polish or Spanish, into OUT_DIR (default: the system's temp folder)
  * instead of public/modes, and no gallery. (--- plate-redesign --- The social cards no longer read them:
@@ -35,6 +42,7 @@ import os from "os";
 import path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { loadDotEnv } from "./dotenv.mjs";
+import { openClipFrames } from "./lib/clip-frames.mjs"; // --- plate-redesign ---
 import { LICENSE_STORAGE_KEY, installLicenseScript, signTestLicense } from "./lib/test-license.mjs"; // --- mode-thumbnails --- · --- watermark-everywhere ---
 
 loadDotEnv();
@@ -102,9 +110,14 @@ const sweepCamera = process.env.CAMERA ? (([x, y, zoom]) => ({ x, y, zoom }))(pr
 const cardLocale = process.env.CARD_LOCALE || "en";
 if (!["en", "pl", "es"].includes(cardLocale)) throw new Error(`CARD_LOCALE=${cardLocale}: use en, pl or es`);
 const localized = cardLocale !== "en";
+// --- plate-redesign --- the mode pages' tall pictures: with the cards, alone (TALL=1) or not at all (TALL=0)
+const tallOnly = process.env.TALL === "1";
+const renderTall = !sweep && !localized && process.env.TALL !== "0" && (tallOnly || !process.env.GALLERY || !!process.env.MODES);
+const tallLocales = (process.env.TALL_LOCALE || "en,pl,es").split(",").map((l) => l.trim()).filter(Boolean);
+if (tallLocales.some((l) => !["en", "pl", "es"].includes(l))) throw new Error(`TALL_LOCALE=${process.env.TALL_LOCALE}: use en, pl and es`);
 const galleryOnly = !!process.env.GALLERY && !process.env.MODES;
 const galleryIds = process.env.GALLERY && !["1", "all", "true"].includes(process.env.GALLERY) ? process.env.GALLERY.split(",").map((m) => m.trim()).filter(Boolean) : null;
-const renderGallery = (!!process.env.GALLERY || !process.env.MODES) && !sweep && !localized; // --- mode-thumbnails --- (a sweep renders no gallery) · --- mode-pages --- (nor a CARD_LOCALE run)
+const renderGallery = (!!process.env.GALLERY || !process.env.MODES) && !sweep && !localized && !tallOnly; // --- mode-thumbnails --- (a sweep renders no gallery) · --- mode-pages --- (nor a CARD_LOCALE run)
 const outDir = localized ? path.resolve(process.env.OUT_DIR || path.join(os.tmpdir(), `mode-cards-${cardLocale}`)) : path.join(process.cwd(), "public", "modes");
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -183,7 +196,7 @@ const writeDataUrl = (file, dataUrl) => {
 };
 
 // Every mode card of the served site needs a hero moment too (a card whose mode the table lacks stops the run).
-if (!galleryOnly) {
+if (!galleryOnly && !tallOnly) {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const cardModes = await page.$$eval('#modes img[src*="/modes/"]', (imgs) => imgs.map((img) => (/\/modes\/([^/.]+)\.webp/.exec(img.getAttribute("src") || "") || [])[1]).filter(Boolean));
   if (cardModes.length === 0) throw new Error(`No mode cards at ${BASE}/en/ – build the site and serve it first.`);
@@ -196,7 +209,7 @@ if (!galleryOnly) {
 }
 const results = [];
 const failures = [];
-for (const mode of galleryOnly ? [] : modes) {
+for (const mode of galleryOnly || tallOnly ? [] : modes) {
   const entry = hero.HERO_MOMENTS[mode];
   try {
     if (sweep) {
@@ -308,3 +321,39 @@ if (renderGallery) {
 }
 // --- end daily-gallery ---
 await browser.close();
+// --- plate-redesign --- the mode pages' tall pictures, in a browser of their own that holds no licence: a visitor's clip
+if (renderTall) {
+  const clips = await openClipFrames(BASE);
+  const { width, height } = hero.THUMB_TALL_SIZE;
+  const failed = [];
+  let written = 0;
+  let total = 0;
+  try {
+    for (const locale of tallLocales) {
+      const dir = path.join(outDir, "tall", locale);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const mode of modes) {
+        const { seed, atSec } = hero.HERO_MOMENTS[mode];
+        try {
+          const png = await clips.frame({ locale, mode, seed, at: atSec, query: hero.cardQuery(mode), crop: { x: 0, y: 0, width: 1080, height: 1920, outWidth: width, outHeight: height } });
+          const frame = await clips.encode(png, { type: hero.THUMB_TYPE, qualities: hero.THUMB_QUALITIES, maxBytes: hero.THUMB_TALL_MAX_BYTES });
+          if (!frame) throw new Error(`no WebP under the ${hero.THUMB_TALL_MAX_BYTES}-byte budget`);
+          fs.writeFileSync(path.join(dir, `${mode}.webp`), frame.picture);
+          written++;
+          total += frame.picture.length;
+          console.log(`wrote public/modes/tall/${locale}/${mode}.webp (${(frame.picture.length / 1000).toFixed(1)} KB, WebP q${Math.round(100 * frame.quality)}, ${width}×${height}, seed ${seed} at ${atSec} s)`);
+        } catch (err) {
+          failed.push(`${locale}/${mode}`);
+          console.error(`✗ ${locale}/${mode}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+  } finally {
+    await clips.close();
+  }
+  console.log(`${written} tall picture${written === 1 ? "" : "s"}, ${(total / 1000).toFixed(1)} KB in all.`);
+  if (failed.length) {
+    console.error(`Failed: ${failed.join(", ")}.`);
+    process.exit(1);
+  }
+}
