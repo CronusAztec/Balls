@@ -3917,7 +3917,7 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   );
 }
 // --- make-clip-start --- (round two A7, R8) Make me a clip on a mode without a template keeps the mode: on a bare ?mode=lines (the
-// link base's endless white strings) it puts the start look's string art on (rlines, lns, s), runs the page's own Find at its 23.5 s,
+// link base's endless white strings) it puts the start look's string art on (lns, s, in the house look), runs the page's own Find at its 23.5 s,
 // pins the found seed and sets the clip length to the run and the banner's 1.5 s hold, so STRING ART! (the run's 64th string, its
 // end) comes inside the clip. No hook (no cap=), and the note under the button says what the press does
 {
@@ -3933,14 +3933,14 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   // --- make-clip-status --- (round two C6, Q7) the page's one polite live region for a made clip, read with the clip length
   const status = await page.evaluate(() => [...document.querySelectorAll('[data-testid="make-clip-status"]')].map((el) => ({ text: (el.textContent ?? "").trim(), live: el.getAttribute("aria-live"), role: el.getAttribute("role"), atomic: el.getAttribute("aria-atomic") })));
   const query = new URL(page.url()).searchParams;
-  const opened = { mode: query.get("mode"), rlines: query.get("rlines"), lns: query.get("lns"), s: query.get("s"), seed: query.get("seed"), cap: query.get("cap"), clipLength: Number(query.get("dur") ?? "30"), canvas: (await canvasData()).seed ?? null, playing };
+  const opened = { mode: query.get("mode"), rlines: query.get("rlines"), theme: query.get("theme"), lns: query.get("lns"), s: query.get("s"), seed: query.get("seed"), cap: query.get("cap"), clipLength: Number(query.get("dur") ?? "30"), canvas: (await canvasData()).seed ?? null, playing };
   await page.getByRole("button", { name: "8x", exact: true }).click({ timeout: 5000 }).catch(() => {});
   const ended = await page.getByTestId("run-end").waitFor({ timeout: 60000 }).then(() => true).catch(() => false);
   const card = ended ? (await page.getByTestId("run-end").innerText()).replace(/\s+/g, " ") : "";
   const run = Number((/Run over · ([\d.]+)s/.exec(card) || [])[1]);
   check(
     "mode card: Make me a clip on Lines keeps ?mode=lines, plays its string art on a found run with no hook, and String art. ends the run inside the clip with its hold",
-    made && opened.mode === "lines" && opened.rlines === "1" && opened.lns === "64" && opened.s === "700" && !!opened.seed && opened.canvas === opened.seed && opened.cap === null && opened.playing && note === "Finds a run of this mode that ends on time and sets the length, in one press." && ended && run > 10 && run + 1.5 <= opened.clipLength + 0.05 && opened.clipLength - run <= 2.6,
+    made && opened.mode === "lines" && opened.rlines === null && opened.theme === "plate" /* --- plate-redesign --- (its strings in the house colours, no rainbow) */ && opened.lns === "64" && opened.s === "700" && !!opened.seed && opened.canvas === opened.seed && opened.cap === null && opened.playing && note === "Finds a run of this mode that ends on time and sets the length, in one press." && ended && run > 10 && run + 1.5 <= opened.clipLength + 0.05 && opened.clipLength - run <= 2.6,
     `(made ${made}, "${note}", opened ${JSON.stringify(opened)}, "${card.slice(0, 80)}")`,
   );
   // --- make-clip-status --- (round two C6, Q7) a screen reader hears the made clip once it is on the page, its mode and its
@@ -4155,6 +4155,23 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
     const data = await themeCanvasData();
     const corner = await canvasPixel(0.01, 0.01);
     check("theme cards open the Visual section, plain look by default", cards >= 9 && defaultPressed === "true" && data.background === "solid" && data.particleStyle === "confetti" && near(corner, [10, 10, 10], 3), `(${cards} cards, default pressed=${defaultPressed}, bg=${data.background}, particles=${data.particleStyle}, corner ${corner})`);
+  }
+  // --- plate-redesign --- the house look leads the picker, and Reset Category takes the page back to it from any look
+  {
+    const names = (await themeGroup.getByRole("button").allInnerTexts()).slice(0, 2).map((name) => name.trim());
+    await themeGroup.getByRole("button", { name: "Neon", exact: true }).click();
+    await page.waitForTimeout(300);
+    const neon = new URLSearchParams(themeQuery()).get("theme");
+    await page.getByTestId("studio-reset-section").click();
+    await page.waitForTimeout(400);
+    const q = new URLSearchParams(themeQuery());
+    const corner = await canvasPixel(0.01, 0.01);
+    const pressed = await themeGroup.getByRole("button", { name: "Plate", exact: true }).getAttribute("aria-pressed");
+    check(
+      "the house look leads the theme picker, and Reset Category goes back to it whole from Neon",
+      names.join() === "Plate,Spectrum" && neon === "neon" && q.get("theme") === "plate" && q.get("bc") === "#ff5a36" && q.get("cc") === "#e9e7e0" && q.get("lc") === "#e9e7e0" && !q.has("bgt") && !q.has("ps") && q.get("rwalls") === "0" && pressed === "true" && near(corner, [11, 11, 13], 3),
+      `(${names.join()}, ${neon}, ${q}, Plate pressed=${pressed}, corner ${corner})`,
+    );
   }
   await themeGroup.getByRole("button", { name: "Sunset", exact: true }).click();
   await page.waitForTimeout(400);
@@ -16594,14 +16611,14 @@ await smokeBlock("studio-looks", async () => {
     await p.locator('dialog [data-mode-card="target"]').click();
     const pickedSeed = await p.waitForFunction(() => document.querySelector("main canvas")?.getAttribute("data-seed") === "6", null, { timeout: 15000 }).then(() => true).catch(() => false);
     await p.waitForTimeout(600);
-    const picked = { mode: query().get("mode"), tt: query().get("tt"), r: query().get("r"), tc: query().get("tc"), seed: query().get("seed") };
+    const picked = { mode: query().get("mode"), tt: query().get("tt"), r: query().get("r"), tc: query().get("tc"), seed: query().get("seed"), theme: query().get("theme") };
     check(
       "card looks: the picker's card of another mode switches to the look its picture shows, on the picture's seed, at the page's pace",
-      picked.mode === "target" && picked.tt === "1.6" && picked.r === "11" && picked.tc === "7" /* (--- pace-as-look --- round two A4a: the page's seven targets, written out: the link base's are ten) */ && picked.seed === "6" && pickedSeed,
+      picked.mode === "target" && picked.tt === "1.6" && picked.r === "11" && picked.tc === "7" /* (--- pace-as-look --- round two A4a: the page's seven targets, written out: the link base's are ten) */ && picked.seed === "6" && pickedSeed && picked.theme === "plate" /* --- plate-redesign --- (a mode picked on the page is in the house look) */,
       `(${JSON.stringify(picked)}, canvas seed ${await canvasSeed()})`,
     );
-    // 3. the Looks row: Plain (a bare visit's start look) pressed, a gallery look goes on, Undo takes it back. (Ring Ladder plays
-    // Classic's start look: it is Plain, shown once.)
+    // 3. the Looks row: Plain (a bare visit's start look, in the house look) pressed, a gallery look goes on, Undo takes it back.
+    // (--- plate-redesign --- Ring Ladder plays Classic's start look in its rainbow colours: a look of its own since Plain is Plate.)
     await p.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
     await ready();
     await p.waitForTimeout(400);
@@ -16610,18 +16627,18 @@ await smokeBlock("studio-looks", async () => {
         const box = document.querySelector('#studio-block-mode [data-testid="studio-looks"]');
         return { heading: box?.querySelector("h3")?.textContent ?? null, chips: [...(box?.querySelectorAll("[data-look]") ?? [])].map((b) => `${b.getAttribute("data-look")}:${b.getAttribute("aria-pressed")}`), active: box?.getAttribute("data-look-active") ?? null, names: [...(box?.querySelectorAll("[data-look]") ?? [])].map((b) => (b.textContent ?? "").trim()) };
       });
-    const before = await row();
+    const before = { ...(await row()), theme: query().get("theme") };
     await p.locator('[data-testid="studio-looks"] [data-look="neon-escape"]').click();
     await p.waitForFunction(() => new URL(location.href).searchParams.get("theme") === "neon", null, { timeout: 5000 }).catch(() => {});
     const on = { ...(await row()), theme: query().get("theme"), wc: query().get("wc") };
     await p.waitForTimeout(900);
     await p.getByTestId("studio-undo").click();
-    await p.waitForFunction(() => !new URL(location.href).searchParams.has("theme"), null, { timeout: 5000 }).catch(() => {});
+    await p.waitForFunction(() => new URL(location.href).searchParams.get("theme") === "plate", null, { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(300);
     const undone = { ...(await row()), theme: query().get("theme"), wc: query().get("wc") };
     check(
       "studio looks: the Mode block's Looks row lists Plain, As pictured, the gallery's and the daily look; a look goes on and Undo takes it back to Plain",
-      before.heading === "Looks" && before.names.slice(0, 2).join() === "Plain,As pictured" && before.chips.join() === "plain:true,card:false,neon-escape:false,daily:false" && before.active === "plain" && on.active === "neon-escape" && on.theme === "neon" && on.wc === "8" && undone.active === "plain" && undone.theme === null && undone.wc === null,
+      before.heading === "Looks" && before.names.slice(0, 2).join() === "Plain,As pictured" && before.chips.join() === "plain:true,card:false,neon-escape:false,ring-ladder:false,daily:false" && before.active === "plain" && before.theme === "plate" && on.active === "neon-escape" && on.theme === "neon" && on.wc === "8" && undone.active === "plain" && undone.theme === "plate" && undone.wc === null,
       `(before ${JSON.stringify(before)}, on ${JSON.stringify(on)}, undone ${JSON.stringify(undone)})`,
     );
     // 4. Make me a clip: a planned clip opens playing, with a hook, a pinned seed and its length; Another plans the next one
@@ -16811,14 +16828,14 @@ await smokeBlock("studio-looks", async () => {
     await ready();
     const atLoad = await p.waitForFunction(() => document.querySelector('[data-testid="make-clip"]')?.getAttribute("data-make-state") === "made", null, { timeout: 45000 }).then(() => true).catch(() => false);
     await p.waitForTimeout(500);
-    const loaded = { mode: query().get("mode"), make: query().get("make"), seed: query().get("seed"), canvas: await canvasSeed(), cap: (query().get("cap") ?? "").length, rlines: query().get("rlines"), lns: query().get("lns"), ready: ((await p.getByTestId("make-clip").textContent().catch(() => "")) ?? "").trim() /* --- make-clip-start --- (A-g4 review) Another clip over its found run. --- plate-redesign --- (the Mode group's button says it: the stage has no ready screen at this width) */, stage: await p.getByTestId("make-clip-ready").count(), state: ((await p.locator('.stage-notes [data-testid="stage-state"]').textContent().catch(() => "")) ?? "").trim() };
+    const loaded = { mode: query().get("mode"), make: query().get("make"), seed: query().get("seed"), canvas: await canvasSeed(), cap: (query().get("cap") ?? "").length, rlines: query().get("rlines"), theme: query().get("theme"), lns: query().get("lns"), ready: ((await p.getByTestId("make-clip").textContent().catch(() => "")) ?? "").trim() /* --- make-clip-start --- (A-g4 review) Another clip over its found run. --- plate-redesign --- (the Mode group's button says it: the stage has no ready screen at this width) */, stage: await p.getByTestId("make-clip-ready").count(), state: ((await p.locator('.stage-notes [data-testid="stage-state"]').textContent().catch(() => "")) ?? "").trim() };
     await p.goto(`${BASE}/en/simulator/?daily=1`, { waitUntil: "networkidle" });
     await ready();
     await p.waitForTimeout(800);
     const daily = { disabled: await p.getByTestId("make-clip").isDisabled().catch(() => null), ready: await p.getByTestId("make-clip-ready").count() };
     check(
       "make a clip: ?make=1 sets a clip up as the page opens (Lines has no template: its string art on a found run, no hook, Another clip on the Mode group's button, the state line ready with the found length), and a daily challenge offers none",
-      atLoad && loaded.mode === "lines" && loaded.rlines === "1" && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && loaded.stage === 0 && /^Ready to start simulation for [\d.]+s$/.test(loaded.state) && daily.disabled === true && daily.ready === 0,
+      atLoad && loaded.mode === "lines" && loaded.rlines === null && loaded.theme === "plate" /* --- plate-redesign --- (its strings in the house colours, no rainbow) */ && loaded.lns === "64" && loaded.make === null && !!loaded.seed && loaded.canvas === loaded.seed && loaded.cap === 0 && loaded.ready === "Another clip" && loaded.stage === 0 && /^Ready to start simulation for [\d.]+s$/.test(loaded.state) && daily.disabled === true && daily.ready === 0,
       `(${JSON.stringify(loaded)}, daily ${JSON.stringify(daily)})`,
     );
     // 6. in Polish: the card's link, the row's heading and names, the button
@@ -22653,6 +22670,8 @@ await smokeBlock("ellipse-foci", async () => {
   // --- low-findings-2 --- Focus Shot picked from the mode cards on a page still wearing Classic's own background shows its own
   // navy page on the first switch (the link carries no other background, the canvas' edge is the navy), and Classic picked
   // back gets its own page again; a background someone picked would still carry over (tests/themes.test.ts)
+  // --- plate-redesign --- so it is for a visitor who picked Spectrum, the modes' own colours; on a bare link nobody restyled, a
+  // mode picked on the page opens in the house look, whose ground is every mode's, and stays in it on the way back
   await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
   const edge = () =>
     page.evaluate(() => {
@@ -22667,17 +22686,30 @@ await smokeBlock("ellipse-foci", async () => {
     await page.getByTestId("stage-strip").getByRole("button").first().click();
     await page.locator(`dialog [data-mode-card="${mode}"]`).first().click();
   };
-  await pickCardOf("ellipseFoci").catch(() => {});
-  await page.waitForFunction(() => new URLSearchParams(location.search).get("mode") === "ellipseFoci", null, { timeout: 10_000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  const there = { query: new URLSearchParams(page.url().split("?")[1] || ""), edge: await edge() };
-  await pickCardOf("classic").catch(() => {});
-  await page.waitForFunction(() => new URLSearchParams(location.search).get("mode") === "classic", null, { timeout: 10_000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  const back = { query: new URLSearchParams(page.url().split("?")[1] || ""), edge: await edge() };
+  const thereAndBack = async () => {
+    await pickCardOf("ellipseFoci").catch(() => {});
+    await page.waitForFunction(() => new URLSearchParams(location.search).get("mode") === "ellipseFoci", null, { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const there = { query: new URLSearchParams(page.url().split("?")[1] || ""), edge: await edge() };
+    await pickCardOf("classic").catch(() => {});
+    await page.waitForFunction(() => new URLSearchParams(location.search).get("mode") === "classic", null, { timeout: 10_000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    return { there, back: { query: new URLSearchParams(page.url().split("?")[1] || ""), edge: await edge() } };
+  };
+  const house = await thereAndBack();
+  await page.goto(`${BASE}/en/simulator/?mode=classic`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Visual Effects/ }).click();
+  await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: "Spectrum", exact: true }).click();
+  await page.waitForTimeout(300);
+  const { there, back } = await thereAndBack();
   const near = (rgb, want) => !!rgb && rgb.every((v, i) => Math.abs(v - want[i]) <= 3);
   check(
-    "Focus Shot picked from the mode cards shows its own navy page on the first switch, and Classic picked back its own page",
+    "Focus Shot picked from the mode cards on a bare link opens in the house look, its ground at the canvas' edge, and so does Classic picked back",
+    [["ellipseFoci", house.there], ["classic", house.back]].every(([mode, at]) => at.query.get("mode") === mode && at.query.get("theme") === "plate" && at.query.get("bg1") === "#0b0b0d" && near(at.edge, [11, 11, 13])),
+    `(${JSON.stringify({ there: { query: house.there.query.toString(), edge: house.there.edge }, back: { query: house.back.query.toString(), edge: house.back.edge } })})`,
+  );
+  check(
+    "with Spectrum picked, Focus Shot picked from the mode cards shows its own navy page on the first switch, and Classic picked back its own page",
     there.query.get("mode") === "ellipseFoci" && !there.query.has("bg1") && !there.query.has("bgt") && near(there.edge, [6, 9, 18]) && back.query.get("mode") === "classic" && !back.query.has("bg1") && near(back.edge, [10, 10, 10]),
     `(${JSON.stringify({ there: { query: there.query.toString(), edge: there.edge }, back: { query: back.query.toString(), edge: back.edge } })})`,
   );

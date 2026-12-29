@@ -2,6 +2,7 @@ import type { ModeId } from "@/lib/physics/types";
 import type { SimulatorSettings } from "@/lib/settings";
 import { HOOPS_LOOK } from "@/lib/physics/hoopsFields"; // --- finales-in-clip ---
 import { drawingMachineLook } from "@/lib/physics/drawingMachineFields"; // --- finales-in-clip ---
+import { THEME_LOOK_KEYS } from "@/lib/themes"; // --- plate-redesign --- (the colours of a look are never its run)
 import { BULLSEYE_LAST_SHOT } from "@/lib/physics/modes/bullseye"; // --- finales-in-clip --- (review fix)
 
 /*
@@ -194,6 +195,9 @@ const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "rainbowLines", // lines
   "sbBadge", // --- string-battle-first-look --- (round four M1.1, D4: String Battle's start look leaves its badge off; the engine never reads it)
   "mzTrailOwn", // --- maze-own-trails --- (round four M1.2, D12: the Maze's start look paints each racer's own colour; the engine only hands it to the drawing)
+  // --- plate-redesign --- the theme, its colours and its background: the same run in every theme (tests/startLookPlate.test.ts), so
+  // a visitor who picks Neon on a start look keeps its Find target and its paced ending, and Reset Category still knows the run
+  ...THEME_LOOK_KEYS,
 ]);
 /** --- find-target-follows --- (A-g1 review) Whether a field of a pace or a start look is its look, not its run (`LOOK_ONLY_FIELDS`). */
 export function isLookOnlyField(key: string): boolean {

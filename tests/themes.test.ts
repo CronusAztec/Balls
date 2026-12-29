@@ -7,7 +7,7 @@ import { BURST_RECIPES, PARTICLE_STYLES, STYLE_PALETTES, spawnStyledBurst } from
 import type { Particle, PhysicsConfig } from "@/lib/physics/types";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
-import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (A-g1 review: a start look's background is the mode's own)
+import { modeChangeStart, spectrumStart, startSettings } from "@/lib/studioLooks"; // --- pace-as-look --- (A-g1 review: a start look's background is the mode's own)
 import {
   THEMES,
   THEME_LOOK_KEYS,
@@ -248,20 +248,24 @@ describe("theme settings", () => {
   // --- pace-as-look --- (A-g1 review) the old mode's start look is its own too: the page starts Spinning Hoops and Drawing
   // Machines on their night (their start looks'), so leaving one for Classic gives Classic its own page, not the night
   it("give way to the new mode's own page when the background is still the old mode's start look", () => {
-    const switchTo = (from: SimulatorSettings, mode: SimulatorSettings["mode"]) => ({ ...startSettings(mode), ...modeChangeCarryOver(from, [defaultSettings(from.mode), startSettings(from.mode)]) });
+    // --- plate-redesign --- the start look is the house look since, whose ground is every mode's: the page's own switch
+    // (lib/studioLooks.ts modeChangeStart). A page in the mode's own colours (the Spectrum card) keeps the old rule, below.
     for (const mode of ["hoops", "drawingMachine"] as const) {
-      expect(startSettings(mode).backgroundColors, mode).not.toEqual(defaultSettings(mode).backgroundColors);
-      const there = switchTo(startSettings(mode), "classic");
-      expect([mode, there.backgroundType, there.backgroundColors]).toEqual([mode, startSettings("classic").backgroundType, startSettings("classic").backgroundColors]);
+      expect(modeChangeStart("classic", startSettings(mode)), mode).toEqual(startSettings("classic"));
+      expect(spectrumStart(mode).backgroundColors, mode).not.toEqual(defaultSettings(mode).backgroundColors);
+      const there = modeChangeStart("classic", spectrumStart(mode), true);
+      expect([mode, there.backgroundType, there.backgroundColors]).toEqual([mode, spectrumStart("classic").backgroundType, spectrumStart("classic").backgroundColors]);
       expect(settingsToSearchParams(there).get("bg1"), mode).toBeNull();
       // its link base's background gives way as before
-      expect(switchTo(defaultSettings(mode), "classic").backgroundColors, mode).toEqual(startSettings("classic").backgroundColors);
+      expect(modeChangeStart("classic", defaultSettings(mode), true).backgroundColors, mode).toEqual(spectrumStart("classic").backgroundColors);
     }
     // before, with the link base alone: Classic opened on the Hoops night (bg1=#0b1020)
-    expect(modeChangeCarryOver(startSettings("hoops"), defaultSettings("hoops")).backgroundColors).toEqual(["#0b1020", "#0b1020"]);
-    // a background someone picked still carries over
-    const picked = { ...startSettings("hoops"), backgroundColors: ["#112233", "#112233"] };
-    expect(switchTo(picked, "classic").backgroundColors).toEqual(["#112233", "#112233"]);
+    expect(modeChangeCarryOver(spectrumStart("hoops"), defaultSettings("hoops")).backgroundColors).toEqual(["#0b1020", "#0b1020"]);
+    // a background someone picked still carries over, in the house look and without a theme
+    for (const from of [startSettings("hoops"), spectrumStart("hoops")]) {
+      const picked = { ...from, backgroundColors: ["#112233", "#112233"] };
+      expect(modeChangeStart("classic", picked).backgroundColors).toEqual(["#112233", "#112233"]);
+    }
   });
 
   it("colour the particles with the scene only while a theme is picked", () => {

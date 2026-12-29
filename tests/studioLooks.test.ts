@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyTheme, lookOf } from "@/lib/themes"; // --- plate-redesign ---
 import { routing } from "@/i18n/routing";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { defaultSettings, settingsFromSearchParams, type SimulatorSettings } from "@/lib/settings";
@@ -24,7 +25,12 @@ import es from "../messages/es.json";
  */
 
 const pairs = (query: string) => [...new URLSearchParams(query).entries()];
-const startLook = (mode: ModeId): SimulatorSettings => ({ ...defaultSettings(mode), ...clipStartSettings(mode) });
+const startLook = (mode: ModeId): SimulatorSettings => applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"); // --- plate-redesign --- drawn in the house look
+/** A card's link read as the wall opens it, in the look of a page on `look` when the card has no colours of its own. */
+const cardOn = (id: ModeId, look: SimulatorSettings): SimulatorSettings => {
+  const wall = settingsFromSearchParams(new URLSearchParams(cardQuery(id)));
+  return wall.themeId === "" ? { ...wall, ...lookOf(look) } : wall;
+};
 
 describe("the mode cards' links (card-looks)", () => {
   it("open every mode with the shared look, the card's settings and the picture's seed unless the card leaves it out", () => {
@@ -130,12 +136,12 @@ describe("the select-mode event's detail (card-looks)", () => {
       expect(seed, id).toBe(HERO_MOMENTS[id].cardSeed === false ? null : HERO_MOMENTS[id].seed);
       const base = defaultSettings(id);
       const opened = { ...base, ...patch };
-      expect(opened, id).toEqual(settingsFromSearchParams(new URLSearchParams(cardQuery(id))));
+      expect(opened, id).toEqual(cardOn(id, base));
       // --- pace-as-look --- (round two A3a) a key of the patch differs from the link base or from the start look the page is in,
       // and on the start look the patch opens the card's own run (the picker plays what the wall's card link plays)
       const start = startLook(id);
       for (const key of Object.keys(patch) as (keyof SimulatorSettings)[]) expect([patch[key], patch[key]], `${id} ${key}`).not.toEqual([base[key], start[key]]);
-      expect({ ...start, ...patch }, id).toEqual(settingsFromSearchParams(new URLSearchParams(cardQuery(id))));
+      expect({ ...start, ...patch }, id).toEqual(cardOn(id, start));
       expect(opened.showTrails && opened.showGlow, id).toBe(true);
     }
   });
@@ -169,10 +175,12 @@ describe("the studio's Looks row (studio-looks)", () => {
     }
   });
 
-  it("Plain is the page's start look, any other look its link read on the mode's link base", () => {
+  it("Plain is the page's start look, the card's look what its card opens from the picker, any other its link read on the mode's link base", () => {
     expect(lookSettings("classic", { kind: "plain", query: "" })).toEqual(startLook("classic"));
     expect(lookSettings("pendulum", { kind: "card", query: "pwn=20" }).pwCount).toBe(20);
-    expect(lookSettings("pendulum", { kind: "card", query: "" })).toEqual(defaultSettings("pendulum"));
+    expect(lookSettings("pendulum", { kind: "card", query: "" })).toEqual(applyTheme(defaultSettings("pendulum"), "plate")); // --- plate-redesign ---
+    expect(lookSettings("pendulum", { kind: "gallery", query: "" })).toEqual(defaultSettings("pendulum"));
+    for (const id of MODE_IDS) expect(lookSettings(id, { kind: "card", query: cardQuery(id) }), id).toEqual(cardOn(id, startLook(id)));
   });
 
   it("every look of every mode goes on by its patch, shows as the one on, and Plain takes the row's fields back to the start look", () => {

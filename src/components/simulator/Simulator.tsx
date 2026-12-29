@@ -61,7 +61,7 @@ import { ToneGenerator, type MusicSettings } from "@/lib/audio/toneGenerator";
 import { loadMidiFrequencies, parseMidiToFrequencies } from "@/lib/audio/midi";
 import { SONGS } from "@/lib/audio/songs";
 import { EXPORT_BASE_NAME, VideoRecorder } from "@/lib/recording/recorder";
-import { modeChangeCarryOver, particlePalette, themeById } from "@/lib/themes"; // --- themes
+import { particlePalette, themeById } from "@/lib/themes"; // --- themes
 import { FINDER_DEPTH_BUDGET_MS, findSimulation, runNeverFinishes, seedSurvivesResize, type FinderResult } from "@/lib/simulation/finder";
 import { characterOf, characterRenderOptions } from "@/lib/character/character"; // --- gerald-faces ---
 import type { ChirpKind } from "@/lib/audio/characterVoice"; // --- gerald-faces ---
@@ -163,8 +163,8 @@ import { MultiArenaRunner, arenaPhysicsConfig, findArenaSeeds, playArenaSound, t
 import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { flClipStore } from "@/lib/audio/flClips"; // --- fl-overhaul --- (Stage 4) the custom clips, on this device only
 import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOver, withArenaSeeds } from "@/lib/splitScreen";
-import { clipFindTarget, clipPacingFindSec, clipStartSettings, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
-import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
+import { clipFindTarget, clipPacingFindSec, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
+import { cardLinkPatch, modeChangeStart, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
 import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
@@ -216,7 +216,6 @@ import { bounceMathCarryOver, bounceMathConfigOf, sameRules, type BounceMathConf
 import type { BounceMathPanelProps } from "./sections/BounceMathSection";
 import {
   RANGES,
-  defaultSettings,
   loadPresets,
   presetToLiveSettings,
   resolutionToSize,
@@ -399,7 +398,7 @@ export default function Simulator() {
     const params = new URLSearchParams(searchParams.toString());
     const linked = settingsFromSearchParams(params);
     // --- clip-start --- (review fix B2) a bare studio visit starts Classic in its start look (a link is read as it was written)
-    return isBareStudioVisit(params, settingsToSearchParams(linked).toString()) ? { ...linked, ...clipStartSettings(linked.mode) } : linked;
+    return isBareStudioVisit(params, settingsToSearchParams(linked).toString()) ? startSettings(linked.mode) : linked; // (--- plate-redesign --- in the house look)
   });
   const [engineReady, setEngineReady] = useState(false);
   const [isStarted, setIsStarted] = useState(false);
@@ -516,7 +515,10 @@ export default function Simulator() {
   // first client render agree
   const recordingSupported = useSyncExternalStore(subscribeNever, () => VideoRecorder.isSupported(), () => false);
 
+  // --- plate-redesign --- the visitor put the page in a look without a theme (the Spectrum card, a saved look): a mode change keeps it
+  const plainLookChosenRef = useRef(false);
   const update = useCallback((patch: Partial<SimulatorSettings>) => {
+    if (patch.themeId === "") plainLookChosenRef.current = true; // --- plate-redesign ---
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
@@ -2536,8 +2538,10 @@ export default function Simulator() {
       audioRef.current?.getSlicer().reset();
       audioRef.current?.resetBeatGrid();
       const fresh = {
-        ...defaultSettings(mode),
-        ...clipStartSettings(mode), // --- clip-start --- (review fix B2) a mode picked on the page starts in its start look
+        // --- clip-start --- (review fix B2) a mode picked on the page starts in its start look --- themes: a theme on the page (Plate,
+        // or the one the visitor picked), its colours, the background and the particles carry over (--- low-findings-2 --- a
+        // background still the old mode's default gives way to the new mode's own; --- plate-redesign --- lib/studioLooks.ts)
+        ...modeChangeStart(mode, themeLookRef.current, plainLookChosenRef.current),
         ...musicSettingsOf(settings),
         recordingResolution: settings.recordingResolution,
         watermarkText: settings.watermarkText,
@@ -2557,7 +2561,6 @@ export default function Simulator() {
         musicStartOffset: settings.musicStartOffset,
         ...characterOf(settings), // --- gerald-faces --- the character follows the ball into every mode
       };
-      Object.assign(fresh, modeChangeCarryOver(themeLookRef.current, [defaultSettings(themeLookRef.current.mode), startSettings(themeLookRef.current.mode)])); // --- themes: the background, particles and a picked theme's colours carry over (--- low-findings-2 --- a background still the old mode's default gives way to the new mode's own; --- pace-as-look --- A-g1 review: its start look's too)
       Object.assign(fresh, teamCarryOver(themeLookRef.current)); // --- teams --- the roster (and so its balls) and the scoreboard switches carry over
       Object.assign(fresh, obstacleSettingsOf(themeLookRef.current)); // --- obstacle-editor --- the obstacle layout and bumper boost carry over
       Object.assign(fresh, exitSplatCarryOver(themeLookRef.current)); // --- gerald-exit-splat --- the exit behaviour and the splat barrier carry over (ring modes)

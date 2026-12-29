@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
+import { modeChangeStart } from "@/lib/studioLooks"; // --- plate-redesign ---
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { MODE_IDS, type ModeId, type PhysicsConfig } from "@/lib/physics/types";
 import { PhysicsEngine } from "@/lib/physics/engine";
@@ -89,7 +90,8 @@ describe("the Slow motion setting (--- slow-motion ---)", () => {
     const start = page.indexOf("  const changeMode = useCallback(");
     expect(start).toBeGreaterThan(0);
     const body = page.slice(start, page.indexOf("setSettings(fresh);", start));
-    expect(body).toContain("...defaultSettings(mode),");
+    expect(body).toContain("...modeChangeStart(mode, themeLookRef.current, plainLookChosenRef.current),"); // --- plate-redesign --- (the mode's defaults, its start look and the look the page keeps: lib/studioLooks.ts)
+    expect(modeChangeStart("portal", off("classic")).slowMotion).toBe(defaultSettings("portal").slowMotion);
     expect(body).toContain("fresh.unlimited = themeLookRef.current.unlimited;");
     expect(body).toContain("fresh.slowMotion = themeLookRef.current.slowMotion;");
     // the carried value is what the next mode's link says: smo=0 stays in it

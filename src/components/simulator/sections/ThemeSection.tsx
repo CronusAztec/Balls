@@ -4,8 +4,9 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import Tooltip from "../Tooltip";
 import { dropZone, Searchable, Slider, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
-import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look ---
-import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, plainLookPatch, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
+import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { spectrumPatch } from "@/lib/studioLooks"; // --- plate-redesign ---
+import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
 
 import { IconClose, IconUpload } from "@/components/ui/icons"; // --- site-redesign ---
 /** The background picture uploaded in this session (a data: URL kept in memory, like the ball image). */
@@ -49,12 +50,15 @@ export function backgroundCss(type: "solid" | "gradient", colors: readonly strin
 /** The ring of a look whose walls are the rainbow's. */
 export const RAINBOW_RING: CSSProperties = { background: "conic-gradient(#f43f5e, #facc15, #4ade80, #22d3ee, #818cf8, #f43f5e)", WebkitMask: "radial-gradient(circle, transparent 11px, #000 12px)", mask: "radial-gradient(circle, transparent 11px, #000 12px)" };
 
-/** A small preview of a look: the background, a ring in the wall colour and the two balls. */
-export function Swatch({ background, ring, ball, ball2, className = "h-10" }: { background: string; ring: CSSProperties; ball: string; ball2: string; className?: string }) {
+/** The house look's theme (--- plate-redesign --- the start look: the picker's first card). */
+const HOUSE_THEME = themeById(HOUSE_THEME_ID)!;
+
+/** A small preview of a look: the background, a ring in the wall colour and the two balls (`glow`: a look that is not drawn flat). */
+export function Swatch({ background, ring, ball, ball2, className = "h-10", glow = false }: { background: string; ring: CSSProperties; ball: string; ball2: string; className?: string; glow?: boolean }) {
   return (
     <span className={`relative block w-full overflow-hidden border border-line ${className}`} style={{ background }} aria-hidden="true">
       <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full" style={ring} />
-      <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball, boxShadow: `0 0 4px ${ball}` }} />
+      <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball, ...(glow ? { boxShadow: `0 0 4px ${ball}` } : {}) }} />
       <span className="absolute left-1/2 top-1/2 translate-x-[2px] translate-y-[1px] w-1.5 h-1.5 rounded-full" style={{ background: ball2 }} />
     </span>
   );
@@ -86,7 +90,16 @@ export function ThemeCards({ t, search, matches, settings: s, update }: Omit<The
   const intact = isThemeIntact(s);
   const edited = !!themeById(s.themeId) && !intact;
   const pickTheme = (theme: Theme) => update(themePatch(theme, s));
-  const pickDefault = () => update(plainLookPatch(s, startSettings(s.mode))); // --- pace-as-look --- the start look's own look
+  const pickSpectrum = () => update(spectrumPatch(s)); // --- plate-redesign --- the mode's own colours; the start look is Plate
+  // (--- plate-redesign --- the house look is drawn flat, so its card is too)
+  const themeCard = (theme: Theme) => {
+    const glow = theme !== HOUSE_THEME;
+    return (
+      <ThemeCard key={theme.id} label={t(theme.nameKey)} selected={s.themeId === theme.id} edited={s.themeId === theme.id && edited} onClick={() => pickTheme(theme)}>
+        <Swatch background={backgroundCss(theme.background.type, theme.background.colors)} ring={{ border: `2px solid ${theme.circleColor}`, ...(glow ? { boxShadow: `0 0 6px ${theme.circleColor}66` } : {}) }} ball={theme.ballColor} ball2={theme.ballColor2} glow={glow} />
+      </ThemeCard>
+    );
+  };
   return (
     <Searchable search={search} matches={matches} labelKey="theme">
       <div className="space-y-2" data-testid="theme-section">
@@ -98,14 +111,12 @@ export function ThemeCards({ t, search, matches, settings: s, update }: Omit<The
           {edited && <span className="text-xs font-normal text-ink-3 truncate" data-testid="theme-edited">{t("themeEdited")}</span>}
         </label>
         <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("theme")}>
-          <ThemeCard label={t("themeDefault")} selected={!s.themeId} edited={false} onClick={pickDefault}>
-            <Swatch background="#0a0a0a" ring={RAINBOW_RING} ball="#ffffff" ball2="#ff3366" />
+          {/* --- plate-redesign --- the house look first (the start look), then the mode's own colours, then the other themes */}
+          {themeCard(HOUSE_THEME)}
+          <ThemeCard label={t("themeDefault")} selected={!s.themeId} edited={false} onClick={pickSpectrum}>
+            <Swatch background="#0a0a0a" ring={RAINBOW_RING} ball="#ffffff" ball2="#ff3366" glow />
           </ThemeCard>
-          {THEMES.map((theme) => (
-            <ThemeCard key={theme.id} label={t(theme.nameKey)} selected={s.themeId === theme.id} edited={s.themeId === theme.id && edited} onClick={() => pickTheme(theme)}>
-              <Swatch background={backgroundCss(theme.background.type, theme.background.colors)} ring={{ border: `2px solid ${theme.circleColor}`, boxShadow: `0 0 6px ${theme.circleColor}66` }} ball={theme.ballColor} ball2={theme.ballColor2} />
-            </ThemeCard>
-          ))}
+          {THEMES.filter((theme) => theme !== HOUSE_THEME).map(themeCard)}
         </div>
       </div>
     </Searchable>
