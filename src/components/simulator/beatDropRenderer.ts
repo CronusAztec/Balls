@@ -185,7 +185,7 @@ interface Shade {
   base: string;
   light: string;
   dark: string;
-  /** --- plate-redesign --- A mark on the pad's body (the wedge's arrow) in the house look, where `light` is the body's own colour. */
+  /** --- plate-redesign --- The marks cut into a pad's body in the house look (the wedge's arrow, the seams, the drum's lugs), where `light` and `dark` are the body's own colour. */
   mark?: string;
 }
 
@@ -521,13 +521,13 @@ export class BeatDropLayer {
 
   // --- plate-redesign ---
   private readonly houseShades = new Map<string, Shade>();
-  /** The flat shades of `color` on `ground`: the body and its line the colour itself, its foot the colour sunk into the ground, a mark the ground. */
+  /** The flat shades of `color` on `ground`: the body one flat colour (a foot sunk into the ground read as brown), its marks cuts of the ground. */
   private houseShade(color: string, ground: string): Shade {
     const key = `${color}|${ground}`;
     let shade = this.houseShades.get(key);
     if (!shade) {
       if (this.houseShades.size > 256) this.houseShades.clear();
-      shade = { base: color, light: color, dark: clipMix(color, ground, 0.5), mark: ground };
+      shade = { base: color, light: color, dark: color, mark: ground };
       this.houseShades.set(key, shade);
     }
     return shade;
@@ -637,8 +637,8 @@ export class BeatDropLayer {
       const top = f.originY + (plan.y[k] + pose.oy) * S + ballRadius;
       const glow = k === cur ? this.energy : 0.25 * this.energy;
       if (house) {
-        // --- plate-redesign --- flat, no glow; the struck pad swells about its middle and settles (a pad still comes and goes as its flight has it)
-        const swell = k <= cur ? houseSwell(houseStruck(t - plan.t[k], BD_HOUSE_STRUCK_SEC), BD_HOUSE_SWELL) : 1;
+        // --- plate-redesign --- flat, no glow; the struck pad swells about its middle and settles (a pad comes and goes as its flight has it, by its size and not by its strength: the look has no half-seen thing)
+        const swell = pose.alpha * (k <= cur ? houseSwell(houseStruck(t - plan.t[k], BD_HOUSE_STRUCK_SEC), BD_HOUSE_SWELL) : 1);
         const mid = top + 0.5 * Math.max(3, PAD_GEOMETRY[kind].height * S);
         ctx.save();
         if (swell !== 1) {
@@ -646,7 +646,7 @@ export class BeatDropLayer {
           ctx.scale(swell, swell);
           ctx.translate(-x, -mid);
         }
-        this.drawPad(ctx, kind, k, x, top, pose.angle, pose.squash, pose.alpha, 0, S, shade, view, opts);
+        this.drawPad(ctx, kind, k, x, top, pose.angle, pose.squash, 1, 0, S, shade, view, opts);
         ctx.restore();
         continue;
       }
@@ -662,6 +662,7 @@ export class BeatDropLayer {
     const h = Math.max(3, geo.height * S);
     const sq = Math.max(-0.4, Math.min(0.8, squash));
     const line = Math.max(1, opts.wallThickness * 0.75);
+    const seam = 0.0035 * S; // --- plate-redesign --- (a cut of ground in a pad's body)
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x, top);
@@ -716,6 +717,10 @@ export class BeatDropLayer {
         ctx.strokeStyle = shade.light;
         roundRect(ctx, -bw, dy, 2 * bw, bh, 0.008 * S);
         ctx.stroke();
+        if (shade.mark) {
+          ctx.fillStyle = shade.mark; // --- plate-redesign --- (the seam under its face)
+          ctx.fillRect(-bw - line, dy + 0.45 * bh, 2 * (bw + line), seam);
+        }
         break;
       }
       case "spring": {
@@ -806,7 +811,7 @@ export class BeatDropLayer {
         ctx.beginPath();
         ctx.arc(0, h / 2, Math.max(2, 0.6 * th), 0, TWO_PI);
         ctx.fill();
-        ctx.fillStyle = shade.light;
+        ctx.fillStyle = shade.mark ?? shade.light;
         ctx.beginPath();
         ctx.arc(0, h / 2, Math.max(1, 0.25 * th), 0, TWO_PI);
         ctx.fill();
@@ -825,7 +830,7 @@ export class BeatDropLayer {
         ctx.closePath();
         ctx.fill();
         // Lugs.
-        ctx.strokeStyle = shade.base;
+        ctx.strokeStyle = shade.mark ?? shade.base;
         ctx.lineWidth = Math.max(1, 0.004 * S);
         ctx.beginPath();
         for (let i = -2; i <= 2; i++) {
@@ -838,10 +843,10 @@ export class BeatDropLayer {
         ctx.beginPath();
         ctx.ellipse(0, dip, hw, ry, 0, 0, TWO_PI);
         ctx.fill();
-        ctx.strokeStyle = shade.base;
-        ctx.lineWidth = Math.max(1.5, line);
+        ctx.strokeStyle = shade.mark ?? shade.base; // --- plate-redesign --- (the cut that parts the head from the shell)
+        ctx.lineWidth = shade.mark ? seam : Math.max(1.5, line);
         ctx.beginPath();
-        ctx.ellipse(0, 0, hw, ry, 0, 0, TWO_PI);
+        ctx.ellipse(0, shade.mark ? dip : 0, hw, ry, 0, 0, TWO_PI);
         ctx.stroke();
         break;
       }

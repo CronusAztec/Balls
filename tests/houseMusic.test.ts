@@ -2,15 +2,16 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { BD_HOUSE_END_SEC, BD_HOUSE_END_ZOOM, BD_HOUSE_KIND_COLOR, BD_HOUSE_MARKS_AHEAD, BD_HOUSE_START, BD_HOUSE_ZOOM, BeatDropLayer, DEFAULT_BEAT_DROP_LABELS, beatDropHouseColor, beatDropHouseZoom, type BeatDropRenderOptions } from "@/components/simulator/beatDropRenderer";
-import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
+import { BM_HOUSE_STRUCK_SEC, BM_STAGE_LOOK, BeatMachineLayer, BM_HOUSE_ZOOM, DEFAULT_BEAT_MACHINE_LABELS, beatMachineHouseZoom, beatMachineShares } from "@/components/simulator/beatMachineRenderer";
 import { DROP_HOUSE_NOTE_MS, DropHouseNotes, drawDropHouse, drawDropHouseFinale, drawDropLit, dropHouseBallColor, dropPitchShare } from "@/components/simulator/dropRenderer";
-import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor, houseSettle, houseShare } from "@/components/simulator/houseEvents";
+import { DEFAULT_HOUSE_WORDS, HOUSE_NOTE_HOLD, houseCount, houseNoteColor, housePlayed, houseSettle, houseShare } from "@/components/simulator/houseEvents";
+import { VORTEX_HOUSE_RUN, vortexHouseLit } from "@/components/simulator/funnelRenderer";
 import { HOUSE_START, houseStartWeight } from "@/components/simulator/houseFeed";
 import { beginHouse, endHouse, houseFrame } from "@/components/simulator/ringHouseRenderer";
 import { DEFAULT_SONG_RING_LABELS, SongRingLayer, songHouseColor } from "@/components/simulator/songRingRenderer";
 import { DEFAULT_VORTEX_LABELS, VortexLayer, vortexHouseColor, vortexRingShare } from "@/components/simulator/vortexRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, houseLookDraws } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipMix, clipLine, houseLookDraws } from "@/lib/clipLook";
 import { BEAT_DROP_KINDS, PAD_GEOMETRY, X_SAFE } from "@/lib/simulation/beatDropPlan";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { verdictWords } from "@/lib/recording/clipText";
@@ -171,6 +172,27 @@ describe("Ball Drop in the house look", () => {
     expect(new Set(fills(later.drawn))).toEqual(new Set([CLIP.bone]));
   });
 
+  it("leaves what was played lit after the closing chord: the last frame is the board with its notes on it", () => {
+    const { engine, notes, note } = board();
+    const h = beginHouse(SIDE);
+    run(engine, 30, note);
+    const view = engine.getDropView();
+    expect(view.chordMs).toBeGreaterThanOrEqual(0);
+    const obstacles = engine.getObstacles();
+    const colors = (chordMs: number) => {
+      const r = recorder();
+      drawDropHouse(r.g, { ...view, timeMs: Math.max(view.chordMs, ...view.litMs) + DROP_HOUSE_NOTE_MS + 4000, chordMs }, obstacles, notes, h);
+      expectFlat(r.ctx, r.drawn, "the last frame");
+      return fills(r.drawn);
+    };
+    const pegs = obstacles.map((o, i) => ({ o, i })).filter(({ o, i }) => i >= view.wallCount && o.kind === "circle");
+    const hit = pegs.filter(({ i }) => view.litMs[i] >= 0);
+    expect(hit.length).toBeGreaterThan(5);
+    expect(colors(view.chordMs).slice(0, pegs.length).sort()).toEqual(pegs.map(({ i }) => (view.litMs[i] >= 0 ? houseNoteColor(notes.shareOf(i)) : CLIP.bone)).sort());
+    // with no chord yet a struck peg settles back to bone, as before
+    expect(new Set(colors(-1))).toEqual(new Set([CLIP.bone]));
+  });
+
   it("starts its notes over when the run does, and draws its finale flat: one 3 px ring a ball that clicks into place", () => {
     const { engine, notes, spread, note } = board();
     const h = beginHouse(SIDE);
@@ -245,6 +267,40 @@ describe("Sound Vortex in the house look", () => {
       for (const d of drawn.filter((d) => d.name === "stroke")) expect([h.line, h.hair].some((w) => d.width >= w - 1e-9), `${name} ${d.width}`).toBe(true);
     });
   }
+
+  it("lights every sound ring for good as the last marble's ring runs out over it, from the hole to the rim", () => {
+    const field = { rim: 500, hole: 100 };
+    const reach = field.hole + VORTEX_HOUSE_RUN * (field.rim - field.hole);
+    expect(vortexHouseLit(field, 120, -1, 9000)).toBe(false);
+    expect(vortexHouseLit(field, 120, 1000, 900)).toBe(false);
+    expect(vortexHouseLit(field, reach - 1, 1000, 1010)).toBe(false);
+    for (const r of [101, 250, reach, field.rim]) expect(vortexHouseLit(field, r, 1000, 9000)).toBe(true);
+    // inner rings first, and a lit one stays lit
+    let was = 0;
+    for (let ms = 1000; ms < 2400; ms += 20) {
+      const lit = [120, 200, 300, 400].map((r) => vortexHouseLit(field, r, 1000, ms));
+      expect(lit).toEqual([...lit].sort((a, b) => Number(b) - Number(a)));
+      const n = lit.filter(Boolean).length;
+      expect(n).toBeGreaterThanOrEqual(was);
+      was = n;
+    }
+    expect(was).toBe(4);
+    for (const query of ["mode=vortex&vxrl=rings", "mode=vortex&vxrl=rings&vxv=perspective"]) {
+      const engine = engineOf(query);
+      const view = () => engine.getVortexView();
+      for (let i = 0; i < 60 * 60 && view().funnel.doneMs < 0; i++) run(engine, 1 / 60);
+      const h = beginHouse(SIDE);
+      const at = (ms: number) => {
+        const r = recorder();
+        new VortexLayer().drawWorld(r.g, { ...view(), timeMs: ms }, opts);
+        expectFlat(r.ctx, r.drawn, query);
+        const notes = new Set(Array.from({ length: view().field.ringCount }, (_, i) => houseNoteColor(vortexRingShare(i, view().field.ringCount))));
+        return r.drawn.filter((d) => d.name === "stroke" && d.width === h.line && notes.has(String(d.stroke))).length;
+      };
+      expect(at(view().funnel.doneMs + 20000), query).toBeGreaterThanOrEqual(view().field.ringCount);
+      endHouse();
+    }
+  });
 
   it("fills the hole by the share of the marbles in, so the last frame is no empty funnel", () => {
     expect(houseShare(0, 12)).toBe(0);
@@ -405,6 +461,28 @@ describe("Beat Drop in the house look", () => {
     expect(fills(house.drawn)).toContain(beatDropHouseColor(BEAT_DROP_KINDS[view.plan.kind[view.landed]]));
   });
 
+  it("draws a pad as one flat colour with cuts of ground in it, whole or not there: nothing half seen, nothing sunk into brown", () => {
+    const engine = engineOf("mode=beatDrop");
+    const h = beginHouse(SIDE);
+    const layer = new BeatDropLayer();
+    const allowed = new Set<unknown>([h.ground, h.waiting, CLIP.vermilion, ...CLIP_SET, ...CLIP_SET.map((color) => clipMix(color, h.ground, 0.38))]);
+    let pads = 0;
+    for (let i = 0; i < 60; i++) {
+      run(engine, 0.2);
+      const view = engine.getBeatDropView();
+      const r = recorder();
+      layer.beginFrame(view, engine.getElapsedMs(), 0);
+      layer.drawWorld(r.g, view, 10, { ...opts, showTrail: false });
+      const bodies = r.drawn.filter((d) => d.name === "fill" || d.name === "fillRect");
+      pads += bodies.length;
+      for (const d of bodies) {
+        expect(d.alpha).toBe(1);
+        expect(allowed.has(d.fill), String(d.fill)).toBe(true);
+      }
+    }
+    expect(pads).toBeGreaterThan(60);
+  });
+
   it("is struck once as the run starts: the beat lines and the landing marks bone and heavier for a moment, settling to their own", () => {
     const engine = engineOf("mode=beatDrop");
     run(engine, 0.1);
@@ -476,7 +554,7 @@ describe("Beat Drop in the house look", () => {
     expect(counterOfText(DEFAULT_BEAT_DROP_LABELS.landings(5, 32))).toMatchObject({ value: "5" });
     // the landings in parts, "on the beat" the label over the numeral: beside it the words took the hook's room
     expect(canvasSource).toContain("} else if (bdView && house) handCounter({ value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat });");
-    expect(canvasSource).toContain("if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat };");
+    expect(canvasSource).toContain("if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.notes };");
   });
 });
 
@@ -571,6 +649,43 @@ describe("Beat Machines in the house look", () => {
     // the lowest key is vermilion and the highest bone when they sound
     expect(houseNoteColor(Math.min(...shares))).toBe(CLIP.vermilion);
     expect(houseNoteColor(Math.max(...shares))).toBe(CLIP.bone);
+  });
+
+  it("draws the marble machine as wide as the head block's words, whole in the square, and leaves the staircase in its place", () => {
+    const { view } = machine("mode=beatMachine&bmDh=20&bmSrc=tune&bmC=1", 0.1);
+    const zoom = beatMachineHouseZoom(view, SIDE)!;
+    expect(zoom.k).toBeGreaterThan(1.02);
+    expect(zoom.k).toBeLessThanOrEqual(BM_HOUSE_ZOOM.most);
+    const m = view.plan.marbles!;
+    const f = view.frame;
+    const x = (u: number) => zoom.k * (f.cx + (u - f.ux) * f.scale) + zoom.x;
+    const y = (w: number) => zoom.k * (f.cy + (w - f.uy) * f.scale) + zoom.y;
+    const left = x(Math.min(m.floorLeft, m.liftX - 1.7 * m.radius));
+    const right = x(Math.max(m.floorRight, m.liftX + 1.7 * m.radius));
+    // (in the middle, no nearer the sides than the words, and above and below the room it keeps)
+    expect(left + right).toBeCloseTo(SIDE, 6);
+    expect(left).toBeGreaterThanOrEqual(BM_HOUSE_ZOOM.side * SIDE - 1e-6);
+    expect(y(m.railY - m.radius)).toBeGreaterThanOrEqual(BM_HOUSE_ZOOM.top * SIDE - 1e-6);
+    expect(y(m.floorY)).toBeLessThanOrEqual((1 - BM_HOUSE_ZOOM.bottom) * SIDE + 1e-6);
+    // one of the three is what stops it
+    const stops = [Math.abs(left - BM_HOUSE_ZOOM.side * SIDE), Math.abs(y(m.railY - m.radius) - BM_HOUSE_ZOOM.top * SIDE), Math.abs(zoom.k - BM_HOUSE_ZOOM.most)];
+    expect(Math.min(...stops)).toBeLessThan(1e-6);
+    expect(beatMachineHouseZoom({ ...view, plan: { ...view.plan, marbles: null } } as unknown as typeof view, SIDE)).toBeNull();
+    expect(beatMachineHouseZoom(view, 0)).toBeNull();
+    // the canvas asks for it only in the look
+    expect(canvasSource).toContain("beatMachineHouseZoom(engine.getBeatMachineView(), Math.min(size.width, size.height))");
+  });
+
+  it("keeps a tone of its note on every key that has sounded, so the last frame shows the tune's keys", () => {
+    const { view, t } = machine("mode=beatMachine&bmDh=20&bmSrc=tune&bmC=1", 20);
+    const h = beginHouse(SIDE);
+    const shares = beatMachineShares(view.plan.marbles!.bars.map((bar) => bar.frequency));
+    const { g, drawn } = recorder();
+    new BeatMachineLayer().drawStage(g, view, t + 0.5 * BM_HOUSE_STRUCK_SEC, opts);
+    expect([...view.lastNoteSec].every((sec) => sec >= 0)).toBe(true);
+    expect(fills(drawn)).not.toContain(h.waiting);
+    const rested = shares.filter((share, b) => t - view.lastNoteSec[b] > BM_HOUSE_STRUCK_SEC && fills(drawn).includes(housePlayed(houseNoteColor(share), h.ground)));
+    expect(rested.length).toBeGreaterThan(0);
   });
 
   it("is struck once as the run starts: every key and tube guide bone for a moment, the guides heavier, settling to their own", () => {

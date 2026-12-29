@@ -142,7 +142,9 @@ export function formatPower(n: number): string {
  *    struck, and the layers a hit broke stay for a moment as a 3 px ghost of where they lay. No white flash, no lit field,
  *    no particles.
  *  - No pills, no badge, no number on the stack: the layers left are the head block's counter (Canvas.tsx), and the
- *    verdict takes the hook's place. After the ball is out the frame stands as a 3 px ghost.
+ *    verdict takes the hook's place. After the ball is out the frame stands as a 3 px ghost, and across it a line at
+ *    the depth of every hit, in the colour of the layer it struck: side by side at the top, half the field apart at the
+ *    bottom, so the still shows the power growing (`PowerHouseCuts`; two that would touch are one).
  * Everything on the simulation clock (`view.timeSec`).
  */
 /** The stack's flat steps on the ramp, and from which share of the ramp they start (0.5: amber; the ball keeps vermilion). */
@@ -207,7 +209,29 @@ function houseAtZoom(h: HouseFrame, k: number): HouseFrame {
   return zoomed;
 }
 
-function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h: HouseFrame) {
+/** The most depths the still draws (a long chaos run lands thousands of hits: past this the last ones are kept). */
+export const PL_HOUSE_CUTS = 64;
+
+/**
+ * How deep each hit found the stack (the layers gone as it landed), noted as the frames go by: the physics keeps only the
+ * last hit's band. Frames come in order, live and in an export, so a seed notes the same depths; a run that starts over
+ * (fewer hits than before) starts them over. A hit that destroyed nothing adds no line.
+ */
+export class PowerHouseCuts {
+  private hits = 0;
+  readonly at: number[] = [];
+
+  note(view: Pick<PowerLayersView, "hits" | "flashFrom">): void {
+    if (view.hits < this.hits) this.at.length = 0;
+    if (view.hits !== this.hits && view.hits > 0 && view.flashFrom > (this.at[this.at.length - 1] ?? -1)) {
+      this.at.push(view.flashFrom);
+      if (this.at.length > PL_HOUSE_CUTS) this.at.shift();
+    }
+    this.hits = view.hits;
+  }
+}
+
+function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h: HouseFrame, cuts: readonly number[]) {
   const f = view.field;
   const t = view.timeSec;
   const layers = Math.max(1, view.layers);
@@ -258,6 +282,20 @@ function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h:
   }
   // the field: the ceiling bar, the two sides and the floor the stack lies on (after the ball is out: their ghosts)
   const out = view.freed;
+  if (out) {
+    ctx.lineWidth = h.line;
+    let under = Infinity;
+    for (let i = cuts.length - 1; i >= 0; i--) {
+      const y = yOf(cuts[i]);
+      if (y > under - 2 * h.line) continue;
+      under = y;
+      ctx.strokeStyle = powerHouseColor(cuts[i], layers);
+      ctx.beginPath();
+      ctx.moveTo(f.left, y);
+      ctx.lineTo(f.right, y);
+      ctx.stroke();
+    }
+  }
   const barY = f.ceiling - h.line / 2;
   const floorY = f.stackBottom + h.line / 2;
   ctx.strokeStyle = out ? CLIP.ghost : h.color;
@@ -290,6 +328,7 @@ function drawWorldHouse(ctx: CanvasRenderingContext2D, view: PowerLayersView, h:
 // --- end plate-redesign ---
 
 export class PowerLayersLayer {
+  private readonly houseCuts = new PowerHouseCuts(); // --- plate-redesign --- (the depth of every hit, for the house look's still)
   private stack: HTMLCanvasElement | null = null;
   private stackKey = "";
   private readonly halos: (HTMLCanvasElement | null)[] = new Array(HUE_BUCKETS).fill(null);
@@ -387,7 +426,8 @@ export class PowerLayersLayer {
     // --- plate-redesign --- (the house look: the bar, the sides and the stack on the ramp, flat)
     const house = houseFrame();
     if (house) {
-      drawWorldHouse(ctx, view, houseAtZoom(house, o.zoom ?? 1));
+      this.houseCuts.note(view);
+      drawWorldHouse(ctx, view, houseAtZoom(house, o.zoom ?? 1), this.houseCuts.at);
       return;
     }
     const f = view.field;

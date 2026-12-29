@@ -2,7 +2,7 @@ import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexVi
 import { funnelDepthKey, funnelDrawOrder, funnelZ, projectFunnel, type FunnelFrame } from "@/lib/physics/funnelSpin";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
-import { drawHouseDisc, houseNoteColor, houseSettle, houseShare, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
+import { drawHouseDisc, houseNoteColor, houseSettle, houseShare, houseStruck, houseSwell, houseWiden } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
@@ -40,6 +40,16 @@ const RING_FLASH_MS = 380;
 // --- plate-redesign --- (the house look's struck ring, as from above: vortexRenderer.ts VORTEX_HOUSE_NOTE_MS and VORTEX_HOUSE_RING_SWELL)
 const HOUSE_RING_MS = 600;
 const HOUSE_RING_SWELL = 1.6;
+/** The ring that runs out of the hole after the last marble (vortexRenderer.ts VORTEX_FINALE_MS long): to this share of the way to the rim. */
+export const VORTEX_HOUSE_RUN = 0.9;
+const HOUSE_RUN_MS = 1200;
+
+/** Whether that ring (it starts at `doneMs`; under 0: not yet) has passed the sound ring at radius `r` by `nowMs`: from then on the sound ring stays lit. */
+export function vortexHouseLit(field: Pick<VortexView["field"], "rim" | "hole">, r: number, doneMs: number, nowMs: number): boolean {
+  if (!(doneMs >= 0) || !(nowMs >= doneMs)) return false;
+  const run = houseWiden(nowMs - doneMs, field.hole, field.hole + VORTEX_HOUSE_RUN * (field.rim - field.hole), HOUSE_RUN_MS);
+  return run === null || run.r >= r;
+}
 const SPLASH_MS = 900;
 
 export interface FunnelRenderOptions {
@@ -170,8 +180,11 @@ export class FunnelLayer {
       const flash = age >= 0 && age < RING_FLASH_MS ? 1 - age / RING_FLASH_MS : 0;
       if (house) {
         const struck = houseStruck(age, HOUSE_RING_MS);
-        ctx.lineWidth = struck > 0 ? house.hair + (house.line * houseSwell(struck, HOUSE_RING_SWELL) - house.hair) * Math.min(1, 2.5 * struck) : house.hair;
-        ctx.strokeStyle = struck > 0 ? houseSettle(houseNoteColor(f.ringCount > 1 ? i / (f.ringCount - 1) : 0.5), CLIP.ghost, struck) : CLIP.ghost;
+        const note = houseNoteColor(f.ringCount > 1 ? i / (f.ringCount - 1) : 0.5);
+        const lit = vortexHouseLit(f, f.rings[i], view.funnel.doneMs, view.timeMs);
+        const rest = lit ? house.line : house.hair;
+        ctx.lineWidth = struck > 0 ? rest + (house.line * houseSwell(struck, HOUSE_RING_SWELL) - rest) * Math.min(1, 2.5 * struck) : rest;
+        ctx.strokeStyle = lit ? note : struck > 0 ? houseSettle(note, CLIP.ghost, struck) : CLIP.ghost;
       } else {
         ctx.lineWidth = 1 + 1.5 * flash;
         ctx.strokeStyle = flash > 0 ? `rgba(159, 179, 224, ${(0.13 + 0.5 * flash).toFixed(2)})` : FUNNEL_MESH;

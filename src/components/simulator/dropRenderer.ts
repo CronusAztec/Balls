@@ -217,7 +217,8 @@ export function dropBannerAt(layout: { obstacles: readonly Obstacle[] } | null, 
  * flat disc in its note's colour, by the ramp: the biggest, lowest ball vermilion, through amber, to the smallest, highest
  * one bone. A struck peg or bar is the event: it lights in the colour of the ball that struck it at full strength, swells
  * and settles back to bone. No halo, no light added, no recolouring wall. The finale is flat too: a ball that clicks into
- * place throws one 3 px ring, and a ball whose note sounds swells for a moment.
+ * place throws one 3 px ring, a ball whose note sounds swells for a moment, and with the closing chord every peg and bar
+ * that was struck keeps the colour of its last note, so the still shows what was played.
  *
  * The physics keeps, per peg, the colour of the ball that hit it (its own hue circle, or the visitor's one ball colour): that
  * stays there. The pitch is read here from the ball itself, at the frame its hit shows (`DropHouseNotes`).
@@ -331,7 +332,9 @@ export function drawDropHouse(ctx: CanvasRenderingContext2D, view: DropView, obs
     const o = obstacles[i];
     const hitAt = i < view.litMs.length ? view.litMs[i] : -1;
     const struck = hitAt >= 0 ? houseStruck(view.timeMs - Math.max(hitAt, chordAt), DROP_HOUSE_NOTE_MS) : 0;
-    const color = struck > 0 ? houseSettle(houseNoteColor(notes.shareOf(i)), h.color, struck) : h.color;
+    // (what the chord lit stays lit: the last frame is the board with the notes that were played on it, not a bare one)
+    const rest = hitAt >= 0 && chordAt >= 0 ? houseNoteColor(notes.shareOf(i)) : h.color;
+    const color = struck > 0 ? houseSettle(houseNoteColor(notes.shareOf(i)), rest, struck) : rest;
     if (o.kind === "circle") {
       const r = Math.max(o.radius, 0.55 * h.line);
       // (the hit itself, not the chord's relight, throws the one ring)

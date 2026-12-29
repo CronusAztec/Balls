@@ -368,6 +368,7 @@ describe("Power Layers' last frame in the house look", () => {
       return r;
     };
     expect(step(e, () => (draw(), e.getPowerLayersView().freed))).toBe(true);
+    for (let i = 0; i < 90; i++) e.update(1000 / 60, 0); // (the ghost of the last layers is gone)
     const view = e.getPowerLayersView();
     const { ctx, drawn } = draw();
     expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);

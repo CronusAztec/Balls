@@ -1,7 +1,7 @@
 import { MAX_SPLASHES, SLOT_FLYING, depthRadiusScale, vortexDepth, type VortexView } from "@/lib/physics/modes/vortex";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
-import { FunnelLayer } from "./funnelRenderer"; // --- funnel-spin --- the perspective view and the ring release's overlay
+import { FunnelLayer, VORTEX_HOUSE_RUN, vortexHouseLit } from "./funnelRenderer"; // --- funnel-spin --- the perspective view and the ring release's overlay
 import { drawHouseDisc, drawHousePieces, drawHouseWiden, houseNoteColor, houseSettle, houseShare, houseStruck, houseSwell } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -92,8 +92,9 @@ function splashTurn(n: number) {
  * the note it is at: the ramp by its depth, vermilion at the rim (the lowest ring), through amber, to bone by the hole
  * (the highest). The event is the note: a ring a marble sinks past lights in its note's colour at the look's full weight,
  * swells and settles back to a guide. A swallowed marble throws one 3 px ring out of the hole and a few flat pieces, and
- * stays in the picture: the hole fills in bone from its middle, by area the share of the marbles in, so the last frame is
- * the funnel with its hole full and not an empty one.
+ * stays in the picture: the hole fills in bone from its middle, by area the share of the marbles in. After the last one a
+ * ring runs from the hole out to the rim and lights every sound ring it passes in its note's colour, for good
+ * (`vortexHouseLit()`): the last frame is the whole scale with its hole full, not an empty funnel.
  */
 /** How long (ms of simulation time) a struck ring takes to settle, and how much thicker than the look's line it is at the strike. */
 export const VORTEX_HOUSE_NOTE_MS = 600;
@@ -147,17 +148,14 @@ export class VortexLayer {
     const t = view.timeMs / 1000;
     ctx.save();
     ctx.globalAlpha = 1;
-    // the arms: logarithmic spirals turning with the marbles, their dashes flowing inward (a guide: 3 px, the ghost colour)
+    // the arms: logarithmic spirals turning with the marbles, whole lines in the hatch colour under the rings (as dashes in
+    // the ghost colour they crossed a dozen rings and read as scratches)
     const turn = view.dir * ARM_SPIN * t;
     const span = ARM_TURNS * TWO_PI * view.dir;
     const ratio = hole / rim;
     ctx.lineCap = "butt";
-    this.dash[0] = Math.max(6, 0.03 * rim);
-    this.dash[1] = Math.max(8, 0.045 * rim);
-    ctx.setLineDash(this.dash);
-    ctx.lineDashOffset = -t * 0.12 * rim;
     ctx.lineWidth = h.hair;
-    ctx.strokeStyle = CLIP.ghost;
+    ctx.strokeStyle = CLIP.hatch;
     ctx.beginPath();
     for (let a = 0; a < ARMS; a++) {
       const base = turn + (a * TWO_PI) / ARMS;
@@ -170,12 +168,15 @@ export class VortexLayer {
       }
     }
     ctx.stroke();
-    ctx.setLineDash(this.noDash);
-    // the sound rings: guides that wait; a ring a marble sank past is its note, at the look's full weight, and settles
+    // the sound rings: guides that wait; a ring a marble sank past is its note, at the look's full weight, and settles; the
+    // ring that runs out after the last marble lights them all for good
     for (let i = 0; i < f.ringCount; i++) {
       const struck = houseStruck(view.timeMs - view.ringHitMs[i], VORTEX_HOUSE_NOTE_MS);
-      ctx.lineWidth = struck > 0 ? h.hair + (h.line * houseSwell(struck, VORTEX_HOUSE_RING_SWELL) - h.hair) * Math.min(1, 2.5 * struck) : h.hair;
-      ctx.strokeStyle = struck > 0 ? houseSettle(houseNoteColor(vortexRingShare(i, f.ringCount)), h.waiting, struck) : h.waiting;
+      const note = houseNoteColor(vortexRingShare(i, f.ringCount));
+      const lit = vortexHouseLit(f, f.rings[i], view.funnel.doneMs, view.timeMs);
+      const rest = lit ? h.line : h.hair;
+      ctx.lineWidth = struck > 0 ? rest + (h.line * houseSwell(struck, VORTEX_HOUSE_RING_SWELL) - rest) * Math.min(1, 2.5 * struck) : rest;
+      ctx.strokeStyle = lit ? note : struck > 0 ? houseSettle(note, h.waiting, struck) : h.waiting;
       ctx.beginPath();
       ctx.arc(cx, cy, f.rings[i], 0, TWO_PI);
       ctx.stroke();
@@ -218,7 +219,7 @@ export class VortexLayer {
       drawHouseWiden(ctx, view.slotX[s], view.slotY[s], age, 1.3 * size, 3.2 * size, vortexHouseColor(f, view.slotR[s]), h.hair, NOTE_PULSE_MS);
     }
     // (the ring release's last marble down the hole: one bone ring from the hole out to the rim, no flash)
-    if (view.funnel.doneMs >= 0) drawHouseWiden(ctx, cx, cy, now - view.funnel.doneMs, hole, hole + 0.9 * (rim - hole), h.color, h.hair, VORTEX_FINALE_MS);
+    if (view.funnel.doneMs >= 0) drawHouseWiden(ctx, cx, cy, now - view.funnel.doneMs, hole, hole + VORTEX_HOUSE_RUN * (rim - hole), h.color, h.hair, VORTEX_FINALE_MS);
     const first = Math.max(0, view.splashCount - MAX_SPLASHES);
     const gone = houseNoteColor(1); // (a marble at the hole is at the top of the ramp)
     for (let n = first; n < view.splashCount; n++) {
