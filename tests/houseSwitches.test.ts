@@ -17,6 +17,10 @@ describe("the switches the house look does not draw", () => {
     // the trails are drawn in the look: their switch stays
     expect(controls).toContain('["trails", "trailsTip", s.showTrails, () => update({ showTrails: !s.showTrails }), false]');
   });
+  it("say why once, under the last of them that a search shows", () => {
+    expect(controls).toContain('{search && !matches("colorTrail") ? noGlowLine : null');
+    expect(controls.match(/\bnoGlowLine\b/g)).toHaveLength(3);
+  });
   it("say why in the three languages, by the theme card's own name", () => {
     for (const locale of ["en", "pl", "es"]) {
       const t = JSON.parse(read(`messages/${locale}.json`)).Controls as Record<string, string>;

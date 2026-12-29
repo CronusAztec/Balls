@@ -983,7 +983,7 @@ export default function Controls(props: ControlsProps) {
           ).map(([key, tip, value, toggle, idle]) => (
             <SwitchRow key={key} label={t(key)} tip={idle ? undefined : t(tip)} on={value && !idle} onToggle={toggle} disabled={idle} />
           ))}
-          {search ? noGlowLine : null /* (a search may show this group alone) */}
+          {search && !matches("colorTrail") ? noGlowLine : null /* (a search may show this group alone) */}
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="colorTrail">
