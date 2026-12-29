@@ -4330,6 +4330,14 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
     plainBefore === null && plainEnd.ended && plainEnd.head === null,
     `(before ${JSON.stringify(plainBefore)}, ended=${plainEnd.ended}, after ${JSON.stringify(plainEnd.head)}, loop HUD "${plainLoopHud}")`,
   );
+  // the start look's question (hk=1) stands before the run without the loop HUD; the theme alone asks nothing
+  const asked = [];
+  for (const extra of ["&hk=1", ""]) {
+    await page.goto(`${BASE}/en/simulator/?${HOUSE_RUNS[0].link}&theme=plate${extra}`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("main canvas")?.dataset.head !== undefined, null, { timeout: 15000 }).catch(() => {});
+    asked.push(await headOf());
+  }
+  check("the start look's question stands in the clip before the run, and a theme=plate link without it asks nothing", /^Will it get out\?\|rings left;3;/.test(asked[0] ?? "") && /^\|rings left;3;/.test(asked[1] ?? ""), `(${JSON.stringify(asked)})`);
 }
 // --- end plate-redesign ---
 // --- end themes

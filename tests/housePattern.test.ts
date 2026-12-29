@@ -733,7 +733,7 @@ describe("the head block's words", () => {
     }
     expect(illusionHouseHook("rings", {})).toBe("");
     // (a typed title is the visitor's: the page hands it over in `house.title`, and the type's own hook never replaces it)
-    expect(canvasSource).toContain("if (hudSpec.house && !hudSpec.house.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS));");
+    expect(canvasSource).toContain("if (ownWords && !ownWords.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS));");
   });
 
   it("counts the rings down to the moment their balls are back in line", () => {
@@ -744,7 +744,7 @@ describe("the head block's words", () => {
     const e = engineOf("mode=illusion&ilt=rings");
     run(e, 60, () => e.getIllusionView().cyclesDone >= 1);
     expect(e.getIllusionView().timeSec).toBeCloseTo(e.getIllusionView().cycleSec, 1); // (the line-up it counts to is the mode's own cycle)
-    expect(canvasSource).toMatch(/illusionView\.type === "rings"\) handCounter\(houseSeconds\(illusionHouseSecondsToLine\(illusionView\)\)\);/);
+    expect(canvasSource).toMatch(/illusionView\.type === "rings"\) handCounter\(\{ \.\.\.houseSeconds\(illusionHouseSecondsToLine\(illusionView\)\), label: HW\.untilLine \?\? DEFAULT_HOUSE_WORDS\.untilLine \}\);/);
   });
 
   it("splits the painted share and the orbits' year into a numeral and its label", () => {
@@ -774,6 +774,6 @@ describe("the canvas hands the counts and the endings to the head block", () => 
     expect(canvasSource).toContain("resultInParts(sandPlateView.settings.notes, HW.notes);");
     expect(canvasSource).toContain("handCounter({ value: String(Math.min(sandPlateView.settings.notes, sandPlateView.note + 1)), unit: `/ ${sandPlateView.settings.notes}`, label: HW.notes });");
     // (the wave tank's and the illusion's counts come before the loop HUD's own counter, which the head block would split)
-    expect(canvasSource.indexOf("if (waveView && house) handCounter(")).toBeLessThan(canvasSource.indexOf("if (hudFrame.counter) handCounter(hudFrame.counter);"));
+    expect(canvasSource.indexOf("if (waveView && house) handCounter(")).toBeLessThan(canvasSource.indexOf("if (hudFrame?.counter) handCounter(hudFrame.counter);"));
   });
 });

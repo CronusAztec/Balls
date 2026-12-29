@@ -55,7 +55,7 @@ const ROOT = path.resolve(__dirname, "..");
 
 describe("(d) the start look as a link", () => {
   it("is the link base with the start look and the house look on top, for every mode", () => {
-    for (const mode of MODE_IDS) expect(startSettings(mode), mode).toEqual(applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate")); // --- plate-redesign --- drawn in the house look
+    for (const mode of MODE_IDS) expect(startSettings(mode), mode).toEqual({ ...applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"), clipHook: true }); // --- plate-redesign --- drawn in the house look, with the mode's question
   });
 
   it("reads back to the start look for every mode, and names the house look alone for a mode without a run of its own", () => {

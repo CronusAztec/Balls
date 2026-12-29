@@ -25,11 +25,11 @@ import es from "../messages/es.json";
  */
 
 const pairs = (query: string) => [...new URLSearchParams(query).entries()];
-const startLook = (mode: ModeId): SimulatorSettings => applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"); // --- plate-redesign --- drawn in the house look
+const startLook = (mode: ModeId): SimulatorSettings => ({ ...applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"), clipHook: true }); // --- plate-redesign --- drawn in the house look, with the mode's question
 /** A card's link read as the wall opens it, in the look of a page on `look`: --- plate-redesign --- every card names the house look, which the picker takes for the page's own. */
 const cardOn = (id: ModeId, look: SimulatorSettings): SimulatorSettings => {
   const wall = settingsFromSearchParams(new URLSearchParams(cardQuery(id)));
-  return wall.themeId === "plate" ? { ...wall, ...lookOf(look) } : wall;
+  return wall.themeId === "plate" ? { ...wall, ...lookOf(look), clipHook: look.clipHook } : wall;
 };
 
 describe("the mode cards' links (card-looks)", () => {
@@ -178,7 +178,7 @@ describe("the studio's Looks row (studio-looks)", () => {
   it("Plain is the page's start look, the card's look what its card opens from the picker, any other its link read on the mode's link base", () => {
     expect(lookSettings("classic", { kind: "plain", query: "" })).toEqual(startLook("classic"));
     expect(lookSettings("pendulum", { kind: "card", query: "pwn=20" }).pwCount).toBe(20);
-    expect(lookSettings("pendulum", { kind: "card", query: "" })).toEqual(applyTheme(defaultSettings("pendulum"), "plate")); // --- plate-redesign ---
+    expect(lookSettings("pendulum", { kind: "card", query: "" })).toEqual({ ...applyTheme(defaultSettings("pendulum"), "plate"), clipHook: true }); // --- plate-redesign ---
     expect(lookSettings("pendulum", { kind: "gallery", query: "" })).toEqual(defaultSettings("pendulum"));
     for (const id of MODE_IDS) expect(lookSettings(id, { kind: "card", query: cardQuery(id) }), id).toEqual(cardOn(id, startLook(id)));
   });

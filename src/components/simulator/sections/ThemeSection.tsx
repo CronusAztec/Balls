@@ -5,7 +5,7 @@ import Tooltip from "../Tooltip";
 import { dropZone, Searchable, Slider, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
-import { spectrumPatch } from "@/lib/studioLooks"; // --- plate-redesign ---
+import { housePickPatch, spectrumPatch } from "@/lib/studioLooks"; // --- plate-redesign ---
 import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
 
 import { IconClose, IconUpload } from "@/components/ui/icons"; // --- site-redesign ---
@@ -89,7 +89,7 @@ function ThemeCard({ label, selected, edited, onClick, children }: { label: stri
 export function ThemeCards({ t, search, matches, settings: s, update }: Omit<ThemeSectionProps, "image">) {
   const intact = isThemeIntact(s);
   const edited = !!themeById(s.themeId) && !intact;
-  const pickTheme = (theme: Theme) => update(themePatch(theme, s));
+  const pickTheme = (theme: Theme) => update({ ...themePatch(theme, s), ...(theme === HOUSE_THEME ? housePickPatch(s) : {}) }); // (--- plate-redesign --- the house look comes with its question)
   const pickSpectrum = () => update(spectrumPatch(s)); // --- plate-redesign --- the mode's own colours; the start look is Plate
   const themeCard = (theme: Theme) => {
     return (

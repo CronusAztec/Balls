@@ -8,7 +8,7 @@
  * scripts do not contain every mode's settings (tests/perfGuards.test.ts keeps it that way).
  */
 import { settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
-import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { HOUSE_QUESTION, HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
 import { applyTheme } from "@/lib/themes"; // --- plate-redesign ---
 import { dailyChallengeCore, dailyKeyFromParam, dailyPoolEntry, utcDateKey, type DailyChallengeCore, type DailyPoolEntry } from "./dailyCore";
 
@@ -47,9 +47,9 @@ export function dailyFromParam(value: string | null | undefined, now: Date = new
 
 /**
  * The simulator settings of a challenge (the page pins `challenge.seed` on top). (--- plate-redesign ---) Drawn in the house look,
- * as the start looks are: the colours alone, so every day replays exactly the run it was played as (`challenge.query`, the deal,
+ * as the start looks are, with the mode's question: the colours and the words alone, so every day replays exactly the run it was played as (`challenge.query`, the deal,
  * does not move; tests/startLookPlate.test.ts steps both runs of every mode the deal can choose).
  */
 export function dailySettings(challenge: DailyChallenge): SimulatorSettings {
-  return applyTheme(settingsFromSearchParams(new URLSearchParams(challenge.query)), HOUSE_THEME_ID);
+  return { ...applyTheme(settingsFromSearchParams(new URLSearchParams(challenge.query)), HOUSE_THEME_ID), ...HOUSE_QUESTION };
 }

@@ -95,6 +95,22 @@ export interface LoopHudSpec {
 }
 
 /**
+ * --- plate-redesign --- The house look's question without the loop HUD (`clipHook`, lib/loop/loopSettings.ts): the words of
+ * `LoopHudSpec.house` and the page's language. The canvas hands them to the head block in every frame; the loop HUD's counter,
+ * its lines and its room are not asked for.
+ */
+export interface HouseHookSpec {
+  hook: string;
+  sub: string;
+  title?: string;
+  locale?: string;
+}
+/** What the head block says for it: `loopHudHouseWords()` with a title that is always shown. */
+export function houseHookWords(spec: HouseHookSpec): { hook: string; sub: string; alpha: number } {
+  return loopHudHouseWords({ title: spec.title ?? "", subtitle: spec.sub, house: spec }, { title: spec.title ?? "", subtitle: spec.sub });
+}
+
+/**
  * --- plate-redesign --- What the house look's head block says for a loop HUD: the hook, the quiet line over it and how
  * strong the hook is. A typed title wins (it is the hook, with the subtitle, while the HUD's own frame shows them: `shown`
  * is the frame's title, subtitle and title alpha); with none, the mode's default hook at full strength, or nothing for a

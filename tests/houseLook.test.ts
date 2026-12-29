@@ -163,12 +163,59 @@ describe("the teams' winner banner in the house look", () => {
     house.drawOverlay(canvas.ctx as unknown as CanvasRenderingContext2D, e2, view);
     expect(frame.verdict).toMatchObject({ text: `${winner} wins.`, swatch: winner === "Red" ? "#ef4444" : "#3b82f6" });
     expect(house.verdictTitle).toBe(`${winner} wins.`);
+    // the result is one count under one label ("escapes" over 1), not the plate's line of three
+    const won = house.statsText(e2).split(",")[winner === "Red" ? 0 : 1].split("/");
+    expect(Number(won[2])).toBeGreaterThan(0);
+    expect(frame.counter).toEqual({ value: won[2], label: "escapes" });
     expect(canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]))).not.toContain(`${winner} wins.`);
     expect(confettiOf(house)).toBe(0);
     // no plate either: the only filled boxes are the scoreboard's, as on a frame before the end
     expect(canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0])).join(" ")).not.toMatch(/wins|🏆/u);
   }, 60_000);
+
+  it("keeps the standings as a ruled list, and the leading team's count is the head block's counter", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const f = finderRequestOfSettings({ ...defaultSettings("classic"), ballCount: 2 } as SimulatorSettings, { width: 800, height: 800 }, 180);
+    const e = createEngineForSettings(f.physicsConfig, f.mode, f.modeSettings, 2) as PhysicsEngine;
+    const square = { ...view, height: 800 };
+    const text = (c: ReturnType<typeof fakeCanvas>) => c.ctx.calls.filter((call) => call.name === "fillText").map((call) => String(call.args[0]));
+    const drawn = (house: boolean, ownCounter = false) => {
+      const layer = new TeamLayer();
+      const frame = house ? beginHead(emptyHead()) : null;
+      layer.beginFrame(e, options);
+      const canvas = fakeCanvas(800, 800);
+      const box = { x: 0, y: 0, w: 0, h: 0 };
+      layer.scoreboardRect(canvas.ctx as unknown as CanvasRenderingContext2D, 800, 800, 0, box);
+      layer.drawOverlay(canvas.ctx as unknown as CanvasRenderingContext2D, e, { ...square, ownCounter });
+      expect(layer.scoreboardBottom).toBe(box.y + box.h); // what keeps clear of it measures the board that is drawn
+      endHead();
+      return { canvas, frame, box };
+    };
+    for (let i = 0; i < 60 * 180 && !engineLed(e); i++) e.update(1000 / 60, 0);
+    expect(e.isSimulationFinished()).toBe(false);
+    const stats = e.getTeamStats();
+    const lead = stats[0].walls >= stats[1].walls ? 0 : 1;
+
+    const plain = drawn(false);
+    const house = drawn(true);
+    for (const words of [text(plain.canvas), text(house.canvas)]) expect(words).toEqual(expect.arrayContaining(["Bounces", "Walls", "Escapes", "Red", "Blue"]));
+    // no rounded plate, no pill, no dot: rectangles only (the field, two hairlines, two squares), and larger type
+    expect(plain.canvas.ctx.calls.some((c) => c.name === "arc")).toBe(true);
+    expect(house.canvas.ctx.calls.some((c) => ["arc", "fill", "stroke"].includes(c.name))).toBe(false);
+    expect(house.canvas.ctx.calls.filter((c) => c.name === "fillRect")).toHaveLength(5);
+    expect(house.box.h).toBeGreaterThan(plain.box.h);
+    // who leads: its square, what it leads with
+    expect(house.frame!.counter).toEqual({ value: String(stats[lead].walls), label: "walls", swatch: lead === 0 ? "#ef4444" : "#3b82f6" });
+    // the loop HUD's own counter is handed after this layer: the team's keeps out of its way
+    expect(drawn(true, true).frame!.counter).toBeNull();
+  }, 60_000);
 });
+
+/** One team is through more rings than the other, and nobody is out yet. */
+const engineLed = (e: PhysicsEngine) => {
+  const [a, b] = e.getTeamStats();
+  return a.walls !== b.walls && a.escapes + b.escapes === 0;
+};
 
 describe("the canvas' wiring of the house look", () => {
   const canvas = read("src/components/simulator/Canvas.tsx");

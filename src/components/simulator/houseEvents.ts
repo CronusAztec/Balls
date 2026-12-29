@@ -237,6 +237,8 @@ export interface HouseWords {
   efMeetings: string;
   efDone: string;
   orbs: string;
+  /** Pendulum Wave, the polyrhythm and Circle Illusion's rings: the seconds left until everything is back in line. */
+  untilLine?: string;
   /**
    * The contests between sides (sideHouse.ts): the names of the ordered set's colours in its order, the label after the
    * leading side's square and the one over the sides still in; then the labels over a winner's result: a square's health,
@@ -279,6 +281,7 @@ export const DEFAULT_HOUSE_WORDS: HouseWords = {
   efMeetings: "meetings",
   efDone: "On the dot.",
   orbs: "bouncing orbs",
+  untilLine: "until they line up",
   sideNames: "Red, Blue, Amber, Green, White, Violet, Rose, Teal",
   sideLeads: "leads",
   sideLeft: "left",

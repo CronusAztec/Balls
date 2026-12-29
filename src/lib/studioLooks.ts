@@ -1,8 +1,9 @@
 import { isModeId, type ModeId } from "@/lib/physics/types";
 import { defaultSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { clipStartSettings, isLookOnlyField } from "@/lib/clipPacing"; // (--- pace-as-look --- isLookOnlyField: startRunFields)
-import { HOUSE_THEME_ID } from "@/lib/clipLook"; // --- plate-redesign ---
+import { HOUSE_QUESTION, HOUSE_THEME_ID, isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { THEME_LOOK_KEYS, applyTheme, modeChangeCarryOver, plainLookPatch, themeById, type ThemeLook } from "@/lib/themes"; // --- plate-redesign ---
+import { showsClipHook } from "@/lib/loop/loopSettings"; // --- plate-redesign ---
 import { parseSeed } from "@/lib/recording/batch";
 import { looksOf, type StudioLook } from "@/content/looks";
 
@@ -19,9 +20,10 @@ import { looksOf, type StudioLook } from "@/content/looks";
  * and its id, which the renderers draw the look by). What the page itself starts a mode in, what Reset All, Reset Category and the
  * theme section's reset go back to, and the look the site's own links into a mode open (`startQuery`). The patch is the picture
  * alone: the run, its events and its length are those of `spectrumStart` in all fifty modes (tests/startLookPlate.test.ts).
+ * With it the clip says the mode's question from its first frame until the verdict (`clipHook`, lib/loop/loopSettings.ts).
  */
 export function startSettings(mode: ModeId): SimulatorSettings {
-  return applyTheme(spectrumStart(mode), HOUSE_THEME_ID);
+  return { ...applyTheme(spectrumStart(mode), HOUSE_THEME_ID), ...HOUSE_QUESTION };
 }
 
 // --- plate-redesign ---
@@ -34,9 +36,14 @@ export function spectrumStart(mode: ModeId): SimulatorSettings {
   return { ...defaultSettings(mode), ...clipStartSettings(mode) };
 }
 
+/** What picking the house look in the theme cards adds to its colours: its question, unless the page is in the look already (a visitor may have taken the question off). */
+export function housePickPatch(current: Pick<SimulatorSettings, "themeId">): Partial<SimulatorSettings> {
+  return isHouseLook(current) ? {} : HOUSE_QUESTION;
+}
+
 /** The start look of a mode in the look `themeId` names: a theme's colours, or ("") the mode's own (`spectrumStart`). */
 export function startSettingsIn(mode: ModeId, themeId: string): SimulatorSettings {
-  return themeId === HOUSE_THEME_ID ? startSettings(mode) : applyTheme(spectrumStart(mode), themeId);
+  return themeById(themeId) ? applyTheme(startSettings(mode), themeId) : spectrumStart(mode);
 }
 
 /** The patch of the theme picker's Spectrum card: the mode's own colours and background, no theme, an uploaded picture kept. */
@@ -50,12 +57,12 @@ export function spectrumPatch(current: SimulatorSettings): ThemeLook {
  * theme along with its colours. A page without one opens the new mode in the house look when nobody chose its look: a link
  * read on the link base, still in the mode's own background, bursts and trail. A page whose visitor picked Spectrum or a look
  * without a theme (`chosen`), or one in a background of its own, stays without: the new mode opens in its own colours, never in half
- * of the house look. The page puts its own carry-overs (the music, the captions, the teams) on top (Simulator.tsx changeMode).
+ * of the house look. In the house look the question stays as the visitor left it, on or off. The page puts its own carry-overs (the music, the captions, the teams) on top (Simulator.tsx changeMode).
  */
 export function modeChangeStart(mode: ModeId, current: SimulatorSettings, chosen = false): SimulatorSettings {
   const own = [defaultSettings(current.mode), spectrumStart(current.mode)];
   if (!themeById(current.themeId) && !chosen && own.some((look) => CARRIED_LOOK_KEYS.every((key) => same(current[key], look[key])))) return startSettings(mode);
-  return { ...startSettingsIn(mode, current.themeId), ...modeChangeCarryOver(current, own) };
+  return { ...startSettingsIn(mode, current.themeId), ...modeChangeCarryOver(current, own), ...(isHouseLook(current) ? { clipHook: showsClipHook(current) } : {}) };
 }
 /** The tab's note that its visitor chose a look without a theme: the address of such a page reads like an old link's, whose look nobody chose. */
 export const PLAIN_LOOK_KEY = "jumpingballslive_plain_look";
@@ -188,7 +195,7 @@ export function selectedMode(detail: unknown): { mode: ModeId; look: string | nu
  * reads at the link base but the start look sets apart comes too: the picker's card then plays the run the wall's card link
  * plays (the Maze card's 12 columns, the link base's, on a start look of 14).
  * (--- plate-redesign ---) The colours are the page's: a card that names no look of its own (its colours are the link base's or the
- * start look's) opens in the look the page is in, the house look or the theme the visitor picked. A card in colours of its own
+ * start look's) opens in the look the page is in, the house look with its question as the page has it, or the theme the visitor picked. A card in colours of its own
  * brings its whole look.
  */
 export function cardLinkPatch(mode: ModeId, link: string): { patch: Partial<SimulatorSettings>; seed: number | null } {
@@ -202,7 +209,7 @@ export function cardLinkPatch(mode: ModeId, link: string): { patch: Partial<Simu
   // --- plate-redesign ---
   const ownLook = ![base, start, spectrumStart(mode)].some((known) => THEME_LOOK_KEYS.every((key) => same(read[key], known[key])));
   const patch: Partial<SimulatorSettings> = {};
-  for (const key of Object.keys(base) as (keyof SimulatorSettings)[]) if (isThemeKey(key) ? ownLook : !same(read[key], base[key]) || !same(read[key], start[key])) Object.assign(patch, { [key]: read[key] });
+  for (const key of Object.keys(base) as (keyof SimulatorSettings)[]) if (isThemeKey(key) || key === "clipHook" ? ownLook : !same(read[key], base[key]) || !same(read[key], start[key])) Object.assign(patch, { [key]: read[key] });
   // --- end plate-redesign ---
   return { patch, seed };
 }

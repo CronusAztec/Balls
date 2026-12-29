@@ -132,7 +132,7 @@ export function houseLead(held: ArrayLike<number>, sides: number, leader = -1): 
 /** A hatch line's distance from the next, at 1080. */
 export const HOUSE_HATCH_STEP = 22;
 
-/** How much of the winner's colour lies over the ground at the end of a contest (battleHouseRenderer.ts `BATTLE_HOUSE_WON` is the same step). */
+/** How much of the winner's colour lies over the ground at the end of a contest. */
 export const HOUSE_WON = 0.16;
 
 /** The ground a contest's winner takes: one flat colour, the look's ground a step toward the side's. */

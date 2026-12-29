@@ -253,7 +253,7 @@ describe("Pendulum Wave in the house look", () => {
 
   it("hands the seconds to the row closing to the head block, and the time it took to the verdict", () => {
     expect(canvasSource.includes("if (house && prog.finished) houseResult = houseSeconds(engine.getPendulumView().timeSec);")).toBe(true);
-    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter(houseSeconds(engine.getPendulumSecondsToAlignment()));")).toBe(true);
+    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPendulumSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });")).toBe(true); // (the time says what it runs to: "until they line up")
   });
 });
 
@@ -315,7 +315,7 @@ describe("Polyrhythm in the house look", () => {
 
   it("hands the time to the voices lining up, or the in line meter, to the head block, and the time it took to the verdict", () => {
     expect(canvasSource.includes("if (house && prog.finished) houseResult = houseSeconds(pv.timeSec);")).toBe(true);
-    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter(houseSeconds(engine.getPolyrhythmSecondsToAlignment()));")).toBe(true);
+    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPolyrhythmSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });")).toBe(true); // (the time says what it runs to: "until they line up")
     // the meter's words split into a numeral, a unit and a label
     expect(counterOfText("in line 87%")).toMatchObject({ value: "87" });
   });
@@ -433,6 +433,7 @@ describe("Double Pendulum in the house look", () => {
     expect(canvasSource.includes("if (house) houseResult = dpCount;")).toBe(true); // the verdict's result: the same count under the same label
     expect([DEFAULT_HOUSE_WORDS.dpPlucks, DEFAULT_HOUSE_WORDS.dpHits, DEFAULT_HOUSE_WORDS.dpChaos]).toEqual(["strings plucked", "hits", "seconds of chaos"]);
     expect(canvasSource.includes("if (house && engine.isDoublePendulumMode()) break;")).toBe(true); // the finale throws no confetti in the house look
+    expect(canvasSource).toContain("if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break;"); // nor do these two, whose dots strike nothing
     expect(counterOfText("1,268 strings plucked")).toMatchObject({ value: "1,268" });
   });
 });

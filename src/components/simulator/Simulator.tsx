@@ -108,7 +108,8 @@ import { endBannerHoldMs } from "@/lib/endHold"; // --- end-hold --- (a found ru
 // --- loop-foundation --- Grow's fill and loop, the loop contract (whole loops) and the loop HUD
 import { growFillSettingsOf } from "@/lib/physics/growFill";
 import { growLookOf } from "./growRenderer";
-import { isLightColor, loopHudCount, loopHudFrame, withHudPicture /* --- hud-room --- */, loopHudModeText, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
+import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
+import { isLightColor, loopHudCount, loopHudFrame, withHudPicture /* --- hud-room --- */, loopHudModeText, type HouseHookSpec /* --- plate-redesign --- */, type LoopHudSpec } from "@/lib/loop/hud"; // (--- low-findings-2 --- the words by the page: loopHudModeText())
 import { loopHudMessageKey } from "@/lib/loop/hud"; // --- ellipse-foci ---
 import { EF_RESTART_FIELDS, ellipseFociSettingsOf } from "@/lib/physics/ellipseFoci"; // --- ellipse-foci ---
 import { BM_RESTART_FIELDS, beatMachineHudKeys, beatMachineSettingsOf } from "@/lib/physics/beatMachine"; // --- beat-machine ---
@@ -948,6 +949,13 @@ export default function Simulator() {
     const key = `ClipHooks.${s.mode}`;
     return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle, title: s.loopHudTitle } };
   }, [loopHudWords, s.loopHudTitle, s.loopHudSubtitle, s.mode, t]);
+  // The start look's question (`clipHook`): the same words for a run in the house look, without the loop HUD, whose counter and
+  // lines stay off (null while the loop HUD is on: it says them itself).
+  const houseHook = useMemo<HouseHookSpec | null>(() => {
+    if (!s.clipHook || s.loopHud) return null;
+    const key = `ClipHooks.${s.mode}`;
+    return { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle, title: s.loopHudTitle, locale: hudLocale };
+  }, [s.clipHook, s.loopHud, s.loopHudTitle, s.loopHudSubtitle, s.mode, t, hudLocale]);
   const loopHudRef = useRef({ spec: loopHudSpec, locale: hudLocale });
   loopHudRef.current = { spec: loopHudSpec, locale: hudLocale };
   /** The HUD of a frame of `engine`'s run (null without the HUD), for the recorder and the fast export. */
@@ -4283,7 +4291,7 @@ export default function Simulator() {
       audioRef.current?.getMusicBed().stop(); // the found run starts over, so the bed does too
       // --- teams --- the recording also keeps the winner banner's hold after the run (--- gerald-multipliers --- and the
       // board's "made it home", which ends every board run)
-      const holdMs = Math.max(teamsPlayRef.current ? WINNER_HOLD_MS : 0, settings.mode === "multipliers" ? MULT_FINISH_HOLD_MS : 0, endBannerHoldMs({ mode: settings.mode, captioned: settings.captions.length > 0, loopHud: settings.loopHud }) /* --- end-hold --- the canvas' hold of a banner that comes with the last step: a length, not a hold of its own (Merge Ring's OVERFLOW unknown here) */);
+      const holdMs = Math.max(teamsPlayRef.current ? WINNER_HOLD_MS : 0, settings.mode === "multipliers" ? MULT_FINISH_HOLD_MS : 0, endBannerHoldMs({ mode: settings.mode, captioned: settings.captions.length > 0, loopHud: settings.loopHud, house: isHouseLook(settings) }) /* --- end-hold --- the canvas' hold of a banner that comes with the last step: a length, not a hold of its own (Merge Ring's OVERFLOW unknown here) */);
       // --- rigged --- a found outcome run that goes on past its clip (never escapes; Multiply) has no end to hold for
       const hold = result.outcome && !result.finished ? 0 : holdMs;
       update({ recordingDuration: Math.max(RANGES.recordingDuration.min, Math.ceil(result.duration + hold / 1000)) }); // (--- uncap-all --- a found run longer than the slider keeps its whole length)
@@ -4718,6 +4726,7 @@ export default function Simulator() {
         efMeetings: t("Simulator.canvasHouseEfMeetings"),
         efDone: t("Simulator.canvasHouseEfDone"),
         orbs: t("Simulator.canvasHouseOrbs"),
+        untilLine: t("Simulator.canvasHouseUntilLine"),
         sideNames: t("Simulator.canvasHouseSideNames"), // --- plate-redesign --- (the contests between sides: sideHouse.ts)
         sideLeads: t("Simulator.canvasHouseSideLeads"),
         sideLeft: t("Simulator.canvasHouseSideLeft"),
@@ -5604,6 +5613,7 @@ export default function Simulator() {
               splitScreen={splitRender} // --- split-screen ---
               growLook={growLook} // --- loop-foundation ---
               loopHud={loopHudSpec} // --- loop-foundation ---
+              houseHook={houseHook} // --- plate-redesign --- (the start look's question)
               ringEscape={ringEscapeLook} // --- ring-escape ---
               stageLayer={stageLayerRef} // --- plate-redesign ---
               stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner; --- lab-stage-name --- round four M3.3: a Mode Lab game's own)

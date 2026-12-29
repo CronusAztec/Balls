@@ -59,7 +59,7 @@ export const HERO_LOOK_QUERY = "rwalls=0&cc=%23e9e7e0&bc=%23ff5a36&bc2=%236b93ff
  * and opens its best moment in Plate (first in the link, so an entry leaves these keys alone). The house look draws no glow: the
  * two switches are for the visitor who picks another look on the page a card opened.
  */
-export const HERO_BASE_QUERY = `glow=1&trails=1&wglow=1&${HERO_LOOK_QUERY}`;
+export const HERO_BASE_QUERY = `glow=1&trails=1&wglow=1&${HERO_LOOK_QUERY}&hk=1`;
 
 export const HERO_MOMENTS: Record<ModeId, HeroMoment> = {
   classic: { moment: "the ring field about to break: the inner ring flashing at the hit, the ones round it still closed", query: "gap=1&s=500&shake=0.3&wbreak=all&resn=1&r=11" /* --- card-pictures --- (round two A11: the card's run, the start look's pace: the inner ring bursting at 2.8 s with five still closed; seed 1 out at 16.9 s in the page) */, seed: 1, atSec: 2.8, tint: "#c04dff", card: "gap=1&s=500&shake=0.3&wbreak=all&resn=1&r=11" /* --- card-looks --- (the start look's pace, clip-start: the picture's own settings end no run of 8 by 45 s; this one 7 of 8 by 27 s, seed 1 out at 18.1 s) */ },

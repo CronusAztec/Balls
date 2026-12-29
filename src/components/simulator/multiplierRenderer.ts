@@ -5,7 +5,7 @@ import type { Ball } from "@/lib/physics/types";
 import { inCaptionColumn } from "@/lib/captions";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
-import { capitalFirst, clipFont, plainWords, sentenceCase, textFont } from "./clipType"; // --- plate-redesign --- (the shared type, the words' case)
+import { capitalFirst, clipFont, plainWords, textFont } from "./clipType"; // --- plate-redesign --- (the shared type, the words' case)
 import { HOUSE_CROWD_TAILS, HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame, houseSwarmTailFrom, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -46,7 +46,7 @@ export const DEFAULT_MULTIPLIER_LABELS: MultiplierLabels = {
   balls: "balls",
   release: "release",
   home: "home",
-  slowMo: (f) => `SLOW-MO ${f}`, // (the messages' word, which the panel's own copy names: sentence case where it is drawn)
+  slowMo: (f) => `Slow-mo ${f}`,
 };
 
 export interface MultiplierRenderOptions {
@@ -908,9 +908,7 @@ export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierV
   // (--- slow-motion --- with the switch off, only the share the page does not repay, rounded off at 1e-9; 1 repaid: the old tag)
   const shownDilation = repaid > 0 && repaid < 1 ? Math.round((mv.dilation / repaid) * 1e9) / 1e9 : mv.dilation;
   if (shownDilation < 1) {
-    // --- plate-redesign --- (sentence case: the message keeps its capitals, which the panel's tip quotes; "SLOW-MO x0.25" is "Slow-mo x0.25")
-    const factor = formatDilation(shownDilation);
-    const text = capitalFirst(labels.slowMo(factor).split(factor).map((words) => sentenceCase(words)).join(factor));
+    const text = labels.slowMo(localDecimals(formatDilation(shownDilation), headOpen()?.locale)); // --- plate-redesign --- (the message is in sentence case, as the panel's tip quotes it)
     ctx.font = textFont(Number(fs.toFixed(1)), 700);
     const w = ctx.measureText(text).width + 1.2 * fs;
     const sx = x0 + side - pad - w;

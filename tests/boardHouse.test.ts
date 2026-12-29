@@ -115,10 +115,10 @@ describe("the four modes join the look", () => {
     }
   });
 
-  it("says its canvas words in sentence case with no exclamation mark and no emoji, in en, pl and es (the two the panel and the bot pin apart)", () => {
-    // (Simulator.canvasPlFreedom is the bot's payoff, tests/plannerPlainWords.test.ts; Simulator.canvasMpSlowMo is the word the
-    // panel's tip quotes, tests/slowMotionPanel.test.ts: both stay, and the canvas sets their case where it draws them)
-    const PINNED = new Set(["Simulator.canvasPlFreedom", "Simulator.canvasMpSlowMo"]);
+  it("says its canvas words in sentence case with no exclamation mark and no emoji, in en, pl and es (the one the bot pins apart)", () => {
+    // (Simulator.canvasPlFreedom is the bot's payoff, tests/plannerPlainWords.test.ts: it stays, and the canvas sets its case where it
+    // draws it)
+    const PINNED = new Set(["Simulator.canvasPlFreedom"]);
     for (const locale of LOCALES) {
       for (const [space, prefix] of [["Simulator", "canvasPl"], ["Simulator", "canvasMp"], ["Conveyor", "canvas"], ["ColourSort", "canvas"]] as const) {
         for (const [key, value] of Object.entries(messages[locale][space])) {

@@ -12,6 +12,7 @@ import { isDesktopApp } from "@/lib/desktop/bridge";
 import { rememberCheckoutFrom, sessionStore } from "@/lib/billing/returnTo";
 import { assetPath } from "@/lib/site"; // --- legal-copy ---
 import { track } from "@/lib/analytics/track"; // --- analytics ---
+import { refusalOf } from "./refusal"; // --- plate-redesign ---
 import { siteBaseUrl, useBilling } from "./useBilling";
 
 /*
@@ -118,7 +119,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
     if (!r.ok) {
       tab?.close();
       setBusy(null);
-      setNote({ at: plan, tone: "danger", text: t("pay.failed", { message: r.message }) });
+      setNote({ at: plan, tone: "danger", text: t("pay.failed", { message: t(`refused.${refusalOf(r)}`) }) });
       return;
     }
     track("checkout_start", { plan, provider, from: compact ? "dialog" : "page" }); // --- analytics --- (the backend gave a checkout address; README "Analytics events")
