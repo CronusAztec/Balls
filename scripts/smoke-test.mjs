@@ -30839,6 +30839,7 @@ await smokeBlock("lab-stage-name", async () => {
     const press = (l) => (phone ? l.tap() : l.click());
     await p.goto(`${BASE}${link}`, { waitUntil: "networkidle" });
     await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+    await p.waitForSelector("main canvas", { timeout: 30000 }).catch(() => {}); // (on a busy machine the stage mounts seconds after the bar)
     await p.waitForTimeout(800);
     const before = await read(p);
     await press(p.locator(".studio-transport button").first());
@@ -31085,6 +31086,7 @@ await smokeBlock("lab-stage-name", async () => {
         const p = await open(1280, 720, false);
         await p.goto(`${BASE}/${l}/simulator/?mode=blueprint&blp=barJump`, { waitUntil: "networkidle" });
         await p.waitForSelector(".studio-transport button", { timeout: 30000 });
+        await p.waitForFunction(() => localStorage.getItem("jumpingballslive_last_studio") !== null, null, { timeout: 30000 }).catch(() => {}); // (written once the stage has mounted)
         await p.waitForTimeout(800);
         back.kept = await p.evaluate(() => localStorage.getItem("jumpingballslive_last_studio"));
         await p.goto(`${BASE}/${l}/simulator/`, { waitUntil: "networkidle" });
