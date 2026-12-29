@@ -54,9 +54,9 @@ import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign -
  * --- plate-redesign --- (the run as a clip) The frame plays the run its link opens, as the clip it makes: the card's settings
  * and seed in the house look, the hook and the count over the square (`words`: the canvas' own messages, read on the server
  * by Hero.tsx, so the page's HTML does not carry the canvas' catalogue). Until the canvas has drawn, and wherever it does not
- * play, the frame shows the run's own first frame: a still of its square (lib/heroStills.ts) with the hook and the count set
- * over it as the clip's head block sets them, so the frame is a finished clip from the first paint and nothing jumps when the
- * canvas fades in.
+ * play, the frame shows the run's own first frame: a still of it with the free watermark (lib/heroStills.ts) and the hook and the count
+ * set over it as the clip's head block sets them, so the frame is a finished clip from the first paint and nothing jumps when the
+ * canvas fades in. The words stay under the canvas as the picture does: taken away at its first frame they went out and came back.
  * --- plate-redesign --- (phones) Below 1024 px the frame rests on that still: the engine and all fifty modes are some 650 KB on
  * the wire, and a visitor who opens the page and leaves has not asked for them. It wakes at the first scroll that has a tenth
  * of the frame in view, or at a press of Play or Next in the slate; at rest the slate says Preview and offers Play, and the
@@ -376,7 +376,7 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
   const live = shown && !paused; // --- preview-pause --- (a paused frame is a preview, not Live)
   const picture = shown && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
   const stopped = paused || view === "rest"; // --- plate-redesign --- (what a press does: it plays)
-  const still = words[mode].still;
+  const still = words[picture].still; // --- plate-redesign --- (the words over that picture)
   // --- plate-redesign --- the slate is one line. Its state word stands in it only where the catalog's words are short
   // enough to share the line with the longest of the four names (in English they are; in Polish and Spanish the name, the
   // time and the two controls fill it), and the narrow columns drop the word or the run's length rather than cut a name.
@@ -397,32 +397,30 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
             <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(heroStillPath(picture))}")` }} />
             {/* --- plate-redesign --- the head block over the still, where the clip has it (headBlock.ts `headPlace()`, `HEAD`: the
                 baseline a fifth of the frame down, the sizes in units of the frame's width / 1080, here cqw of the block's 952):
-                the hook in the lines and at the size the block gives it (lib/heroStills.ts), the numeral at 132, its unit at 50, its label at 34. The canvas draws its own once it runs. Not read out: the link's name says
+                the hook in the lines and at the size the block gives it (lib/heroStills.ts), the numeral at 132, its unit at 50, its label at 34. The canvas draws its own over them once it runs (its ground is opaque). Not read out: the link's name says
                 what the frame is. */}
-            {!shown && (
-              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[78.93%]" style={{ color: CLIP.bone }}>
-                <span className="flex items-end justify-between gap-[5cqw] supports-[align-items:last_baseline]:items-baseline-last">
-                  <span className="min-w-0 text-balance leading-[0.98] font-semibold [font-stretch:62%]" style={{ fontSize: `${still.size / 9.52}cqw` }}>
-                    {still.lines.map((line) => (
-                      <span key={line} className="block">
-                        {line}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="shrink-0 text-right whitespace-nowrap" data-still-count="">
-                    <span className="block text-[3.57cqw] leading-none font-medium" style={{ color: CLIP.dim }}>
-                      {words[mode].count}
+            <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[78.93%]" style={{ color: CLIP.bone }}>
+              <span className="flex items-end justify-between gap-[5cqw] supports-[align-items:last_baseline]:items-baseline-last">
+                <span className="min-w-0 text-balance leading-[0.98] font-semibold [font-stretch:62%]" style={{ fontSize: `${still.size / 9.52}cqw` }}>
+                  {still.lines.map((line) => (
+                    <span key={line} className="block">
+                      {line}
                     </span>
-                    <span className="block text-[13.87cqw] leading-none font-semibold [font-stretch:62%]">
-                      <span className="num">{still.value}</span>
-                      <span className="ml-[1.47cqw] text-[5.25cqw] font-medium" style={{ color: CLIP.dim }}>
-                        {still.unit}
-                      </span>
+                  ))}
+                </span>
+                <span className="shrink-0 text-right whitespace-nowrap" data-still-count="">
+                  <span className="block text-[3.57cqw] leading-none font-medium" style={{ color: CLIP.dim }}>
+                    {words[picture].count}
+                  </span>
+                  <span className="block text-[13.87cqw] leading-none font-semibold [font-stretch:62%]">
+                    <span className="num">{still.value}</span>
+                    <span className="ml-[1.47cqw] text-[5.25cqw] font-medium" style={{ color: CLIP.dim }}>
+                      {still.unit}
                     </span>
                   </span>
                 </span>
               </span>
-            )}
+            </span>
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
           </div>
         </Link>

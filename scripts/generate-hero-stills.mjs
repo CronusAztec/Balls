@@ -1,8 +1,10 @@
 /**
  * --- plate-redesign --- Renders the four still pictures of the home page's hero, public/home/hero-<mode>.webp: the very first
- * frame of the live preview of each mode (src/components/site/livePreviewEngine.ts), its square without the words over it. The
+ * frame of the live preview of each mode (src/components/site/livePreviewEngine.ts), whole but for the words over its square. The
  * page sets the words itself, in its own language (src/components/site/LivePreview.tsx), so what a visitor sees before the run
- * plays, on a phone until they scroll or touch the plate, is the clip's own frame and nothing moves when it starts.
+ * plays, on a phone until they scroll or touch the plate, is the clip's own frame and nothing moves when it starts. That goes for
+ * the free watermark too: the live canvas's own last pass (`stampLiveFrame()`, src/lib/watermark/live.ts) stamps each still, badge
+ * and tiles, with the live site's address as the share cards name it (scripts/lib/og-card.mjs).
  *
  * The preview's own code is bundled with esbuild (a vitest dependency) and drawn in headless Chromium on an empty page: no
  * build and no served site is needed, and the same code gives the same picture. Lossy WebP, HERO_STILL_SIZE wide, under
@@ -21,12 +23,14 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import sharp from "sharp"; // (it comes with Next)
+import { CARD_DOMAIN } from "./lib/og-card.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const esbuild = await import("esbuild");
 const { outputFiles } = await esbuild.build({
   stdin: {
-    contents: 'export * from "./src/components/site/livePreviewEngine"; export * from "./src/lib/heroStills"; export { CLIP } from "./src/lib/clipLook"; export { headPlace, headLayout } from "./src/lib/recording/headBlock"; export { FONT_FACES } from "./src/app/fonts";',
+    contents: 'export * from "./src/components/site/livePreviewEngine"; export * from "./src/lib/heroStills"; export { CLIP } from "./src/lib/clipLook"; export { headPlace, headLayout } from "./src/lib/recording/headBlock"; export { FONT_FACES } from "./src/app/fonts"; export { stampLiveFrame } from "./src/lib/watermark/live";',
     resolveDir: ROOT,
     loader: "ts",
   },
@@ -37,7 +41,7 @@ const { outputFiles } = await esbuild.build({
   globalName: "hero",
   target: "es2022",
   alias: { "@": path.join(ROOT, "src") },
-  define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
+  define: { "process.env.NODE_ENV": '"production"', "process.env.NEXT_PUBLIC_SITE_DOMAIN": JSON.stringify(CARD_DOMAIN), "process.env": "{}" },
   logLevel: "error",
 });
 
@@ -51,7 +55,7 @@ try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.warn(`  page error: ${e.message}`));
   await page.addScriptTag({ content: outputFiles[0].text });
-  const modes = await page.evaluate(() => window.hero.PREVIEW_MODES);
+  const { modes, maxBytes } = await page.evaluate(() => ({ modes: window.hero.PREVIEW_MODES, maxBytes: window.hero.HERO_STILL_MAX_BYTES }));
   // (the site's own faces, from src/fonts)
   const fonts = Object.fromEntries(fs.readdirSync(path.join(ROOT, "src", "fonts")).filter((f) => f.endsWith(".woff2")).map((f) => [f, fs.readFileSync(path.join(ROOT, "src", "fonts", f)).toString("base64")]));
   await page.evaluate(async (fonts) => {
@@ -66,7 +70,7 @@ try {
     for (const at of times) {
       const still = await page.evaluate(
         ({ mode, at }) => {
-          const { createPreviewEngine, drawPreview, headPlace, CLIP, HERO_STILL_SIZE: size, HERO_STILL_MAX_BYTES: max } = window.hero;
+          const { createPreviewEngine, drawPreview, headPlace, stampLiveFrame, CLIP, HERO_STILL_SIZE: size } = window.hero;
           const { engine, scene } = createPreviewEngine(mode, { hook: "", count: "" }, "en", at);
           const frame = document.createElement("canvas");
           frame.width = size;
@@ -74,20 +78,26 @@ try {
           drawPreview(frame.getContext("2d"), engine, frame.width, frame.height, { background: CLIP.ground, wall: CLIP.bone, ball: CLIP.vermilion }, scene);
           const { square } = headPlace(frame.width, frame.height);
           const picture = document.createElement("canvas");
-          picture.width = picture.height = size;
-          picture.getContext("2d").drawImage(frame, square.x, square.y, square.side, square.side, 0, 0, size, size);
-          for (let quality = 0.92; ; quality -= 0.04) {
-            const url = picture.toDataURL("image/webp", quality);
-            const bytes = Math.floor(((url.length - url.indexOf(",") - 1) * 3) / 4);
-            if (bytes <= max || quality < 0.6) return { url, bytes, quality, count: scene.head.counter, sec: engine.getElapsedMs() / 1000 };
-          }
+          picture.width = frame.width;
+          picture.height = frame.height;
+          const ctx = picture.getContext("2d");
+          ctx.fillStyle = CLIP.ground;
+          ctx.fillRect(0, 0, picture.width, picture.height);
+          ctx.drawImage(frame, square.x, square.y, square.side, square.side, square.x, square.y, square.side, square.side);
+          stampLiveFrame({ canvas: picture, ctx, nowMs: 0, area: { x: 0, y: 0, width: picture.width, height: picture.height } });
+          return { png: picture.toDataURL("image/png"), count: scene.head.counter, sec: engine.getElapsedMs() / 1000 };
         },
         { mode, at },
       );
       const file = path.join(outDir, sweep ? `${mode}-${at.toFixed(2)}.webp` : `hero-${mode}.webp`);
-      fs.writeFileSync(file, Buffer.from(still.url.slice(still.url.indexOf(",") + 1), "base64"));
+      const png = Buffer.from(still.png.slice(still.png.indexOf(",") + 1), "base64");
+      let quality = 92;
+      let webp = await sharp(png).webp({ quality, effort: 6 }).toBuffer();
+      while (webp.length > maxBytes && quality > 52) webp = await sharp(png).webp({ quality: (quality -= 4), effort: 6 }).toBuffer();
+      if (webp.length > maxBytes) throw new Error(`${mode}: ${webp.length} bytes at quality ${quality}, over HERO_STILL_MAX_BYTES`);
+      fs.writeFileSync(file, webp);
       if (!sweep) table.counts[mode] = { value: still.count.value, unit: still.count.unit };
-      console.log(`${path.relative(ROOT, file)}  ${(still.bytes / 1024).toFixed(1)} KB (q ${still.quality.toFixed(2)})  at ${still.sec.toFixed(2)} s  ${JSON.stringify(still.count)}`);
+      console.log(`${path.relative(ROOT, file)}  ${(webp.length / 1024).toFixed(1)} KB (q ${quality})  at ${still.sec.toFixed(2)} s  ${JSON.stringify(still.count)}`);
     }
   }
   if (!sweep && !only) {
