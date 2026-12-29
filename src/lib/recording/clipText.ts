@@ -250,11 +250,12 @@ export function stripEmoji(text: string): string {
 
 /**
  * A line with a capital first letter, past any mark before it ("¿conseguirá salir?" is "¿Conseguirá salir?"). A line that
- * starts with a number is left as it is ("7 rings, one ball").
+ * starts with a number is left as it is ("7 rings, one ball"), and so is one that starts with a factor ("x2 x4 x8").
  */
 export function capitalFirst(text: string, locale?: string): string {
   const at = text.search(/[\p{L}\p{N}]/u);
   if (at < 0 || !/\p{L}/u.test(String.fromCodePoint(text.codePointAt(at)!))) return text;
+  if (/^x\d/.test(text.slice(at))) return text; // --- plate-redesign --- (a multiplier, not a word)
   const letter = String.fromCodePoint(text.codePointAt(at)!);
   let upper: string;
   try {

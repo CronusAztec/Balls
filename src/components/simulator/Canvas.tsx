@@ -45,8 +45,8 @@ import { DEFAULT_CAMERA_SETTINGS, cameraTransform, type CameraSettings } from "@
 import { ObstacleEditorLayer, isTextEntryTarget, type ObstacleRenderOptions } from "./obstacleEditorRenderer";
 import { ExitSplatLayer } from "./exitSplatRenderer"; // --- gerald-exit-splat ---
 import type { EditorObstacle } from "@/lib/physics/obstacleEditor";
-import { CaptionLayer, type CanvasCaptionOptions, type CaptionView } from "./captionsRenderer"; // --- captions ---
-import { drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
+import { CaptionLayer, handCaptions /* --- plate-redesign --- */, type CanvasCaptionOptions, type CaptionView } from "./captionsRenderer"; // --- captions ---
+import { captionsAtHead /* --- plate-redesign --- */, drawEdgeText /* --- edge-text-fit --- */, edgeTextBounds, emptyEdgeTextLines, exportEdgeTextLines, liveEdgeTextLines } from "@/lib/captions"; // --- captions ---
 import { writeRigDataset } from "./riggedRenderer"; // --- rigged ---
 // --- jdm-double-pendulum ---
 import { drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "./doublePendulumRenderer";
@@ -1776,6 +1776,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- plate-redesign --- the ring family (Classic, Accumulation, Multiply, Countdown, Shatter, Color Match) in the house
       // look: its renderers read the frame's look from ringHouseRenderer.ts, and a break shakes nothing
       const houseRing = house && isHouseRingMode(engine.getCurrentModeName());
+      // --- plate-redesign --- captions drawn over the picture: not those of a planned clip in the house look, whose words are the
+      // head block's (lib/bot/clipDoor.ts), so that clip shows the mode's own count, verdict and full-size picture
+      const captionsOver = house && captionsAtHead(captionsRef.current?.captions) ? null : captionsRef.current;
       const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookNow().backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;
       openHouseView(ctx, null); // --- plate-redesign --- (the last frame's view goes; the race and the runner open theirs with their camera)
       if (!house) endHouse();
@@ -2048,13 +2051,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ctx.scale(plZoom.k, plZoom.k);
       }
       // --- plate-redesign --- String Battle's ring and the Maze in the house look: the field larger, or beside its list (houseView.ts)
-      const fieldView = houseLook && !replay && !obstacleEditingRef.current && !captionsRef.current ? houseFieldView(engine, size.width, size.height, clipLine(Math.min(size.width, size.height))) : null;
+      const fieldView = houseLook && !replay && !obstacleEditingRef.current && !captionsOver ? houseFieldView(engine, size.width, size.height, clipLine(Math.min(size.width, size.height))) : null;
       // (the modes of one ring – the ring family, Grow, Lines, Paint and Portal –: the ring as wide as the words over it are set.
       // The frame's side is the square's in the world's px, so every reach stays a share of the picture and inside it)
-      const ringView = (houseRing || houseEscape) && houseLook && !obstacleEditingRef.current && !captionsRef.current ? houseRingsView(engine.getWallBaseRadii(), cx, cy, Math.min(size.width, size.height), clipLine(Math.min(size.width, size.height)), engine.isMultiplyModeActive()) : null;
+      const ringView = (houseRing || houseEscape) && houseLook && !obstacleEditingRef.current && !captionsOver ? houseRingsView(engine.getWallBaseRadii(), cx, cy, Math.min(size.width, size.height), clipLine(Math.min(size.width, size.height)), engine.isMultiplyModeActive()) : null;
       // (Collision Playground's closed stage and Brick Smash's box: laid out small in the square to keep room for the pour and the old counters)
       const stageView =
-        houseLook && !replay && !obstacleEditingRef.current && !captionsRef.current
+        houseLook && !replay && !obstacleEditingRef.current && !captionsOver
           ? engine.isCollideMode()
             ? collideHouseZoom(engine.getCollideView(), Math.min(size.width, size.height))
             : engine.isBrickRebuildMode()
@@ -3825,7 +3828,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const pillH = 1.45 * pillFs + (hint ? 1.4 * sfs : 0);
           // (D3 review) the full canvas' card over the ring's top edge, where the pill was (its line says the same 100 %): the
           // finished painting stays in view under it
-          const fullCard = done && !paint.picture && (!loopHudRef.current || house /* --- plate-redesign --- (the verdict is the head block's) */) && !teamLayer.isActive() && !captionsRef.current;
+          const fullCard = done && !paint.picture && (!loopHudRef.current || house /* --- plate-redesign --- (the verdict is the head block's) */) && !teamLayer.isActive() && !captionsOver;
           if (fullCard) bigBanner(L.paintFull ?? DEFAULT_LABELS.paintFull!, (L.paintFullSub ?? DEFAULT_LABELS.paintFullSub!)((pv.doneMs / 1000).toFixed(1)), "#4ECDC4", ART_BANNER_AT);
           else if (house) {
             // --- plate-redesign --- the house look: the share is the head block's counter; Picture Paint's beat and schedule
@@ -3875,8 +3878,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           if (house && !replay && lv.target <= 0) handCounter({ value: String(lv.strings), unit: "", label: stringsLabel });
           if (lv.target > 0) {
             // (--- plate-redesign --- the house look: the verdict with the loop HUD on too, its result the strings as a number)
-            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current) resultInParts(lv.strings, stringsLabel);
-            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current) bigBanner(L.linesDone ?? DEFAULT_LABELS.linesDone!, (L.linesDoneSub ?? DEFAULT_LABELS.linesDoneSub!)(lv.strings), "#a3e635", ART_BANNER_AT); // (D3 review: over the ring's top edge, the art in view)
+            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) resultInParts(lv.strings, stringsLabel);
+            if (lv.finished && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) bigBanner(L.linesDone ?? DEFAULT_LABELS.linesDone!, (L.linesDoneSub ?? DEFAULT_LABELS.linesDoneSub!)(lv.strings), "#a3e635", ART_BANNER_AT); // (D3 review: over the ring's top edge, the art in view)
             else if (!lv.finished) {
               const age = engine.getElapsedMs() - lv.lastKeyMs;
               const pop = age >= 0 && age < 250 ? 1 - age / 250 : 0;
@@ -3889,7 +3892,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // corner and the clips of Classic's pips)
         // (--- plate-redesign --- the house look: the rings left are the head block's counter, with a loop HUD's title as its hook)
         const ringsLeftLabel = L.ringsLeft ?? DEFAULT_LABELS.ringsLeft!;
-        if (engine.isShatterMode() && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current && !replay) {
+        if (engine.isShatterMode() && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver && !replay) {
           const sv = engine.getShatterView();
           if (sv.rings > 1 && house) handCounter({ value: String(Math.max(0, sv.rings - sv.ringsOut)), unit: `/ ${sv.rings}`, label: ringsLeftLabel });
           else if (sv.rings > 1) modeTopHud = Math.max(modeTopHud, drawRingPips(ctx, sv.rings, sv.ringsOut, (i) => wallColor(i), cx - minDim / 2, cy - minDim / 2, minDim, teamInset));
@@ -3898,7 +3901,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // empty before. Not in a loop clip (its HUD counter says "out in 11.2 s" and its seam needs the last frame clean), not
         // with a roster (the winner banner is the card) and not in a clip with captions of its own: their words are its
         // ending, as in every clip the bot and the studio plan, which stay as they were
-        if (engine.getCurrentModeName() === "classic" && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsRef.current) {
+        if (engine.getCurrentModeName() === "classic" && (!loopHudRef.current || house) && !teamLayer.isActive() && !captionsOver) {
           const ringView = engine.getRingEscapeView();
           // --- ring-looks --- the rings left: a pip per ring in its colour, in the square's top-left corner (the same clips as
           // the end card: a roster's scoreboard has that corner, a clip's captions count its walls themselves)
@@ -4445,7 +4448,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (flView && flView.finished) captionView.winner = flClipWinnerName(flView); // --- fl-overhaul --- (Stage 6) Make a clip's "[winner] wins!" (a bracket's champion, the boss or its conqueror)
         // (--- review fix (modes-gerald-odd) --- on the run's pace: less the real time the slow motion added since Record, as the clip is extended by it)
         captionView.clipTimeSec = recordingRef.current ? Math.max(0, now - clipStartRef.current - Math.max(0, cam.getSlowLagMs() - clipLag0Ref.current)) / 1000 : -1;
+        captionView.house = house; // --- plate-redesign ---
         captionLayer.draw(ctx, engine, captionOptions, captionView);
+        if (house) handCaptions(captionLayer.head); // --- plate-redesign ---
       } else captionLayer.clear();
 
       // --- bounce-math --- "Show values": the ball that bounced last and every rule's fire count, inside the recorded square (so

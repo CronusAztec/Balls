@@ -3982,6 +3982,7 @@ export default function Simulator() {
     // --- make-clip-start --- (A-g4 review) what a start clip that finds nothing, or is stopped, puts back; Paint's picture, which
     // the start look has not (a picture run never ends, so Find would find nothing), comes off for the search
     currentSettings: settings,
+    plainLookChosen: () => plainLookChosenRef.current, // --- plate-redesign ---
     currentSeed: () => engineRef.current?.getPinnedSeed() ?? null,
     clearExtras: (mode) => {
       const picture = paintPicture;

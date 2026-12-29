@@ -14,6 +14,7 @@ import {
   MAX_CAPTION_ANSWER_LENGTH,
   MAX_CAPTION_TEXT_LENGTH,
   defaultCaption,
+  editCaption, // --- plate-redesign ---
   isCaptionType,
   isOpenEnded,
   type Caption,
@@ -187,7 +188,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
   const searching = !!search;
   const listShown = !searching || CAPTION_KEYS.some(matches);
   const setCaptions = (next: Caption[]) => update({ captions: next });
-  const edit = (index: number, patch: Partial<Caption>) => setCaptions(captions.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+  const edit = (index: number, patch: Partial<Caption>) => setCaptions(captions.map((c, i) => (i === index ? editCaption(c, patch) /* --- plate-redesign --- */ : c)));
   const add = (type: CaptionType) => {
     if (captions.length >= MAX_CAPTIONS) return;
     setCaptions([...captions, newCaption(t, type)]);
