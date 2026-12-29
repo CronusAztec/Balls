@@ -12,6 +12,7 @@ import {
   type ObstacleField,
   type Vec,
 } from "@/lib/physics/obstacleEditor";
+import { houseNoteShare } from "./houseEvents"; // --- plate-redesign ---
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign --- the selection is drawn in bone, a tool's one colour on the frame
 
 /**
@@ -42,7 +43,12 @@ export interface ObstacleRenderOptions {
   gradient: boolean;
   /** The obstacles can be dragged (the run is not going): the selection and hover outlines are drawn. */
   editing: boolean;
+  /** --- plate-redesign --- The house look's line colour and ground: flat shapes, no halo and no shading (null: the other looks). */
+  house: { color: string; ground: string } | null;
 }
+
+/** --- plate-redesign --- How much heavier a bar is drawn at its hit in the house look (x its width, on top of 1). */
+const HOUSE_BAR_STRUCK = 0.6;
 
 /** Input types that take no typed text: Backspace / Delete mean nothing to them, so they still delete the selected obstacle. */
 const NON_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image"]);
@@ -141,6 +147,10 @@ export class ObstacleEditorLayer {
       const glow = o.showWallGlow ? flash : 0;
       const angle = o.gradient ? ((Math.atan2(item.y - cy, item.x - cx) % TWO_PI) + TWO_PI) % TWO_PI : undefined;
       const outline = o.editing && (i === this.selected || i === this.hover) ? (i === this.selected ? 0.55 : 0.25) : 0;
+      if (o.house) {
+        this.drawHouse(ctx, item, kind, flash, outline, o.wallThickness, o.house);
+        continue;
+      }
       if (item.kind === "circle") {
         const bumper = kind === "bumper";
         const r = item.radius * (bumper ? 1 + 0.22 * flash : 1);
@@ -229,6 +239,59 @@ export class ObstacleEditorLayer {
     }
     ctx.restore();
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * --- plate-redesign --- One obstacle in the house look, flat, in the walls' colour: a peg is an open ring at the lines'
+   * weight, so it is never taken for a ball, a bumper a thicker ring, a blocker or a spinner a bar. A hit fills the ring for
+   * its flash and makes the bar heavier; the shape itself keeps the size the ball bounces off.
+   */
+  private drawHouse(ctx: CanvasRenderingContext2D, item: ObstacleField["items"][number], kind: ObstacleField["kinds"][number], flash: number, outline: number, line: number, house: { color: string; ground: string }) {
+    ctx.strokeStyle = house.color;
+    ctx.fillStyle = house.color;
+    if (item.kind === "circle") {
+      const disc = (r: number, alpha: number) => {
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, r, 0, TWO_PI);
+        ctx.fill();
+      };
+      if (outline > 0) disc(item.radius + 7, outline);
+      if (outline > 0) {
+        ctx.fillStyle = house.ground;
+        disc(item.radius, 1);
+        ctx.fillStyle = house.color;
+      }
+      const w = Math.min(item.radius, kind === "bumper" ? Math.max(1.6 * line, 0.3 * item.radius) : line);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, Math.max(0.5, item.radius - w / 2), 0, TWO_PI);
+      ctx.stroke();
+      if (flash > 0) disc(item.radius, houseNoteShare(flash));
+      return;
+    }
+    segmentEndpoints(item, this.ends);
+    const e = this.ends;
+    const bar = (width: number, alpha: number) => {
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(e.x1, e.y1);
+      ctx.lineTo(e.x2, e.y2);
+      ctx.stroke();
+    };
+    const width = Math.max(item.thickness, line);
+    if (outline > 0) bar(width + 12, outline);
+    bar(width * (1 + HOUSE_BAR_STRUCK * flash), 1);
+    if (kind !== "spinner") return;
+    // the hub the bar turns around: a hole in it, ringed
+    ctx.fillStyle = house.ground;
+    ctx.lineWidth = Math.max(1.5, 0.5 * width);
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, width, 0, TWO_PI);
+    ctx.fill();
+    ctx.stroke();
   }
 
   /** The world point under a pointer, through the inverse of the last drawing transform; false before one is known. */

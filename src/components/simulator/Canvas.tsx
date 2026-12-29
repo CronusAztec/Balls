@@ -1266,7 +1266,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // --- gerald-multipliers --- the board / orbs / HUD renderer's options, refreshed per frame.
     const multRender: MultiplierRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showWallGlow: true, showGlow: false, showTrails: true, rainbowBall: false, time: 0 };
     // --- obstacle-editor --- the editor obstacles' renderer options, refreshed per frame, and the layer that draws and edits them
-    const obstacleRender: ObstacleRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showWallGlow: true, gradient: false, editing: false };
+    const obstacleRender: ObstacleRenderOptions = { wallColor: () => "#fff", wallThickness: 2, showWallGlow: true, gradient: false, editing: false, house: null };
     const obstacleLayer = (obstacleLayerRef.current ??= new ObstacleEditorLayer());
     const exitSplatLayer = new ExitSplatLayer(); // --- gerald-exit-splat --- the splats and the moving exits' effects
     // --- jdm-illusions --- the wobbly walls (contacts → displacement waves) and the Circle Illusion's layers, with their per-frame options
@@ -2325,6 +2325,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         obstacleRender.showWallGlow = p.showWallGlow;
         obstacleRender.gradient = p.rainbowWalls && p.rainbowWallMode === "gradient";
         obstacleRender.editing = obstacleEditingRef.current && !replay;
+        obstacleRender.house = houseLook ? { color: p.circleColor, ground: houseGround } : null; // --- plate-redesign ---
         obstacleLayer.draw(ctx, editorField, engine.getElapsedMs(), obstacleRender);
       }
       // --- end obstacle-editor ---
