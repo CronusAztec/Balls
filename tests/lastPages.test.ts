@@ -54,6 +54,7 @@ describe("a row that scrolls sideways (rowIntoView)", () => {
     const memory = read("src/components/site/GalleryShelfMemory.tsx");
     expect(memory).toMatch(/show\(shelfRadio\);\s*show\(modeRadio\);/);
     expect(memory).toMatch(/show\(input\);\s*write\(\);/);
+    expect(memory).toContain('showFocusInRow({ target: input }, input.closest("[data-gallery-row]"))');
     const gallery = read("src/app/[locale]/gallery/page.tsx");
     expect(gallery.match(/data-gallery-row=""/g) ?? []).toHaveLength(2);
     expect(gallery.match(/<input type="radio"/g) ?? []).toHaveLength(3);

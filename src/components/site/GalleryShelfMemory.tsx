@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
-import { showInRow } from "@/lib/rowIntoView"; // --- plate-redesign ---
+import { showFocusInRow, showInRow } from "@/lib/rowIntoView"; // --- plate-redesign ---
 import { MODE_SHELF_IDS, wallStateFromSearch, wallStateToSearch, type ShelfId } from "@/lib/siteDesign";
 
 /*
@@ -15,7 +15,8 @@ import { MODE_SHELF_IDS, wallStateFromSearch, wallStateToSearch, type ShelfId } 
  * another shelf puts the mode row back on its All chip, so a mode of the last shelf is not left on. An older address that
  * names a mode alone (?mode=sandPlate) opens that mode's shelf with it (the chip's data-shelf).
  * --- plate-redesign --- (AX1-4) On a phone, where both rows scroll sideways, the chosen tab and the chosen chip are brought into
- * view in their rows: from an address, from the arrow keys and from a tap on one that is half past the edge.
+ * view in their rows: from an address, from the arrow keys, from a tap on one that is half past the edge, and when Tab reaches it (the
+ * browser scrolls only to a choice that is wholly out of sight).
  */
 
 /** The address parameter of the chosen mode chip. */
@@ -60,15 +61,24 @@ export default function GalleryShelfMemory({ name, modeName }: { name: string; m
       const input = e.target;
       if (!(input instanceof HTMLInputElement) || !input.checked || (input.name !== name && input.name !== modeName)) return;
       if (input.name === name) {
-        // another shelf: its mode row starts on All
+        // another shelf: its mode row starts on All, in view (the row was scrolled along for the last shelf's modes)
         const all = radios(modeName).find((radio) => radio.value === ALL_MODES);
         if (all) all.checked = true;
+        show(all);
       }
       show(input);
       write();
     };
+    const onFocus = (e: FocusEvent) => {
+      const input = e.target;
+      if (input instanceof HTMLInputElement && (input.name === name || input.name === modeName)) showFocusInRow({ target: input }, input.closest("[data-gallery-row]"));
+    };
     document.addEventListener("change", onChange);
-    return () => document.removeEventListener("change", onChange);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      document.removeEventListener("change", onChange);
+      document.removeEventListener("focusin", onFocus);
+    };
   }, [name, modeName]);
   return null;
 }
