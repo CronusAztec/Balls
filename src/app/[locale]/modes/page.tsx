@@ -4,7 +4,7 @@ import Navbar from "@/components/site/Navbar";
 import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
-import { pageLine } from "@/i18n/polishSpacing"; // --- polish-spacing ---
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import StudioLink from "@/components/site/StudioLink"; // --- play-on-arrival ---
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo";

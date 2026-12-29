@@ -7,7 +7,7 @@ import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { Link } from "@/i18n/navigation";
-import { pageLine } from "@/i18n/polishSpacing"; // --- polish-spacing ---
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";

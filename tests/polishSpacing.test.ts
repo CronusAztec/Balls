@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTranslator } from "next-intl";
-import { POLISH_PROSE_NAMESPACES, bindOneLetterWords, polishMessages } from "@/i18n/polishSpacing";
+import { bindOneLetterWords } from "@/i18n/oneLetterWords";
+import { POLISH_PROSE_NAMESPACES, polishMessages } from "@/i18n/polishSpacing";
 import pl from "../messages/pl.json";
 
 /**

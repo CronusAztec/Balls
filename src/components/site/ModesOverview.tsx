@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { flushSync } from "react-dom"; // --- hero-shelves --- (C-g2 review) the shelf is drawn before focus moves to its chip
 import { useLocale, useTranslations } from "next-intl";
-import { pageLine } from "@/i18n/polishSpacing"; // --- polish-spacing ---
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { Link } from "@/i18n/navigation";
 import type { ModeId } from "@/lib/physics/types";
 import { MODE_SHELF_IDS, MODE_SORT_IDS, SHOW_SHELF_EVENT, WALL_QUERY_MAX, isNewMode, modeShelves, shelfOf, sortModes, wallStateFromSearch, wallStateToSearch, type ModeSort, type ShelfId } from "@/lib/siteDesign";
