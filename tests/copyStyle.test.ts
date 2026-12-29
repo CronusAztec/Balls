@@ -267,7 +267,7 @@ describe("copy style (docs/COPY-STYLE.md)", () => {
   });
 
   it("leaves the studio guide four tips and the troubleshooting rows: no physics block, no mode list", () => {
-    const EDITORIAL = ["tipsBadge", "tipsTitle", "tipFindSimulationTitle", "tipFindSimulationBody", "tipTextHooksTitle", "tipTextHooksBody", "tipClipLengthTitle", "tipClipLengthBody", "tipSpeedTitle", "tipSpeedBody", "troubleBadge", "troubleTitle", "troubleExportQ", "troubleExportA", "troubleAudioQ", "troubleAudioA", "troubleSpeedQ", "troubleSpeedA", "troubleSettingsQ", "troubleSettingsA", "troubleMidiQ", "troubleMidiA", "troubleStuckQ", "troubleStuckA"];
+    const EDITORIAL = ["tipsTitle", "tipFindSimulationTitle", "tipFindSimulationBody", "tipTextHooksTitle", "tipTextHooksBody", "tipClipLengthTitle", "tipClipLengthBody", "tipSpeedTitle", "tipSpeedBody", "troubleTitle", "troubleExportQ", "troubleExportA", "troubleAudioQ", "troubleAudioA", "troubleSpeedQ", "troubleSpeedA", "troubleSettingsQ", "troubleSettingsA", "troubleMidiQ", "troubleMidiA", "troubleStuckQ", "troubleStuckA"];
     for (const [locale, catalog] of Object.entries(LOCALES)) expect([locale, Object.keys((catalog as { Editorial: object }).Editorial)]).toEqual([locale, EDITORIAL]);
   });
 

@@ -26,7 +26,6 @@ export default async function DisclaimerPage({ params }: { params: Promise<{ loc
   const v = { siteName: SITE_NAME, siteDomain: SITE_DOMAIN };
   return (
     <ProseLayout
-      eyebrow={site("footer.legal")}
       title={t("title")}
       meta={`${t("lastUpdated")}: ${legalDate(locale)}`}
       toc={SECTIONS.map((id) => ({ id, label: t(`${id}.title`) }))}

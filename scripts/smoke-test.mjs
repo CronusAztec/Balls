@@ -1003,7 +1003,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     const measure = () =>
       bp.evaluate(() => {
         const header = document.querySelector("header");
-        const logo = header.querySelector("a.font-display");
+        const logo = header.querySelector('a[data-testid="site-logo"]');
         const range = document.createRange();
         range.selectNodeContents(logo.querySelector("span"));
         const shown = (el) => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden";
@@ -1039,7 +1039,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
       for (const width of [320, 360, 390, 768, 1024, 1280]) {
         await bp.setViewportSize({ width, height: 780 });
         await bp.goto(`${BASE}/${locale}/pricing/`, { waitUntil: "domcontentloaded" });
-        await bp.locator("header a.font-display").waitFor({ timeout: 10000 });
+        await bp.locator('header a[data-testid="site-logo"]').waitFor({ timeout: 10000 });
         // --- pay-buttons --- every provider's button is on the page (PayPal shows once the billing config has answered)
         await bp.waitForFunction(() => { const cards = document.querySelector('[data-testid="plan-cards"]'); return !!cards && cards.getAttribute("data-billing-config") !== "loading" && !!cards.querySelector("button[data-pay]"); }, null, { timeout: 10000 }).catch(() => {});
         seen[`${locale}@${width}`] = await measure();

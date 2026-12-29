@@ -21,13 +21,13 @@ import { logTrackEnd, logTrackPosition, logTrackValue, type LogTrackSpec } from 
 export type Translate = ReturnType<typeof useTranslations>;
 export type Matcher = (key: string) => boolean;
 
-/** The track of a range input: the accent fill up to the value, then the empty track (globals.css sizes it to 4 px). */
+/** The track of a range input: the ink up to the value, then the empty track (globals.css draws it 2 px high). */
 export function sliderStyle(value: number, min: number, max: number) {
   const raw = ((value - min) / (max - min)) * 100;
   const pct = raw > 100 ? 100 : raw < 0 || !(raw === raw) ? 0 : raw; // --- uncap-all --- (the fill pins at the track's end for a value beyond it)
   return {
-    background: `linear-gradient(to right, var(--color-accent) 0%, var(--color-accent) ${pct}%, var(--color-surface-3) ${pct}%, var(--color-surface-3) 100%)`,
-    accentColor: "var(--color-accent)",
+    background: `linear-gradient(to right, var(--color-ink) 0%, var(--color-ink) ${pct}%, var(--color-surface-3) ${pct}%, var(--color-surface-3) 100%)`,
+    accentColor: "var(--color-ink)",
   };
 }
 
@@ -323,37 +323,13 @@ export function SliderTrack({ settingKey, label, value, range, onChange, disable
   return <input id={id} type="range" min={range.min} max={range.max} step={range.step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} className={look} style={sliderStyle(value, range.min, range.max)} aria-label={ariaLabel} aria-valuetext={valueText} data-testid={testId} />;
 }
 
-/**
- * --- unlimited-sizes --- The end labels under a hand-written track ("10s" … "120s"): with the wide track the comfort range's
- * end is no end, so its label becomes a comfort mark over the middle of the track (where the wide part starts), with a tip.
- */
-export function TrackEnds({ settingKey, range, min, max, tip, top }: { settingKey: string; range: { min: number; max: number; step: number }; min: string; max: string; tip: string; top?: number }) {
-  const wide = useUnlimitedKey(range, settingKey, top) !== null;
-  if (!wide)
-    return (
-      <div className="flex justify-between text-xs text-ink-3">
-        <span>{min}</span>
-        <span>{max}</span>
-      </div>
-    );
-  return (
-    <div className="relative flex text-xs text-ink-3">
-      <span>{min}</span>
-      {/* (the track spans the row less its number field: w-20 and the gap) */}
-      <span className="absolute -translate-x-1/2 border-l border-ink-3/40 pl-1" style={{ left: "calc((100% - 5.5rem) / 2)" }} title={tip} data-comfort-mark={settingKey}>
-        {max}
-      </span>
-    </div>
-  );
-}
-
 // --- plate-redesign --- The house switch, 36 x 20: an outlined track with the third ink's knob, the ink with the ground's
 // knob when on. No ON / OFF word beside it. Drawn inside a role="switch" button (the panel's Toggle, Wide sliders, Slow motion).
 export const switchButton = "group/sw inline-flex shrink-0 items-center rounded-full py-1 cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 [@media(pointer:coarse)]:justify-end";
 export function SwitchTrack({ on, onClass = "bg-ink", overridden = false }: { on: boolean; onClass?: string; overridden?: boolean }) {
   return (
     <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full border transition-colors duration-150 ${on ? `border-transparent ${onClass}` : "border-line-strong group-hover/sw:border-ink"}${overridden ? ` ${overriddenTrack}` : ""}`} data-overridden-track={overridden ? "" : undefined}>
-      <span className={`absolute left-[3px] h-3 w-3 rounded-full transition-transform duration-150 ${on ? "translate-x-4 bg-accent-ink" : "bg-ink-3"}`} />
+      <span className={`absolute left-[3px] h-3 w-3 rounded-full transition-transform duration-150 ${on ? "translate-x-4 bg-bg" : "bg-ink-3"}`} />
     </span>
   );
 }

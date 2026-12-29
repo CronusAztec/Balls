@@ -172,9 +172,9 @@ describe("the press page reads the code, not typed numbers", () => {
     const ink = /const INK = "(#[0-9a-f]{6})"/.exec(PAGE)![1];
     expect(css).toContain(`--color-ink: ${ink};`);
     expect(css).toContain(`--color-bg: ${PWA_THEME_COLOR};`);
-    // --- plate-redesign --- the site has no accent colour any more: its accent tokens are the ink, and the two lime constants
+    // --- plate-redesign --- the site has no accent colour any more: the one accent name left is the ink (the solid button's fill), and the two lime constants
     // of the old look are in no stylesheet and no longer on the page
-    expect(css).toContain("--color-accent-dim: var(--color-ink-2);");
+    expect(css).not.toMatch(/--color-accent-/);
     expect(css).toContain("--color-accent: var(--color-ink);");
     for (const lime of [ACCENT, ACCENT_LIGHT]) expect(css.toLowerCase()).not.toContain(lime);
     expect(PAGE).not.toMatch(/\bACCENT(_LIGHT)?\b/);

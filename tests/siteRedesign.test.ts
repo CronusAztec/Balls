@@ -791,10 +791,10 @@ describe("design rules", () => {
     // an English page never asks for the latin-ext file: no character of the latin file is in its range (the space, the digits, a-z)
     for (let cp = 0x20; cp <= 0xff; cp++) expect(covers(FONT_RANGES.latinExt, cp), cp.toString(16)).toBe(false);
     for (const ch of "ąćęłńóśźżĄĆĘŁŃÓŚŹŻáéíñúü¿¡") expect(covers(FONT_RANGES.latin, ch.codePointAt(0)!) || covers(FONT_RANGES.latinExt, ch.codePointAt(0)!), ch).toBe(true);
-    // one family everywhere: the old role names are aliases of it, and the numbers ask for tabular figures
+    // one family everywhere: the old role names are gone (and Tailwind's own mono and serif stacks with them), and the numbers ask for tabular figures
     expect(theme["--font-sans"]).toBe(`"${FONT_FAMILY}", "${FALLBACK_FONT_FAMILY}", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`);
-    for (const alias of ["--font-display", "--font-heading", "--font-mono"]) expect(theme[alias]).toBe("var(--font-sans)");
-    expect(theme["--font-mono--font-feature-settings"]).toBe('"tnum"');
+    for (const [alias, value] of [["--font-display", undefined], ["--font-heading", undefined], ["--font-mono", "initial"], ["--font-serif", "initial"]] as const) expect(theme[alias], alias).toBe(value);
+    expect(Object.keys(theme).filter((name) => name.startsWith("--font-") && !name.startsWith("--font-weight-"))).toEqual(["--font-sans", "--font-mono", "--font-serif"]);
     expect(css).toMatch(/@utility num \{\s*font-family: var\(--font-sans\);\s*font-variant-numeric: tabular-nums lining-nums;\s*\}/);
     expect(CLIP_FONT_FAMILY).toBe("Archivo Clip");
     expect(css).not.toMatch(/Space Grotesk|JetBrains|next\/font/);
@@ -802,10 +802,10 @@ describe("design rules", () => {
   });
 
   // --- plate-redesign --- the two grounds: PAPER is the theme's default, PLATE the scope of the studio, and each gives every
-  // colour name, the old accent names included (a custom property that names another is settled where it is declared)
+  // colour name, the solid button's name for the ink included (a custom property that names another is settled where it is declared)
   const COLOURS = ["bg", "surface-1", "surface-2", "surface-3", "line", "line-strong", "ink", "ink-2", "ink-3", "ok", "warn", "danger"] as const;
-  const ALIASES = { "--color-accent": "var(--color-ink)", "--color-accent-strong": "var(--color-ink-2)", "--color-accent-dim": "var(--color-ink-2)", "--color-accent-ink": "var(--color-bg)", "--shadow-float": "0 0 0 1px var(--color-line-strong)" };
-  it("give the paper's colours by default and the plate's under data-ground, with every old name still answering", () => {
+  const ALIASES = { "--color-accent": "var(--color-ink)", "--color-accent-strong": undefined, "--color-accent-dim": undefined, "--color-accent-ink": undefined, "--shadow-float": undefined };
+  it("give the paper's colours by default and the plate's under data-ground, with the old names gone but the solid button's", () => {
     expect(Object.fromEntries(COLOURS.map((c) => [c, theme[`--color-${c}`]]))).toEqual({
       bg: "#f2f2ed", "surface-1": "#e8e8e2", "surface-2": "#deded7", "surface-3": "#d6d6ce", line: "#d6d6ce", "line-strong": "#74747a",
       ink: "#121214", "ink-2": "#45454b", "ink-3": "#5c5c63", ok: "#1f6a43", warn: "#7a5200", danger: "#b3261e",
@@ -823,13 +823,13 @@ describe("design rules", () => {
     expect(rule("[data-ground] {")).toMatch(/background-color: var\(--color-bg\);\s*color: var\(--color-ink\);/);
     // no accent colour and no lime: nothing in the stylesheet is a colour of the old look
     expect(css).not.toMatch(/#b0f02a|#93d119|#c6ff3d|176 240 42|#f5f5f2/i);
-    // radii 0 and 4, and no shadow or glow: every stock shadow is none, the old float name a 1 px edge
+    // radii 0 and 4, and no shadow or glow: every stock shadow is none
     for (const [name, value] of Object.entries(theme)) {
       if (name.startsWith("--radius-")) expect(["0px", "4px"], name).toContain(value);
-      if (name.startsWith("--shadow-") && name !== "--shadow-float") expect(value, name).toBe("0 0 #0000");
+      if (name.startsWith("--shadow-")) expect(value, name).toBe("0 0 #0000");
     }
     expect(theme["--radius-plate"]).toBe("0px");
-    expect(theme["--radius-stage"]).toBe("0px");
+    expect(theme["--radius-stage"]).toBeUndefined(); // (the stage's frame is a plate)
     expect(theme["--radius-control"]).toBe("4px");
     // the studio's page is the plate: its root and the frame it loads behind
     expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "page.tsx"), "utf8")).toMatch(/<div data-ground="plate" className="min-h-screen bg-bg text-ink">/);

@@ -214,7 +214,7 @@ describe("the links that carry the mark, and its look", () => {
     // a static state (D10): nothing in it moves
     expect(block).not.toMatch(/animation|@keyframes/);
     // (S1 review) the header answers for a link of its closed (inert) sheet, out of sight on a phone: a bar along its foot
-    expect(block).toMatch(/header:has\(\[inert\] \[data-pending\]\) \{[^}]*box-shadow: inset 0 -2px 0 var\(--color-accent\);/);
+    expect(block).toMatch(/header:has\(\[inert\] \[data-pending\]\) \{[^}]*box-shadow: inset 0 -2px 0 var\(--color-ink\);/);
     expect(read("src/components/site/Navbar.tsx")).toContain("inert={!menuOpen}");
   });
 });

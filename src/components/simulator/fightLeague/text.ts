@@ -1,10 +1,10 @@
 import { newCanvas, type Sprite } from "./sprites";
 
 /**
- * --- fl-overhaul --- (Stage 3) Fight League's type: the site's own self-hosted families (src/app/fonts.ts, read once from the
- * CSS variables on <html>) – Hanken Grotesk 900 for names (`ui`), Space Grotesk 700 for banners (`display`),
- * JetBrains Mono 800 for HP, the timer, damage and stat values (`mono`) – with the system stacks as the fallback (the
- * tests, a split-screen worker), and the two text caches the renderer draws every letter from:
+ * --- fl-overhaul --- (Stage 3) Fight League's type: the site's own self-hosted family (src/app/globals.css --font-sans, read
+ * once from <html>) in three weights – 900 for names (`ui`), 700 for banners (`display`), 800 for HP, the timer, damage and
+ * stat values (`mono`) – with the system stacks as the fallback (the tests, a split-screen worker), and the two text caches
+ * the renderer draws every letter from:
  *
  *  - `FlTextCache`: an LRU of 160 text sprites keyed by string, size bucket, colour, stroke, glow and device scale, the ink
  *    stroke and the glow baked in (drawn scaled: a pop or a squeeze never builds a new sprite);
@@ -36,17 +36,9 @@ let loading: Promise<void> | null = null;
 function cssFamilies(): FlFontFamilies {
   try {
     if (typeof document === "undefined" || typeof getComputedStyle !== "function" || !document.documentElement) return FALLBACK;
-    const cs = getComputedStyle(document.documentElement);
-    const v = (name: string) => cs.getPropertyValue(name).trim();
-    const stack = (ext: string, latin: string, fallback: string) => {
-      const own = [v(ext), v(latin)].filter((s) => s.length > 0);
-      return own.length > 0 ? `${own.join(", ")}, ${fallback}` : fallback;
-    };
-    return {
-      ui: stack("--font-ui-ext", "--font-ui-latin", SANS),
-      display: stack("--font-display-ext", "--font-display-latin", SANS),
-      mono: stack("--font-mono-ext", "--font-mono-latin", MONO),
-    };
+    // --- plate-redesign --- the site has one family (globals.css): all three roles are it, told apart by their weight
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim();
+    return family ? { ui: family, display: family, mono: family } : FALLBACK;
   } catch {
     return FALLBACK;
   }

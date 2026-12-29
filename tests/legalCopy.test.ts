@@ -340,13 +340,13 @@ describe("the download page", () => {
 });
 
 describe("feedback", () => {
-  it("tells a visitor that feedback is unavailable, not how to configure the build, and offers the e-mail line", () => {
+  it("tells a visitor that feedback is unavailable, not how to configure the build, and sends by e-mail where an address is set", () => {
     each((locale, flat) => {
       expect(flat["Feedback.notConfigured"], locale).not.toMatch(/NEXT_PUBLIC|build|compil|budowaniem/i);
-      expect(flat["Feedback.emailInstead"], locale).toContain("{email}");
+      expect(flat["Feedback.submitEmail"], locale).toMatch(/e-?mail|correo/i); // --- plate-redesign --- (the form itself becomes an e-mail: no line beside it)
     });
     expect(en.Feedback.notConfigured).toBe("Feedback is not available right now. Please try again later.");
-    expect(en.Feedback.emailInstead).toBe("Write to {email} instead.");
+    expect(en.Feedback.submitEmail).toBe("Send by email");
   });
 });
 

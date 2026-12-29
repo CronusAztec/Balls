@@ -140,7 +140,6 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
     <>
       <JsonLd data={breadcrumbs} />
       <ProseLayout
-        eyebrow={t("badge")}
         title={t("title", v)}
         lede={t("intro")}
         meta={

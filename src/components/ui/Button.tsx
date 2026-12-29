@@ -35,10 +35,10 @@ const WRAP_SIZES: Record<ButtonSize, string> = {
 };
 // (a disabled button of any variant: the third ink, on a hairline where the variant has a border, on no fill)
 const OFF = "disabled:text-ink-3 aria-disabled:text-ink-3";
-// (the solid button keeps the class names `bg-accent text-accent-ink`: the accent token is the ink and what stands on it is
-// the ground's colour (globals.css), and the smoke suite tells a solid button from the others by `bg-accent`)
+// (the solid button is the ink with the ground's colour on it. Its fill is spelled `bg-accent`, the ink's second name in globals.css:
+// the smoke suite tells a solid button from the others by that class)
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: `border border-accent bg-accent text-accent-ink hover:border-accent-strong hover:bg-accent-strong active:border-accent-strong active:bg-accent-strong disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
+  primary: `border border-ink bg-accent text-bg hover:border-ink-2 hover:bg-ink-2 active:border-ink-2 active:bg-ink-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
   secondary: `border border-line-strong text-ink hover:border-ink hover:bg-surface-1 active:bg-surface-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,
   ghost: `text-ink-2 hover:bg-surface-1 hover:text-ink active:bg-surface-2 disabled:bg-transparent aria-disabled:bg-transparent ${OFF}`,
   danger: `border border-danger text-danger hover:bg-surface-1 active:bg-surface-2 disabled:border-line disabled:bg-transparent aria-disabled:border-line aria-disabled:bg-transparent ${OFF}`,

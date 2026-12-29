@@ -39,7 +39,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
       return <Link href={href}>{chunks}</Link>;
     };
   return (
-    <ProseLayout eyebrow={t("badge")} title={t("title", v)} lede={t("metaDescription", v)}>
+    <ProseLayout title={t("title", v)} lede={t("metaDescription", v)}>
       <p>{t("p1", v)}</p>
       <p>{t("p2", v)}</p>
       <section>

@@ -83,7 +83,6 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
       {/* --- seo --- Home > Changelog */}
       <JsonLd data={await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/changelog" }])} />
       <ProseLayout
-        eyebrow={t("badge")}
         title={t("title", v)}
         lede={t("intro", v)}
         // the newest version of each product, each a link to its section, and the build this page was made from (--- build-identity ---)

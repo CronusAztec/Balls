@@ -63,11 +63,6 @@ export const IconRecord = (p: IconProps) => (
     <circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none" />
   </Icon>
 );
-export const IconStop = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" stroke="none" />
-  </Icon>
-);
 export const IconBolt = (p: IconProps) => (
   <Icon {...p}>
     <path d="M11.2 2.5 4.6 11h5l-.9 6.5 6.7-8.5h-5z" />
@@ -163,11 +158,6 @@ export const IconPlus = (p: IconProps) => (
     <path d="M10 4.5v11M4.5 10h11" />
   </Icon>
 );
-export const IconMinus = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4.5 10h11" />
-  </Icon>
-);
 export const IconInfo = (p: IconProps) => (
   <Icon {...p}>
     <circle cx="10" cy="10" r="7" />
@@ -178,11 +168,6 @@ export const IconWarning = (p: IconProps) => (
   <Icon {...p}>
     <path d="M10 3.5 17 16H3z" />
     <path d="M10 8.5v3.5M10 14v.1" />
-  </Icon>
-);
-export const IconTrash = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 6h12M8 6V4.5h4V6M5.5 6l.8 10h7.4l.8-10" />
   </Icon>
 );
 export const IconReset = (p: IconProps) => (
@@ -198,34 +183,6 @@ export const IconUndo = (p: IconProps) => (
     <path d="M4 8h8a4 4 0 0 1 0 8h-2.5" />
   </Icon>
 );
-export const IconFolder = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 8.3v6.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z" />
-  </Icon>
-);
-export const IconGlobe = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="10" cy="10" r="7" />
-    <path d="M3 10h14M10 3c1.9 2 2.8 4.3 2.8 7s-.9 5-2.8 7c-1.9-2-2.8-4.3-2.8-7S8.1 5 10 3z" />
-  </Icon>
-);
-export const IconCalendar = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="3.5" y="4.5" width="13" height="12" rx="2" />
-    <path d="M3.5 8.5h13M7 2.8v3.4M13 2.8v3.4" />
-  </Icon>
-);
-export const IconFlame = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M10 17c2.9 0 5-2 5-4.9 0-3-2.2-4.3-3.4-7.1-.6 1.6-1.5 2.5-2.6 3-.6-1.6-.9-3.3-.5-5C5.6 5 5 8.5 5 12.1 5 15 7.1 17 10 17z" />
-  </Icon>
-);
-export const IconKeyboard = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="2.5" y="5" width="15" height="10" rx="2" />
-    <path d="M5.5 8h.1M8.5 8h.1M11.5 8h.1M14.5 8h.1M6.5 12h7" />
-  </Icon>
-);
 export const IconSparkle = (p: IconProps) => (
   <Icon {...p}>
     <path d="M10 2.8c.6 3.7 3.5 6.6 7.2 7.2-3.7.6-6.6 3.5-7.2 7.2-.6-3.7-3.5-6.6-7.2-7.2 3.7-.6 6.6-3.5 7.2-7.2z" />
@@ -237,13 +194,6 @@ export const IconGrid = (p: IconProps) => (
     <rect x="11.5" y="3.5" width="5" height="5" rx="1" />
     <rect x="3.5" y="11.5" width="5" height="5" rx="1" />
     <rect x="11.5" y="11.5" width="5" height="5" rx="1" />
-  </Icon>
-);
-export const IconSliders = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M3.5 6h8.5M15.5 6h1M3.5 14h2M9 14h7.5" />
-    <circle cx="13.7" cy="6" r="1.7" />
-    <circle cx="7.3" cy="14" r="1.7" />
   </Icon>
 );
 
@@ -306,12 +256,6 @@ export const IconVideo = (p: IconProps) => (
 export const IconBookmark = (p: IconProps) => (
   <Icon {...p}>
     <path d="M5.5 3.5h9v13l-4.5-3-4.5 3z" />
-  </Icon>
-);
-export const IconDesktop = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="2.5" y="3.5" width="15" height="10" rx="1.5" />
-    <path d="M7 16.5h6M10 13.5v3" />
   </Icon>
 );
 export const IconStar = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (

@@ -7,7 +7,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json"; // --- unlimited-sizes --- (the tooltips that state a slider's range, in every locale)
 import es from "../messages/es.json";
-import { Slider, SliderTrack, TrackEnds, type Translate } from "@/components/simulator/ControlPrimitives";
+import { Slider, SliderTrack, type Translate } from "@/components/simulator/ControlPrimitives";
 import { UnlimitedProvider, WIDE_KEY_NOTCH, WideTrack, rulesForRange, wideInputValue, wideTrackKeyValue, wideTrackValue } from "@/components/simulator/unlimitedSlider";
 import { SPREAD_LOG_TRACK } from "@/components/simulator/sections/ChaosFanSection";
 import { RANGES, defaultSettings, pastAnyMemoryCeiling, presetToLiveSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, unlimitedSettingKeys, type SimulatorSettings } from "@/lib/settings";
@@ -99,12 +99,11 @@ describe("Wide sliders: on by default, the panel's only", () => {
     // An inline range widens by its setting's name (the Teams ball count in Grow: 1–2, then the crowd).
     const inline = intl(slider("ballCount", 2, { ...RANGES.ballCount, max: 2 }, { settingKey: "ballCount" }));
     expect(inline).toContain('data-unlimited-slider="ballCount"');
-    // A hand-written track too, and its end label becomes a comfort mark.
+    // A hand-written track too, and the end of its usual range is a tick on the empty track (there are no end labels any more).
     const track = intl(createElement(SliderTrack, { settingKey: "recordingDuration", label: "Duration", value: 30, range: RANGES.recordingDuration, onChange: () => {} }));
     expect(track).toContain('data-unlimited-slider="recordingDuration"');
-    const ends = intl(createElement(TrackEnds, { settingKey: "recordingDuration", range: RANGES.recordingDuration, min: "10s", max: "120s", tip: "tip" }));
-    expect(ends).toContain('data-comfort-mark="recordingDuration"');
-    expect(intl(createElement(TrackEnds, { settingKey: "recordingDuration", range: RANGES.recordingDuration, min: "10s", max: "120s", tip: "tip" }), false)).not.toContain("data-comfort-mark");
+    expect(track).toContain("var(--color-line-strong) calc(");
+    expect(intl(createElement(SliderTrack, { settingKey: "recordingDuration", label: "Duration", value: 30, range: RANGES.recordingDuration, onChange: () => {} }), false)).not.toContain("var(--color-line-strong)");
     // A count whose ceiling is its slider's end has no wide part (Territory's teams), nor a clip count at its ceiling.
     expect(intl(slider("tyTeams", 2, RANGES.tyTeams))).not.toContain("data-unlimited-slider");
     expect(intl(createElement(SliderTrack, { settingKey: "batchCount", label: "Clips", value: 5, range: { min: 1, max: 50, step: 1 }, onChange: () => {}, top: 50 }))).not.toContain("data-unlimited-slider");
@@ -786,7 +785,7 @@ describe("Tooltips: a slider's range is its usual range, not the setting's limit
     }
     // the gate weights' tip, the Wide sliders switch and a value past the slider name the same range the same way
     const USUAL: Record<Locale, RegExp> = { en: /usual range/, pl: /zwykł\S* zakres/i, es: /rango habitual/ };
-    for (const key of ["Controls.mpGateMixTip", "Controls.comfortMarkTip", "Unlimited.tip", "Uncap.beyondTip"]) for (const locale of LOCALES) if (!USUAL[locale].test(FLAT[locale][key]) || OTHER_WAYS[locale].test(FLAT[locale][key])) offenders.push(`${locale} ${key}: ${FLAT[locale][key]}`);
+    for (const key of ["Controls.mpGateMixTip", "Unlimited.tip", "Uncap.beyondTip"]) for (const locale of LOCALES) if (!USUAL[locale].test(FLAT[locale][key]) || OTHER_WAYS[locale].test(FLAT[locale][key])) offenders.push(`${locale} ${key}: ${FLAT[locale][key]}`);
     expect(offenders).toEqual([]);
   });
 

@@ -140,7 +140,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             </Link>
           )}
           {/* --- site-nav --- the wordmark keeps its width at every screen size (it used to end in an ellipsis under 390 px) */}
-          <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 rounded-sm font-display text-[1.125rem] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap text-ink" title={studio ? undefined : nav("goHome")}>
+          <Link href="/" data-testid="site-logo" className="inline-flex shrink-0 items-center gap-2.5 rounded-md text-[1.125rem] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap text-ink" title={studio ? undefined : nav("goHome")}>
             <BrandMark />
             <span>{SITE_NAME}</span>
           </Link>

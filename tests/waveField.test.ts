@@ -472,7 +472,7 @@ describe("Wave Tank settings, links, words and picture", () => {
     expect(ns(es as Record<string, unknown>)).toEqual(ns(en as Record<string, unknown>));
     const wt = (en as unknown as Record<string, Record<string, string>>).WaveTank;
     expect(wt.canvasTitle).toBe("the double slit, in water");
-    expect(wt.sectionOne).toBe("{count} gap");
+    expect(wt.sectionMany).toBe("{count, plural, one {{count} gap} other {{count} gaps}}"); // --- plate-redesign --- (one message says one gap and many)
     for (const [locale, m] of Object.entries({ en, pl, es }) as unknown as [string, Record<string, Record<string, unknown>>][]) {
       expect(typeof m.Controls.modeWaveTank).toBe("string");
       expect(typeof (m.Modes.waveTank as Record<string, string>).name).toBe("string");
