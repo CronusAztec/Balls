@@ -35,7 +35,7 @@ import { runCanFlash } from "@/lib/flashNotice"; // --- plate-redesign --- the s
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
-import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconTarget, IconWarning } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
 import { PhysicsEngine } from "@/lib/physics/engine"; // --- teams --- (the two-ball switch became the ball count: MULTI_BALL_MODES below)
 import { physicsExtrasOf } from "@/lib/physics/extras";
 import { ballInteractionOf } from "@/lib/physics/interactions";
@@ -2991,6 +2991,7 @@ export default function Simulator() {
   // notes column stands beside it; below, a 44 px row above it names the mode and the time, and the notes are a sheet the
   // row's clock opens (Controls.tsx draws it: `stageNotes`)
   const wide = useMediaQuery("(min-width: 1024px)");
+  const touch = useMediaQuery("(pointer: coarse)"); // --- plate-redesign --- (the state line names no key on a touch screen)
   // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
   // room for the foot line, which is the notes sheet's last line there)
   const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
@@ -5277,7 +5278,7 @@ export default function Simulator() {
   ) : foundHere && searchResult ? (
     said("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
   ) : !isStarted ? (
-    searchResult && !searchResult.found ? t("Simulator.didNotFind") : t("SiteRedesign.studio.stateReady")
+    searchResult && !searchResult.found ? t("Simulator.didNotFind") : t(touch ? "SiteRedesign.studio.stateReadyTouch" : "SiteRedesign.studio.stateReady")
   ) : finished ? (
     runEnd ? null : runStatusWords
   ) : isPaused ? (
@@ -5761,10 +5762,11 @@ export default function Simulator() {
             size={barSize}
             onClick={toggleRecording}
             disabled={!(recordingSupported && !fastRunning && !batchRender.running) /* --- fast-render --- (not while a fast export runs) --- batch-render --- (or a batch) */}
-            icon={<IconRecord size={16} className="text-danger" />}
+            icon={isRecording && !wide ? <IconStop size={16} className="text-danger" /> /* --- plate-redesign --- (below 1024 px the words do not fit: the square says stop, where the dot was Record's own) */ : <IconRecord size={16} className="text-danger" />}
             title={isRecording ? t("Simulator.stopRecordingTooltip") : t("Simulator.recordTooltip")}
           >
             <span data-word-wide="record">{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
+            {isRecording && !wide && !sideways && <span aria-hidden="true" data-stop-word="">{t("SiteRedesign.studio.stop")}</span> /* --- plate-redesign --- (the button's name keeps the whole words) */}
             {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />

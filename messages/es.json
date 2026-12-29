@@ -6273,11 +6273,13 @@
       "aboutSetting": "Acerca de este ajuste",
       "length": "Duración",
       "stateReady": "Listo. Pulsa Iniciar o Espacio.",
+      "stateReadyTouch": "Listo. Pulsa Iniciar.",
+      "stop": "Detener",
       "statePlaying": "En marcha.",
       "statePaused": "En pausa.",
       "stateRecording": "Grabando. {now} de {total}.",
       "stateFlash": "Esta partida puede tener luces intermitentes.",
-      "footFormat": "MP4 si el navegador lo admite. Si no, WebM.",
+      "footFormat": "MP4 o WebM, según el navegador.",
       "runNotes": "Esta partida",
       "closeNotes": "Cerrar las notas de la partida"
     },
@@ -6877,7 +6879,7 @@
   "Watermark": {
     "tag": "Marca de agua",
     "noteRecording": "Grabando en el plan gratuito: este vídeo lleva la marca de agua de {siteName}.",
-    "footNote": "Los clips gratuitos llevan una pequeña marca de agua.",
+    "footNote": "Un clip gratis lleva marca de agua.",
     "remove": "Quitar la marca de agua",
     "liveTagTip": "Plan gratuito: las simulaciones y los vídeos llevan una pequeña marca de agua. Pro la quita.",
     "liveNote": "Plan gratuito: el simulador y los vídeos que grabes o exportes aquí llevan una pequeña marca de agua de {siteName}."

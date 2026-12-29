@@ -26336,6 +26336,178 @@ await smokeBlock("tap-feedback", async () => {
   );
 });
 
+// --- plate-redesign --- What the second review of the phone's studio found, each at the size it was found at. Exporting a finished
+// run from its dock showed no progress and no Cancel (the readout lay under the dock); a tab pressed after a scroll opened its
+// group at its end; a tooltip that was not showing let a finger drag the panel sideways; a search over the on-screen keyboard
+// left no result in view, and the palette's last rows lay under it with an Esc key as its only way out; a recording's button
+// was the red dot Record has; the result of an export lay over the picture above an open sheet; and at 360 x 640 the picture
+// above a sheet was 118 px wide.
+await smokeBlock("phone-studio", async () => {
+  const visit = async (size, locale, query, run) => {
+    const [width, height] = size.split("x").map(Number);
+    const c = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block", acceptDownloads: true, license: null });
+    try {
+      await c.addInitScript(defineShownFrame);
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/simulator/?${query}`, { waitUntil: "networkidle" });
+      await p.waitForFunction(() => { const el = document.querySelector('[data-testid="stage-strip"]'); return !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$")); }, null, { timeout: 30000 });
+      await p.waitForTimeout(400);
+      return await run(p, { width, height });
+    } catch (err) {
+      return { error: String(err).split("\n")[0].slice(0, 200) };
+    } finally {
+      await c.close().catch(() => {});
+    }
+  };
+  /** The on-screen keyboard: the visual viewport loses `px` at its foot, the layout keeps its size (iOS, and Android's default). */
+  const keyboard = (p, px) =>
+    p.evaluate((lost) => {
+      const full = window.innerHeight;
+      Object.defineProperty(window.visualViewport, "height", { configurable: true, get: () => full - lost });
+      window.visualViewport.dispatchEvent(new Event("resize"));
+    }, px);
+
+  // 1. Export pressed in the dock: the readout is in the dock's place, its Cancel the top element at its own centre, and Cancel
+  // brings the dock back
+  const exported = [];
+  for (const [size, locale] of [["390x844", "en"], ["360x640", "pl"], ["820x1180", "es"]]) {
+    exported.push({
+      size,
+      ...(await visit(size, locale, "mode=classic&wc=3&s=900&dur=30&res=1080x1920&xfps=60&seed=3", async (p) => {
+        await p.locator(".studio-transport button").first().tap();
+        const dock = p.getByTestId("run-end");
+        await dock.waitFor({ timeout: 60000 });
+        await dock.locator("button").first().tap();
+        const readout = p.locator('.studio-transport [data-fast-export="running"]');
+        const running = await readout.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+        await p.waitForTimeout(300);
+        const seen = await p.evaluate(() => {
+          const readout = document.querySelector('.studio-transport [data-fast-export="running"]');
+          const cancel = readout?.querySelector("button");
+          const r = cancel?.getBoundingClientRect();
+          const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { onTop: !!at && !!cancel?.contains(at), whole: !!r && r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44, frames: /\/(\d+)/.exec(readout?.textContent ?? "")?.[1] ?? null, dock: document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0 };
+        });
+        await readout.locator("button").tap({ timeout: 5000 }).catch(() => {});
+        const back = await p.waitForFunction(() => (document.querySelector('[data-testid="run-end"]')?.getClientRects().length ?? 0) > 0, null, { timeout: 15000 }).then(() => true).catch(() => false);
+        return { running, ...seen, back };
+      })),
+    });
+  }
+  check(
+    "phone-studio: Export pressed in a finished run's dock (390 × 844 en, 360 × 640 pl, 820 × 1180 es) shows the export's progress with Cancel in the dock's place, on top and 44 px, its frames counted to the run's own end, and Cancel brings the dock back",
+    exported.every((r) => !r.error && r.running && r.onTop && r.whole && r.dock === 0 && Number(r.frames) > 0 && Number(r.frames) < 1800 && r.back),
+    `(${JSON.stringify(exported)})`,
+  );
+
+  // 2. to 4. the panel, its search and the palette (390 x 844, Polish)
+  const panel = await visit("390x844", "pl", "mode=classic", async (p) => {
+    const seen = { heads: {}, wide: {} };
+    for (const id of ["captions", "wall", "recording"]) {
+      await p.evaluate(() => {
+        const body = document.getElementById("studio-panel-body");
+        if (body) body.scrollTop = body.scrollHeight;
+      });
+      await p.locator(`.studio-rail-item[data-section="${id}"]`).tap();
+      await p.waitForTimeout(400);
+      const at = await p.evaluate((block) => {
+        const body = document.getElementById("studio-panel-body");
+        const head = Math.round(document.getElementById(`studio-block-${block}`).getBoundingClientRect().top - body.getBoundingClientRect().top);
+        return { head, room: body.clientHeight, over: getComputedStyle(body).overflowX };
+      }, id);
+      seen.heads[id] = at.head;
+      seen.wide[id] = at.over;
+      seen.room = at.room;
+    }
+    const field = p.locator(".studio-panel-search input");
+    await field.scrollIntoViewIfNeeded();
+    await field.tap();
+    await keyboard(p, 336);
+    await p.keyboard.type("grawit");
+    await p.waitForTimeout(500);
+    seen.found = await p.evaluate(() => [...document.querySelectorAll("#studio-panel-body input, #studio-panel-body select, #studio-panel-body [role=switch]")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      const top = document.getElementById("studio-panel-body").getBoundingClientRect().top;
+      return r.height > 0 && r.top >= top && r.bottom <= innerHeight - 336 && !el.closest(".studio-panel-search");
+    }).length);
+    await keyboard(p, 0);
+    await field.fill("");
+    await field.blur();
+    await p.locator(".studio-rail-search").first().tap();
+    await keyboard(p, 336);
+    await p.waitForTimeout(400);
+    seen.palette = await p.evaluate(() => {
+      const dialog = document.querySelector("dialog[open]");
+      const list = dialog.querySelector('[role="listbox"]');
+      list.scrollTop = list.scrollHeight;
+      const last = [...list.querySelectorAll('[role="option"]')].at(-1).getBoundingClientRect();
+      const close = dialog.querySelector("[data-dialog-close]").getBoundingClientRect();
+      return { last: Math.round(last.bottom), room: innerHeight - 336, close: [Math.round(close.width), Math.round(close.height)], keys: [...dialog.querySelectorAll("kbd")].filter((el) => el.getClientRects().length > 0).length };
+    });
+    await p.locator("dialog[open] [data-dialog-close]").tap();
+    await p.waitForTimeout(200);
+    seen.closed = (await p.locator("dialog[open]").count()) === 0;
+    return seen;
+  });
+  check(
+    "phone-studio: a tab pressed with the panel scrolled to its end opens its group from its head, and the panel has no sideways scroll (390 × 844 pl: Captions, Wall Settings, Recording)",
+    !panel.error && Object.values(panel.heads).every((top) => Math.abs(top) <= 8) && Object.values(panel.wide).every((over) => over === "hidden"),
+    `(${JSON.stringify({ error: panel.error, heads: panel.heads, wide: panel.wide })})`,
+  );
+  check(
+    "phone-studio: with the on-screen keyboard up a search in the panel shows a setting it found above the keys, and the palette ends above them, its last row in reach, with a 44 px close button and no keyboard keys",
+    !panel.error && panel.found >= 1 && panel.palette.last <= panel.palette.room && panel.palette.close.every((n) => n >= 44) && panel.palette.keys === 0 && panel.closed,
+    `(${JSON.stringify({ error: panel.error, found: panel.found, palette: panel.palette, closed: panel.closed })})`,
+  );
+
+  // 5. a recording's button says how to end it
+  const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
+  const stops = [];
+  for (const [size, locale] of [["360x640", "pl"], ["844x390", "es"]]) {
+    stops.push({
+      size,
+      ...(await visit(size, locale, "mode=classic&seed=3&dur=30&res=500x500", async (p) => {
+        await p.getByRole("button", { name: words[locale].Controls.recordVideo }).first().tap();
+        const stop = p.getByRole("button", { name: words[locale].Controls.stopExport, exact: true });
+        await stop.waitFor({ timeout: 15000 });
+        await p.waitForTimeout(400);
+        const seen = await stop.evaluate((el) => {
+          const word = el.querySelector("[data-stop-word]");
+          const bar = [...document.querySelectorAll(".studio-transport button")].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect());
+          return { square: !!el.querySelector("svg rect"), dot: !!el.querySelector("svg circle"), word: word && word.getBoundingClientRect().width > 20 && word.scrollWidth <= word.clientWidth + 1 ? word.textContent : null, fits: bar.every((r) => r.left >= 0 && r.right <= innerWidth) };
+        });
+        await stop.tap();
+        await p.waitForTimeout(1500);
+        return seen;
+      })),
+    });
+  }
+  check(
+    "phone-studio: while a clip is recorded the bar's button is a stop square, with the word on an upright phone (360 × 640 pl) and alone held sideways (844 × 390 es), its name the whole words",
+    stops.every((r) => !r.error && r.square && !r.dot && r.fits) && stops[0].word === words.pl.SiteRedesign.studio.stop && stops[1].word === null,
+    `(${JSON.stringify(stops)})`,
+  );
+
+  // 6. and 7. the picture above an open sheet: 170 px or more on a short phone, and clear of an export's result
+  const above = await visit("360x640", "en", "mode=classic&wc=3&s=900&dur=4&res=500x500&xfps=30&seed=3", async (p) => {
+    const size = () => p.evaluate(() => { const c = document.querySelector(".stage-world canvas"); return `${c.width}x${c.height}`; });
+    const before = await size();
+    await p.locator('.studio-rail-item[data-section="ball"]').tap();
+    await p.waitForTimeout(600);
+    const open = await p.evaluate(() => ({ frame: Math.round(shownFrame().width), row: Math.round(document.querySelector(".stage-row").getBoundingClientRect().top) }));
+    await p.locator(".studio-transport [data-fast-export] button").first().tap();
+    await p.getByTestId("fast-export-result").waitFor({ timeout: 60000 });
+    await p.waitForTimeout(700);
+    const result = await p.evaluate(() => ({ frame: Math.round(shownFrame().bottom), result: Math.round(document.querySelector(".export-result").getBoundingClientRect().top) }));
+    return { open, result, same: before === (await size()) };
+  });
+  check(
+    "phone-studio: at 360 × 640 the picture above an open sheet is 170 px wide or more (the header gives way) and an export's result stands under it, not over it; the canvas keeps its size",
+    !above.error && above.open.frame >= 170 && above.open.row >= 0 && above.result.frame <= above.result.result + 1 && above.same,
+    `(${JSON.stringify(above)})`,
+  );
+});
+
 // --- run-end-dock --- (round four S2.1) On a phone (the sheet's layout) a finished run's end is a dock of one row fixed right
 // above the tab rail (RunEndCard.tsx, globals.css), and the page never moves. With the sheet closed, at 360 × 740 in Polish,
 // 360 × 640 and 390 × 844 (a pinned run on Free: New run and the watermark tag), the scroll and the stage frame stay where they
@@ -28098,7 +28270,7 @@ await smokeBlock("sideways-phone", async () => {
     "sideways-phone: at 844 × 390 today's challenge (pl) and a run Find found on Ball Drop (en) leave the frame free too, and the notes in the panel's place say it: Ready on the challenge (a press on the clock), the found run's length once the search ends, by itself",
     bare.length === 2 &&
       bare.every((r) => !r.error && pictureFree(r.look) && r.look.notes && !!r.look.state) &&
-      bare[0].look.state === JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).SiteRedesign.studio.stateReady &&
+      bare[0].look.state === JSON.parse(fs.readFileSync(new URL("../messages/pl.json", import.meta.url), "utf8")).SiteRedesign.studio.stateReadyTouch /* (a touch screen: no key is named) */ &&
       bare[1].found === true &&
       /^Found\. This run lasts 1[45]\.\ds/.test(bare[1].look.state),
     `(${JSON.stringify(bare)})`,

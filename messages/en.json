@@ -6273,6 +6273,8 @@
       "aboutSetting": "About this setting",
       "length": "Length",
       "stateReady": "Ready. Press Start, or Space.",
+      "stateReadyTouch": "Ready. Press Start.",
+      "stop": "Stop",
       "statePlaying": "Playing.",
       "statePaused": "Paused.",
       "stateRecording": "Recording. {now} of {total}.",
