@@ -7094,7 +7094,7 @@ await smokeBlock("world", async () => {
       await p.waitForFunction(() => /Found\. This run lasts|Try Again|Search Again/i.test(document.body.innerText), null, { timeout: 90000 }); // (found, or no seed as near as that)
       const said = await p.getByText(/Found\. This run lasts/).first().textContent({ timeout: 1000 }).catch(() => null);
       if (!said) continue;
-      r.said = Number(/for (\d+(?:\.\d+)?)/.exec(said)?.[1] ?? NaN);
+      r.said = Number(/lasts (\d+(?:\.\d+)?)/.exec(said)?.[1] ?? NaN);
       r.world = await worldOf();
       await p.locator(".studio-transport button").first().click();
       await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click();
