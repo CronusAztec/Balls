@@ -559,7 +559,7 @@ describe("Portal in the house look", () => {
       const rec = recorder(450);
       drawPortals(rec.g, portals, jump, { ...o, nowMs: jump.ms + age });
       const stroke = strokes(rec.drawn).filter((d) => d.width === PORTAL_HOUSE.beam * h.line && d.stroke === pigment && d.alpha === 1);
-      const moves = rec.ctx.calls.filter((c) => c.name === "moveTo" || c.name === "lineTo").slice(-2).map((c) => c.args as number[]);
+      const moves = rec.ctx.calls.filter((c) => c.name === "moveTo" || c.name === "quadraticCurveTo").slice(-2).map((c) => (c.args as number[]).slice(-2));
       return { count: stroke.length, moves };
     };
     const whole = lineAt(PORTAL_HOUSE.beamMs * PORTAL_HOUSE.beamHold);
@@ -571,8 +571,10 @@ describe("Portal in the house look", () => {
     const leaving = lineAt(half);
     expect(leaving.count).toBe(1);
     expect(portalHouseBeamGone(half)).toBeCloseTo(0.5, 9);
-    expect(leaving.moves[0][0]).toBeCloseTo((entry[0] + exit[0]) / 2, 6);
-    expect(leaving.moves[0][1]).toBeCloseTo((entry[1] + exit[1]) / 2, 6);
+    // (the line bows into the ring: its bend is PORTAL_HOUSE.bow of the way from the middle to the middle of its two pads)
+    const bend = [0, 1].map((k) => 225 + PORTAL_HOUSE.bow * ((entry[k] + exit[k]) / 2 - 225));
+    expect(leaving.moves[0][0]).toBeCloseTo((entry[0] + 2 * bend[0] + exit[0]) / 4, 6);
+    expect(leaving.moves[0][1]).toBeCloseTo((entry[1] + 2 * bend[1] + exit[1]) / 4, 6);
     expect(leaving.moves[1]).toEqual(exit);
     expect([portalHouseBeamGone(0), portalHouseBeamGone(PORTAL_HOUSE.beamMs * PORTAL_HOUSE.beamHold), portalHouseBeamGone(PORTAL_HOUSE.beamMs)]).toEqual([0, 0, 1]);
     // both are over soon after
@@ -650,7 +652,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
   });
 
   it("paints the house look's Paint from its own layer, the ball as the brush, and no arc round the ring", () => {
-    expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale, houseLook);");
+    expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);");
     expect(canvasSource).toContain("if (houseLook) drawPaintHouseMoment(ctx, pv, ro, houseLook);\n          else drawPaintProgressRing(ctx, paintShownShare(paint.coverage, pv), pv, ro);");
     // (the brush is a disc in the wall colour: it reads on every pigment it lays, its own stroke included)
     expect(canvasSource).toContain("const houseBrush = house && houseLook && engine.isPaintMode() && !engine.getPaintState().picture && !teamLayer.isActive() ? houseLook.color : null;");

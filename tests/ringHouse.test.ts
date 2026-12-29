@@ -54,6 +54,7 @@ import type { MultiplyView } from "@/lib/physics/modes/multiply";
 import type { ShatterSegment, ShatterView } from "@/lib/physics/modes/shatter";
 import type { Ball } from "@/lib/physics/types";
 import { WallContactLog } from "@/lib/physics/wobble";
+import { HOUSE_MARGIN, houseRingsView } from "@/components/simulator/houseView";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
 
 /*
@@ -574,7 +575,7 @@ describe("Color Match in the house look", () => {
     expect(canvasSource).toContain("if (house && !isShatter && ringStride <= 1 && walls.length <= 64 && !(houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode()))) {");
   });
 
-  it("draws the segments of the ball's colour in its pigment, full and thick, the others waiting, a matched one as a ghost", () => {
+  it("draws the segments of the ball's colour in its pigment, and thick, the others in theirs at the line's weight, a matched one as a ghost", () => {
     const { ctx, g, drawn } = recorder();
     beginHouse(1080);
     const segs = segments(6, 3, [3]);
@@ -582,12 +583,12 @@ describe("Color Match in the house look", () => {
     drawColorMatchRing(g, segs, ball, false, 540, 540, 400, 0, 8, 10_000, arcs);
     const strokes = drawn.filter((d) => d.name === "stroke");
     expect(strokes.map((s) => [s.stroke, s.width])).toEqual([
-      [clipWaiting(CLIP_SET[0]), 8],
+      [CLIP_SET[0], 8],
       [CLIP_SET[1], HOUSE_TARGET_WEIGHT * 8],
-      [clipWaiting(CLIP_SET[2]), 8],
+      [CLIP_SET[2], 8],
       [CLIP.ghost, 3],
       [CLIP_SET[1], HOUSE_TARGET_WEIGHT * 8],
-      [clipWaiting(CLIP_SET[2]), 8],
+      [CLIP_SET[2], 8],
     ]);
     // the ball is drawn in the same pigment as the segments it matches
     expect(houseMatchColor(ball, segs)).toBe(strokes[1].stroke);
@@ -753,7 +754,7 @@ describe("Multiply in the house look", () => {
     const widths = (from: number) => {
       const tail = recorder();
       drawHouseTail(tail.g, 20, (i) => ({ x: 10 * i, y: 0 }), 20, CLIP.vermilion, 0.8, from);
-      return tail.drawn.map((d) => d.width);
+      return tail.ctx.calls.filter((c) => c.name === "arc").map((c) => 2 * (c.args[2] as number)); // (the tail's width where each stretch ends)
     };
     for (const from of [1, 10, 18]) {
       const w = widths(from);
@@ -761,6 +762,24 @@ describe("Multiply in the house look", () => {
       expect(w[w.length - 1]).toBeCloseTo(houseTailWidth((20 - from) / (20 - from + 1), 20), 9);
       for (let i = 1; i < w.length; i++) expect(w[i]).toBeGreaterThan(w[i - 1]);
     }
+  });
+
+  it("draws the field of a one-ring mode as wide as the words over it are set, about its middle, and leaves one that is that wide alone", () => {
+    const words = (1080 - 2 * HOUSE_MARGIN) / 2;
+    const view = houseRingsView([408], 540, 540, 1080, 8)!;
+    expect(view.k * 408 + 8).toBeCloseTo(words, 9);
+    expect([view.k * 540 + view.x, view.k * 540 + view.y]).toEqual([540, 540]);
+    // Multiply's meter lies round its ring: with it the field is the same width, so the ring is a little smaller
+    expect(houseRingsView([408], 540, 540, 1080, 8, true)!.k).toBeLessThan(view.k);
+    // Classic's outermost ring and Shatter's reach the words' margins already; a nest is measured by its outermost
+    expect(houseRingsView([200, 300, 459], 540, 540, 1080, 8)).toBeNull();
+    expect(houseRingsView([100, 408, 200], 540, 540, 1080, 8)!.k).toBe(view.k);
+    expect(houseRingsView([], 540, 540, 1080, 8)).toBeNull();
+    // the frame's side is given in the world's px with it, so a reach is still a share of the picture and inside it
+    expect(canvasSource).toContain("houseLook.side /= ringView.k;");
+    expect(canvasSource).toContain("houseLook.side *= ringView.k;");
+    expect(canvasSource).toContain("houseProps.wallThickness /= ringView.k;");
+    expect(canvasSource).toContain("houseProps.wallThickness *= ringView.k;");
   });
 
   it("widens the one ring once and lets it go", () => {

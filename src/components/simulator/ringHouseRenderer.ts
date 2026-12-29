@@ -583,8 +583,9 @@ const MATCH_BURST_MS = 450;
 export const HOUSE_MATCH_GHOST_GAP = 0.03;
 
 /**
- * Color Match's segments (the canvas draws no wall under them): each in the pigment of its colour, the ones of the ball's colour full and HOUSE_TARGET_WEIGHT
- * lines thick, the others that pigment's waiting tone at the line's weight; a matched one stays as a 3 px ghost where it
+ * Color Match's segments (the canvas draws no wall under them): each in the pigment of its colour, the ones of the ball's colour HOUSE_TARGET_WEIGHT
+ * lines thick, the others at the line's weight. The weight alone says which ones wait: a pigment is what the viewer reads
+ * here, and one sunk into the ground is a brown, not the colour the ball will take. A matched one stays as a 3 px ghost where it
  * stood, a gap between it and its neighbours, and for MATCH_BURST_MS its piece flies outwards in its pigment and fades.
  * Returns the segments still standing.
  */
@@ -633,7 +634,7 @@ export function drawHouseColorMatch(
     left++;
     const lit = seg.color === ballColor;
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = lit ? pigment : clipWaiting(pigment, h.ground);
+    ctx.strokeStyle = pigment;
     ctx.lineWidth = lit ? HOUSE_TARGET_WEIGHT * h.line : h.line;
     ctx.beginPath();
     arcs.pathArc(ctx, 0, cx, cy, radius, a0, a1);

@@ -7,9 +7,9 @@ import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { boxHouseCounter, drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "./boxRenderer";
 import { PendulumHoldClock /* --- plate-redesign --- */, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, type PendulumRenderOptions } from "./pendulumRenderer";
 import { ELLIPSE_FOCI_DATA_KEYS, EllipseFociLayer, ellipseFociExtentPx, ellipseHouseVerdict, writeEllipseFociDataset, type EllipseFociRenderOptions } from "./ellipseFociRenderer"; // --- ellipse-foci ---
-import { BEAT_MACHINE_DATA_KEYS, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineBannerShows, beatMachineExtentPx, writeBeatMachineDataset, type BeatMachineLabels, type BeatMachineRenderOptions } from "./beatMachineRenderer"; // --- beat-machine ---
+import { BEAT_MACHINE_DATA_KEYS, BeatMachineLayer, DEFAULT_BEAT_MACHINE_LABELS, beatMachineBannerShows, beatMachineExtentPx, beatMachineHouseZoom, writeBeatMachineDataset, type BeatMachineLabels, type BeatMachineRenderOptions } from "./beatMachineRenderer"; // --- beat-machine ---
 import { WAVE_TANK_DATA_KEYS, WaveTankLayer, waveTankExtentPx, writeWaveTankDataset, type WaveTankRenderOptions } from "./waveTankRenderer"; // --- wave-tank ---
-import { BRICK_HOUSE, BRICK_REBUILD_DATA_KEYS, BrickRebuildLayer, brickHouseCounter, brickHousePaper, brickRebuildExtentPx, writeBrickRebuildDataset, type BrickRebuildRenderOptions } from "./brickRebuildRenderer"; // --- brick-rebuild ---
+import { BRICK_HOUSE, BRICK_REBUILD_DATA_KEYS, BrickRebuildLayer, brickHouseCounter, brickHousePaper, brickHouseZoom, brickRebuildExtentPx, writeBrickRebuildDataset, type BrickRebuildRenderOptions } from "./brickRebuildRenderer"; // --- brick-rebuild ---
 import { DRAWING_MACHINE_DATA_KEYS, DrawingMachineLayer, drawingMachineExtentPx, writeDrawingMachineDataset, type DrawingMachineRenderOptions } from "./drawingMachineRenderer"; // --- drawing-machine ---
 import { PERFECT_FIT_DATA_KEYS, PERFECT_FIT_ENGLISH, PerfectFitLayer, perfectFitExtentPx, perfectFitHouseState, writePerfectFitDataset, type PerfectFitLabels, type PerfectFitRenderOptions } from "./perfectFitRenderer"; // --- perfect-fit ---
 // --- jdm-polyrhythm ---
@@ -17,7 +17,7 @@ import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, ty
 import { PolyrhythmHoldClock, polyrhythmBannerAt, polyrhythmBannerWidth } from "./polyrhythmRenderer"; // --- poly-hold --- --- poly-banner ---
 import { inLinePercent } from "@/lib/physics/phaseSpiral"; // --- phase-spiral ---
 // --- jdm-collisions ---
-import { collideHouseCounter, drawCollideArena, drawCollideBodies, drawCollideOverlay, collideHouseReserve, type CollideLabelPlate, type CollideRenderOptions } from "./collideRenderer";
+import { collideHouseCounter, drawCollideArena, drawCollideBodies, drawCollideOverlay, collideHouseReserve, collideHouseZoom, type CollideLabelPlate, type CollideRenderOptions } from "./collideRenderer";
 // --- gerald-glass ---
 import { applyGlassCamera, drawGlassOverlay, drawGlassShards, drawGlassWorld, type GlassRenderOptions } from "./glassRenderer";
 // --- gerald-multipliers ---
@@ -133,9 +133,10 @@ import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } fro
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
+import { closeHouseView, houseFieldView, houseRingsView, openHouseView } from "./houseView"; // --- plate-redesign --- (where String Battle's ring and the Maze stand in the square)
 import { houseSides } from "./sideHouse"; // --- plate-redesign --- (Square Battle Royale, String Battle, Territory and Land Claim in the house look)
 import { paddleHouseRoom } from "./paddleHouseRenderer"; // --- plate-redesign --- (Paddle Keep-Up's frame: the launch ring stays inside it)
-import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
+import { HOUSE_CROWD_TAILS, HOUSE_LAUNCH, HouseTail, drawHouseLaunch, drawHouseTail, houseEdgeRoom, houseSeamStart, houseStartWeight, houseTailFrom, houseTailReach, setHouseEdge } from "./houseFeed"; // --- plate-redesign --- (the feed's strength: the start, the tail, the launch)
 import { flClipWinnerName } from "@/lib/physics/modes/fightLeagueClip"; // --- fl-overhaul --- (Stage 6) Make a clip's answer
 import { prefersReducedMotion } from "@/lib/reducedMotion";
 // --- end fl-overhaul ---
@@ -1735,6 +1736,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // look: its renderers read the frame's look from ringHouseRenderer.ts, and a break shakes nothing
       const houseRing = house && isHouseRingMode(engine.getCurrentModeName());
       const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookNow().backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;
+      openHouseView(ctx, null); // --- plate-redesign --- (the last frame's view goes; the race and the runner open theirs with their camera)
       if (!house) endHouse();
       else houseSides(labelsRef.current?.houseWords); // --- plate-redesign --- (the contests between sides: the page's words for their colours' names and labels, sideHouse.ts)
       // (Grow, Lines, Paint and Portal in the look: their renderers read the same frame; growRenderer.ts, linesRenderer.ts, paintRenderer.ts, portalRenderer.ts)
@@ -2004,6 +2006,35 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ctx.translate(plZoom.x, plZoom.y);
         ctx.scale(plZoom.k, plZoom.k);
       }
+      // --- plate-redesign --- String Battle's ring and the Maze in the house look: the field larger, or beside its list (houseView.ts)
+      const fieldView = houseLook && !replay && !obstacleEditingRef.current && !captionsRef.current ? houseFieldView(engine, size.width, size.height, clipLine(Math.min(size.width, size.height))) : null;
+      // (the modes of one ring – the ring family, Grow, Lines, Paint and Portal –: the ring as wide as the words over it are set.
+      // The frame's side is the square's in the world's px, so every reach stays a share of the picture and inside it)
+      const ringView = (houseRing || houseEscape) && houseLook && !obstacleEditingRef.current && !captionsRef.current ? houseRingsView(engine.getWallBaseRadii(), cx, cy, Math.min(size.width, size.height), clipLine(Math.min(size.width, size.height)), engine.isMultiplyModeActive()) : null;
+      // (Collision Playground's closed stage and Brick Smash's box: laid out small in the square to keep room for the pour and the old counters)
+      const stageView =
+        houseLook && !replay && !obstacleEditingRef.current && !captionsRef.current
+          ? engine.isCollideMode()
+            ? collideHouseZoom(engine.getCollideView(), Math.min(size.width, size.height))
+            : engine.isBrickRebuildMode()
+              ? brickHouseZoom(engine.getBrickRebuildView(), Math.min(size.width, size.height))
+              : engine.isBeatMachineMode()
+                ? beatMachineHouseZoom(engine.getBeatMachineView(), Math.min(size.width, size.height)) // (the marble machine: as wide as the words over it)
+                : null
+          : null;
+      // (none of these: the race's and the runner's own view, opened with their camera above, stays)
+      const houseView = fieldView ?? ringView ?? stageView;
+      if (houseView) openHouseView(ctx, houseView);
+      if (fieldView) sbRender.dpr = mazeRender.dpr = scale * fieldView.k;
+      if (ringView && houseLook) {
+        houseLook.side /= ringView.k;
+        houseProps.wallThickness /= ringView.k;
+      }
+      // (a ball that leaves the ring narrows into the picture's edge, not cut by it: houseFeed.ts `houseEdgeRoom()`)
+      if (houseRing || houseEscape) {
+        const k = ringView?.k ?? 1;
+        setHouseEdge(cx - cx / k, cy - cy / k, cx + cx / k, cy + cy / k);
+      } else setHouseEdge();
       const vortexView = engine.isVortexMode() ? engine.getVortexView() : null; // --- gerald-vortex ---
       const bullseyeView = engine.isBullseyeMode() ? engine.getBullseyeView() : null; // --- gerald-bullseye ---
       const mergeRingView = engine.isMergeRingMode() ? engine.getMergeRingView() : null; // --- merge-ring ---
@@ -2113,7 +2144,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           if (house && !isShatter && ringStride <= 1 && walls.length <= 64 && !(houseRing && i === 0 && (engine.isCountdownMode() || engine.isColorMatchMode()))) {
             ctx.save();
             ctx.strokeStyle = CLIP.ghost;
-            ctx.lineWidth = clipHair(Math.min(size.width, size.height));
+            ctx.lineWidth = houseLook ? houseLook.hair : clipHair(Math.min(size.width, size.height));
             ctx.beginPath();
             ringArc(ctx, cx, cy, walls[i].radius, 0, TWO_PI);
             ctx.stroke();
@@ -2250,7 +2281,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 ctx.fill();
               }
             }
-            ctx.globalAlpha = 0.9;
+            ctx.globalAlpha = houseLook ? 1 : 0.9; // --- plate-redesign --- (bone is bone in the look)
             ctx.fillStyle = wallColor(i, undefined, angle);
             ctx.beginPath();
             ctx.arc(o.x, o.y, o.radius, 0, TWO_PI);
@@ -2269,7 +2300,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
                 ctx.stroke();
               }
             }
-            ctx.globalAlpha = 0.85;
+            ctx.globalAlpha = houseLook ? 1 : 0.85; // --- plate-redesign ---
             ctx.strokeStyle = wallColor(i, undefined, angle);
             ctx.lineWidth = width;
             ctx.beginPath();
@@ -2370,7 +2401,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           ctx.fillStyle = BRICK_HOUSE.paper;
           ctx.fillRect(cx - paperSide / 2, cy - paperSide / 2, paperSide, paperSide);
         }
-        brRender.dpr = scale;
+        brRender.dpr = scale * (stageView?.k ?? 1);
         brRender.hudOn = !!loopHudRef.current;
         brRender.bricksLabel = (labelsRef.current ?? DEFAULT_LABELS).brickRebuild?.bricks;
         brRender.ballsLabel = (labelsRef.current ?? DEFAULT_LABELS).brickRebuild?.balls;
@@ -2741,7 +2772,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // --- plate-redesign --- the house look: one pigment at a time, flat, the stroke as wide as the ball, inside the
           // ring's line; the ball is the brush (paintRenderer.ts `PaintHouseLayer`)
           paintTrail.release();
-          paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale, houseLook);
+          // (the full canvas: the last specks lie under the strokes, so they fill the gaps and nibble no stroke's edge)
+          const pv = engine.getPaintProgressView();
+          if (pv.done) {
+            const g = engine.getPaintGrid();
+            drawPaintFull(ctx, g.grid, g.size, pv, { cx, cy, radius: R, nowMs: engine.getElapsedMs() }, points, houseLook);
+          }
+          paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);
         } else if (points.length > 0) {
           // --- review fix (performance) --- only the points since the last frame are stroked (into the trail layer), not the whole history
           paintTrail.draw(ctx, points, paint.generation, cx, cy, R, lineWidth, scale);
@@ -2759,9 +2796,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (!layers) {
           const pv = engine.getPaintProgressView();
           const ro = { cx, cy, radius: R, nowMs: engine.getElapsedMs() };
-          if (pv.done) {
+          if (pv.done && !houseLook) {
             const g = engine.getPaintGrid();
-            drawPaintFull(ctx, g.grid, g.size, pv, ro, points, houseLook); // (D3 review: round dabs in the colour of the stroke nearest each)
+            drawPaintFull(ctx, g.grid, g.size, pv, ro, points); // (D3 review: round dabs in the colour of the stroke nearest each)
           }
           // (--- plate-redesign --- the house look: no arc round the ring, the share is the head block's; a milestone is the ring's moment)
           if (houseLook) drawPaintHouseMoment(ctx, pv, ro, houseLook);
@@ -2791,13 +2828,15 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // (--- portal-fill --- D3 review: the ring glowing at 2 % of its radius in the page's wall colours with its exits open, over a wash)
           const ringStyle = p.rainbowWalls && p.rainbowWallMode === "gradient" ? conicGradient() : wallColor(0);
           const po = { cx, cy, radius: wall.radius, nowMs: engine.getElapsedMs(), wallThickness: p.wallThickness, gaps: wall.gaps, ringStyle };
+          // --- plate-redesign --- (the house look: a bounce's struck stretch lies under the pads and the jump's line, not over them)
+          if (houseEscape && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
           if (!broken.has(0)) drawPortals(ctx, engine.getPortals(), engine.getPortalLastJump(), po);
           else drawPortalGhost(ctx, engine.getPortals(), po, wallColor(0), engine.getPortalLastJump());
         }
       }
       // --- plate-redesign --- Grow, Lines, Paint and Portal in the house look: a bounce swells the stretch of the ring it
       // struck, as in the ring family (over the painting and the pads, under the strings and the ball)
-      if (houseEscape && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
+      if (houseEscape && houseLook && !replay && !engine.isPortalMode()) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
       // (the Conveyor Belt's rings the same way: conveyorRenderer.ts draws the belts and the rings' own moment)
       if (house && conveyorView && houseLook && !replay) drawHouseHits(ctx, engine.getWallContacts(), simMs, walls, broken, cx, cy, houseLook);
 
@@ -3232,7 +3271,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             // --- plate-redesign --- the house look's ball: a flat disc, no shading, no outline
             ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.arc(ball.x, ball.y, ball.radius, 0, TWO_PI);
+            ctx.arc(ball.x, ball.y, houseEdgeRoom(ball.x, ball.y, ball.radius), 0, TWO_PI);
             ctx.fill();
           } else if (p.rainbowBall || isColorMatch || r === 0) {
             ctx.fillStyle = color;
@@ -3475,6 +3514,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       ctx.globalAlpha = 1;
       if (swarmView) swarmLayer.drawCount(ctx, swarmView, cx, cy, walls[0]?.radius ?? 0, engine.config.ballColor || "#ffffff", engine.getBalls().length); // --- review fix (B5) --- Multiply's count over the escapes' confetti
       ctx.restore(); // camera
+      closeHouseView(); // --- plate-redesign ---
+      setHouseEdge();
+      if (ringView && houseLook) {
+        houseLook.side *= ringView.k;
+        houseProps.wallThickness *= ringView.k;
+      }
       // --- edge-fade --- a zoomed or following camera pushes the rings past the exported square: where the export goes on beyond it (the
       // bars of a 9:16 or landscape clip, or the loop HUD's room around the picture) they fade out before the edge, not cut by it
       const fadeExport = recordingRef.current ? exportSizeRef.current : null;
@@ -4103,8 +4148,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (--- end-banner --- round two, B8: over the top of the square, above the ball's path; the title block fades out under it)
         if (bdView && bdLayer.finale(bdView)) {
           const BD = L.beatDrop ?? DEFAULT_BEAT_DROP_LABELS;
-          // --- plate-redesign --- (the house look's result: the counter's own last line, "62 / 62 on the beat", under the verdict)
-          if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat };
+          // --- plate-redesign --- (the house look's result: the counter's own last line under the verdict, its label "notes": the verdict says "On beat." itself)
+          if (house) houseResult = { value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.notes };
           bigBanner(BD.done, BD.doneSub(bdView.landed, bdView.maxErrorMs), "#a3e635", (height) => bdLayer.bannerAt(bdView, height));
         } else if (bdView && house) handCounter({ value: String(bdView.landed), unit: `/ ${bdView.plannedLandings}`, label: HW.onBeat }); // --- plate-redesign --- (the landings on the beat: the head block's counter)
         // --- gerald-glass --- Glass Smash: Gerald is HOME.
