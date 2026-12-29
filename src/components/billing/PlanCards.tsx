@@ -61,6 +61,16 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
     // (under the buttons it may lie below the dialog's edge or the window's: it comes just into view, and nothing moves otherwise)
     else if (note && !busy) noteRef.current?.scrollIntoView({ block: "nearest" });
   }, [note, busy, emailId]);
+  // Back from the provider's checkout: a browser may bring the page back as it was left, with every pay button still busy
+  useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setBusy(null);
+      setNote(null);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
 
   const plans = plansFromConfig(billing.config);
   const saving = yearlySavingPercent(plans);
