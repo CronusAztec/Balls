@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MODE_IDS } from "@/lib/physics/types";
 import { rowShift, showFocusInRow, showInRow } from "@/lib/rowIntoView";
 import { closedLine } from "@/lib/modeSearch";
+import { pageLine } from "@/i18n/oneLetterWords";
 import { modePageLooks, modePageOtherLooks } from "@/lib/modePages";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
 import { THUMB_QUALITIES, THUMB_TALL_MAX_BYTES, THUMB_TALL_SIZE, THUMB_TALL_STEPS } from "@/lib/thumbnails/heroFrame";
@@ -60,6 +61,14 @@ describe("a row that scrolls sideways (rowIntoView)", () => {
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.gallery-pick \{\s*@apply relative inline-flex/);
     expect(css).toMatch(/\.gallery-pick > input \{\s*@apply absolute inset-0/);
+  });
+});
+
+describe("a look's name in Polish", () => {
+  it("leaves no one-letter word at a line's end in the gallery and under a mode page's looks (\"Neonowe spadanie w rytm\")", () => {
+    expect(pageLine("pl", "Neonowe spadanie w rytm")).toBe("Neonowe spadanie w\u00a0rytm");
+    expect(read("src/app/[locale]/gallery/page.tsx").match(/<h3 className="gallery-name">\{pageLine\(lang, name\)\}<\/h3>/g) ?? []).toHaveLength(2);
+    expect(read("src/app/[locale]/modes/[mode]/page.tsx")).toContain("{pageLine(lang, presetName)}.</b>");
   });
 });
 
