@@ -312,7 +312,7 @@ const fpsOk = (f, minWindows, avgFloor, lowFloor = avgFloor) => f.windows.length
  */
 const simClock = async () => {
   const text = ((await page.locator("span.tabular-nums").first().innerText({ timeout: 2000 }).catch(() => "")) || "").trim();
-  const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec(text);
+  const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec(text.replace(",", "."));
   return m ? Number(m[1] || 0) * 60 + Number(m[2]) : NaN;
 };
 /** A retry for a recording's frame rate: 3.5 s more of the page recorded as it is now, then Stop & Export (that download is dropped). */
@@ -2821,7 +2821,7 @@ check("video recorded and downloaded", size > 10000, `(${download.suggestedFilen
   const stopShown = () => stopButton().isVisible().catch(() => false);
   const leaveAsked = () => page.evaluate(() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
   const stageClock = () => page.evaluate(() => {
-    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+    const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
     return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
   });
   const openClassic = async () => {
@@ -3257,7 +3257,7 @@ check("find simulation completes", found, `(${resultText})`);
   const clockReaches = (sec, timeout = 20000) =>
     page
       .waitForFunction((s) => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
       }, sec, { timeout })
       .then(simClock)
@@ -3869,7 +3869,7 @@ check("mode card switches mode", page.url().includes("mode=portal"), `(${page.ur
   const ticking = () =>
     page
       .waitForFunction(() => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) > 0;
       }, null, { timeout: 20000 })
       .then(() => true)
@@ -14512,7 +14512,7 @@ await smokeBlock("review-fix-performance", async () => {
       await p.getByRole("button", { name: "8x", exact: true }).click();
       const simSeconds = async () => {
         const text = await p.locator("span.tabular-nums").first().innerText().catch(() => "0");
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec(text.trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec(text.trim().replace(",", "."));
         return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : 0;
       };
       const until = Date.now() + 30000;
@@ -15780,6 +15780,45 @@ await smokeBlock("studio-fit", async () => {
       "1280 px: the transport bar keeps to one line before, during and after a run in en, pl and es, its right-hand buttons stay where they are when the run starts and when it ends (the same words in every state), the speeds show only while the run plays, the bar keeps its height and the stage frame keeps the clip's shape (9:16, the format a new studio opens with)",
       Object.values(bars).every(({ before, during, after }) => !!after && before.line && during.line && after.line && same(before.right, during.right) && same(after.right, during.right) && !before.speeds && during.speeds && !after.speeds && before.height === during.height && after.height === during.height && before.words.join() === after.words.join() && during.words.filter((w) => w !== "restart").join() === before.words.join() && Math.abs(before.ratio - 9 / 16) < 0.01 /* --- plate-redesign --- (the frame is the format's shape from 1024 px: it was the canvas's 16:9 box) */ && during.ratio === before.ratio && after.ratio === before.ratio),
       `(${JSON.stringify(bars)})`,
+    );
+    // --- plate-redesign --- a running fast export's readout is wider than its button: from a playing run the bar ran on under the
+    // settings panel at 1280 px, Cancel and Copy share link with it. Every button of the bar stays left of the panel, on top
+    // where it is pressed, from the first screen, from a playing run and from a paused one
+    const reach = {};
+    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      await p.setViewportSize({ width: w, height: h });
+      for (const lang of ["en", "pl", "es"]) {
+        const states = (reach[`${lang} ${w}`] = {});
+        for (const state of ["idle", "playing", "paused"]) {
+          await p.goto(`${BASE}/${lang}/simulator/?mode=classic&dur=60&res=1080x1920&seed=7`, { waitUntil: "networkidle" });
+          await hydrated(p);
+          const first = p.locator(".studio-transport button").first();
+          if (state !== "idle") await first.click();
+          await p.waitForTimeout(400);
+          if (state === "paused") await first.click();
+          await p.locator(".studio-transport [data-fast-export] button").click();
+          await p.locator('.studio-transport [data-fast-export="running"]').waitFor({ timeout: 15000 }).catch(() => {});
+          await p.waitForTimeout(500);
+          states[state] = await p.evaluate(() => {
+            const bar = document.querySelector(".studio-transport");
+            const panel = document.querySelector(".studio-panel").getBoundingClientRect().left;
+            const buttons = [...bar.querySelectorAll("button")].map((b) => {
+              const r = b.getBoundingClientRect();
+              return { right: Math.round(r.right), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+            });
+            const run = bar.querySelector('[data-fast-export="running"]');
+            return { running: !!run, name: run?.querySelector('[role="progressbar"]')?.getAttribute("aria-label") ?? null, clear: buttons.every((b) => b.hit && b.right <= panel), rights: buttons.map((b) => b.right), panel };
+          });
+          await p.locator('.studio-transport [data-fast-export="running"] button').click({ timeout: 5000 }).catch(() => {});
+          states[state].cancelled = await p.locator('[data-fast-export="cancelled"]').waitFor({ timeout: 10000 }).then(() => true).catch(() => false);
+        }
+      }
+    }
+    await p.setViewportSize({ width: 1280, height: 800 });
+    check(
+      "1280 and 1440 px: while a fast export runs every button of the transport bar stays clear of the settings panel and under the pointer, Cancel cancels it, and the progress keeps its name, from the first screen, a playing run and a paused one in en, pl and es",
+      Object.values(reach).every((states) => Object.values(states).every((r) => r.running && r.clear && !!r.name && r.cancelled)),
+      `(${JSON.stringify(reach)})`,
     );
     // --- one-name --- (round two, C5) the Visual group's theme cards show their names whole in every language (a long one on
     // two lines, "Zachód słońca"), and the rail's column shows every label whole, the long ones in full
@@ -26508,7 +26547,7 @@ await smokeBlock("run-end-dock", async () => {
       await p.waitForTimeout(800);
       const read = () =>
         p.evaluate(() => {
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return { clock: m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1, over: document.querySelector("main canvas")?.dataset.lcFinished === "1", card: document.querySelector('[data-testid="run-end"] .num')?.textContent ?? null };
         });
       seen.ready = (await read()).clock;
@@ -26994,7 +27033,7 @@ await smokeBlock("whole-run-export", async () => {
       return s / 0x80000000;
     };
   };
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   const toEnd = async (p) => {
     await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
     await p.getByTestId("run-end").waitFor({ state: "attached", timeout: 150000 }).catch(() => {});
@@ -27409,7 +27448,7 @@ await smokeBlock("landing-continue", async () => {
     });
   const clockOf = (p) =>
     p.evaluate(() => {
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
       return m ? Number(m[1] || 0) * 60 + Number(m[2]) : null;
     });
   /** The landing page in `locale` at `width` × `height`: its HTML's hero (no JavaScript), then the hero after a visit to `stored`. */
@@ -28091,13 +28130,13 @@ await smokeBlock("sideways-phone", async () => {
 await smokeBlock("midrun-share-record", async () => {
   const clockOf = (p) =>
     p.evaluate(() => {
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
       return m ? 60 * Number(m[1] ?? 0) + Number(m[2]) : -1;
     });
   const clockReaches = (p, sec, timeout = 20000) =>
     p
       .waitForFunction((s) => {
-        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+        const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
         return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= s;
       }, sec, { timeout })
       .then(() => clockOf(p))
@@ -28106,7 +28145,7 @@ await smokeBlock("midrun-share-record", async () => {
     const c = document.querySelector("main canvas");
     return { seed: c?.getAttribute("data-seed") ?? null, start: c?.getAttribute("data-record-start-ms") ?? null };
   });
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   const toEnd = async (p) => {
     await p.locator(".studio-transport button", { hasText: /^8x$/ }).first().click().catch(() => {});
     return cardSeconds(await p.getByTestId("run-end").locator(".num").first().innerText({ timeout: 150000 }).catch(() => ""));
@@ -28511,7 +28550,7 @@ await smokeBlock("midrun-share-record", async () => {
       forced.played = await p
         .waitForFunction(() => {
           if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
         }, null, { timeout: 20000 })
         .then(() => true)
@@ -28585,7 +28624,7 @@ await smokeBlock("midrun-share-record", async () => {
       waiting.played = await p
         .waitForFunction(() => {
           if (!(performance.now() - (window.__smokeClipAt ?? Infinity) >= 1200)) return false;
-          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim());
+          const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((document.querySelector('[data-testid="stage-time"] span.tabular-nums')?.textContent ?? "").trim().replace(",", "."));
           return !!m && Number(m[1] || 0) * 60 + Number(m[2]) >= 1;
         }, null, { timeout: 20000 })
         .then(() => true)
@@ -28811,7 +28850,7 @@ await smokeBlock("frame-guide", async () => {
     p.evaluate(() => {
       const time = document.querySelector('[data-testid="stage-time"]');
       const len = time?.querySelector(".stage-clip-len");
-      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim());
+      const m = /^(?:(\d+):)?(\d+(?:\.\d+)?)\s?s?$/.exec((time?.querySelector("span.tabular-nums")?.textContent ?? "").trim().replace(",", "."));
       // --- plate-redesign --- from 1024 px the clock stands in the notes column and the mark is on the Length row beside it:
       // its value in the ink at weight 600 (weight 400 before). Below that the strip's '/ 10s' takes the accent colour as before
       const row = document.querySelector('.stage-notes [data-testid="stage-length"] .stage-length-value');
@@ -28943,7 +28982,7 @@ await smokeBlock("studio-keyboard", async () => {
         scrollY: Math.round(window.scrollY),
       };
     });
-  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent ?? "")?.[1] ?? NaN));
+  const clockOf = (p) => p.evaluate(() => Number(/(\d+(?:\.\d+)?)/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent.replace(",", ".") ?? "")?.[1] ?? NaN));
   const exportState = (p) => p.evaluate(() => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") ?? null);
   const waitExport = (p, state, timeout = 30000) => p.waitForFunction((want) => document.querySelector(".studio-transport [data-fast-export]")?.getAttribute("data-fast-export") === want, state, { timeout }).then(() => true).catch(() => false);
   /** Escape presses that reached the window's own listeners (the page's other Escape handlers listen there or below it). */
@@ -29139,7 +29178,7 @@ await smokeBlock("kept-run", async () => {
     return runOf(p);
   };
   const isSeven = (r) => !!r && r.seed === "7" && r.strip === "7" && r.pinned && r.link === "7" && r.mode === "classic";
-  const cardSeconds = (text) => Number(/(\d+\.\d)s/.exec(text ?? "")?.[1] ?? NaN);
+  const cardSeconds = (text) => Number(/(\d+\.\d)\s?s/.exec((text ?? "").replace(",", "."))?.[1] ?? NaN);
   /** Start pressed and the run played out: the second its run-end card names. */
   const playToEnd = async (p) => {
     await p.getByRole("button", { name: /Start Simulator/ }).first().click({ timeout: 10000 });
@@ -30581,7 +30620,7 @@ await smokeBlock("lab-stage-name", async () => {
   const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   /** The card's line in a locale: "Run over · 14.0s" (Simulator.runOver, its seconds with one decimal). */
-  const lineOf = (l) => new RegExp(`^${escape(words[l].Simulator.runOver).replace(escape("{seconds}"), "\\d+\\.\\d")}$`);
+  const lineOf = (l) => new RegExp(`^${escape(words[l].Simulator.runOver).replace(escape("{seconds}"), l === "en" ? "\\d+\\.\\d" : "\\d+,\\d")}$`);
   const contexts = [];
   const pageErrors = [];
   const open = async (width, height, phone) => {
@@ -30795,7 +30834,7 @@ await smokeBlock("lab-stage-name", async () => {
           title: await p.locator('[data-publish-field="title"]').first().inputValue({ timeout: 3000 }).catch(() => ""),
         };
       };
-      const named = (clip, source) => !!clip && clip.source === source && clip.card === `· ${game}` && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
+      const named = (clip, source) => !!clip && clip.source === source && clip.card === game /* --- plate-redesign --- (the dot stands with the fact before it) */ && clip.title === words.en.Publish.defaultTitle.replace("{mode}", game) && !clip.card.includes(lab) && !clip.title.includes(lab);
       const made = {};
       const cut = {}; // (group 1 review, R1: the cut of the recorded clip, below)
       try {
@@ -30853,7 +30892,7 @@ await smokeBlock("lab-stage-name", async () => {
         made.error = String(err).split("\n")[0].slice(0, 200);
       }
       check(
-        `lab stage name (follow-ups): a recorded clip of ${game} is "· ${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
+        `lab stage name (follow-ups): a recorded clip of ${game} is "${game}" on the Publish block's card and "${words.en.Publish.defaultTitle.replace("{mode}", game)}" in its draft's title, never ${lab}; a fast export's clip of the game the same`,
         !made.error && made.strip === game && made.recording && made.file && named(made.recorded, "recording") && made.webCodecs === true && made.fastFile && named(made.fast, "fast"),
         `(${JSON.stringify(made)})`,
       );

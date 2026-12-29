@@ -2922,7 +2922,7 @@ header:has([inert] [data-pending]) {
   }
   .studio-transport {
     grid-template-columns: 140px;
-    grid-template-rows: 44px 32px auto;
+    grid-template-rows: 52px 32px auto;
   }
   .studio-transport > .ml-auto {
     grid-area: 3 / 1;
@@ -2936,6 +2936,11 @@ header:has([inert] [data-pending]) {
   .studio-transport > :first-child > .flex > :first-child {
     flex: 1 1 0;
   }
+  /* (three lines of 14 px: "Uruchom symulację ponownie") */
+  .studio-transport > :first-child :is(button, [data-start-room]):not(.run-dock *) {
+    height: 52px;
+    padding-block: 0;
+  }
   .stage-speeds > [role="group"] {
     flex: 1 1 0;
   }
@@ -2948,7 +2953,7 @@ header:has([inert] [data-pending]) {
   .stage-speeds > [role="group"] > button:first-child {
     border-left: 0;
   }
-  .studio-transport :is(button, [data-start-room], [data-find-room]):not(.studio-footline *, .stage-speeds *) {
+  .studio-transport :is(button, [data-start-room], [data-find-room]):not(.studio-footline *, .stage-speeds *, .run-dock *) {
     height: auto;
     min-height: 40px;
     justify-content: flex-start;
@@ -2969,7 +2974,7 @@ header:has([inert] [data-pending]) {
     white-space: normal;
   }
   .run-dock {
-    top: 56px;
+    top: 64px;
     width: 140px;
     height: 32px;
     flex-direction: row;
@@ -2977,6 +2982,7 @@ header:has([inert] [data-pending]) {
   .run-dock > button {
     min-width: 0;
     height: 32px;
+    min-height: 32px;
     flex: 1 1 0;
     padding: 0;
   }
@@ -3055,6 +3061,11 @@ header:has([inert] [data-pending]) {
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
+  }
+  /* (a count or a mark inside keeps no colour of its own there) */
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], :has(> .switch-track)) *,
+  :checked ~ :is(.chip-mode, .gallery-tab) * {
+    color: inherit;
   }
   :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track .switch-knob,
   input[type="checkbox"].switch:checked::after {
