@@ -7,6 +7,47 @@ The site shows the same list, in English, Polish and Spanish, at `/changelog`.
 This file is generated from `src/content/changelog.json`. Do not edit it by hand: change the entry there, then run `npm run changelog`.
 `npm run changelog:check` fails when this file is out of date.
 
+## Website 1.22.0 · 2026-12-29
+
+A light site, a calmer studio and a new look for clips
+
+### New
+
+- The site has a new look. Pages are light with black type, and the colour comes from the clips. The studio stays dark.
+- Every mode now opens in a new look, the theme Plate. It draws flat shapes on a dark ground, with no glow. Today's run is drawn in it too.
+- In Plate a clip starts with a short line, most often a question such as Will it get out? A count stands beside it. When the run ends, the result takes the line's place.
+- The question is yours to change. Under Recording, Your Own Question takes your words and Question in the Clip turns it off.
+
+### Improved
+
+- A theme you pick stays when you change the mode. Old links, saved presets and project files keep their colours and play the same run. The theme called Default is now named Spectrum.
+- Clips from Make me a clip and the Clip planner open in Plate too, with the hook as their first line. If you have picked another theme, they keep it.
+- The words a mode draws in a clip now share one typeface and are no longer in capitals. This goes for every look, so the words in an old link change too.
+- The studio is calmer. On a wide screen the stage has the shape of your clip. The run's details stand beside it, the buttons in one line below.
+- The studio's settings are plain rows, and on a wide screen their tabs stand in three groups. One filled button at a time shows the next step, such as Export this run.
+- The stage now shows the picture as the clip will have it, words and background included. It stays the same before, during and after a recording.
+- The mode cards have new pictures, taken in Plate. The gallery opens with a first look for every mode, and the looks it had before follow. Their links are unchanged.
+- The home page and Change mode now list the modes by family, each with one sentence. On a wide screen a picture shows the mode you point at.
+- On a phone the home page loads far less at first. The clip at the top starts when you scroll to it or press Play.
+- A link you post shows a new picture, with a frame from a real run. The page of every mode has its own in English, Polish and Spanish.
+- The logo is new, a ball just outside the gap of a ring. The tab icon, the installed site's icon and the offline page match it.
+- On a phone the stage has your clip's shape. The bar below keeps its height when a run or an export ends. Tap the clock for the run's details and Find Simulation.
+- Held sideways, a phone gives the stage its full height. The settings and dialogs keep clear of the on-screen keyboard. Record Video turns into a stop square while it records.
+- The pricing page shows three plain plans, Free, Pro monthly and Pro yearly, with a picture of the watermark. The prices are the same.
+- Words across the site and the studio are plainer in all three languages. The home page speaks of today's run, not of a seed. A found run simply says how long it lasts.
+- When a mode can flash in the look you use, the studio now says so before the run starts. The settings also read in high contrast. Any file in them can be chosen with the keyboard.
+- The Changelog groups its notes by kind, and its link is now in the footer only. The Press page has a Copy button for each description.
+
+### Fixed
+
+- A payment that cannot start now says why under the button you pressed, in your language. Before, the line could stand below the screen and in English.
+- The pay buttons work again when you go back from the checkout to the page. Before, they could stay busy until you reloaded it.
+- On the Account page an error now stands under the field it is about. When you change the password or delete the account, a wrong password no longer blames the email too.
+- The progress of a finished run's export now counts to the run's own end. Before, a run shorter than the clip could jump from part of the way straight to done.
+- The settings search now finds Ball Glow, Wall Glow and Reactive BG by name. Plate does not draw them, so they are off while it is on.
+- In Polish and Spanish the studio now writes seconds with a comma, such as 28,4 s. A line on a Polish page no longer ends on a one-letter word.
+- Start pressed right after the studio opens on a slow phone now plays the run. Before, the run could stand at zero.
+
 ## Website 1.21.1 · 2026-12-26
 
 Square, landscape and zoomed clips, tidied up

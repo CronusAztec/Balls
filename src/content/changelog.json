@@ -1,6 +1,243 @@
 {
   "releases": [
     {
+      "id": "site-1-22-0",
+      "product": "site",
+      "version": "1.22.0",
+      "date": "2026-12-29",
+      "headline": {
+        "en": "A light site, a calmer studio and a new look for clips",
+        "pl": "Jasna strona, spokojniejsze studio i nowy wygląd klipów",
+        "es": "Un sitio claro, un estudio más tranquilo y clips renovados"
+      },
+      "items": [
+        {
+          "kind": "new",
+          "text": {
+            "en": "The site has a new look. Pages are light with black type, and the colour comes from the clips. The studio stays dark.",
+            "pl": "Strona ma nowy wygląd. Podstrony są jasne, z czarnym tekstem, a kolor wnoszą klipy. Studio jest nadal ciemne.",
+            "es": "El sitio tiene un aspecto nuevo. Las páginas son claras, con texto negro, y el color lo ponen los clips. El estudio sigue oscuro."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "Every mode now opens in a new look, the theme Plate. It draws flat shapes on a dark ground, with no glow. Today's run is drawn in it too.",
+            "pl": "Każdy tryb otwiera się teraz w nowym wyglądzie, w motywie Plansza. To płaskie kształty na ciemnym tle, bez poświaty. Tak samo rysowany jest dzisiejszy przebieg.",
+            "es": "Cada modo se abre ahora con un aspecto nuevo, el tema Lámina. Dibuja formas planas sobre un fondo oscuro, sin brillo. La partida de hoy también se dibuja así."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "In Plate a clip starts with a short line, most often a question such as Will it get out? A count stands beside it. When the run ends, the result takes the line's place.",
+            "pl": "W motywie Plansza klip zaczyna się krótkim zdaniem, najczęściej pytaniem, na przykład Czy się wydostanie? Obok stoi licznik. Na końcu przebiegu miejsce zdania zajmuje wynik.",
+            "es": "Con Lámina, un clip empieza con una frase corta, casi siempre una pregunta como ¿Conseguirá salir? Al lado hay un contador. Cuando la partida acaba, el resultado ocupa su lugar."
+          }
+        },
+        {
+          "kind": "new",
+          "text": {
+            "en": "The question is yours to change. Under Recording, Your Own Question takes your words and Question in the Clip turns it off.",
+            "pl": "Pytanie możesz zmienić. W sekcji Nagrywanie w polu Własne pytanie wpiszesz swoje słowa, a przełącznik Pytanie w klipie je wyłącza.",
+            "es": "Puedes cambiar la pregunta. En Grabación, escribe la tuya en Tu propia pregunta o quítala con Pregunta en el clip."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A theme you pick stays when you change the mode. Old links, saved presets and project files keep their colours and play the same run. The theme called Default is now named Spectrum.",
+            "pl": "Wybrany motyw zostaje przy zmianie trybu. Stare linki, zapisane presety i pliki projektu zachowują kolory i odtwarzają ten sam przebieg. Motyw Domyślny nazywa się teraz Spektrum.",
+            "es": "El tema que eliges se mantiene al cambiar de modo. Los enlaces antiguos, los presets guardados y los archivos de proyecto conservan sus colores y su partida. El tema Por defecto se llama ahora Espectro."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Clips from Make me a clip and the Clip planner open in Plate too, with the hook as their first line. If you have picked another theme, they keep it.",
+            "pl": "Klipy z Zrób mi klip i Planera klipów też otwierają się w motywie Plansza, a ich pierwszym zdaniem jest haczyk. Jeśli masz wybrany inny motyw, zostaje.",
+            "es": "Los clips de Hazme un clip y del Planificador de clips también se abren con Lámina, y su gancho es la primera línea. Si has elegido otro tema, se mantiene."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The words a mode draws in a clip now share one typeface and are no longer in capitals. This goes for every look, so the words in an old link change too.",
+            "pl": "Napisy, które tryb rysuje w klipie, mają teraz jeden krój pisma i nie są już pisane wielkimi literami. Dotyczy to każdego wyglądu, więc zmieniają się też napisy ze starych linków.",
+            "es": "Los textos que un modo dibuja en el clip usan ahora un solo tipo de letra y ya no van en mayúsculas. Vale para todos los aspectos, así que también cambian en un enlace antiguo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio is calmer. On a wide screen the stage has the shape of your clip. The run's details stand beside it, the buttons in one line below.",
+            "pl": "Studio jest spokojniejsze. Na szerokim ekranie scena ma kształt twojego klipu, obok stoją informacje o przebiegu, a pod spodem jeden rząd przycisków.",
+            "es": "El estudio es más tranquilo. En una pantalla ancha, el escenario tiene la forma de tu clip. Los datos de la partida van al lado y los botones, en una fila debajo."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The studio's settings are plain rows, and on a wide screen their tabs stand in three groups. One filled button at a time shows the next step, such as Export this run.",
+            "pl": "Ustawienia studia to teraz proste wiersze, a na szerokim ekranie ich zakładki tworzą trzy grupy. Wypełniony jest tylko jeden przycisk naraz, ten od następnego kroku, na przykład Eksportuj ten przebieg.",
+            "es": "Los ajustes del estudio son ahora filas sencillas y, en una pantalla ancha, sus pestañas forman tres grupos. Un solo botón relleno a la vez marca el paso siguiente, como Exportar esta partida."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The stage now shows the picture as the clip will have it, words and background included. It stays the same before, during and after a recording.",
+            "pl": "Scena pokazuje teraz obraz taki, jaki będzie w klipie, razem z napisami i tłem. Nie zmienia się przed nagraniem, w jego trakcie ani po nim.",
+            "es": "El escenario muestra ahora la imagen tal como quedará en el clip, con sus textos y su fondo. No cambia antes, durante ni después de grabar."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The mode cards have new pictures, taken in Plate. The gallery opens with a first look for every mode, and the looks it had before follow. Their links are unchanged.",
+            "pl": "Karty trybów mają nowe obrazki w motywie Plansza. Galeria zaczyna się pierwszym stylem dla każdego trybu, a dalej są dotychczasowe style. Ich linki się nie zmieniły.",
+            "es": "Las tarjetas de los modos tienen imágenes nuevas, hechas con Lámina. La galería empieza con un primer estilo para cada modo, y después siguen los de siempre. Sus enlaces no cambian."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The home page and Change mode now list the modes by family, each with one sentence. On a wide screen a picture shows the mode you point at.",
+            "pl": "Strona główna i Zmień tryb pokazują teraz tryby według rodzin, każdy z jednym zdaniem opisu. Na szerokim ekranie obrazek pokazuje tryb, który wskazujesz.",
+            "es": "La página de inicio y Cambiar modo muestran ahora los modos por familias, cada uno con una frase. En una pantalla ancha, una imagen muestra el modo que señalas."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone the home page loads far less at first. The clip at the top starts when you scroll to it or press Play.",
+            "pl": "Na telefonie strona główna wczytuje na początku dużo mniej. Klip na górze rusza, gdy do niego przewiniesz albo naciśniesz Odtwórz.",
+            "es": "En el móvil, la página de inicio carga mucho menos al principio. El clip de arriba empieza cuando te desplazas hasta él o pulsas Reproducir."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "A link you post shows a new picture, with a frame from a real run. The page of every mode has its own in English, Polish and Spanish.",
+            "pl": "Link, który udostępniasz, pokazuje nowy obrazek z klatką prawdziwego przebiegu. Strona każdego trybu ma własny po polsku, angielsku i hiszpańsku.",
+            "es": "Un enlace que compartes muestra una imagen nueva, con un fotograma de una partida real. La página de cada modo tiene la suya en español, inglés y polaco."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The logo is new, a ball just outside the gap of a ring. The tab icon, the installed site's icon and the offline page match it.",
+            "pl": "Nowe logo to piłka tuż za przerwą w pierścieniu. Pasują do niego ikona karty, ikona zainstalowanej strony i strona widoczna bez internetu.",
+            "es": "El logotipo es nuevo, una pelota justo fuera del hueco de un anillo. El icono de la pestaña, el del sitio instalado y la página sin conexión van a juego."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "On a phone the stage has your clip's shape. The bar below keeps its height when a run or an export ends. Tap the clock for the run's details and Find Simulation.",
+            "pl": "Na telefonie scena ma kształt klipu, a pasek pod nią nie zmienia wysokości na końcu przebiegu ani eksportu. Dotknij zegara, a zobaczysz informacje o przebiegu i Znajdź symulację.",
+            "es": "En el móvil, el escenario tiene la forma de tu clip. La barra de abajo mantiene su altura al acabar una partida o una exportación. Toca el reloj para ver los datos y Buscar simulación."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Held sideways, a phone gives the stage its full height. The settings and dialogs keep clear of the on-screen keyboard. Record Video turns into a stop square while it records.",
+            "pl": "W telefonie trzymanym poziomo scena zajmuje całą wysokość. Ustawienia i okna nie chowają się pod klawiaturą ekranową. Podczas nagrywania przycisk Nagraj wideo zmienia się w kwadrat zatrzymania.",
+            "es": "Con el móvil en horizontal, el escenario ocupa toda la altura. Los ajustes y los diálogos no quedan bajo el teclado en pantalla. Al grabar, el icono de Grabar vídeo pasa a ser un cuadrado para detener."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The pricing page shows three plain plans, Free, Pro monthly and Pro yearly, with a picture of the watermark. The prices are the same.",
+            "pl": "Cennik pokazuje trzy proste plany, darmowy, Pro miesięczny i Pro roczny, razem z obrazkiem znaku wodnego. Ceny się nie zmieniły.",
+            "es": "La página de precios muestra tres planes sencillos, Gratis, Pro mensual y Pro anual, con una imagen de la marca de agua. Los precios son los mismos."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "Words across the site and the studio are plainer in all three languages. The home page speaks of today's run, not of a seed. A found run simply says how long it lasts.",
+            "pl": "Teksty na stronie i w studiu są prostsze we wszystkich trzech językach. Strona główna mówi o dzisiejszym przebiegu, a nie o ziarnie. Znaleziony przebieg po prostu podaje, ile trwa.",
+            "es": "Los textos del sitio y del estudio son más sencillos en los tres idiomas. La página de inicio habla de la partida de hoy, no de una semilla. Una partida encontrada dice sin más cuánto dura."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "When a mode can flash in the look you use, the studio now says so before the run starts. The settings also read in high contrast. Any file in them can be chosen with the keyboard.",
+            "pl": "Gdy tryb może migać w wybranym wyglądzie, studio mówi o tym przed startem. Ustawienia są też czytelne przy wysokim kontraście. Każdy plik można w nich wybrać klawiaturą.",
+            "es": "Si un modo puede parpadear con el aspecto que usas, el estudio lo avisa antes de empezar. Los ajustes se leen también en alto contraste. Cualquier archivo se puede elegir con el teclado."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The Changelog groups its notes by kind, and its link is now in the footer only. The Press page has a Copy button for each description.",
+            "pl": "Dziennik zmian grupuje wpisy według rodzaju, a link do niego jest teraz tylko w stopce. Strona Dla prasy ma przycisk Kopiuj przy każdym opisie.",
+            "es": "El Registro de cambios agrupa sus notas por tipo, y su enlace está ahora solo en el pie. La página de Prensa tiene un botón Copiar en cada descripción."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "A payment that cannot start now says why under the button you pressed, in your language. Before, the line could stand below the screen and in English.",
+            "pl": "Płatność, której nie da się rozpocząć, podaje teraz powód pod naciśniętym przyciskiem i w twoim języku. Wcześniej komunikat bywał poza ekranem i po angielsku.",
+            "es": "Un pago que no puede empezar dice ahora el motivo bajo el botón que pulsaste, en tu idioma. Antes, el aviso podía quedar fuera de la pantalla y en inglés."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The pay buttons work again when you go back from the checkout to the page. Before, they could stay busy until you reloaded it.",
+            "pl": "Przyciski płatności działają znowu, gdy wrócisz na stronę bez płacenia. Wcześniej mogły pozostać zablokowane aż do jej odświeżenia.",
+            "es": "Los botones de pago vuelven a funcionar cuando regresas a la página desde el pago. Antes podían quedarse bloqueados hasta recargarla."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "On the Account page an error now stands under the field it is about. When you change the password or delete the account, a wrong password no longer blames the email too.",
+            "pl": "Na stronie Konto błąd pojawia się teraz pod polem, którego dotyczy. Przy zmianie hasła i usuwaniu konta komunikat o złym haśle nie wspomina już o e-mailu.",
+            "es": "En la página Cuenta, un error aparece ahora bajo el campo al que se refiere. Al cambiar la contraseña o borrar la cuenta, el aviso de contraseña incorrecta ya no menciona el correo."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The progress of a finished run's export now counts to the run's own end. Before, a run shorter than the clip could jump from part of the way straight to done.",
+            "pl": "Postęp eksportu skończonego przebiegu liczy się teraz do końca tego przebiegu. Wcześniej przy przebiegu krótszym niż klip mógł nagle przeskoczyć na koniec.",
+            "es": "El progreso al exportar una partida acabada cuenta ahora hasta el final de esa partida. Antes, con una partida más corta que el clip, podía saltar de golpe al final."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "The settings search now finds Ball Glow, Wall Glow and Reactive BG by name. Plate does not draw them, so they are off while it is on.",
+            "pl": "Poświata piłki, Poświata ścian i Reaktywne tło dają się teraz znaleźć w wyszukiwarce ustawień po nazwie. Motyw Plansza ich nie rysuje, więc są w nim wyłączone.",
+            "es": "La búsqueda de ajustes encuentra ahora por su nombre Brillo de la pelota, Brillo de las paredes y Fondo reactivo. Lámina no los dibuja, así que con ese tema están apagados."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "In Polish and Spanish the studio now writes seconds with a comma, such as 28,4 s. A line on a Polish page no longer ends on a one-letter word.",
+            "pl": "Po polsku studio pisze teraz sekundy z przecinkiem, na przykład 28,4 s. Wiersz na stronie nie kończy się już jednoliterowym słowem.",
+            "es": "En español, el estudio escribe ahora los segundos con coma, por ejemplo 28,4 s. En las páginas en polaco, una línea ya no acaba en una palabra de una letra."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "en": "Start pressed right after the studio opens on a slow phone now plays the run. Before, the run could stand at zero.",
+            "pl": "Naciśnięcie Uruchom zaraz po otwarciu studia na wolnym telefonie uruchamia teraz przebieg. Wcześniej mógł stać na zerze.",
+            "es": "Pulsar Iniciar nada más abrirse el estudio en un móvil lento pone ahora en marcha la partida. Antes podía quedarse en cero."
+          }
+        }
+      ]
+    },
+    {
       "id": "site-1-21-1",
       "product": "site",
       "version": "1.21.1",
