@@ -205,7 +205,9 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
       { threshold: IN_VIEW_SHARE },
     );
     const onScroll = () => observer.observe(frame);
-    window.addEventListener("scroll", onScroll, { passive: true, once: true });
+    // (a page reloaded or gone back to where it was scrolled has had its scroll before this ran)
+    if (window.scrollY > 0) onScroll();
+    else window.addEventListener("scroll", onScroll, { passive: true, once: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       observer.disconnect();

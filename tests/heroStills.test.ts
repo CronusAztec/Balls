@@ -124,6 +124,8 @@ describe("the hero's plate on a phone", () => {
     expect(src).toContain('setView((v) => (v === "rest" ? "wait" : v));');
     // (the watch starts at the first scroll: a phone's first screen already holds half the frame)
     expect(src).toContain('window.addEventListener("scroll", onScroll, { passive: true, once: true });');
+    // (and a page that opens scrolled, reloaded or gone back to, has had its first scroll)
+    expect(src).toMatch(/if \(window\.scrollY > 0\) onScroll\(\);\s*else window\.addEventListener\("scroll", onScroll/);
     expect(src.match(/\bwake\(\)/g)).toHaveLength(3);
   });
 });
