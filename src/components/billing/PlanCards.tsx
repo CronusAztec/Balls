@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { buttonClass } from "@/components/ui/Button";
-import { inputClass } from "@/components/ui/Field";
+import PageField, { fieldError, focusField, pageInputClass } from "@/components/site/PageField";
 import { cx } from "@/components/ui/cx";
 import { isEmail, pricingReturnUrl } from "@/lib/billing/api";
 import { PLAN_IDS, PROVIDERS, formatUsd, plansFromConfig, yearlySavingPercent, type Plan, type Provider } from "@/lib/billing/config";
@@ -34,9 +34,13 @@ import { siteBaseUrl, useBilling } from "./useBilling";
  * plan-col, plan-name, plan-price and plan-note (globals.css). The Unlock dialog shows the same two columns in small, on the
  * plate: the email field stays above them there, as the crypto checkout asks for it first. In both places the yearly plan's
  * card button is the one solid one, and none is while a licence is active: the claim notice's way into the studio leads then.
+ * What a pay button did is said where it was pressed: under that plan's buttons, or under the email field when the email is
+ * what is missing or wrong, with the focus on the field. (It was one line under the whole block, off a phone's screen, so a
+ * refused button looked dead.) A busy button is aria-disabled, not disabled, so it keeps the focus.
  */
 
-type Note = { tone: "muted" | "warn" | "danger"; text: string } | null;
+/** What a pay button did, and where it is said: under its plan's buttons, or under the email field. */
+type Note = { at: Plan | "email"; tone: "muted" | "warn" | "danger"; text: string } | null;
 
 export default function PlanCards({ variant = "page", lead }: { variant?: "page" | "dialog"; lead?: ReactNode }) {
   const t = useTranslations("Billing");
@@ -51,6 +55,9 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
   useEffect(() => {
     if (entitlement.email) setEmail((e) => e || entitlement.email || "");
   }, [entitlement.email]);
+  useEffect(() => {
+    if (note?.at === "email") focusField(emailId);
+  }, [note, emailId]);
 
   const plans = plansFromConfig(billing.config);
   const saving = yearlySavingPercent(plans);
@@ -65,20 +72,20 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
   const pay = async (plan: Plan, provider: Provider) => {
     if (busy) return;
     if (!billing.client) {
-      setNote({ tone: "warn", text: t("pay.notConfigured") });
+      setNote({ at: plan, tone: "warn", text: t("pay.notConfigured") });
       return;
     }
     const mail = email.trim();
     if (provider === "crypto" && !isEmail(mail)) {
-      setNote({ tone: "danger", text: t("pay.emailNeeded") });
+      setNote({ at: "email", tone: "danger", text: t("pay.emailNeeded") });
       return;
     }
     if (provider === "stripe" && mail && !isEmail(mail)) {
-      setNote({ tone: "danger", text: t("email.invalid") });
+      setNote({ at: "email", tone: "danger", text: t("email.invalid") });
       return;
     }
     setBusy(`${plan}-${provider}`);
-    setNote({ tone: "muted", text: t("pay.redirecting") });
+    setNote({ at: plan, tone: "muted", text: t("pay.redirecting") });
     const desktop = isDesktopApp();
     // the studio's tab stays where it is: the checkout gets a tab of its own, opened now – inside the click
     let tab: Window | null = null;
@@ -98,7 +105,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
     if (!r.ok) {
       tab?.close();
       setBusy(null);
-      setNote({ tone: "danger", text: t("pay.failed", { message: r.message }) });
+      setNote({ at: plan, tone: "danger", text: t("pay.failed", { message: r.message }) });
       return;
     }
     track("checkout_start", { plan, provider, from: compact ? "dialog" : "page" }); // --- analytics --- (the backend gave a checkout address; README "Analytics events")
@@ -106,7 +113,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
       // the app sends web pages to the system browser: the purchase is restored here afterwards with the receipt's reference
       window.open(r.value, "_blank");
       setBusy(null);
-      setNote({ tone: "muted", text: t("pay.desktop") });
+      setNote({ at: plan, tone: "muted", text: t("pay.desktop") });
       return;
     }
     if (tab) {
@@ -117,7 +124,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
         return;
       }
       tab.location.href = r.value;
-      setNote({ tone: "muted", text: t("pay.newTab") });
+      setNote({ at: plan, tone: "muted", text: t("pay.newTab") });
       return;
     }
     // no tab of its own: leave from here, and remember the studio so the pricing page can lead back to the setup
@@ -126,17 +133,36 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
   };
 
   const label = (provider: Provider) => t(`pay.${provider}`);
+  const emailError = note?.at === "email" ? note.text : null;
   const emailField = (
-    <>
-      <label htmlFor={emailId} className="text-sm font-medium text-ink-2">
-        {t("email.label")}
-      </label>
-      <input id={emailId} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email.placeholder")} className={cx(inputClass, "min-h-11 text-base")} data-testid="billing-email" />
-      <p className="type-small text-ink-3">
-        {t("email.hint")}
-        {shown.includes("paypal") && ` ${t("email.hintPaypal")}` /* --- legal-copy --- the PayPal sentence only when PayPal is offered */}
-      </p>
-    </>
+    <PageField
+      label={t("email.label")}
+      htmlFor={emailId}
+      hint={
+        <>
+          {t("email.hint")}
+          {shown.includes("paypal") && ` ${t("email.hintPaypal")}` /* --- legal-copy --- the PayPal sentence only when PayPal is offered */}
+        </>
+      }
+      error={emailError}
+      errorTestId="billing-pay-note"
+    >
+      <input
+        id={emailId}
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        value={email}
+        onChange={(e) => {
+          setEmail(e.target.value);
+          if (emailError) setNote(null);
+        }}
+        placeholder={t("email.placeholder")}
+        className={pageInputClass}
+        data-testid="billing-email"
+        {...fieldError(emailId, emailError)}
+      />
+    </PageField>
   );
   const payButtons = (plan: Plan, yearly: boolean) => (
     <div className={cx("plan-pay", compact && "md:max-w-none")} role="group" aria-label={t("pay.label")}>
@@ -145,7 +171,8 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
           key={provider}
           type="button"
           data-pay={provider}
-          disabled={billing.configState === "loading" || busy !== null}
+          disabled={billing.configState === "loading"}
+          aria-disabled={busy !== null || undefined}
           onClick={() => void pay(plan, provider)}
           className={buttonClass({ variant: yearly && provider === "stripe" && leads ? "primary" : "secondary", size: compact ? "md" : "lg", block: true, wrap: true /* --- pay-buttons --- a long provider label wraps inside its button */ })}
         >
@@ -154,10 +181,16 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
       ))}
     </div>
   );
-  const payNote = note && (
-    <p role="status" data-testid="billing-pay-note" className={cx("text-sm leading-relaxed", note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-2")}>
-      {note.text}
-    </p>
+  // (the status element is there before its sentence, so a screen reader hears the sentence arrive)
+  const payNote = (plan: Plan) => (
+    <div role="status" className="relative">
+      {note?.at === plan && (
+        // (while the checkout opens the button itself says so to the eye)
+        <p data-testid="billing-pay-note" className={busy ? "sr-only" : cx("mt-3 text-[0.9375rem] leading-[1.47]", note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-2")}>
+          {note.text}
+        </p>
+      )}
+    </div>
   );
   // --- plate-redesign --- the two plans as ruled columns; on the pricing page the Free column (`lead`) comes first
   const columns = PLAN_IDS.map((plan) => {
@@ -174,6 +207,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
         </p>
         <p className="plan-note">{yearly ? t("plan.yearlyNote", { price: formatUsd(plans.yearly.usd, locale) }) : t("plan.monthlyNote") /* --- legal-audit --- the yearly note names the amount billed, not a monthly equivalent */}</p>
         {payButtons(plan, yearly)}
+        {payNote(plan)}
         {shown.length === 0 && <p className="type-small mt-3 text-warn">{t("pay.notConfigured")}</p> /* the backend has every provider off */}
         {shown.includes("crypto") && <p className="type-small mt-3 text-ink-3">{t("pay.cryptoNote", { days: plans[plan].prepaidDays })}</p>}
       </section>
@@ -200,19 +234,17 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
           {columns}
         </div>
         <div className="grid grid-cols-1 gap-x-6 gap-y-6 border-t border-line pt-5 md:grid-cols-3">
-          <div className="flex flex-col gap-1.5">{emailField}</div>
-          <div className="flex flex-col gap-2 md:col-span-2 md:pt-[1.625rem]">{smallPrint}</div>
+          {emailField}
+          <div className="flex flex-col gap-2 md:col-span-2 md:pt-8">{smallPrint}</div>
         </div>
-        {payNote && <div className="mt-4">{payNote}</div>}
       </div>
     );
   }
-  // --- plate-redesign --- the Unlock dialog: the email, the two columns, what a pay button did, the small print
+  // --- plate-redesign --- the Unlock dialog: the email, the two columns, the small print
   return (
     <div data-testid="plan-cards" data-billing-config={billing.configState}>
-      <div className="flex flex-col gap-1.5 sm:max-w-[26rem]">{emailField}</div>
+      <div className="sm:max-w-[26rem]">{emailField}</div>
       <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">{columns}</div>
-      {payNote && <div className="mt-4">{payNote}</div>}
       <div className="mt-6 flex flex-col gap-2">{smallPrint}</div>
     </div>
   );
