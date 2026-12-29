@@ -1758,7 +1758,7 @@ export default function Controls(props: ControlsProps) {
       const timeline = root.querySelector<HTMLElement>(".stage-timeline")?.offsetHeight ?? 0;
       // (the sheet's top: the desk is fixed to the foot of what the on-screen keyboard leaves of the screen)
       const view = window.visualViewport;
-      const foot = view ? Math.min(view.height + view.offsetTop, window.innerHeight) : Math.min(window.innerHeight, document.documentElement.clientHeight);
+      const foot = view ? Math.min(view.height * view.scale /* (a pinch zoom is no keyboard) */ + view.offsetTop, window.innerHeight) : Math.min(window.innerHeight, document.documentElement.clientHeight);
       const bar = transport.querySelector<HTMLElement>(":scope > :first-child")?.offsetHeight ?? 44;
       // (a finished clip's result is a row between the frame and the bar here: nothing lies over the picture)
       const result = root.querySelector<HTMLElement>(".export-result")?.offsetHeight ?? 0;
@@ -1856,7 +1856,7 @@ export default function Controls(props: ControlsProps) {
       return;
     }
     const read = () => {
-      const covered = Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop));
+      const covered = Math.max(0, Math.round(window.innerHeight - view.height * view.scale - view.offsetTop)); // (zoomed in with two fingers the visual viewport is smaller too: at its scale it is whole)
       // (a browser bar that comes and goes is no keyboard: 120 px and more, with a text field in the studio's desk focused)
       const field = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".studio-desk") && document.activeElement.matches("input, textarea, select, [contenteditable='true']");
       setKeyboard(covered >= 120 && field ? covered : 0);

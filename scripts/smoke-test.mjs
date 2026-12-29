@@ -26490,7 +26490,7 @@ await smokeBlock("phone-studio", async () => {
   // 5. a recording's button says how to end it
   const words = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
   const stops = [];
-  for (const [size, locale] of [["360x640", "pl"], ["844x390", "es"]]) {
+  for (const [size, locale] of [["360x640", "pl"], ["844x390", "es"], ["320x568", "es"]]) {
     stops.push({
       size,
       ...(await visit(size, locale, "mode=classic&seed=3&dur=30&res=500x500", async (p) => {
@@ -26501,7 +26501,7 @@ await smokeBlock("phone-studio", async () => {
         const seen = await stop.evaluate((el) => {
           const word = el.querySelector("[data-stop-word]");
           const bar = [...document.querySelectorAll(".studio-transport button")].filter((b) => b.getClientRects().length > 0).map((b) => b.getBoundingClientRect());
-          return { square: !!el.querySelector("svg rect"), dot: !!el.querySelector("svg circle"), word: word && word.getBoundingClientRect().width > 20 && word.scrollWidth <= word.clientWidth + 1 ? word.textContent : null, fits: bar.every((r) => r.left >= 0 && r.right <= innerWidth) };
+          return { square: !!el.querySelector("svg rect"), dot: !!el.querySelector("svg circle"), word: word && word.getBoundingClientRect().width > 20 && word.scrollWidth <= word.clientWidth + 1 ? word.textContent : null, fits: bar.every((r) => r.left >= 0 && r.right <= innerWidth) && document.documentElement.scrollWidth <= screen.width };
         });
         await stop.tap();
         await p.waitForTimeout(1500);
@@ -26510,8 +26510,8 @@ await smokeBlock("phone-studio", async () => {
     });
   }
   check(
-    "phone-studio: while a clip is recorded the bar's button is a stop square, with the word on an upright phone (360 × 640 pl) and alone held sideways (844 × 390 es), its name the whole words",
-    stops.every((r) => !r.error && r.square && !r.dot && r.fits) && stops[0].word === words.pl.SiteRedesign.studio.stop && stops[1].word === null,
+    "phone-studio: while a clip is recorded the bar's button is a stop square, with the word on an upright phone (360 × 640 pl) and alone held sideways (844 × 390 es) and at 320 px (es), its name the whole words, and the page is no wider than the screen",
+    stops.every((r) => !r.error && r.square && !r.dot && r.fits) && stops[0].word === words.pl.SiteRedesign.studio.stop && stops.slice(1).every((r) => r.word === null),
     `(${JSON.stringify(stops)})`,
   );
 
@@ -26532,6 +26532,39 @@ await smokeBlock("phone-studio", async () => {
     "phone-studio: at 360 × 640 the picture above an open sheet is 170 px wide or more (the header gives way) and an export's result stands under it, not over it; the canvas keeps its size",
     !above.error && above.open.frame >= 170 && above.open.row >= 0 && above.result.frame <= above.result.result + 1 && above.same,
     `(${JSON.stringify(above)})`,
+  );
+
+  // 8. Start pressed the moment the page answers, before the run's canvas is on it (a slow phone: the processor held to a sixth):
+  // the run plays. It stood at 0 for good, and neither Pause nor Restart moved it
+  const presses = [];
+  for (let i = 0; i < 6 && !presses.some((r) => r.early); i++) {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await p.addInitScript(() => {
+        const press = () => {
+          const start = document.querySelector(".studio-transport button");
+          if (!start || !Object.keys(start).some((k) => k.startsWith("__reactProps$"))) return void setTimeout(press, 0);
+          window.__pressed = { early: !document.querySelector(".stage-world canvas") };
+          start.click();
+        };
+        press();
+      });
+      await p.goto(`${BASE}/en/simulator/?mode=classic&seed=3`, { waitUntil: "load", timeout: 60000 });
+      const pressed = await p.waitForFunction(() => window.__pressed, null, { timeout: 60000 }).then((h) => h.jsonValue());
+      const runs = await p.waitForFunction(() => Number(/(\d+\.\d)s/.exec(document.querySelector('[data-testid="stage-time"]')?.textContent ?? "")?.[1] ?? 0) >= 1, null, { timeout: 30000 }).then(() => true).catch(() => false);
+      presses.push({ ...pressed, runs });
+    } catch (err) {
+      presses.push({ error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "phone-studio: Start pressed on a slow phone before the run's canvas is on the page starts the run: its clock moves",
+    presses.length > 0 && presses.every((r) => !r.error && r.runs), // (a machine too fast to press that early in six visits still has six runs to show)
+    `(${JSON.stringify(presses)})`,
   );
 });
 

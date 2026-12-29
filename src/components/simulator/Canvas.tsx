@@ -815,7 +815,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 ) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | undefined>(undefined);
-  const lastTimeRef = useRef(Date.now());
+  const lastTimeRef = useRef(0); // (--- plate-redesign --- on the frames' own clock, performance.now(): set where the loop starts)
   const elapsedRef = useRef(0);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const imageLoadedRef = useRef(false);
@@ -5152,7 +5152,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           return clipFontsLoaded() /* --- plate-redesign --- (the clip's faces: no first frame in a stand-in face) */ && (!pics.ballImage || imageLoadedRef.current) && (!pics.paintPicture || !!paintImageRef.current) && (!pics.backgroundImage || !!bgImageRef.current) && (!engine.isFightLeagueMode() || flFontsLoaded()); // (--- fl-overhaul --- Fight League's fonts)
         },
       });
-    } else draw();
+    } else {
+      // --- plate-redesign --- The first frame is counted from here. It was counted from the calendar's clock, 56 years back: with
+      // Start pressed before this canvas was there, the run owed minus 56 years of steps and never moved, Restart or not.
+      lastTimeRef.current = performance.now();
+      draw();
+    }
     // --- end fast-render ---
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
