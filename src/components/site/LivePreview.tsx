@@ -22,7 +22,7 @@ import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign -
  * --- card-looks --- (E1 review) in the look and on the seed its card opens (heroMoments.ts cardHref): the frame shows the
  * card's picture under reduced motion, Save-Data, a slow connection or a failed engine, and until the engine has drawn, and
  * the picture the visitor liked opens as it was pictured.
- * --- studio-first-open --- The picture is always there, under the canvas, and the canvas fades in over it once it has drawn
+ * --- studio-first-open --- The picture is always there, under the canvas, and the canvas covers it once it has drawn
  * its first frame (it was black for seconds while the engine loaded). The engine's chunk loads only when at least half the
  * frame is in view and the browser is idle (4 s at most), so it never freezes a first screen it is not on; with Save-Data or
  * a slow connection (2g, 3g) the picture stays, as with reduced motion. (The dots that stood under the frame, a button a
@@ -55,8 +55,8 @@ import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign -
  * and seed in the house look, the hook and the count over the square (`words`: the canvas' own messages, read on the server
  * by Hero.tsx, so the page's HTML does not carry the canvas' catalogue). Until the canvas has drawn, and wherever it does not
  * play, the frame shows the run's own first frame: a still of it with the free watermark (lib/heroStills.ts) and the hook and the count
- * set over it as the clip's head block sets them, so the frame is a finished clip from the first paint and nothing jumps when the
- * canvas fades in. The words stay under the canvas as the picture does: taken away at its first frame they went out and came back.
+ * set over it as the clip's head block sets them, so the frame is a finished clip from the first paint. The canvas opens
+ * on that very frame, so it takes the still's place at once: faded in over it, the run had two balls for half a second.
  * --- plate-redesign --- (phones) Below 1024 px the frame rests on that still: the engine and all fifty modes are some 650 KB on
  * the wire, and a visitor who opens the page and leaves has not asked for them. It wakes at the first scroll that has a tenth
  * of the frame in view, or at a press of Play or Next in the slate; at rest the slate says Preview and offers Play, and the
@@ -301,7 +301,7 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
       if (!cancelled) setView("still");
     };
     // --- review fix (studio-first-open) --- the engine when the browser is idle, its first frame at the next idle moment, then
-    // the loop: each a task of its own (the canvas keeps the last mode's frame, or stays faded out, until then)
+    // the loop: each a task of its own (the canvas keeps the last mode's frame, or stays unseen, until then)
     let cancelStep = whenIdle(
       () => {
         if (cancelled) return;
@@ -333,7 +333,7 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
               const mark: LiveFrame = { canvas, ctx, nowMs: performance.now(), area: { x: 0, y: 0, width: canvas.width, height: canvas.height } };
               drawPreview(ctx, engine, FRAME_W, FRAME_H, palette, scene);
               stampLiveFrame(mark);
-              setDrawn((shown) => shown ?? mode); // --- studio-first-open --- the first frame is drawn (and marked): the canvas fades in
+              setDrawn((shown) => shown ?? mode); // --- studio-first-open --- the first frame is drawn (and marked): the canvas shows
               tick = (now: number) => {
                 raf = 0;
                 if (cancelled || !visible || document.visibilityState !== "visible" || pausedRef.current) return; // --- preview-pause ---
@@ -421,7 +421,7 @@ export default function LivePreview({ words }: { words: Readonly<Record<HeroMode
                 </span>
               </span>
             </span>
-            {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
+            {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
           </div>
         </Link>
       </div>

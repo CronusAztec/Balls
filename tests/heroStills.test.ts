@@ -109,7 +109,8 @@ describe("the hero's stills", () => {
 describe("the hero's plate on a phone", () => {
   const src = fs.readFileSync(path.join(ROOT, "src/components/site/LivePreview.tsx"), "utf8");
 
-  it("keeps the still's words under the canvas while it fades in, those of the picture under it", () => {
+  it("gives its place to the canvas at once, on the same frame: no fade with two balls, no words that go out and come back", () => {
+    expect(src).toMatch(/<canvas ref=\{canvasRef\} className=\{cx\("absolute inset-0 h-full w-full", drawn \? "opacity-100" : "opacity-0"\)\}/);
     expect(src).toContain("const still = words[picture].still;");
     expect(src).toContain("{words[picture].count}");
     expect(src).not.toMatch(/\{!shown &&/);
