@@ -11396,8 +11396,8 @@ await smokeBlock("daily-gallery", async () => {
 });
 
 // --- mode-pages --- (Lane E, E3) A page for every mode: four of them, in English, Polish and Spanish (two long Polish names on
-// phones of 390 and 360 px, E3 review), with its own title, canonical address, social card (a mode whose picture has words gets
-// its own language's card) and main button, its looks, settings and related modes, no sideways scroll and no unfilled "{max}";
+// phones of 390 and 360 px, E3 review), with its own title, canonical address, social card (its own
+// language's) and main button, its looks, settings and related modes, no sideways scroll and no unfilled "{max}";
 // Open in the studio opens the mode in the look and on the seed of its picture. The wall's info button and the studio's About
 // this mode reach a page, and the sitemap lists the pages in every language.
 await smokeBlock("mode-pages", async () => {
@@ -11405,8 +11405,8 @@ await smokeBlock("mode-pages", async () => {
   const visits = [
     ["en", "pendulum", "pendulum", 0, "/og/modes/pendulum.jpg"],
     ["pl", "race", "race", 390, "/og/modes/pl/race.jpg"],
-    ["pl", "double-pendulum", "doublePendulum", 360, "/og/modes/double-pendulum.jpg"],
-    ["es", "fight-league", "fightLeague", 0, "/og/modes/fight-league.jpg"],
+    ["pl", "double-pendulum", "doublePendulum", 360, "/og/modes/pl/double-pendulum.jpg"],
+    ["es", "fight-league", "fightLeague", 0, "/og/modes/es/fight-league.jpg"],
   ];
   const pages = [];
   for (const [locale, slug, mode, phone, cardPath] of visits) {

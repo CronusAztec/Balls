@@ -52,9 +52,9 @@ const PAGE_FRAMES = {
   changelog: { mode: "polyrhythm", at: 3 },
   press: { mode: "drop", at: 3 },
 };
-/** The second of each mode's run its own card shows, where 40 % of it is not the best moment. */
+/** The second of each mode's run its own card shows, where 40 % of it is not the best moment; `up`: the crop starts that much higher. */
 const MODE_FRAMES = {
-  accumulation: { at: 16, seed: 5 }, // (eleven balls frozen and one on the way: seed 1 is out at once)
+  accumulation: { at: 24, seed: 15 }, // (seven balls frozen and one on the way: seed 1 is out at once)
   battle: { at: 3 },
   brickRebuild: { at: 3 },
   classic: { at: 3 },
@@ -64,6 +64,7 @@ const MODE_FRAMES = {
   drop: { at: 3 },
   fightLeague: { at: 3 },
   glass: { at: 3 },
+  hoops: { up: 36 }, // (a line over a headline that takes two lines in Polish and Spanish)
   illusion: { at: 3 },
   journey: { at: 3 },
   landClaim: { at: 3 },
@@ -129,10 +130,10 @@ for (const locale of LOCALES) {
 const rendered = new Set();
 let clips = null;
 async function frameOf(frame) {
-  const file = path.join(FRAMES, `${frame.locale}-${frame.mode}-${frame.seed}-${frame.at}.png`);
+  const file = path.join(FRAMES, `${frame.locale}-${frame.mode}-${frame.seed}-${frame.at}${frame.up ? `-up${frame.up}` : ""}.png`);
   if (!rendered.has(file) && !(keepFrames && fs.existsSync(file))) {
     clips ??= await openClipFrames(BASE);
-    const png = await clips.frame({ ...frame, crop: CARD_CROP });
+    const png = await clips.frame({ ...frame, crop: { ...CARD_CROP, y: CARD_CROP.y - (frame.up ?? 0) } });
     fs.mkdirSync(FRAMES, { recursive: true });
     fs.writeFileSync(file, png);
     rendered.add(file);
