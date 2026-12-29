@@ -10,6 +10,7 @@ import type { BotWorld } from "@/lib/bot/finderRequest";
 import { batchTextFiles, type ModeNames, type RenderedClip } from "@/lib/bot/output";
 import { isBotFamily, isBotPlatform, isEndingChoice, isLengthBucket, type BotPlatform } from "@/lib/bot/playbook";
 import { localIsoDate, parseIsoDate, planDaySteps, planTemplateSteps, rerollClipSteps, type ClipPlan, type PlanOptions } from "@/lib/bot/planner";
+import { clipAtDoor, planAtDoor, startAtDoor, type DoorPage } from "@/lib/bot/clipDoor"; // --- plate-redesign ---
 import { forSettledWorld } from "@/lib/simulation/world"; // --- settled-world ---
 import { MAKE_CLIP_ENDING, makeClipPick, type MakeClipFind, type MakeClipKind, type MakeClipPick } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kinds and a start clip's Find)
 import { labGameOf } from "@/lib/labGame"; // --- make-clip-lab --- (round four M3.3: the Mode Lab game a press keeps)
@@ -125,6 +126,8 @@ export interface UseViralBotOptions {
   findRun?: (find: MakeClipFind, signal: AbortSignal) => Promise<number | null>;
   /** --- make-clip-start --- (A-g4 review) The settings on the page now: a start clip that finds nothing, or is stopped, puts them back. */
   currentSettings?: SimulatorSettings;
+  /** --- plate-redesign --- The page's visitor chose a look without a theme (the Spectrum card, a saved look): a clip keeps it (lib/bot/clipDoor.ts). */
+  plainLookChosen?: () => boolean;
   /** --- make-clip-start --- (A-g4 review) The seed the page's run is pinned to now (null: none), put back with the settings. */
   currentSeed?: () => number | null;
   /**
@@ -260,6 +263,9 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
     setTick((n) => n + 1);
   }), []);
 
+  // --- plate-redesign --- the look a clip goes on the page in: the page's own (lib/bot/clipDoor.ts), read as the clip arrives
+  const doorPage = useCallback((): DoorPage => ({ settings: latest.current.currentSettings, plainChosen: latest.current.plainLookChosen?.() ?? false }), []);
+
   /* ---------------------------------------------------------- planning */
   const [planning, setPlanning] = useState<BotPlanning>(null);
   const [rerolling, setRerolling] = useState<string | null>(null);
@@ -359,7 +365,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       const clip = stateRef.current.plan?.clips.find((c) => c.id === id);
       if (!clip) return;
       const l = latest.current;
-      l.applySettings(clip.settings);
+      l.applySettings(clipAtDoor(clip, doorPage())); // --- plate-redesign ---
       l.onClipOnPage?.(clip); // --- find-target-follows ---
       await nextCommit();
       await l.selectMelody(clip.melodyId);
@@ -367,7 +373,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       latest.current.pinSeed(clip.seed);
       document.getElementById("simulator")?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     },
-    [nextCommit],
+    [nextCommit, doorPage],
   );
 
   /* ---------------------------------------------------------- --- make-clip --- one clip, planned and opened */
@@ -383,7 +389,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       // (A-g4 review) what the page holds before the press: a press that finds nothing or is stopped puts it back, so the page
       // stays as it was, as a template's press does (it changes the page only once its plan is made)
       const before = { settings: latest.current.currentSettings, melody: latest.current.currentMelody, seed: latest.current.currentSeed?.() ?? null };
-      latest.current.applySettings(pick.settings);
+      latest.current.applySettings(startAtDoor(pick.settings, doorPage())); // --- plate-redesign ---
       await nextCommit();
       await latest.current.selectMelody(null);
       const putBackExtras = latest.current.clearExtras?.(pick.mode) ?? (() => {}); // (A-g4 review) Paint's picture: the look has none
@@ -411,7 +417,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
       await nextCommit(); // (the found run's clip length on the page, as Find sets it, before the press plays it)
       return { kind: "start", mode: pick.mode, seed };
     },
-    [nextCommit],
+    [nextCommit, doorPage],
   );
   // --- end make-clip-start ---
   const makeClip = useCallback(
@@ -436,7 +442,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
         }
         // (--- settled-world --- 1.21.1: a phone turned on its side while the clip is made gets a clip planned for the frame it shows)
         const clip = await forSettledWorld(() => latest.current.getWorld(), () => runSliced(planTemplateSteps(pick.template, pick.planSeed, platform, { ...baseOptions(), ending: MAKE_CLIP_ENDING }), () => {}, controller.signal));
-        latest.current.applySettings(clip.settings);
+        latest.current.applySettings(clipAtDoor(clip, doorPage())); // --- plate-redesign ---
         latest.current.onClipOnPage?.(clip); // --- find-target-follows ---
         await nextCommit();
         await latest.current.selectMelody(clip.melodyId);
@@ -452,7 +458,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
         setMaking(false);
       }
     },
-    [baseOptions, nextCommit, makeStartClip],
+    [baseOptions, nextCommit, makeStartClip, doorPage],
   );
   // --- end make-clip ---
 
@@ -464,7 +470,9 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
     const l = latest.current;
     if (!plan || plan.clips.length === 0 || l.disabled || abortRef.current) return [];
     // --- free-watermark --- (was paywall-gate: the bot's record step is no longer refused – watermarked without Pro)
-    const clips = plan.clips;
+    // --- plate-redesign --- the panel's Render all makes the clips its Open shows (their links open them); the CLI's handle the plan's own
+    const page = doorPage();
+    const clips = download === "zip" ? plan.clips.map((c) => planAtDoor(c, page)) : plan.clips;
     const melodyBefore = l.currentMelody;
     setRender({ status: "running", total: clips.length, done: 0, zip: download === "zip", watermarked: 0 });
     let files: CustomBatchFile[] = [];
@@ -485,7 +493,7 @@ export function useViralBot(o: UseViralBotOptions): BotPanelProps {
     }
     setRender({ status: files.length > 0 ? "done" : "failed", total: clips.length, done: files.length, zip: download === "zip", watermarked: files.filter((f) => f.result?.watermarked === true).length /* --- bot-templates --- */ });
     return results;
-  }, []);
+  }, [doorPage]);
   const onRenderAll = useCallback(() => void renderAll("zip"), [renderAll]);
   const onStop = useCallback(() => latest.current.stopBatch(), []);
 
