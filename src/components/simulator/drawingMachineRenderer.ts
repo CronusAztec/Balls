@@ -404,9 +404,10 @@ export class DrawingMachineLayer {
       ctx.fillStyle = L.sky;
       ctx.fillRect(0, 0, w, h);
     }
-    // the stars: fixed specks (a fixed sequence, never the run's random numbers)
+    // the stars: fixed specks (a fixed sequence, never the run's random numbers; --- plate-redesign --- none in the house
+    // look: the ground is one flat colour, and specks in the square alone would show where the square ends)
     const stars = this.starField();
-    for (let i = 0; i < DM_STAR_COUNT; i++) {
+    for (let i = 0; i < DM_STAR_COUNT && !houseFrame(); i++) {
       const a = stars[4 * i + 3];
       ctx.fillStyle = a > 0.66 ? "rgba(255, 255, 255, 0.55)" : a > 0.33 ? "rgba(200, 215, 255, 0.35)" : "rgba(255, 255, 255, 0.2)";
       const s = (0.6 + stars[4 * i + 2]) * unit;
@@ -427,7 +428,7 @@ export class DrawingMachineLayer {
     const half = view.side / 2;
     if (layer) ctx.drawImage(layer.canvas, view.cx - half, view.cy - half, view.side, view.side);
     else {
-      ctx.globalCompositeOperation = "lighter";
+      if (this.chordInk !== DM_HOUSE_ORBITS.ink) ctx.globalCompositeOperation = "lighter"; // --- plate-redesign ---
       this.strokeChords(ctx, view, 0, view.chordsVisible, 1);
       ctx.globalCompositeOperation = "source-over";
     }
@@ -488,7 +489,8 @@ export class DrawingMachineLayer {
       const g = this.chords.ctx;
       const half = view.side / 2;
       g.setTransform(dpr, 0, 0, dpr, -(view.cx - half) * dpr, -(view.cy - half) * dpr);
-      g.globalCompositeOperation = "lighter";
+      // --- plate-redesign --- (the look's own ramp is flat paint: added up, amber over amber is a yellow the look does not have)
+      g.globalCompositeOperation = this.chordInk === DM_HOUSE_ORBITS.ink ? "source-over" : "lighter";
       this.strokeChords(g, view, this.chordDrawn, target, dpr);
       g.globalCompositeOperation = "source-over";
       g.setTransform(1, 0, 0, 1, 0, 0);

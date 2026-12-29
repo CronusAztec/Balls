@@ -8,7 +8,8 @@ import { ACCENT } from "@/lib/site";
 import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
 import { clipFont, textFont } from "./clipType";
 import { houseSeconds } from "./houseEvents";
-import { drawRaceHouseCountdown, drawRaceHouseCup, drawRaceHouseMap, drawRaceHousePodium, drawRaceHouseRacers, drawRaceHouseStandings, drawRaceHouseWorld, raceHouseColor, raceHouseShift, type RaceHouseLook } from "./raceHouseRenderer";
+import { drawRaceHouseCountdown, drawRaceHouseCup, drawRaceHouseMap, drawRaceHousePodium, drawRaceHouseRacers, drawRaceHouseStandings, drawRaceHouseWorld, raceHouseColor, raceHouseShift, raceHouseView, type RaceHouseLook } from "./raceHouseRenderer";
+import { closeHouseView, openHouseView, type HouseView } from "./houseView"; // --- plate-redesign ---
 import { houseFrame } from "./ringHouseRenderer";
 import type { HouseListRow } from "./sideHouse";
 
@@ -44,6 +45,8 @@ export interface RaceLabels {
   /** --- plate-redesign --- The house look: the labels over the head block's count ("lap" over 2 / 6, "leads" over a one-lap race's share of the way). */
   lapWord?: string;
   leads?: string;
+  /** --- plate-redesign --- The house look: the page's language, for the decimal mark of the gaps and the times ("+0.2", "+0,2"). */
+  locale?: string;
 }
 
 /** What the page tells the canvas about the race (names and looks from the Teams roster, overlays, the cup). */
@@ -283,7 +286,12 @@ export class RaceLayer {
     // the square (the track keeps the left of the square for them), as every other mode's field does
     this.houseShift = houseFrame() ? raceHouseShift(view, race?.showStandings !== false, race?.showMiniMap !== false) : 0;
     if (view.cameraY !== 0 || this.houseShift !== 0) ctx.translate(this.houseShift, -view.cameraY);
+    this.houseView = houseFrame() ? raceHouseView(view, race?.showStandings !== false, race?.showMiniMap !== false) : null;
+    if (this.houseView) openHouseView(ctx, this.houseView); // (and larger, at the look's own weights: houseView.ts)
   }
+
+  /** --- plate-redesign --- The house look's view on the corridor this frame (null: the world at its size). */
+  private houseView: HouseView | null = null;
 
   /** --- plate-redesign --- How far the house look moved the world sideways this frame (px): the screen-space words over the corridor follow. */
   houseShift = 0;
@@ -319,6 +327,11 @@ export class RaceLayer {
       this.houseRace = race;
       this.houseLook.showTrails = opts.showTrails;
       this.houseLook.trailThickness = opts.trailThickness;
+      if (this.houseView) {
+        const { k, y } = this.houseView;
+        viewTop = (viewTop - y) / k; // (the part of the track that shows at its size on the picture)
+        viewBottom = (viewBottom - y) / k;
+      }
       drawRaceHouseWorld(ctx, view, house, this.houseLook, labels, viewTop, viewBottom, !podiumShown(view, view.timeMs), this.ends);
       return;
     }
@@ -774,6 +787,7 @@ export class RaceLayer {
     if (endScreen) this.verdictTitle = this.podiumWords(view, race?.names ?? null, labels); // --- run-verdict ---
     const house = houseFrame();
     if (house) {
+      closeHouseView();
       this.drawHouseOverlay(ctx, view, race, labels, house, insetTop, endScreen);
       ctx.restore();
       return;

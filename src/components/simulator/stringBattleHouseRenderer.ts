@@ -19,7 +19,7 @@ import { CLIP, clipMix } from "@/lib/clipLook";
 import { clipFont, textFont } from "./clipType";
 import { drawHousePieces, drawHouseWiden } from "./houseEvents";
 import type { HouseFrame } from "./ringHouseRenderer";
-import { drawHouseLives } from "./sideHouse";
+import { drawHouseLives, houseWonGround } from "./sideHouse";
 
 const TWO_PI = Math.PI * 2;
 
@@ -28,6 +28,11 @@ export const SB_HOUSE_CUT_PIECES = 5;
 export const SB_HOUSE_BURST_PIECES = 12;
 /** A live thread's weight, in hairlines (a thread is the picture here: it has to read at 390 px). */
 export const SB_HOUSE_THREAD = 2;
+/** A ball's and its threads' colour: its side's, and the ghost colour for one that is still up when another has won (a battle decided by the clock). */
+export function stringBattleHouseInk(view: Pick<StringBattleView, "finished" | "winner">, slot: number, colorOf: (slot: number) => string): string {
+  return view.finished && view.winner >= 0 && view.winner !== slot ? CLIP.ghost : colorOf(slot);
+}
+
 /** Lives are drawn as squares up to this many (more: the numeral on the ball). */
 export const SB_HOUSE_LIVES_MAX = 6;
 
@@ -103,6 +108,13 @@ export function drawStringBattleHouseStage(
   ctx.shadowBlur = 0;
   ctx.setLineDash([]);
   ctx.lineCap = "round";
+  // the winner takes the ring, as a battle's winner takes the ground it kept (not under the neon style's print)
+  if (!neon && view.finished && view.winner >= 0) {
+    ctx.fillStyle = houseWonGround(h, colorOf(view.winner));
+    ctx.beginPath();
+    ctx.arc(view.cx, view.cy, view.radius, 0, TWO_PI);
+    ctx.fill();
+  }
   // the ring: one bone line (the run's start is on it: h.line)
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
@@ -143,7 +155,7 @@ export function drawStringBattleHouseStage(
     if (!f.alive || f.strings.length === 0) continue;
     const B = at(f.slot);
     if (!B) continue;
-    const color = colorOf(f.slot);
+    const color = stringBattleHouseInk(view, f.slot, colorOf);
     if (neon) {
       ctx.strokeStyle = clipMix(color, h.ground, 0.25);
       ctx.lineWidth = h.hair;
@@ -212,7 +224,7 @@ export function drawStringBattleHouseBodies(
     const B = at(f.slot);
     if (!B) continue;
     const r = B.radius;
-    const color = colorOf(f.slot);
+    const color = stringBattleHouseInk(view, f.slot, colorOf);
     // (a rim in the ground colour keeps the disc whole where the threads of others cross it)
     ctx.fillStyle = h.ground;
     ctx.beginPath();
@@ -258,7 +270,12 @@ export function drawStringBattleHouseBodies(
   for (const burst of view.bursts) {
     const age = now - burst.t0;
     if (age < 0 || age >= SB_BURST_MS) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(view.cx, view.cy, view.radius, 0, TWO_PI);
+    ctx.clip(); // (the pieces stay in the ring: past it the picture's edge cut them)
     drawHousePieces(ctx, burst.x, burst.y, age, SB_HOUSE_BURST_PIECES, burst.seed, 6 * burst.radius, 0.9 * burst.radius, h.line, colorOf(burst.slot), 0, TWO_PI, SB_BURST_MS);
+    ctx.restore();
     drawHouseWiden(ctx, burst.x, burst.y, age, burst.radius, Math.min(6 * burst.radius, Math.max(1.5 * burst.radius, view.radius - Math.hypot(burst.x - view.cx, burst.y - view.cy))), h.color, h.hair);
   }
   ctx.restore();

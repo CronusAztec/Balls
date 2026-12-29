@@ -58,8 +58,8 @@ export function flHouseBlockSpan(side: number, fighters: number): { left: number
 }
 
 /** The block's three rows as shares of the square's side: where each is (its middle) and its letters' size (the name and health, then the two quiet rows). */
-export const FL_HOUSE_ROW_Y = [0.836, 0.873, 0.906] as const;
-export const FL_HOUSE_ROW_FS = [0.034, 0.026, 0.026] as const;
+export const FL_HOUSE_ROW_Y = [0.825, 0.87, 0.914] as const;
+export const FL_HOUSE_ROW_FS = [0.036, 0.0315, 0.0315] as const;
 /** The timer's letters (a share of the side) and the last seconds it is drawn in vermilion. */
 export const FL_HOUSE_TIMER_FS = 0.034;
 export const FL_HOUSE_TIMER_HOT = 5;

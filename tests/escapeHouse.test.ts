@@ -7,6 +7,7 @@ import { LINES_HOUSE, drawLinesArt, linesHouseTone } from "@/components/simulato
 import {
   PAINT_HOUSE_PIGMENTS,
   PAINT_HOUSE_RUN,
+  PAINT_HOUSE_WIDE,
   PaintHouseLayer,
   drawPaintFull,
   drawPaintHouseMoment,
@@ -16,7 +17,8 @@ import {
 import { PORTAL_HOUSE, drawPortalGhost, drawPortals, portalHouseBeamGone, portalHousePadDepth, portalHousePigment } from "@/components/simulator/portalRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipContrast, clipMix, clipWaiting } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, clipWaiting } from "@/lib/clipLook";
+import { clipContrast } from "./houseMeasure";
 import type { PaintPoint, PaintProgressView } from "@/lib/physics/modes/paint";
 import type { Portal, PortalJump } from "@/lib/physics/modes/portal";
 import type { Ball } from "@/lib/physics/types";
@@ -409,6 +411,11 @@ describe("Paint in the house look", () => {
     const rest = recorder();
     strokePaintHouse(rest.g as never, points, points.length - 5);
     expect(rest.drawn.length).toBe(5);
+    // the full canvas' strokes under the strokes: the same way in the same pigments, PAINT_HOUSE_WIDE times as wide
+    const wide = recorder();
+    strokePaintHouse(wide.g as never, points, 0, PAINT_HOUSE_WIDE);
+    expect(strokes(wide.drawn).map((d) => d.width)).toEqual(strokes(drawn).map((d) => d.width * PAINT_HOUSE_WIDE));
+    expect(wide.drawn.map((d) => (d.name === "fill" ? d.fill : d.stroke))).toEqual(colours);
   });
 
   it("keeps the painting in one layer, lays only the new points into it and clips it inside the ring's line", () => {
@@ -550,6 +557,9 @@ describe("Portal in the house look", () => {
     const [beam, ring] = strokes(drawn).slice(-2);
     expect([beam.stroke, beam.width]).toEqual([pigment, PORTAL_HOUSE.beam * h.line]);
     expect([ring.stroke, ring.width]).toEqual([CLIP.bone, h.hair]);
+    // the line is clipped to the ring's outer edge: its round ends do not bulge out of the pads
+    const clipAt = ctx.calls.findIndex((c) => c.name === "clip");
+    expect(ctx.calls[clipAt - 1].args.slice(0, 3)).toEqual([o.cx, o.cy, o.radius + h.line / 2]);
     // the line stays whole at its one weight, then leaves the entry pad and follows the ball out: never thinner, never faded
     const r = o.radius - h.line / 2;
     const entry = [o.cx + r * Math.cos(jump.fromAngle), o.cy + r * Math.sin(jump.fromAngle)];
@@ -558,7 +568,7 @@ describe("Portal in the house look", () => {
       const rec = recorder(450);
       drawPortals(rec.g, portals, jump, { ...o, nowMs: jump.ms + age });
       const stroke = strokes(rec.drawn).filter((d) => d.width === PORTAL_HOUSE.beam * h.line && d.stroke === pigment && d.alpha === 1);
-      const moves = rec.ctx.calls.filter((c) => c.name === "moveTo" || c.name === "lineTo").slice(-2).map((c) => c.args as number[]);
+      const moves = rec.ctx.calls.filter((c) => c.name === "moveTo" || c.name === "quadraticCurveTo").slice(-2).map((c) => (c.args as number[]).slice(-2));
       return { count: stroke.length, moves };
     };
     const whole = lineAt(PORTAL_HOUSE.beamMs * PORTAL_HOUSE.beamHold);
@@ -570,8 +580,10 @@ describe("Portal in the house look", () => {
     const leaving = lineAt(half);
     expect(leaving.count).toBe(1);
     expect(portalHouseBeamGone(half)).toBeCloseTo(0.5, 9);
-    expect(leaving.moves[0][0]).toBeCloseTo((entry[0] + exit[0]) / 2, 6);
-    expect(leaving.moves[0][1]).toBeCloseTo((entry[1] + exit[1]) / 2, 6);
+    // (the line bows into the ring: its bend is PORTAL_HOUSE.bow of the way from the middle to the middle of its two pads)
+    const bend = [0, 1].map((k) => 225 + PORTAL_HOUSE.bow * ((entry[k] + exit[k]) / 2 - 225));
+    expect(leaving.moves[0][0]).toBeCloseTo((entry[0] + 2 * bend[0] + exit[0]) / 4, 6);
+    expect(leaving.moves[0][1]).toBeCloseTo((entry[1] + 2 * bend[1] + exit[1]) / 4, 6);
     expect(leaving.moves[1]).toEqual(exit);
     expect([portalHouseBeamGone(0), portalHouseBeamGone(PORTAL_HOUSE.beamMs * PORTAL_HOUSE.beamHold), portalHouseBeamGone(PORTAL_HOUSE.beamMs)]).toEqual([0, 0, 1]);
     // both are over soon after
@@ -649,7 +661,11 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
   });
 
   it("paints the house look's Paint from its own layer, the ball as the brush, and no arc round the ring", () => {
-    expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale, houseLook);");
+    expect(canvasSource).toContain("paintHouse.draw(ctx, points, paint.generation, cx, cy, R, scale * (ringView?.k ?? 1), houseLook);");
+    // (the full canvas: the wider strokes under the strokes, over the last specks)
+    const order = ["points, houseLook);", "paintHouseWide.draw(ctx", "paintHouse.draw(ctx"].map((s) => canvasSource.indexOf(s));
+    expect(order[0]).toBeGreaterThan(0);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(canvasSource).toContain("if (houseLook) drawPaintHouseMoment(ctx, pv, ro, houseLook);\n          else drawPaintProgressRing(ctx, paintShownShare(paint.coverage, pv), pv, ro);");
     // (the brush is a disc in the wall colour: it reads on every pigment it lays, its own stroke included)
     expect(canvasSource).toContain("const houseBrush = house && houseLook && engine.isPaintMode() && !engine.getPaintState().picture && !teamLayer.isActive() ? houseLook.color : null;");

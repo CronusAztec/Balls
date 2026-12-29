@@ -63,12 +63,12 @@ export const BANNER_AFTER_SEC = 0.45;
 
 // --- plate-redesign --- the house look (lib/clipLook.ts): one colour a note, off the look's ramp; nothing lit
 /**
- * The shaking lobes' image (px a side, twice), the one flat tint they are drawn in (how much of the note's colour it holds
- * over the ground) and how hard the plate shakes at their edge (0 to 1). One tint with an edge: steps inside each other read
+ * The shaking lobes' image (px a side, twice), the one flat tint they are drawn in (how much of the wall colour it holds
+ * over the ground: a grey, so the note's colour is the sand's alone; a tint of the note's own is brown on this ground) and how hard the plate shakes at their edge (0 to 1). One tint with an edge: steps inside each other read
  * as a light under the plate.
  */
 export const SAND_HOUSE_RES = 240;
-export const SAND_HOUSE_TINT = 0.16;
+export const SAND_HOUSE_TINT = 0.13;
 export const SAND_HOUSE_EDGE = 0.4;
 /** The plate's outline struck by a note: how much heavier (× the look's line). */
 export const SAND_HOUSE_STRUCK = 0.9;
@@ -206,35 +206,42 @@ export class SandPlateLayer {
   private readonly at: SandPlateFrame = { cx: 0, cy: 0, square: 0, left: 0, top: 0, side: 0 };
   private glow: GlowCanvas | null | undefined;
   private glowKey = "";
-  /** --- plate-redesign --- The house look's image of the shaking lobes (one flat tint of the note's colour), with what it shows. */
+  /** --- plate-redesign --- The house look's image of the shaking lobes (one flat grey), with what it shows. */
   private lobes: GlowCanvas | null | undefined;
   private lobesKey = "";
   private readonly houseGrains = new Map<string, [string, string, string]>();
   private readonly houseBands: string[] = [];
 
   // --- plate-redesign --- the house look
-  /** Paints a figure's shaking lobes into the cached image (once a note): one flat tint of the note's colour where the plate shakes harder than SAND_HOUSE_EDGE, the rising lobes on the left half and the falling ones on the right. */
-  private lobesImage(fig: SandFigure, note: string, ground: string): GlowCanvas | null {
+  /** Paints a figure's shaking lobes into the cached image (once a note): one flat grey where the plate shakes harder than SAND_HOUSE_EDGE, the rising lobes on the left half and the falling ones on the right. */
+  private lobesImage(fig: SandFigure, color: string, ground: string): GlowCanvas | null {
     if (this.lobes === undefined) this.lobes = createGlowCanvas(2 * SAND_HOUSE_RES, SAND_HOUSE_RES);
     const canvas = this.lobes;
     if (!canvas) return null;
-    const key = `${fig.m},${fig.n},${fig.sign},${fig.mirror ? 1 : 0},${note},${ground}`;
+    const key = `${fig.m},${fig.n},${fig.sign},${fig.mirror ? 1 : 0},${color},${ground}`;
     if (key === this.lobesKey) return canvas;
     const g = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
     if (!g) return null;
     const W = 2 * SAND_HOUSE_RES;
     const img = g.createImageData(W, SAND_HOUSE_RES);
-    const tint = clipMix(ground, note, SAND_HOUSE_TINT);
+    const tint = clipMix(ground, color, SAND_HOUSE_TINT);
     const rgb = [parseInt(tint.slice(1, 3), 16), parseInt(tint.slice(3, 5), 16), parseInt(tint.slice(5, 7), 16)];
-    for (let j = 0; j < SAND_HOUSE_RES; j++)
-      for (let i = 0; i < SAND_HOUSE_RES; i++) {
-        const w = 0.5 * plateWave(fig, (i + 0.5) / SAND_HOUSE_RES, (j + 0.5) / SAND_HOUSE_RES);
-        if (!(Math.abs(w) >= SAND_HOUSE_EDGE)) continue;
-        const p = 4 * (j * W + (w >= 0 ? i : SAND_HOUSE_RES + i));
+    const N = SAND_HOUSE_RES;
+    const wave = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) wave[j * N + i] = 0.5 * plateWave(fig, (i + 0.5) / N, (j + 0.5) / N);
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const w = wave[j * N + i];
+        // (a dot the edge runs through is covered in part, by the slope of the wave there: enlarged, the lobe's edge is a line and not steps)
+        const dx = wave[j * N + Math.min(N - 1, i + 1)] - wave[j * N + Math.max(0, i - 1)];
+        const dy = wave[Math.min(N - 1, j + 1) * N + i] - wave[Math.max(0, j - 1) * N + i];
+        const cover = 0.5 + (Math.abs(w) - SAND_HOUSE_EDGE) / Math.max(1e-6, Math.hypot(dx, dy) / 2);
+        if (!(cover > 0)) continue;
+        const p = 4 * (j * W + (w >= 0 ? i : N + i));
         img.data[p] = rgb[0];
         img.data[p + 1] = rgb[1];
         img.data[p + 2] = rgb[2];
-        img.data[p + 3] = 255;
+        img.data[p + 3] = Math.round(255 * Math.min(1, cover));
       }
     g.putImageData(img, 0, 0);
     this.lobesKey = key;
@@ -243,7 +250,7 @@ export class SandPlateLayer {
 
   /**
    * The plate in the house look: a square outline in the wall colour at the look's line, struck to the note's colour and
-   * heavier at every strike; the lobes that shake in one flat tint of the note's colour, the rising and the falling ones
+   * heavier at every strike; the lobes that shake in one flat grey, the rising and the falling ones
    * taking turns; the sand in the note's colour where it rests, paler as it slides, grey as it flies. From the chord on the
    * colour runs out from the middle along the look's ramp, one ring at its front: no rainbow, no flash, and the plate
    * stays where it is (the verdict is the head block's, so nothing has to make room for a banner).
@@ -260,7 +267,7 @@ export class SandPlateLayer {
     ctx.globalAlpha = 1;
     const shake = plateGlow(view) / GLOW_MAX;
     const fig = view.figures[view.note];
-    const image = shake > 0 && fig ? this.lobesImage(fig, note, h.ground) : null;
+    const image = shake > 0 && fig ? this.lobesImage(fig, h.color, h.ground) : null;
     if (image) {
       const swing = plateSwing(view);
       ctx.imageSmoothingEnabled = true;
@@ -335,23 +342,21 @@ export class SandPlateLayer {
     const width = 0.62 * f.side;
     const gap = N > 1 ? width / (N - 1) : 0;
     const r = Math.max(1, Math.min(0.016 * sq, 0.38 * (gap || 0.04 * sq)));
-    const rise = Math.min(0.04 * sq, 0.6 * (gap || 0));
     const x0 = f.left + f.side / 2 - width / 2;
-    const yLow = f.top + f.side + 0.075 * sq;
+    const y = f.top + f.side + 0.06 * sq; // (one level row under the plate: a row that climbs a little reads as set askew)
     const struck = view.chordSec >= 0 ? 0 : houseStruck(1000 * (view.localSec - view.noteStartSec), 600);
     ctx.save();
     ctx.globalAlpha = 1;
     for (let k = 0; k < N; k++) {
       const x = N > 1 ? x0 + k * gap : f.left + f.side / 2;
-      const y = yLow - (N > 1 ? (k / (N - 1)) * rise : 0);
       const lit = k <= view.note || view.chordSec >= 0;
       drawHouseDisc(ctx, x, y, k === view.note ? r * (1 + 0.6 * struck) : r, lit ? sandHouseNote(k, N) : CLIP.ghost);
     }
     ctx.restore();
     this.hudBox.x = x0 - 2 * r;
-    this.hudBox.y = yLow - rise - 2 * r;
+    this.hudBox.y = y - 2 * r;
     this.hudBox.w = width + 4 * r;
-    this.hudBox.h = rise + 4 * r;
+    this.hudBox.h = 4 * r;
   }
   // --- end plate-redesign ---
 

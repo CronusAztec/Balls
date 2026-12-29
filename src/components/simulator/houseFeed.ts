@@ -16,8 +16,7 @@
  *   - a hit: the struck stretch swells to a visibly heavier line for a few frames (`houseSwell()`, the one curve; a ring's
  *     stretch is ringHouseRenderer.ts `drawHouseHits()`, a straight wall's `drawHouseStrike()` here);
  *   - a moment of the whole ring (a quarter filled, a canvas full): the ring swells whole and throws one 3 px ring
- *     (`drawHouseRimPulse()`);
- *   - the numbers the feed is judged by (`HOUSE_FEED`, `houseFeedTarget()`, `houseFeedReached()`): the build's decision 11.
+ *     (`drawHouseRimPulse()`).
  *
  * Everything here is drawn at full strength in one colour: no gradient, no shadow. The times are simulation time, so the
  * live canvas, the fast export and the bot draw the same frames.
@@ -25,28 +24,6 @@
 import type { HouseFrame } from "./ringHouseRenderer";
 
 const TWO_PI = Math.PI * 2;
-
-/* ------------------------------------------------------------------ the numbers */
-
-/**
- * What `analyse` has to measure on a clip in the look: a first motion no later than `firstMotionSec`, and a mean motion of
- * at least `meanMotion` or `share` of the same link's old look, whichever is lower.
- */
-export const HOUSE_FEED = { firstMotionSec: 1.5, meanMotion: 0.009, share: 0.75 } as const;
-
-/** The mean motion a clip has to reach, given the same link's mean in the old look (missing or not a number: the fixed floor). */
-export function houseFeedTarget(oldMean?: number | null): number {
-  const old = typeof oldMean === "number" && Number.isFinite(oldMean) && oldMean >= 0 ? oldMean : Infinity;
-  return Math.min(HOUSE_FEED.meanMotion, HOUSE_FEED.share * old);
-}
-
-/** Whether a measured clip reaches the feed targets: each of the two, so a hand-over can say which one is short. */
-export function houseFeedReached(measured: { meanMotion: number; firstMotionSec: number | null }, oldMean?: number | null): { mean: boolean; first: boolean } {
-  return {
-    mean: measured.meanMotion >= houseFeedTarget(oldMean),
-    first: measured.firstMotionSec !== null && measured.firstMotionSec >= 0 && measured.firstMotionSec <= HOUSE_FEED.firstMotionSec,
-  };
-}
 
 /* ------------------------------------------------------------------ a swell */
 
@@ -224,10 +201,34 @@ export function houseTailWidth(u: number, ballRadius: number, thickness = 0.8): 
   return 2 * ballRadius * HOUSE_TAIL_HEAD * Math.min(1, Math.max(0, thickness) / 0.8) * Math.pow(Math.min(1, u), HOUSE_TAIL_TAPER);
 }
 
+/* The picture's edge, for the frame being drawn: a ball that flies out of the square is not cut by it. */
+let edgeLeft = -Infinity;
+let edgeTop = -Infinity;
+let edgeRight = Infinity;
+let edgeBottom = Infinity;
+
 /**
- * A tail of `count` points, oldest first (`pointAt(i)`), in one flat colour: round strokes that grow from nothing to
- * HOUSE_TAIL_HEAD of the ball's width (`houseTailWidth()`); the ball's own disc is drawn over its head. The points from `from` on are drawn (ringHouseRenderer.ts `houseSwarmTailFrom()`
- * shortens a swarm's). Returns the strokes drawn.
+ * Sets the picture's edge for the frame (the world's px); called with nothing there is none. A vertical clip goes on above
+ * and below the square, so a disc or a tail the square cut off stood there with a straight edge. In a mode whose balls
+ * leave the ring the canvas sets it, and a disc narrows into the edge instead (`houseEdgeRoom()`).
+ */
+export function setHouseEdge(left = -Infinity, top = -Infinity, right = Infinity, bottom = Infinity): void {
+  edgeLeft = left;
+  edgeTop = top;
+  edgeRight = right;
+  edgeBottom = bottom;
+}
+
+/** The radius a flat body of `radius` at (`x`, `y`) is drawn with: its own, less from where it would touch the edge, 0 on it and past it. */
+export function houseEdgeRoom(x: number, y: number, radius: number): number {
+  return Math.max(0, Math.min(radius, x - edgeLeft, edgeRight - x, y - edgeTop, edgeBottom - y));
+}
+
+/**
+ * A tail of `count` points, oldest first (`pointAt(i)`), in one flat colour: one shape with straight sides, growing from
+ * nothing to HOUSE_TAIL_HEAD of the ball's width (`houseTailWidth()`), round where the way turns; the ball's own disc is
+ * drawn over its head. The points from `from` on are drawn (ringHouseRenderer.ts `houseSwarmTailFrom()` shortens a
+ * swarm's), and it narrows into the picture's edge (`houseEdgeRoom()`). Returns the stretches it is made of.
  */
 export function drawHouseTail(ctx: CanvasRenderingContext2D, count: number, pointAt: (i: number) => { x: number; y: number }, ballRadius: number, color: string, thickness = 0.8, from = 1): number {
   const first = Math.max(1, Math.floor(from));
@@ -236,19 +237,33 @@ export function drawHouseTail(ctx: CanvasRenderingContext2D, count: number, poin
   ctx.save();
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = color;
-  ctx.lineCap = "round";
+  ctx.fillStyle = color;
+  ctx.beginPath();
   const span = count - first + 1;
+  let was = 0; // (half the width at the stretch's old end)
   for (let i = first; i < count; i++) {
     const a = pointAt(i - 1);
     const b = pointAt(i);
-    ctx.lineWidth = Math.max(0.5, houseTailWidth((i - first + 1) / span, ballRadius, thickness));
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+    const half = houseEdgeRoom(b.x, b.y, Math.max(0.25, houseTailWidth((i - first + 1) / span, ballRadius, thickness) / 2));
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      // (its sides, and the joint at its new end, turn the same way round, so the one fill has no holes where they overlap)
+      const nx = -dy / len;
+      const ny = dx / len;
+      ctx.moveTo(a.x - nx * was, a.y - ny * was);
+      ctx.lineTo(b.x - nx * half, b.y - ny * half);
+      ctx.lineTo(b.x + nx * half, b.y + ny * half);
+      ctx.lineTo(a.x + nx * was, a.y + ny * was);
+      ctx.closePath();
+    }
+    ctx.moveTo(b.x + half, b.y);
+    ctx.arc(b.x, b.y, half, 0, TWO_PI);
+    was = half;
     drawn++;
   }
+  ctx.fill();
   ctx.restore();
   return drawn;
 }

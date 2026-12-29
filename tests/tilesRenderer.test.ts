@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { CLIP, clipMix } from "@/lib/clipLook";
 import { TileField } from "@/lib/physics/tiles";
 import {
   DEFAULT_TILE_PALETTE,
   TILE_BREAK_MS,
   TILE_FLASH_MS,
+  TILE_HOUSE_SHADES,
   TILE_HP_SHADES,
   TILE_STYLES,
   TilesLayer,
@@ -182,6 +184,35 @@ describe("tiles renderer: drawing", () => {
     expect(fills.length).toBe(2);
     expect(count(calls, "stroke")).toBe(2 * fills.length);
     expect(fills.map((c) => c.fillStyle)).toEqual([tileFill("neon", "#ff0000", 0), tileFill("neon", "#00ff00", 0)]);
+  });
+
+  // --- plate-redesign ---
+  it("is flat in the house look whatever the style: the colour, a step nearer the ground a hit, one seam of the ground, no rim and no crack line", () => {
+    const f = field();
+    f.damage(1, 3);
+    f.clockMs = 5000;
+    const house = { color: CLIP.bone, ground: CLIP.ground, hair: 3 };
+    const palette = ["#ff5a36", "#6b93ff", "#ffb224"];
+    expect(TILE_HOUSE_SHADES.length).toBe(TILE_HP_SHADES);
+    for (let i = 1; i < TILE_HOUSE_SHADES.length; i++) expect(TILE_HOUSE_SHADES[i]).toBeLessThan(TILE_HOUSE_SHADES[i - 1]);
+    const layer = new TilesLayer();
+    for (const style of TILE_STYLES) {
+      const { ctx, calls } = fakeContext();
+      layer.draw(ctx, f, { style, palette, house });
+      expect(calls.filter((c) => c.name === "fill").map((c) => c.fillStyle)).toEqual([palette[0], clipMix(CLIP.ground, palette[0], TILE_HOUSE_SHADES[3]), palette[1], palette[2]]);
+      expect(calls.filter((c) => c.name === "stroke").map((c) => c.strokeStyle)).toEqual([CLIP.ground]);
+    }
+    // a hit lights its tile to the wall colour, a break leaves one line of it
+    f.damage(0, 1);
+    f.destroy(13);
+    const now = fakeContext();
+    layer.draw(now.ctx, f, { style: "glass", palette, house });
+    expect(now.calls.filter((c) => c.name === "fill").at(-1)!.fillStyle).toBe(CLIP.bone);
+    expect(now.calls.filter((c) => c.name === "stroke").at(-1)!.strokeStyle).toBe(CLIP.bone);
+    // the same layer in an old look again draws the old tiles
+    const old = fakeContext();
+    layer.draw(old.ctx, field(), { style: "glass", palette });
+    expect(old.calls.filter((c) => c.name === "fill").map((c) => c.fillStyle)).toEqual(palette.map((c) => tileFill("glass", c, 0)));
   });
 
   it("draws the same frame the same way twice (no clock of its own, nothing random), and nothing for an empty field", () => {

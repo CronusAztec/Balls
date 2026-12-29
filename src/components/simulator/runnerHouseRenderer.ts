@@ -13,10 +13,11 @@
  * Draw only: everything is read from the mode's view and its simulation clock, so the live canvas, the fast export and
  * the render queue draw the same frame.
  */
-import { MAX_RR_PARTICLES, RR_PARTICLE_GRAVITY, RR_TRAIL, type RunnerView } from "@/lib/physics/modes/runner";
+import { CAMERA_AT, MAX_RR_PARTICLES, RR_PARTICLE_GRAVITY, RR_TRAIL, type RunnerView } from "@/lib/physics/modes/runner";
 import { CLIP, clipMix, clipRamp } from "@/lib/clipLook";
 import { HOUSE_STRIKE, HOUSE_TAIL_HEAD, drawHouseTail, houseSwell } from "./houseFeed";
 import { drawHouseWiden } from "./houseEvents";
+import { houseViewNow, type HouseView } from "./houseView";
 import type { HouseFrame } from "./ringHouseRenderer";
 import { drawHouseHatch } from "./sideHouse";
 
@@ -38,7 +39,7 @@ export const RUNNER_HOUSE_RING = { from: 0.5, to: 2.2, ms: 420 } as const;
  * middle is and how tall a cell is (cube lengths), the gap between two cells (a share of a cell, 0.14 cube lengths at
  * most, none once a cell is under 8 px) and how much taller the cell of the latest landing is.
  */
-export const RUNNER_HOUSE_ROW = { width: 0.72, under: 2.5, height: 0.5, gap: 0.22, swell: 0.8 } as const;
+export const RUNNER_HOUSE_ROW = { width: 1 - 128 / 1080, under: 2.9, height: 0.5, gap: 0.22, swell: 0.8 } as const;
 /** The tail's width at the square, as a share of the square's side. */
 export const RUNNER_HOUSE_TAIL = 0.36;
 /** How high the finish line stands over the ground (cube lengths). */
@@ -47,6 +48,27 @@ export const RUNNER_HOUSE_FINISH = 9;
 export const RUNNER_HOUSE_POST = { height: 1.6, flag: 0.34 } as const;
 /** How long the square's squash lasts after a landing (s) and how much of its height it gives (the old look's own numbers). */
 export const RUNNER_HOUSE_SQUASH = { sec: 0.14, share: 0.22 } as const;
+
+/**
+ * The course is drawn `k` times its size about the point of the ground under the square (`at`: where the camera keeps it, a
+ * share of the side), so the square, the hurdles and the beats fill the picture. Not on a hand-played run: a player needs
+ * the way ahead.
+ */
+export const RUNNER_HOUSE_ZOOM = { k: 1.35, at: CAMERA_AT } as const;
+/**
+ * The end's still: once the square is over the finish, every landing of the run stands up from the ground as a beat's line
+ * in its colour of the ramp, each over its own cell of the row, one after the other (`step` ms apart, each rising in `ms`), across the picture.
+ */
+export const RUNNER_HOUSE_END = { step: 34, ms: 420, weight: 1.75 } as const;
+
+/** The course's view on the scrolled world (houseView.ts); null on a hand-played run. */
+export function runnerHouseView(view: Pick<RunnerView, "field" | "camX" | "auto">): HouseView | null {
+  if (!view.auto) return null;
+  const f = view.field;
+  const { k, at } = RUNNER_HOUSE_ZOOM;
+  const px = view.camX * f.unit + f.left + at * f.size;
+  return { k, x: px - k * px, y: f.floorY - k * f.floorY };
+}
 
 /** The square's colour: the ball's own, and vermilion for the plain white ball a link without a colour carries. */
 export function runnerHouseBody(color: string): string {
@@ -113,6 +135,7 @@ export function drawRunnerHouseWorld(ctx: CanvasRenderingContext2D, view: Runner
     ctx.fillStyle = clipMix(CLIP.ghost, h.color, left);
     ctx.fillRect(X(bx) - w / 2, f.floorY - RUNNER_HOUSE_BEAT.height * u, w, RUNNER_HOUSE_BEAT.height * u);
   }
+  if (view.crossed) drawRunnerHouseEnd(ctx, view, h);
   // the pits: lost ground between two floor pieces, hatched, a post at each end
   const depth = RUNNER_HOUSE_PIT * u;
   for (let i = 1; i < c.floors.length; i++) {
@@ -217,6 +240,32 @@ export function drawRunnerHouseWorld(ctx: CanvasRenderingContext2D, view: Runner
   }
   ctx.restore();
   return drawn;
+}
+
+/** The end's still, behind the square: the run's landings as lines of their colours, the ones it missed as ghosts. */
+function drawRunnerHouseEnd(ctx: CanvasRenderingContext2D, view: RunnerView, h: HouseFrame): void {
+  const f = view.field;
+  const n = view.course.events.length;
+  const age = 1000 * (view.timeSec - view.crossSec);
+  if (!(n > 0) || !(age >= 0)) return;
+  const at = houseViewNow();
+  const k = at ? at.k : 1;
+  // (a point of the picture in the course's world: the camera's scroll and the view undone)
+  const world = (sx: number) => (at ? (sx + view.camX * f.unit - at.x) / k : sx + view.camX * f.unit);
+  const step = (RUNNER_HOUSE_ROW.width * f.size) / n;
+  const x0 = f.left + ((1 - RUNNER_HOUSE_ROW.width) * f.size + step) / 2;
+  const w = Math.min(RUNNER_HOUSE_END.weight * h.line, (0.6 * step) / k);
+  for (let i = 0; i < n; i++) {
+    const t = Math.max(0, Math.min(1, (age - i * RUNNER_HOUSE_END.step) / RUNNER_HOUSE_END.ms));
+    if (t <= 0) break;
+    const tall = RUNNER_HOUSE_BEAT.height * f.unit * (1 - (1 - t) * (1 - t));
+    ctx.fillStyle = i < view.cleared ? runnerHouseMarkColor(i, n) : CLIP.ghost;
+    ctx.fillRect(world(x0 + i * step) - w / 2, f.floorY - tall, w, tall);
+  }
+  // (a line of ground round the square, so it stands before them)
+  const reach = f.unit / 2 + h.line;
+  ctx.fillStyle = h.ground;
+  ctx.fillRect(f.left + view.x * f.unit - reach, f.floorY - view.y * f.unit - f.unit - h.line, 2 * reach, f.unit + h.line);
 }
 
 /** The square and its flat tail (hidden after a crash until the respawn): no face, no outline, no inner square. */

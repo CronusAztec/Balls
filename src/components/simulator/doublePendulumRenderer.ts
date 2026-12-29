@@ -122,14 +122,16 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
 /** How long a bob stays swollen after it plucked a string in the house look (ms), and by how much. */
 export const DP_HOUSE_PLUCK_MS = 280;
 export const DP_HOUSE_SWELL = 0.4;
-/** The rods' weight, a share of the look's line weight. */
-export const DP_HOUSE_ROD = 0.8;
+/** The rods' weight, a share of the look's line weight: the heaviest line of the picture, over any ringing string. */
+export const DP_HOUSE_ROD = 1;
 /** How much heavier than a waiting string a string is at the top of its ring (the pluck read as line weight, no light). */
-export const DP_HOUSE_RING = 1.4;
+export const DP_HOUSE_RING = 0.8;
 /** The run's start on the harp: every string this much of a ringing one for a moment (houseFeed.ts `houseStart()`). */
 export const DP_HOUSE_START = 0.5;
 /** A house trail's half width where it leaves its bob, a share of the bob's radius (it tapers to nothing). */
-export const DP_HOUSE_TRAIL = 0.6;
+export const DP_HOUSE_TRAIL = 0.42;
+/** How far into the ground a trail's colour is mixed: little, so three crossing trails stay vermilion, amber and bone (at the look's 0.45 the amber was brown). */
+export const DP_HOUSE_TRAIL_SHARE = 0.25;
 /** Points a house trail is traced at, at most (a longer trail takes every n-th sample). */
 export const DP_HOUSE_TRAIL_POINTS = 1200;
 
@@ -208,7 +210,7 @@ function drawHouseTrails(ctx: CanvasRenderingContext2D, view: DoublePendulumView
   const s = f.scale;
   const now = view.timeSec;
   const count = view.pendulums.length;
-  for (let p = 0; p < count; p++) {
+  for (let p = count - 1; p >= 0; p--) {
     const pen = view.pendulums[p];
     const last = pen.chain.links - 1;
     // the samples of the last T seconds, the newest first (the bob itself, then back along its path)
@@ -228,7 +230,7 @@ function drawHouseTrails(ctx: CanvasRenderingContext2D, view: DoublePendulumView
       dpTrailX[n] = f.cx + pen.trailX[j] * s;
       dpTrailY[n++] = f.cy + pen.trailY[j] * s;
     }
-    drawHouseTaper(ctx, dpTrailX, dpTrailY, n, Math.max(1.2, DP_HOUSE_TRAIL * pen.radius[last] * s) * o.trailThickness, housePlayed(dpHouseColor(p, count), h.ground));
+    drawHouseTaper(ctx, dpTrailX, dpTrailY, n, Math.max(1.2, DP_HOUSE_TRAIL * pen.radius[last] * s) * o.trailThickness, housePlayed(dpHouseColor(p, count), h.ground, DP_HOUSE_TRAIL_SHARE));
   }
 }
 
@@ -242,7 +244,8 @@ function drawHouseBodies(ctx: CanvasRenderingContext2D, view: DoublePendulumView
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (let p = 0; p < count; p++) {
+  // (the last pendulum first, so the vermilion one lies on top while they still swing as one)
+  for (let p = count - 1; p >= 0; p--) {
     const pen = view.pendulums[p];
     const n = pen.chain.links;
     const pivotX = f.cx + pen.pivotX * s;

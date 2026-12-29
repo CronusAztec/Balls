@@ -1,11 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DM_HOUSE_CHORD_ALPHA, DM_HARMONOGRAPH_LOOK, DM_ORBITS_LOOK, DrawingMachineLayer, dmChordInk, rampPalette } from "@/components/simulator/drawingMachineRenderer";
+import { DM_HOUSE_CHORD_ALPHA, DM_HARMONOGRAPH_LOOK, DM_ORBITS_LOOK, DM_STAR_COUNT, DrawingMachineLayer, dmChordInk, rampPalette } from "@/components/simulator/drawingMachineRenderer";
 import { houseNoteColor } from "@/components/simulator/houseEvents";
+import { HOUSE_MARGIN, houseFieldView } from "@/components/simulator/houseView";
 import { IllusionLayer, illusionHouseHook, illusionHouseSecondsToLine, stageReveal, type IllusionRenderOptions } from "@/components/simulator/illusionRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
+import { DEFAULT_SAND_PLATE_LABELS, SAND_HOUSE_BANDS, SAND_HOUSE_STRUCK, SAND_HOUSE_TINT, SandPlateLayer, sandHouseBand, sandHouseGrains, sandHouseNote } from "@/components/simulator/sandPlateRenderer";
 import { WT_HOUSE_BELL_LIT, WT_HOUSE_SOURCE_RADIUS, WT_WATER, WaveTankLayer, waveTankHouseColors } from "@/components/simulator/waveTankRenderer";
 import type { WobbleLayer } from "@/components/simulator/wobbleRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -455,8 +456,45 @@ describe("Sand Plate in the house look", () => {
     // the dots: the notes played and the one ringing in their colours, the ones to come ghost grey
     expect(f.dots.length).toBe(f.view.settings.notes);
     f.dots.forEach((dot, k) => expect(String(dot.fill), `dot ${k}`).toBe(k <= f.view.note ? sandHouseNote(k, f.view.settings.notes) : CLIP.ghost));
+    // (one level row, clear of the plate)
+    const heights = new Set(f.ctx.calls.filter((c) => c.name === "arc").slice(-f.dots.length).map((c) => c.args[1]));
+    expect(heights.size).toBe(1);
+    expect([...heights][0] as number).toBeGreaterThan(f.view.frame.top + f.view.frame.side + 2 * clipLine(SIDE));
     const own = frame(engine, false);
     expect([...fills(own.drawn), ...strokes(own.drawn)].some((c) => /^hsl/.test(c))).toBe(true);
+  });
+
+  it("lays the shaking lobes in one flat grey, whatever the note, with a smooth edge", () => {
+    const images: Uint8ClampedArray[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const canvas = fakeCanvas();
+        canvas.ctx.createImageData = (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        canvas.ctx.putImageData = (image: { data: Uint8ClampedArray }) => void images.push(image.data.slice());
+        return canvas;
+      },
+    });
+    const engine = engineOf(START.sandPlate);
+    for (const seconds of [1, 2.4]) {
+      run(engine, seconds);
+      frame(engine, true);
+    }
+    expect(images.length).toBe(2); // (one a note)
+    const grey = clipMix(CLIP.ground, CLIP.bone, SAND_HOUSE_TINT);
+    for (const data of images) {
+      let inside = 0;
+      let edge = 0;
+      const seen = new Set<string>();
+      for (let p = 0; p < data.length; p += 4) {
+        if (data[p + 3] === 0) continue;
+        seen.add(`#${[0, 1, 2].map((k) => data[p + k].toString(16).padStart(2, "0")).join("")}`);
+        if (data[p + 3] === 255) inside++;
+        else edge++;
+      }
+      expect([...seen]).toEqual([grey]);
+      expect(edge).toBeGreaterThan(100);
+      expect(edge).toBeLessThan(0.25 * inside); // (one dot of edge round a flat field, no soft light)
+    }
   });
 
   it("weighs the outline by the start's strike or the note's, the heavier, never both", () => {
@@ -527,11 +565,15 @@ describe("Drawing Machines in the house look", () => {
     const core = (d: Drawn) => d.name === "fill" && d.fill === DM_ORBITS_LOOK.sunCore;
     expect(own.drawn.filter(core).length).toBe(1);
     expect(house.drawn.filter(core)).toEqual([]); // (one flat disc)
-    expect(house.drawn.length).toBe(own.drawn.length - 7);
+    // (nor the stars: specks in the square alone would show where it ends)
+    const star = (d: Drawn) => d.name === "fillRect" && /^rgba\((255, 255, 255|200, 215, 255), /.test(String(d.fill));
+    expect(own.drawn.filter(star).length).toBe(DM_STAR_COUNT);
+    expect(house.drawn.filter((d) => d.name === "fillRect")).toEqual([]);
+    expect(house.drawn.length).toBe(own.drawn.length - 7 - DM_STAR_COUNT);
     // the same calls in the same places: the orbits a guide's grey, the sun amber, the marks and their joins bone, the chords
     // on the ramp from vermilion to bone; the planets in the colours they are known by
     const names = (f: ReturnType<typeof stage>) => f.drawn.map((d) => d.name);
-    expect(names(house)).toEqual(names({ ...own, drawn: own.drawn.filter((d) => !light(d) && !core(d) && !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)) }));
+    expect(names(house)).toEqual(names({ ...own, drawn: own.drawn.filter((d) => !light(d) && !core(d) && !star(d) && !(d.name === "fillRect" && d.fill === DM_ORBITS_LOOK.sky)) }));
     const strokes = new Set(house.drawn.filter((d) => d.name === "stroke").map((d) => String(d.stroke)));
     const ramp = rampPalette([CLIP.vermilion, CLIP.amber, CLIP.bone], DM_HOUSE_CHORD_ALPHA);
     expect(strokes.has(CLIP.ghost)).toBe(true);
@@ -540,6 +582,52 @@ describe("Drawing Machines in the house look", () => {
     const fills = drawnOf(house).join();
     const view = engine.getDrawingMachineView();
     for (const c of [view.innerColor, view.outerColor, CLIP.amber]) expect(fills).toContain(c);
+  });
+
+  it("lays the look's ramp down as flat paint, never added up to a yellow it does not have", () => {
+    const opsOf = (query: string, on: boolean) => {
+      const engine = engineOf(query);
+      run(engine, 2);
+      const ops: string[] = [];
+      const { ctx, g } = recorder();
+      const stroke = ctx.stroke as () => void;
+      ctx.stroke = () => {
+        ops.push(String(ctx.globalCompositeOperation));
+        stroke();
+      };
+      if (on) beginHouse(SIDE, CLIP.bone, CLIP.ground, engine.getElapsedMs());
+      // (no document: the chords go straight onto the frame)
+      new DrawingMachineLayer().drawStage(g, engine.getDrawingMachineView(), { dpr: 1, showGlow: true });
+      endHouse();
+      expect(ctx.globalCompositeOperation).toBe("source-over");
+      return new Set(ops);
+    };
+    expect([...opsOf(START.drawingMachine, true)]).toEqual(["source-over"]);
+    expect(opsOf(START.drawingMachine, false).has("lighter")).toBe(true); // (every other look adds light, as it did)
+    expect(opsOf(`${START.drawingMachine}&dmi=ocean`, true).has("lighter")).toBe(true); // (an ink the visitor chose, as chosen)
+  });
+
+  it("draws the orbits and Chord Stars' circle as wide as the words over them, about their own centre", () => {
+    const words = SIDE / 2 - (HOUSE_MARGIN * SIDE) / 1080;
+    const line = clipLine(SIDE);
+    const orbits = engineOf(START.drawingMachine);
+    const m = orbits.getDrawingMachineView();
+    const stars = engineOf("mode=starChords");
+    const f = stars.getStarChordsView().field;
+    for (const [engine, x, y, r] of [
+      [orbits, m.cx, m.cy, Math.max(m.innerOrbit, m.outerOrbit)],
+      [stars, f.cx, f.cy, f.radius],
+    ] as const) {
+      const view = houseFieldView(engine, SIDE, SIDE, line)!;
+      expect(view.k).toBeGreaterThan(1.02);
+      expect(view.k * r + line).toBeCloseTo(words, 6);
+      expect([view.k * x + view.x, view.k * y + view.y]).toEqual([expect.closeTo(x, 6), expect.closeTo(y, 6)]);
+    }
+    // (the harmonograph's paper stays: it is nearly that wide, and its rod hangs from the corner)
+    expect(houseFieldView(engineOf("mode=drawingMachine&dmm=harmonograph"), SIDE, SIDE, line)).toBeNull();
+    // the layers under them are made at the enlarged size, so the lines are as sharp
+    expect(canvasSource).toContain("starRender.dpr = scale * (fieldView?.k ?? 1);");
+    expect(canvasSource).toContain("drawingRender.dpr = scale * (fieldView?.k ?? 1);");
   });
 
   it("draws an ink the visitor chose as chosen, and keeps the machine's own ink out of the look", () => {
@@ -672,7 +760,7 @@ describe("the head block's words", () => {
 
 describe("the canvas hands the counts and the endings to the head block", () => {
   it("keeps the engine's ball of a pattern mode off the last line, the tail and the launch ring", () => {
-    expect(canvasSource).toContain("const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null;");
+    expect(canvasSource).toContain("const houseStage = illusionView !== null || waveView !== null || sandPlateView !== null || drawingView !== null || orbView !== null;");
     expect(canvasSource).toContain("if (houseStage) housePath.x.length = housePath.y.length = housePath.ms.length = 0;");
     expect(canvasSource).toMatch(/else houseTail\.rest\(tailMs, balls\.length > 1\);\n\s+if \(houseStage\) houseTail\.clear\(\);/);
     expect(canvasSource.indexOf("if (houseStage) houseTail.clear();")).toBeLessThan(canvasSource.indexOf("const launch = houseTail.launch;"));

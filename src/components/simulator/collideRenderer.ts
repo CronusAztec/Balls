@@ -493,6 +493,26 @@ export function collideHouseReserve(view: Pick<CollideView, "antiActive" | "pour
   return collideHouseChapter(view) >= 2 ? "" : houseCountRoom(5, locale);
 }
 
+/** The closed stage of a run that pours, as the canvas draws it: its radius (a share of the short side), and how long before the pour it steps back (simulation ms). */
+export const COLLIDE_HOUSE_CLOSE = { radius: 0.44, backMs: 900 } as const;
+
+/**
+ * Where the canvas draws the stage of a run that pours (houseView.ts: p' = k p + (x, y); null: as it is). The physics lays that stage out smaller and at the top,
+ * to keep room for the pour under it; until then that room is empty. So the closed stage is drawn as large as every other ring
+ * of the look, in the middle, and steps back to where it is over the last moment before it opens. Draw only, on the mode's own
+ * ticks: the world is the engine's.
+ */
+export function collideHouseZoom(view: Pick<CollideView, "field" | "settings" | "tick" | "tickMs" | "pourActive">, side: number): { k: number; x: number; y: number } | null {
+  const f = view.field;
+  const at = 1000 * (view.settings.pourAt ?? 0);
+  if (!f || !(side > 0) || !(at > 0) || view.settings.ring || view.pourActive || !(f.radius > 0)) return null;
+  const u = Math.max(0, Math.min(1, (at - view.tick * view.tickMs) / COLLIDE_HOUSE_CLOSE.backMs));
+  if (u === 0) return null;
+  const near = u * u * (3 - 2 * u);
+  const k = 1 + near * (Math.max(1, (COLLIDE_HOUSE_CLOSE.radius * side) / f.radius) - 1);
+  return { k, x: f.cx - k * f.cx, y: f.cy + near * (f.canvasHeight / 2 - f.cy) - k * f.cy };
+}
+
 /** The stage in the house look, under the orbs. */
 export function drawCollideHouseArena(ctx: CanvasRenderingContext2D, view: CollideView, h: HouseFrame, wobble?: WobbleLayer) {
   const f = view.field;

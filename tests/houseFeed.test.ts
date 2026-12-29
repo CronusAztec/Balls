@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import {
-  HOUSE_FEED,
   HOUSE_LAUNCH,
   HOUSE_CROWD_TAILS,
   HOUSE_START,
@@ -18,9 +17,9 @@ import {
   drawHouseLaunch,
   drawHouseStrike,
   drawHouseTail,
-  houseFeedReached,
-  houseFeedTarget,
+  houseEdgeRoom,
   houseSeamStart,
+  setHouseEdge,
   houseStart,
   houseStartWeight,
   houseSwell,
@@ -32,6 +31,7 @@ import {
 import { HOUSE_HIT_MS, beginHouse, endHouse, houseHitShape } from "@/components/simulator/ringHouseRenderer";
 import { CLIP } from "@/lib/clipLook";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+import { HOUSE_FEED, houseFeedReached, houseFeedTarget } from "./houseMeasure";
 
 /*
  * --- plate-redesign --- The house look's feed strength (components/simulator/houseFeed.ts): the flat means every mode of
@@ -43,6 +43,7 @@ import { fakeCanvas, type FakeContext } from "./fakeCanvas";
 interface Drawn {
   name: string;
   stroke: unknown;
+  fill: unknown;
   alpha: number;
   width: number;
   cap: string;
@@ -55,7 +56,7 @@ function recorder(side = 1080): { ctx: FakeContext; g: CanvasRenderingContext2D;
   for (const name of ["stroke", "fill"]) {
     const logged = ctx[name] as (...args: unknown[]) => unknown;
     ctx[name] = (...args: unknown[]) => {
-      drawn.push({ name, stroke: ctx.strokeStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, cap: ctx.lineCap, blur: ctx.shadowBlur });
+      drawn.push({ name, stroke: ctx.strokeStyle, fill: ctx.fillStyle, alpha: ctx.globalAlpha, width: ctx.lineWidth, cap: ctx.lineCap, blur: ctx.shadowBlur });
       return logged(...args);
     };
   }
@@ -228,19 +229,42 @@ describe("the tail", () => {
     expect(HOUSE_CROWD_TAILS).toBe(4);
   });
 
-  it("draws flat round strokes in one colour that grow towards the ball", () => {
+  it("draws one flat shape in one colour with straight sides that grow towards the ball", () => {
     const { ctx, g, drawn } = recorder();
     expect(drawHouseTail(g, 20, (i) => ({ x: 10 * i, y: 5 }), 20, CLIP.vermilion)).toBe(19);
-    expect(drawn.length).toBe(19);
-    for (const d of drawn) expect([d.name, d.stroke, d.alpha, d.cap]).toEqual(["stroke", CLIP.vermilion, 1, "round"]);
-    for (let i = 1; i < drawn.length; i++) expect(drawn[i].width).toBeGreaterThan(drawn[i - 1].width);
-    expect(drawn[18].width).toBeGreaterThan(0.9 * 24);
-    expect(drawn[18].width).toBeLessThanOrEqual(24);
+    expect(drawn.length).toBe(1);
+    for (const d of drawn) expect([d.name, d.fill, d.alpha]).toEqual(["fill", CLIP.vermilion, 1]);
+    // (its width where each stretch ends: the round joint there)
+    const widths = ctx.calls.filter((c) => c.name === "arc").map((c) => 2 * (c.args[2] as number));
+    expect(widths.length).toBe(19);
+    for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeGreaterThan(widths[i - 1]);
+    expect(widths[18]).toBeGreaterThan(0.9 * 24);
+    expect(widths[18]).toBeLessThanOrEqual(24);
+    // a stretch starts as wide as the one before it ended: no steps along its sides
+    const sides = ctx.calls.filter((c) => c.name === "lineTo").map((c) => c.args as number[]);
+    for (let i = 1; i < 19; i++) {
+      const [, , startLow] = sides.slice(3 * i, 3 * i + 3);
+      expect(startLow[1] - 5).toBeCloseTo(widths[i - 1] / 2, 9);
+    }
     expect(flat(ctx, drawn)).toBe(true);
     expect(balanced(ctx)).toBe(true);
     // nothing for a tail of one point, of no ball, or cut to nothing
     for (const none of [drawHouseTail(g, 1, () => ({ x: 0, y: 0 }), 20, CLIP.vermilion), drawHouseTail(g, 20, () => ({ x: 0, y: 0 }), 0, CLIP.vermilion), drawHouseTail(g, 20, () => ({ x: 0, y: 0 }), 20, CLIP.vermilion, 0.8, 20)]) expect(none).toBe(0);
-    expect(drawn.length).toBe(19);
+    expect(drawn.length).toBe(1);
+  });
+
+  it("narrows a disc and its tail into the picture's edge, so the square cuts neither", () => {
+    expect(houseEdgeRoom(5, 5, 20)).toBe(20); // (no edge set)
+    setHouseEdge(0, 0, 1080, 1080);
+    expect([houseEdgeRoom(540, 540, 20), houseEdgeRoom(540, 1070, 20), houseEdgeRoom(8, 540, 20), houseEdgeRoom(540, 1080, 20), houseEdgeRoom(540, 1300, 20)]).toEqual([20, 10, 8, 0, 0]);
+    const { ctx, g } = recorder();
+    drawHouseTail(g, 20, (i) => ({ x: 500, y: 900 + 10 * i }), 20, CLIP.vermilion);
+    const joints = ctx.calls.filter((c) => c.name === "arc").map((c) => c.args as number[]);
+    expect(joints.length).toBe(19);
+    expect(joints.filter(([, , r]) => r === 0).length).toBe(2); // (at the edge and past it: nothing)
+    for (const [, y, r] of joints) if (r > 0) expect(y + r).toBeLessThanOrEqual(1080);
+    setHouseEdge();
+    expect(houseEdgeRoom(540, 1300, 20)).toBe(20);
   });
 
   it("keeps a lone ball's way for HOUSE_TAIL_MS: longer than the engine's twenty points, never more than its points or its reach", () => {
@@ -267,10 +291,11 @@ describe("the tail", () => {
     tail.note(7, 481, 1, 20, 120 * step, 270);
     expect(tail.count).toBe(count);
     expect(tail.pointAt(count - 1)).toEqual({ x: 481, y: 1 });
-    const { g, drawn } = recorder();
+    const { ctx, g } = recorder();
     expect(tail.draw(g, 20, CLIP.vermilion)).toBe(count - 1);
-    expect(drawn[drawn.length - 1].width).toBeGreaterThan(0.95 * 24);
-    expect(drawn[drawn.length - 1].width).toBeLessThanOrEqual(24);
+    const head = 2 * (ctx.calls.filter((c) => c.name === "arc").pop()!.args[2] as number); // (the tail's width at the ball)
+    expect(head).toBeGreaterThan(0.95 * 24);
+    expect(head).toBeLessThanOrEqual(24);
   });
 
   it("starts over with another ball, a leap or a new run, and has none in a frame without a lone ball", () => {

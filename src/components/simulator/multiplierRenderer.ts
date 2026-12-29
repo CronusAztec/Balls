@@ -155,9 +155,10 @@ export function gateLabelHidden(y: number, size: number, top: number | undefined
  *  - The physics gives every gate kind and every clone generation a colour of its own (MULTIPLIER_COLORS, CLONE_COLORS):
  *    they stay there for the old look. Here every ball is the run's ball colour, a flat disc with a flat tail while
  *    they are few (a swarm: the discs), with no streak, highlight or rim.
- *  - HOME is a 3 px line the balls cross, which swells at every arrival, over the floor. No tinted zone, no dashed
- *    line, no house, no number on the board: the balls home are the head block's counter and the ending its verdict
- *    (Canvas.tsx), and there are no badges and no pill.
+ *  - HOME is a 3 px line the balls cross, which swells at every arrival, over the floor. Every ball home stays there as
+ *    a dot in the balls' colour, row on row from the floor up (`homeDots()`), so the tray fills as the counter climbs and
+ *    the last frame shows how many made it. No tinted zone, no dashed line, no house, no number on the board: the count
+ *    is the head block's and the ending its verdict (Canvas.tsx), and there are no badges and no pill.
  * Everything on the board's own clock (`view.tick`).
  */
 /** A gate's numeral, as a share of the board's side, and the stat word beside it as a share of the numeral. */
@@ -188,6 +189,20 @@ export function multipliersHouseResult(home: number, ofClones: string, lost: str
   return { value: String(home), label: lost ? `${label} · ${lost.charAt(0).toLocaleLowerCase()}${lost.slice(1)}` : label };
 }
 
+/** The step between two dots of the HOME tray, as a share of the board's side (a start look's tray holds about 750: more than most runs bring home), and a dot's radius as a share of the step. */
+export const HOUSE_HOME_STEP = 0.0136;
+export const HOUSE_HOME_DOT = 0.36;
+
+/** How the HOME tray holds its dots: how many a row, how many rows, the step (px), and how many are drawn for `home` balls (a full tray stays full). */
+export function homeDots(width: number, depth: number, side: number, home: number): { perRow: number; rows: number; step: number; count: number } {
+  const want = HOUSE_HOME_STEP * side;
+  if (!(want > 0) || !(width > 0) || !(depth > 0)) return { perRow: 0, rows: 0, step: 0, count: 0 };
+  const perRow = Math.max(1, Math.floor(width / want));
+  const step = width / perRow; // (the rows reach from wall to wall)
+  const rows = Math.max(1, Math.floor(depth / step));
+  return { perRow, rows, step, count: Math.max(0, Math.min(perRow * rows, Math.floor(home))) };
+}
+
 function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o: MultiplierRenderOptions, labels: MultiplierLabels, viewTop: number, viewBottom: number, h: HouseFrame) {
   const board = view.board;
   if (!board) return;
@@ -197,6 +212,10 @@ function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o:
   ctx.shadowBlur = 0;
   ctx.lineCap = "butt";
   ctx.lineJoin = "miter";
+  // (nothing of the board stands outside its walls: a slanted blocker's end ran through one)
+  ctx.beginPath();
+  ctx.rect(left - h.line / 2, viewTop, right - left + h.line, Math.max(0, viewBottom - viewTop));
+  ctx.clip();
   // the side walls
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
@@ -338,8 +357,22 @@ function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o:
     if (kind !== OB_FLOOR && kind !== OB_DIVIDER && kind !== OB_FUNNEL) continue;
     drawHouseStrike(ctx, ends.x1, ends.y1, ends.x2, ends.y2, hitAge, h);
   }
-  // HOME: the line the balls cross, swelling at every arrival
+  // HOME: a dot for every ball that made it, and the line the balls cross, swelling at every arrival
   if (board.homeY < viewBottom) {
+    const pad = 1.5 * h.line; // (the room between the tray's sides and its dots)
+    const tray = homeDots(right - left - 2 * pad, board.floorY - board.homeY - 2 * pad, board.side, view.home);
+    if (tray.count > 0) {
+      const r = HOUSE_HOME_DOT * tray.step;
+      ctx.fillStyle = o.ballColor || CLIP.vermilion;
+      ctx.beginPath();
+      for (let i = 0; i < tray.count; i++) {
+        const x = left + pad + ((i % tray.perRow) + 0.5) * tray.step;
+        const y = board.floorY - pad - (Math.floor(i / tray.perRow) + 0.5) * tray.step;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TWO_PI);
+      }
+      ctx.fill();
+    }
     ctx.strokeStyle = h.color;
     ctx.lineWidth = h.hair;
     ctx.beginPath();

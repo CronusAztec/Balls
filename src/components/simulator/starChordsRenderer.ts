@@ -3,7 +3,9 @@ import { envelopeRadius, vertexAngle } from "@/lib/physics/starChords";
 import { LOOP_HUD_AMBER } from "@/lib/loop/hud"; // --- finales-in-clip --- (review fix: the counter's amber)
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { drawHouseDisc, drawHouseWiden, houseNoteColor } from "./houseEvents"; // --- plate-redesign ---
+import { HOUSE_START } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { houseViewNow } from "./houseView"; // --- plate-redesign ---
 
 /*
  * --- chord-stars --- Chord Stars on the canvas (the mode: lib/physics/modes/starChords.ts). In world space, under the balls: the
@@ -244,7 +246,9 @@ export class StarChordsLayer {
     ctx.lineJoin = "round";
     ctx.shadowBlur = 0;
     ctx.strokeStyle = h.color;
-    ctx.lineWidth = h.line;
+    // (under the closed stars the circle rests: the swell of a loop's seam, rising into the clip's last frame, stood four lines
+    // thick over the balls and the chords' ends; the next cycle still starts struck)
+    ctx.lineWidth = view.phase === "draw" ? h.line : h.line / (1 + HOUSE_START.swell * h.struck);
     ctx.beginPath();
     ctx.arc(f.cx, f.cy, f.radius, 0, 2 * Math.PI);
     ctx.stroke();
@@ -398,7 +402,8 @@ export class StarChordsLayer {
     // --- plate-redesign --- the house look: no light over the circle; every star closing is one ring widening once off the rim
     const house = houseFrame();
     if (house) {
-      drawHouseWiden(ctx, view.field.cx, view.field.cy, 1000 * age, view.field.radius + house.line, view.field.radius * (1 + SC_HOUSE_CLOSE_REACH), house.color, house.hair, SC_HOUSE_CLOSE_MS);
+      const r = view.field.radius * (houseViewNow()?.k ?? 1); // (the circle as the world pass drew it: houseView.ts)
+      drawHouseWiden(ctx, view.field.cx, view.field.cy, 1000 * age, r + house.line, r * (1 + SC_HOUSE_CLOSE_REACH), house.color, house.hair, SC_HOUSE_CLOSE_MS);
       return;
     }
     if (age < 0 || age >= FLASH_SEC) return;

@@ -642,6 +642,11 @@ export class OrbGridLayer {
   // --- end orb-rhythm ---
   /** The end banner's backdrop as drawn since the last `takeBanner()` (world px; w = 0: none) – the data-og-banner attribute. */
   private readonly banner: OrbBannerBox = { x: 0, y: 0, w: 0, h: 0, r: 0 };
+  // --- plate-redesign --- the middle of the field's height in the house look (at unit focal length), and what it was measured for
+  private reachGen = -1;
+  private reachElevation = NaN;
+  private reachTurn = Infinity;
+  private reachMid = 0;
   // --- plate-redesign --- the house look's colours for the view's palette (flat discs, and the points level's packed words)
   houseBall?: string;
   private houseKey = "";
@@ -664,14 +669,18 @@ export class OrbGridLayer {
     return this.houseDisc;
   }
 
-  /** The floor in the house look: the grid as hatch hairs, the slab or the plate as a bone outline on the ground, the ring metronome flat. */
+  /**
+   * The floor in the house look: the slab or the plate as a bone outline on the ground, the bare grid as hatch hairs, the ring
+   * metronome flat. The slab stands on the frame's one ground: no second floor of lines under it, which the square's lower
+   * edge would cut.
+   */
   private drawHouseWorld(ctx: CanvasRenderingContext2D, view: OrbGridView, cam: OrbCamera, timeMs: number, h: HouseFrame) {
     const floor = view.settings.floor;
     const thin = Math.max(1, h.hair / 3);
     ctx.save();
     ctx.lineJoin = "round";
-    if (floor === "slab" || floor === "grid") {
-      const z = floor === "slab" ? -SLAB_THICKNESS : 0;
+    if (floor === "grid") {
+      const z = 0;
       ctx.strokeStyle = CLIP.hatch;
       ctx.lineWidth = thin;
       ctx.beginPath();
@@ -1030,7 +1039,39 @@ export class OrbGridLayer {
     const L = view.layout;
     const s = view.settings;
     const top = view.maxDrop + 2 * view.baseRadius;
-    return orbCamera(s.elevation, cameraAngleDeg(s.rotation, s.orbit, timeMs / 1000), width, height, L ? L.radius + SLAB_MARGIN : 0.7, top, this.cam);
+    const cam = orbCamera(s.elevation, cameraAngleDeg(s.rotation, s.orbit, timeMs / 1000), width, height, L ? L.radius + SLAB_MARGIN : 0.7, top, this.cam);
+    if (L && houseFrame()) this.centreHouse(cam, view, height); // --- plate-redesign ---
+    return cam;
+  }
+
+  /**
+   * --- plate-redesign --- The house look: the field in the middle of the square, between the highest any orb ever comes and
+   * the slab's near edge. (The fit above keeps a line of the old HUD's height over it, and holds a place at the far edge for
+   * the highest hop, which is not there.) Measured on the field as it stands turned; where the camera orbits, on each orb's
+   * distance from the middle, so the orbit leaves the field where it is.
+   */
+  private centreHouse(cam: OrbCamera, view: OrbGridView, height: number) {
+    const L = view.layout!;
+    const s = view.settings;
+    const hop = view.model === "rhythm" ? view.apex : view.drop;
+    const turn = s.orbit ? NaN : s.rotation;
+    if (this.reachGen !== view.generation || this.reachElevation !== s.elevation || !Object.is(this.reachTurn, turn)) {
+      this.reachGen = view.generation;
+      this.reachElevation = s.elevation;
+      this.reachTurn = turn;
+      // (a point's height on the screen at unit focal length: `y` away from the camera, `z` over the slab)
+      const at = (y: number, z: number) => (y * cam.sinE + z * cam.cosE) / Math.max(1e-6, y * cam.cosE - z * cam.sinE + cam.distance);
+      let up = -Infinity;
+      let down = Infinity;
+      for (let i = 0; i < L.count; i++) {
+        const far = Math.hypot(L.x[i], L.y[i]);
+        const y = s.orbit ? far : L.x[i] * cam.sinA + L.y[i] * cam.cosA;
+        up = Math.max(up, at(y, hop[i] + 2 * view.radius[i]));
+        down = Math.min(down, at((s.orbit ? -far : y) * (far > 0 ? 1 + SLAB_MARGIN / far : 1), -SLAB_THICKNESS));
+      }
+      this.reachMid = L.count > 0 ? (up + down) / 2 : 0;
+    }
+    cam.cy = height / 2 + cam.focal * this.reachMid;
   }
 
   /** The floor under the orbs (the world pass): slab + grid over the blue floor, the round plate, the grid alone, or nothing. */

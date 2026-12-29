@@ -70,6 +70,26 @@ export function brickPalette(view: Pick<BrickRebuildView, "pictureSource" | "pic
   return own.length >= view.picture.palette.length ? own : CLIP_SET;
 }
 
+/** The box as the canvas draws it: where its top and its bottom stand in the square (shares of the side), and the most of the width it takes. */
+export const BRICK_HOUSE_BOX = { top: 0.04, bottom: 0.91, width: 0.9 } as const;
+
+/**
+ * Where the canvas draws the box in the house look (houseView.ts: p' = k p + (x, y); null: as it is). The old look keeps the bands over and under the box for its
+ * counters; the head block has those, so the box is drawn as tall as the square allows and ends over the watermark's corner.
+ * Draw only (the world is the engine's), and only the box: the kaleidoscope's circle fills the square already, and the capsules'
+ * paddle has its count of balls under the box.
+ */
+export function brickHouseZoom(view: Pick<BrickRebuildView, "field" | "paddleOn">, side: number): { k: number; x: number; y: number } | null {
+  const f = view.field;
+  const w = f.x1 - f.x0;
+  const tall = f.y1 - f.y0;
+  if (f.layout === "mandala" || view.paddleOn || !(side > 0) || !(w > 0) || !(tall > 0)) return null;
+  const k = Math.max(1, Math.min(((BRICK_HOUSE_BOX.bottom - BRICK_HOUSE_BOX.top) * side) / tall, (BRICK_HOUSE_BOX.width * side) / w));
+  if (k === 1) return null;
+  const middle = f.cy + ((BRICK_HOUSE_BOX.top + BRICK_HOUSE_BOX.bottom - 1) / 2) * side;
+  return { k, x: f.cx - k * f.cx, y: middle - (k * (f.y0 + f.y1)) / 2 };
+}
+
 /** The head block's counter: the bricks standing of the whole picture, under their label. */
 export function brickHouseCounter(view: Pick<BrickRebuildView, "bricks" | "total">, label: string): { value: string; unit: string; label: string } {
   return { value: String(Math.max(0, Math.round(view.bricks))), unit: `/ ${Math.max(0, Math.round(view.total))}`, label };

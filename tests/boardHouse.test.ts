@@ -5,15 +5,18 @@ import { ColourSortLayer, colourSortHouseColor, colourSortHousePigment } from "@
 import { CONVEYOR_HOUSE_TAILS, ConveyorLayer, DEFAULT_CONVEYOR_LABELS, conveyorHouseCounter } from "@/components/simulator/conveyorRenderer";
 import {
   DEFAULT_MULTIPLIER_LABELS,
+  HOUSE_HOME_DOT,
+  HOUSE_HOME_STEP,
   drawMultiplierHud,
   drawMultipliersBalls,
   drawMultipliersBoard,
   gateHouseParts,
   gateLabel,
+  homeDots,
   multipliersHouseResult,
   type MultiplierRenderOptions,
 } from "@/components/simulator/multiplierRenderer";
-import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_MARGIN, PL_HOUSE_TICK, PL_HOUSE_ZOOM, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
+import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_CUTS, PL_HOUSE_MARGIN, PL_HOUSE_TICK, PL_HOUSE_ZOOM, PowerHouseCuts, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
 import { HOUSE_CROWD_TAILS } from "@/components/simulator/houseFeed";
 import { HOUSE_SWARM_TAILS, beginHouse, endHouse, houseSwarmTailFrom } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -328,6 +331,12 @@ describe("the Conveyor Belt in the house look", () => {
     expect(conveyorHouseCounter(view, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: String(view.escaped), unit: `/ ${view.max}`, label: "out" });
     const bowl = { ...view, settings: { ...view.settings, arena: "bowl" as const, freeze: true }, loaded: 5, overflow: 2, frozen: 3 };
     expect(conveyorHouseCounter(bowl, DEFAULT_CONVEYOR_LABELS)).toEqual({ value: "5", unit: `/ ${view.max}`, label: "loaded · 2 spilled · 3 frozen" });
+    // under the verdict: "All out." over the balls, not over "out" again; a run out of time and the other arenas keep their word
+    expect(conveyorHouseCounter(view, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe(view.settings.arena === "rings" && !view.timedOut ? "balls" : "out");
+    const rings = { ...view, settings: { ...view.settings, arena: "rings", freeze: false } } as unknown as typeof view;
+    expect(conveyorHouseCounter({ ...rings, timedOut: false }, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("balls");
+    expect(conveyorHouseCounter({ ...rings, timedOut: true }, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("out");
+    expect(conveyorHouseCounter(bowl, DEFAULT_CONVEYOR_LABELS, "balls").label).toBe("loaded · 2 spilled · 3 frozen");
     beginHouse(WORLD.width);
     const { g, drawn } = recorder(WORLD.width);
     new ConveyorLayer().drawOverlay(g, view, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
@@ -337,6 +346,45 @@ describe("the Conveyor Belt in the house look", () => {
     new ConveyorLayer().drawOverlay(old.g, view, DEFAULT_CONVEYOR_LABELS, WORLD.width, WORLD.height);
     expect(old.drawn.filter((d) => d.name === "fillText").map((d) => d.args[0])).toEqual([` / ${view.max}`, String(view.escaped), "out"]);
     for (const d of texts(old.drawn)) expect(d.font).toContain("Archivo");
+  });
+});
+
+describe("Power Layers' last frame in the house look", () => {
+  it("notes how deep each hit struck, once a hit, and starts over with the run", () => {
+    const cuts = new PowerHouseCuts();
+    for (const [hits, flashFrom] of [[0, 0], [1, 0], [1, 0], [2, 1], [3, 3], [3, 3], [4, 7]]) cuts.note({ hits, flashFrom });
+    expect(cuts.at).toEqual([0, 1, 3, 7]);
+    // (a hit that broke nothing new adds no line)
+    cuts.note({ hits: 5, flashFrom: 7 });
+    expect(cuts.at).toEqual([0, 1, 3, 7]);
+    cuts.note({ hits: 0, flashFrom: 0 });
+    expect(cuts.at).toEqual([]);
+    for (let i = 1; i <= PL_HOUSE_CUTS + 10; i++) cuts.note({ hits: i, flashFrom: i });
+    expect(cuts.at.length).toBe(PL_HOUSE_CUTS);
+    expect(cuts.at.at(-1)).toBe(PL_HOUSE_CUTS + 10);
+  });
+
+  it("draws a line at the depth of every hit once the ball is out, in its layer's colour, never two that touch", () => {
+    const e = engineOf("powerLayers");
+    const h = beginHouse(WORLD.width);
+    const layer = new PowerLayersLayer();
+    const draw = () => {
+      const r = recorder(WORLD.width);
+      layer.drawWorld(r.g, e.getPowerLayersView(), e.getBalls(), { wallColor, wallThickness: 4, showWallGlow: true, zoom: 1 } as never);
+      return r;
+    };
+    expect(step(e, () => (draw(), e.getPowerLayersView().freed))).toBe(true);
+    for (let i = 0; i < 90; i++) e.update(1000 / 60, 0); // (the ghost of the last layers is gone)
+    const view = e.getPowerLayersView();
+    const { ctx, drawn } = draw();
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    const lines = strokes(drawn).filter((d) => d.width === h.line);
+    expect(lines.length).toBeGreaterThan(3);
+    expect(lines.length).toBeLessThanOrEqual(view.hits);
+    const ramp = new Set(Array.from({ length: view.layers }, (_, i) => powerHouseColor(i, view.layers)));
+    for (const d of lines) expect(ramp.has(String(d.stroke))).toBe(true);
+    const ys = called(ctx, /^moveTo$/).map((c) => c.args as number[]).filter((a) => a[0] === view.field.left).map((a) => a[1]).slice(0, lines.length);
+    for (let i = 1; i < ys.length; i++) expect(ys[i - 1] - ys[i]).toBeGreaterThanOrEqual(2 * h.line - 1e-9);
   });
 });
 
@@ -402,6 +450,29 @@ describe("Multipliers in the house look", () => {
     }
   });
 
+  it("fills the HOME tray with one dot a ball that made it, row on row from the floor, and never past its line", () => {
+    expect(homeDots(400, 90, 450, 0)).toMatchObject({ count: 0 });
+    expect(homeDots(0, 90, 450, 5)).toEqual({ perRow: 0, rows: 0, step: 0, count: 0 });
+    const tray = homeDots(400, 90, 450, 37);
+    expect(tray.count).toBe(37);
+    expect(tray.step).toBeGreaterThanOrEqual(HOUSE_HOME_STEP * 450);
+    expect(tray.perRow * tray.step).toBeCloseTo(400, 9);
+    expect(tray.rows * tray.step).toBeLessThanOrEqual(90);
+    expect(homeDots(400, 90, 450, 1e9).count).toBe(tray.perRow * tray.rows);
+    expect(HOUSE_HOME_DOT).toBeLessThan(0.5); // (two dots never touch)
+    const e = engineOf("multipliers");
+    step(e, () => e.getMultipliersView().home >= 12);
+    const view = e.getMultipliersView();
+    const board = view.board!;
+    beginHouse(WORLD.width);
+    const { ctx, g, drawn } = recorder(WORLD.width);
+    drawMultipliersBoard(g, view, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
+    expect(flat(ctx, drawn) && balanced(ctx)).toBe(true);
+    expect(fills(drawn).filter((d) => d.fill === CLIP.vermilion).length).toBe(1);
+    const dots = called(ctx, /^arc$/).map((c) => c.args as number[]).filter((a) => a[1] > board.homeY && a[1] < board.floorY && a[0] > board.left && a[0] < board.right);
+    expect(dots.length).toBeGreaterThanOrEqual(view.home);
+  });
+
   it("draws every ball of the board as one flat disc in the run's ball colour, with tails only while they are few", () => {
     const e = engineOf("multipliers");
     step(e, () => e.getBalls().length >= 60);
@@ -417,13 +488,13 @@ describe("Multipliers in the house look", () => {
     expect(few.drawn.length).toBeGreaterThan(1);
     for (const d of few.drawn) expect([d.fill, d.stroke]).toContain(CLIP.cobalt);
     expect(flat(few.ctx, few.drawn)).toBe(true);
-    // a crowd is its discs: from five balls on, one fill and no stroke
+    // a crowd is its discs: from five balls on, one fill and no tail
     const crowd = recorder(WORLD.width);
     drawMultipliersBalls(crowd.g, balls.slice(0, HOUSE_CROWD_TAILS + 1), options(), -1e9, 1e9);
     expect(crowd.drawn.map((d) => d.name)).toEqual(["fill"]);
     const last = recorder(WORLD.width);
     drawMultipliersBalls(last.g, balls.slice(0, HOUSE_CROWD_TAILS), options(), -1e9, 1e9);
-    expect(last.drawn.some((d) => d.name === "stroke")).toBe(true);
+    expect(last.drawn.map((d) => d.name)).toEqual(Array.from({ length: HOUSE_CROWD_TAILS + 1 }, () => "fill")); // (a tail each, one flat shape, then the discs in one fill)
   });
 
   it("shows no badge and no pill over the board: the balls home are the head block's count and the verdict's result, over the clones they came from", () => {
@@ -459,7 +530,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home }, "0000");');
     expect(canvasSource).toContain("else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));");
     // (a sort that ended with every ball home: the verdict and its whole count through the hold and the remix, so a clip's last frame carries the result)
-    expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });');
+    expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: L.ballsLabel });');
     expect(canvasSource).toContain('else if (csHouse.phase !== "remix") handCounter({ value: String(csHouse.sorted), unit: `/ ${csHouse.total}`, label: sortedLabel });');
     expect(canvasSource).toContain("resultInParts(cvEnd.value, cvEnd.label, cvEnd.unit);");
     expect(canvasSource).toContain("resultInParts(mpEnd.value, mpEnd.label);");

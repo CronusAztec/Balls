@@ -229,21 +229,22 @@ function drawHouseRig(ctx: CanvasRenderingContext2D, view: PendulumView, h: Hous
 }
 
 /**
- * The frame time a finished run has been on screen since its last step (as the polyrhythm's hold clock): the mode stops its
+ * The frame time a finished run has been on screen (as the polyrhythm's hold clock): the mode stops its
  * steps at the end of the last cycle, where the row is back in line, so an age counted in simulation time stands still
  * there. The canvas keeps one clock and hands its ms to the draw, and the closing ring widens on the frames' own time (the
  * caller's `dtMs`: the frame time live, the export's frame time offline, 0 while paused), never the wall clock.
  */
 export class PendulumHoldClock {
   private generation = -1;
-  private tick = -1;
+  private held = false;
   ms = 0;
 
   /** The frame's held ms for `view`, `dtMs` of frame time after the frame before: once per frame, before it is drawn. */
   frame(view: Pick<PendulumView, "finished" | "generation" | "tick">, dtMs: number): number {
-    if (!view.finished || view.generation !== this.generation || view.tick !== this.tick) {
+    // (not by the view's tick: the engine goes on stepping a finished run through its hold, and the tick with it)
+    if (!view.finished || view.generation !== this.generation || !this.held) {
       this.generation = view.generation;
-      this.tick = view.tick;
+      this.held = view.finished;
       this.ms = 0;
     } else if (dtMs > 0) this.ms += dtMs;
     return this.ms;

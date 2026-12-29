@@ -10,6 +10,7 @@ import { DEFAULT_JDM_RHYTHM_LABELS, RunnerLayer, type JdmRhythmRenderOptions } f
 import { journeyHouseBand, journeyHouseColor, journeyHousePlace } from "@/components/simulator/journeyHouseRenderer";
 import { DEFAULT_JOURNEY_LABELS, JourneyLayer, STAGE_GLYPHS, type JourneyRenderOptions } from "@/components/simulator/journeyRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
+import { houseWonGround } from "@/components/simulator/sideHouse";
 import { RUNNER_HOUSE_HURDLE, runnerHouseBeats, runnerHouseBody, runnerHouseMarkColor } from "@/components/simulator/runnerHouseRenderer";
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint } from "@/lib/blueprint";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
@@ -261,13 +262,15 @@ describe("Fight League", () => {
     run(engine, 90, () => engine.getFightLeagueView().finished);
     run(engine, 3);
     const layer = new FightLeagueLayer();
-    const { view, over, head } = fightFrame(engine, true, layer);
+    const { view, rec, over, head } = fightFrame(engine, true, layer);
     const winner = view.fighters.find((f) => f.team === view.winnerTeam)!;
     expect(head!.verdict).toMatchObject({ text: `${winner.row.name} wins.`, swatch: flHouseColor(winner) });
     expect(head!.counter).toEqual({ value: expect.any(String), unit: "s" });
     expect(head!.counter!.value).toMatch(/^\d+\.\d$/);
     expect(layer.verdictTitle).toBe(`${winner.row.name} wins.`); // (the page's status region hears it)
     expect(said(over.drawn)).not.toContain("wins");
+    expect(fills(rec.drawn)).toContain(houseWonGround({ ground: CLIP.ground }, flHouseColor(winner))); // (the winner takes the arena)
+    expect(rec.drawn.filter((d) => d.name === "fill" && d.fill === winner.row.accent && d.alpha < 1)).toEqual([]); // (and no see-through disc stands round it)
   });
 
   it("stays today's picture outside the look: the noir stage with its own title, icons and block", () => {
@@ -319,6 +322,12 @@ describe("the Beat Runner", () => {
     expect(head!.verdict).toMatchObject({ text: "Level complete." });
     expect(head!.counter).toMatchObject({ value: String(view.onBeat), unit: `/ ${view.landings}`, label: "on the beat" });
     expectFlat(rec.ctx, rec.drawn, "runner end");
+    // (the last frame is the run: every landing stands on the ground as a line of its colour, over its own cell of the row)
+    const n = view.course.events.length;
+    for (let i = 0; i < n; i++) {
+      const mark = rec.drawn.filter((d) => d.name === "fillRect" && d.fill === (i < view.cleared ? runnerHouseMarkColor(i, n) : CLIP.ghost));
+      expect(mark.some((d) => Math.abs(Number(d.args[1]) + Number(d.args[3]) - view.field.floorY) < 1e-6 && Number(d.args[3]) > 6 * view.field.unit), `landing ${i}`).toBe(true);
+    }
   });
 
   it("wears the face a visitor chose, in the look too: only the mode's own old face stays out", () => {

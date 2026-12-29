@@ -186,13 +186,6 @@ export function clipLuminance(hex: string): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-/** WCAG contrast of two "#rrggbb" colours. */
-export function clipContrast(a: string, b: string): number {
-  const la = clipLuminance(a);
-  const lb = clipLuminance(b);
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
-
 /** The words' colours on a ground: bone and dim on a dark one, the page's ink and its quiet grey on a light one. */
 export interface ClipInk {
   /** Words and numerals. */

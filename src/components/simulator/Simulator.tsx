@@ -5138,6 +5138,7 @@ export default function Simulator() {
         points: t("Simulator.canvasRacePoints"),
         lapWord: t("Simulator.canvasRaceLapWord"), // --- plate-redesign --- (the race in the house look: the labels over the head block's count)
         leads: t("Simulator.canvasRaceLeads"),
+        locale: hudLocale, // --- plate-redesign --- (the gaps in the page's decimal mark)
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

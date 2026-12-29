@@ -8,6 +8,7 @@
 // of the view.
 import { CLIP, CLIP_SET, CLIP_UNIT, clipMix } from "@/lib/clipLook";
 import { COUNT_BEAT_MS, type RaceView } from "@/lib/physics/modes/race";
+import { hudFixed } from "@/lib/loop/hud"; // (the gaps and the times in the page's decimal mark)
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { TRACK_X0, TRACK_X1, firstRowFrom, type RaceRow, type RaceTrack } from "@/lib/physics/raceTrack";
 import type { Ball } from "@/lib/physics/types";
@@ -15,6 +16,7 @@ import { racerColor } from "@/lib/raceRoster";
 import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, drawHouseWiden, houseStruck } from "./houseEvents";
 import { HOUSE_CROWD_TAILS, drawHouseTail, houseTailFrom } from "./houseFeed";
+import type { HouseView } from "./houseView";
 import type { HouseFrame } from "./ringHouseRenderer";
 import { drawHouseHatch, drawHouseList, houseListRow, houseNamesIn, type HouseListRow } from "./sideHouse";
 
@@ -29,7 +31,7 @@ export const RACE_HOUSE_SWAP = { from: 1.3, to: 2.8, ms: 520 } as const;
 /** The countdown's numeral, as a share of the field's side, and how much larger it is on its beat. */
 export const RACE_HOUSE_COUNT = { size: 0.2, swell: 0.22, ms: 220 } as const;
 /** The podium: the steps' heights (first, second, third), a step's width and the gap between two, the line they stand on and where the rest of the order starts, as shares of the field's side. */
-export const RACE_HOUSE_PODIUM = { steps: [0.26, 0.19, 0.13], width: 0.2, gap: 0.02, base: 0.64, rest: 0.775, restBottom: 0.918, riseMs: 600, clearMs: 400 } as const;
+export const RACE_HOUSE_PODIUM = { steps: [0.36, 0.27, 0.19], width: 0.29, gap: 0.02, base: 0.6, rest: 0.735, restBottom: 0.918, riseMs: 600, clearMs: 400 } as const;
 
 /**
  * The racer colours in the look, by slot. The first eight are the ordered set in its order, as in every contest between
@@ -80,6 +82,22 @@ export function raceHouseShift(view: Pick<RaceView, "track">, standings: boolean
   return (0.5 - (TRACK_X0 + TRACK_X1) / 2) * track.field.size;
 }
 
+/**
+ * With the standings and the map both off the corridor has the square to itself: it is drawn `k` times its size about the
+ * height the camera keeps the leader at (`at`, a share of the side), so a racer's place is read at phone size.
+ */
+export const RACE_HOUSE_ZOOM = { k: 1.3, at: 0.6 } as const;
+
+/** The corridor's view on the scrolled and shifted world (houseView.ts), null while the list or the map stand beside it. */
+export function raceHouseView(view: Pick<RaceView, "track" | "cameraY">, standings: boolean, map: boolean): HouseView | null {
+  const track = view.track;
+  if (!track || standings || map) return null;
+  const { k, at } = RACE_HOUSE_ZOOM;
+  const px = (track.left + track.right) / 2;
+  const py = view.cameraY + track.field.top + at * track.field.size;
+  return { k, x: px - k * px, y: py - k * py };
+}
+
 export interface RaceHouseLook {
   /** The colour of racer `i` (`raceHouseColor()`). */
   colorOf: (i: number) => string;
@@ -88,6 +106,11 @@ export interface RaceHouseLook {
   spriteOf: (i: number) => HTMLCanvasElement | null;
   showTrails: boolean;
   trailThickness: number;
+}
+
+/** Milliseconds as seconds with `decimals` decimals, in the page's style ("0.2", "0,2"); never below zero. */
+function raceSeconds(ms: number, decimals: number, locale?: string): string {
+  return hudFixed(Math.max(0, ms) / 1000, decimals, locale);
 }
 
 function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, ground: string, align: CanvasTextAlign = "center") {
@@ -103,8 +126,8 @@ function words(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 }
 
 /**
- * World space, under the racers: the corridor's walls (the run's start on them), the distance ticks, the gate with its
- * three lights, the lap lines, the finish and the rows in view.
+ * World space, under the racers: the corridor's walls (the run's start on them), the distance ticks, the gate, the
+ * lap lines, the finish and the rows in view.
  */
 export function drawRaceHouseWorld(
   ctx: CanvasRenderingContext2D,
@@ -183,7 +206,7 @@ export function drawRaceHouseWorld(
   ctx.restore();
 }
 
-/** The start gate: a bone bar that slides open into the walls at the gun, and three lights under it, one more a beat. */
+/** The start gate: a bone bar that slides open into the walls at the gun (the count itself is the numeral over the field). */
 function drawGate(ctx: CanvasRenderingContext2D, view: RaceView, track: RaceTrack, h: HouseFrame, t: number) {
   const S = track.field.size;
   const open = Math.max(0, Math.min(1, (t - view.goAtMs) / 300));
@@ -192,27 +215,10 @@ function drawGate(ctx: CanvasRenderingContext2D, view: RaceView, track: RaceTrac
   const half = track.width / 2;
   const w = half * (1 - open);
   ctx.fillStyle = h.color;
-  if (w > 0.5) {
+  if (open === 0) ctx.fillRect(track.left, y - bar / 2, track.width, bar); // (one bar while it is shut: no seam in the middle)
+  else if (w > 0.5) {
     ctx.fillRect(track.left, y - bar / 2, w, bar);
     ctx.fillRect(track.right - w, y - bar / 2, w, bar);
-  }
-  if (view.phase === "countdown" || t - view.goAtMs < 800) {
-    const go = view.phase !== "countdown";
-    const beat = Math.min(2, Math.floor(t / COUNT_BEAT_MS));
-    const q = 0.022 * S;
-    const hair = Math.min(h.hair, 0.3 * q);
-    for (let k = 0; k < 3; k++) {
-      const x = track.left + half + (k - 1) * 1.6 * q - q / 2;
-      const top = y + 0.9 * q; // (under the bar: the grid stands over it)
-      if (go || k <= beat) {
-        ctx.fillStyle = go ? CLIP.viridian : h.color;
-        ctx.fillRect(x, top, q, q);
-      } else {
-        ctx.strokeStyle = CLIP.ghost;
-        ctx.lineWidth = hair;
-        ctx.strokeRect(x + hair / 2, top + hair / 2, q - hair, q - hair);
-      }
-    }
   }
 }
 
@@ -254,20 +260,24 @@ function drawRow(ctx: CanvasRenderingContext2D, row: RaceRow, view: RaceView, tr
     ctx.rect(pad.x0, pad.y0, pad.x1 - pad.x0, ph);
     ctx.clip();
     ctx.strokeStyle = CLIP.amber;
-    ctx.lineWidth = Math.max(1.5, 0.14 * ph) * (1 + 0.9 * struck);
+    const weight = Math.max(1.5, 0.14 * ph) * (1 + 0.9 * struck);
     ctx.lineCap = "butt";
     ctx.lineJoin = "miter";
     const step = 0.9 * ph;
     const shift = ((t / 1000) * 2.5 * ph) % step;
-    ctx.beginPath();
     for (let y = pad.y0 - step + shift; y < pad.y1 + step; y += step) {
+      // (a row thins to nothing as it reaches the pad's edge, so no tips are left over at the clip)
+      const inside = Math.min(1, (y - 0.25 * ph - pad.y0) / (0.2 * ph), (pad.y1 - y - 0.1 * ph) / (0.2 * ph));
+      if (inside <= 0.1) continue;
+      ctx.lineWidth = weight * inside;
+      ctx.beginPath();
       for (let x = pad.x0 + 0.5 * ph; x < pad.x1; x += 1.6 * ph) {
         ctx.moveTo(x - 0.35 * ph, y - 0.25 * ph);
         ctx.lineTo(x, y + 0.1 * ph);
         ctx.lineTo(x + 0.35 * ph, y - 0.25 * ph);
       }
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.restore();
   }
   for (const o of row.obstacles) {
@@ -320,7 +330,7 @@ function drawRow(ctx: CanvasRenderingContext2D, row: RaceRow, view: RaceView, tr
 
 /**
  * World space, the racers, last of the standings first so the leader is on top: a short flat tail (every racer's on a
- * small grid, the leader's alone on a large one), the flat square or disc with the ground round it, its place in the
+ * small grid, the leader's alone on a large one), under every racer, the flat square or disc with the ground round it, its place in the
  * ground colour (or the roster's emoji), a hairline ring round the leader, and one widening ring after a swap.
  */
 export function drawRaceHouseRacers(ctx: CanvasRenderingContext2D, balls: readonly Ball[], view: RaceView, h: HouseFrame, look: RaceHouseLook): void {
@@ -333,22 +343,22 @@ export function drawRaceHouseRacers(ctx: CanvasRenderingContext2D, balls: readon
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
+  const ballOf = (i: number): Ball | undefined => (balls[i] && balls[i].id - base === i ? balls[i] : balls.find((b) => b.id - base === i));
+  // the tails first, so no tail crosses a racer's place
+  for (let k = view.order.length - 1; k >= 0; k--) {
+    const ball = ballOf(view.order[k]);
+    if (!ball || !look.showTrails || ball.trail.length <= 1 || (view.racers > HOUSE_CROWD_TAILS && k !== 0)) continue;
+    const len = ball.trail.length;
+    const trail = ball.trail;
+    const at0 = ball.trailIndex;
+    drawHouseTail(ctx, len, (j) => trail[(at0 + j) % len], ball.radius, look.colorOf(view.order[k]), look.trailThickness, houseTailFrom(len, ball.radius, h.side));
+  }
   for (let k = view.order.length - 1; k >= 0; k--) {
     const i = view.order[k];
-    let ball: Ball | undefined = balls[i];
-    if (!ball || ball.id - base !== i) {
-      ball = undefined;
-      for (const b of balls) if (b.id - base === i) ball = b;
-      if (!ball) continue;
-    }
+    const ball = ballOf(i);
+    if (!ball) continue;
     const color = look.colorOf(i);
     const r = ball.radius;
-    if (look.showTrails && ball.trail.length > 1 && (view.racers <= HOUSE_CROWD_TAILS || k === 0)) {
-      const len = ball.trail.length;
-      const trail = ball.trail;
-      const at0 = ball.trailIndex;
-      drawHouseTail(ctx, len, (j) => trail[(at0 + j) % len], r, color, look.trailThickness, houseTailFrom(len, r, h.side));
-    }
     const half = square ? 0.9 * r : r;
     const rim = Math.max(1, Math.min(h.hair, 0.2 * r));
     ctx.save();
@@ -440,7 +450,7 @@ export function drawRaceHouseStandings(
   view: RaceView,
   h: HouseFrame,
   look: RaceHouseLook,
-  labels: { leader: string; dnf: string; place: (n: number) => string },
+  labels: { leader: string; dnf: string; place: (n: number) => string; locale?: string },
   rows: HouseListRow[],
   insetTop: number,
 ): number {
@@ -455,7 +465,7 @@ export function drawRaceHouseStandings(
     const place = view.place[i];
     row.color = look.colorOf(i);
     row.name = look.nameOf(i);
-    row.value = place < 0 ? labels.dnf : place > 0 ? labels.place(place) : k === 0 ? labels.leader : `+${(Math.max(0, view.gapMs[i]) / 1000).toFixed(1)}`;
+    row.value = place < 0 ? labels.dnf : place > 0 ? labels.place(place) : k === 0 ? labels.leader : `+${raceSeconds(view.gapMs[i], 1, labels.locale)}`;
     row.strong = k === 0 || place > 0;
   }
   return drawHouseList(ctx, rows, n, f.left + 0.03 * S, f.top + 0.03 * S + insetTop, (TRACK_X0 - 0.07) * S, f.bottom - 0.1 * S, h);
@@ -534,7 +544,7 @@ export function drawRaceHousePodium(
   view: RaceView,
   h: HouseFrame,
   look: RaceHouseLook,
-  labels: { dnf: string; place: (n: number) => string },
+  labels: { dnf: string; place: (n: number) => string; locale?: string },
   ageMs: number,
   rest: { firstPlace: number; racers: number[] },
   rows: HouseListRow[],
@@ -568,14 +578,14 @@ export function drawRaceHousePodium(
     const sh = P.steps[slot] * S * ease;
     ctx.fillStyle = h.color;
     ctx.fillRect(x - bw / 2, baseY - sh, bw, sh);
-    if (sh > 0.09 * S) {
-      ctx.font = clipFont(0.07 * S, 800);
+    if (sh > 0.14 * S) {
+      ctx.font = clipFont(0.11 * S, 800);
       ctx.textAlign = "center";
       ctx.fillStyle = h.ground;
-      ctx.fillText(String(slot + 1), x, baseY - sh + 0.055 * S);
+      ctx.fillText(String(slot + 1), x, baseY - sh + 0.08 * S);
     }
     // The racer on its step.
-    const q = 0.042 * S;
+    const q = 0.055 * S;
     const sy = baseY - sh - q - 0.012 * S;
     ctx.fillStyle = look.colorOf(i);
     if (view.settings.shape === "square") ctx.fillRect(x - q, sy - q, 2 * q, 2 * q);
@@ -587,18 +597,18 @@ export function drawRaceHousePodium(
     const sprite = look.spriteOf(i);
     if (sprite) ctx.drawImage(sprite, x - 0.85 * q, sy - 0.85 * q, 1.7 * q, 1.7 * q);
     // Its name and its time under the line.
-    ctx.font = textFont(0.03 * S, 600);
+    ctx.font = textFont(0.035 * S, 600);
     ctx.textAlign = "center";
     ctx.fillStyle = h.color;
-    ctx.fillText(look.nameOf(i), x, baseY + 0.04 * S, bw);
-    ctx.font = textFont(0.026 * S, 500);
+    ctx.fillText(look.nameOf(i), x, baseY + 0.043 * S, bw);
+    ctx.font = textFont(0.0315 * S, 500);
     ctx.fillStyle = CLIP.dim;
-    const time = slot === 0 ? `${(Math.max(0, view.finishMs[i]) / 1000).toFixed(2)} s` : `+${(Math.max(0, view.finishMs[i] - view.finishMs[first]) / 1000).toFixed(1)} s`;
-    fillTabular(ctx, time, x - tabularWidth(ctx, time) / 2, baseY + 0.078 * S, "left");
+    const time = slot === 0 ? `${raceSeconds(view.finishMs[i], 2, labels.locale)} s` : `+${raceSeconds(view.finishMs[i] - view.finishMs[first], 1, labels.locale)} s`;
+    fillTabular(ctx, time, x - tabularWidth(ctx, time) / 2, baseY + 0.086 * S, "left");
   }
   // The line the steps stand on.
   ctx.fillStyle = h.color;
-  ctx.fillRect(f.cx - 1.5 * bw - 2 * P.gap * S, baseY, 3 * bw + 4 * P.gap * S, Math.max(1, h.hair));
+  ctx.fillRect(f.cx - 1.5 * bw - P.gap * S, baseY, 3 * bw + 2 * P.gap * S, Math.max(1, h.hair));
   // The rest of the order: a ruled list, two columns.
   const n = rest.racers.length;
   if (n > 0) {
@@ -606,7 +616,8 @@ export function drawRaceHousePodium(
     const top = f.top + P.rest * S;
     const bottom = f.top + P.restBottom * S;
     const per = Math.max(1, Math.min(Math.ceil(n / 2), Math.floor((bottom - top) / rowH)));
-    const colW = 0.36 * S;
+    const wide = 3 * bw + 2 * P.gap * S; // (as wide as the steps: the words' own margins)
+    const colW = (wide - 2 * P.gap * S) / 2;
     for (let col = 0; col < 2; col++) {
       let count = 0;
       for (let k = col * per; k < n && count < per; k++, count++) {
@@ -615,10 +626,10 @@ export function drawRaceHousePodium(
         const place = view.place[i];
         row.color = look.colorOf(i);
         row.name = `${rest.firstPlace + k}. ${look.nameOf(i)}`;
-        row.value = place < 0 ? labels.dnf : `+${(Math.max(0, place === 0 ? view.gapMs[i] : view.finishMs[i] - view.finishMs[first]) / 1000).toFixed(1)}`;
+        row.value = place < 0 ? labels.dnf : `+${raceSeconds(place === 0 ? view.gapMs[i] : view.finishMs[i] - view.finishMs[first], 1, labels.locale)}`;
         row.strong = place > 0;
       }
-      if (count > 0) drawHouseList(ctx, rows, count, f.left + (0.12 + 0.42 * col) * S, top, colW, bottom + 1, h);
+      if (count > 0) drawHouseList(ctx, rows, count, f.cx - wide / 2 + col * (colW + 2 * P.gap * S), top, colW, bottom + 1, h);
     }
   }
   ctx.restore();

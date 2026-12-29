@@ -10,9 +10,10 @@
  *
  * Draw only, flat: no glow, no gradient, nothing on any clock of its own.
  */
-import { CLIP, CLIP_UNIT, clipSetColor, houseLookDraws, isHouseLook } from "@/lib/clipLook";
+import { CLIP, CLIP_UNIT, clipMix, clipSetColor, houseLookDraws, isHouseLook } from "@/lib/clipLook";
 import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, type HouseWords } from "./houseEvents";
+import { HOUSE_STRIKE, drawHouseStrike, houseSwell } from "./houseFeed";
 import type { HouseFrame } from "./ringHouseRenderer";
 
 /** The words the four modes say in the look (the page's `HouseWords`, each with its English default). */
@@ -131,6 +132,28 @@ export function houseLead(held: ArrayLike<number>, sides: number, leader = -1): 
 /** A hatch line's distance from the next, at 1080. */
 export const HOUSE_HATCH_STEP = 22;
 
+/** How much of the winner's colour lies over the ground at the end of a contest (battleHouseRenderer.ts `BATTLE_HOUSE_WON` is the same step). */
+export const HOUSE_WON = 0.16;
+
+/** The ground a contest's winner takes: one flat colour, the look's ground a step toward the side's. */
+export function houseWonGround(h: Pick<HouseFrame, "ground">, color: string): string {
+  return clipMix(h.ground, color, HOUSE_WON);
+}
+
+/**
+ * The struck walls of a rectangular field (`x0`, `y0`) to (`x1`, `y1`): each swells and settles (houseFeed.ts
+ * `drawHouseStrike()`), and reaches past its ends to the outer edge of the two walls it meets, as heavy as they are at that
+ * moment, so a swollen frame keeps its corners. The ages are simulation ms since each wall's last hit.
+ */
+export function drawHouseWallStrikes(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, ages: { top: number; right: number; bottom: number; left: number }, h: Pick<HouseFrame, "line" | "color">): void {
+  const half = (age: number) => (h.line * (1 + HOUSE_STRIKE.swell * houseSwell(age, HOUSE_STRIKE.ms))) / 2;
+  const [t, r, b, l] = [half(ages.top), half(ages.right), half(ages.bottom), half(ages.left)];
+  drawHouseStrike(ctx, x0 - l, y0, x1 + r, y0, ages.top, h);
+  drawHouseStrike(ctx, x1, y0 - t, x1, y1 + b, ages.right, h);
+  drawHouseStrike(ctx, x0 - l, y1, x1 + r, y1, ages.bottom, h);
+  drawHouseStrike(ctx, x0, y0 - t, x0, y1 + b, ages.left, h);
+}
+
 /**
  * Lost ground: hairlines falling to the left, HOUSE_HATCH_STEP apart at 1080, over the rectangle (x, y, w, h), in the
  * hatch colour. The caller clips to the ground that was lost. The lines hang on the world's own grid (their offset is
@@ -192,7 +215,7 @@ export function drawHouseLives(ctx: CanvasRenderingContext2D, x: number, y: numb
  * A ruled list's type, square and row on a 1080 px side (the row in type sizes), the room it keeps between a name and its
  * number, and how small its names may be set in the narrow face (a share of the type) before the list goes without them.
  */
-export const HOUSE_LIST = { words: 28, square: 18, row: 1.75, gap: 0.4, small: 0.7 } as const;
+export const HOUSE_LIST = { words: 34, square: 22, row: 1.75, gap: 0.4, small: 0.7 } as const;
 
 export interface HouseListRow {
   /** The side's colour (its square). */

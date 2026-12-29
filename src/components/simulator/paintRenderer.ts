@@ -229,6 +229,11 @@ export function drawPaintFull(ctx: CanvasRenderingContext2D, grid: Uint8Array, s
 export const PAINT_HOUSE_RUN = 900;
 /** The pigments the brush is loaded with, in their order: the look's ordered set without bone, the brush's own colour. */
 export const PAINT_HOUSE_PIGMENTS: readonly string[] = CLIP_SET.filter((c) => c !== CLIP.bone);
+/**
+ * The full canvas: the same strokes this much wider lie under the strokes and over the last specks, so a gap closes with a
+ * stroke's own smooth side. The specks alone are round dabs on the coverage's grid: they left a nibbled edge at the rim.
+ */
+export const PAINT_HOUSE_WIDE = 2;
 /** The widest layer kept (device px); past it the strokes are drawn straight onto the canvas every frame. */
 const PAINT_HOUSE_LAYER_PX = 4096;
 
@@ -262,8 +267,9 @@ function paintJoined(points: readonly PaintPoint[], j: number): boolean {
 /**
  * The strokes of points `from` …, flat: a round-ended band as wide as the dab the coverage counts, opaque, in the pigment
  * of each point (`paintHousePigment()`); a point that is not joined to the one before it (the first, a respawn) is one dab.
+ * `wide` widens the band (PAINT_HOUSE_WIDE, the full canvas' strokes under the strokes).
  */
-export function strokePaintHouse(g: HouseLayerContext, points: readonly PaintPoint[], from: number) {
+export function strokePaintHouse(g: HouseLayerContext, points: readonly PaintPoint[], from: number, wide = 1) {
   g.globalAlpha = 1;
   g.lineCap = "round";
   g.lineJoin = "round";
@@ -273,12 +279,12 @@ export function strokePaintHouse(g: HouseLayerContext, points: readonly PaintPoi
     if (j === 0 || !paintJoined(points, j)) {
       g.fillStyle = pigment;
       g.beginPath();
-      g.arc(pt.x, pt.y, pt.r, 0, TWO_PI);
+      g.arc(pt.x, pt.y, wide * pt.r, 0, TWO_PI);
       g.fill();
       continue;
     }
     g.strokeStyle = pigment;
-    g.lineWidth = 2 * pt.r;
+    g.lineWidth = 2 * wide * pt.r;
     g.beginPath();
     g.moveTo(points[j - 1].x, points[j - 1].y);
     g.lineTo(pt.x, pt.y);
@@ -301,7 +307,10 @@ export class PaintHouseLayer {
   private key = "";
   private px = 0;
 
-  constructor(private readonly makeCanvas: (size: number) => HouseLayerCanvas = defaultHouseCanvas) {}
+  constructor(
+    private readonly makeCanvas: (size: number) => HouseLayerCanvas = defaultHouseCanvas,
+    private readonly wide = 1,
+  ) {}
 
   draw(ctx: CanvasRenderingContext2D, points: readonly PaintPoint[], generation: number, cx: number, cy: number, R: number, dpr: number, h: Pick<HouseFrame, "line">) {
     const inside = Math.max(0, R - h.line / 2);
@@ -316,7 +325,7 @@ export class PaintHouseLayer {
     ctx.clip();
     if (!(px <= PAINT_HOUSE_LAYER_PX)) {
       this.release();
-      strokePaintHouse(ctx, points, 0);
+      strokePaintHouse(ctx, points, 0, this.wide);
       ctx.restore();
       return;
     }
@@ -342,7 +351,7 @@ export class PaintHouseLayer {
     }
     if (this.stamped < points.length) {
       g.setTransform(dpr, 0, 0, dpr, -ox * dpr, -oy * dpr);
-      strokePaintHouse(g, points, this.stamped);
+      strokePaintHouse(g, points, this.stamped, this.wide);
       this.stamped = points.length;
     }
     ctx.drawImage(this.layer as unknown as CanvasImageSource, ox, oy, px / dpr, px / dpr);

@@ -340,6 +340,8 @@ export const PORTAL_HOUSE = {
   /** How much deeper a pad swells at a jump (lines), and how broad the jump's line is (lines). */
   swell: 2.6,
   beam: 4.5,
+  /** Where the jump's line bends: this share of the way from the ring's middle to the middle between its two pads (1: a straight line). */
+  bow: 0.55,
   /** How long the jump's line and its one ring last (simulation ms), and how far the ring widens (a share of the square's side). */
   beamMs: 500,
   /** The share of its life the jump line stays whole, before it leaves the entry pad. */
@@ -424,8 +426,9 @@ function drawPortalsHouse(ctx: CanvasRenderingContext2D, portals: readonly Porta
     drawHousePad(ctx, o, h, p.angleA, p.halfWidth, depth, color);
     drawHousePad(ctx, o, h, p.angleB, p.halfWidth, depth, color);
   }
-  // the jump: one flat line in the pair's pigment from the pad the ball went into to its twin; it stays whole, then leaves
-  // the entry pad and follows the ball out
+  // the jump: one flat line in the pair's pigment from the pad the ball went into to its twin, bowed into the ring, so the
+  // line between two neighbours does not lie on the ring itself; it stays whole, then leaves the entry pad and follows the
+  // ball out
   if (jumpAge >= 0 && jumpAge < PORTAL_HOUSE.beamMs) {
     const gone = portalHouseBeamGone(jumpAge);
     const r = o.radius - h.line / 2;
@@ -436,9 +439,17 @@ function drawPortalsHouse(ctx: CanvasRenderingContext2D, portals: readonly Porta
     ctx.strokeStyle = portalHousePigment(jump.portal);
     ctx.lineCap = "round";
     ctx.lineWidth = PORTAL_HOUSE.beam * h.line;
+    const bx = o.cx + PORTAL_HOUSE.bow * ((fx + tx) / 2 - o.cx);
+    const by = o.cy + PORTAL_HOUSE.bow * ((fy + ty) / 2 - o.cy);
+    // (what is left of the curve from `gone` on: its start, and its bend moved the same share of the way to its end)
+    const u = 1 - gone;
+    // (inside the ring's outer edge: the line's round ends lie in the pads and do not bulge out of the ring)
     ctx.beginPath();
-    ctx.moveTo(fx + (tx - fx) * gone, fy + (ty - fy) * gone);
-    ctx.lineTo(tx, ty);
+    ctx.arc(o.cx, o.cy, o.radius + h.line / 2, 0, TWO_PI);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(u * u * fx + 2 * u * gone * bx + gone * gone * tx, u * u * fy + 2 * u * gone * by + gone * gone * ty);
+    ctx.quadraticCurveTo(u * bx + gone * tx, u * by + gone * ty, tx, ty);
     ctx.stroke();
   }
   ctx.restore();

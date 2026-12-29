@@ -2,12 +2,12 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawChaosFan, fanHouseColor } from "@/components/simulator/chaosFanRenderer";
-import { DP_HOUSE_RING, DP_HOUSE_ROD, DP_HOUSE_START, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
+import { DP_HOUSE_RING, DP_HOUSE_ROD, DP_HOUSE_START, DP_HOUSE_TRAIL_SHARE, dpHouseColor, drawDoublePendulumBodies, drawDoublePendulumFlash, drawDoublePendulumStrings, drawDoublePendulumTrails, type DoublePendulumRenderOptions } from "@/components/simulator/doublePendulumRenderer";
 import { EF_HOUSE_BALL, EF_HOUSE_PATHS, EF_HOUSE_TAIL_SHARE, EllipseFociLayer, ellipseHouseVerdict, type EllipseFociRenderOptions } from "@/components/simulator/ellipseFociRenderer";
 import { HOOPS_HOUSE_LINE, HoopsLayer, hoopsHouseAllUp, hoopsHouseColor, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseLine, hoopsHouseRate } from "@/components/simulator/hoopsRenderer";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseNoteColor, housePlayed, houseSeconds, houseSettle } from "@/components/simulator/houseEvents";
 import { HOUSE_START } from "@/components/simulator/houseFeed";
-import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, ORB_HOUSE_START, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown } from "@/components/simulator/orbGridRenderer";
+import { DEFAULT_ORB_GRID_LABELS, ORB_HOUSE_EDGE, ORB_HOUSE_START, OrbGridLayer, orbCountdownMs, orbGridBanner, orbHouseColor, orbHouseColors, orbInPhaseShown, projectPoint } from "@/components/simulator/orbGridRenderer";
 import { drawMetronomeBar, drawMetronomeDots, houseBeatColor, type BeatState, type MetroBox } from "@/components/simulator/orbRhythmRenderer";
 import { PENDULUM_HOUSE_RING, PENDULUM_HOUSE_RING_MS, PendulumHoldClock, drawPendulumBobs, drawPendulumChordFlash, drawPendulumRig, drawPendulumTrails, pendulumHouseAlignAgeMs, pendulumHouseCloses, pendulumHouseColor, pendulumHouseTailSec, trailWindowSec, type PendulumRenderOptions } from "@/components/simulator/pendulumRenderer";
 import { drawPolyrhythmAlignFlash, drawPolyrhythmStage, drawPolyrhythmVoices, polyHouseColor, type PolyrhythmRenderOptions } from "@/components/simulator/polyrhythmRenderer";
@@ -205,6 +205,11 @@ describe("Pendulum Wave in the house look", () => {
     expect(clock.frame({ finished: true, generation: 1, tick: 9 }, 16)).toBe(16);
     expect(clock.frame({ finished: true, generation: 1, tick: 9 }, 0)).toBe(16);
     expect(clock.frame({ finished: true, generation: 2, tick: 9 }, 16)).toBe(0);
+    // (the engine steps on through a clip's hold, and the mode's tick with it: the held time counts on, or the ring stood still)
+    expect(clock.frame({ finished: true, generation: 2, tick: 10 }, 16)).toBe(16);
+    expect(clock.frame({ finished: true, generation: 2, tick: 11 }, 16)).toBe(32);
+    expect(clock.frame({ finished: false, generation: 2, tick: 1 }, 16)).toBe(0);
+    expect(clock.frame({ finished: true, generation: 2, tick: 2 }, 16)).toBe(0);
 
     const engine = engineOf(START.pendulum);
     const h = beginHouse(SIDE);
@@ -348,8 +353,9 @@ describe("Double Pendulum in the house look", () => {
     for (let p = 0; p < count; p++) expect(fills(drawn), `pendulum ${p}`).toContain(dpHouseColor(p, count));
     // the rods: bone, at a share of the line weight
     expect(drawn.some((d) => d.name === "stroke" && d.stroke === CLIP.bone && Math.abs(d.width - DP_HOUSE_ROD * h.line) < 1e-9)).toBe(true);
-    // the trails: flat, in the played tone of each pendulum's colour
-    for (let p = 0; p < count; p++) expect(fills(drawn), `trail ${p}`).toContain(housePlayed(dpHouseColor(p, count), h.ground));
+    // the trails: flat, in a tone of each pendulum's colour (a quarter into the ground)
+    expect(DP_HOUSE_TRAIL_SHARE).toBe(0.25);
+    for (let p = 0; p < count; p++) expect(fills(drawn), `trail ${p}`).toContain(housePlayed(dpHouseColor(p, count), h.ground, DP_HOUSE_TRAIL_SHARE));
     // the strings wait in the look's waiting tone
     expect(strokes(drawn)).toContain(h.waiting);
   });
@@ -364,7 +370,7 @@ describe("Double Pendulum in the house look", () => {
       expectFlat(ctx, drawn, `the strings at ${runMs} ms`);
       return { h, lines: drawn.filter((d) => d.name === "stroke") };
     };
-    expect([DP_HOUSE_START, DP_HOUSE_RING]).toEqual([0.5, 1.4]);
+    expect([DP_HOUSE_START, DP_HOUSE_RING]).toEqual([0.5, 0.8]);
     const rest = strings(Infinity);
     expect(rest.lines.length).toBeGreaterThan(3);
     expect(new Set(rest.lines.map((d) => d.stroke))).toEqual(new Set([rest.h.waiting]));
@@ -374,7 +380,7 @@ describe("Double Pendulum in the house look", () => {
     const struck = strings(100);
     expect(struck.lines.length).toBe(rest.lines.length);
     expect(new Set(struck.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, struck.h.waiting, 0.5)]));
-    for (const d of struck.lines) expect(d.width).toBeCloseTo(weight * (1 + 1.4 * 0.5), 9);
+    for (const d of struck.lines) expect(d.width).toBeCloseTo(weight * (1 + 0.8 * 0.5), 9);
     // settling, and settled
     const mid = strings(HOUSE_START.hold + HOUSE_START.ms / 2);
     expect(new Set(mid.lines.map((d) => d.stroke))).toEqual(new Set([houseSettle(CLIP.bone, mid.h.waiting, 0.125)]));
@@ -480,6 +486,37 @@ describe("Bouncing Orbs in the house look", () => {
     expect(edges.length).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeGreaterThan(0);
     expect(ORB_HOUSE_EDGE).toBeLessThan(0.3);
+  });
+
+  it("stands in the middle of the square, between the highest hop and the slab's near corner, however the field is turned", () => {
+    for (const turn of ["", "&ogRot=10", "&ogO=1", "&ogE=50", "&ogE=5", "&ogModel=decay"]) {
+      const engine = engineOf(`${START.orbGrid}${turn}`);
+      const view = engine.getOrbGridView();
+      if (turn.includes("decay")) expect(view.model).toBe("decay");
+      if (turn.includes("ogE")) expect(view.settings.elevation).toBe(Number(turn.split("=")[1]));
+      const layer = new OrbGridLayer();
+      const own = layer.camera(view, SIDE, SIDE, 0).cy;
+      beginHouse(SIDE);
+      const cam = layer.camera(view, SIDE, SIDE, 0);
+      const cy = cam.cy;
+      expect(cy, turn).toBeLessThan(own);
+      expect(layer.camera(view, SIDE, SIDE, 9000).cy, turn).toBe(cy); // (still for the whole run)
+      // nothing of it leaves the square: every orb at the top of its hop, and the slab's near side
+      const hop = view.model === "rhythm" ? view.apex : view.drop;
+      const pt = { x: 0, y: 0, depth: 0, scale: 0 };
+      let top = Infinity;
+      for (let i = 0; i < view.count; i++) top = Math.min(top, projectPoint(cam, view.layout!.x[i], view.layout!.y[i], hop[i] + 2 * view.radius[i], pt).y);
+      expect(top, turn).toBeGreaterThan(0);
+      // a field that stands still has as much of the square over its highest hop as under the slab (drawn from its outermost orbs)
+      if (!turn.includes("ogO")) {
+        let low = -Infinity;
+        for (let i = 0; i < view.count; i++) low = Math.max(low, projectPoint(cam, view.layout!.x[i], view.layout!.y[i], -0.05, pt).y);
+        expect(SIDE - low - top, turn).toBeGreaterThan(0);
+        expect(SIDE - low - top, turn).toBeLessThan(0.04 * SIDE); // (the slab's margin past them)
+      }
+      endHouse();
+      expect(layer.camera(view, SIDE, SIDE, 0).cy, turn).toBe(own); // (every other look has the camera it had)
+    }
   });
 
   it("is struck once as the run starts: the slab's outline bone and ORB_HOUSE_START hairs heavier for a moment, the plate's too", () => {
@@ -683,6 +720,29 @@ describe("Chord Stars in the house look", () => {
     run(engine, 2);
     const later = frame(engine, layer);
     expect(later.ctx.calls.filter((c) => c.name === "arc" && (c.args[2] as number) > rim * 1.001).length).toBe(0);
+  });
+
+  it("rests the circle under the closed stars up to the clip's last frame, and strikes it as the next cycle starts", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.starChords);
+    const layer = new StarChordsLayer();
+    const period = engine.getStarChordsView().periodSec;
+    const circle = () => {
+      const h = beginHouse(SIDE, undefined, undefined, engine.getElapsedMs(), engine.getLoopSeams());
+      const { drawn, view } = frame(engine, layer);
+      return { struck: h.struck, phase: view.phase, width: drawn.filter((d) => d.name === "stroke" && d.stroke === CLIP.bone)[0].width };
+    };
+    run(engine, 0.1);
+    expect(circle()).toEqual({ struck: 1, phase: "draw", width: 4 * clipLine(SIDE) });
+    run(engine, period - 0.1 - 2 / 60);
+    const last = circle();
+    expect(last.phase).not.toBe("draw");
+    expect(last.struck).toBeGreaterThan(0.8);
+    expect(last.width).toBeCloseTo(clipLine(SIDE), 9);
+    run(engine, 0.1);
+    const next = circle();
+    expect(next.phase).toBe("draw");
+    expect(next.width).toBeCloseTo(4 * clipLine(SIDE), 9);
   });
 
   it("holds the closed stars to the end of the cycle, under the verdict", () => {

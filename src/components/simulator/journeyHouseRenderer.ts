@@ -19,6 +19,7 @@
 import type { BullseyeStage } from "@/lib/physics/journey/bullseye";
 import { BULLSEYE_BANDS } from "@/lib/physics/journey/bullseye";
 import type { FunnelStage } from "@/lib/physics/journey/funnel";
+import type { HomeStage } from "@/lib/physics/journey/home";
 import type { RingsStage } from "@/lib/physics/journey/rings";
 import type { JourneyView } from "@/lib/physics/modes/journey";
 import { segmentEndpoints, type Obstacle, type SegmentEnds } from "@/lib/physics/obstacles";
@@ -51,6 +52,25 @@ export function journeyHousePlace(view: Pick<JourneyView, "stages" | "active">, 
   if (Math.max(y, y1) < stage.bounds.top) return -1;
   if (Math.min(y, y1) > stage.bounds.bottom) return 1;
   return 0;
+}
+
+/** The last stage: where the ground the ball lands on is set (a share of the visible field from its top), and how long the way there takes (simulation ms). */
+export const JOURNEY_HOUSE_HOME = { ground: 0.9, ms: 1100 } as const;
+
+/**
+ * The world offset the look draws a frame at: the journey's own camera, but in the last stage, which is shorter than the view.
+ * There the camera centres the stage and leaves a third of the picture empty under the door, so the world is set down until its
+ * ground stands at the picture's foot and the stage just left fills the top. Draw only; the camera itself is the engine's.
+ */
+export function journeyHouseCamera(view: Pick<JourneyView, "stages" | "active" | "field" | "cameraY" | "bannerAtMs" | "timeMs">): number {
+  const f = view.field;
+  const stage = view.stages[view.active];
+  if (!f || !stage || stage.kind !== "home") return view.cameraY;
+  const ground = (stage as HomeStage).groundY;
+  const rest = (stage.bounds.top + stage.bounds.bottom) / 2 - f.height / 2 - f.top; // (where the engine's camera comes to rest: the stage in the middle)
+  const down = Math.max(0, JOURNEY_HOUSE_HOME.ground * f.height + f.top - (ground - rest));
+  const u = Math.max(0, Math.min(1, (view.timeMs - view.bannerAtMs) / JOURNEY_HOUSE_HOME.ms));
+  return view.cameraY - down * u * u * (3 - 2 * u);
 }
 
 /** The colour of a line at that place: the wall colour, waiting, or the ghost. */

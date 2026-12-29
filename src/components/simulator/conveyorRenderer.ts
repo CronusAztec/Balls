@@ -299,11 +299,12 @@ function drawEffectsHouse(ctx: CanvasRenderingContext2D, view: ConveyorView, h: 
 
 /**
  * The house look's counter of the view's arena, as the head block takes it: the number counted, "/ of how many" and the
- * word over them ("out", "loaded", "landed"), with the bowl's spilled balls and the frozen ones after the word.
+ * word over them ("out", "loaded", "landed"), with the bowl's spilled balls and the frozen ones after the word. Under the
+ * rings' "All out." the word is `balls`, or it would be said twice.
  */
-export function conveyorHouseCounter(view: ConveyorView, labels: ConveyorLabels): { value: string; unit: string; label: string } {
+export function conveyorHouseCounter(view: ConveyorView, labels: ConveyorLabels, balls?: string): { value: string; unit: string; label: string } {
   const count = conveyorCount(view, labels);
-  let label = count.word;
+  let label = balls && view.settings.arena === "rings" && !view.timedOut ? balls : count.word;
   if (view.settings.arena === "bowl" && view.overflow > 0) label = `${label} · ${labels.spilled(view.overflow)}`;
   if (view.settings.freeze && view.frozen > 0) label = `${label} · ${labels.frozen(view.frozen)}`;
   return { value: String(count.n), unit: `/ ${count.of}`, label };

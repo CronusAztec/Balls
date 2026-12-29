@@ -13,7 +13,8 @@ import { clipFont, sentenceCase } from "./clipType";
 import { drawLandClaimHouseBand, drawLandClaimHouseBodies, landClaimHouseBlocks, LAND_CLAIM_HOUSE_ROWS } from "./landClaimHouseRenderer";
 import { houseSeconds } from "./houseEvents";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
-import { houseLead, houseSideColor, houseSideName, sideWords } from "./sideHouse";
+import { CLIP } from "@/lib/clipLook";
+import { houseLead, houseSideColor, houseSideName, houseWonGround, sideWords } from "./sideHouse";
 
 /**
  * Canvas drawing of Land Claim (feature land-claim; lib/physics/modes/landClaim.ts), one `LandClaimLayer` per draw loop,
@@ -235,6 +236,10 @@ export class LandClaimLayer {
   private neutralA = NEUTRAL_A;
   private neutralB = NEUTRAL_B;
   private readonly houseColor = (team: number) => this.colorOf(team);
+  /** The end: the winner keeps its colour, the others go to the ghost colour. */
+  private houseEnd(winner: number) {
+    return (team: number) => (team === winner ? this.colorOf(team) : CLIP.ghost);
+  }
   private readonly houseName = (team: number) => this.nameOf(team);
 
   /** The house look's frame when this battle is drawn in it: the wall layout here, the pyramid by its own layer, which reads the same frame. */
@@ -333,7 +338,9 @@ export class LandClaimLayer {
   private refreshLooks(view: LandClaimView, o: LandClaimRenderOptions) {
     // --- plate-redesign --- (the house look: a side takes the ordered set's colour and its name; a roster's own stay)
     const h = this.houseOf();
-    const house = h ? `${h.ground}|${h.color}` : "";
+    // (at the end the winner takes the ground, as in the other contests: the wall layout's floor a step toward its colour)
+    const won = h && view.finished && !view.pyramid ? view.verdict.winner : -1;
+    const house = h ? `${h.ground}|${h.color}|${won}` : "";
     const sideNames = h ? sideWords().names : null;
     if (o.roster === this.lookRoster && view.teams === this.lookTeams && o.labels === this.lookLabels && house === this.lookHouse && sideNames === this.lookNames) return;
     this.lookRoster = o.roster;
@@ -342,7 +349,8 @@ export class LandClaimLayer {
     this.lookHouse = house;
     this.lookNames = sideNames;
     const blocks = h ? landClaimHouseBlocks(h) : null;
-    this.floorColor = blocks ? blocks.floor : FLOOR;
+    const wonEntry = won >= 0 && won < o.roster.length ? o.roster[won] : null;
+    this.floorColor = h && won >= 0 ? houseWonGround(h, houseSideColor(won, wonEntry ? wonEntry.color : null)) : blocks ? blocks.floor : FLOOR;
     this.neutralA = blocks ? blocks.neutralA : NEUTRAL_A;
     this.neutralB = blocks ? blocks.neutralB : NEUTRAL_B;
     let key = `${view.teams}${view.pyramid ? "p" : ""}|${house}|${sideNames ? sideNames.join(",") : ""}`; // (--- land-claim-pyramid --- a pyramid alone plays yellow)
@@ -826,7 +834,7 @@ export class LandClaimLayer {
     const h = this.houseOf();
     if (h) {
       this.lod = 2;
-      drawLandClaimHouseBodies(ctx, balls, teams, h, this.houseColor);
+      drawLandClaimHouseBodies(ctx, balls, teams, h, view.finished && view.verdict.winner >= 0 ? this.houseEnd(view.verdict.winner) : this.houseColor);
       return;
     }
     ctx.save();

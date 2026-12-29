@@ -4,7 +4,7 @@ import { frequencyToMidi } from "@/lib/audio/scales";
 import { BEAT_MACHINE_LOOKS } from "@/lib/physics/beatMachine"; // --- stage-fill ---
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
-import { drawHouseDisc, drawHouseTaper, houseNoteColor, houseSettle, houseStruck, houseSwell, pitchShare } from "./houseEvents"; // --- plate-redesign ---
+import { drawHouseDisc, drawHouseTaper, houseNoteColor, housePlayed, houseSettle, houseStruck, houseSwell, pitchShare } from "./houseEvents"; // --- plate-redesign ---
 import { houseStartWeight } from "./houseFeed"; // --- plate-redesign --- (the run's start on the tubes)
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -121,7 +121,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
  * rail in bone at the look's weight, the lift, its rungs and the tubes 3 px guides. A key waits in the waiting bone, the
  * key of the next note is bone, and a struck key is the event: its note's colour by the ramp (vermilion the lowest bar,
  * through amber, to bone the highest) at full strength, swelling, with one 3 px ring from where the marble struck, and it
- * settles. A marble is a flat disc in its key's note colour, its trail a flat taper. The staircase follows the same rules:
+ * settles to a quiet tone of that colour: the row fills with the tune as it is played, and the last frame shows it. A marble is a flat disc in its key's note colour, its trail a flat taper. The staircase follows the same rules:
  * bone steps that wait, the landed step in its note's colour, one vermilion ball.
  */
 /** How much a struck key (or a landed step) swells, and how long its settling takes (s). */
@@ -137,6 +137,36 @@ export function beatMachineShares(hz: readonly number[]): number[] {
     if (f > high) high = f;
   }
   return hz.map((f) => pitchShare(f, low, high));
+}
+
+/** How far a key that has sounded sinks from its note's colour into the ground (houseEvents.ts `housePlayed()`): little enough that amber does not turn brown and the key's letter reads. */
+export const BM_HOUSE_PLAYED = 0.25;
+
+/** The most the marble machine is enlarged in the house look, and the room it keeps to the square's sides and to its top and bottom (shares of the side; the sides': the head block's own margin). */
+export const BM_HOUSE_ZOOM = { most: 1.4, side: 64 / 1080, top: 0.035, bottom: 0.075 } as const;
+
+/**
+ * How the canvas draws the marble machine larger in the house look (houseView.ts: p' = k p + (x, y); null: as it is). Its
+ * layout keeps room round it for the old stage's title, its lights and its dots; here the head block has the words, so the
+ * machine is as wide as they are set. The staircase keeps its place: its panel is its frame. Draw only.
+ */
+export function beatMachineHouseZoom(view: Pick<BeatMachineView, "plan" | "frame">, side: number): { k: number; x: number; y: number } | null {
+  const m = view.plan.marbles;
+  const f = view.frame;
+  if (!m || !(side > 0) || !(f.scale > 0)) return null;
+  const rail = 1.7 * m.radius;
+  const wx = (u: number) => f.cx + (u - f.ux) * f.scale;
+  const wy = (w: number) => f.cy + (w - f.uy) * f.scale;
+  const left = wx(Math.min(m.floorLeft, m.liftX - rail));
+  const right = wx(Math.max(m.floorRight, m.liftX + rail));
+  const top = wy(m.railY - m.radius);
+  const bottom = wy(m.floorY);
+  if (!(right > left) || !(bottom > top)) return null;
+  const Z = BM_HOUSE_ZOOM;
+  const k = Math.min(Z.most, ((1 - 2 * Z.side) * side) / (right - left), ((1 - Z.top - Z.bottom) * side) / (bottom - top));
+  if (!(k > 1.02)) return null;
+  const midY = f.cy + ((Z.top - Z.bottom) / 2) * side; // (the page's square is centred on the frame's own middle)
+  return { k, x: f.cx - (k * (left + right)) / 2, y: midY - (k * (top + bottom)) / 2 };
 }
 // --- end plate-redesign ---
 
@@ -329,11 +359,12 @@ export class BeatMachineLayer {
     this.rungsDrawn = rungs;
     // the tubes: guides, each with a bone cap (the run's start: the guides are struck once, bone and heavier for a moment)
     const half = r + 0.003;
-    ctx.lineWidth = houseStartWeight(h.hair, h.struck);
+    const guide = houseStartWeight(h.hair, h.struck);
+    ctx.lineWidth = guide;
     ctx.beginPath();
     for (const tube of m.tubes) {
-      const l = this.wx(view, tube.x - half) - 0.5 * h.hair;
-      const rr = this.wx(view, tube.x + half) + 0.5 * h.hair;
+      const l = this.wx(view, tube.x - half) - 0.5 * guide; // (the weight goes outwards: the marbles keep their room)
+      const rr = this.wx(view, tube.x + half) + 0.5 * guide;
       const top = this.wy(view, tube.topY);
       const bottom = this.wy(view, tube.exitY + r);
       ctx.moveTo(l, top);
@@ -386,8 +417,12 @@ export class BeatMachineLayer {
       const note = houseNoteColor(shares[b] ?? 0.5);
       ctx.beginPath();
       roundRect(ctx, x, y, w, tall, 0.18 * w);
-      // (the run's start: every key is struck once, bone for a moment before it waits)
-      ctx.fillStyle = struck > 0 ? houseSettle(note, h.waiting, struck) : b === this.nextKey ? h.color : houseSettle(h.color, h.waiting, h.struck);
+      // (the run's start: every key is struck once, bone for a moment before it waits; at a loop's end the keys that have
+      // sounded are struck in their notes' colours, so the last frame shows the tune)
+      const sounded = view.lastNoteSec[b] >= 0;
+      const rest = sounded ? housePlayed(note, h.ground, BM_HOUSE_PLAYED) : h.waiting; // (a key that has sounded keeps a tone of its note)
+      const next = b === this.nextKey && !(sounded && h.struck > 0); // (at a loop's end no key waits for a marble: all show their notes)
+      ctx.fillStyle = struck > 0 ? houseSettle(note, rest, struck) : next ? h.color : houseSettle(sounded ? note : h.color, rest, h.struck);
       ctx.fill();
       if (labels.length > b && tall > 14) {
         ctx.fillStyle = h.ground;

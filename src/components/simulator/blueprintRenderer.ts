@@ -580,8 +580,9 @@ export class BlueprintLayer {
         o.palette = blueprintHousePalette(palette);
         o.colorBy = bp.tiles.pitchBy === "col" ? "col" : "row";
         o.lineWidth = undefined;
+        o.house = house;
         const paintTiles = (g: CanvasRenderingContext2D) => this.tiles.drawStanding(g, w.tiles, o);
-        if (!this.tileLayer.draw(ctx, w.cx, w.cy, w.R + 4, `house|${this.staticSerial}|${w.width}x${w.height}|${w.cx},${w.cy},${w.R}`, String(w.tiles.version), paintTiles)) paintTiles(ctx);
+        if (!this.tileLayer.draw(ctx, w.cx, w.cy, w.R + 4, `house|${house.ground}|${house.hair}|${this.staticSerial}|${w.width}x${w.height}|${w.cx},${w.cy},${w.R}`, String(w.tiles.version), paintTiles)) paintTiles(ctx);
         this.tiles.drawTransients(ctx, w.tiles, o);
       }
       drawBlueprintHouseWalls(ctx, view, house, lw);
@@ -602,6 +603,7 @@ export class BlueprintLayer {
       o.palette = palette;
       o.colorBy = bp.tiles.pitchBy === "col" ? "col" : "row";
       o.lineWidth = undefined;
+      o.house = null; // --- plate-redesign ---
       const paintTiles = (g: CanvasRenderingContext2D) => this.tiles.drawStanding(g, w.tiles, o);
       if (!this.tileLayer.draw(ctx, w.cx, w.cy, w.R + 4, geom, String(w.tiles.version), paintTiles)) paintTiles(ctx);
       this.tiles.drawTransients(ctx, w.tiles, o);
