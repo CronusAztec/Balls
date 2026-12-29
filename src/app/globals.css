@@ -624,6 +624,22 @@ dialog.ui-dialog[open] {
   animation: var(--animate-dialog-in);
 }
 
+/* --- plate-redesign --- the studio's notes column: how deep its foot fades (see .stage-notes) */
+@property --notes-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes notes-fade {
+  from,
+  85% {
+    --notes-fade: 24px;
+  }
+  to {
+    --notes-fade: 0px;
+  }
+}
+
 /* --- review fix (ui-i18n) --- honour "reduce motion": no smooth scrolling, and CSS animations and transitions finish at once
    (the canvas renderers decide for themselves, e.g. the String Battle renderer tones its flashes down). */
 @media (prefers-reduced-motion: reduce) {
@@ -1349,6 +1365,15 @@ dialog.ui-dialog[open] {
       padding-bottom: 24px;
       mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
     }
+    /* (a mode with more rows than the frame is high: the foot fades while there is more to scroll to, and is whole at the end.
+       The column's own scroll drives it, so a column that fits has no fade) */
+    @supports (animation-timeline: scroll(self)) {
+      .stage-notes:not(:has(.run-end-notes, .export-result-notes)) {
+        mask-image: linear-gradient(to bottom, #000 calc(100% - var(--notes-fade)), transparent);
+        animation: notes-fade linear;
+        animation-timeline: scroll(self);
+      }
+    }
     .stage-clock {
       display: flex;
       align-items: center;
@@ -1542,6 +1567,21 @@ dialog.ui-dialog[open] {
     padding-block: 2px 0;
     color: var(--color-ink-2);
     font-size: var(--text-sm);
+  }
+  /* (a laptop's 768 px: the notes column holds its last line, today's run, whole) */
+  @media (width >= 1024px) and (height < 800px) {
+    .stage-notes .stage-state {
+      margin-top: 6px;
+    }
+    .stage-notes .studio-finder {
+      margin-top: 12px;
+    }
+    .stage-notes .studio-finder-go {
+      margin-top: 8px;
+    }
+    .stage-notes .studio-notes {
+      padding-top: 6px;
+    }
   }
   @media (width >= 1024px) {
     .studio-transport {

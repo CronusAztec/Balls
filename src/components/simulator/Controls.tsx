@@ -586,7 +586,7 @@ export default function Controls(props: ControlsProps) {
     // --- gerald-multipliers ---
     multipliers: t("modeMultipliers"),
     // --- jdm-double-pendulum ---
-    doublePendulum: t("modeDoublePendulum"),
+    doublePendulum: words("Modes.doublePendulum.name"), // --- plate-redesign --- (the name the notes column beside the panel gives it)
     // --- jdm-illusions ---
     illusion: t("modeIllusion"),
     // --- odd-string-battle ---
@@ -596,7 +596,7 @@ export default function Controls(props: ControlsProps) {
     // --- jdm-race ---
     race: t("modeRace"),
     // --- jdm-arena-games ---
-    battle: t("modeBattle"),
+    battle: words("Modes.battle.name"), // --- plate-redesign --- (as above)
     ctf: t("modeCtf"),
     // --- jdm-rhythm-runner ---
     runner: t("modeRunner"),

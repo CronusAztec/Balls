@@ -157,7 +157,7 @@ describe("the made clip and the Mode block name the Mode Lab game as the strip d
       expect(announce(locale, modeLab, 30), locale).toContain(modeLab);
     }
     // every other mode keeps its words: the announcement the mode's name (as "Clip ready: Lines, 30 seconds" always said), the
-    // Mode block the panel's own name of the mode (Battle Royale, not the strip's Square Battle Royale)
+    // Mode block the title it is handed
     expect(announce("en", message(en, `${stageWordsKey(defaultSettings("lines"), hasIn(en))}.name`), 30)).toBe("Clip ready: Lines, 30 seconds");
     expect(blockTitle(en, defaultSettings("battle"), en.Controls.modeBattle)).toBe("Battle Royale");
   });

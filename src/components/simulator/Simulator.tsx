@@ -165,7 +165,7 @@ import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { flClipStore } from "@/lib/audio/flClips"; // --- fl-overhaul --- (Stage 4) the custom clips, on this device only
 import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOver, withArenaSeeds } from "@/lib/splitScreen";
 import { clipFindTarget, clipPacingFindSec, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
-import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
+import { pageDecimal, withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import { cardLinkPatch, modeChangeStart, notePlainLook, plainLookKept, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
@@ -4607,13 +4607,13 @@ export default function Simulator() {
   const labels = useMemo<CanvasLabels>(() => {
     const fill = (key: string, vars: Record<string, string | number>) => {
       let text = t(key);
-      for (const [k, v] of Object.entries(vars)) text = text.replace(`[${k}]`, String(v));
+      for (const [k, v] of Object.entries(vars)) text = text.replace(`[${k}]`, pageDecimal(v, locale)); // --- plate-redesign --- (a second as "17,3" in Polish and Spanish)
       return text;
     };
     return {
       escaped: t("Simulator.canvasEscaped"),
       // --- end-banner --- (the end lines count in the page's language: "1 teleport", "2 teleports", "5 cykli")
-      ringsOut: (rings, seconds) => t("Simulator.canvasRingsOut", { rings, time: seconds }),
+      ringsOut: (rings, seconds) => said("Simulator.canvasRingsOut", { rings, time: seconds }),
       ringsLeft: t("Simulator.canvasRingsLeft"), // --- plate-redesign --- (the head block's label over the ring counter)
       frozenLabel: t("Simulator.canvasFrozenLabel"), // --- plate-redesign --- (the labels over the ring family's other counters)
       segmentsLeft: t("Simulator.canvasSegmentsLeft"),
@@ -4627,9 +4627,9 @@ export default function Simulator() {
       hitInOrderLabel: (total) => t("Simulator.canvasHitInOrderLabel", { total }),
       locale: hudLocale, // --- plate-redesign --- (the head block's sentence case and decimal mark)
       growFull: t("Simulator.canvasGrowFull"), // --- grow-fill-clip ---
-      growFullSub: (seconds) => t("Simulator.canvasGrowFullSub", { seconds }),
+      growFullSub: (seconds) => said("Simulator.canvasGrowFullSub", { seconds }),
       swarmFull: (count) => t("Simulator.canvasSwarmFull", { count }), // --- multiply-race ---
-      swarmFullSub: (seconds) => t("Simulator.canvasSwarmFullSub", { seconds }),
+      swarmFullSub: (seconds) => said("Simulator.canvasSwarmFullSub", { seconds }),
       afterFrozenBalls: (n) => t("Simulator.canvasAfterFrozenBalls", { count: n }),
       frozenCount: (n) => fill("Simulator.canvasFrozenCount", { count: n }),
       painted: (pct) => fill("Simulator.canvasPainted", { pct }),
@@ -4637,7 +4637,7 @@ export default function Simulator() {
       afterTeleports: (n) => t("Simulator.canvasAfterTeleports", { count: n }),
       portalTeleports: (n) => t("Simulator.canvasPortalTeleports", { count: n }), // --- portal-charges ---
       paintFull: t("Simulator.canvasPaintFull"), // --- paint-full ---
-      paintFullSub: (seconds) => t("Simulator.canvasPaintFullSub", { seconds }),
+      paintFullSub: (seconds) => said("Simulator.canvasPaintFullSub", { seconds }),
       linesCount: (count, total) => t("Simulator.canvasLinesCount", { count, total }), // --- string-art ---
       linesDone: t("Simulator.canvasLinesDone"),
       linesDoneSub: (n) => t("Simulator.canvasLinesDoneSub", { count: n }),
@@ -4784,7 +4784,7 @@ export default function Simulator() {
         layersLeft: (n) => fill("Simulator.canvasPlLayersLeft", { count: n }),
         layersLabel: t("Simulator.canvasPlLayersLabel"), // --- plate-redesign --- (the label over the head block's counter)
         freedom: t("Simulator.canvasPlFreedom"),
-        freedomSub: (hits, seconds) => t("Simulator.canvasPlFreedomSub", { hits, seconds }),
+        freedomSub: (hits, seconds) => said("Simulator.canvasPlFreedomSub", { hits, seconds }),
       },
       // --- jdm-arena-games ---
       arena: {
@@ -4847,7 +4847,7 @@ export default function Simulator() {
         },
         home: t("Journey.canvasHome"),
         homeTitle: t("Journey.canvasHomeTitle"),
-        homeSub: (stages, seconds, score) => (score > 0 ? t("Journey.canvasHomeSubScore", { stages, seconds, score }) : t("Journey.canvasHomeSub", { stages, seconds })),
+        homeSub: (stages, seconds, score) => (score > 0 ? said("Journey.canvasHomeSubScore", { stages, seconds, score }) : said("Journey.canvasHomeSub", { stages, seconds })),
         score: (points) => fill("Journey.canvasScore", { points }),
       },
       // --- gerald-bullseye ---
@@ -4871,7 +4871,7 @@ export default function Simulator() {
         top: t("MergeRing.canvasTop"),
         tier: (k) => t(`MergeRing.tier${Math.max(1, Math.min(10, k))}`),
         finalTitle: t("MergeRing.canvasFinal"),
-        finalSub: (merges, seconds) => t("MergeRing.canvasFinalSub", { merges, seconds }),
+        finalSub: (merges, seconds) => said("MergeRing.canvasFinalSub", { merges, seconds }),
         overflowTitle: t("MergeRing.canvasOverflow"),
         overflowSub: (top, merges) => t("MergeRing.canvasOverflowSub", { top, merges }),
         topTier: t("MergeRing.canvasTopTier"), // --- plate-redesign --- (the head block's counter and result)
@@ -4945,12 +4945,12 @@ export default function Simulator() {
         // (ICU plurals: `n` picks the form, `count` is shown as the account writes it – "1089", no grouping)
         hud: (count) => t("OrbGrid.canvasHud", { n: Number(count), count }),
         settledTitle: t("OrbGrid.canvasSettled"),
-        settledSub: (count, seconds) => t("OrbGrid.canvasSettledSub", { n: Number(count), count, seconds }),
+        settledSub: (count, seconds) => said("OrbGrid.canvasSettledSub", { n: Number(count), count, seconds }),
         timeTitle: t("OrbGrid.canvasTime"),
         timeSub: (settled, count) => t("OrbGrid.canvasTimeSub", { settled, count }),
         // --- orb-rhythm --- the IN PHASE banner and a rhythm clip that ends between two of them
         phaseTitle: t("OrbGrid.canvasPhase"),
-        phaseSub: (count, seconds) => t("OrbGrid.canvasPhaseSub", { n: Number(count), count, seconds }),
+        phaseSub: (count, seconds) => said("OrbGrid.canvasPhaseSub", { n: Number(count), count, seconds }),
         rhythmTimeSub: (cycle) => t("OrbGrid.canvasRhythmTimeSub", { cycle }),
       },
       // --- odd-maze ---
@@ -5119,7 +5119,7 @@ export default function Simulator() {
         fits: t("PerfectFit.canvasFits"),
       },
     };
-  }, [t, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);
+  }, [t, said, locale, pfNumber /* --- perfect-fit --- */, hudLocale /* --- plate-redesign --- */]);
 
   // --- gerald-faces --- what the canvas needs to draw the ball characters, and the cat chirp through the ToneGenerator
   const characterRender = useMemo(
@@ -5279,7 +5279,7 @@ export default function Simulator() {
   const clipCheckPanel: ClipCheckPanelProps | undefined =
     finderShown && settings.arenaCount < 2 && !dailyOn && !handPlayed ? { run: checkClip, stamp: `${settingsStamp}|${pinnedSeed}`, disabled: isRecording || isSearching || fastRunning || batchRender.running || !engineReady } : undefined;
   // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
-  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
+  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : said("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
   // --- plate-redesign --- the stage's parts, placed by width below: the strip, what follows a finished run, the Find block
   // and the notes. From 1024 px they are the notes column beside the frame; below, the notes sheet
@@ -5768,7 +5768,7 @@ export default function Simulator() {
           {finderShown ? (
             <Button variant="secondary" size={barSize} onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
               <span data-word="find" className="data-[word-off]:sr-only">
-                {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
+                {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : said("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
             </Button>
           ) : (

@@ -39,6 +39,8 @@ describe("numbers in the page's own way", () => {
       const t = withPageNumbers(createTranslator({ locale: l, messages: messages(l) }) as unknown as (key: string, values?: Record<string, unknown>) => string, l);
       expect(t("Simulator.runOver", { seconds: "28.4" }).endsWith(over), l).toBe(true);
       expect(t("Controls.findDurationSimulation", { duration: 18 }), l).toContain(l === "en" ? "18s" : `18${NBSP}s`);
+      expect(t("Controls.findDurationSimulation", { duration: 27.5 }), l).toContain(l === "en" ? "27.5s" : `27,5${NBSP}s`);
+      expect(t("Simulator.canvasRingsOut", { rings: 7, time: "17.3" }), l).toContain(l === "en" ? "17.3s" : "17,3 s");
     }
   });
 

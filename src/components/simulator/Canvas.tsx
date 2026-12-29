@@ -3615,7 +3615,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (glassView) modeTopHud = Math.max(modeTopHud, drawGlassOverlay(ctx, glassView, glassRender));
       // --- jdm-race --- standings, mini-map, callouts, the countdown, the podium and the cup table (screen space, part of the recording);
       // live, below the page's buttons over a nearly square canvas
-      if (raceView) raceLayer.drawOverlay(ctx, raceView, raceRef.current, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0, !p.isPaused && p.isStarted ? frameMs : 0);
+      if (raceView) raceLayer.drawOverlay(ctx, raceView, raceRef.current, 0, !p.isPaused && p.isStarted ? frameMs : 0);
       // --- jdm-illusions --- Circle Illusion: the alignment / reveal flash, the paint counter and "REVEALED!" (screen space, part of the recording).
       if (illusionView) {
         const IL = labelsRef.current ?? DEFAULT_LABELS;
@@ -3626,37 +3626,37 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // --- odd-power-layers --- Power Layers: the corner badge, the rule pills and the layers left (screen space, part of the recording).
       if (plView) modeTopHud = Math.max(modeTopHud, plLayer.drawOverlay(ctx, plView, (labelsRef.current ?? DEFAULT_LABELS).powerLayers ?? DEFAULT_POWER_LAYERS_LABELS)); // --- review fix (modes-gerald-odd) --- (the pills' bottom)
       // --- gerald-vortex --- Sound Vortex: the title and the swallowed counter (screen space, part of the recording).
-      if (vortexView) vortexLayer.drawOverlay(ctx, vortexView, (labelsRef.current ?? DEFAULT_LABELS).vortex ?? DEFAULT_VORTEX_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0, !!loopHudRef.current /* --- funnel-spin --- (the ring release's words are the HUD's) */);
+      if (vortexView) vortexLayer.drawOverlay(ctx, vortexView, (labelsRef.current ?? DEFAULT_LABELS).vortex ?? DEFAULT_VORTEX_LABELS, 0, !!loopHudRef.current /* --- funnel-spin --- (the ring release's words are the HUD's) */);
       // --- gerald-journey --- Journey: the stage banner, the mini-map, the clock and the score (screen space, part of the recording).
       // (--- templates --- AI studio step 4b: none of them with its overlay switched off)
       if (journeyView && p.journeyHud) journeyLayer.drawOverlay(ctx, journeyView, (labelsRef.current ?? DEFAULT_LABELS).journey ?? DEFAULT_JOURNEY_LABELS);
       // --- gerald-bullseye --- Bullseye: the shot counter, the running total and BULLSEYE! (screen space, part of the recording).
-      if (bullseyeView) bullseyeLayer.drawOverlay(ctx, bullseyeView, (labelsRef.current ?? DEFAULT_LABELS).bullseye ?? DEFAULT_BULLSEYE_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0);
+      if (bullseyeView) bullseyeLayer.drawOverlay(ctx, bullseyeView, (labelsRef.current ?? DEFAULT_LABELS).bullseye ?? DEFAULT_BULLSEYE_LABELS, 0);
       // --- merge-ring --- Merge Ring: the merge counter, the top tier, the ladder and the caption (screen space, part of the recording).
-      if (mergeRingView) mergeRingLayer.drawOverlay(ctx, mergeRingView, (labelsRef.current ?? DEFAULT_LABELS).mergeRing ?? DEFAULT_MERGE_RING_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0);
+      if (mergeRingView) mergeRingLayer.drawOverlay(ctx, mergeRingView, (labelsRef.current ?? DEFAULT_LABELS).mergeRing ?? DEFAULT_MERGE_RING_LABELS, 0);
       // --- spiral-glass --- Spiral Glass: the tiles left, the progress ring and the caption (screen space, part of the recording).
       // (--- templates --- AI studio step 4b: none of them with its overlay switched off; the badge and GLASS CLEARED stay)
-      if (spiralGlassView && p.sgHud) spiralGlassLayer.drawOverlay(ctx, spiralGlassView, (labelsRef.current ?? DEFAULT_LABELS).spiralGlass ?? DEFAULT_SPIRAL_GLASS_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0);
+      if (spiralGlassView && p.sgHud) spiralGlassLayer.drawOverlay(ctx, spiralGlassView, (labelsRef.current ?? DEFAULT_LABELS).spiralGlass ?? DEFAULT_SPIRAL_GLASS_LABELS, 0);
       // --- song-ring --- Song Ring: the count of the notes lit and the caption under it, in the hub (screen space, part of the recording).
       if (songRingView) songRingLayer.drawOverlay(ctx, songRingView, (labelsRef.current ?? DEFAULT_LABELS).songRing ?? DEFAULT_SONG_RING_LABELS);
       // --- sand-plate --- Sand Plate: the note dots under the plate, rising with the scale (screen space, part of the recording).
       if (sandPlateView) sandPlateLayer.drawOverlay(ctx, sandPlateView);
       // --- blueprint --- Mode Lab: the title, the HUD counters, the clock, ARENA FULL and the end banner (screen space, part of the recording).
       // (--- review fix (blueprint) --- a recorded or exported frame keeps the HUD inside the square: the clip is the square alone)
-      if (blueprintView) blueprintLayer.drawOverlay(ctx, blueprintView, (labelsRef.current ?? DEFAULT_LABELS).blueprint ?? DEFAULT_BLUEPRINT_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0, recordingRef.current || !!offline);
+      if (blueprintView) blueprintLayer.drawOverlay(ctx, blueprintView, (labelsRef.current ?? DEFAULT_LABELS).blueprint ?? DEFAULT_BLUEPRINT_LABELS, 0, recordingRef.current || !!offline);
       // --- gerald-conveyor --- Conveyor Belt: the title and the counter (screen space, part of the recording).
-      if (conveyorView) conveyorLayer.drawOverlay(ctx, conveyorView, (labelsRef.current ?? DEFAULT_LABELS).conveyor ?? DEFAULT_CONVEYOR_LABELS, size.width, size.height, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0);
+      if (conveyorView) conveyorLayer.drawOverlay(ctx, conveyorView, (labelsRef.current ?? DEFAULT_LABELS).conveyor ?? DEFAULT_CONVEYOR_LABELS, size.width, size.height, 0);
       // --- beat-drop --- Beat Drop: the title, the tempo, the landings and the bar's beats (screen space, part of the recording)
-      if (bdView) bdLayer.drawOverlay(ctx, bdView, (labelsRef.current ?? DEFAULT_LABELS).beatDrop ?? DEFAULT_BEAT_DROP_LABELS, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0);
+      if (bdView) bdLayer.drawOverlay(ctx, bdView, (labelsRef.current ?? DEFAULT_LABELS).beatDrop ?? DEFAULT_BEAT_DROP_LABELS, 0);
       // --- jdm-arena-games --- the scoreboard band, the "CAPTURE!" banner and the winner banner with confetti (screen space, part of the recording).
       if (arenaView) arenaLayer.drawOverlay(ctx, size.width, size.height, arenaView, arenaRender);
       // --- jdm-rhythm-runner --- progress, tempo, attempts and LEVEL COMPLETE! / score, lives, MISS! and GAME OVER (screen space,
       // part of the recording; live, below the page's buttons over a nearly square canvas)
-      if (rrView) rrLayer.drawOverlay(ctx, rrView, (labelsRef.current ?? DEFAULT_LABELS).jdmRhythm ?? DEFAULT_JDM_RHYTHM_LABELS, jrRender, !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 40 : 0);
+      if (rrView) rrLayer.drawOverlay(ctx, rrView, (labelsRef.current ?? DEFAULT_LABELS).jdmRhythm ?? DEFAULT_JDM_RHYTHM_LABELS, jrRender, 0);
       if (pdView) pdLayer.drawOverlay(ctx, pdView, (labelsRef.current ?? DEFAULT_LABELS).jdmRhythm ?? DEFAULT_JDM_RHYTHM_LABELS, recordingRef.current || !!offline); // (--- paddle-look --- review fix: no AUTO tag in a clip)
-      // --- teams --- live, a canvas about as wide as it is tall has the page's Restart / Pause buttons over its top corners:
-      // the scoreboard moves below them (the multipliers HUD, drawn before it, keeps clear of where it will be)
-      const teamInset = !recordingRef.current && (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0;
+      // --- plate-redesign --- no button stands over the stage any more (they are in the bar below it), so a
+      // run's words and boards lie where a recording has them: no room kept free at the top or the foot of a live canvas
+      const teamInset = 0;
       // --- gerald-multipliers --- stat badges, SLOW-MO and the HOME counter, inside the square the recorder crops to (so exports
       // have them), clear of the teams' scoreboard in a top corner of the same square
       multHudTop = -1;
@@ -3672,8 +3672,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const realTimeBadge = realTimeLive && frameBudget.slow;
       if (unlimitedView.on || realTimeBadge) {
         const sq = Math.min(size.width, size.height);
-        const liveInset = !recordingRef.current ? 52 : 0; // live: above the playback-speed buttons (never in a recording, which crops them away)
-        unlimitedLayer.drawHud(ctx, unlimitedView, frameBudget, (labelsRef.current ?? DEFAULT_LABELS).unlimited ?? DEFAULT_UNLIMITED_LABELS, cx - sq / 2, cy - sq / 2, sq, time, liveInset, realTimeBadge);
+        unlimitedLayer.drawHud(ctx, unlimitedView, frameBudget, (labelsRef.current ?? DEFAULT_LABELS).unlimited ?? DEFAULT_UNLIMITED_LABELS, cx - sq / 2, cy - sq / 2, sq, time, 0, realTimeBadge);
       }
       // --- uncap-all --- the fastest ball's speed (and Numbers overflowed) while the run is extreme: a value its engine reads
       // past its slider, a Bounciness that grew the rebounds past the old ×3, an obstacle kick past the old cap – the engine's
@@ -3686,7 +3685,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       if (orbView) uncapInfo.show = false; // --- orb-grid --- (the orbs have no ball speed to read out: the placeholder ball stands still)
       if (uncapInfo.show) {
         const sq = Math.min(size.width, size.height);
-        drawUncapHud(ctx, uncapInfo, (labelsRef.current ?? DEFAULT_LABELS).uncap ?? DEFAULT_UNCAP_LABELS, cx - sq / 2, cy - sq / 2, sq, !recordingRef.current ? 52 : 0);
+        drawUncapHud(ctx, uncapInfo, (labelsRef.current ?? DEFAULT_LABELS).uncap ?? DEFAULT_UNCAP_LABELS, cx - sq / 2, cy - sq / 2, sq, 0);
       }
 
       // --- odd-string-battle --- the warning badge, the WEB DOMINION HUD and – without a roster (the teams banner takes over) – the winner banner
@@ -4361,9 +4360,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         if (house) loopHudPictureRef.current = 1; // --- plate-redesign --- (no lines around the picture: the head block has its own room)
         if (!recordingRef.current && !house) {
-          const liveTop = (size.width - Math.min(size.width, size.height)) / 2 < 170 ? 52 : 0;
           const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
-          const hudLayout = loopHudLiveLayout(size.width, size.height, cy, Math.min(ring, Math.min(size.width, size.height) / 2), liveTop);
+          const hudLayout = loopHudLiveLayout(size.width, size.height, cy, Math.min(ring, Math.min(size.width, size.height) / 2));
           if (hudFrame.topBand && modeTopHud > 0) stackLoopHudBelow(hudLayout, modeTopHud); // --- low-findings-2 --- (under Land Claim's band, never over it)
           drawLoopHud(ctx, size.width, hudFrame, hudLayout);
           loopHudBands(hudLayout, hudFrame, loopHudLive);
@@ -4427,7 +4425,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       const captionOptions = captionsRef.current;
       if (captionOptions) {
         const side = Math.min(size.width, size.height);
-        const live = !recordingRef.current && (size.width - side) / 2 < 170;
         const exportSize = recordingRef.current ? exportSizeRef.current : null;
         if (exportSize && (p.topText || p.bottomText)) {
           recordingTextLayout(exportSize.width, exportSize.height, p.textSize, exportText);
@@ -4435,8 +4432,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
         captionView.width = size.width;
         captionView.height = size.height;
-        captionView.insetTop = live ? 52 : 0;
-        captionView.insetBottom = live ? 56 : 0;
+        captionView.insetTop = 0;
+        captionView.insetBottom = 0;
         // --- viral-bot --- an arena game's scoreboard band (the top HUD_BAND of the square) is the top captions' limit too
         const arenaHudBottom = arenaView?.field ? (size.height - side) / 2 + HUD_BAND * side : 0;
         edgeTextBounds(edgeLines, Math.max(teamLayer.isActive() ? teamLayer.scoreboardBottom : 0, arenaHudBottom, modeTopHud), captionView); // --- review fix (modes-gerald-odd) --- (the mode's top HUD)
@@ -4454,19 +4451,18 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       } else captionLayer.clear();
 
       // --- bounce-math --- "Show values": the ball that bounced last and every rule's fire count, inside the recorded square (so
-      // clips have it) – in its bottom-left corner above the page's buttons, the bottom text and the song bar, or in the top-right
-      // corner below the page's buttons, the scoreboard, SLOW-MO and the top text while bottom captions are on screen
+      // clips have it) – in its bottom-left corner above the bottom text and the song bar, or in the top-right
+      // corner below the scoreboard, SLOW-MO and the top text while bottom captions are on screen
       {
         const bmView = engine.getBounceMathView();
         if (bmView.active && bmView.showValues) {
           const side = Math.min(size.width, size.height);
-          const live = !recordingRef.current && (size.width - side) / 2 < 170;
-          let bottom = cy + side / 2 - (live ? 56 : 0);
+          let bottom = cy + side / 2;
           if (p.bottomText) bottom = Math.min(bottom, edgeLines.bottomY - 0.75 * edgeLines.fontSize);
           if (songProgressRef.current !== null) bottom = Math.min(bottom, size.height - 14);
           if (multBoard) bottom = Math.min(bottom, cy + side / 2 - 0.025 * side - 1.5 * Math.max(16, 0.06 * side) - 6); // (above the multipliers board's HOME counter)
           const slowMo = multView.active && multView.dilation < 1 ? 0.025 * side + 1.6 * Math.max(11, 0.034 * side) + 6 : 0;
-          const top = Math.max(cy - side / 2 + (live ? 52 : 0) + slowMo, teamLayer.isActive() ? teamLayer.scoreboardBottom + 6 : 0, p.topText ? edgeLines.topY + 0.75 * edgeLines.fontSize : 0);
+          const top = Math.max(cy - side / 2 + slowMo, teamLayer.isActive() ? teamLayer.scoreboardBottom + 6 : 0, p.topText ? edgeLines.topY + 0.75 * edgeLines.fontSize : 0);
           const bmLabels = (labelsRef.current ?? DEFAULT_LABELS).bounceMath ?? DEFAULT_BOUNCE_MATH_LABELS;
           bmLayer.drawHud(ctx, bmView, bmLabels, { x0: cx - side / 2, y0: cy - side / 2, side, bottom, top, toTop: captionLayer.usesBottom }, engine.getElapsedMs());
         } else bmLayer.drawn = false;
@@ -5042,7 +5038,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         liveSquare.y0 = cy - sq / 2;
         liveSquare.side = sq;
         const recording = recordingRef.current;
-        const titleInset = !recording && (size.width - sq) / 2 < 170 ? 52 : 0;
+        const titleInset = 0;
         hud.topBand(modeTopHud);
         if (teamLayer.isActive() && teamLayer.scoreboardRect(ctx, size.width, size.height, teamInset, liveBoard)) hud.block(liveBoard.x, liveBoard.y, liveBoard.w, liveBoard.h);
         if (arenaView?.field) hud.topBand(liveSquare.y0 + HUD_BAND * sq);
@@ -5060,9 +5056,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (rrView && rrLayer.endBanner.shown) hud.block(rrLayer.endBanner.rect.x, rrLayer.endBanner.rect.y, rrLayer.endBanner.rect.w, rrLayer.endBanner.rect.h);
         if (pdView && pdLayer.endBanner.shown) hud.block(pdLayer.endBanner.rect.x, pdLayer.endBanner.rect.y, pdLayer.endBanner.rect.w, pdLayer.endBanner.rect.h);
         if (lcView && lcLayer.endBanner.shown) hud.block(lcLayer.endBanner.rect.x, lcLayer.endBanner.rect.y, lcLayer.endBanner.rect.w, lcLayer.endBanner.rect.h);
-        if (unlimitedView.on) noteCornerReadouts(hud, liveSquare, true, (unlimitedView.full ? 1 : 0) + (frameBudget.slow ? 1 : 0) + (unlimitedView.crowd > 0 ? 1 : 0), recording ? 0 : 52);
-        else if (realTimeBadge) noteCornerReadouts(hud, liveSquare, true, 1, recording ? 0 : 52); // --- slow-motion --- (the real-time badge alone)
-        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapInfo.rescued > 0 ? 2 : 1, recording ? 0 : 52);
+        if (unlimitedView.on) noteCornerReadouts(hud, liveSquare, true, (unlimitedView.full ? 1 : 0) + (frameBudget.slow ? 1 : 0) + (unlimitedView.crowd > 0 ? 1 : 0), 0);
+        else if (realTimeBadge) noteCornerReadouts(hud, liveSquare, true, 1, 0); // --- slow-motion --- (the real-time badge alone)
+        if (uncapInfo.show) noteCornerReadouts(hud, liveSquare, false, uncapInfo.rescued > 0 ? 2 : 1, 0);
         if (journeyView && p.journeyHud) noteJourneyHud(hud, journeyView.field); // (--- templates --- AI studio step 4b: none switched off)
         if (raceView) noteRaceHud(hud, raceView, raceRef.current, titleInset);
         if (multBoard) noteHomeCounter(hud, liveSquare);
@@ -5087,7 +5083,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (songRingView) songRingLayer.noteHud(hud); // --- song-ring --- (the count in the hub; the mode has no title block)
         if (sandPlateView) sandPlateLayer.noteHud(hud); // --- sand-plate --- (the note dots under the plate; the mode has no title block)
         if (blueprintView) blueprintLayer.noteHud(hud, liveSquare, titleInset); // --- blueprint --- (the title, the HUD counters, the clock and ARENA FULL)
-        if (rrView) noteRhythmBand(hud, liveSquare, !recording && (size.width - sq) / 2 < 170 ? 40 : 0, "runner");
+        if (rrView) noteRhythmBand(hud, liveSquare, 0, "runner");
         if (pdView) noteRhythmBand(hud, liveSquare, 0, "paddle");
         if (captionLayer.usesTop) hud.topBand(captionLayer.stackEdges.top);
         // --- fl-card-badge --- (B-g3 review) with Fight League's end card holding the strip under the boxes, the bottom captions (kept

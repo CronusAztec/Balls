@@ -455,9 +455,8 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         if (next !== bannerText) bannerSince = now;
         bannerText = next;
       }
-      // Live, a canvas about as wide as it is tall has the page's buttons over its corners: the labels keep clear of them.
-      // (--- plate-redesign --- the house look's stage has no buttons over it, and its names are small where words stand under them)
-      const live = !house && !recordingRef.current && ((W - side) / 2) * k < 170;
+      // (--- plate-redesign --- nothing of the page stands over the stage any more: live, the labels, the captions and the badge
+      // lie where a recording has them)
       for (let i = 0; i < n; i++) {
         const vp = viewports[i];
         const strip = house && splitTile(vp.width, vp.height).strip;
@@ -475,7 +474,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const w = ctx.measureText(text).width + 2 * pad + dot + 0.4 * fs;
         const h = 1.6 * fs;
         const x = vp.x + edge;
-        const y = bottomRow ? vp.y + vp.height - edge - h - (live ? 56 : 0) : vp.y + edge + (live && vp.y <= oy + 1 ? 52 : 0);
+        const y = bottomRow ? vp.y + vp.height - edge - h : vp.y + edge;
         liveHud.block(x, y, w, h); // --- watermark-everywhere --- (the badge keeps clear of the arena labels)
         // --- plate-redesign --- a flat plate, turned over for the arena that came first
         ctx.fillStyle = place === 0 ? CLIP.bone : clipAlpha(CLIP.ground, 0.72);
@@ -552,14 +551,13 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       const captionOptions = p.captions ?? null;
       const playing = !p.isPaused && !!p.isStarted;
       if (captionOptions && sp.engines[0]) {
-        const live = !house && !recordingRef.current && ((W - side) / 2) * k < 170;
         const exportSize = recordingRef.current ? exportSizeRef.current : null;
         if (exportSize && (hasTop || hasBottom)) {
           recordingTextLayout(exportSize.width, exportSize.height, p.textSize ?? 1, exportText);
           exportEdgeTextLines(exportText, exportSize.width, exportSize.height, side, oy, hasTop, hasBottom, edgeLines);
         }
-        captionView.insetTop = live ? 52 : 0;
-        captionView.insetBottom = live ? 56 : 0;
+        captionView.insetTop = 0;
+        captionView.insetBottom = 0;
         edgeTextBounds(edgeLines, 0, captionView);
         captionView.dtMs = playing ? dt : 0;
         captionView.clipTimeSec = recordingRef.current ? Math.max(0, now - clipStartRef.current - Math.max(0, slowLagOf(slots, n) - clipLag0Ref.current)) / 1000 : -1; // --- review fix (modes-gerald-odd) --- (on the run's pace)
@@ -568,9 +566,8 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         if (stageHead && captionLayer.head.hook && !(p.loopHud?.house?.title ?? p.houseHook?.title)?.trim()) stageHead.hook = capitalFirst(plainWords(captionLayer.head.hook, locale), locale); // --- plate-redesign ---
       } else captionLayer.clear();
 
-      // --- slow-motion --- (review fix) the real-time badge, once for the race, where the page's canvas draws it (live, above the
-      // playback-speed buttons; never in a recording, which crops them away)
-      const badgeInset = !recordingRef.current ? 52 : 0;
+      // --- slow-motion --- (review fix) the real-time badge, once for the race, where the page's canvas draws it 
+      const badgeInset = 0;
       const realTimeBadge = realTime && raceBadge.draw(ctx, p.labels?.unlimited ?? DEFAULT_UNLIMITED_LABELS, ox, oy, side, now, badgeInset);
 
       // --- plate-redesign --- the race's hook on the live stage, as Canvas.tsx draws a run's: in the bar above the square where
