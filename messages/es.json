@@ -6252,7 +6252,7 @@
       "continueLast": "Sigue donde lo dejaste",
       "closeSettings": "Cerrar los ajustes",
       "paletteTitle": "Buscar ajustes, grupos y modos",
-      "palettePlaceholder": "Ir a un ajuste, un grupo o un modo…",
+      "palettePlaceholder": "Ajuste, grupo o modo…",
       "paletteSections": "Grupos",
       "paletteControls": "Ajustes",
       "paletteEmpty": "Nada coincide con «{query}».",

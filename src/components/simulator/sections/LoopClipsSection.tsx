@@ -48,7 +48,7 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
   return (
     <Searchable search={search} matches={matches} labelKey="loopClips">
       <details className="space-y-2" data-testid="loop-clips" data-loop-clips={loaded}>
-        <summary className="text-md text-ink-2 flex items-center cursor-pointer">
+        <summary className="text-md text-ink-2 flex items-center cursor-pointer [@media(pointer:coarse)]:min-h-11">
           {t("loopClips")}
           {loaded > 0 && <span className="ml-2 num text-xs text-ink-3">{loaded}</span>}
           <Tooltip text={t("loopClipsTip")} />

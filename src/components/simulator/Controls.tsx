@@ -1690,7 +1690,7 @@ export default function Controls(props: ControlsProps) {
     if (!id) return;
     scrollTo.current = null;
     if (id === "mode") return;
-    document.getElementById(`studio-block-${id}`)?.scrollIntoView({ block: "nearest" });
+    showBlock(document.getElementById(`studio-block-${id}`));
     // --- review fix (panel-basics) --- a button that goes with the opening (the starter's step 3) hands the focus to the block
     if (focusBlock.current === id) document.querySelector<HTMLElement>(`#studio-block-${id} > h2`)?.focus({ preventScroll: true });
     focusBlock.current = null;
@@ -1749,6 +1749,7 @@ export default function Controls(props: ControlsProps) {
       const desk = root.querySelector<HTMLElement>(".studio-desk");
       const area = frame?.parentElement;
       if (!frame || !world || !transport || !desk || !area || !frame.offsetHeight) return;
+      if (root.dataset.keyboard === "search") return; // (the sheet stands over the frame then: it stays as it was)
       // (what the frame shows of the world: no wider and no taller than the world's own box)
       const seenW = Math.min(frame.offsetWidth, world.offsetWidth || frame.offsetWidth);
       const seenH = Math.min(frame.offsetHeight, world.offsetHeight || frame.offsetHeight);
@@ -1845,7 +1846,10 @@ export default function Controls(props: ControlsProps) {
   // --- plate-redesign --- the on-screen keyboard: what it covers of the screen's foot (visualViewport), as --studio-kb on the
   // studio. The open sheet stands on the keyboard then, the rail gives way under it and the frame fits what is left
   // (globals.css), and the field that has the focus is brought into view inside the sheet's own scroll.
+  // While the panel's search field is typed in, the sheet takes the frame's and the bar's room too (data-keyboard="search"):
+  // between the field and the keyboard no result was left in view.
   const [keyboard, setKeyboard] = useState(0);
+  const [keyboardSearch, setKeyboardSearch] = useState(false);
   useEffect(() => {
     const view = window.visualViewport;
     if (!view || !(phone || side)) {
@@ -1857,6 +1861,7 @@ export default function Controls(props: ControlsProps) {
       // (a browser bar that comes and goes is no keyboard: 120 px and more, with a text field in the studio's desk focused)
       const field = document.activeElement instanceof HTMLElement && !!document.activeElement.closest(".studio-desk") && document.activeElement.matches("input, textarea, select, [contenteditable='true']");
       setKeyboard(covered >= 120 && field ? covered : 0);
+      setKeyboardSearch(!!document.activeElement?.closest(".studio-panel-search"));
     };
     read();
     view.addEventListener("resize", read);
@@ -2361,7 +2366,7 @@ export default function Controls(props: ControlsProps) {
     if (search)
       return (
         <div className="space-y-4 animate-fadeIn">
-          <div className="flex items-center justify-between">
+          <div className="studio-results-head flex items-center justify-between">
             <span className="text-sm font-medium text-ink-3">{t("searchResults")}</span>
             <button type="button" onClick={() => setSearch("")} className="text-link text-sm cursor-pointer">
               {t("clearSearch")}
@@ -2545,7 +2550,7 @@ export default function Controls(props: ControlsProps) {
       {/* --- studio-fit --- where the rail is a column on the left (from 1280 px) it comes first, so the Tab order follows the
           screen: rail, stage, panel; below that it heads the desk (the tab strip over the panel, or the sheet's peek). The
           open sheet of a phone no longer dims the stage behind a scrim: the stage stays in view and in use. */}
-      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")} data-keyboard={keyboard ? "" : undefined}>
+      <div ref={studioRef} className={cx("studio", sheetUp && "studio-sheet-open")} style={stageFitStyle} data-studio-active={section ?? (modeOpen ? "mode" : "")} data-keyboard={keyboard ? (keyboardSearch ? "search" : "") : undefined}>
         {railColumn && rail}
         <StageModeContext.Provider value={s.mode}>
           <StageNotesContext.Provider value={props.stageNotes ? notesSheet : null}>
@@ -2608,6 +2613,19 @@ function scrollIntoPanel(el: HTMLElement): void {
   const b = body.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   body.scrollTop += r.top + r.height / 2 - (b.top + b.height / 2);
+}
+
+/**
+ * --- plate-redesign --- A block just opened shows from its head in the panel's own scroll, unless the whole of it shows already.
+ * ("nearest" stopped at a tall block's last rows once the panel had been scrolled: Wall Settings opened on Show Advanced Options.)
+ */
+function showBlock(block: HTMLElement | null): void {
+  const body = block?.closest<HTMLElement>("#studio-panel-body");
+  if (!block || !body) return;
+  const b = body.getBoundingClientRect();
+  const r = block.getBoundingClientRect();
+  if (r.top >= b.top && r.bottom <= b.bottom) return;
+  body.scrollTop += r.top - b.top;
 }
 
 /** What the palette may focus: a shown, enabled field, button or link. */

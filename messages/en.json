@@ -6252,7 +6252,7 @@
       "continueLast": "Continue where you left off",
       "closeSettings": "Close the settings",
       "paletteTitle": "Search settings, groups and modes",
-      "palettePlaceholder": "Jump to a setting, a group or a mode…",
+      "palettePlaceholder": "Setting, group or mode…",
       "paletteSections": "Groups",
       "paletteControls": "Settings",
       "paletteEmpty": "Nothing matches “{query}”.",

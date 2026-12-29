@@ -645,7 +645,7 @@ export default function ModesOverview({
   const chips = (
     <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
       {picker && surpriseLabel && (
-        <Button size="sm" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className="mr-2 w-8 px-0 sm:hidden [@media(pointer:coarse)]:w-11">
+        <Button size="sm" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className="mr-2 w-8 shrink-0 px-0 sm:hidden [@media(pointer:coarse)]:w-11">
           <IconShuffle size={16} />
         </Button>
       )}
