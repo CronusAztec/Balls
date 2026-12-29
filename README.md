@@ -2710,7 +2710,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `polyrhythm` | sixteen voices fanned out along their chords in a rainbow wave | 1 | 2.4 s | `prl=arcs&prcs=24` | – |
 | `collide` | the jar pouring out: a stream of orbs falling through the opening onto the heap below it, the small ones first, the biggest still inside, the count of the orbs left in the jar | 1 | 17.3 s | `cpsy=1&cpsq=1&cpac=10&cppo=14&cppl=1` | – |
 | `glass` | a full glass smash: the pane under Gerald shattering, shards in the air | 1 | 8.5 s | `g=500&gll=1&face=cute` | x 0.5 · y 0.44 · zoom 1.55 |
-| `multipliers` | a swarm of clones pouring through the gates, home counting up | 1 | 5.5 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
+| `multipliers` | a swarm of clones pouring through the gates, HOME counting up | 1 | 5.5 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
 | `doublePendulum` | three double pendulums flung apart over the lit harp strings, their rainbow trails behind | 1 | 8.6 s | `dpn=3&dprs=0&dpa1=150&dpa2=120&dptr=2.5` | – |
 | `illusion` | the trick revealed: the eight balls on their straight lines riding the dashed rolling circle, its rainbow octagon lit | 1 | 13.2 s | `ilsg=1&ilc=4` | zoom 1.1 |
 | `stringBattle` | String Circle: flag balls with their strings fanned to the rim | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbb=0&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
