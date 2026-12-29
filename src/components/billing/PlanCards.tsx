@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { buttonClass } from "@/components/ui/Button";
 import PageField, { fieldError, focusField, pageInputClass } from "@/components/site/PageField";
@@ -51,13 +51,16 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Note>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
   // the licence's email is the natural default for a renewal or another period
   useEffect(() => {
     if (entitlement.email) setEmail((e) => e || entitlement.email || "");
   }, [entitlement.email]);
   useEffect(() => {
     if (note?.at === "email") focusField(emailId);
-  }, [note, emailId]);
+    // (under the buttons it may lie below the dialog's edge or the window's: it comes just into view, and nothing moves otherwise)
+    else if (note && !busy) noteRef.current?.scrollIntoView({ block: "nearest" });
+  }, [note, busy, emailId]);
 
   const plans = plansFromConfig(billing.config);
   const saving = yearlySavingPercent(plans);
@@ -186,7 +189,7 @@ export default function PlanCards({ variant = "page", lead }: { variant?: "page"
     <div role="status" className="relative">
       {note?.at === plan && (
         // (while the checkout opens the button itself says so to the eye)
-        <p data-testid="billing-pay-note" className={busy ? "sr-only" : cx("mt-3 text-[0.9375rem] leading-[1.47]", note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-2")}>
+        <p ref={noteRef} data-testid="billing-pay-note" className={busy ? "sr-only" : cx("mt-3 scroll-my-20 text-[0.9375rem] leading-[1.47]", note.tone === "danger" ? "text-danger" : note.tone === "warn" ? "text-warn" : "text-ink-2")}>
           {note.text}
         </p>
       )}
