@@ -70,6 +70,9 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
   const cell = "py-3 pl-3 align-top sm:pl-6";
   const head = "type-small pb-2 text-left font-normal text-ink-3";
   const group = "type-small pb-2 pt-6 text-left font-normal text-ink-3";
+  // --- plate-redesign --- the title's two sentences each start their own line, as the home title's do (balanced as one text,
+  // the Polish and Spanish lines broke inside "marca de agua" and "znakiem wodnym", and the second sentence began mid-line)
+  const [first, second] = t("title").split(/(?<=\.) /);
   const included = <span className="text-ink">{t("compare.included")}</span>;
   return (
     <NextIntlClientProvider messages={clientMessages}>
@@ -80,7 +83,9 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
         <main id="content" data-testid="pricing-page">
           <div className="site-container pb-14 pt-10 sm:pt-14 lg:pb-20 lg:pt-16">
             <header>
-              <h1 className="type-d2 max-w-[11em] text-ink">{t("title")}</h1>
+              <h1 className="type-d2 max-w-[11em] text-ink">
+                <span className="block text-balance">{first}</span> <span className="block text-balance">{second}</span>
+              </h1>
               <p className="type-lede mt-6 max-w-[34em] text-ink-2">{t("lede")}</p>
             </header>
             <PricingTestMode />
