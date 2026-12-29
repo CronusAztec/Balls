@@ -22,9 +22,9 @@
         {
           "kind": "new",
           "text": {
-            "en": "Every mode now opens in a new look, the theme Plate. It draws flat shapes on a dark ground, with no glow. Today's run is drawn in it too.",
-            "pl": "Każdy tryb otwiera się teraz w nowym wyglądzie, w motywie Plansza. To płaskie kształty na ciemnym tle, bez poświaty. Tak samo rysowany jest dzisiejszy przebieg.",
-            "es": "Cada modo se abre ahora con un aspecto nuevo, el tema Lámina. Dibuja formas planas sobre un fondo oscuro, sin brillo. La partida de hoy también se dibuja así."
+            "en": "Every mode now opens in a new look, the theme Plate. It draws flat shapes on a dark ground, with no glow. Today's run and past daily runs are drawn in it too.",
+            "pl": "Każdy tryb otwiera się teraz w nowym wyglądzie, w motywie Plansza. To płaskie kształty na ciemnym tle, bez poświaty. Tak samo rysowany jest dzisiejszy przebieg i te z minionych dni.",
+            "es": "Cada modo se abre ahora con un aspecto nuevo, el tema Lámina. Dibuja formas planas sobre un fondo oscuro, sin brillo. La partida de hoy y las de días pasados también se dibujan así."
           }
         },
         {
@@ -46,9 +46,17 @@
         {
           "kind": "improved",
           "text": {
-            "en": "A theme you pick stays when you change the mode. Old links, saved presets and project files keep their colours and play the same run. The theme called Default is now named Spectrum.",
-            "pl": "Wybrany motyw zostaje przy zmianie trybu. Stare linki, zapisane presety i pliki projektu zachowują kolory i odtwarzają ten sam przebieg. Motyw Domyślny nazywa się teraz Spektrum.",
-            "es": "El tema que eliges se mantiene al cambiar de modo. Los enlaces antiguos, los presets guardados y los archivos de proyecto conservan sus colores y su partida. El tema Por defecto se llama ahora Espectro."
+            "en": "A theme you pick stays when you change the mode. Old links, saved presets and project files keep their colours and play the same run.",
+            "pl": "Wybrany motyw zostaje przy zmianie trybu. Stare linki, zapisane presety i pliki projektu zachowują kolory i odtwarzają ten sam przebieg.",
+            "es": "El tema que eliges se mantiene al cambiar de modo. Los enlaces antiguos, los presets guardados y los archivos de proyecto conservan sus colores y su partida."
+          }
+        },
+        {
+          "kind": "improved",
+          "text": {
+            "en": "The themes are together under Visual Effects. The one called Default is now named Spectrum. It brings back a mode's own colours.",
+            "pl": "Motywy są razem w sekcji Efekty wizualne. Domyślny nazywa się teraz Spektrum. Przywraca on własne kolory trybu.",
+            "es": "Los temas están juntos en Efectos visuales. El que se llamaba Por defecto es ahora Espectro. Devuelve los colores propios de un modo."
           }
         },
         {
@@ -102,9 +110,9 @@
         {
           "kind": "improved",
           "text": {
-            "en": "The home page and Change mode now list the modes by family, each with one sentence. On a wide screen a picture shows the mode you point at.",
-            "pl": "Strona główna i Zmień tryb pokazują teraz tryby według rodzin, każdy z jednym zdaniem opisu. Na szerokim ekranie obrazek pokazuje tryb, który wskazujesz.",
-            "es": "La página de inicio y Cambiar modo muestran ahora los modos por familias, cada uno con una frase. En una pantalla ancha, una imagen muestra el modo que señalas."
+            "en": "The home page and Change mode now list the modes by family, each with a short description. On a wide screen a picture shows the mode you point at.",
+            "pl": "Strona główna i Zmień tryb pokazują teraz tryby według rodzin, każdy z krótkim opisem. Na szerokim ekranie obrazek pokazuje tryb, który wskazujesz.",
+            "es": "La página de inicio y Cambiar modo muestran ahora los modos por familias, cada uno con una breve descripción. En una pantalla ancha, una imagen muestra el modo que señalas."
           }
         },
         {
@@ -174,9 +182,9 @@
         {
           "kind": "improved",
           "text": {
-            "en": "The Changelog groups its notes by kind, and its link is now in the footer only. The Press page has a Copy button for each description.",
-            "pl": "Dziennik zmian grupuje wpisy według rodzaju, a link do niego jest teraz tylko w stopce. Strona Dla prasy ma przycisk Kopiuj przy każdym opisie.",
-            "es": "El Registro de cambios agrupa sus notas por tipo, y su enlace está ahora solo en el pie. La página de Prensa tiene un botón Copiar en cada descripción."
+            "en": "The Changelog groups its notes by kind, and its link has moved from the header to the footer. The Press page has a Copy button for each description.",
+            "pl": "Dziennik zmian grupuje wpisy według rodzaju, a link do niego przeniósł się z nagłówka do stopki. Strona Dla prasy ma przycisk Kopiuj przy każdym opisie.",
+            "es": "El Registro de cambios agrupa sus notas por tipo, y su enlace ha pasado de la cabecera al pie. La página de Prensa tiene un botón Copiar en cada descripción."
           }
         },
         {
