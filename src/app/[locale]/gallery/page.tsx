@@ -171,7 +171,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 const name = modes(`${mode}.name`);
                 return (
                   <li key={mode} className="min-w-0" data-shelf={shelfOf(mode)} data-mode={mode} data-gallery-item="">
-                    <PlayLink href={startLookHref(mode)} aria-label={t("tryAria", { name })} aria-describedby={`start-${mode}`} className="group gallery-look" data-testid="gallery-start-try" data-gallery-start={mode} data-track="cta_click" data-track-id="gallery_start">
+                    <PlayLink href={startLookHref(mode)} aria-label={t("tryAria", { name })} aria-describedby={`start-${mode}`} className="group gallery-look" data-testid="gallery-start-try" data-gallery-start={mode} data-track="cta_click" data-track-id="gallery_try">
                       <span className="gallery-plate">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={assetPath(`/modes/${mode}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={480} height={480} />
