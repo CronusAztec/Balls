@@ -50,8 +50,13 @@ const FONTS = [
 const MARK = `data:image/svg+xml;base64,${read("public", "icon.svg").toString("base64")}`;
 
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/** A one-letter word ("a", "w", "z", "y") stays with the word after it, never alone at the end of a line. */
-const bound = (s) => s.replace(/(^|[\s\u00a0])(\p{L}) (?=\S)/gu, "$1$2\u00a0");
+/**
+ * A one-letter word ("a", "w", "z", "y") stays with the word after it, never alone at the end of a line, and a sentence's short
+ * last word ("it.") with the one before it.
+ */
+const bound = (s) => s.replace(/(^|[\s\u00a0])(\p{L}) (?=\S)/gu, "$1$2\u00a0").replace(/ (?=\p{L}{1,2}[.,?])/gu, "\u00a0");
+/** A word with a hyphen ("one-way") stays on one line. */
+const whole = (html) => html.replace(/\p{L}+(?:-\p{L}+)+/gu, '<span class="whole">$&</span>');
 /** The title, each of its sentences on a line of its own. */
 const titleHtml = (title) => bound(title).split(/(?<=[.?]) /).map((sentence) => `<span>${escapeHtml(sentence)}</span>`).join(" ");
 
@@ -66,12 +71,13 @@ body{position:relative;color:${INK};font-family:"Archivo",sans-serif;-webkit-fon
 .copy{position:absolute;left:100px;bottom:126px;width:548px}
 h1{margin:0;font-weight:600;font-stretch:62%;line-height:0.95}
 h1 span{display:block;text-wrap:balance}
-p{margin:22px 0 0;font:400 27px/1.35 "Archivo",sans-serif;color:${INK_2};text-wrap:pretty}
+p{margin:22px 0 0;font:400 27px/1.35 "Archivo",sans-serif;color:${INK_2};text-wrap:balance}
+.whole{white-space:nowrap}
 .domain{position:absolute;left:100px;bottom:68px;font:600 24px/1 "Archivo",sans-serif}
 </style></head><body>
 <img class="plate" src="data:image/png;base64,${frame.toString("base64")}" alt="">
 <div class="brand"><img src="${MARK}" alt="">${title === SITE_NAME ? "" : escapeHtml(SITE_NAME)}</div>
-<div class="copy"><h1>${titleHtml(title)}</h1>${sub ? `<p>${escapeHtml(bound(sub))}</p>` : ""}</div>
+<div class="copy"><h1>${titleHtml(title)}</h1>${sub ? `<p>${whole(escapeHtml(bound(sub)))}</p>` : ""}</div>
 <div class="domain">${escapeHtml(CARD_DOMAIN)}</div>
 </body></html>`;
 }

@@ -52,10 +52,15 @@ const PAGE_FRAMES = {
   changelog: { mode: "polyrhythm", at: 3 },
   press: { mode: "drop", at: 3 },
 };
-/** The second of each mode's run its own card shows, where 40 % of it is not the best moment; `up`: the crop starts that much higher. */
+/**
+ * The second of each mode's run its own card shows, where 40 % of it is not the best moment; `up`: the crop starts that much
+ * higher. Take a moment a quarter of a second or more after the count changed: a count just struck is larger and touches its label.
+ */
 const MODE_FRAMES = {
   accumulation: { at: 24, seed: 15 }, // (seven balls frozen and one on the way: seed 1 is out at once)
   battle: { at: 3 },
+  beatDrop: { at: 12.25 },
+  beatMachine: { at: 12.3 },
   brickRebuild: { at: 3 },
   classic: { at: 3 },
   collide: { at: 3 },
@@ -67,15 +72,16 @@ const MODE_FRAMES = {
   hoops: { up: 36 }, // (a line over a headline that takes two lines in Polish and Spanish)
   illusion: { at: 3 },
   journey: { at: 3 },
-  landClaim: { at: 3 },
+  landClaim: { at: 3.3 },
   maze: { at: 6 },
-  multipliers: { at: 3 },
+  multipliers: { at: 2 },
   polyrhythm: { at: 3 },
   powerLayers: { at: 5 },
   race: { at: 5 },
+  runner: { at: 12.7 },
   sandPlate: { at: 3 },
-  shatter: { at: 5 },
-  starChords: { at: 11 },
+  shatter: { at: 5.25 },
+  starChords: { at: 11.3 },
   target: { at: 3 },
   territory: { at: 3 },
 };
