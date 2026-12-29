@@ -3,6 +3,7 @@ import { envelopeRadius, vertexAngle } from "@/lib/physics/starChords";
 import { LOOP_HUD_AMBER } from "@/lib/loop/hud"; // --- finales-in-clip --- (review fix: the counter's amber)
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { drawHouseDisc, drawHouseWiden, houseNoteColor } from "./houseEvents"; // --- plate-redesign ---
+import { HOUSE_START } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 import { houseViewNow } from "./houseView"; // --- plate-redesign ---
 
@@ -245,7 +246,9 @@ export class StarChordsLayer {
     ctx.lineJoin = "round";
     ctx.shadowBlur = 0;
     ctx.strokeStyle = h.color;
-    ctx.lineWidth = h.line;
+    // (under the closed stars the circle rests: the swell of a loop's seam, rising into the clip's last frame, stood four lines
+    // thick over the balls and the chords' ends; the next cycle still starts struck)
+    ctx.lineWidth = view.phase === "draw" ? h.line : h.line / (1 + HOUSE_START.swell * h.struck);
     ctx.beginPath();
     ctx.arc(f.cx, f.cy, f.radius, 0, 2 * Math.PI);
     ctx.stroke();

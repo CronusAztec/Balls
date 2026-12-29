@@ -722,6 +722,29 @@ describe("Chord Stars in the house look", () => {
     expect(later.ctx.calls.filter((c) => c.name === "arc" && (c.args[2] as number) > rim * 1.001).length).toBe(0);
   });
 
+  it("rests the circle under the closed stars up to the clip's last frame, and strikes it as the next cycle starts", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.starChords);
+    const layer = new StarChordsLayer();
+    const period = engine.getStarChordsView().periodSec;
+    const circle = () => {
+      const h = beginHouse(SIDE, undefined, undefined, engine.getElapsedMs(), engine.getLoopSeams());
+      const { drawn, view } = frame(engine, layer);
+      return { struck: h.struck, phase: view.phase, width: drawn.filter((d) => d.name === "stroke" && d.stroke === CLIP.bone)[0].width };
+    };
+    run(engine, 0.1);
+    expect(circle()).toEqual({ struck: 1, phase: "draw", width: 4 * clipLine(SIDE) });
+    run(engine, period - 0.1 - 2 / 60);
+    const last = circle();
+    expect(last.phase).not.toBe("draw");
+    expect(last.struck).toBeGreaterThan(0.8);
+    expect(last.width).toBeCloseTo(clipLine(SIDE), 9);
+    run(engine, 0.1);
+    const next = circle();
+    expect(next.phase).toBe("draw");
+    expect(next.width).toBeCloseTo(4 * clipLine(SIDE), 9);
+  });
+
   it("holds the closed stars to the end of the cycle, under the verdict", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.starChords);
