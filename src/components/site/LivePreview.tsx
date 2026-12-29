@@ -351,8 +351,13 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
                 its baseline a fifth of the frame down), so the frame is a clip from the page's first paint and under reduced
                 motion; the canvas draws its own once it runs. Not read out: the link's name says what the frame is. */}
             {!shown && words[mode]?.hook && (
-              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[79.6%]">
-                <span className="block max-w-[66%] text-balance text-[9.6cqw] leading-[0.98] font-semibold text-ink [font-stretch:62%]">{words[mode]?.hook}</span>
+              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[79%]">
+                {/* (the canvas' own fit, so the words do not jump when it fades in: 112 px of 1080 for a short hook, 96 for a longer
+                    one, which breaks where the counter's label, here unseen, leaves it no room) */}
+                <span className="flex items-end justify-between gap-[5cqw]">
+                  <span className={cx("min-w-0 text-balance leading-[0.98] font-semibold text-ink [font-stretch:62%]", (words[mode]?.hook.length ?? 0) > 16 ? "text-[10.08cqw]" : "text-[11.76cqw]")}>{words[mode]?.hook}</span>
+                  <span className="invisible shrink-0 text-[3.57cqw] font-medium whitespace-nowrap">{words[mode]?.count}</span>
+                </span>
               </span>
             )}
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
