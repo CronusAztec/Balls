@@ -102,7 +102,7 @@ describe("last-studio: Continue on the landing page", () => {
     const hero = read("src/components/site/Hero.tsx");
     // (round four follow-ups: the tag also hands over Mode Lab's games' names, `games`)
     // --- plate-redesign --- (no eyebrow stands over the title any more: the page's HTML holds an empty row of the link's 18 px)
-    expect(hero).toMatch(/<ContinueLastVisit games=\{games\}>\s*<div className="absolute inset-x-0 bottom-full mb-2\.5 h-\[18px\]" \/>\s*<\/ContinueLastVisit>/);
+    expect(hero).toMatch(/<ContinueLastVisit games=\{games\}>\s*<div className="absolute inset-x-0 bottom-full mb-2\.5 h-\[18px\] sm:mb-3\.5 lg:mb-5\.5" \/>\s*<\/ContinueLastVisit>/);
   });
 
   it("is a plain link: it warms the studio and dims at the tap, but does not play on arrival (D16 is the owner's)", () => {
@@ -112,13 +112,15 @@ describe("last-studio: Continue on the landing page", () => {
     expect(src).not.toMatch(/playOnArrival/);
   });
 
-  it("keeps the eyebrow's one line: a background picture (no <img>), the name cut, the whole text in its title and name", () => {
+  it("keeps the eyebrow's one line: one phrase under one underline, no picture, cut at its end, the whole text in its title and name", () => {
     expect(src).not.toMatch(/<img\s/); // (no element: the comment names one)
-    expect(src).toMatch(/<span aria-hidden="true" className="h-4 w-4 [^"]*" style=\{\{ backgroundImage:/);
-    expect(src).toMatch(/<span className="min-w-0 truncate">\{name\}<\/span>/);
+    // --- plate-redesign --- (the 16 px picture is gone and the words are one span: two underlines stood apart by a hole)
+    expect(src).not.toMatch(/backgroundImage/);
+    expect(src.match(/<span[\s>]/g)).toHaveLength(1);
+    expect(src).toMatch(/<span className="text-link block truncate">\{label\}<\/span>/);
     expect(src).toMatch(/title=\{label\}\s*aria-label=\{label\}/);
     // --- plate-redesign --- (the row is no eyebrow any more: one 18 px line over the title, hung there so it takes no room)
-    expect(src).toMatch(/<div className="absolute inset-x-0 bottom-full mb-2\.5 flex h-\[18px\] min-w-0 text-md leading-\[18px\]">/);
+    expect(src).toMatch(/<div className="absolute inset-x-0 bottom-full mb-2\.5 flex h-\[18px\] min-w-0 text-md leading-\[18px\] sm:mb-3\.5 lg:mb-5\.5">/);
     // a touch target of 44 px (18 + 2 × 13), its padding taken back by its margin, as the hero's pricing link does
     expect(src).toContain("[@media(pointer:coarse)]:-my-[13px] [@media(pointer:coarse)]:py-[13px]");
   });
@@ -212,7 +214,7 @@ describe("lab-stage-name: the Mode Lab game of a remembered visit", () => {
     expect(src).toContain("const name = game !== null && named(game) ? games[game] : modes(`${mode}.name`);");
     // still no catalog, settings or engine in the landing page's client module
     const imports = [...src.matchAll(/^import[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
-    expect(imports).toEqual(["react", "next-intl", "@/i18n/navigation", "@/lib/site", "@/lib/lastStudio", "@/lib/linkPending"]);
+    expect(imports).toEqual(["react", "next-intl", "@/i18n/navigation", "@/lib/lastStudio", "@/lib/linkPending"]);
   });
 });
 // --- end lab-stage-name ---

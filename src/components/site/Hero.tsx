@@ -51,11 +51,11 @@ export default function Hero({ games = {} }: { games?: Readonly<Record<string, s
   const lines = cut > 0 ? [title.slice(0, cut + 1), title.slice(cut + 2)] : [title];
   return (
     <section className="border-b border-line" aria-labelledby="hero-title">
-      <div className="site-container grid gap-y-6 pb-10 pt-10 sm:pb-14 sm:pt-12 lg:grid-cols-12 lg:items-center lg:gap-x-6">
+      <div className="site-container grid gap-y-6 pb-10 pt-10 sm:pb-14 sm:pt-12 md:max-lg:[@media(min-height:501px)]:grid-cols-[minmax(0,1fr)_18.5rem] md:max-lg:[@media(min-height:501px)]:items-center md:max-lg:[@media(min-height:501px)]:gap-x-8 lg:grid-cols-12 lg:items-center lg:gap-x-6">
         <div className="relative min-w-0 lg:col-span-8">
           {/* --- last-studio --- for a returning visitor the way back to their last studio; an empty row of the same height else */}
           <ContinueLastVisit games={games}>
-            <div className="absolute inset-x-0 bottom-full mb-2.5 h-[18px]" />
+            <div className="absolute inset-x-0 bottom-full mb-2.5 h-[18px] sm:mb-3.5 lg:mb-5.5" />
           </ContinueLastVisit>
           {/* (a sentence too long for its line breaks into even lines, so no word is left alone under it: "Opublikuj to, / co się stanie.") */}
           <h1 id="hero-title" className="type-d1 text-ink">

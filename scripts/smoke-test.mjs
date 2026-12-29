@@ -27638,7 +27638,9 @@ await smokeBlock("landing-continue", async () => {
               title: link.getAttribute("title"),
               target: Math.round(link.getBoundingClientRect().height),
               imgs: link.querySelectorAll("img").length,
-              picture: /\/modes\/[a-zA-Z]+\.webp/.exec(getComputedStyle(link.firstElementChild).backgroundImage)?.[0] ?? null,
+              // --- plate-redesign --- (one phrase in one span, no picture: a 16 px one showed nothing of the mode)
+              parts: link.children.length,
+              picture: [link, ...link.querySelectorAll("*")].some((el) => getComputedStyle(el).backgroundImage !== "none"),
               cut: !!name && name.scrollWidth > name.clientWidth + 1,
               ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis",
               inView: link.getBoundingClientRect().bottom <= window.innerHeight,
@@ -27712,7 +27714,7 @@ await smokeBlock("landing-continue", async () => {
   /** The Continue row where the page's HTML had the eyebrow (--- plate-redesign --- an empty row of the same 18 px over the title: no eyebrow stands there now): the same box, the headline in place, no layout shift, one line. */
   const inPlace = (r) =>
     !r.error && !!r.html && !!r.hero.link && r.hero.row.y === r.html.row.y && r.hero.row.h === r.html.row.h && r.hero.row.h === 18 && r.hero.title.y === r.html.title.y && Array.isArray(r.hero.shifts) && r.hero.shifts.length === 0 && r.hero.sideways <= 0;
-  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.picture === "/modes/polyrhythm.webp" && r.hero.link.ellipsis;
+  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.parts === 1 && !r.hero.link.picture && r.hero.link.ellipsis;
   const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
 
   // --- plate-redesign --- (the row is a 14 px text link now, no spaced capitals: its words fit a 360 px phone whole, so the cut
@@ -27752,14 +27754,14 @@ await smokeBlock("landing-continue", async () => {
   // --- lab-stage-name --- (round four follow-ups) A remembered Mode Lab game is named by its own name, as the studio's strip
   // names it once the visit is open: Bar Jump in en, pl and es (it said "· Mode Lab"), Glass Hatchery for ?mode=blueprint
   // alone and for a blp the catalog does not have (the studio plays the default game for both), and Mode Lab for a Blueprint
-  // of a link (its name is its author's). The link's name, its title and the row say the same words, the picture stays Mode
-  // Lab's and the link opens the stored query.
+  // of a link (its name is its author's). The link's name, its title and the row say the same words and the link opens the
+  // stored query.
   {
     const labWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
     const labVisit = async (locale, stored, width, height, touch) => ({ ...(await visit({ locale, width, height, touch, stored })), stored });
     const labLabel = (r, name) => `${labWords[r.locale].SiteRedesign.studio.continueLast} · ${name}`;
     const labSaid = (r, name) =>
-      !r.error && r.kept === r.stored && !!r.hero?.link && r.hero.link.label === labLabel(r, name) && r.hero.link.title === labLabel(r, name) && r.hero.rowText.replace(/\s*·\s*/, " · ") === labLabel(r, name) && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${r.stored}` && r.hero.link.picture === "/modes/blueprint.webp" && r.hero.row.h === 18 && r.hero.sideways <= 0;
+      !r.error && r.kept === r.stored && !!r.hero?.link && r.hero.link.label === labLabel(r, name) && r.hero.link.title === labLabel(r, name) && r.hero.rowText.replace(/\s*·\s*/, " · ") === labLabel(r, name) && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${r.stored}` && r.hero.link.parts === 1 && !r.hero.link.picture && r.hero.row.h === 18 && r.hero.sideways <= 0;
     const labShown = (r) => ({ locale: r.locale, size: r.size, stored: r.stored, error: r.error, kept: r.kept, label: r.hero?.link?.label ?? null, title: r.hero?.link?.title ?? null, rowText: r.hero?.rowText, href: r.hero?.link?.href ?? null, picture: r.hero?.link?.picture ?? null, row: r.hero?.row, sideways: r.hero?.sideways });
     const barJump = [];
     for (const [locale, width, height, touch] of [["en", 1280, 720, false], ["pl", 390, 844, true], ["es", 844, 390, true]]) barJump.push(await labVisit(locale, "?mode=blueprint&blp=barJump", width, height, touch));
