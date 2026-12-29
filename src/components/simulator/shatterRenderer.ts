@@ -14,7 +14,8 @@ import { drawHouseRing, houseFrame } from "./ringHouseRenderer"; // --- plate-re
  * --- plate-redesign --- In the house look (ringHouseRenderer.ts `houseFrame()`) the bricks are flat: a chipped one keeps its
  * colour and its cracks are cut in the ground's colour, the chip flashes it to the full wall colour, a broken or fallen
  * brick stays as a 3 px ghost of its outline (the last frame shows the whole wall that stood there), and a ring that
- * gives way throws one 3 px ring. The shards are the same flat triangles in the brick's colour.
+ * gives way throws one 3 px ring. The shards are the same flat triangles in the brick's colour, and what flies or falls gets
+ * smaller to nothing at its full colour: an amber brick that fades over the dark ground turns brown.
  */
 
 const TWO_PI = Math.PI * 2;
@@ -265,7 +266,7 @@ export function drawShatterShards(
           const dir = mid + (hash01(w, seg.segmentIndex, i) - 0.5) * 1.3;
           const out = hash01(w, seg.segmentIndex, 50 + i) < 0.7 ? 1 : -0.6; // most fly out, some fall inwards
           const r = radius + out * travel * (0.6 + 0.8 * hash01(w, seg.segmentIndex, 100 + i));
-          shard(ctx, cx + Math.cos(dir) * r, cy + Math.sin(dir) * r, size * (0.6 + 0.6 * hash01(w, seg.segmentIndex, 150 + i)), 7 * k + 6 * hash01(w, seg.segmentIndex, 200 + i), color, 0.95 * (1 - k));
+          shard(ctx, cx + Math.cos(dir) * r, cy + Math.sin(dir) * r, size * (0.6 + 0.6 * hash01(w, seg.segmentIndex, 150 + i)) * (house ? 1 - k * k : 1), 7 * k + 6 * hash01(w, seg.segmentIndex, 200 + i), color, house ? 1 : 0.95 * (1 - k));
         }
         continue;
       }
@@ -274,16 +275,16 @@ export function drawShatterShards(
       const k = Math.min(1, fallAge / Math.max(1, view.fallMs));
       if (k >= 1) continue;
       const slide = (0.05 + 0.3 * k * k) * radius;
-      const band = thickness * (1 - 0.7 * k);
+      const band = thickness * (house ? 1 - k : 1 - 0.7 * k); // --- plate-redesign --- (thinner to nothing, not paler)
       const { a0, a1 } = sector(seg, rot + 0.25 * k * (hash01(w, seg.segmentIndex, 300) - 0.5), radius, thickness);
-      ctx.globalAlpha = 0.9 * (1 - k);
+      ctx.globalAlpha = house ? 1 : 0.9 * (1 - k);
       ctx.fillStyle = color;
       sectorPath(ctx, cx, cy, radius + slide - band / 2, radius + slide + band / 2, a0, a1);
       ctx.fill();
       for (let i = 0; i < SHARDS_PER_FALL; i++) {
         const dir = mid + (hash01(w, seg.segmentIndex, 400 + i) - 0.5) * (a1 - a0) * 1.4;
         const r = radius + slide * (1.2 + 1.6 * hash01(w, seg.segmentIndex, 450 + i));
-        shard(ctx, cx + Math.cos(dir) * r, cy + Math.sin(dir) * r, size * 0.8, 9 * k + 6 * hash01(w, seg.segmentIndex, 500 + i), color, 0.9 * (1 - k));
+        shard(ctx, cx + Math.cos(dir) * r, cy + Math.sin(dir) * r, size * 0.8 * (house ? 1 - k * k : 1), 9 * k + 6 * hash01(w, seg.segmentIndex, 500 + i), color, house ? 1 : 0.9 * (1 - k));
       }
     }
     // the ring's flash as it gives way

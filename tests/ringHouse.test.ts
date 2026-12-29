@@ -824,6 +824,12 @@ describe("Shatter in the house look", () => {
     expect(rings.map((r) => [r.stroke, r.width])).toEqual([[CLIP.bone, 3]]);
     expect(falling.drawn.some((d) => d.stroke === "#ffffff")).toBe(false);
     expect(falling.drawn.filter((d) => d.name === "fill").every((d) => d.fill === CLIP.amber)).toBe(true); // the bricks and shards in the ring's colour
+    // (at its full strength to the end: what falls gets smaller, never paler, as amber fading over the ground turns brown)
+    expect(falling.drawn.filter((d) => d.name === "fill").every((d) => d.alpha === 1)).toBe(true);
+    endHouse();
+    const old = recorder();
+    drawShatterShards(old.g, segments, [walls[0]], [0], 40, 540, 540, 1100, fallen, () => CLIP.amber);
+    expect(old.drawn.filter((d) => d.name === "fill").every((d) => (d.alpha as number) < 1)).toBe(true);
   });
 });
 
