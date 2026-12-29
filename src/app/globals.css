@@ -1332,6 +1332,8 @@ dialog.ui-dialog[open] {
       margin-inline: -6px;
       padding-inline: 6px;
       padding-bottom: 6px;
+      /* (a control the keyboard reaches keeps its whole focus ring at the column's edge) */
+      scroll-padding-block: 6px;
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-width: thin;
@@ -3019,6 +3021,10 @@ header:has([inert] [data-pending]) {
   /* (a link the keyboard reaches under the studio stops above the tab bar, which is fixed over the page's foot) */
   [data-ground="plate"]:has(.studio) :is(a, button, summary):not(.studio *, header *) {
     scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  /* (and the page's last line, the copyright and the version, ends above the bar: there is nothing below it to scroll to) */
+  [data-ground="plate"]:has(.studio) footer {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
   }
   /* (under 360 px the word would send Copy share link to a line of its own: the square alone) */
   @media (width < 360px) {

@@ -30,6 +30,8 @@ describe("the studio's access rules", () => {
 
   it("a link under the studio stops above the tab bar when the keyboard reaches it", () => {
     expect(css).toMatch(/:is\(a, button, summary\):not\(\.studio \*, header \*\) \{\s*scroll-margin-bottom: calc\(56px/);
+    // (the page's last line has nothing below it to scroll to: the footer ends above the bar)
+    expect(css).toMatch(/\[data-ground="plate"\]:has\(\.studio\) footer \{\s*padding-bottom: calc\(56px/);
   });
 
   it("a narrow stage row gives the mode's name the room of the clip's length, on up to three lines", () => {
