@@ -330,6 +330,23 @@ describe("the live loop with Slow motion on (--- slow-motion ---): exactly the o
     expect(body).toContain("cam.slowMotion = engine.slowMotionOn();");
   });
 
+  // --- plate-redesign --- the first frame was counted from Date.now(), 56 years ahead of the frames' own clock: a run started before
+  // its canvas was on the page owed minus 56 years and never took a step
+  it("starts its clock where the loop starts, on the frames' own clock", () => {
+    const canvas = fs.readFileSync(path.join(process.cwd(), "src/components/simulator/Canvas.tsx"), "utf8");
+    expect(canvas).toMatch(/lastTimeRef\.current = performance\.now\(\);\n\s*draw\(\);/);
+    expect(canvas).toContain("const lastTimeRef = useRef(0);");
+    const steps = (last: number) => {
+      const f = fakes({ slowMotion: true, offline: false });
+      (f.env.lastTimeRef as { current: number }).current = last;
+      f.bind(harness(currentLoop(), f.env));
+      for (let k = 1; k <= 60; k++) f.callback({ gapMs: 1000 / 60, paused: false, started: true, held: false, simSpeed: 1, unlimited: false, finished: false, exporting: false, scale: 1, stepCpuMs: 0 }, 1000 + (k * 1000) / 60);
+      return f.steps();
+    };
+    expect(steps(1000)).toBeGreaterThan(50);
+    expect(steps(1.79e12)).toBe(0); // (what the calendar's clock did)
+  });
+
   for (const [label, seed, longFrames] of [
     ["a 60 Hz display with jitter, long frames, pause gaps and an export", 7, true],
     ["a fast display, every frame under 100 ms", 11, false],
