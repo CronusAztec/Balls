@@ -527,14 +527,14 @@ export default function Simulator() {
     plainLookChosenRef.current = plainLookKept(entry?.type, () => window.sessionStorage);
     if (!plainLookChosenRef.current) notePlainLook(false, () => window.sessionStorage);
   }, []);
-  const update = useCallback((patch: Partial<SimulatorSettings>) => {
-    if (patch.themeId !== undefined) {
-      // --- plate-redesign ---
-      plainLookChosenRef.current = patch.themeId === "";
-      notePlainLook(plainLookChosenRef.current, () => window.sessionStorage);
-    }
-    setSettings((prev) => ({ ...prev, ...patch }));
+  const lookChosen = useCallback((themeId: string | undefined) => {
+    plainLookChosenRef.current = !themeId;
+    notePlainLook(!themeId, () => window.sessionStorage);
   }, []);
+  const update = useCallback((patch: Partial<SimulatorSettings>) => {
+    if (patch.themeId !== undefined) lookChosen(patch.themeId); // --- plate-redesign ---
+    setSettings((prev) => ({ ...prev, ...patch }));
+  }, [lookChosen]);
 
   /* ------------------------------------------------------------ engine lifecycle */
 
@@ -3789,12 +3789,13 @@ export default function Simulator() {
       const preset = presets[name];
       if (!preset) return;
       loadPresetSettings(preset);
+      lookChosen(preset.themeId); // --- plate-redesign --- (the visitor's own look, saved in Spectrum too: a mode change keeps it)
       // --- kept-run --- the run it was saved on, pinned after its settings (here, not in loadPresetSettings: a share code, an
       // imported project and a batch job load through that function too); a preset saved with no run loads as it always did
       const seed = presetRunOf(presetRuns, name);
       if (seed !== null) pinKeptRun(seed);
     },
-    [presets, presetRuns, loadPresetSettings, pinKeptRun],
+    [presets, presetRuns, loadPresetSettings, lookChosen, pinKeptRun],
   );
 
   const onDeletePreset = useCallback(
@@ -3837,7 +3838,10 @@ export default function Simulator() {
       beatMediaName: videoBeats.mediaName, // --- video-beats ---
     },
     actions: {
-      loadSettings: loadPresetSettings,
+      loadSettings: (project) => {
+        loadPresetSettings(project);
+        lookChosen(project.themeId); // --- plate-redesign --- (a project file is a look somebody saved, as a preset is)
+      },
       update,
       setBallImage,
       setBallEmoji,

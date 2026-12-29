@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { clipPacingFindSec, clipStartSettings, isLookOnlyField } from "@/lib/clipPacing";
@@ -141,6 +142,19 @@ describe("a look the visitor chose", () => {
     // (a browser that blocks site data: the page works on, without the note)
     expect(() => notePlainLook(true, blocked)).not.toThrow();
     expect(plainLookKept("reload", blocked)).toBe(false);
+  });
+
+  // --- plate-redesign --- a preset saved in Spectrum and a project file have no theme: the next mode change put Plate over them
+  it("is a loaded preset's and a loaded project file's too, a theme or none", () => {
+    const page = readFileSync("src/components/simulator/Simulator.tsx", "utf8");
+    expect(page).toMatch(/const lookChosen = useCallback\(\(themeId: string \| undefined\) => \{\s*plainLookChosenRef\.current = !themeId;\s*notePlainLook\(!themeId, \(\) => window\.sessionStorage\);\s*\}, \[\]\);/);
+    expect(page).toContain("if (patch.themeId !== undefined) lookChosen(patch.themeId);");
+    expect(page).toMatch(/loadPresetSettings\(preset\);\s*lookChosen\(preset\.themeId\);/);
+    expect(page).toMatch(/loadPresetSettings\(project\);\s*lookChosen\(project\.themeId\);/);
+    // what they hand on is kept: the saved Spectrum run, then the next mode in its own colours and not in Plate's
+    const saved = presetToSettings({ ...startSettings("classic"), ...spectrumPatch(startSettings("classic")) });
+    expect(saved.themeId).toBe("");
+    expect(modeChangeStart("pendulum", saved, !saved.themeId)).toEqual(spectrumStart("pendulum"));
   });
 
   it("stays through a mode change: a theme with its colours, and no theme as the new mode's own colours", () => {

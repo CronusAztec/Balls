@@ -1,5 +1,6 @@
 import { defaultSettings, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { LAST_STUDIO_KEY, studioQueryOf } from "@/lib/lastStudio"; // --- last-studio ---
+import { startQuery } from "@/lib/studioLooks"; // --- plate-redesign ---
 
 /*
  * --- panel-basics --- What the studio remembers for a visitor, pure (Controls.tsx holds the React side):
@@ -80,11 +81,13 @@ const store = (): Store | null => {
  * its defaults, nothing else): after a reload or Back that address is no longer bare, and it must not replace the last
  * visit, nor be offered as one (it opens what the bare address opens).
  */
+// --- plate-redesign --- (a bare arrival opens the start look, which the page writes into its address: one reload of the bare
+// studio replaced the last visit with it. The link base stays a bare address too)
 export function isBareStudioQuery(query: string): boolean {
-  bareQuery ??= `?${settingsToSearchParams(defaultSettings()).toString()}`;
-  return query === bareQuery;
+  bareQueries ??= [settingsToSearchParams(defaultSettings()).toString(), startQuery(defaultSettings().mode)].map((bare) => `?${bare}`);
+  return bareQueries.includes(query);
 }
-let bareQuery: string | undefined;
+let bareQueries: string[] | undefined;
 
 /** Remembers the studio's address query (only one worth offering: a bare address never wipes the last one). */
 export function rememberStudioQuery(search: string): void {

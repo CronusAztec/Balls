@@ -16,6 +16,7 @@ import { VIDEO_BEATS_ADVANCED_KEYS } from "@/components/simulator/sections/Video
 import { BALL_PHYSICS_EXTRA_KEYS, WALL_PHYSICS_EXTRA_KEYS } from "@/components/simulator/sections/PhysicsExtrasSection";
 import { defaultSettings, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { searchKeyShown } from "@/components/simulator/panelKeys";
+import { startQuery, startSettings } from "@/lib/studioLooks"; // --- plate-redesign ---
 import { LAST_STUDIO_KEY, LAST_STUDIO_MAX, UNDO_LIMIT, isBareStudioQuery, pressesItself, pushUndo, readStudioQuery, rememberStudioQuery, studioQueryMode, studioQueryOf, typesText, undoPatch } from "@/lib/studioMemory";
 
 /*
@@ -189,11 +190,17 @@ describe("continue where you left off", () => {
     expect(isBareStudioQuery("?mode=classic")).toBe(true);
     expect(isBareStudioQuery(`?${settingsToSearchParams(defaultSettings()).toString()}`)).toBe(true);
     for (const kept of ["?mode=classic&r=12", "?mode=pendulum", "?mode=classic&seed=7"]) expect(isBareStudioQuery(kept), kept).toBe(false);
+    // --- plate-redesign --- the start look, which a bare arrival writes since the clips start in it: bare as well, but not with a
+    // seed, a changed setting or another mode
+    expect(startQuery("classic")).toContain("theme=plate");
+    expect(isBareStudioQuery(`?${startQuery("classic")}`)).toBe(true);
+    for (const kept of [`?${startQuery("classic")}&seed=7`, `?${settingsToSearchParams({ ...startSettings("classic"), ballRadius: 31 })}`, `?${startQuery("race")}`]) expect(isBareStudioQuery(kept), kept).toBe(false);
     const store = new Map<string, string>();
     vi.stubGlobal("window", { localStorage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) } });
     rememberStudioQuery("?mode=race&r=20");
     rememberStudioQuery("?mode=classic");
     rememberStudioQuery("?mode=classic&utm_source=tiktok");
+    rememberStudioQuery(`?${startQuery("classic")}`); // --- plate-redesign --- (the bare studio, reloaded)
     expect(readStudioQuery()).toBe("?mode=race&r=20");
     store.set(LAST_STUDIO_KEY, "?mode=classic");
     expect(readStudioQuery()).toBeNull();
