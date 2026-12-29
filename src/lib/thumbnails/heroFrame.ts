@@ -33,6 +33,15 @@ export const THUMB_LARGE_MAX_BYTES = 110_000;
  */
 export const THUMB_TALL_SIZE = { width: 720, height: 1280 } as const;
 export const THUMB_TALL_MAX_BYTES = 40_000;
+/**
+ * A frame full of fine lines (Drawing Machines, Chord Stars) does not fit that budget at 720 px, or only as a smeared one: where no quality
+ * down to `clear` fits, the picture is written a size smaller, 540 px wide and at last 432, about the plate's own width on a desktop.
+ */
+export const THUMB_TALL_STEPS: readonly { width: number; height: number; clear: number }[] = [
+  { ...THUMB_TALL_SIZE, clear: 0.62 },
+  { width: 540, height: 960, clear: 0.5 },
+  { width: 432, height: 768, clear: 0.3 },
+];
 /** The margin of surroundings kept around the subject on every side, as a fraction of the picture's side. */
 export const THUMB_INSET = 0.04;
 /** The WebP qualities tried, best first: the first encoding under the byte budget is kept. */

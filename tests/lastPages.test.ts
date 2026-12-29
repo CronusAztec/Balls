@@ -6,7 +6,7 @@ import { rowShift, showFocusInRow, showInRow } from "@/lib/rowIntoView";
 import { closedLine } from "@/lib/modeSearch";
 import { modePageLooks, modePageOtherLooks } from "@/lib/modePages";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { THUMB_TALL_MAX_BYTES, THUMB_TALL_SIZE } from "@/lib/thumbnails/heroFrame";
+import { THUMB_QUALITIES, THUMB_TALL_MAX_BYTES, THUMB_TALL_SIZE, THUMB_TALL_STEPS } from "@/lib/thumbnails/heroFrame";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -94,9 +94,29 @@ describe("the mode pages", () => {
     expect(read("scripts/lib/clip-frames.mjs")).toContain("carries no watermark, so it is not used");
     expect(read("scripts/generate-mode-previews.mjs")).toContain("query: hero.cardQuery(mode)");
   });
+
+  it("write a frame of fine lines a size smaller instead of smeared or not at all, 9:16 at every size", () => {
+    expect(THUMB_TALL_STEPS[0]).toMatchObject(THUMB_TALL_SIZE);
+    for (const [i, step] of THUMB_TALL_STEPS.entries()) {
+      expect(step.width / step.height).toBe(9 / 16);
+      if (i > 0) expect(step.width).toBeLessThan(THUMB_TALL_STEPS[i - 1].width);
+    }
+    // the last step tries every quality there is, and no step is narrower than a phone's plate
+    expect(THUMB_TALL_STEPS.at(-1)!.clear).toBe(Math.min(...THUMB_QUALITIES));
+    expect(THUMB_TALL_STEPS.at(-1)!.width).toBeGreaterThanOrEqual(420);
+    expect(read("scripts/generate-mode-previews.mjs")).toContain("for (const step of hero.THUMB_TALL_STEPS)");
+  });
 });
 
 describe("the modes wall and the header", () => {
+  it("keeps the chosen chip clear of the row's fade and gives the focus ring room in the rows that scroll", () => {
+    const wall = read("src/components/site/ModesOverview.tsx");
+    expect(wall).toContain("box.right > frame.right - 48)");
+    expect(wall).toContain('"sm:-ml-6 sm:-mr-1 sm:pl-6 sm:pr-1" : "sm:-mx-1 sm:px-1"');
+    expect(wall).toMatch(/overflow-x-auto px-4 py-1 [^"]*sm:-mr-1 sm:pl-6 sm:pr-1 [^"]*" data-testid="modes-recent"/);
+    expect(read("src/components/site/Hero.tsx")).toContain("sm:-mx-1 sm:flex-wrap sm:px-1");
+  });
+
   it("closes a lab game's line with a full stop, once, in every language", () => {
     expect(closedLine("Jump on the bar, break the ceiling")).toBe("Jump on the bar, break the ceiling.");
     for (const done of ["Will it get out?", "One ball.", ""]) expect(closedLine(done)).toBe(done);
