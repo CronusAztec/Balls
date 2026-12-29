@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useId, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Tooltip from "./Tooltip";
 import { TimelineSliderValue, useTimelineSlider } from "./timelineLive"; // --- timeline ---
@@ -48,6 +48,19 @@ export const chipBtn = (on: boolean) => `rounded-md px-2.5 py-1.5 text-xs font-m
 export const actBtn = `rounded-md px-2 py-1.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${offBtn}`;
 /** Styling of the <select> pickers in the panel. */
 export { selectClass } from "@/components/ui/Field";
+
+/** --- plate-redesign --- Facts on one running line with a dot between them. A fact stays whole and the dot stays with the fact before it, so a wrapped line never begins with one. */
+export function DottedFacts({ facts }: { facts: ReactNode[] }) {
+  const shown = facts.filter(Boolean);
+  return shown.map((fact, i) => (
+    <Fragment key={i}>
+      <span className="inline-block">
+        {fact}
+        {i < shown.length - 1 && " ·"}
+      </span>{" "}
+    </Fragment>
+  ));
+}
 
 /** --- plate-redesign --- What a row of a list can do, as a text link (44 px tall on a touch screen). */
 export const rowBtn = "text-link inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-left text-sm disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline aria-disabled:cursor-not-allowed aria-disabled:text-ink-3 aria-disabled:no-underline [@media(pointer:coarse)]:min-h-11";

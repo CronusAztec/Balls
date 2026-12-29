@@ -5,7 +5,6 @@ import { cx } from "@/components/ui/cx";
 import { accountMessageKey, accountView, formatLicenseDate, renewsByItself } from "@/lib/billing/account";
 import { useEntitlement } from "@/lib/billing/entitlement";
 import { requestUnlock } from "@/lib/billing/unlock";
-import { IconLock } from "./LockBadge";
 import { pricingHref, useNewTabLinks } from "./useBilling";
 
 /*
@@ -40,9 +39,6 @@ export default function AccountRow({ className }: { className?: string }) {
       aria-label={t("account.label")}
       role="group"
     >
-      <span className={cx("inline-flex h-7 w-4 shrink-0 items-center justify-center", pro ? "text-ink" : "text-ink-3")}>
-        <IconLock size={15} />
-      </span>
       {/* --- studio-fit --- (a floor for the text: in the 340 px panel the buttons move to a line of their own instead of
           squeezing it to a word a line) */}
       <span className="min-w-[10rem] flex-1 text-sm text-ink" data-testid="billing-account-text" aria-live="polite">

@@ -12,7 +12,7 @@ import type { BatchJobState, BatchPanelProps } from "../useBatchRender";
 import { IconDownload } from "@/components/ui/icons"; // --- site-redesign ---
 import UncapNumberField, { type NumberFieldProps } from "../NumberField"; // --- uncap-all --- (--- review fix (uncap-all) --- the sweep's fields too)
 import { rulesForRange } from "../unlimitedSlider";
-import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
+import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
 export type { BatchPanelProps } from "../useBatchRender";
 
@@ -238,8 +238,9 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               className={buttonClass({ block: true, wrap: true })}
             >
               {b("start")}
-              <WatermarkBadge /* --- free-watermark --- */ />
+              <WatermarkBadge quiet /* --- free-watermark --- */ />
             </button>
+            <FreeClipsLine />
             {batch.supported === false && <p className="text-xs text-warn leading-snug">{b("unsupported")}</p>}
           </div>
         )}

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { ProgressLine, rowBtn, Searchable, selectClass, switchButton, SwitchTrack, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
+import { DottedFacts, ProgressLine, rowBtn, Searchable, selectClass, switchButton, SwitchTrack, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { CLIP_CEILING } from "@/lib/uncap"; // --- unlimited-sizes --- (the wide track of a clip count ends at its ceiling)
 import { BOT_FAMILIES, BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, recipeById, type BotFamily, type EndingChoice, type LengthBucket } from "@/lib/bot/playbook";
@@ -14,7 +14,7 @@ import { TEMPLATE_FORMAT_IDS, TEMPLATE_FORMATS, endingsAlternate, templateById, 
 import type { ModeId } from "@/lib/physics/types";
 import { modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
 import type { BotClarity, BotPanelProps } from "../useViralBot";
-import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
+import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
 export type { BotPanelProps } from "../useViralBot";
 
@@ -119,12 +119,8 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
           {b("score")} <span className="text-md font-semibold text-ink">{clip.score}</span>
         </span>
       </div>
-      <div className="pl-7 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-ink-2 tabular-nums">
-        <span>{b("seed", { seed: clip.seed })}</span>
-        <span>· {b("length", { sec: clip.timing.clipSec.toFixed(1) })}</span>
-        <span>· {b(`endings.${clip.ending}`)}</span>
-        <span>· {b(`payoffTypes.${clip.payoff.type}`)}</span>
-        {clip.post.time && <span>· {clip.post.time}</span>}
+      <div className="pl-7 text-xs text-ink-2 tabular-nums">
+        <DottedFacts facts={[b("seed", { seed: clip.seed }), b("length", { sec: clip.timing.clipSec.toFixed(1) }), b(`endings.${clip.ending}`), b(`payoffTypes.${clip.payoff.type}`), clip.post.time]} />
       </div>
       {!clip.timing.found && <p className="pl-7 text-xs text-warn">{b("closest")}</p>}
       <details className="pl-7" onToggle={(e) => e.currentTarget.open && judged && bot.onClarity(clip.id) /* --- bot-templates --- */}>
@@ -337,8 +333,9 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
             </p>
             <button type="button" onClick={bot.onRenderAll} disabled={!canRender} className={buttonClass({ block: true, wrap: true })}>
               {b("renderAll")}
-              <WatermarkBadge /* --- free-watermark --- */ />
+              <WatermarkBadge quiet /* --- free-watermark --- */ />
             </button>
+            <FreeClipsLine />
             {rendering && (
               <div className="space-y-1.5" role="status">
                 <div className="flex items-center justify-between gap-2 text-sm text-ink-2">

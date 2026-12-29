@@ -14,7 +14,7 @@ import { SITE_NAME } from "@/lib/site";
 import type { RenderQueueApi } from "./useRenderQueue";
 import type { DesktopPageHooks } from "./pageHooks";
 import { Bar, Card, Chip, Segment, Segments, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, GroupLabel, inputClass, primaryBtn, rowBtn } from "./ui";
-import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: the queue renders for everyone, watermarked without Pro)
+import WatermarkBadge, { FreeClipsLine } from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: the queue renders for everyone, watermarked without Pro)
 import ScoreChip from "./ScoreChip"; // --- insights --- (C6) a job's playbook score: a plan's from the start, a link's once it is rendered
 
 /*
@@ -184,8 +184,9 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
           </div>
           <button type="button" className={`${ghostBtn} w-full`} disabled={adding} onClick={() => void add()} data-testid="queue-add">
             {adding ? "…" : t("queueAdd")}
-            <WatermarkBadge tone="inherit" /* --- free-watermark --- */ />
+            <WatermarkBadge quiet /* --- free-watermark --- */ />
           </button>
+          <FreeClipsLine />
           {message && <p className="text-sm text-ink-2" data-testid="queue-message">{message}</p>}
         </Card>
         <Card title={t("queueFolderTitle")}>
@@ -221,7 +222,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
               ) : (
                 <button type="button" className={primaryBtn} disabled={summary.queued === 0} onClick={queue.start} data-testid="queue-start">
                   {t("queueStart")}
-                  <WatermarkBadge tone="inherit" className="ml-1.5" /* --- free-watermark --- */ />
+                  <WatermarkBadge quiet /* --- free-watermark --- */ />
                 </button>
               )}
               <button type="button" className={ghostBtn} disabled={summary.failed === 0} onClick={queue.retryAllFailed}>

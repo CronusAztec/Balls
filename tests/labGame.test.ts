@@ -191,7 +191,7 @@ describe("a clip, a batch job and Continue name the Mode Lab game (lab-stage-nam
     expect(src).toContain("return clip.game && games.has(`${clip.game}.name`) ? games(`${clip.game}.name`) : modeLabel(t, mode);");
     expect(src).toContain('const games = useTranslations("Blueprints");');
     // the card, the default draft and the loop-style draft; no place names a clip by its mode alone any more
-    expect(src).toMatch(/\{clipLabel\(t, games, clip\) && <span data-testid="publish-clip-mode">· \{clipLabel\(t, games, clip\)/);
+    expect(src).toMatch(/clipLabel\(t, games, clip\) && <span data-testid="publish-clip-mode">\{clipLabel\(t, games, clip\)/);
     expect(src).toMatch(/modeName: clipLabel\(t, games, x\)/);
     expect(src).toMatch(/\.replace\("\{mode\}", clipLabel\(t, games, x, mode\)/);
     expect(src.match(/modeLabel\(/g)).toHaveLength(2); // (its definition, and clipLabel's fallback)
