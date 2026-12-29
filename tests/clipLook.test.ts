@@ -163,14 +163,16 @@ describe("the one predicate: does this run want the house look?", () => {
     expect(isHouseLook(settingsFromSearchParams(new URLSearchParams("mode=classic&theme=plate")))).toBe(true);
   });
 
-  it("is reached by no link, preset or project file made before it: none names the id, and the same colours without it are not the look", () => {
+  it("is reached by the id alone: the start looks name it, no link, preset or project file made before it does, and the same colours without it are not the look", () => {
     // every look a visitor can open today (start looks, the Looks rows, mode pages, the gallery, the lab games), as its
-    // settings and as the link it writes
+    // settings and as the link it writes: the house look exactly where that link says so
     const routes = everyLookRoute();
     expect(routes.length).toBeGreaterThan(100);
     for (const route of routes) {
-      expect(isHouseLook(route.settings), `${route.kind} ${route.mode} ${route.look}`).toBe(false);
-      expect(settingsToSearchParams(route.settings).get("theme") ?? "", `${route.kind} ${route.mode} ${route.look}`).not.toBe(HOUSE_THEME_ID);
+      const said = `${route.kind} ${route.mode} ${route.look}`;
+      expect(isHouseLook(route.settings), said).toBe(settingsToSearchParams(route.settings).get("theme") === HOUSE_THEME_ID);
+      if (route.kind === "start") expect(isHouseLook(route.settings), said).toBe(true); // (every mode starts in it)
+      if (route.kind === "gallery" || route.kind === "lab-game") expect(isHouseLook(route.settings), said).toBe(false); // (saved looks keep their own)
     }
     // every other theme's link
     for (const theme of THEMES) {
