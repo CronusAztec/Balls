@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { drawCatEars, drawFace, type FaceView } from "../faceRenderer";
 import { GERALD_PERSONA, FACE_STYLES, MAX_NAME_LENGTH, geraldPersonaPatch, type FaceStyle } from "@/lib/character/character";
 import type { Expression } from "@/lib/character/expression";
@@ -154,7 +154,7 @@ function FacePreview({ settings, ballImage, ballEmoji, label }: { settings: Simu
         data-testid="face-preview"
         data-face={settings.ballFace}
         aria-hidden="true"
-        className="rounded-xl bg-bg border border-line-strong/70"
+        className="bg-bg border border-line"
         style={{ width: PREVIEW_SIZE, height: PREVIEW_SIZE }}
       />
       {label && <span className="text-xs font-semibold text-ink-2 max-w-[76px] truncate">{label}</span>}
@@ -177,7 +177,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
     <>
       {!search && (
         <div className="flex items-center justify-between gap-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-sm font-medium text-ink-3">
             {t("character")}
             <Tooltip text={t("characterTip")} />
           </label>
@@ -187,18 +187,18 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
         <div className="flex items-start gap-3">
           <FacePreview settings={s} ballImage={ballImage} ballEmoji={ballEmoji} label={s.nameLabel ? s.ballName : ""} />
           <div className="flex-1 space-y-2 min-w-0">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("ballFace")}
               <Tooltip text={t("ballFaceTip")} />
             </label>
-            <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("ballFace")}>
+            <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("ballFace")}>
               {FACE_STYLES.map((style) => (
                 <button
                   type="button"
                   key={style}
                   onClick={() => update({ ballFace: style })}
                   aria-pressed={s.ballFace === style}
-                  className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer truncate ${s.ballFace === style ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                  className={`truncate ${segCell(s.ballFace === style)}`}
                 >
                   {t(FACE_OPTIONS[style].labelKey)}
                 </button>
@@ -214,7 +214,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
             type="button"
             onClick={() => update(geraldPersonaPatch(s))}
             aria-pressed={s.ballFace === GERALD_PERSONA.ballFace && s.ballName === GERALD_PERSONA.ballName}
-            className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-accent/40 hover:bg-surface-3"
+            className="shrink-0 px-3 py-1.5 rounded text-sm font-medium transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink"
           >
             {t("geraldPersona")}
           </button>
@@ -222,7 +222,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="ballName">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2 flex items-center" htmlFor="ball-name-input">
+          <label className="text-md text-ink-2 flex items-center" htmlFor="ball-name-input">
             {t("ballName")}
             <Tooltip text={t("ballNameTip")} />
           </label>
@@ -233,7 +233,7 @@ export default function CharacterSection({ t, search, matches, settings: s, upda
             onChange={(e) => update({ ballName: e.target.value.slice(0, MAX_NAME_LENGTH) })}
             placeholder={t("ballNamePlaceholder")}
             maxLength={MAX_NAME_LENGTH}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
           />
         </div>
       </Searchable>

@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BALL_INTERACTIONS, type BallInteraction } from "@/lib/physics/types";
 
@@ -35,19 +35,19 @@ export default function BallInteractionSection({ t, search, matches, settings: s
     <>
       <Searchable search={search} matches={matches} labelKey="ballInteraction">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("ballInteraction")}
             <Tooltip text={t("ballInteractionTip")} />
           </label>
           {/* --- review fix (ui-i18n) --- a wrapping row (not 4 fixed columns): longer labels (pl "Przenikanie") are never clipped */}
-          <div className="flex flex-wrap gap-1" role="group" aria-label={t("ballInteraction")}>
+          <div className={`${segBox} flex flex-wrap`} role="group" aria-label={t("ballInteraction")}>
             {BALL_INTERACTIONS.map((mode) => (
               <button
                 type="button"
                 key={mode}
                 onClick={() => update({ ballInteraction: mode })}
                 aria-pressed={s.ballInteraction === mode}
-                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.ballInteraction === mode ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-auto whitespace-nowrap ${segCell(s.ballInteraction === mode)}`}
               >
                 {t(OPTIONS[mode].labelKey)}
               </button>

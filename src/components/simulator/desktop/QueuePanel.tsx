@@ -13,7 +13,7 @@ import { loadBotState } from "@/lib/bot/store";
 import { SITE_NAME } from "@/lib/site";
 import type { RenderQueueApi } from "./useRenderQueue";
 import type { DesktopPageHooks } from "./pageHooks";
-import { Bar, Card, Chip, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { Bar, Card, Chip, Segment, Segments, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, GroupLabel, inputClass, primaryBtn, rowBtn } from "./ui";
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: the queue renders for everyone, watermarked without Pro)
 import ScoreChip from "./ScoreChip"; // --- insights --- (C6) a job's playbook score: a plan's from the start, a link's once it is rendered
 
@@ -94,19 +94,19 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
   const cuttingJob = (job: QueueJob) => queue.cutting?.jobId === job.id;
   const statusText = (job: QueueJob) => (cuttingJob(job) ? t("jobCutting") : t(`status.${job.status}`));
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-5 gap-4" data-testid="desktop-queue" data-queue-count={queue.state.jobs.length} data-queue-running={queue.state.running ? "true" : "false"}>
-      <div className="xl:col-span-2 space-y-4">
+    <div className="grid grid-cols-1 xl:grid-cols-5 gap-x-8 gap-y-5" data-testid="desktop-queue" data-queue-count={queue.state.jobs.length} data-queue-running={queue.state.running ? "true" : "false"}>
+      <div className="xl:col-span-2 space-y-5">
         <Card title={t("queueAddTitle")}>
-          <div className="flex gap-2 flex-wrap">
+          <Segments label={t("queueAddTitle")}>
             {(["seeds", "random", "bot"] as const).map((k) => (
-              <Chip key={k} on={source === k} onClick={() => setSource(k)} testId={`queue-source-${k}`}>
+              <Segment key={k} on={source === k} onClick={() => setSource(k)} testId={`queue-source-${k}`}>
                 {t(`queueSource.${k}`)}
-              </Chip>
+              </Segment>
             ))}
-          </div>
+          </Segments>
           {source === "seeds" && (
             <>
-              <textarea className={`${inputClass} w-full h-20 font-mono`} value={list} onChange={(e) => setList(e.target.value)} placeholder={t("queueListPlaceholder")} aria-label={t("queueListLabel")} data-testid="queue-list" />
+              <textarea className={`${inputClass} w-full h-20 num`} value={list} onChange={(e) => setList(e.target.value)} placeholder={t("queueListPlaceholder")} aria-label={t("queueListLabel")} data-testid="queue-list" />
               <p className="text-xs text-ink-3">
                 {parsed.entries.length ? t("queueListCount", { count: parsed.entries.length }) : t("queueListEmpty")}
                 {parsed.invalidLines.length > 0 && <span className="text-warn"> · {t("queueListInvalid", { lines: parsed.invalidLines.join(", ") })}</span>}
@@ -115,7 +115,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
           )}
           {source === "random" && (
             <div className="space-y-1">
-              <label className="flex items-center gap-2 text-xs text-ink-2">
+              <label className="flex items-center gap-2 text-sm text-ink-2">
                 {t("queueRandomCount")}
                 <NumberField value={count} onCommit={setCount} label={t("queueRandomCount")} range={RANDOM_COUNT_RANGE} rules={{ min: RANDOM_COUNT_RANGE.min, integer: true }} settingKey="queueRandomCount" testId="queue-random-count" />
               </label>
@@ -124,7 +124,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
           )}
           {source === "bot" && <p className="text-xs text-ink-3">{t("queueBotHint")}</p>}
           <div className="space-y-2">
-            <p className="text-xs uppercase tracking-wide text-ink-3">{t("queueResolutions")}</p>
+            <GroupLabel>{t("queueResolutions")}</GroupLabel>
             <div className="flex gap-2 flex-wrap">
               {QUEUE_RESOLUTIONS.map((r) => (
                 <Chip key={r} on={resolutions.includes(r)} onClick={() => toggle(resolutions, r, setResolutions)}>
@@ -132,7 +132,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
                 </Chip>
               ))}
             </div>
-            <p className="text-xs uppercase tracking-wide text-ink-3">{t("queueFps")}</p>
+            <GroupLabel>{t("queueFps")}</GroupLabel>
             <div className="flex gap-2 flex-wrap items-center">
               {queueFpsChips(fps).map((f) => (
                 <Chip
@@ -165,7 +165,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
               />
             </div>
             <p id={fpsHintId} className="text-xs text-ink-3">{t("queueFpsTyped")}</p>
-            <p className="text-xs uppercase tracking-wide text-ink-3">{t("queueCodecs")}</p>
+            <GroupLabel>{t("queueCodecs")}</GroupLabel>
             <div className="flex gap-2 flex-wrap">
               {VIDEO_CODECS.map((c) => (
                 <Chip key={c} on={codecs.includes(c)} onClick={() => toggle(codecs, c, setCodecs)}>
@@ -173,7 +173,7 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
                 </Chip>
               ))}
             </div>
-            <p className="text-xs uppercase tracking-wide text-ink-3">{t("queuePresets")}</p>
+            <GroupLabel>{t("queuePresets")}</GroupLabel>
             <div className="flex gap-2 flex-wrap">
               {OUTPUT_PRESETS.map((p) => (
                 <Chip key={p} on={presets.includes(p)} onClick={() => toggle(presets, p, setPresets)} testId={`queue-preset-${p}`}>
@@ -182,14 +182,14 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
               ))}
             </div>
           </div>
-          <button type="button" className={`${primaryBtn} w-full`} disabled={adding} onClick={() => void add()} data-testid="queue-add">
+          <button type="button" className={`${ghostBtn} w-full`} disabled={adding} onClick={() => void add()} data-testid="queue-add">
             {adding ? "…" : t("queueAdd")}
             <WatermarkBadge tone="inherit" /* --- free-watermark --- */ />
           </button>
-          {message && <p className="text-xs text-ink-2" data-testid="queue-message">{message}</p>}
+          {message && <p className="text-sm text-ink-2" data-testid="queue-message">{message}</p>}
         </Card>
         <Card title={t("queueFolderTitle")}>
-          <p className="text-xs text-ink-2 break-all" data-testid="queue-folder">{folder || t("queueFolderDefault", { siteName: SITE_NAME }) /* --- review fix (docs-consistency) --- */}</p>
+          <p className="text-sm text-ink-2 break-all" data-testid="queue-folder">{folder || t("queueFolderDefault", { siteName: SITE_NAME }) /* --- review fix (docs-consistency) --- */}</p>
           <div className="flex gap-2">
             <button
               type="button"
@@ -237,24 +237,24 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
           }
         >
           {queue.resumable !== null && (
-            <div className="flex items-center gap-3 px-3 py-2 rounded-lg bg-accent/10 border border-accent-dim/50 text-xs" data-testid="queue-resume">
-              <span className="flex-1 text-accent-strong">{t("queueResume", { count: queue.resumable })}</span>
-              <button type="button" className={primaryBtn} onClick={queue.start}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-y border-line py-2 text-sm" data-testid="queue-resume">
+              <span className="flex-1 text-ink">{t("queueResume", { count: queue.resumable })}</span>
+              <button type="button" className={ghostBtn} onClick={queue.start}>
                 {t("queueResumeButton")}
               </button>
-              <button type="button" className={ghostBtn} onClick={queue.dismissResume}>
+              <button type="button" className={rowBtn} onClick={queue.dismissResume}>
                 {t("queueResumeLater")}
               </button>
             </div>
           )}
           {summary.total > 0 && <Bar value={summary.progress} />}
           {queue.state.jobs.length === 0 ? (
-            <p className="text-xs text-ink-3 py-6 text-center">{t("queueEmpty")}</p>
+            <p className="border-t border-line py-4 text-sm text-ink-3">{t("queueEmpty")}</p>
           ) : (
-            <ul className="divide-y divide-line max-h-[28rem] overflow-y-auto pr-1">
+            <ul className="divide-y divide-line max-h-[28rem] overflow-y-auto border-y border-line pr-1">
               {queue.state.jobs.map((job) => (
                 <li key={job.id} className="py-2 space-y-1" data-queue-job={job.name} data-queue-status={job.status}>
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex items-center gap-3 text-sm">
                     <span className="font-medium text-ink truncate flex-1" title={job.name}>
                       {job.name}
                     </span>
@@ -262,47 +262,47 @@ export default function QueuePanel({ bridge, queue, page, folder, onFolder }: { 
                       {job.preset === "native" ? `${job.resolution} · ${job.fps}` : t(`preset.${job.preset}`)} · {job.codec.toUpperCase()}
                     </span>
                     {job.cut && (
-                      <span className="text-accent-strong whitespace-nowrap" data-testid="job-cut" /* --- ai-cut --- */>
+                      <span className="text-ink whitespace-nowrap" data-testid="job-cut" /* --- ai-cut --- */>
                         {t("jobCut")}
                       </span>
                     )}
-                    <span className={`whitespace-nowrap ${job.status === "failed" ? "text-danger" : job.status === "done" && !cuttingJob(job) ? "text-accent" : "text-ink-2"}`}>{statusText(job)}</span>
+                    <span className={`whitespace-nowrap ${job.status === "failed" ? "text-danger" : job.status === "rendering" || job.status === "encoding" || cuttingJob(job) ? "text-ink" : "text-ink-2"}`}>{statusText(job)}</span>
                   </div>
                   <ScoreChip genes={job.meta.genes} testId="job-score" /* --- insights --- (C6) */ />
-                  {(job.status === "rendering" || job.status === "encoding") && <Bar value={job.progress} tone={job.status === "encoding" ? "cyan" : "lime"} />}
-                  {cuttingJob(job) && <Bar value={queue.cutting?.progress ?? 0} tone="cyan" /* --- ai-cut --- */ />}
+                  {(job.status === "rendering" || job.status === "encoding") && <Bar value={job.progress} />}
+                  {cuttingJob(job) && <Bar value={queue.cutting?.progress ?? 0} /* --- ai-cut --- */ />}
                   {job.error && <p className="text-xs text-danger break-words">{job.error}</p>}
-                  {job.resumed && job.status === "queued" && <p className="text-xs text-accent-strong">{t("queueResumedJob")}</p>}
+                  {job.resumed && job.status === "queued" && <p className="text-xs text-ink">{t("queueResumedJob")}</p>}
                   {job.output && (
                     <p className="text-xs text-ink-3 truncate" title={job.output.path}>
                       {formatBytes(job.output.bytes)} · {formatSeconds(job.output.durationSec)}
                       {job.output.encoder ? ` · ${job.output.encoder}` : ""} · {job.output.path}
                     </p>
                   )}
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-x-4">
                     {(job.status === "queued" || job.status === "rendering" || job.status === "encoding" || cuttingJob(job) /* --- ai-cut --- stops the cut, the clip stays */) && (
                       // --- cut-cancel --- the cut's file is made and being saved: the same button says so, aria-disabled with no click (the focus stays)
-                      <button type="button" className={`${ghostBtn} !py-0.5`} aria-disabled={(cuttingJob(job) && queue.cutting?.saving) || undefined} onClick={cuttingJob(job) && queue.cutting?.saving ? undefined : () => queue.cancel(job.id)} data-testid="job-cancel">
+                      <button type="button" className={rowBtn} aria-disabled={(cuttingJob(job) && queue.cutting?.saving) || undefined} onClick={cuttingJob(job) && queue.cutting?.saving ? undefined : () => queue.cancel(job.id)} data-testid="job-cancel">
                         {cuttingJob(job) && queue.cutting?.saving ? t("jobSaving") : t("jobCancel")}
                       </button>
                     )}
                     {(job.status === "failed" || job.status === "cancelled") && (
-                      <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => queue.retry(job.id)} data-testid="job-retry">
+                      <button type="button" className={rowBtn} onClick={() => queue.retry(job.id)} data-testid="job-retry">
                         {t("jobRetry")}
                       </button>
                     )}
                     {job.status === "queued" && (
                       <>
-                        <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => queue.move(job.id, -1)} aria-label={t("jobUp")}>
+                        <button type="button" className={rowBtn} onClick={() => queue.move(job.id, -1)} aria-label={t("jobUp")}>
                           ↑
                         </button>
-                        <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => queue.move(job.id, 1)} aria-label={t("jobDown")}>
+                        <button type="button" className={rowBtn} onClick={() => queue.move(job.id, 1)} aria-label={t("jobDown")}>
                           ↓
                         </button>
                       </>
                     )}
                     {job.status !== "rendering" && job.status !== "encoding" && !cuttingJob(job) && (
-                      <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => queue.remove(job.id)}>
+                      <button type="button" className={rowBtn} onClick={() => queue.remove(job.id)}>
                         {t("jobRemove")}
                       </button>
                     )}

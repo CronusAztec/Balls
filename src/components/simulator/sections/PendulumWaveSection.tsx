@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { PENDULUM_LAYOUTS, PENDULUM_PITCH_DIRECTIONS, PENDULUM_POLYGONS, PENDULUM_SOUND_ONS, type PendulumLayout, type PendulumPitchDirection, type PendulumSoundOn } from "@/lib/physics/modes/pendulum";
 
@@ -28,7 +28,6 @@ const LAYOUT_OPTIONS: Record<PendulumLayout, { labelKey: string }> = {
 const SOUND_ON_LABELS: Record<PendulumSoundOn, string> = { center: "pwSoundCenter", extremes: "pwSoundExtremes", both: "pwSoundBoth" };
 const PITCH_LABELS: Record<PendulumPitchDirection, string> = { up: "pwPitchUp", down: "pwPitchDown" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /**
  * "Pendulum wave" controls of the Pendulum Wave mode, shown in the Mode row while the mode is active (and in the
@@ -44,13 +43,13 @@ export default function PendulumWaveSection({ t, search, matches, settings: s, u
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("pwDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="pwLayout">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("pwLayout")}
             <Tooltip text={t("pwLayoutTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("pwLayout")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("pwLayout")}>
             {PENDULUM_LAYOUTS.map((layout) => (
-              <button type="button" key={layout} onClick={() => update({ pwLayout: layout })} aria-pressed={s.pwLayout === layout} className={pick(s.pwLayout === layout)}>
+              <button type="button" key={layout} onClick={() => update({ pwLayout: layout })} aria-pressed={s.pwLayout === layout} className={segCell(s.pwLayout === layout)}>
                 {t(LAYOUT_OPTIONS[layout].labelKey)}
               </button>
             ))}
@@ -60,13 +59,13 @@ export default function PendulumWaveSection({ t, search, matches, settings: s, u
       {(radial || !!search) && (
         <Searchable search={search} matches={matches} labelKey="pwPolygon">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("pwPolygon")}
               <Tooltip text={t("pwPolygonTip")} />
             </label>
-            <div className="grid grid-cols-7 gap-1" role="group" aria-label={t("pwPolygon")}>
+            <div className={`${segBox} grid grid-cols-7`} role="group" aria-label={t("pwPolygon")}>
               {PENDULUM_POLYGONS.map((sides) => (
-                <button type="button" key={sides} onClick={() => update({ pwPolygon: sides })} aria-pressed={s.pwPolygon === sides} className={`${pick(s.pwPolygon === sides)} tabular-nums`}>
+                <button type="button" key={sides} onClick={() => update({ pwPolygon: sides })} aria-pressed={s.pwPolygon === sides} className={`${segCell(s.pwPolygon === sides)} tabular-nums`}>
                   {sides === 0 ? t("pwPolygonOff") : String(sides)}
                 </button>
               ))}
@@ -84,13 +83,13 @@ export default function PendulumWaveSection({ t, search, matches, settings: s, u
       <Slider t={t} search={search} matches={matches} labelKey="pwTrails" tipKey="pwTrailsTip" value={s.pwTrails} range={RANGES.pwTrails} onChange={(v) => update({ pwTrails: v })} display={s.pwTrails === 0 ? t("pwOff") : `${Math.round(100 * s.pwTrails)}%`} />
       <Searchable search={search} matches={matches} labelKey="pwSoundOn">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("pwSoundOn")}
             <Tooltip text={t("pwSoundOnTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("pwSoundOn")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("pwSoundOn")}>
             {PENDULUM_SOUND_ONS.map((where) => (
-              <button type="button" key={where} onClick={() => update({ pwSoundOn: where })} aria-pressed={s.pwSoundOn === where} className={pick(s.pwSoundOn === where)}>
+              <button type="button" key={where} onClick={() => update({ pwSoundOn: where })} aria-pressed={s.pwSoundOn === where} className={segCell(s.pwSoundOn === where)}>
                 {t(SOUND_ON_LABELS[where])}
               </button>
             ))}
@@ -99,13 +98,13 @@ export default function PendulumWaveSection({ t, search, matches, settings: s, u
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="pwPitchDirection">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("pwPitchDirection")}
             <Tooltip text={t("pwPitchDirectionTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("pwPitchDirection")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("pwPitchDirection")}>
             {PENDULUM_PITCH_DIRECTIONS.map((direction) => (
-              <button type="button" key={direction} onClick={() => update({ pwPitchDirection: direction })} aria-pressed={s.pwPitchDirection === direction} className={pick(s.pwPitchDirection === direction)}>
+              <button type="button" key={direction} onClick={() => update({ pwPitchDirection: direction })} aria-pressed={s.pwPitchDirection === direction} className={segCell(s.pwPitchDirection === direction)}>
                 {t(PITCH_LABELS[direction])}
               </button>
             ))}

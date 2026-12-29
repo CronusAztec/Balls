@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { inputClass } from "@/components/ui/Field";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { PF_LIST_MAX, PF_PRESET_IDS, PF_PRESET_LABELS, PF_VARIANTS, parseBoxes, parseSections, perfectFitPresetPatch, perfectFitTetrisPieces, perfectFitVariantPatch, type PfPresetId, type PfVariant } from "@/lib/physics/perfectFit";
@@ -31,7 +31,6 @@ export const PERFECT_FIT_KEYS = ["pfPreset", "pfVariant", "pfPieceSec", "pfFall"
 
 const VARIANT_LABELS: Record<PfVariant, string> = { pento: "variantPento", tetris: "variantTetris" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -68,13 +67,13 @@ export default function PerfectFitSection({ t: controls, search, matches, settin
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("desc")}</p>}
       <Searchable search={search} matches={matches} labelKey="pfPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("pfPreset")}
             <Tooltip text={t("pfPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="pf-presets">
             {PF_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-pf-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-pf-preset={id}>
                 {t(PF_PRESET_LABELS[id])}
               </button>
             ))}
@@ -83,13 +82,13 @@ export default function PerfectFitSection({ t: controls, search, matches, settin
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="pfVariant">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("pfVariant")}
             <Tooltip text={t("pfVariantTip")} />
           </span>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("pfVariant")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("pfVariant")}>
             {PF_VARIANTS.map((v) => (
-              <button type="button" key={v} onClick={() => update(perfectFitVariantPatch(s, v))} aria-pressed={s.pfVariant === v} className={pick(s.pfVariant === v)} data-pf-option={`pfVariant:${v}`}>
+              <button type="button" key={v} onClick={() => update(perfectFitVariantPatch(s, v))} aria-pressed={s.pfVariant === v} className={segCell(s.pfVariant === v)} data-pf-option={`pfVariant:${v}`}>
                 {t(VARIANT_LABELS[v])}
               </button>
             ))}
@@ -110,7 +109,7 @@ export default function PerfectFitSection({ t: controls, search, matches, settin
       {(!tetris || !!search) && (
         <Searchable search={search} matches={matches} labelKey="pfBoxes">
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("pfBoxes")}
               <Tooltip text={t("pfBoxesTip")} />
             </span>
@@ -136,7 +135,7 @@ export default function PerfectFitSection({ t: controls, search, matches, settin
         <>
           <Searchable search={search} matches={matches} labelKey="pfSections">
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium text-ink-2 flex items-center">
+              <span className="text-md text-ink-2 flex items-center">
                 {t("pfSections")}
                 <Tooltip text={t("pfSectionsTip")} />
               </span>

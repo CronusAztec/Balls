@@ -2161,7 +2161,7 @@
     "flPickerEmpty": "No fighter matches your search.",
     "flPickerOpen": "Choose fighter {slot}",
     "flPickerList": "List view",
-    "flPickerNew": "NEW",
+    "flPickerNew": "new",
     "flPickerClose": "Close",
     "flRole": "Role: {role}",
     "flRandomHintScope": "Picked by the seed from {group}.",
@@ -3657,12 +3657,12 @@
     "truncated": "Only the first {max} clips are rendered – a batch holds at most {max}.",
     "start": "Render batch",
     "unsupported": "Batch render uses the fast export, which needs WebCodecs – this browser doesn't have it.",
-    "statusRunning": "Rendering clip {current} of {total}…",
+    "statusRunning": "Rendering {current} of {total}",
     "statusStopping": "Stopping after this clip…",
     "statusFinished": "Rendered {done} of {total} clips in {time}.",
-    "statusStopped": "Stopped – {done} of {total} clips rendered in {time}.",
+    "statusStopped": "Stopped. {done} of {total} clips rendered in {time}.",
     "stop": "Stop after this clip",
-    "stopTip": "Lets the clip being rendered finish, then stops the batch. The Cancel button of the ⚡ progress bar above stops at once.",
+    "stopTip": "Lets the clip being rendered finish, then stops the batch. The Cancel button of the progress bar above stops at once.",
     "queueLabel": "Batch queue",
     "jobSeed": "seed {seed}",
     "jobLink": "link",
@@ -3804,7 +3804,7 @@
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
     "scroll": "Scroll the waveform",
-    "editHint": "Click to add a marker, click a marker to remove it, drag to move it. Amber markers start a bar.",
+    "editHint": "Click to add a marker, click a marker to remove it, drag to move it. White markers start a bar.",
     "play": "Play",
     "pause": "Pause",
     "tap": "Tap (T)",
@@ -3869,7 +3869,7 @@
     "open": "Open in simulator",
     "reroll": "Re-roll",
     "renderAll": "Render all",
-    "rendering": "Rendering clip {current} of {total}…",
+    "rendering": "Rendering {current} of {total}",
     "renderDone": "{done} of {total} clips rendered – the ZIP with videos, captions, manifest.json and posting-schedule.md is downloading.",
     "renderFailed": "No clip could be rendered.",
     "stop": "Stop after this clip",
@@ -5502,7 +5502,7 @@
       "queued": "waiting",
       "uploading": "uploading",
       "processing": "processing",
-      "published": "published ✓",
+      "published": "published",
       "failed": "failed",
       "needsAuth": "sign-in expired"
     },
@@ -6298,7 +6298,16 @@
       "makeClipStartNote": "Finds a run of this mode that ends on time and sets the length, in one press.",
       "makeClipLoopNote": "Plays this mode's own loop from the start, ready to record, in one press.",
       "makeClipReady": "Clip ready: {mode}, {seconds, plural, one {# second} other {# seconds}}",
-      "aboutMode": "About this mode"
+      "aboutMode": "About this mode",
+      "length": "Length",
+      "stateReady": "Ready. Press Start, or Space.",
+      "statePlaying": "Playing.",
+      "statePaused": "Paused.",
+      "stateRecording": "Recording. {now} of {total}.",
+      "stateFlash": "This run can have flashing lights.",
+      "footFormat": "MP4 where the browser supports it, otherwise WebM.",
+      "runNotes": "This run",
+      "closeNotes": "Close the run's notes"
     },
     "dialog": {
       "close": "Close"
@@ -6896,6 +6905,7 @@
   "Watermark": {
     "tag": "Watermark",
     "noteRecording": "Recording on Free: this video carries the {siteName} watermark.",
+    "footNote": "Free clips carry a small watermark.",
     "remove": "Remove the watermark",
     "liveTagTip": "Free: simulations and videos carry a small watermark. Pro removes it.",
     "liveNote": "Free: the simulator and the videos you record or export here carry a small {siteName} watermark."
@@ -7860,6 +7870,7 @@
       "length": "Set Clip Length to {sec} s"
     },
     "pinned": "This run is now pinned.",
+    "lists": "Lists the first sound, the ending and the words on the clip.",
     "footer": "These are this site's own rules. They do not predict views."
   },
   "ClipHooks": {

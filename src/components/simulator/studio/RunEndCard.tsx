@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
-import { IconBolt, IconCheck, IconChevronRight, IconLink, IconShuffle } from "@/components/ui/icons";
+import { IconBolt, IconCheck, IconChevronRight, IconCopy, IconLink, IconShuffle, IconVideo } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
@@ -83,11 +83,15 @@ export default function RunEndCard({
   const next = mode ? (modeNeighbours(mode)?.next ?? null) : null;
   const nextLabel = next ? studio("nextMode", { name: modes(`${next}.name`) }) : "";
   const fast = useTranslations("FastExport"); // --- run-end-dock --- (a namespace only the studio page carries: no page's HTML grows)
-  // --- run-end-dock --- (round four S2.1) the sheet's layout, where the tab rail covers the page's foot: the dock, not the card
-  const sheet = useMediaQuery("(max-width: 767.98px), (max-width: 899.98px) and (orientation: portrait)");
-  // --- run-end-dock --- (S2 review) ...but not on a phone held sideways, where the dock lay over the whole transport bar
-  const sideways = useMediaQuery("(orientation: landscape) and (max-height: 500px)");
-  const dock = sheet && !sideways;
+  // --- run-end-dock --- (round four S2.1) the dock, not a card: one row by the bar
+  // --- plate-redesign --- at every width below 1024 px (the sheet layout and the sideways one, globals.css): the row over the
+  // bar's second row on the first, a column of icons beside the bar's on the second. Never a card over or under the picture
+  // (the card below is what stands only where the browser answers neither width query)
+  const narrow = useMediaQuery("(max-width: 1023.98px)");
+  const dock = narrow;
+  // --- plate-redesign --- from 1024 px the run's end is a block of the notes column beside the stage: the verdict as the
+  // state line, Export this run as the one solid button, and the other ways on as text links under it
+  const notes = useMediaQuery("(min-width: 1024px)");
   const [copied, setCopied] = useState(false);
   // --- run-end-focus --- (round five sweep) Export this run is off while its export runs, so a press from the keyboard left
   // the focus on the page: it goes on to the export's Cancel in the transport bar, as the bar's own Fast export does, and
@@ -148,6 +152,8 @@ export default function RunEndCard({
       </span>
     </p>
   );
+  // --- plate-redesign --- (from 1024 px: a block of the notes column, RunEndNotes below)
+  if (notes) return <RunEndNotes seconds={seconds} exportRun={exportRun} exportDisabled={exportDisabled} onCopyLink={onCopyLink} pinned={pinned} onNewRun={onNewRun} next={next && mode ? () => stepToMode(next, mode) : null} nextLabel={nextLabel} />;
   if (!dock)
     return (
       <div ref={ref} className="flex scroll-mb-[calc(var(--studio-rail-h,0px)+12px)] flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-surface-1 px-3 py-2.5 sm:px-4" data-testid="run-end">
@@ -184,20 +190,53 @@ export default function RunEndCard({
         </p>
       )}
       {!daily && <>{verdict("run-dock-verdict")}</>}
-      <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconBolt size={16} />} className="shrink-0">
+      <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconVideo size={16} /> /* --- plate-redesign --- (the whole run as a film: the bolt beside it is the bar's Fast export, the clip's length) */} className="shrink-0" data-dock-export="">
         <span className="sr-only">{t("exportThisRun")}</span>
         <span aria-hidden="true" data-dock-word="">
           {fast("runEndExport")}
         </span>
-        <WatermarkBadge compact tone="inherit" /* --- free-watermark --- (its words stay in the button's name) */ />
+        <WatermarkBadge compact quiet /* --- free-watermark --- (its words stay in the button's name) --- plate-redesign --- (no tag drawn: the bar's foot line says it in words) */ />
       </Button>
-      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" />
+      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconCopy size={16} /> /* (the chain is the bar's own link) */} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" data-dock-link={daily ? undefined : "" /* --- plate-redesign --- (the run's link: beside a finished clip its result offers it) */} />
       {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className={cx("min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11", daily && "@max-[20rem]:hidden")} />}
       {next && mode && (
         <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">
           <span className="min-w-0 truncate">{modes(`${next}.name`)}</span>
         </Button>
       )}
+    </div>
+  );
+}
+
+// --- plate-redesign --- The finished run in the notes column beside the frame (from 1024 px): the state line, the solid
+// Export this run (the one solid button in view then) and the other three as text links. The same handlers as the card's.
+function RunEndNotes({ seconds, exportRun, exportDisabled, onCopyLink, pinned, onNewRun, next, nextLabel }: { seconds: number; exportRun: (e: { currentTarget: HTMLElement }) => void; exportDisabled: boolean | "busy"; onCopyLink: () => void; pinned: boolean; onNewRun: () => void; next: (() => void) | null; nextLabel: string }) {
+  const t = useTranslations("Simulator");
+  const link = "text-link cursor-pointer text-left text-sm";
+  return (
+    <div className="run-end-notes" data-testid="run-end">
+      <p className="stage-state">
+        <span className="num">{t("runOver", { seconds: seconds.toFixed(1) })}</span>
+      </p>
+      <Button variant="primary" size="md" block onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} icon={<IconBolt size={16} />}>
+        {t("exportThisRun")}
+        <WatermarkBadge compact quiet /* --- free-watermark --- (the clip carries the watermark on Free: in the button's name, the foot line says it in words) */ />
+      </Button>
+      <div className="run-end-links">
+        <button type="button" onClick={onCopyLink} className={link}>
+          {t("copyRunLink")}
+        </button>
+        {pinned && (
+          <button type="button" onClick={onNewRun} title={t("newRunTip")} className={link}>
+            {t("newRun")}
+          </button>
+        )}
+        {next && (
+          <button type="button" onClick={next} title={nextLabel} className={link} data-testid="run-end-next">
+            {nextLabel}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

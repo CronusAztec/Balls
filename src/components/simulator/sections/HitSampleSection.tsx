@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Searchable, Slider, Toggle, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, Searchable, selectClass, Slider, Toggle, type Matcher, type Translate } from "../ControlPrimitives";
 import { CUSTOM_HIT_SAMPLE_ID, HIT_SAMPLES, type HitSampleStatus } from "@/lib/audio/sampler";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 
@@ -38,11 +38,9 @@ function AudioDropZone({ inputId, idleText, dragText, onFile }: { inputId?: stri
         const file = e.dataTransfer.files?.[0];
         if (file) onFile(file);
       }}
-      className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
-        drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-      }`}
+      className={dropZone(drag)}
     >
-      <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+      <IconUpload size={16} className="shrink-0 text-ink-3" />
       <span className="font-semibold">{drag ? dragText : idleText}</span>
       <input
         id={inputId}
@@ -73,7 +71,7 @@ export default function HitSampleSection({ t, search, matches, settings: s, upda
     <>
       <Searchable search={search} matches={matches} labelKey="hitSample">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="hit-sample-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="hit-sample-select">
             {t("hitSample")}
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{t("hitSampleDesc")}</p>
@@ -100,7 +98,7 @@ export default function HitSampleSection({ t, search, matches, settings: s, upda
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="importHitSample">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">{t("importHitSample")}</label>
+          <label className="flex items-center text-md text-ink-2">{t("importHitSample")}</label>
           <AudioDropZone inputId="hit-sample-input" idleText={t("chooseHitSampleFile")} dragText={t("dropHitSampleHere")} onFile={onUpload} />
         </div>
       </Searchable>

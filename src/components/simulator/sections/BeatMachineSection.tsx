@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { inputClass } from "@/components/ui/Field";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BM_PRESET_IDS, BM_PRESET_LABELS, BM_SOURCES, BM_TUNES, BM_VARIANTS, BM_NOTES_MAX, beatMachinePresetPatch, beatMachineTunePatch, beatMachineVariantPatch, type BmPresetId, type BmSource, type BmVariant } from "@/lib/physics/beatMachine";
@@ -38,7 +38,6 @@ const VARIANT_LABELS: Record<BmVariant, string> = { marbles: "variantMarbles", s
 const SOURCE_LABELS: Record<BmSource, string> = { original: "sourceOriginal", scale: "sourceScale", melody: "sourceMelody", custom: "sourceCustom", tune: "sourceTune" };
 const SOURCE_HINTS: Record<BmSource, string> = { original: "sourceOriginalHint", scale: "sourceScaleHint", melody: "sourceMelodyHint", custom: "sourceCustomHint", tune: "sourceTuneHint" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -73,13 +72,13 @@ export default function BeatMachineSection({ t: controls, search, matches, setti
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("desc")}</p>}
       <Searchable search={search} matches={matches} labelKey="bmPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("bmPreset")}
             <Tooltip text={t("bmPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="bm-presets">
             {BM_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-bm-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-bm-preset={id}>
                 {t(BM_PRESET_LABELS[id])}
               </button>
             ))}
@@ -97,13 +96,13 @@ export default function BeatMachineSection({ t: controls, search, matches, setti
       {(s.bmSource === "tune" || (!!search && matches("bmTune"))) && (
         <Searchable search={search} matches={matches} labelKey="bmTune">
           <div className="space-y-1.5">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("bmTune")}
               <Tooltip text={t("bmTuneTip")} />
             </span>
-            <div className="flex flex-wrap gap-1" role="group" aria-label={t("bmTune")} data-testid="bm-tunes">
+            <div className={`${segBox} flex flex-wrap`} role="group" aria-label={t("bmTune")} data-testid="bm-tunes">
               {BM_TUNES.map((id) => (
-                <button key={id} type="button" onClick={() => update(beatMachineTunePatch(id))} aria-pressed={s.bmSource === "tune" && s.bmTune === id} className={`${pick(s.bmSource === "tune" && s.bmTune === id)} px-2`} data-bm-tune={id}>
+                <button key={id} type="button" onClick={() => update(beatMachineTunePatch(id))} aria-pressed={s.bmSource === "tune" && s.bmTune === id} className={`${segCell(s.bmSource === "tune" && s.bmTune === id)} px-2`} data-bm-tune={id}>
                   {t(`tune_${id}`)}
                 </button>
               ))}
@@ -114,7 +113,7 @@ export default function BeatMachineSection({ t: controls, search, matches, setti
       {(s.bmSource === "custom" || (!!search && matches("bmNotes"))) && (
         <Searchable search={search} matches={matches} labelKey="bmNotes">
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("bmNotes")}
               <Tooltip text={t("bmNotesTip")} />
             </span>
@@ -154,13 +153,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className="grid grid-cols-2 gap-1" role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-bm-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-bm-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

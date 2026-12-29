@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
@@ -24,16 +24,18 @@ import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; 
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
 import StageStrip, { runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
+import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- plate-redesign --- (the stage from 1024 px)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
 import { useTransportWords } from "./studio/transportWords"; // --- transport-words --- (Round two, C9) the bar's words, as many as fit on one line
 import { exportSecondsOf, linkSeedOf, linkWithSeed, shareSeedOf, withLinkSeed } from "@/lib/runLink"; // --- run-link --- the pinned seed in the address and the share link (--- whole-run-export --- and the length of a run's file; --- share-midrun --- the run's seed in Share's link)
 import { clipRunNoted, clipRunOf, clipRunSeenAnew, recordStartPlan, type ClipRun } from "@/lib/recordTap"; // --- record-tap --- (round four S4.1, D8) what a tap on Record Video does; --- clip-run --- (round four follow-ups) which run a clip shows
 import { pressesItself } from "@/lib/studioMemory"; // --- studio-play --- (Space leaves a focused control to the browser)
+import { runCanFlash } from "@/lib/flashNotice"; // --- plate-redesign --- the state line's sentence about flashing lights
 import { ARRIVAL_SOUND_WAIT_MS, arrivalByKeyboard, heldVoice, takePlayOnArrival } from "@/lib/playOnArrival"; // --- play-on-arrival --- (round two C2) a click on the site plays its run (--- arrival-focus --- arrivalByKeyboard)
 import Button, { buttonClass } from "@/components/ui/Button"; // --- transport-words --- (round two Z1d) Find's unseen room
 import Segmented from "@/components/ui/Segmented"; // --- review fix (site-redesign) --- the playback speeds (32 px targets, 44 px on touch)
-import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconStop, IconTarget, IconWarning } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconLink, IconPause, IconPlay, IconRecord, IconRestart, IconTarget, IconWarning } from "@/components/ui/icons";
 import { PhysicsEngine } from "@/lib/physics/engine"; // --- teams --- (the two-ball switch became the ball count: MULTI_BALL_MODES below)
 import { physicsExtrasOf } from "@/lib/physics/extras";
 import { ballInteractionOf } from "@/lib/physics/interactions";
@@ -165,7 +167,7 @@ import { clipFindTarget, clipPacingFindSec, clipStartSettings, isBareStudioVisit
 import { cardLinkPatch, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- (--- pace-as-look --- startSettings: a mode change's own backgrounds)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
-import MakeClipButton, { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
+import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
 import type { SplitScreenCanvasOptions, SplitScreenLabels } from "./splitScreenCanvas";
 import { vortexSettingsOf } from "@/lib/physics/modes/vortex"; // --- gerald-vortex ---
 import { FUNNEL_SPIN_RESTART_FIELDS } from "@/lib/physics/funnelSpin"; // --- funnel-spin ---
@@ -337,6 +339,22 @@ function FpsReadout({ canvasRef, label, className }: { canvasRef: React.RefObjec
       {label ? ` ${label}` : null}
     </span>
   );
+}
+
+/**
+ * --- plate-redesign --- The notes' state line while a clip is recorded (from 1024 px): "Recording. 0:07 of 0:30.", the
+ * seconds since the recording began against the clip's length. Its own timer, four times a second: only this line renders.
+ */
+function RecordingLine({ clipSec }: { clipSec: number }) {
+  const t = useTranslations("SiteRedesign.studio");
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const from = performance.now();
+    const id = setInterval(() => setSec(Math.min(clipSec, Math.floor((performance.now() - from) / 1000))), 250);
+    return () => clearInterval(id);
+  }, [clipSec]);
+  const clock = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+  return <>{t("stateRecording", { now: clock(sec), total: clock(clipSec) })}</>;
 }
 
 export default function Simulator() {
@@ -2951,6 +2969,26 @@ export default function Simulator() {
   // --- export-result --- (round four S2.2) the last clip's result over the stage (studio/ExportResult.tsx): a recording's, set
   // where it is saved (below), or a fast export's (startFastExport), until it is closed or the next clip starts; never a batch's
   const [exportResult, setExportResult] = useState<ExportResultState | null>(null);
+  // --- plate-redesign --- the stage is the frame in the export format's shape at every width (globals.css). From 1024 px the
+  // notes column stands beside it; below, a 44 px row above it names the mode and the time, and the notes are a sheet the
+  // row's clock opens (Controls.tsx draws it: `stageNotes`)
+  const wide = useMediaQuery("(min-width: 1024px)");
+  // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
+  // room for the foot line, which is the notes sheet's last line there)
+  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  const worldBoxRef = useRef<HTMLDivElement>(null);
+  // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
+  useEffect(() => {
+    const el = worldBoxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let first = true;
+    const watch = new ResizeObserver(() => {
+      if (first) return void (first = false);
+      window.dispatchEvent(new Event("resize"));
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   // (1.21.1) the speeds the recording has played at, in their order: its result says them when one is not 1x
   const clipSpeedsRef = useRef<number[]>([]);
   useEffect(() => {
@@ -4009,9 +4047,6 @@ export default function Simulator() {
   // switch, read in the first render like the link's seed (the URL mirror drops it), only sets it up.
   const makeBlocked = viralBot.disabled || dailyOn || viralBot.planning !== null || viralBot.rerolling !== null;
   const madeOn = !!viralBot.lastMade && pinnedSeed === viralBot.lastMade.seed && settings.mode === viralBot.lastMade.mode;
-  // --- make-clip --- the ready screen's button (not over a found run, which a new clip would replace, nor where none can be made;
-  // --- make-clip-start --- A-g4 review: over the run a press found for its clip, as Another clip, and while it makes one)
-  const stageMakeShown = (!searchResult?.found || madeOn || viralBot.making) && !makeBlocked;
   const makeClip = useCallback(
     async (play: boolean) => {
       if (makeBlocked) return;
@@ -4031,32 +4066,10 @@ export default function Simulator() {
   const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start --- (A-g4 review) a fixed loop
   // (--- make-clip-start --- a start clip's own Find makes the page search: the press stays busy, not disabled, so the button keeps its focus)
   const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs };
-  // --- make-clip-start --- (A-g4 review) a press of the ready screen's button from the keyboard keeps the focus: the ready screen
-  // goes while a start clip's Find searches, so the focus moves to the search's Cancel, back to the button once the ready screen
-  // is back (it shows over the clip it made, as Another clip), and to Pause once the made clip plays (the ready screen goes)
-  const stageMakeRef = useRef<HTMLButtonElement>(null);
+  // --- plate-redesign --- (the ready screen's own button went with the card over the frame: Make me a clip is the panel's.
+  // The two refs stay: a search's Cancel and Pause take the focus the bar loses, below)
   const finderCancelRef = useRef<HTMLButtonElement>(null);
   const pauseButtonRef = useRef<HTMLButtonElement>(null);
-  const stageMakeFocus = useRef(false);
-  const stageMakeProps: MakeClipProps = {
-    ...makeClipProps,
-    onMake: () => {
-      stageMakeFocus.current = !!stageMakeRef.current && document.activeElement === stageMakeRef.current;
-      void makeClip(true);
-    },
-  };
-  useEffect(() => {
-    if (!stageMakeFocus.current) return;
-    const active = document.activeElement;
-    const lost = !active || active === document.body || !active.isConnected;
-    if (isSearching) {
-      if (lost) finderCancelRef.current?.focus({ preventScroll: true });
-      return;
-    }
-    if (lost) (isStarted ? pauseButtonRef.current : stageMakeRef.current)?.focus({ preventScroll: true });
-    if (!viralBot.making && isStarted) stageMakeFocus.current = false; // (the press is over once its clip plays)
-  }, [isSearching, viralBot.making, isStarted]);
-  // --- end make-clip-start ---
   const [makeAtLoad] = useState(() => wantsMadeClip(searchParams.toString()));
   const madeAtLoad = useRef(false);
   useEffect(() => {
@@ -4412,6 +4425,7 @@ export default function Simulator() {
   // focus the finish took away moves (a Find or Record button that still shows keeps it), and a click elsewhere forgets the bar.
   const transportRef = useRef<HTMLDivElement>(null);
   useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
+  const barSize = wide ? "md" : "sm"; // --- plate-redesign --- (the bar's buttons are 40 px high from 1024 px)
   const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
@@ -4457,7 +4471,7 @@ export default function Simulator() {
     const ours = findGoSearch.current === searchCount.current;
     findGoSearch.current = 0;
     if (!ours) return;
-    const strip = document.querySelector(".stage-strip")?.getBoundingClientRect().top;
+    const strip = document.querySelector(".stage-row, .stage-strip")?.getBoundingClientRect().top; // (--- plate-redesign --- the mode's row under 1024 px)
     const by = strip === undefined ? 0 : strip - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0);
     if (Math.abs(by) >= 1 && !document.querySelector(".studio-sheet-open")) window.scrollBy({ top: by, behavior: scrollBehavior() });
     pauseButtonRef.current?.focus({ preventScroll: true });
@@ -5195,17 +5209,255 @@ export default function Simulator() {
   // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
   const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
+  // --- plate-redesign --- the stage's parts, placed by width below: the strip, what follows a finished run, the Find block
+  // and the notes. From 1024 px they are the notes column beside the frame; below, the notes sheet
+  const stripProps = {
+    modeName: t(`${stageWordsKey(s, t.has)}.name`), // --- lab-stage-name --- (round four M3.3: a Mode Lab game by its own name)
+    onOpenModePicker: openModePicker,
+    getSeed: getStripSeed,
+    timeLabelRef,
+    clipSec: s.recordingDuration,
+    resolution: s.recordingResolution,
+  };
+  // (the state line of the notes column: one sentence for what the stage is doing. A finished run's is the run-end block's verdict)
+  const foundHere = !!searchResult?.found && (!isStarted || foundReady);
+  const stateLine = isRecording ? (
+    <RecordingLine clipSec={s.recordingDuration} />
+  ) : isSearching ? (
+    t("Simulator.findingSimulation")
+  ) : foundHere && searchResult ? (
+    t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
+  ) : !isStarted ? (
+    searchResult && !searchResult.found ? t("Simulator.didNotFind") : t("SiteRedesign.studio.stateReady")
+  ) : finished ? (
+    runEnd ? null : runStatusWords
+  ) : isPaused ? (
+    t("SiteRedesign.studio.statePaused")
+  ) : (
+    t("SiteRedesign.studio.statePlaying")
+  );
+  // --- plate-redesign --- the notice about flashing lights as a sentence, before a run that can flash and while it plays
+  // (lib/flashNotice.ts: the notes' state block; on the sheet layout the bar's foot line says it before a run too)
+  const flashLine = runCanFlash(s) && !isRecording && !(isStarted && finished) ? t("SiteRedesign.studio.stateFlash") : null;
+  // --- plate-redesign --- (the sheet layout's bar says what Find is doing and what it found in its second row, in the foot
+  // line's place: the notes with the whole of it are one tap away, on the row's clock)
+  const findLine = !isStarted && !isRecording && (isSearching || !!searchResult);
+  // (a notice of the notes that a visitor has to see – a recording that could not start, a share code that could not be read,
+  // a link too long to shorten, a fast export that failed, and on the sideways layout the end of a search – brings the notes
+  // sheet up below 1024 px: its key, new for each notice)
+  const notesAlert = recordingError ? "recording" : shareCode.notice ? `code-${shareCode.notice}` : shareTooLarge ? "long-link" : fastExport.status === "error" ? "fast-export" : sideways && !isStarted && !isSearching && searchResult ? `find-${searchResult.found ? searchResult.seed : "miss"}` : null;
+  const finderRow = "flex min-h-10 items-center justify-between gap-3";
+  const finderLabel = "shrink-0 text-ink-2";
+  const afterRun = (
+    <>
+      {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
+      {isStarted && finished && !isRecording && daily.result && wide && <DailyResultPanel result={daily.result} />}
+      {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
+      {isStarted && finished && !isRecording && runEnd && (
+        <RunEndCard
+          seconds={runEnd.seconds}
+          pinned={runEnd.pinned}
+          exportDisabled={fastRunning ? "busy" : (fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running) /* --- whole-run-export --- (off while an export runs, and busy) */}
+          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport(runEnd.seconds)) /* --- whole-run-export --- (the file lasts the whole run; Record Video still stops at the Clip Length) */}
+          onCopyLink={() => void copyShareLink(runEnd.seed)}
+          onNewRun={newRun}
+          daily={daily.result /* --- daily-panel --- (a phone's dock says it: the panel under the bar lies behind it) */}
+        />
+      )}
+    </>
+  );
+  const underBar = (
+    <>
+      {finderShown && (
+        <div className="studio-finder" data-testid="finder-strip">
+          {/* --- plate-redesign --- in the notes column (from 1024 px) Find is a group label and rows of label and field */}
+          <div className="flex flex-col">
+            <span className="mb-1.5 flex items-center text-sm font-medium text-ink-3">
+              {t("Controls.findSimulation")}
+              <Tooltip text={t("Controls.findSimulationTip")} />
+            </span>
+            {/* --- rigged --- the outcome to search for */}
+            {finderOutcome !== null && <FinderOutcomeSelect outcomes={finderOutcomes} outcome={finderOutcome} onOutcome={setFindOutcome} rows disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ />}
+            <div className={finderRow}>
+              <label className="min-w-0 leading-tight text-ink-2" /* --- plate-redesign --- (a long name takes two lines: the track keeps 96 px) */ htmlFor="find-duration">
+                {t("Controls.duration")}
+              </label>
+              <SliderTrack id="find-duration" settingKey="findDuration" label={t("Controls.duration")} value={findDuration} range={RANGES.findDuration} onChange={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} className="min-w-24 flex-1 cursor-pointer" namedByLabel /* --- unlimited-sizes --- the wide track with Wide sliders on (its <label> names it, as before) */ />
+              {/* --- uncap-all --- any run length from the minimum up (a search for a 10-minute run is the owner's call) (--- unlimited-sizes --- any length above 0) */}
+              <NumberField value={findDuration} onCommit={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} label={t("Controls.duration")} range={RANGES.findDuration} rules={rulesForRange(RANGES.findDuration, "findDuration")} disabled={isSearching} settingKey="findDuration" />
+            </div>
+            {/* --- unlimited-sizes --- how close a found run must come (±s, any tolerance above 0) and how many seeds the search tries (any count)
+                (review fix) each label stays with its field, and the pairs wrap: on a phone (360-390 px, the Polish and Spanish
+                labels the longest) Max seeds goes onto its own line instead of widening the page */}
+            <div className="contents" data-testid="finder-limits">
+              <span className={finderRow}>
+                <label className={finderLabel} htmlFor="find-tolerance">
+                  {t("Controls.tolerance")}
+                </label>
+                <NumberField id="find-tolerance" value={findTolerance} onCommit={setFindTolerance} label={t("Controls.tolerance")} range={FIND_TOLERANCE_RANGE} rules={{ min: 0, above: true }} disabled={isSearching} settingKey="findTolerance" className="w-20" />
+              </span>
+              <span className={finderRow}>
+                <label className={finderLabel} htmlFor="find-max-seeds">
+                  {t("Controls.maxSeeds")}
+                </label>
+                <NumberField id="find-max-seeds" value={findMaxSeeds} onCommit={setFindMaxSeeds} label={t("Controls.maxSeeds")} range={FIND_MAX_SEEDS_RANGE} rules={{ min: 1, integer: true }} disabled={isSearching} settingKey="findMaxSeeds" className="w-20" />
+              </span>
+            </div>
+          </div>
+          {/* --- rigged --- an outcome search's explanation and fields */}
+          {finderOutcome !== null && <FinderOutcomeFields outcome={finderOutcome} escapeAt={findEscapeAt} onEscapeAt={setFindEscapeAt} winner={findWinnerTeam} onWinner={setFindWinner} teamNames={winnerNames} disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ count={findCount} onCount={(n) => setFindCount(Math.max(1, Math.round(n)))} /* --- fl-overhaul --- (Stage 5) */ divergeLatestSec={divergeLatestSec} forwardSec={fanForwardSteps(settings.dpForwardSec) / FAN_STEPS_PER_SEC} /* --- low-findings-2 --- */ />}
+          {isSearching && searchProgress && (
+            <div className="mt-3 space-y-1.5" data-search-arena={searchProgress.arena ?? 0 /* --- split-screen --- */}>
+              <div className="h-0.5 w-full overflow-hidden bg-surface-3">
+                <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
+              </div>
+              <div className="flex items-center justify-between text-xs text-ink-3">
+                <span className="num">{searchProgress.depthLeftMs !== undefined /* --- finder-depth --- */ ? t("Controls.seedProgressDeeper", { tested: searchProgress.seedsTested, left: Math.ceil(searchProgress.depthLeftMs / 1000) }) : t("Controls.seedProgress", { tested: searchProgress.seedsTested, max: searchProgress.maxSeeds })}</span>
+                {searchOutcome !== "duration" /* --- rigged --- */ ? <span>{outcomeProgressText(t, searchOutcome, searchProgress)}</span> : searchProgress.bestDuration > 0 && <span>{t("Controls.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</span>}
+              </div>
+            </div>
+          )}
+          {!isSearching && searchResult && !searchResult.found && (
+            <div className="mt-3 flex items-start gap-2 border-t border-line pt-3">
+              <IconWarning size={16} className="mt-0.5 shrink-0 text-danger" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-danger">{t("Controls.didNotFind")}</p>
+                <p className="text-xs text-ink-2">{outcomeMissText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.fixedDuration ? t(settings.mode === "doublePendulum" ? "Controls.dpFixedRunLength" : settings.mode === "powerLayers" ? "Controls.plFixedRunLength" /* --- odd-power-layers --- */ : settings.mode === "territory" ? "Territory.fixedRunLength" /* --- odd-territory --- */ : settings.mode === "landClaim" ? "LandClaim.fixedRunLength" /* --- land-claim --- */ : settings.mode === "sandPlate" ? "Controls.spFixedRunLength" /* --- sand-plate --- */ : "Controls.fixedRunLength", { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Controls.mpClosestCount", { count: searchResult.count ?? 0, seeds: searchResult.seedsTested }) : t("Controls.closestDurationWithSeeds", { duration: searchResult.duration.toFixed(1), seeds: searchResult.seedsTested }))}</p>
+              </div>
+              <button type="button" onClick={() => setSearchResult(null)} className="-my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label={t("Controls.clearSearch")}>
+                <IconClose size={14} />
+              </button>
+            </div>
+          )}
+          {/* --- unlimited --- a heavy No limits run: fewer seeds were tested, a slice of every frame at a time */}
+          {/* --- uncap-all --- no tested seed ever ended: with these values the run never ends */}
+          {!isSearching && searchResult?.neverEnded && (
+            <p className="text-xs text-warn" data-testid="finder-never-ended">
+              {t("Uncap.finderEndless")}
+            </p>
+          )}
+          {!isSearching && searchResult?.limitedSeeds !== undefined && (
+            <p className="text-xs text-warn" data-testid="finder-unlimited-note">
+              {t("Unlimited.finderLimited", { count: searchResult.limitedSeeds })}
+            </p>
+          )}
+          {/* --- steady-desk --- (round five S3.2) the Found box fades in (globals.css: studio-finder-found), and has a name for the checks */}
+          {!isSearching && searchResult && searchResult.found && (
+            <div className="studio-finder-found flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2" data-testid="find-found">
+              <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium text-ok">{outcomeFoundText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? t("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : t("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>
+                <p className="num text-xs text-ink-3">{t("Controls.seedTested", { seed: searchResult.seed, tested: searchResult.seedsTested })}</p>
+                {/* --- video-beats --- On beat: how many beats the found run's wall hits land on */}
+                {searchResult.beatsCovered !== undefined && (
+                  <p className="text-xs text-ink-2" data-testid="finder-beats-covered">
+                    {t("VideoBeats.finderBeats", { beats: searchResult.beatsCovered, hits: searchResult.beatHits ?? 0 })}
+                  </p>
+                )}
+              </div>
+              {/* --- run-link --- closing the found run lets its seed go (the next run is a new one, the address drops the seed) */}
+              <button type="button" onClick={unpinFound} className="-my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label={t("Controls.clearSearch")}>
+                <IconClose size={14} />
+              </button>
+            </div>
+          )}
+          {/* --- plate-redesign --- a found run's note in the notes column: under the Found box, as quiet as it is over the
+              canvas below 1024 px. The rows above it (the clock, the state line, the run's facts) stand where they stood */}
+          {!isRecording && !isSearching && foundHere && searchResult && <p className="stage-state-note text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
+          {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
+              its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
+              globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
+          {/* --- plate-redesign --- in the notes column this worded button repeats the bar's Find for the eye and the pointer:
+              the bar's stays the one Find button a screen reader and the Tab key meet (so it is out of the accessibility tree
+              and the tab order there, never a second button of the same name). In the notes sheet below 1024 px it is a
+              button like any other: the bar's Find is an icon there, and the sheet may cover it */}
+          <div className="studio-finder-go" aria-hidden={wide || undefined}>
+            <Button tabIndex={wide ? -1 : undefined} variant="secondary" /* --- plate-redesign --- (outlined: Start is the solid one) */ size="md" block onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
+              {finderGoWords}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="studio-notes">
+        {/* --- fast-render --- how the last fast export went (or why it is off) */}
+        <FastExportStatus state={fastExport} supported={fastSupported} handPlay={handPlayed} />
+        {/* --- plate-redesign --- (the format's sentence and the watermark's are the foot line's, with the bar) */}
+        {/* --- project-files --- a ?c= share code that could not be read */}
+        <ShareCodeNotice t={t} notice={shareCode.notice} onDismiss={shareCode.dismiss} />
+        {/* --- unlimited-sizes --- settings too big for a short link: the long one was copied */}
+        <ShareCodeNotice t={t} notice={shareTooLarge ? "tooLarge" : null} onDismiss={() => setShareTooLarge(false)} />
+        {/* --- review fix (security-robustness) --- counts past the soft ceilings, and a recording that could not start */}
+        <SoftCeilingNotice settings={s} />
+        {recordingError && (
+          <p className="text-xs leading-relaxed text-danger" role="alert" data-testid="recording-error">
+            {t("Simulator.recordingStartError")}
+          </p>
+        )}
+        {/* --- daily-gallery --- the daily challenge on the page and the Play today's seed button */}
+        <DailyBar active={daily.active} busy={daily.busy} disabled={isRecording || isSearching || fastRunning || batchRender.running || !engineReady} onPlay={() => void daily.playToday()} />
+        {/* --- obstacle-editor --- how the obstacles are edited on the canvas */}
+        {obstacleEditing && (
+          <p className="text-xs leading-relaxed text-ink-2" data-testid="obstacle-canvas-hint">
+            {t("Controls.obstacleHint")}
+          </p>
+        )}
+        {/* --- rigged --- the rig is on: said here, outside the canvas, so the recording never shows it */}
+        {riggedNote && (
+          <p className="text-xs leading-relaxed text-warn" data-testid="rigged-note">
+            {riggedNote}
+          </p>
+        )}
+        {/* --- jdm-race --- a staged winner is said here too, outside the canvas */}
+        {raceRender && s.rcWinner >= 0 && s.rcWinner < s.rcRacers && (
+          <p className="text-xs leading-relaxed text-warn" data-testid="race-rigged-note">
+            {t("Controls.rcRigNote", { name: raceRender.names[s.rcWinner] ?? "" })}
+          </p>
+        )}
+      </div>
+    </>
+  );
+  // --- plate-redesign --- the export format's shape (width over height): the frame takes it at every width (globals.css)
+  const [frameW, frameH] = s.recordingResolution.split("x").map(Number);
+  const frameRatio = frameW > 0 && frameH > 0 ? frameW / frameH : 9 / 16;
+  const formatLine = recordingSupported ? t("SiteRedesign.studio.footFormat") : t("Simulator.recordingUnsupported");
+  const footLine = (
+    <div className="studio-footline">
+      <FreeWatermarkNote recording={isRecording} short /* --- free-watermark --- videos without Pro carry the watermark */ />
+      <p className="studio-foot-format">{!wide && !sideways && flashLine ? flashLine : formatLine}</p>
+    </div>
+  );
+  // (the notes: the column beside the frame from 1024 px, the sheet the row's clock opens below. The strip's head, the state
+  // line, a finished run's block, the run's facts, Find, the notes and today's run at the foot)
+  // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
+  const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
+  const notesBlock = (
+    <div className="stage-notes">
+      <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
+        {stateLine && (
+          <p className="stage-state" data-testid="stage-state" data-state={isRecording ? "recording" : undefined}>
+            {stateLine}
+          </p>
+        )}
+        {flashLine && (
+          <p className="stage-flash-note text-sm" data-testid="stage-flash">
+            {flashLine}
+          </p>
+        )}
+        {wide && clipResult}
+        {wide ? afterRun : isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} /> /* (below 1024 px the run's end is the dock's, by the bar) */}
+      </StageStrip>
+      {underBar}
+      {!wide && sideways && footLine}
+      {/* (where the bar's foot line says that the run can flash, the format's sentence is the notes sheet's last line) */}
+      {!wide && !sideways && flashLine && <p className="studio-footline">{formatLine}</p>}
+    </div>
+  );
   const stage = (
-    <div className="studio-stage-column">
-      <StageStrip
-        modeName={t(`${stageWordsKey(s, t.has)}.name`)} // --- lab-stage-name --- (round four M3.3: a Mode Lab game by its own name)
-        onOpenModePicker={openModePicker}
-        getSeed={getStripSeed}
-        timeLabelRef={timeLabelRef}
-        clipSec={s.recordingDuration}
-        resolution={s.recordingResolution}
-        fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-sm text-ink-2" />}
-      />
+    <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": s.backgroundColors[0] } as CSSProperties}>
+      <div className="stage-work">
+        {/* --- plate-redesign --- below 1024 px: the row with the mode and the clock (the clock opens the notes sheet) */}
+        {!wide && <StageStrip {...stripProps} fpsReadout={null} recording={isRecording} />}
       {/* --- make-clip-status --- (round two C6, Q7) a made clip, announced: the one live region for it, always on the page
           (--- lab-stage-name --- round four M3-R4: named as the strip names the page, a Mode Lab game by its own name) */}
       <MakeClipStatus made={viralBot.lastMade} seconds={s.recordingDuration} mode={s.mode} name={t(`${stageWordsKey(s, t.has)}.name`)} />
@@ -5218,14 +5470,19 @@ export default function Simulator() {
         <div className="stage-foot">
           {/* --- run-link --- "Link copied!" as a chip for 2 s at every width, over the foot of the stage (a page overlay, never recorded) */}
           {shareCopied && (
-            <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-3 px-3 py-1.5 text-sm font-medium text-ink shadow-lg ring-1 ring-line-strong animate-fadeIn" role="status" data-testid="share-copied">
-              <IconCheck size={14} className="text-accent" />
+            <span className="pointer-events-none inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-line-strong bg-surface-1 px-3 py-1.5 text-sm font-medium text-ink animate-fadeIn" role="status" data-testid="share-copied">
+              <IconCheck size={14} className="text-ok" />
               {t("Simulator.shareLinkCopied")}
             </span>
           )}
-          {exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} />}
+          {!wide && clipResult}
         </div>
-        <div className="stage-frame relative overflow-hidden rounded-[var(--radius-stage)] border border-line bg-black">
+        <div className="stage-frame relative overflow-hidden">
+          {/* --- plate-redesign --- the canvas's own box. The frame is the export format's shape and this box keeps the shape
+              the world is measured from (lib/simulation/world.ts: 16:9 from 640 px, a square on a narrower screen, as it
+              always was), as high as the frame's short side and centred: the frame shows the centred square the recorder
+              keeps, where the clip puts it */}
+          <div ref={worldBoxRef} className="stage-world">
           {engineReady && engineRef.current && (
             <Canvas
               ref={canvasRef}
@@ -5289,28 +5546,20 @@ export default function Simulator() {
               stageLabel={`${t(`${stageWordsKey(s, t.has)}.name`)}. ${t(`${stageWordsKey(s, t.has)}.description`)}`} // --- canvas-label --- (the stage's name for a screen reader: the mode and its one-liner; --- lab-stage-name --- round four M3.3: a Mode Lab game's own)
             />
           )}
-          {isRecording && (
-            <button
-              type="button"
-              onClick={toggleRecording}
-              className="absolute left-3 top-3 z-10 inline-flex h-8 items-center gap-2 rounded-full bg-bg/80 pl-2.5 pr-3 text-xs font-medium text-ink ring-1 ring-danger/60 hover:bg-bg cursor-pointer" /* --- frame-guide --- (review fix) over the guide's dimming */
-              aria-label={t("Simulator.stopRecordingTooltip")}
-            >
-              <span className="h-2.5 w-2.5 rounded-full bg-danger animate-[var(--animate-rec)]" />
-              <span className="num">{t("Simulator.stopRecording")}</span>
-            </button>
-          )}
+          </div>
+          {/* --- plate-redesign --- (no REC pill over the frame: the bar's solid button with the red dot, the clock's dot and the
+              state line say that a clip is recorded) */}
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
           {isSearching && (
             <div className={`${scrim} z-20`}>
               <div className="w-full max-w-xs space-y-4 px-4 text-center">
-                <IconTarget size={32} className="mx-auto text-accent" />
-                <p className="eyebrow text-ink-2">{t("Simulator.findingSimulation")}</p>
+                <IconTarget size={32} className="mx-auto text-ink-2" />
+                <p className="text-sm text-ink-2">{t("Simulator.findingSimulation")}</p>
                 {searchProgress && (
                   <div className="space-y-2">
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-3">
-                      <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
+                    <div className="h-0.5 w-full overflow-hidden bg-surface-3">
+                      <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
                     </div>
                     <p className="num text-xs text-ink-2">{searchProgress.depthLeftMs !== undefined /* --- finder-depth --- (deeper: the seeds and the time left) */ ? t("Simulator.seedProgressDeeper", { tested: searchProgress.seedsTested, left: Math.ceil(searchProgress.depthLeftMs / 1000) }) : t("Simulator.seedProgress", { tested: searchProgress.seedsTested, max: searchProgress.maxSeeds })}</p>
                     {searchOutcome !== "duration" /* --- rigged --- */ ? <p className="text-xs text-ink-3">{outcomeProgressText(t, searchOutcome, searchProgress)}</p> : searchProgress.bestDuration > 0 && <p className="text-xs text-ink-3">{mpCountSearch && searchProgress.bestCount !== undefined ? t("Simulator.finderMpClosestCount", { count: searchProgress.bestCount }) : t("Simulator.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</p>}
@@ -5336,41 +5585,13 @@ export default function Simulator() {
               </div>
             </div>
           )}
-          {/* The ready screen: the status over the paused first frame (the Start button is the transport bar's).
-              --- find-answers --- (round three S1.3) over a found run held at its start too (Find on a run that played): the
-              same words, with Resume as the bar's primary button */}
-          {(!isStarted || foundReady) && !isSearching && !(searchResult && !searchResult.found) && !obstacleEditing && (
-            <div className={`pointer-events-none absolute inset-0 z-10 flex items-end justify-center bg-bg/40 p-3 sm:p-4${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:p-1.5 [@media(orientation:landscape)_and_(max-height:500px)]:[container-type:size]" : ""}`} /* --- frame-guide --- (review fix) over the guide's dimming */>
-              {/* --- ready-row --- (round four follow-ups, C) On a phone held sideways the canvas is 197 px high (844 × 390) and
-                  the card, a column 88 px high, began at 47 % of it, over Bar Jump's balls (they stand at 58-63 %). There it is
-                  one row at the stage's foot, the words beside the button, 48 px high (the 44 px button and 2 px above and
-                  below it) and 6 px above the foot: its top at 68 % of the 167 px canvas of a 780-800 × 360 phone, where a
-                  52 px row began at 65 %. The words are the same, and so is the card on every other screen (the wrapper is
-                  no box of its own there).
-                  (Group 2 review) Only a card that holds the button is that row. Without one (today's challenge, a run Find
-                  found, a clip being planned) the row's padding, sized for the button, left the words 3 px from the card's
-                  edges: that card is the column it was. And the row over a run not yet found stands 16 px above the foot,
-                  as the column did, on a canvas of 189 px or higher (the overlay is a size container for that, 177 px
-                  inside its padding): clear of the watermark badge the canvas draws in its bottom corner, 3 to 14 px
-                  above the foot, which the row at 6 px half covered. Its top is then at 67.5 % of the 197 px canvas. A
-                  lower canvas has no room for both, and a made clip's taller card would climb further over the stage:
-                  those stay 6 px above the foot. */}
-              <div className={`flex max-w-sm flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 text-center ring-1 ring-line${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:max-w-none [@media(orientation:landscape)_and_(max-height:500px)]:flex-row [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:pr-1 [@media(orientation:landscape)_and_(max-height:500px)]:pl-3 [@media(orientation:landscape)_and_(max-height:500px)]:text-left" : ""}${stageMakeShown && !searchResult?.found ? " [@container_(min-height:177px)]:mb-2.5" : ""}`}>
-                <div className={`contents${stageMakeShown ? " [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-col" : ""}`}>
-                  <p className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</p>
-                  {/* --- steady-desk --- (round five S3.2) quiet text (it was the warning colour: nothing is wrong, the found run holds while the settings stay) */}
-                  {searchResult?.found && <p className="text-xs font-medium leading-snug text-ink-3">{t("Simulator.doNotChangeSettingsWarning")}</p>}
-                </div>
-                {/* --- make-clip --- (stageMakeShown: not over a found run, nor where no clip can be made) */}
-                {stageMakeShown && <MakeClipButton make={stageMakeProps} buttonRef={stageMakeRef} variant="secondary" size="sm" className="pointer-events-auto mt-1 [@media(orientation:landscape)_and_(max-height:500px)]:mt-0 [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0" testId="make-clip-ready" /* (Start stays the stage's one primary action) */ />}
-              </div>
-            </div>
-          )}
+          {/* --- plate-redesign --- no card over the frame at any width: the state line says that the run is ready (the notes
+              column, the notes sheet below 1024 px), and Make me a clip is the panel's */}
           {/* --- obstacle-editor --- with a layout in play the ready screen shrinks to a bar at the top, so the obstacles stay visible and draggable */}
           {!isStarted && !isSearching && !(searchResult && !searchResult.found) && obstacleEditing && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-3" data-testid="obstacle-ready-bar">
-              <div className="flex flex-col items-center gap-1 rounded-lg bg-bg/85 px-3 py-2 ring-1 ring-line">
-                <span className="text-sm font-medium text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
+              <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 rounded border border-line`} /* --- plate-redesign --- (a ruled plate, radius 4) */>
+                <span className="text-md text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
                 {/* A found seed holds only while nothing changes – moving an obstacle included (it drops the seed). */}
                 {searchResult?.found && (
                   <p className="max-w-sm text-center text-xs font-medium leading-snug text-warn" data-testid="obstacle-ready-warning">
@@ -5382,9 +5603,13 @@ export default function Simulator() {
           )}
         </div>
       </div>
+        {/* --- plate-redesign --- the notes column beside the frame: the clock, the state line, a finished run's actions, the
+            run's facts, Find, the notes and today's run at its foot */}
+        {wide && notesBlock}
+      </div>
       {/* --- timeline --- the keyframe markers and the playhead above the transport bar */}
       {s.keyframes.length > 0 && (
-        <div className="shrink-0 px-3 sm:px-4">
+        <div className="stage-timeline shrink-0 px-3 sm:px-4">
           <TimelineBar keyframes={s.keyframes} clipSec={s.recordingDuration} getEngine={getTimelineEngine} />
         </div>
       )}
@@ -5396,20 +5621,31 @@ export default function Simulator() {
             after a run (studio/transportWords.ts), they never move when a run starts or ends, and the bar keeps its height.
             Where a run's controls do not fit on the line with the rest (a phone, whose bar wraps while a run plays) the fitter
             lets the room go, as before. Restart's word comes last: only while a run plays, in what room is left */}
+        {/* --- plate-redesign --- Below 1024 px the bar is a row of 44 px targets (a column of them on a sideways screen): Start
+            Simulator in words, every other button its icon with its name for a screen reader (globals.css hides the words of
+            data-word, data-word-wide and data-bar-word there), and under it a second row of the same height in every
+            state: the foot line before a run, the speeds while it plays (with the state line while a clip is recorded),
+            and a finished run's dock over it (studio/RunEndCard.tsx). So the frame never moves when a run starts or ends */}
         {runPlays ? (
           <>
             <div className="flex items-center gap-1.5">
-              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size="sm" className="min-w-[6.5rem]" onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
-                {isPaused ? t("Simulator.resume") : t("Simulator.pause")}
+              <Button ref={pauseButtonRef /* --- make-clip-start --- (A-g4 review) a stage press's focus once its clip plays */} variant={foundReady ? "primary" : "secondary" /* --- find-answers --- (round three S1.3) Resume starts the found run: the stage's one primary action, as Start is */} size={barSize} className={wide ? "min-w-[7.625rem]" /* --- plate-redesign --- (the 40 px button: Resume in the longest of the three languages, so Pause and Resume are one width; below 1024 px Pause is its icon) */ : undefined} onClick={() => setIsPaused((p) => !p)} icon={isPaused ? <IconPlay size={16} /> : <IconPause size={16} />}>
+                <span data-bar-word="">{isPaused ? t("Simulator.resume") : t("Simulator.pause")}</span>
               </Button>
               {!isRecording && (
-                <Button variant="ghost" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                <Button variant="ghost" size={barSize} onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
                   <span data-word="restart" className="data-[word-off]:sr-only">{t("Simulator.restart")}</span>
                 </Button>
               )}
             </div>
-            <div className="flex items-center">
+            <div className="stage-speeds flex items-center">
               <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
+              {/* --- plate-redesign --- (below 1024 px, while a clip is recorded: the state line beside the speeds) */}
+              {!wide && isRecording && (
+                <p className="stage-bar-state" data-state="recording">
+                  <RecordingLine clipSec={s.recordingDuration} />
+                </p>
+              )}
             </div>
           </>
         ) : (
@@ -5417,8 +5653,8 @@ export default function Simulator() {
             <div className="col-start-1 row-start-1 flex items-center gap-1.5">
               {/* --- studio-play --- Start stays after a Find that found nothing (the miss is said under the bar and over the canvas) */}
               {!isStarted && !isSearching && (
-                <Button variant="primary" size="sm" onClick={start} icon={<IconPlay size={16} />}>
-                  {t("Simulator.startSimulator")}
+                <Button variant="primary" size={barSize} onClick={start} icon={<IconPlay size={16} />}>
+                  <span data-start-word="">{t("Simulator.startSimulator")}</span>
                 </Button>
               )}
               {/* --- steady-desk --- (round five S3.2) while Find searches before a run, Start's room stays, unseen: a
@@ -5428,23 +5664,24 @@ export default function Simulator() {
                   the room is Start's in every language. A span, never a button: nothing takes a press, the focus or a
                   key for Start while a search runs, and every lookup of the bar's buttons finds the ones it found */}
               {!isStarted && isSearching && (
-                <span aria-hidden="true" data-start-room="" className={buttonClass({ variant: "primary", size: "sm", className: "invisible" })}>
+                <span aria-hidden="true" data-start-room="" className={buttonClass({ variant: "primary", size: barSize, className: "invisible" })}>
                   <IconPlay size={16} />
-                  {t("Simulator.startSimulator")}
+                  <span data-start-word="">{t("Simulator.startSimulator")}</span>
                 </span>
               )}
               {/* --- run-end --- the run is over: Restart Simulation where Start and Pause were (it was over the canvas) */}
               {isStarted && finished && !isRecording && (
-                <Button ref={restartButtonRef} variant="primary" size="sm" onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
-                  {t("Simulator.restartSimulation")}
+                <Button ref={restartButtonRef} variant="secondary" /* --- plate-redesign --- (Export this run is the one solid button of a finished run: the notes' from 1024 px, the dock's below) */ size={barSize} onClick={restart} title={t("Simulator.restartTooltip")} icon={<IconRestart size={16} />}>
+                  <span data-bar-word="">{t("Simulator.restartSimulation")}</span>
                 </Button>
               )}
             </div>
             <div data-run-room="" className="invisible col-start-1 row-start-1 flex items-center gap-x-3 data-[room-off]:hidden">
               {/* (after Start in the page, as the speeds were: the bar's first button is Start. Pause's room is its min-w-[6.5rem],
-                  Restart's without its word px-3 around a 16 px icon) */}
+                  Restart's without its word px-3 around a 16 px icon. --- plate-redesign --- From 1024 px the buttons are 40 px
+                  high: Pause's min-w-[7.625rem], and Restart without its word keeps 12 px around its icon there, globals.css) */}
               <div className="flex items-center gap-1.5">
-                <span className="w-[6.5rem]" />
+                <span className={wide ? "w-[7.625rem]" : "w-[6.5rem]"} />
                 <span className="w-10" />
               </div>
               <Segmented label={t("SiteRedesign.studio.speed")} size="xs" mono options={SPEED_OPTIONS} value={simSpeed} onChange={setSimSpeed} />
@@ -5453,7 +5690,7 @@ export default function Simulator() {
         )}
         <div className="ml-auto flex items-center gap-1.5">
           {finderShown ? (
-            <Button variant="secondary" size="sm" onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
+            <Button variant="secondary" size={barSize} onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
               <span data-word="find" className="data-[word-off]:sr-only">
                 {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
@@ -5462,183 +5699,41 @@ export default function Simulator() {
             /* --- transport-words --- (round two Z1d) a mode or a look with nothing to find (Wave Tank, the Drawing Machine, a bare
                link of Lines, Grow, Collide or Illusion) holds Find's room unseen, its icon's: the bar wraps at the same width for
                every mode, as the studio's skeleton does (StudioSkeleton.tsx), and a mode change never moves what is under it */
-            <span aria-hidden="true" data-find-room="" className={buttonClass({ variant: "secondary", size: "sm", className: "invisible" })}>
+            <span aria-hidden="true" data-find-room="" className={buttonClass({ variant: "secondary", size: barSize, className: "invisible" })}>
               <IconTarget size={16} />
             </span>
           )}
           {/* --- studio-play --- Record always says what it does, Fast export where the bar has room; both have a title */}
           <Button
-            variant={isRecording ? "danger" : "secondary"}
-            size="sm"
+            variant={isRecording ? "primary" /* --- plate-redesign --- (the one solid button while a clip is recorded, with the red dot) */ : "secondary"}
+            size={barSize}
             onClick={toggleRecording}
             disabled={!(recordingSupported && !fastRunning && !batchRender.running) /* --- fast-render --- (not while a fast export runs) --- batch-render --- (or a batch) */}
-            icon={isRecording ? <IconStop size={16} /> : <IconRecord size={16} className="text-danger" />}
+            icon={<IconRecord size={16} className="text-danger" />}
             title={isRecording ? t("Simulator.stopRecordingTooltip") : t("Simulator.recordTooltip")}
           >
-            <span>{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
-            {!isRecording && <WatermarkBadge compact /> /* --- free-watermark --- (was the paywall's lock) */}
+            <span data-word-wide="record">{isRecording ? t("Controls.stopExport") : t("Controls.recordVideo")}</span>
+            {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
-          <FastExportButton {...fastExportPanel} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
-          <Button variant="ghost" size="sm" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+          <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
+          <Button variant="secondary" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
             <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>
-      </div>
-      {/* --- daily-gallery --- a finished daily run: its result and the invitation to share it (--- daily-panel --- under the bar: over the stage it covered the verdict) */}
-      {isStarted && finished && !isRecording && daily.result && <DailyResultPanel result={daily.result} />}
-      {/* --- run-end --- what to do next once the run is over: under the bar, never on the canvas (so never recorded) */}
-      {isStarted && finished && !isRecording && runEnd && (
-        <RunEndCard
-          seconds={runEnd.seconds}
-          pinned={runEnd.pinned}
-          exportDisabled={fastRunning ? "busy" : (fastExportPanel.disabled || handPlayed) && !(recordingSupported && !fastRunning && !batchRender.running) /* --- whole-run-export --- (off while an export runs, and busy) */}
-          onExport={() => void (fastExportPanel.disabled || handPlayed ? toggleRecording() : startFastExport(runEnd.seconds)) /* --- whole-run-export --- (the file lasts the whole run; Record Video still stops at the Clip Length) */}
-          onCopyLink={() => void copyShareLink(runEnd.seed)}
-          onNewRun={newRun}
-          daily={daily.result /* --- daily-panel --- (a phone's dock says it: the panel under the bar lies behind it) */}
-        />
-      )}
-
-      {finderShown && (
-        <div className="studio-finder" data-testid="finder-strip">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="eyebrow flex items-center text-ink-3">
-              {t("Controls.findSimulation")}
-              <Tooltip text={t("Controls.findSimulationTip")} />
-            </span>
-            {/* --- rigged --- the outcome to search for */}
-            {finderOutcome !== null && <FinderOutcomeSelect outcomes={finderOutcomes} outcome={finderOutcome} onOutcome={setFindOutcome} disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ />}
-            <div className="flex min-w-[16rem] flex-1 items-center gap-2">
-              <label className="eyebrow shrink-0 text-ink-3" htmlFor="find-duration">
-                {t("Controls.duration")}
-              </label>
-              <SliderTrack id="find-duration" settingKey="findDuration" label={t("Controls.duration")} value={findDuration} range={RANGES.findDuration} onChange={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} className="min-w-0 flex-1 cursor-pointer" namedByLabel /* --- unlimited-sizes --- the wide track with Wide sliders on (its <label> names it, as before) */ />
-              {/* --- uncap-all --- any run length from the minimum up (a search for a 10-minute run is the owner's call) (--- unlimited-sizes --- any length above 0) */}
-              <NumberField value={findDuration} onCommit={typeFindDuration /* --- find-target-follows --- (A-g1 review) */} label={t("Controls.duration")} range={RANGES.findDuration} rules={rulesForRange(RANGES.findDuration, "findDuration")} disabled={isSearching} settingKey="findDuration" />
-            </div>
-            {/* --- unlimited-sizes --- how close a found run must come (±s, any tolerance above 0) and how many seeds the search tries (any count)
-                (review fix) each label stays with its field, and the pairs wrap: on a phone (360-390 px, the Polish and Spanish
-                labels the longest) Max seeds goes onto its own line instead of widening the page */}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" data-testid="finder-limits">
-              <span className="flex items-center gap-2">
-                <label className="eyebrow shrink-0 text-ink-3" htmlFor="find-tolerance">
-                  {t("Controls.tolerance")}
-                </label>
-                <NumberField id="find-tolerance" value={findTolerance} onCommit={setFindTolerance} label={t("Controls.tolerance")} range={FIND_TOLERANCE_RANGE} rules={{ min: 0, above: true }} disabled={isSearching} settingKey="findTolerance" className="w-16" />
-              </span>
-              <span className="flex items-center gap-2">
-                <label className="eyebrow shrink-0 text-ink-3" htmlFor="find-max-seeds">
-                  {t("Controls.maxSeeds")}
-                </label>
-                <NumberField id="find-max-seeds" value={findMaxSeeds} onCommit={setFindMaxSeeds} label={t("Controls.maxSeeds")} range={FIND_MAX_SEEDS_RANGE} rules={{ min: 1, integer: true }} disabled={isSearching} settingKey="findMaxSeeds" className="w-20" />
-              </span>
-            </div>
-          </div>
-          {/* --- rigged --- an outcome search's explanation and fields */}
-          {finderOutcome !== null && <FinderOutcomeFields outcome={finderOutcome} escapeAt={findEscapeAt} onEscapeAt={setFindEscapeAt} winner={findWinnerTeam} onWinner={setFindWinner} teamNames={winnerNames} disabled={isSearching} battle={BATTLE_WINNER_MODES.includes(settings.mode) && settings.mode !== "maze"} /* --- odd-string-battle --- --- odd-maze --- (the maze's winner is the first ball out: the classic hint) */ territory={settings.mode === "territory"} /* --- odd-territory --- */ landClaim={settings.mode === "landClaim"} /* --- land-claim --- */ count={findCount} onCount={(n) => setFindCount(Math.max(1, Math.round(n)))} /* --- fl-overhaul --- (Stage 5) */ divergeLatestSec={divergeLatestSec} forwardSec={fanForwardSteps(settings.dpForwardSec) / FAN_STEPS_PER_SEC} /* --- low-findings-2 --- */ />}
-          {isSearching && searchProgress && (
-            <div className="space-y-1.5" data-search-arena={searchProgress.arena ?? 0 /* --- split-screen --- */}>
-              <div className="h-1 w-full overflow-hidden rounded-full bg-surface-3">
-                <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-xs text-ink-3">
-                <span className="num">{searchProgress.depthLeftMs !== undefined /* --- finder-depth --- */ ? t("Controls.seedProgressDeeper", { tested: searchProgress.seedsTested, left: Math.ceil(searchProgress.depthLeftMs / 1000) }) : t("Controls.seedProgress", { tested: searchProgress.seedsTested, max: searchProgress.maxSeeds })}</span>
-                {searchOutcome !== "duration" /* --- rigged --- */ ? <span>{outcomeProgressText(t, searchOutcome, searchProgress)}</span> : searchProgress.bestDuration > 0 && <span>{t("Controls.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</span>}
-              </div>
-            </div>
-          )}
-          {!isSearching && searchResult && !searchResult.found && (
-            <div className="flex items-start gap-2 rounded-md border border-danger/25 bg-danger/5 px-3 py-2">
-              <IconWarning size={16} className="mt-0.5 shrink-0 text-danger" />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-danger">{t("Controls.didNotFind")}</p>
-                <p className="text-xs text-ink-2">{outcomeMissText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.fixedDuration ? t(settings.mode === "doublePendulum" ? "Controls.dpFixedRunLength" : settings.mode === "powerLayers" ? "Controls.plFixedRunLength" /* --- odd-power-layers --- */ : settings.mode === "territory" ? "Territory.fixedRunLength" /* --- odd-territory --- */ : settings.mode === "landClaim" ? "LandClaim.fixedRunLength" /* --- land-claim --- */ : settings.mode === "sandPlate" ? "Controls.spFixedRunLength" /* --- sand-plate --- */ : "Controls.fixedRunLength", { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Controls.mpClosestCount", { count: searchResult.count ?? 0, seeds: searchResult.seedsTested }) : t("Controls.closestDurationWithSeeds", { duration: searchResult.duration.toFixed(1), seeds: searchResult.seedsTested }))}</p>
-              </div>
-              <button type="button" onClick={() => setSearchResult(null)} className="-my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label={t("Controls.clearSearch")}>
-                <IconClose size={14} />
-              </button>
-            </div>
-          )}
-          {/* --- unlimited --- a heavy No limits run: fewer seeds were tested, a slice of every frame at a time */}
-          {/* --- uncap-all --- no tested seed ever ended: with these values the run never ends */}
-          {!isSearching && searchResult?.neverEnded && (
-            <p className="text-xs text-warn" data-testid="finder-never-ended">
-              {t("Uncap.finderEndless")}
+        {/* --- plate-redesign --- (below 1024 px the foot line is the bar's second row; on the sideways layout the notes' last line) */}
+        {!wide &&
+          !sideways &&
+          (findLine ? (
+            <p className="studio-footline stage-bar-find" data-testid="stage-find-line">
+              {stateLine}
             </p>
-          )}
-          {!isSearching && searchResult?.limitedSeeds !== undefined && (
-            <p className="text-xs text-warn" data-testid="finder-unlimited-note">
-              {t("Unlimited.finderLimited", { count: searchResult.limitedSeeds })}
-            </p>
-          )}
-          {/* --- steady-desk --- (round five S3.2) the Found box fades in (globals.css: studio-finder-found), and has a name for the checks */}
-          {!isSearching && searchResult && searchResult.found && (
-            <div className="studio-finder-found flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2" data-testid="find-found">
-              <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-ok">{outcomeFoundText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? t("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : t("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>
-                <p className="num text-xs text-ink-3">{t("Controls.seedTested", { seed: searchResult.seed, tested: searchResult.seedsTested })}</p>
-                {/* --- video-beats --- On beat: how many beats the found run's wall hits land on */}
-                {searchResult.beatsCovered !== undefined && (
-                  <p className="text-xs text-accent" data-testid="finder-beats-covered">
-                    {t("VideoBeats.finderBeats", { beats: searchResult.beatsCovered, hits: searchResult.beatHits ?? 0 })}
-                  </p>
-                )}
-              </div>
-              {/* --- run-link --- closing the found run lets its seed go (the next run is a new one, the address drops the seed) */}
-              <button type="button" onClick={unpinFound} className="-my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label={t("Controls.clearSearch")}>
-                <IconClose size={14} />
-              </button>
-            </div>
-          )}
-          {/* --- find-answers --- (round three S1.3) the sheet layout (a phone, a tablet held upright): the Find block ends with
-              its own button, with its words (the bar's Find is an icon there, above the block). A plain wrapper that
-              globals.css shows on that layout only: a Button is inline-flex, which a display rule in the layer cannot hide */}
-          <div className="studio-finder-go">
-            <Button variant="primary" size="sm" onClick={isSearching ? cancelFinder : findFromBlock /* --- find-answers --- (round three, fix) */} disabled={isRecording || (!isSearching && divergeUnreachable)} icon={<IconTarget size={16} />} data-testid="finder-go">
-              {finderGoWords}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <div className="studio-notes">
-        {/* --- fast-render --- how the last fast export went (or why it is off) */}
-        <FastExportStatus state={fastExport} supported={fastSupported} handPlay={handPlayed} />
-        <p className="text-xs text-ink-3">{recordingSupported ? t("Simulator.exportFormatNote") : t("Simulator.recordingUnsupported")}</p>
-        <FreeWatermarkNote recording={isRecording} /* --- free-watermark --- videos without Pro carry the watermark */ />
-        {/* --- project-files --- a ?c= share code that could not be read */}
-        <ShareCodeNotice t={t} notice={shareCode.notice} onDismiss={shareCode.dismiss} />
-        {/* --- unlimited-sizes --- settings too big for a short link: the long one was copied */}
-        <ShareCodeNotice t={t} notice={shareTooLarge ? "tooLarge" : null} onDismiss={() => setShareTooLarge(false)} />
-        {/* --- review fix (security-robustness) --- counts past the soft ceilings, and a recording that could not start */}
-        <SoftCeilingNotice settings={s} />
-        {recordingError && (
-          <p className="text-xs leading-relaxed text-danger" role="alert" data-testid="recording-error">
-            {t("Simulator.recordingStartError")}
-          </p>
-        )}
-        {/* --- daily-gallery --- the daily challenge on the page and the Play today's seed button */}
-        <DailyBar active={daily.active} busy={daily.busy} disabled={isRecording || isSearching || fastRunning || batchRender.running || !engineReady} onPlay={() => void daily.playToday()} />
-        {/* --- obstacle-editor --- how the obstacles are edited on the canvas */}
-        {obstacleEditing && (
-          <p className="text-xs leading-relaxed text-accent" data-testid="obstacle-canvas-hint">
-            {t("Controls.obstacleHint")}
-          </p>
-        )}
-        {/* --- rigged --- the rig is on: said here, outside the canvas, so the recording never shows it */}
-        {riggedNote && (
-          <p className="text-xs leading-relaxed text-warn" data-testid="rigged-note">
-            {riggedNote}
-          </p>
-        )}
-        {/* --- jdm-race --- a staged winner is said here too, outside the canvas */}
-        {raceRender && s.rcWinner >= 0 && s.rcWinner < s.rcRacers && (
-          <p className="text-xs leading-relaxed text-warn" data-testid="race-rigged-note">
-            {t("Controls.rcRigNote", { name: raceRender.names[s.rcWinner] ?? "" })}
-          </p>
-        )}
+          ) : (
+            footLine
+          ))}
       </div>
+      {!wide && afterRun}
+      {/* --- plate-redesign --- the foot line under the bar (from 1024 px): the watermark sentence with its way out, and the format's */}
+      {wide && footLine}
     </div>
   );
 
@@ -5706,6 +5801,7 @@ export default function Simulator() {
           bounceMath={bounceMathPanel} // --- bounce-math ---
           batchRunning={batchActive} // --- review fix (recording-export) --- (no preset loads while a batch runs)
           stage={stage} // --- site-redesign ---
+          stageNotes={wide ? null : notesBlock} stageNotesAlert={wide ? null : notesAlert} // --- plate-redesign --- (below 1024 px the notes are a sheet of the panel's)
           onOpenModePicker={openModePicker} // --- site-redesign ---
           onOrbGridPreset={applyOrbGridPreset} // --- orb-grid ---
           onApplySettings={loadPresetSettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)

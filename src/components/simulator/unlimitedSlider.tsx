@@ -229,7 +229,7 @@ export function WideTrack({ settingKey, label, value, range, onChange, disabled,
         e.preventDefault();
         if (next !== value) onChange(next);
       }}
-      className={className ?? "w-full h-2 bg-surface-2 rounded-lg appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"}
+      className={className ?? "w-full h-2 bg-surface-2 rounded appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-150"}
       style={trackStyle(pos)}
       aria-label={label}
       aria-valuetext={valueText ?? formatCompact(value)}

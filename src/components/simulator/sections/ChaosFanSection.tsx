@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { CHAOS_FAN_LOOK, CHAOS_FAN_PRESETS, CHAOS_FAN_RIG, DP_COLOUR_BY, chaosFanClipSec, chaosFanCycleSec, chaosFanPresetFields, type ChaosFanPreset, type DpColourBy } from "@/lib/physics/chaosFan";
 import { memoryCeiling } from "@/lib/uncap";
@@ -33,7 +33,6 @@ export const SPREAD_PICKS = [0.000001, 0.0001, 0.001, 0.01, 0.1] as const;
 
 const COLOUR_LABELS: Record<DpColourBy, string> = { index: "dpColourByIndex", single: "dpColourBySingle" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A spread in degrees as the panel shows it: plain decimals down to a millionth ("0.001°"), exponent notation below. */
 export function formatSpreadDeg(deg: number): string {
@@ -65,13 +64,13 @@ export default function ChaosFanSection({ t, search, matches, settings: s, updat
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="dpFanPresets">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("dpFanPresets")}
             <Tooltip text={t("dpFanPresetsTip")} />
           </span>
           <div className="grid grid-cols-3 gap-1.5">
             {CHAOS_FAN_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={pick(false)} data-dp-fan-preset={preset.id}>
+              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={actBtn} data-dp-fan-preset={preset.id}>
                 {t(preset.labelKey)}
               </button>
             ))}
@@ -84,12 +83,12 @@ export default function ChaosFanSection({ t, search, matches, settings: s, updat
           <Searchable search={search} matches={matches} labelKey="dpSpreadDeg">
             <div className="space-y-1.5">
               <Slider t={t} search="" matches={matches} labelKey="dpSpreadDeg" tipKey="dpSpreadDegTip" value={s.dpSpreadDeg} range={RANGES.dpSpreadDeg} onChange={(v) => update({ dpSpreadDeg: v })} display={formatSpreadDeg(s.dpSpreadDeg)} log={SPREAD_LOG_TRACK} /* --- low-findings-2 --- logarithmic: every decade from a millionth to a degree the same length */ />
-              <div className="grid grid-cols-5 gap-1" role="group" aria-labelledby={spreadId}>
+              <div className={`${segBox} grid grid-cols-5`} role="group" aria-labelledby={spreadId}>
                 <span id={spreadId} className="sr-only">
                   {t("dpSpreadPicks")}
                 </span>
                 {SPREAD_PICKS.map((deg) => (
-                  <button key={deg} type="button" onClick={() => update({ dpSpreadDeg: deg })} aria-pressed={s.dpSpreadDeg === deg} className={pick(s.dpSpreadDeg === deg)} data-dp-spread-pick={deg}>
+                  <button key={deg} type="button" onClick={() => update({ dpSpreadDeg: deg })} aria-pressed={s.dpSpreadDeg === deg} className={segCell(s.dpSpreadDeg === deg)} data-dp-spread-pick={deg}>
                     {formatSpreadDeg(deg)}
                   </button>
                 ))}
@@ -98,13 +97,13 @@ export default function ChaosFanSection({ t, search, matches, settings: s, updat
           </Searchable>
           <Searchable search={search} matches={matches} labelKey="dpColourBy">
             <div className="space-y-1.5">
-              <span className="text-sm font-medium text-ink-2 flex items-center">
+              <span className="text-md text-ink-2 flex items-center">
                 <span id={coloursId}>{t("dpColourBy")}</span>
                 <Tooltip text={t("dpColourByTip")} />
               </span>
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-labelledby={coloursId}>
+              <div className={`${segBox} grid grid-cols-2`} role="group" aria-labelledby={coloursId}>
                 {DP_COLOUR_BY.map((c) => (
-                  <button key={c} type="button" onClick={() => update({ dpColourBy: c })} aria-pressed={s.dpColourBy === c} className={pick(s.dpColourBy === c)} data-dp-colour-by={c}>
+                  <button key={c} type="button" onClick={() => update({ dpColourBy: c })} aria-pressed={s.dpColourBy === c} className={segCell(s.dpColourBy === c)} data-dp-colour-by={c}>
                     {t(COLOUR_LABELS[c])}
                   </button>
                 ))}

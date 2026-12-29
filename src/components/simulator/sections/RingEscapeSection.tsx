@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { GAP_LAYOUTS, RING_ESCAPE_PRESET, RING_SPINS, type GapLayout, type RingSpin } from "@/lib/physics/ringEscape";
 
@@ -27,7 +27,6 @@ export const RING_ESCAPE_KEYS = ["reSpiralPreset", "gapLayout", "gapSpiralStep",
 const LAYOUT_LABELS: Record<GapLayout, string> = { even: "gapLayoutEven", random: "gapLayoutRandom", aligned: "gapLayoutAligned", spiral: "gapLayoutSpiral" };
 const SPIN_LABELS: Record<RingSpin, string> = { alternate: "ringSpinAlternate", together: "ringSpinTogether" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 export default function RingEscapeSection({ t, search, matches, settings: s, update }: RingEscapeSectionProps) {
   const all = !!search;
@@ -36,24 +35,24 @@ export default function RingEscapeSection({ t, search, matches, settings: s, upd
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("reDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="reSpiralPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("reSpiralPreset")}
             <Tooltip text={t("reSpiralPresetTip")} />
           </span>
-          <button type="button" onClick={() => update({ ...RING_ESCAPE_PRESET, backgroundColors: [...RING_ESCAPE_PRESET.backgroundColors] })} className={`w-full ${pick(false)}`} data-re-preset="rainbowSpiral">
+          <button type="button" onClick={() => update({ ...RING_ESCAPE_PRESET, backgroundColors: [...RING_ESCAPE_PRESET.backgroundColors] })} className={`w-full ${actBtn}`} data-re-preset="rainbowSpiral">
             {t("reSpiralPresetButton")}
           </button>
         </div>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="gapLayout">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("gapLayout")}
             <Tooltip text={t("gapLayoutTip")} />
           </label>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("gapLayout")}>
+          <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("gapLayout")}>
             {GAP_LAYOUTS.map((layout) => (
-              <button type="button" key={layout} onClick={() => update({ gapLayout: layout })} aria-pressed={s.gapLayout === layout} className={pick(s.gapLayout === layout)} data-re-layout-option={layout}>
+              <button type="button" key={layout} onClick={() => update({ gapLayout: layout })} aria-pressed={s.gapLayout === layout} className={segCell(s.gapLayout === layout)} data-re-layout-option={layout}>
                 {t(LAYOUT_LABELS[layout])}
               </button>
             ))}
@@ -65,13 +64,13 @@ export default function RingEscapeSection({ t, search, matches, settings: s, upd
       )}
       <Searchable search={search} matches={matches} labelKey="ringSpin">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("ringSpin")}
             <Tooltip text={t("ringSpinTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("ringSpin")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("ringSpin")}>
             {RING_SPINS.map((spin) => (
-              <button type="button" key={spin} onClick={() => update({ ringSpin: spin })} aria-pressed={s.ringSpin === spin} className={pick(s.ringSpin === spin)} data-re-spin-option={spin}>
+              <button type="button" key={spin} onClick={() => update({ ringSpin: spin })} aria-pressed={s.ringSpin === spin} className={segCell(s.ringSpin === spin)} data-re-spin-option={spin}>
                 {t(SPIN_LABELS[spin])}
               </button>
             ))}

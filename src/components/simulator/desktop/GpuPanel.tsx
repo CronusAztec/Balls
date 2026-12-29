@@ -8,6 +8,7 @@ import { aboutText, installKind, updatesMode } from "@/lib/desktop/aboutText"; /
 import { buildLabel } from "@/lib/buildInfo"; // --- build-identity ---
 import { SITE_NAME, pageUrl } from "@/lib/site"; // --- build-identity ---
 import { Card, errorText, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 import { updateReadyKey, updateWaitKey } from "@/lib/desktop/updateButton"; // --- manual-update --- the wait note and the ready line follow the preference
 
 /*
@@ -91,7 +92,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
   const updateBusy = updateAsking || update?.state === "checking" || update?.state === "available" || update?.state === "downloading" || updateReady;
   const yes = (v: boolean) => (v ? t("gpuYes") : t("gpuNo"));
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-4" data-testid="desktop-gpu">
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-8 gap-y-5" data-testid="desktop-gpu">
       <Card title={t("gpuDevicesTitle")}>
         {gpu ? (
           <>
@@ -99,32 +100,31 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
               {gpu.devices.length === 0 && <li className="text-ink-3">{t("gpuNoDevices")}</li>}
               {gpu.devices.map((d) => (
                 <li key={`${d.vendorId}-${d.deviceId}`} className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${d.active ? "bg-accent" : "bg-surface-3"}`} />
                   <span className="text-ink font-medium">{d.name}</span>
                   <span className="text-ink-3">{d.driver}</span>
-                  {d.active && <span className="text-xs text-accent">{t("gpuActive")}</span>}
+                  {d.active && <span className="text-ink-2">{t("gpuActive")}</span>}
                 </li>
               ))}
             </ul>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
               <dt className="text-ink-3">{t("gpuVideoEncode")}</dt>
-              <dd className={gpu.hardwareVideoEncode ? "text-accent" : "text-ink-2"} data-testid="gpu-video-encode">{yes(gpu.hardwareVideoEncode)}</dd>
+              <dd className={gpu.hardwareVideoEncode ? "text-ink" : "text-ink-3"} data-testid="gpu-video-encode">{yes(gpu.hardwareVideoEncode)}</dd>
               <dt className="text-ink-3">{t("gpuVideoDecode")}</dt>
-              <dd className={gpu.hardwareVideoDecode ? "text-accent" : "text-ink-2"}>{yes(gpu.hardwareVideoDecode)}</dd>
+              <dd className={gpu.hardwareVideoDecode ? "text-ink" : "text-ink-3"}>{yes(gpu.hardwareVideoDecode)}</dd>
               <dt className="text-ink-3">WebGPU</dt>
-              <dd className={gpu.webgpu ? "text-accent" : "text-ink-2"}>{yes(gpu.webgpu)}</dd>
+              <dd className={gpu.webgpu ? "text-ink" : "text-ink-3"}>{yes(gpu.webgpu)}</dd>
             </dl>
             {gpu.disabled && <p className="text-xs text-warn">{t("gpuSafeMode")}</p>}
             <details className="text-xs text-ink-3">
               <summary className="cursor-pointer">{t("gpuSwitches")}</summary>
-              <p className="mt-1 font-mono break-all">{gpu.switches.join(" ")}</p>
-              <p className="mt-1 font-mono break-all">{Object.entries(gpu.features).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
+              <p className="mt-1 num break-all">{gpu.switches.join(" ")}</p>
+              <p className="mt-1 num break-all">{Object.entries(gpu.features).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>
             </details>
           </>
         ) : (
           <p className="text-xs text-ink-3">…</p>
         )}
-        <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+        <label className="flex items-center gap-2 text-sm text-ink-2 cursor-pointer">
           <input
             type="checkbox"
             checked={prefs.preferHardware}
@@ -132,8 +132,6 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
               setHardwarePreferred(e.target.checked);
               onPrefs({ preferHardware: e.target.checked });
             }}
-            className="w-4 h-4"
-            style={{ accentColor: "#93d119" }}
             data-testid="gpu-prefer-hardware"
           />
           {t("gpuPreferHardware")}
@@ -168,18 +166,18 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
         }
       >
         {probe?.ffmpeg ? (
-          <p className="text-xs text-ink-2">
+          <p className="text-sm text-ink-2">
             ffmpeg {probe.ffmpeg.version} · {probe.ffmpeg.bundled ? t("ffmpegBundled") : t("ffmpegCustom")}
           </p>
         ) : (
           <p className="text-xs text-warn">{probe?.error ? `${t("ffmpegMissing")} (${probe.error})` : probing ? t("ffmpegProbing") : t("ffmpegMissing")}</p>
         )}
         {probe && (
-          <div className="grid grid-cols-3 gap-2 text-xs" data-testid="gpu-chosen">
+          <div className="divide-y divide-line border-y border-line text-sm" data-testid="gpu-chosen">
             {(["h264", "hevc", "av1"] as const).map((codec) => (
-              <div key={codec} className="bg-surface-2/60 rounded-lg px-2 py-1.5">
-                <div className="text-ink-3 uppercase text-xs">{codec}</div>
-                <div className={probe.chosen[codec] ? "text-accent font-mono" : "text-ink-3"} data-encoder={codec}>{probe.chosen[codec] ?? t("ffmpegNone")}</div>
+              <div key={codec} className="flex justify-between gap-3 py-2">
+                <div className="text-ink-3">{codec.toUpperCase()}</div>
+                <div className={probe.chosen[codec] ? "num text-ink" : "text-ink-3"} data-encoder={codec}>{probe.chosen[codec] ?? t("ffmpegNone")}</div>
               </div>
             ))}
           </div>
@@ -193,9 +191,9 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
                   .filter((e) => e.listed)
                   .map((e) => (
                     <tr key={e.id} className="border-t border-line">
-                      <td className="py-1 font-mono text-ink-2">{e.id}</td>
+                      <td className="py-1 num text-ink-2">{e.id}</td>
                       <td className="text-ink-3">{e.kind}</td>
-                      <td className={e.works ? "text-accent" : e.works === false ? "text-danger" : "text-ink-3"}>{e.works ? t("encoderWorks") : e.works === false ? t("encoderFails") : "–"}</td>
+                      <td className={e.works ? "text-ink" : e.works === false ? "text-danger" : "text-ink-3"}>{e.works ? t("encoderWorks") : e.works === false ? t("encoderFails") : "–"}</td>
                     </tr>
                   ))}
               </tbody>
@@ -203,7 +201,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
           </details>
         )}
         <div className="flex gap-2 items-center">
-          <select className={inputClass} value={prefs.encoderOverride} onChange={(e) => onPrefs({ encoderOverride: e.target.value })} aria-label={t("encoderOverride")}>
+          <select className={selectClass} value={prefs.encoderOverride} onChange={(e) => onPrefs({ encoderOverride: e.target.value })} aria-label={t("encoderOverride")}>
             <option value="">{t("encoderAuto")}</option>
             {probe?.encoders
               .filter((e) => e.listed && e.codec === "h264")
@@ -213,7 +211,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
                 </option>
               ))}
           </select>
-          <span className="text-xs text-ink-3">{t("encoderOverride")}</span>
+          <span className="shrink-0 text-xs whitespace-nowrap text-ink-3">{t("encoderOverride")}</span>
         </div>
         <div className="flex gap-2">
           <input className={`${inputClass} flex-1`} value={ffmpegPath} placeholder={t("ffmpegPathPlaceholder")} onChange={(e) => setFfmpegPath(e.target.value)} aria-label={t("ffmpegPath")} />
@@ -234,9 +232,9 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
             <tbody>
               {bench.map((b) => (
                 <tr key={b.encoder} className="border-t border-line">
-                  <td className="py-1 font-mono text-ink-2">{b.encoder}</td>
+                  <td className="py-1 num text-ink-2">{b.encoder}</td>
                   <td className="text-ink">{b.ok ? b.fps : "–"}</td>
-                  <td className={b.ok ? "text-accent" : "text-danger"}>{b.ok ? `${b.realtime}×` : t("encoderFails")}</td>
+                  <td className={b.ok ? "text-ink" : "text-danger"}>{b.ok ? `${b.realtime}×` : t("encoderFails")}</td>
                 </tr>
               ))}
             </tbody>
@@ -277,7 +275,7 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
           <button type="button" className={ghostBtn} onClick={copyDetails} disabled={!info} data-testid="desktop-copy-details">
             {copied ? t("appCopied") : t("appCopyDetails")}
           </button>
-          <a href={pageUrl(locale, "/changelog")} target="_blank" rel="noreferrer" className={`${ghostBtn} inline-block`} data-testid="desktop-changelog-link">
+          <a href={pageUrl(locale, "/changelog")} target="_blank" rel="noreferrer" className={ghostBtn} data-testid="desktop-changelog-link">
             {t("appWhatsNew")}
           </a>
         </div>
@@ -286,12 +284,12 @@ export default function GpuPanel({ bridge, prefs, info, update, rendering = fals
             {t(updateWaitKey(prefs.autoUpdate))}
           </p>
         )}
-        <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
-          <input type="checkbox" checked={prefs.autoUpdate} onChange={(e) => onPrefs({ autoUpdate: e.target.checked })} className="w-4 h-4" style={{ accentColor: "#93d119" }} />
+        <label className="flex items-center gap-2 text-sm text-ink-2 cursor-pointer">
+          <input type="checkbox" checked={prefs.autoUpdate} onChange={(e) => onPrefs({ autoUpdate: e.target.checked })} />
           {t("appAutoUpdate")}
         </label>
-        <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
-          <input type="checkbox" checked={prefs.closeToTray} onChange={(e) => onPrefs({ closeToTray: e.target.checked })} className="w-4 h-4" style={{ accentColor: "#93d119" }} />
+        <label className="flex items-center gap-2 text-sm text-ink-2 cursor-pointer">
+          <input type="checkbox" checked={prefs.closeToTray} onChange={(e) => onPrefs({ closeToTray: e.target.checked })} />
           {t("appCloseToTray")}
         </label>
       </Card>

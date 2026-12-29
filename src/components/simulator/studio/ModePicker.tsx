@@ -8,9 +8,11 @@ import type { ModeId } from "@/lib/physics/types";
 import { labGameNames, labGamesOf } from "@/lib/modeSearch"; // --- mode-search --- (round three S2.3) the games' names, from the messages; --- lab-game-search ---
 
 /*
- * --- site-redesign --- The studio's mode picker: the modes wall (poster cards, family chips) in a dialog, opened from the
+ * --- site-redesign --- The studio's mode picker: the modes wall (its rows, its family chips) in a dialog, opened from the
  * Mode group and the stage strip. A card switches the mode in place (the select-mode event the simulator listens to) and
  * closes the dialog; the section inside keeps id="modes".
+ * --- plate-redesign --- Ruled rows and the plate of the row in focus, no picture cards. The dialog keeps its height while a
+ * search shortens the list, so nothing jumps under the pointer.
  * --- mode-shelves --- The wall brings its search, sort, Recent row and arrow keys (ModesOverview.tsx, variant "picker"). It
  * says what the dialog focuses on open (the search field, or the current card on a touch screen), and the random pick
  * takes its name from the studio's own "Surprise me".
@@ -29,7 +31,7 @@ export default function ModePicker({ current, onClose }: { current: ModeId; onCl
   const labWords = labGameNames(blueprints, useLocale()); // --- mode-search --- (round three, fix: and the English names off en)
   const labGames = useMemo(() => labGamesOf(blueprints), [blueprints]); // --- lab-game-search ---
   return (
-    <Dialog title={t("studio.modePicker")} closeLabel={t("dialog.close")} onClose={onClose} placement="center" initialFocus={focusRef}>
+    <Dialog title={t("studio.modePicker")} closeLabel={t("dialog.close")} onClose={onClose} placement="center" initialFocus={focusRef} className="h-[min(760px,calc(100dvh-32px))]">
       <ModesOverview interactive variant="picker" current={current} onPicked={onClose} focusRef={focusRef} surpriseLabel={controls("flSurprise")} searchWords={{ blueprint: labWords }} labGames={labGames} />
     </Dialog>
   );

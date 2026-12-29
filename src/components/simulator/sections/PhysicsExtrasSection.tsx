@@ -22,7 +22,7 @@ function GroupTitle({ t, search }: { t: Translate; search: string }) {
   if (search) return null;
   return (
     <div className="space-y-1 border-t border-line pt-3">
-      <label className="text-sm font-medium text-ink-2">
+      <label className="flex items-center text-sm font-medium text-ink-3">
         {t("advancedPhysics")}
         <Tooltip text={t("advancedPhysicsTip")} />
       </label>

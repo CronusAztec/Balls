@@ -888,7 +888,12 @@ describe("design rules", () => {
       expect(text).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_THEME_COLOR \};/);
       expect(text).toMatch(/preloadSiteFont\(BASE_PATH\);/);
     }
-    expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "layout.tsx"), "utf8")).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_BACKGROUND_COLOR \};/);
+    // (the phone layout: the studio's page alone also covers the whole screen, and its stylesheet keeps it clear of a notch
+    // and a home bar)
+    expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "layout.tsx"), "utf8")).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_BACKGROUND_COLOR, viewportFit: "cover" \};/);
+    const sheet = fs.readFileSync(path.join(SRC, "app", "globals.css"), "utf8");
+    expect(sheet).toMatch(/\[data-ground="plate"\]:has\(\.studio\) \{\s*padding-inline: env\(safe-area-inset-left, 0px\) env\(safe-area-inset-right, 0px\);/);
+    expect(sheet).toMatch(/--studio-rail-h: calc\(56px \+ env\(safe-area-inset-bottom, 0px\)\);/);
   });
 });
 

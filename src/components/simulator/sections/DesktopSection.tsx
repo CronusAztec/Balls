@@ -32,7 +32,7 @@ import WhatsNew from "../desktop/WhatsNew"; // --- changelog ---
 import UpdateButton, { useUpdateCheck } from "../desktop/UpdateButton"; // --- manual-update --- the top bar's update control (every tab)
 import { pageMakesVideo, queueMakesVideo, updateReadyKey, updateWaitKey } from "@/lib/desktop/updateButton"; // --- manual-update ---
 import { clipEditErrorKey } from "@/lib/clipEdit/render"; // --- clip-locale ---
-import { errorText, ghostBtn, primaryBtn } from "../desktop/ui"; // --- desktop-autorelease --- (the update banner's buttons)
+import { errorText, ghostBtn, primaryBtn, rowBtn } from "../desktop/ui"; // --- desktop-autorelease --- (the update banner's buttons)
 import { registerDesktopPublishTargets } from "@/lib/publish/desktopTargets"; // --- desktop-exe --- the Library's Publish buttons
 import { onLibraryChanged } from "@/lib/desktop/libraryChanged"; // --- cut-reedit ---
 import type { PublishPlatform } from "@/lib/publish/platforms";
@@ -52,7 +52,6 @@ import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
 
 export const DESKTOP_TABS = ["gpu", "queue", "ai", "library", "accounts" /* --- social-postiz --- */, "posts" /* --- social-postiz --- phase 2: what became of the posts ("queue" is the render queue) */] as const;
 export type DesktopTab = (typeof DESKTOP_TABS)[number];
-const TAB_ICONS: Record<DesktopTab, string> = { gpu: "🖥️", queue: "🎞️", ai: "🤖", library: "📚", accounts: "📣", posts: "📬" };
 /** --- desktop-exe --- The Publish platforms by their own names (the same in every language). */
 const PLATFORM_NAMES: Record<PublishPlatform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 
@@ -91,7 +90,7 @@ class DesktopBoundary extends Component<{ bridge: DesktopApi; children: ReactNod
 function DesktopFailed({ error }: { error: string }) {
   const t = useTranslations("Desktop");
   return (
-    <section className="lg:col-span-3 bg-bg/70 border border-danger/60 rounded-xl p-3 sm:p-4 text-xs text-ink-2" data-desktop-failed="" role="alert" aria-label={t("groupTitle")}>
+    <section className="lg:col-span-3 border-t border-line px-4 py-4 text-sm text-danger sm:px-6" data-desktop-failed="" role="alert" aria-label={t("groupTitle")}>
       {t("groupFailed", { error })}
     </section>
   );
@@ -355,15 +354,17 @@ function DesktopStudio({ bridge, page }: { bridge: DesktopApi; page: DesktopPage
   // --- manual-update --- one manual check for the top bar and the GPU tab: either click empties the note until it is answered
   const updateCheck = useUpdateCheck(bridge);
 
+  // --- plate-redesign --- the clips the queue still has to make (a cut in progress is one: its job is done already)
+  const clipsLeft = Math.max(1, queue.state.jobs.filter((j) => j.status === "queued" || j.status === "rendering" || j.status === "encoding").length + (queue.cutting ? 1 : 0));
+
   if (!prefs) return null;
   return (
-    <section ref={rootRef} className="lg:col-span-3 bg-bg/70 border border-line rounded-xl p-3 sm:p-4 space-y-4 scroll-mt-4" data-desktop-group="" data-desktop-tab={tab} aria-label={t("groupTitle")}>
-      <div className="flex items-center gap-3 flex-wrap">
-        <h2 className="text-base font-extrabold text-ink flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-[0_0_10px_#93d119]" />
-          {t("groupTitle")}
-        </h2>
-        <nav className="flex gap-1.5 flex-wrap" role="tablist" aria-label={t("groupTitle")}>
+    <section ref={rootRef} className="lg:col-span-3 border-t border-line-strong px-4 pt-5 pb-8 scroll-mt-14 sm:px-6" data-desktop-group="" data-desktop-tab={tab} aria-label={t("groupTitle")}>
+      {/* --- plate-redesign --- the title, then one line: the tabs as words on a hairline, the open one over a 2 px ink line
+          (a queue with work left says how many clips), and what the app itself offers at its right */}
+      <h2 className="type-h3 text-ink">{t("groupTitle")}</h2>
+      <div className="mt-2 -mb-px flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-line">
+        <nav className="flex min-w-0 gap-6 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label={t("groupTitle")}>
           {DESKTOP_TABS.map((id) => (
             <button
               key={id}
@@ -372,19 +373,18 @@ function DesktopStudio({ bridge, page }: { bridge: DesktopApi; page: DesktopPage
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               data-testid={`desktop-tab-${id}`}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${tab === id ? "bg-accent/15 border-accent/70 text-accent" : "bg-surface-1 border-line text-ink-2 hover:text-ink"}`}
+              className={`-mb-px min-h-10 shrink-0 cursor-pointer border-b-2 text-md whitespace-nowrap [@media(pointer:coarse)]:min-h-11 ${tab === id ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}
             >
-              <span className="mr-1">{TAB_ICONS[id]}</span>
               {t(`tab.${id}`)}
-              {id === "queue" && (queueRendering || queue.state.jobs.some((j) => j.status === "queued")) && <span className="ml-1.5 text-xs text-accent-strong">●</span>}
+              {id === "queue" && (queueRendering || queue.state.jobs.some((j) => j.status === "queued")) && <span className="num ml-1.5 text-sm font-normal text-ink-3">{clipsLeft}</span>}
             </button>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5 flex-wrap">
+        <div className="ml-auto flex flex-wrap items-center gap-2 pb-2">
           {/* --- manual-update --- always in sight: check, the download's percent, Restart and update, or the Download page */}
           <UpdateButton bridge={bridge} update={update} rendering={rendering} waitHint={!updateBanner} autoUpdate={prefs.autoUpdate} asking={updateCheck.asking} onCheck={updateCheck.check} />
           {(["song", "video", "project"] as const).map((kind) => (
-            <button key={kind} type="button" onClick={() => pick(kind)} className="px-2.5 py-1 rounded-lg text-xs bg-surface-1 border border-line text-ink-2 hover:text-ink cursor-pointer">
+            <button key={kind} type="button" onClick={() => pick(kind)} className={ghostBtn}>
               {t(`open.${kind}`)}
             </button>
           ))}
@@ -392,22 +392,22 @@ function DesktopStudio({ bridge, page }: { bridge: DesktopApi; page: DesktopPage
       </div>
       {/* --- desktop-autorelease --- an update is downloaded: Restart and update / Later (hidden for this version until the next launch) */}
       {updateBanner && update?.version && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink bg-accent/10 border border-accent-dim/60 rounded-lg px-3 py-2" data-testid="desktop-update-banner" role="status">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 -mb-px border-b border-line py-3 text-sm text-ink" data-testid="desktop-update-banner" role="status">
           <span className="flex-1">{t(updateReadyKey(prefs.autoUpdate), { version: update.version, progress: 100 })}</span>
           {/* --- manual-update --- waiting for a render, the button keeps a keyboard user's focus: aria-disabled with no click, as the top bar's */}
           <button type="button" className={primaryBtn} aria-disabled={rendering || undefined} aria-describedby={rendering ? "desktop-update-wait-banner" : undefined} onClick={rendering ? undefined : () => void bridge.update.install()} data-testid="desktop-update-restart">
             {t("appRestartUpdate")}
           </button>
-          <button type="button" className={ghostBtn} onClick={() => setUpdateLater(update.version)} data-testid="desktop-update-later">
+          <button type="button" className={rowBtn} onClick={() => setUpdateLater(update.version)} data-testid="desktop-update-later">
             {t("updateLater")}
           </button>
           {rendering && <span id="desktop-update-wait-banner" className="basis-full text-ink-3">{t(updateWaitKey(prefs.autoUpdate))}</span>}
         </div>
       )}
       {notice && (
-        <div className="flex items-center gap-2 text-xs text-ink-2 bg-surface-1 border border-line rounded-lg px-3 py-2" data-testid="desktop-notice">
+        <div className="flex items-center gap-2 -mb-px border-b border-line py-2 text-sm text-ink-2" data-testid="desktop-notice">
           <span className="flex-1">{notice}</span>
-          <button type="button" className="text-ink-3 hover:text-ink-2 cursor-pointer" onClick={() => setNotice(null)} aria-label={t("dismiss")}>
+          <button type="button" className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center text-ink-3 hover:text-ink [@media(pointer:coarse)]:size-11" onClick={() => setNotice(null)} aria-label={t("dismiss")}>
             <IconClose size={14} />
           </button>
         </div>

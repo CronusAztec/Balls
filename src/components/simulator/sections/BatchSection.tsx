@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, Toggle, offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { ProgressLine, rowBtn, rowIconBtn, Searchable, selectClass, Toggle, segBox, segCell, SliderRow, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { CLIP_CEILING } from "@/lib/uncap"; // --- unlimited-sizes --- (the wide track of a clip count ends at its ceiling)
 import { BATCH_COUNT_RANGE, MAX_BATCH_JOBS, SWEEP_KEYS, SWEEP_STEPS_LIMIT, SWEEP_STEPS_RANGE, formatElapsed, isSweepKey, sweepDefaults, sweepRange, sweepValues, type BatchSource, type BatchVariantKind } from "@/lib/recording/batch";
 import { MODE_CARD_ORDER } from "@/lib/modes";
@@ -48,9 +49,9 @@ function SweepField({ label, ...field }: { label: string } & Omit<NumberFieldPro
 
 function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={label}>
+    <div className={`${segBox} grid ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={`px-2 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${value === o.id ? onBtn : offBtn}`}>
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} className={segCell(value === o.id)}>
           {o.label}
         </button>
       ))}
@@ -68,7 +69,7 @@ function JobRow({ job, index, current, progress, t, b, games, onDownload }: { jo
   let tone = "text-ink-3";
   if (job.status === "done") {
     status = `${b("done", { seconds: one(job.durationSec ?? 0), time: formatElapsed(job.wallMs ?? 0) })}`;
-    tone = "text-accent";
+    tone = "text-ink-2";
   } else if (job.status === "rendering") {
     status = pct !== null ? `${pct}%` : b("preparing");
     tone = "text-ink";
@@ -79,23 +80,21 @@ function JobRow({ job, index, current, progress, t, b, games, onDownload }: { jo
     tone = "text-danger";
   } else status = b(job.status);
   return (
-    <li className={`rounded-lg px-2.5 py-2 text-xs ${current ? "bg-surface-2 border border-accent/40" : "bg-surface-2/50 border border-transparent"}`} data-batch-job={job.status} data-batch-file={job.fileName ?? undefined} data-batch-seed={job.seed}>
+    <li className="py-2 text-xs" data-batch-job={job.status} data-batch-file={job.fileName ?? undefined} data-batch-seed={job.seed}>
       <div className="flex items-center gap-2">
-        <span className="text-ink-3 tabular-nums w-5 shrink-0">{index + 1}.</span>
-        <span className="flex-1 min-w-0 truncate text-ink" title={job.link ?? undefined}>
+        <span className="num w-5 shrink-0 text-ink-3">{index + 1}</span>
+        <span className="flex-1 min-w-0 truncate text-sm text-ink" title={job.link ?? undefined}>
           {parts.join(" · ")}
         </span>
         {job.status === "done" && (
-          <button type="button" onClick={() => onDownload(job.id)} aria-label={b("downloadJob", { name: job.fileName ?? "" })} title={job.fileName ?? undefined} className="shrink-0 px-1.5 py-0.5 rounded-md text-ink-2 hover:text-ink hover:bg-surface-3 cursor-pointer">
+          <button type="button" onClick={() => onDownload(job.id)} aria-label={b("downloadJob", { name: job.fileName ?? "" })} title={job.fileName ?? undefined} className={rowIconBtn}>
             <IconDownload size={14} />
           </button>
         )}
       </div>
       <div className={`mt-1 pl-7 tabular-nums ${tone}`}>{status}</div>
       {pct !== null && (
-        <div className="mt-1.5 ml-7 h-1.5 rounded-full bg-surface-1 overflow-hidden" role="progressbar" aria-label={b("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-          <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
-        </div>
+        <ProgressLine className="mt-1.5 ml-7" pct={pct} label={b("progressLabel")} />
       )}
     </li>
   );
@@ -117,7 +116,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
   return (
     <Searchable search={search} matches={matches} labelKey="batchRender">
       <div className="space-y-3 border-t border-line pt-3" data-batch={run.status} data-batch-done={done} data-batch-total={run.jobs.length}>
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="flex items-center text-sm font-medium text-ink-3">
           {t("batchRender")}
           <Tooltip text={t("batchRenderTip")} />
         </span>
@@ -134,14 +133,8 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               ]}
             />
             {d.source === "random" ? (
-              <div className="space-y-1.5">
-                <label className="text-xs text-ink-2 flex items-center justify-between" htmlFor="batch-count">
-                  <span>{b("count")}</span>
-                  <span className="text-ink-3 tabular-nums">{b("countValue", { count: d.count })}</span>
-                </label>
-                <SliderTrack id="batch-count" settingKey="batchCount" label={b("count")} value={d.count} range={BATCH_COUNT_RANGE} onChange={(v) => set({ count: v })} top={CLIP_CEILING} /* --- unlimited-sizes --- (a batch holds at most its clips' ceiling: the track ends there) */ />
-                <UncapNumberField value={d.count} onCommit={(v) => set({ count: v })} label={b("count")} range={BATCH_COUNT_RANGE} rules={{ min: BATCH_COUNT_RANGE.min, integer: true }} settingKey="batchCount" /* --- uncap-all --- */ />
-              </div>
+              // --- unlimited-sizes --- (a batch holds at most its clips' ceiling: the track ends there)
+              <SliderRow id="batch-count" settingKey="batchCount" label={b("count")} valueText={b("countValue", { count: d.count })} value={d.count} range={BATCH_COUNT_RANGE} rules={{ min: BATCH_COUNT_RANGE.min, integer: true }} onChange={(v) => set({ count: v })} top={CLIP_CEILING} />
             ) : (
               <div className="space-y-1.5">
                 <label className="text-xs text-ink-2 flex items-center" htmlFor="batch-list">
@@ -155,7 +148,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                   placeholder={b("listPlaceholder")}
                   rows={4}
                   spellCheck={false}
-                  className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-xs font-mono leading-relaxed resize-y"
+                  className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 num text-sm leading-relaxed resize-y"
                 />
                 <p className="text-xs text-ink-3 leading-snug" data-batch-list={list.entries.length}>
                   {b("listRead", { count: list.entries.length })}
@@ -178,11 +171,11 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-ink-3">
                   <span>{b("modesPicked", { count: picked.length, total: MODE_CARD_ORDER.length })}</span>
-                  <span className="flex gap-1">
-                    <button type="button" onClick={() => set({ modes: [...MODE_CARD_ORDER] })} className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer">
+                  <span className="flex gap-4">
+                    <button type="button" onClick={() => set({ modes: [...MODE_CARD_ORDER] })} className={rowBtn}>
                       {b("modesAll")}
                     </button>
-                    <button type="button" onClick={() => set({ modes: [] })} className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer">
+                    <button type="button" onClick={() => set({ modes: [] })} className={rowBtn}>
                       {b("modesClear")}
                     </button>
                   </span>
@@ -196,7 +189,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                         type="button"
                         aria-pressed={on}
                         onClick={() => set({ modes: on ? d.modes.filter((m) => m !== mode) : [...d.modes, mode] })}
-                        className={`px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${on ? onBtn : offBtn}`}
+                        className={chipBtn(on)}
                       >
                         {modeLabel(t, mode)}
                       </button>
@@ -242,7 +235,7 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               type="button"
               onClick={batch.onStart}
               disabled={!canStart}
-              className="w-full px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer border border-accent/60 text-accent bg-surface-1/40 hover:bg-accent/10 disabled:opacity-40 disabled:cursor-not-allowed"
+              className={buttonClass({ block: true, wrap: true })}
             >
               {b("start")}
               <WatermarkBadge /* --- free-watermark --- */ />
@@ -253,8 +246,8 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
 
         {run.jobs.length > 0 && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs" role="status">
-              <span className={run.status === "finished" ? "text-accent" : run.status === "stopped" ? "text-warn" : "text-ink-2"}>
+            <div className="flex items-center justify-between gap-2 text-sm" role="status">
+              <span className={run.status === "finished" ? "text-ink" : run.status === "stopped" ? "text-warn" : "text-ink-2"}>
                 {run.status === "running"
                   ? b("statusRunning", { current: Math.max(1, currentIndex + 1), total: run.jobs.length })
                   : run.status === "stopping"
@@ -265,14 +258,14 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
               </span>
               {run.status === "running" && (
                 <span className="flex items-center shrink-0">
-                  <button type="button" onClick={batch.onStop} className="px-2.5 py-1 rounded-md bg-surface-3 text-ink hover:bg-surface-3 text-xs font-medium cursor-pointer">
+                  <button type="button" onClick={batch.onStop} className={rowBtn}>
                     {b("stop")}
                   </button>
                   <Tooltip text={b("stopTip")} />
                 </span>
               )}
             </div>
-            <ol className="space-y-1 max-h-72 overflow-y-auto pr-1 custom-scrollbar" aria-label={b("queueLabel")}>
+            <ol className="max-h-72 divide-y divide-line overflow-y-auto border-y border-line pr-1 custom-scrollbar" aria-label={b("queueLabel")}>
               {run.jobs.map((job, i) => (
                 <JobRow key={job.id} job={job} index={i} current={i === currentIndex} progress={batch.jobProgress} t={t} b={b} games={games} onDownload={batch.onDownloadJob} />
               ))}
@@ -284,12 +277,12 @@ export default function BatchSection({ t, search, matches, batch }: { t: Transla
                     type="button"
                     onClick={batch.onDownloadAll}
                     disabled={batch.zipping}
-                    className="flex-1 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-50 disabled:cursor-wait"
+                    className={buttonClass({ size: "sm", wrap: true })}
                   >
                     {batch.zipping ? b("zipping") : `${b("downloadAll")}`}
                   </button>
                 )}
-                <button type="button" onClick={batch.onClear} className="px-3 py-2 rounded-lg text-xs font-medium cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3">
+                <button type="button" onClick={batch.onClear} className={`${rowBtn} px-1`}>
                   {b("clear")}
                 </button>
               </div>

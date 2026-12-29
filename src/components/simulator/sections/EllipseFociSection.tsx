@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   EF_LAUNCHES,
@@ -51,7 +51,6 @@ const LAUNCH_LABELS: Record<EfOrientation, Record<EfLaunch, string>> = {
   horizontal: { top: "efLaunchLeft", bottom: "efLaunchRight" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -67,13 +66,13 @@ export default function EllipseFociSection({ t, search, matches, settings: s, up
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("efDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="efPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("efPreset")}
             <Tooltip text={t("efPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="ef-presets">
             {EF_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-ef-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-ef-preset={id}>
                 {t(EF_PRESET_LABELS[id])}
               </button>
             ))}
@@ -120,13 +119,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className={`grid gap-1 ${values.length > 2 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid ${values.length > 2 ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-ef-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-ef-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

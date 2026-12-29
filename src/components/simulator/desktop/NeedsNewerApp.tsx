@@ -12,7 +12,7 @@ export default function NeedsNewerApp({ capability }: { capability: DesktopCapab
   const t = useTranslations("Desktop");
   return (
     <Card title={t("needsNewerAppTitle")} testId="desktop-needs-update">
-      <p className="text-xs text-ink-2" data-capability={capability} data-since={DESKTOP_CAPABILITIES[capability].since}>
+      <p className="text-sm text-ink-2" data-capability={capability} data-since={DESKTOP_CAPABILITIES[capability].since}>
         {t("needsNewerApp", { version: DESKTOP_CAPABILITIES[capability].since })}
       </p>
     </Card>

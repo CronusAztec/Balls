@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, Toggle, onBtn, offBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, SliderTrack, Toggle, selectClass, chipBtn, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import type { SimulatorSettings } from "@/lib/settings";
 import { bounceParamApplies, bounceTriggerApplies, type BounceMathView } from "@/lib/physics/bounceMathRuntime";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -48,9 +48,9 @@ export interface BounceMathPanelProps {
   getView: () => BounceMathView | null;
 }
 
-const smallBtn = "px-1.5 py-0.5 rounded-md text-xs font-medium transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed";
-const fieldClass = "px-1.5 py-1 bg-surface-1 text-ink text-xs tabular-nums rounded-md border border-line-strong focus:border-accent-dim";
-const miniSelect = "min-w-0 flex-1 px-1.5 py-1 bg-surface-1 text-ink text-xs rounded-md border border-line-strong focus:border-accent-dim";
+const smallBtn = "px-1.5 py-0.5 rounded-md text-xs font-medium transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed";
+const fieldClass = "px-1.5 py-1 bg-surface-1 text-ink text-xs tabular-nums rounded-md border border-line-strong focus:border-ink";
+const miniSelect = "min-w-0 flex-1 px-1.5 py-1 bg-surface-1 text-ink text-xs rounded-md border border-line-strong focus:border-ink";
 
 /** The formula of a "formula" rule: a draft that commits whenever it compiles, with the error shown live and an example line. */
 function FormulaField({ value, n, onCommit, b }: { value: string; n: number; onCommit: (formula: string) => void; b: Translate }) {
@@ -74,7 +74,7 @@ function FormulaField({ value, n, onCommit, b }: { value: string; n: number; onC
         aria-label={b("formulaOf", { n })}
         aria-invalid={!!error}
         data-testid="bm-formula"
-        className={`${fieldClass} w-full font-mono ${error ? "border-danger/70" : ""}`}
+        className={`${fieldClass} w-full num ${error ? "border-danger" : ""}`}
       />
       {error ? (
         <p className="text-xs text-danger" data-testid="bm-formula-error" data-code={error.code}>
@@ -96,9 +96,9 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
   const applies = bounceParamApplies(rule.param, mode);
   const triggered = bounceTriggerApplies(rule.trigger, mode);
   return (
-    <div className="rounded-lg border border-line-strong/60 bg-surface-2/40 p-2 space-y-1.5" data-testid="bm-rule" data-param={rule.param} data-trigger={rule.trigger} data-op={rule.op} data-applies={applies && triggered ? "1" : "0"}>
+    <div className="border-t border-line py-3 space-y-1.5" data-testid="bm-rule" data-param={rule.param} data-trigger={rule.trigger} data-op={rule.op} data-applies={applies && triggered ? "1" : "0"}>
       <div className="flex items-center gap-1">
-        <span className="shrink-0 w-5 text-xs font-bold text-accent tabular-nums">#{n}</span>
+        <span className="shrink-0 num w-5 text-sm text-ink-3">{n}</span>
         <select value={rule.param} onChange={(e) => isBounceParam(e.target.value) && onChange({ param: e.target.value })} aria-label={b("paramOf", { n })} data-testid="bm-param" className={miniSelect}>
           {BOUNCE_PARAMS.map((p) => (
             <option key={p} value={p}>
@@ -113,10 +113,10 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={b("moveUp", { n })} data-testid="bm-up" className={`${smallBtn} bg-surface-2 text-ink-2 hover:bg-surface-3`}>
+        <button type="button" onClick={() => onMove(-1)} disabled={index === 0} aria-label={b("moveUp", { n })} data-testid="bm-up" className={`${smallBtn} border border-line-strong text-ink-2 hover:border-ink hover:text-ink`}>
           ↑
         </button>
-        <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={b("moveDown", { n })} data-testid="bm-down" className={`${smallBtn} bg-surface-2 text-ink-2 hover:bg-surface-3`}>
+        <button type="button" onClick={() => onMove(1)} disabled={index === count - 1} aria-label={b("moveDown", { n })} data-testid="bm-down" className={`${smallBtn} border border-line-strong text-ink-2 hover:border-ink hover:text-ink`}>
           ↓
         </button>
         <button type="button" onClick={onRemove} aria-label={b("remove", { n })} data-testid="bm-remove" className="shrink-0 px-1 py-0.5 text-ink-3 hover:text-danger transition-colors text-sm cursor-pointer">
@@ -128,13 +128,13 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
         <NumberField value={rule.every} onCommit={(v) => onChange({ every: v })} label={b("everyOf", { n })} range={BOUNCE_MATH_RANGES.bmEvery} rules={{ min: 1, integer: true }} settingKey="bmEvery" className="w-14" testId="bm-every" />
         <span className="flex-1 truncate">{b(`everyUnit.${rule.trigger}`, { count: rule.every })}</span>
         {fires !== null && (
-          <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-semibold text-accent tabular-nums" data-testid="bm-fires">
+          <span className="shrink-0 num text-xs text-ink-2" data-testid="bm-fires">
             {b("fired", { count: formatBounceValue(fires) })}
           </span>
         )}
       </div>
       <div className="flex items-center gap-1.5">
-        <select value={rule.op} onChange={(e) => isBounceOp(e.target.value) && onChange({ op: e.target.value })} aria-label={b("opOf", { n })} data-testid="bm-op" className={`${miniSelect} max-w-[46%]`}>
+        <select value={rule.op} onChange={(e) => isBounceOp(e.target.value) && onChange({ op: e.target.value })} aria-label={b("opOf", { n })} data-testid="bm-op" className={miniSelect}>
           {BOUNCE_OPS.map((op) => (
             <option key={op} value={op}>
               {b(`op.${op}`)}
@@ -147,7 +147,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
         <FormulaField value={rule.formula ?? ""} n={n} onCommit={(formula) => onChange({ formula })} b={b} />
       ) : (
         // --- unlimited-sizes --- the wide track with Wide sliders on (the plain track pins at its ends, as it did)
-        <SliderTrack settingKey="bmAmount" label={b("amountSliderOf", { n })} value={rule.amount} range={comfort} onChange={(v) => onChange({ amount: v })} testId="bm-amount-slider" className="w-full h-1.5 bg-surface-2 rounded-lg appearance-none cursor-pointer" />
+        <SliderTrack settingKey="bmAmount" label={b("amountSliderOf", { n })} value={rule.amount} range={comfort} onChange={(v) => onChange({ amount: v })} testId="bm-amount-slider" className="w-full cursor-pointer" />
       )}
       <div className="flex items-center gap-1.5 text-xs text-ink-2">
         <span>{b("min")}</span>
@@ -160,7 +160,7 @@ function RuleRow({ rule, index, count, mode, fires, onChange, onMove, onRemove, 
           aria-pressed={rule.scope === "all"}
           title={b("scopeTip")}
           data-testid="bm-scope"
-          className={`ml-auto ${smallBtn} ${rule.scope === "all" ? onBtn : offBtn}`}
+          className={`ml-auto ${chipBtn(rule.scope === "all")}`}
         >
           {b(rule.scope === "all" ? "scopeAll" : "scopeBall")}
         </button>
@@ -200,10 +200,10 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
   const setRules = (next: BounceRule[]) => update({ bounceMath: next });
   const full = rules.length >= MAX_BOUNCE_RULES;
   return (
-    <div className="space-y-3 rounded-xl border border-accent/25 bg-surface-1/40 p-3" data-testid="bm-section">
+    <div className="space-y-3 border-t border-line pt-3" data-testid="bm-section">
       <Searchable search={search} matches={matches} labelKey="bounceMath">
         <div className="space-y-1">
-          <label className="text-sm font-semibold text-ink flex items-center gap-1">
+          <label className="flex items-center text-sm font-medium text-ink-3">
             {t("bounceMath")}
             <Tooltip text={t("bounceMathTip")} />
           </label>
@@ -233,11 +233,11 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
               onClick={() => setRules(addRule(rules))}
               disabled={full}
               data-testid="bm-add"
-              className="flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex-1 px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {b("add")}
             </button>
-            <button type="button" onClick={() => setRules([])} disabled={rules.length === 0} data-testid="bm-clear" className="px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed">
+            <button type="button" onClick={() => setRules([])} disabled={rules.length === 0} data-testid="bm-clear" className="px-3 py-2 rounded text-xs font-medium transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed">
               {b("clear")}
             </button>
           </div>
@@ -245,7 +245,7 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="bounceMathPreset">
         <div className="space-y-1">
-          <label className="text-xs font-medium text-ink-2" htmlFor="bm-preset">
+          <label className="flex items-center text-md text-ink-2" htmlFor="bm-preset">
             {t("bounceMathPreset")}
             <Tooltip text={b("presetTip")} />
           </label>
@@ -274,19 +274,19 @@ export default function BounceMathSection({ t, search, matches, settings: s, upd
         <Toggle t={t} labelKey="bounceMathShowValues" tipKey="bounceMathShowValuesTip" value={s.bounceMathHud} onChange={(v) => update({ bounceMathHud: v })} caseStyle="title" />
       </Searchable>
       {readout && !search && (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded-lg bg-bg/50 px-2.5 py-2 text-xs tabular-nums" data-testid="bm-readout">
-          <span className="col-span-2 text-xs uppercase tracking-wide text-ink-3">{b("readout")}</span>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 rounded bg-bg/50 px-2.5 py-2 text-xs tabular-nums" data-testid="bm-readout">
+          <span className="col-span-2 text-sm font-medium text-ink-3">{b("readout")}</span>
           <span className="text-ink-2">
             {b("param.bounciness")}: <b className="text-warn" data-testid="bm-readout-bounce">{readout.hasBall ? formatBounceValue(readout.bounciness) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.speed")}: <b className="text-accent-strong" data-testid="bm-readout-speed">{readout.hasBall ? formatBounceValue(readout.speed) : "–"}</b>
+            {b("param.speed")}: <b className="font-semibold text-ink" data-testid="bm-readout-speed">{readout.hasBall ? formatBounceValue(readout.speed) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.size")}: <b className="text-accent-strong" data-testid="bm-readout-size">{readout.hasBall ? formatBounceValue(readout.size) : "–"}</b>
+            {b("param.size")}: <b className="font-semibold text-ink" data-testid="bm-readout-size">{readout.hasBall ? formatBounceValue(readout.size) : "–"}</b>
           </span>
           <span className="text-ink-2">
-            {b("param.gravity")}: <b className="text-accent-strong" data-testid="bm-readout-gravity">{formatBounceValue(readout.gravity)}</b>
+            {b("param.gravity")}: <b className="font-semibold text-ink" data-testid="bm-readout-gravity">{formatBounceValue(readout.gravity)}</b>
           </span>
           <span className="col-span-2 text-ink-3">{b("readoutBalls", { count: readout.balls })}</span>
         </div>

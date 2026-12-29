@@ -40,7 +40,7 @@ export default function GlassSection({ t, search, matches, settings: s, update }
     <div className="space-y-3 pt-2" data-testid="glass-smash">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("glassTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("glassTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("glassDesc")}</p>
         </div>
       )}

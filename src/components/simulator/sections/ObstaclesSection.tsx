@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, SliderTrack, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, Slider, selectClass, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import type { ControlSection } from "../Controls";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -18,7 +18,6 @@ import {
   type EditorObstacle,
   type ObstacleKind,
 } from "@/lib/physics/obstacleEditor";
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
 import { formatCompact } from "@/lib/uncap"; // --- review fix (uncap-all) ---
 
 export interface ObstaclesSectionProps {
@@ -54,12 +53,8 @@ function coordinate(v: number): string {
  */
 function RowSlider({ label, ariaLabel, value, range, display, onChange, signed = false }: { label: string; ariaLabel?: string; value: number; range: { min: number; max: number; step: number }; display: string; onChange: (v: number) => void; signed?: boolean }) {
   return (
-    <label className="flex items-center gap-2 text-xs text-ink-2">
-      <span className="w-14 shrink-0 truncate">{label}</span>
-      <SliderTrack settingKey={`obstacle:${label}`} label={ariaLabel ?? label} value={value} range={range} onChange={onChange} className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded-lg appearance-none cursor-pointer" /* --- unlimited-sizes --- */ />
-      <span className="w-14 shrink-0 text-right font-mono tabular-nums text-ink-3">{display}</span>
-      <NumberField value={value} onCommit={onChange} label={label} range={range} rules={signed ? {} : { min: range.min }} settingKey={`obstacle:${label}`} className="w-16" /* --- uncap-all --- */ />
-    </label>
+    // --- plate-redesign --- the house slider row
+    <SliderRow settingKey={`obstacle:${label}`} label={label} name={ariaLabel} value={value} range={range} display={display} onChange={onChange} rules={signed ? {} : { min: range.min }} />
   );
 }
 
@@ -69,15 +64,15 @@ function ObstacleRow({ t, obstacle: o, index, onChange, onRemove }: { t: Transla
   const { icon, labelKey } = OBSTACLE_KIND_LABELS[o.kind];
   const circle = isCircleKind(o.kind);
   return (
-    <div className="rounded-lg bg-surface-2/60 border border-line-strong/60 px-2.5 py-2 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
+    <div className="border-t border-line py-2.5 space-y-1.5" data-testid="obstacle-row" data-kind={o.kind}>
       <div className="flex items-center gap-2 text-xs">
-        <span aria-hidden="true" className="text-accent w-3 text-center">
+        <span aria-hidden="true" className="text-ink-3 w-3 text-center">
           {icon}
         </span>
         <span className="font-semibold text-ink">
           {t(labelKey)} {n}
         </span>
-        <span className="text-ink-3 font-mono tabular-nums truncate" data-testid="obstacle-position">
+        <span className="text-ink-3 num truncate" data-testid="obstacle-position">
           {t("obstaclePosition", { x: coordinate(o.x), y: coordinate(o.y) })}
         </span>
         <button type="button" onClick={onRemove} aria-label={t("obstacleRemove", { n })} className="ml-auto shrink-0 px-1.5 text-ink-3 hover:text-danger transition-colors cursor-pointer">
@@ -117,7 +112,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
       {!plays && <p className="text-xs text-warn/90 leading-relaxed">{t("obstaclesModeNote")}</p>}
       <Searchable search={search} matches={matches} labelKey="obstacleAdd">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="obstacle-kind-select">
+          <label className="flex items-center text-md text-ink-2" htmlFor="obstacle-kind-select">
             {t("obstacles")}
             <Tooltip text={t("obstaclesTip")} />
           </label>
@@ -133,7 +128,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
               type="button"
               onClick={() => setList(addObstacle(s.obstacles, kind))}
               disabled={full}
-              className="shrink-0 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="shrink-0 px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {t("obstacleAdd")}
             </button>
@@ -162,7 +157,7 @@ export default function ObstaclesSection({ t, search, matches, settings: s, upda
           type="button"
           onClick={() => setList([])}
           disabled={s.obstacles.length === 0}
-          className="w-full px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed"
+          className="w-full px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink hover:text-danger disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {t("obstacleClear")}
         </button>

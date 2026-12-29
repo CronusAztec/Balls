@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { OG_GROUPS, OG_METROS, OG_MODELS, OG_RHYTHMS, PATTERN_RHYTHMS, metronomeOn, type OgGroup, type OgMetro, type OgModel, type OgRhythm } from "@/lib/physics/modes/orbRhythm";
 
@@ -34,19 +34,18 @@ const METRO_LABELS: Record<OgMetro, string> = { off: "ogMetroOff", bar: "ogMetro
 /** An option's translation key (a plain string for the typed translator). */
 const labelOf = <T extends string>(labels: Record<T, string>, id: T): string => labels[id];
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A row of option buttons. */
 function Buttons<T extends string>({ t, labelKey, tipKey, options, labels, value, onChange, testId }: { t: Translate; labelKey: string; tipKey: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void; testId: string }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-ink-2">
+      <label className="flex items-center text-md text-ink-2">
         {t(labelKey)}
         <Tooltip text={t(tipKey)} />
       </label>
-      <div className={`grid gap-1 ${options.length === 2 ? "grid-cols-2" : "grid-cols-4"}`} role="group" aria-label={t(labelKey)}>
+      <div className={`${segBox} grid ${options.length === 2 ? "grid-cols-2" : "grid-cols-4"}`} role="group" aria-label={t(labelKey)}>
         {options.map((id) => (
-          <button type="button" key={id} onClick={() => onChange(id)} aria-pressed={value === id} className={pick(value === id)} data-testid={`${testId}-${id}`}>
+          <button type="button" key={id} onClick={() => onChange(id)} aria-pressed={value === id} className={segCell(value === id)} data-testid={`${testId}-${id}`}>
             {t(labelOf(labels, id))}
           </button>
         ))}
@@ -59,7 +58,7 @@ function Buttons<T extends string>({ t, labelKey, tipKey, options, labels, value
 function Select<T extends string>({ t, labelKey, tipKey, options, labels, value, onChange, testId }: { t: Translate; labelKey: string; tipKey: string; options: readonly T[]; labels: Record<T, string>; value: T; onChange: (v: T) => void; testId: string }) {
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-ink-2" htmlFor={testId}>
+      <label className="flex items-center text-md text-ink-2" htmlFor={testId}>
         {t(labelKey)}
         <Tooltip text={t(tipKey)} />
       </label>
@@ -91,7 +90,7 @@ export default function OrbRhythmSection({ t, search, matches, settings: s, upda
   const spread = s.ogRhythm === "corner" || s.ogRhythm === "centre" || s.ogRhythm === "varied" || !s.ogPoly || !!search;
   return (
     <div className="space-y-3" data-testid="orb-rhythm">
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogRhythmHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogRhythmHeading")}</p>}
       <Searchable search={search} matches={matches} labelKey="ogRhythm">
         <Select t={t} labelKey="ogRhythm" tipKey="ogRhythmTip" options={OG_RHYTHMS} labels={RHYTHM_LABELS} value={s.ogRhythm} onChange={(v) => update({ ogRhythm: v })} testId="orb-rhythm-preset" />
       </Searchable>
@@ -115,7 +114,7 @@ export default function OrbRhythmSection({ t, search, matches, settings: s, upda
       <Searchable search={search} matches={matches} labelKey="ogSquash">
         <Toggle t={t} labelKey="ogSquash" tipKey="ogSquashTip" value={s.ogSquash} onChange={(v) => update({ ogSquash: v })} />
       </Searchable>
-      {!search && <p className="text-xs font-bold uppercase tracking-wider text-ink-3 pt-1">{t("ogMetroHeading")}</p>}
+      {!search && <p className="text-sm font-medium text-ink-3 pt-1">{t("ogMetroHeading")}</p>}
       <Searchable search={search} matches={matches} labelKey="ogMetro">
         <Buttons t={t} labelKey="ogMetro" tipKey="ogMetroTip" options={OG_METROS} labels={METRO_LABELS} value={s.ogMetro} onChange={(v) => update({ ogMetro: v })} testId="orb-rhythm-metro" />
       </Searchable>

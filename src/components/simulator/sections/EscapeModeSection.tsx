@@ -1,6 +1,6 @@
 "use client";
 
-import { ColorPicker, Searchable, Slider, Toggle, offBtn, onBtn, rainbowBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, chipBtn, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import Tooltip from "../Tooltip";
 import { COLOR_MATCH_SEGMENT_CHOICES } from "@/lib/physics/modes/colorMatch"; // --- colour-match-segments ---
 import { SHATTER_HIT_CHOICES, SHATTER_SEGMENT_CHOICES } from "@/lib/physics/modes/shatter"; // --- shatter-demolition ---
@@ -43,15 +43,17 @@ export const ESCAPE_MODE_KEYS = [...new Set(Object.values(ESCAPE_MODE_KEYS_BY_MO
 export default function EscapeModeSection({ t, search, matches, settings: s, update }: EscapeModeSectionProps) {
   const lineColor = (
     <Searchable search={search} matches={matches} labelKey="lineColor">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-ink-2">{t("lineColor")}</span>
-          <button type="button" onClick={() => update({ rainbowLines: !s.rainbowLines })} className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.rainbowLines ? rainbowBtn : offBtn}`}>
+      <ColorRow
+        label={t("lineColor")}
+        value={s.lineColor}
+        onChange={(v) => update({ lineColor: v })}
+        open={!s.rainbowLines}
+        aside={
+          <button type="button" onClick={() => update({ rainbowLines: !s.rainbowLines })} aria-pressed={s.rainbowLines} className={chipBtn(s.rainbowLines)}>
             {t("rainbowSettings")}
           </button>
-        </div>
-        {!s.rainbowLines && <ColorPicker value={s.lineColor} onChange={(v) => update({ lineColor: v })} label={t("lineColor")} />}
-      </div>
+        }
+      />
     </Searchable>
   );
   switch (s.mode) {
@@ -109,13 +111,13 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
           ).map(([key, choices, value, pick]) => (
             <Searchable key={key} search={search} matches={matches} labelKey={key}>
               <div className="space-y-2" data-testid={`portal-${key === "ptCount" ? "count" : "uses"}`} data-portal-value={value}>
-                <label className="text-sm font-medium text-ink-2">
+                <label className="flex items-center text-md text-ink-2">
                   {t(key)}
                   <Tooltip text={t(`${key}Tip`)} />
                 </label>
-                <div className="grid grid-cols-6 gap-1" role="group" aria-label={t(key)}>
+                <div className={`${segBox} grid grid-cols-6`} role="group" aria-label={t(key)}>
                   {choices.map((count) => (
-                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === count ? onBtn : offBtn}`} data-portal-option={count}>
+                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={segCell(value === count)} data-portal-option={count}>
                       {count}
                     </button>
                   ))}
@@ -141,18 +143,18 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
           {/* --- colour-match-segments --- the ring's segments: a pick of five counts (the mode holds 6 to 24) */}
           <Searchable search={search} matches={matches} labelKey="segmentCount">
             <div className="space-y-2" data-testid="color-match-segments" data-cm-segments={s.colorMatchSegments}>
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("segmentCount")}
                 <Tooltip text={t("segmentCountTip")} />
               </label>
-              <div className="grid grid-cols-5 gap-1" role="group" aria-label={t("segmentCount")}>
+              <div className={`${segBox} grid grid-cols-5`} role="group" aria-label={t("segmentCount")}>
                 {COLOR_MATCH_SEGMENT_CHOICES.map((count) => (
                   <button
                     type="button"
                     key={count}
                     onClick={() => update({ colorMatchSegments: count })}
                     aria-pressed={s.colorMatchSegments === count}
-                    className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.colorMatchSegments === count ? onBtn : offBtn}`}
+                    className={segCell(s.colorMatchSegments === count)}
                     data-cm-segments-option={count}
                   >
                     {count}
@@ -175,13 +177,13 @@ export default function EscapeModeSection({ t, search, matches, settings: s, upd
           ).map(([key, choices, value, pick]) => (
             <Searchable key={key} search={search} matches={matches} labelKey={key}>
               <div className="space-y-2" data-testid={`shatter-${key === "shatterHits" ? "hits" : "segments"}`} data-shatter-value={value}>
-                <label className="text-sm font-medium text-ink-2">
+                <label className="flex items-center text-md text-ink-2">
                   {t(key)}
                   <Tooltip text={t(`${key}Tip`)} />
                 </label>
-                <div className="grid grid-cols-5 gap-1" role="group" aria-label={t(key)}>
+                <div className={`${segBox} grid grid-cols-5`} role="group" aria-label={t(key)}>
                   {choices.map((count) => (
-                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === count ? onBtn : offBtn}`} data-shatter-option={count}>
+                    <button type="button" key={count} onClick={() => pick(count)} aria-pressed={value === count} className={segCell(value === count)} data-shatter-option={count}>
                       {count}
                     </button>
                   ))}

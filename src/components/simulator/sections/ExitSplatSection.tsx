@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { EXIT_BEHAVIORS, supportsMovingExits, supportsSplats, type ExitBehavior } from "@/lib/physics/exitSplat";
 
@@ -46,11 +46,11 @@ export function ExitBehaviorControls({ t, search, matches, settings: s, update }
     <>
       <Searchable search={search} matches={matches} labelKey="exitBehavior">
         <div className="space-y-2" data-testid="exit-behavior">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("exitBehavior")}
             <Tooltip text={t("exitBehaviorTip")} />
           </label>
-          <div className="flex flex-wrap gap-1" role="group" aria-label={t("exitBehavior")}>
+          <div className={`${segBox} flex flex-wrap`} role="group" aria-label={t("exitBehavior")}>
             {EXIT_BEHAVIORS.map((value) => (
               <button
                 type="button"
@@ -58,7 +58,7 @@ export function ExitBehaviorControls({ t, search, matches, settings: s, update }
                 data-exit={value}
                 onClick={() => update({ exitBehavior: value })}
                 aria-pressed={behavior === value}
-                className={`flex-auto whitespace-nowrap px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${behavior === value ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-auto whitespace-nowrap ${segCell(behavior === value)}`}
               >
                 {t(OPTIONS[value].labelKey)}
               </button>

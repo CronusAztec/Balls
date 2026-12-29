@@ -23,7 +23,7 @@ export interface FlCustomSoundsPanelProps {
   enabled: boolean;
 }
 
-const btn = "px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer bg-surface-2 text-ink-2 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-default";
+const btn = "px-2 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer border border-line-strong text-ink-2 hover:border-ink hover:text-ink disabled:opacity-40 disabled:cursor-default";
 
 export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustomSoundsPanelProps) {
   const [records, setRecords] = useState<readonly FlClipRecord[]>([]);
@@ -109,15 +109,15 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
   };
 
   return (
-    <div className={`space-y-2 rounded-lg border border-line p-2 ${enabled ? "" : "opacity-70"}`} data-testid="fl-custom-sounds" data-fl-clips={keys} data-fl-clip-played={played}>
-      <p className="text-sm font-medium text-ink-2">
+    <div className={`space-y-2 rounded border border-line p-2 ${enabled ? "" : "opacity-70"}`} data-testid="fl-custom-sounds" data-fl-clips={keys} data-fl-clip-played={played}>
+      <p className="text-sm font-medium text-ink-3">
         {t("flClipPanel")}
         <Tooltip text={t("flClipPanelTip")} />
       </p>
-      <p className="text-[11px] text-ink-3 leading-relaxed" data-testid="fl-clip-rights">
+      <p className="text-xs text-ink-3 leading-relaxed" data-testid="fl-clip-rights">
         {t("flClipRightsNote")}
       </p>
-      {!enabled && <p className="text-[11px] text-ink-3">{t("flClipOff")}</p>}
+      {!enabled && <p className="text-xs text-ink-3">{t("flClipOff")}</p>}
       {fighters.length === 0 && <p className="text-xs text-ink-3">{t("flClipEmpty")}</p>}
       {fighters.map((id) => {
         const row = FL_BY_ID.get(id)!;

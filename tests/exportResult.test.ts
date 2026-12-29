@@ -145,12 +145,21 @@ describe("the export result", () => {
     // the dock yields its place on a phone while a result shows, and the studio's foot keeps the room for it
     const css = read("src/app/globals.css");
     expect(css).toMatch(/\.studio-stage-column:has\(\.export-result\) \.run-dock \{\s*display: none;/);
-    expect(css).toMatch(/\.studio-main:has\(\.studio:not\(\.studio-sheet-open\) \.export-result\) \{\s*padding-bottom: var\(--run-dock-h\);/);
+    // --- plate-redesign --- (the phone layout) the room is the bar's second row, as tall as the dock in every state: the
+    // page's foot is the rail's alone
+    expect(css).toMatch(/\.studio-main:has\(\.studio:not\(\.studio-sheet-open\) \.export-result\) \{\s*padding-bottom: var\(--studio-rail-h\);/);
+    expect(css).toMatch(/\.studio-transport > :is\(\.studio-footline, \.stage-speeds\) \{[^}]*height: 52px;/);
+    expect(css).toMatch(/\.studio \.export-result \{\s*height: var\(--run-dock-h\);/);
     // (S2 review) the stage's foot is never the browser's scroll anchor (a page scrolled down jumped as the result or the chip
     // came), a narrow card is one row, and on a phone held sideways the sticky bar sits on the result's row, not under it
     const foot = css.slice(css.indexOf("  .stage-foot {"), css.indexOf("}", css.indexOf("  .stage-foot {")));
     expect(foot).toContain("overflow-anchor: none;");
     expect(css).toMatch(/@container export-result \(width < 34rem\) \{\s*\.export-result-text \{\s*display: block;/);
-    expect(css).toMatch(/@media \(width < 768px\) and \(orientation: landscape\) and \(max-height: 500px\) \{\s*\.studio:not\(\.studio-sheet-open\):has\(\.export-result\) \.studio-transport \{\s*bottom: calc\(var\(--studio-rail-h\) \+ var\(--run-dock-h\)\);/);
+    // --- plate-redesign --- (the phone layout) a phone held sideways has no sticky bar any more: the bar is a column beside
+    // the frame, and the result is the card over the frame's foot there, no wider than the frame
+    const sideways = css.slice(css.indexOf("  /* --- plate-redesign --- the sideways layout */"), css.indexOf("  /* --- studio-fit --- (the labelled rail on a touch screen"));
+    expect(sideways).toMatch(/\.studio-transport \{\s*grid-area: 1 \/ 2 \/ 3 \/ 3;\s*display: grid;\s*grid-template-columns: 44px 44px;/);
+    expect(sideways).not.toMatch(/\.studio-transport \{[^}]*position: (sticky|fixed)/);
+    expect(sideways).not.toMatch(/\.export-result/);
   });
 });

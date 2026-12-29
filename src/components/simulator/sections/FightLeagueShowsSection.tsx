@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { flPanelValue, flShowKind } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, FL_PRESET_FORMATS, fightersOf, type FlPresetFormat } from "@/lib/physics/modes/fightLeagueRoster";
@@ -32,7 +32,7 @@ export const FIGHT_LEAGUE_SHOW_KEYS = ["flPresetGallery", "flSurprise", "flShows
 
 const SEEDING_LABELS: Record<FlSeeding, string> = { rating: "flSeedingRating", random: "flSeedingRandom", listed: "flSeedingListed" };
 
-const chip = (active: boolean) => `shrink-0 px-2.5 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
+const chip = (active: boolean) => `shrink-0 ${chipBtn(active)}`; // --- plate-redesign --- the panel's chip
 
 export interface FightLeagueShowsProps {
   t: Translate;
@@ -61,15 +61,15 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
     <Searchable search={search} matches={matches} labelKey="flPresetGallery">
       <div className="space-y-2" data-testid="fl-preset-gallery">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium text-ink-2">
+          <p className="text-sm font-medium text-ink-3">
             {t("flPresetGallery")}
             <Tooltip text={t("flPresetGalleryTip")} />
           </p>
-          <button type="button" onClick={surprise} className="px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="fl-surprise" title={t("flSurpriseTip")}>
+          <button type="button" onClick={surprise} className="px-2.5 py-1 rounded text-xs font-medium border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="fl-surprise" title={t("flSurpriseTip")}>
             {t("flSurprise")}
           </button>
         </div>
-        <div className="flex gap-1 overflow-x-auto pb-1" role="group" aria-label={t("flPresetGallery")}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t("flPresetGallery")}>
           {(["all", ...FL_PRESET_FORMATS] as const).map((f) => (
             <button type="button" key={f} onClick={() => setFormat(f)} aria-pressed={format === f} className={chip(format === f)} data-testid={`fl-preset-format-${f}`}>
               {t(`flPresetFormat_${f}`)}
@@ -86,14 +86,14 @@ export function FightLeaguePresetGallery({ t, search, matches, settings: s, upda
                 key={p.id}
                 onClick={() => update(flPresetPatch(p, s))}
                 aria-pressed={active}
-                className={`snap-start shrink-0 w-36 rounded-xl border p-2 text-left transition-all cursor-pointer ${active ? "border-accent bg-accent/10" : "border-line bg-surface-2 hover:bg-surface-3"}`}
+                className={`snap-start shrink-0 w-36 rounded border p-2 text-left transition-colors cursor-pointer ${active ? "border-ink bg-surface-2" : "border-line hover:border-line-strong"}`}
                 data-testid={`fl-preset-card-${p.id}`}
               >
                 <span className="flex items-center gap-0.5" aria-hidden="true">
                   {balls.map((id, i) => (
                     <MiniBall key={`${id}-${i}`} row={FL_BY_ID.get(id) ?? null} size={16} />
                   ))}
-                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-[10px] font-bold text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
+                  {(p.match === "bracket" || p.match === "boss") && <span className="ml-1 text-xs text-ink-3">+{Math.max(0, (p.size ?? 0) - (p.match === "boss" ? 0 : balls.length))}</span>}
                 </span>
                 <span className="mt-1 block text-xs leading-snug text-ink-2 line-clamp-2">{p.label}</span>
               </button>
@@ -128,7 +128,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
   return (
     <div className="space-y-3" data-testid="fl-shows" data-fl-show-kind={kind}>
       <Searchable search={search} matches={matches} labelKey="flShows">
-        <p className="pt-1 text-xs font-bold uppercase tracking-wide text-ink-3">
+        <p className="pt-1 text-sm font-medium text-ink-3">
           {t("flShows")}
           <Tooltip text={t("flShowsTip")} />
         </p>
@@ -137,7 +137,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
       {pool && (
         <Searchable search={search} matches={matches} labelKey="flEntrants">
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-ink-2" htmlFor="fl-entrants">
+            <label className="flex items-center text-md text-ink-2" htmlFor="fl-entrants">
               {t("flEntrants")}
               <Tooltip text={t("flEntrantsTip")} />
             </label>
@@ -151,7 +151,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitEntrants();
               }}
-              className="w-full rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink"
+              className="w-full rounded border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink"
               data-testid="fl-entrants"
               spellCheck={false}
             />
@@ -163,13 +163,13 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
           <Slider t={t} search={search} matches={matches} labelKey="flBracketSize" tipKey="flBracketSizeTip" value={s.flBracketSize} range={RANGES.flBracketSize} onChange={num("flBracketSize")} display={String(s.flBracketSize)} />
           <Searchable search={search} matches={matches} labelKey="flSeeding">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("flSeeding")}
                 <Tooltip text={t("flSeedingTip")} />
               </label>
-              <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("flSeeding")}>
+              <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("flSeeding")}>
                 {FL_SEEDINGS.map((sd) => (
-                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={`px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.flSeeding === sd ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`} data-testid={`fl-seeding-${sd}`}>
+                  <button type="button" key={sd} onClick={() => update({ flSeeding: sd })} aria-pressed={s.flSeeding === sd} className={segCell(s.flSeeding === sd)} data-testid={`fl-seeding-${sd}`}>
                     {t(SEEDING_LABELS[sd])}
                   </button>
                 ))}

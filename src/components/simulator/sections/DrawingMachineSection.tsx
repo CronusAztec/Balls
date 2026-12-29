@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { DM_BODIES, DM_BODY_SPECS, DM_INKS, DM_MACHINES, dmTimeline, type DmBody, type DmInk, type DmMachine } from "@/lib/physics/drawingMachine";
 import { DM_BODY_LABELS, DM_PRESET_IDS, DM_PRESET_LABELS, dmShort, drawingMachinePresetPatch, drawingMachineSettingsOf, drawingMachineSwitchPatch, type DmPresetId } from "@/lib/physics/drawingMachineFields";
@@ -64,7 +64,6 @@ const MACHINE_LABELS: Record<DmMachine, string> = { harmonograph: "machineHarmon
 /** The translation key of an ink ramp's name. */
 const INK_LABELS: Record<DmInk, string> = { auto: "inkAuto", ink: "inkInk", nebula: "inkNebula", ember: "inkEmber", ocean: "inkOcean", rainbow: "inkRainbow" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** The section's translator: a key of the `DrawingMachine` namespace, else the Controls namespace's (the primitives' shared words). */
 function useDrawingMachineTranslator(t: Translate): Translate {
@@ -100,13 +99,13 @@ export default function DrawingMachineSection({ t: controls, search, matches, se
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("desc")}</p>}
       <Searchable search={search} matches={matches} labelKey="dmPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("dmPreset")}
             <Tooltip text={t("dmPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="dm-presets">
             {DM_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-dm-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-dm-preset={id}>
                 {t(DM_PRESET_LABELS[id])}
               </button>
             ))}
@@ -115,13 +114,13 @@ export default function DrawingMachineSection({ t: controls, search, matches, se
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="dmMachine">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("dmMachine")}
             <Tooltip text={t("dmMachineTip")} />
           </span>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("dmMachine")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("dmMachine")}>
             {DM_MACHINES.map((m) => (
-              <button type="button" key={m} onClick={() => update(drawingMachineSwitchPatch(s, m))} aria-pressed={s.dmMachine === m} className={pick(s.dmMachine === m)} data-dm-option={`dmMachine:${m}`}>
+              <button type="button" key={m} onClick={() => update(drawingMachineSwitchPatch(s, m))} aria-pressed={s.dmMachine === m} className={segCell(s.dmMachine === m)} data-dm-option={`dmMachine:${m}`}>
                 {t(MACHINE_LABELS[m])}
               </button>
             ))}
@@ -175,7 +174,7 @@ export default function DrawingMachineSection({ t: controls, search, matches, se
       )}
       <Searchable search={search} matches={matches} labelKey="dmInk">
         <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("dmInk")}
             <Tooltip text={t("dmInkTip")} />
           </span>
@@ -200,7 +199,7 @@ function BodyPicker({ t, search, matches, labelKey, tipKey, value, onChange }: {
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <label className="block space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>

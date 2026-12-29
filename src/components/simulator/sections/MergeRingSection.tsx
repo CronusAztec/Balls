@@ -25,7 +25,7 @@ export default function MergeRingSection({ t, search, matches, settings: s, upda
     <div className="space-y-3 pt-2" data-testid="merge-ring">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("mrTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("mrTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("mrDesc")}</p>
         </div>
       )}

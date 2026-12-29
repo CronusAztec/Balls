@@ -8,7 +8,8 @@ import type { SocialBridge } from "@/lib/desktop/capabilities"; // --- old-bridg
 import type { CardPrefill } from "./PostizPostCard";
 import type { AutopilotApi } from "./useAutopilot"; // --- social-autopilot ---
 import { platformLabel } from "./AccountsPanel";
-import { Card, dangerBtn, errorText, ghostBtn, inputClass, primaryBtn } from "./ui";
+import { Card, errorText, ghostBtn, inputClass, rowBtn, rowDangerBtn } from "./ui";
+import { selectClass } from "@/components/ui/Field"; // --- plate-redesign ---
 
 /*
  * --- social-postiz --- The Posts tab (phase 2 of docs/SOCIAL-AUTOPILOT.md): what became of the posts the user approved, as
@@ -118,7 +119,7 @@ export default function PostsPanel({ bridge, onRetry, onAccounts, autopilot, onR
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {autopilot && state.configured && (
         <ProposedView items={proposedItems(autopilot.queue)} library={autopilot.library} channels={autopilot.channels} busy={autopilot.busy} error={autopilot.error} onReview={review} onSkip={(id) => void autopilot.skip(id)} onRemove={(id) => void autopilot.remove(id)} onText={(id, channelId, text) => void autopilot.editText(id, channelId, text)} />
       )}
@@ -140,7 +141,7 @@ export function ProposedView({ items, library, channels, busy, error, onReview, 
   };
   return (
     <Card title={t("postizProposedTitle", { count: items.length })} testId="postiz-proposed">
-      <p className="text-xs text-ink-2">{t("postizProposedIntro")}</p>
+      <p className="text-sm text-ink-2">{t("postizProposedIntro")}</p>
       {error && (
         <p className="text-xs text-danger" role="alert" data-testid="postiz-proposed-error">
           {error}
@@ -151,19 +152,19 @@ export function ProposedView({ items, library, channels, busy, error, onReview, 
           {t("postizProposedEmpty")}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-line border-y border-line">
           {items.map((item) => {
             const clip = library.find((i) => i.id === item.clipId);
             const locked = busy || item.status === "approved";
             return (
-              <li key={item.id} className="rounded-lg border border-line bg-surface-2/40 p-3 space-y-2 text-xs" data-testid="postiz-proposal" data-status={item.status} data-by={item.by} data-queue-id={item.id}>
+              <li key={item.id} className="space-y-2 py-3 text-sm" data-testid="postiz-proposal" data-status={item.status} data-by={item.by} data-queue-id={item.id}>
                 <div className="flex gap-3 items-start">
-                  <div className="w-16 h-16 bg-black rounded-lg grid place-items-center overflow-hidden shrink-0">
+                  <div className="grid h-24 w-14 border border-line bg-black place-items-center overflow-hidden shrink-0">
                     {clip?.thumbnail ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={clip.thumbnail} alt={clip.meta.title} className="h-full object-contain" />
                     ) : (
-                      <span className="text-[10px] text-ink-3">MP4</span>
+                      <span className="text-xs text-ink-3">MP4</span>
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-0.5">
@@ -187,14 +188,14 @@ export function ProposedView({ items, library, channels, busy, error, onReview, 
                     <textarea key={`${item.id}:${c.integrationId}:${c.text}`} className={`${inputClass} min-h-[3.5rem]`} defaultValue={c.text} disabled={locked} onBlur={(e) => e.target.value !== c.text && onText(item.id, c.integrationId, e.target.value)} data-testid="postiz-proposal-text" />
                   </label>
                 ))}
-                <div className="flex flex-wrap gap-2 items-center">
-                  <button type="button" className={primaryBtn} disabled={locked || !clip?.exists} onClick={() => onReview(item)} data-testid="postiz-proposal-review">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <button type="button" className={ghostBtn} disabled={locked || !clip?.exists} onClick={() => onReview(item)} data-testid="postiz-proposal-review">
                     {t("postizProposedReview")}
                   </button>
-                  <button type="button" className={ghostBtn} disabled={locked} onClick={() => onSkip(item.id)} data-testid="postiz-proposal-skip">
+                  <button type="button" className={rowBtn} disabled={locked} onClick={() => onSkip(item.id)} data-testid="postiz-proposal-skip">
                     {t("postizProposedSkip")}
                   </button>
-                  <button type="button" className={dangerBtn} disabled={locked} onClick={() => onRemove(item.id)} data-testid="postiz-proposal-remove">
+                  <button type="button" className={rowDangerBtn} disabled={locked} onClick={() => onRemove(item.id)} data-testid="postiz-proposal-remove">
                     {t("postizProposedRemove")}
                   </button>
                   <span className="text-ink-3">{t("postizProposedHint")}</span>
@@ -224,19 +225,19 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
       title={t("postizAutopilotTitle")}
       testId="postiz-autopilot"
       actions={
-        <button type="button" className={primaryBtn} disabled={!s || planning || busy || s.channels.length === 0} onClick={onProposeNow} data-testid="postiz-autopilot-now">
+        <button type="button" className={ghostBtn /* --- plate-redesign --- (the approval card's Approve is the tab's solid one) */} disabled={!s || planning || busy || s.channels.length === 0} onClick={onProposeNow} data-testid="postiz-autopilot-now">
           {planning ? t("postizAutopilotPlanning") : t("postizAutopilotProposeNow")}
         </button>
       }
     >
-      <p className="text-xs text-ink-2">{t("postizAutopilotIntro")}</p>
-      <p className="text-xs text-accent" data-testid="postiz-autopilot-honest">
+      <p className="text-sm text-ink-2">{t("postizAutopilotIntro")}</p>
+      <p className="text-sm text-ink" data-testid="postiz-autopilot-honest">
         {t("postizAutopilotHonest")}
       </p>
       {s && (
-        <div className="space-y-2 text-xs text-ink-2" data-testid="postiz-autopilot-form" data-enabled={s.enabled ? "1" : "0"}>
+        <div className="space-y-2 text-sm text-ink-2" data-testid="postiz-autopilot-form" data-enabled={s.enabled ? "1" : "0"}>
           <label className="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" className="accent-[#93d119]" checked={s.enabled} disabled={busy} onChange={(e) => onChange({ enabled: e.target.checked })} data-testid="postiz-autopilot-enabled" />
+            <input type="checkbox" checked={s.enabled} disabled={busy} onChange={(e) => onChange({ enabled: e.target.checked })} data-testid="postiz-autopilot-enabled" />
             {t("postizAutopilotEnable")}
           </label>
           <div className="space-y-1">
@@ -244,11 +245,11 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
             {channels.length === 0 ? (
               <p className="text-ink-3">{t("postizChannelsEmpty")}</p>
             ) : (
-              <ul className="flex flex-wrap gap-2">
+              <ul className="grid gap-x-8 border-b border-line sm:grid-cols-2">
                 {channels.map((c) => (
                   <li key={c.id}>
-                    <label className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${c.disabled ? "opacity-50 border-line text-ink-3" : s.channels.includes(c.id) ? "border-accent bg-accent/15 text-accent" : "border-line-strong bg-surface-2"}`} data-testid="postiz-autopilot-channel" data-on={s.channels.includes(c.id) ? "1" : "0"}>
-                      <input type="checkbox" className="accent-[#93d119]" checked={s.channels.includes(c.id)} disabled={busy || c.disabled} onChange={(e) => onChange({ channels: e.target.checked ? [...s.channels, c.id] : s.channels.filter((id) => id !== c.id) })} />
+                    <label className={`flex min-h-9 items-center gap-2 border-t border-line ${c.disabled ? "text-ink-3" : "cursor-pointer text-ink"}`} data-testid="postiz-autopilot-channel" data-on={s.channels.includes(c.id) ? "1" : "0"}>
+                      <input type="checkbox" checked={s.channels.includes(c.id)} disabled={busy || c.disabled} onChange={(e) => onChange({ channels: e.target.checked ? [...s.channels, c.id] : s.channels.filter((id) => id !== c.id) })} />
                       {c.name} <span className="text-ink-3">· {platformLabel(c.platform)}</span>
                     </label>
                   </li>
@@ -271,7 +272,7 @@ export function AutopilotView({ settings, channels, planning, note, busy, onChan
             </label>
             <label className="flex items-center gap-2">
               {t("postizAutopilotLanguage")}
-              <select className={inputClass} value={s.language} disabled={busy} onChange={(e) => onChange({ language: e.target.value as AutopilotSettings["language"] })} data-testid="postiz-autopilot-language">
+              <select className={selectClass} value={s.language} disabled={busy} onChange={(e) => onChange({ language: e.target.value as AutopilotSettings["language"] })} data-testid="postiz-autopilot-language">
                 {AUTOPILOT_LANGUAGES.map((l) => (
                   <option key={l} value={l}>
                     {t(`postizAutopilotLang.${l}`)}
@@ -305,7 +306,7 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
     return Number.isFinite(at) ? new Date(at).toLocaleString() : iso;
   };
   return (
-    <div className="space-y-4" data-testid="desktop-posts">
+    <div className="space-y-5" data-testid="desktop-posts">
       <Card
         title={t("postizPostsTitle")}
         testId="postiz-posts"
@@ -315,17 +316,17 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
           </button>
         }
       >
-        <p className="text-xs text-ink-2">{t("postizPostsIntro")}</p>
+        <p className="text-sm text-ink-2">{t("postizPostsIntro")}</p>
         {configured === false && (
           <p className="text-xs text-ink-3" data-testid="postiz-posts-nokey">
             {t("postizPostsNoKey")}{" "}
-            <button type="button" className="text-accent underline cursor-pointer" onClick={onAccounts}>
+            <button type="button" className="text-link cursor-pointer" onClick={onAccounts}>
               {t("tab.accounts")}
             </button>
           </p>
         )}
         {message && (
-          <p className="text-xs text-accent" data-testid="postiz-posts-message">
+          <p className="text-sm text-ink" data-testid="postiz-posts-message">
             {message}
           </p>
         )}
@@ -337,17 +338,17 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
         {configured && posts.length === 0 && !busy && <p className="text-xs text-ink-3">{t("postizPostsEmpty")}</p>}
         {POST_GROUPS.filter((g) => grouped[g].length > 0).map((g) => (
           <div key={g} className="space-y-1.5" data-testid={`postiz-group-${g}`}>
-            <p className="text-xs font-semibold text-ink">
+            <p className="text-sm font-medium text-ink-3">
               {t(`postizGroup.${g}`)} · {grouped[g].length}
             </p>
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-line border-y border-line">
               {grouped[g].map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-2 text-xs border border-line rounded-lg px-3 py-2 bg-surface-2/40" data-testid="postiz-post" data-state={p.state} data-post-id={p.id}>
+                <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm" data-testid="postiz-post" data-state={p.state} data-post-id={p.id}>
                   {p.channel?.picture ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a picture Postiz hosts, not a site asset
-                    <img src={p.channel.picture} alt="" width={24} height={24} className="w-6 h-6 rounded-full object-cover bg-surface-3" referrerPolicy="no-referrer" />
+                    <img src={p.channel.picture} alt="" width={24} height={24} className="w-6 h-6 rounded-sm object-cover bg-surface-3" referrerPolicy="no-referrer" />
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-surface-3 grid place-items-center text-[10px] text-ink-3">{platformLabel(p.channel?.platform ?? "").slice(0, 1)}</span>
+                    <span className="w-6 h-6 rounded-sm bg-surface-3 grid place-items-center text-xs text-ink-3">{platformLabel(p.channel?.platform ?? "").slice(0, 1)}</span>
                   )}
                   <span className="text-ink">{p.channel?.name ?? "?"}</span>
                   <span className="text-ink-3">{p.channel ? platformLabel(p.channel.platform) : ""}</span>
@@ -356,7 +357,7 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
                     {p.content}
                   </span>
                   {p.state === "PUBLISHED" && p.releaseUrl && (
-                    <a href={p.releaseUrl} target="_blank" rel="noreferrer noopener" className="text-accent underline truncate max-w-[16rem]">
+                    <a href={p.releaseUrl} target="_blank" rel="noreferrer noopener" className="text-link truncate max-w-[16rem]">
                       {p.releaseUrl}
                     </a>
                   )}
@@ -366,11 +367,11 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
                     </span>
                   )}
                   {p.state === "ERROR" && (
-                    <button type="button" className={`${ghostBtn} !py-0.5`} disabled={busy} onClick={() => onRetry(p)} data-testid="postiz-post-retry">
+                    <button type="button" className={rowBtn} disabled={busy} onClick={() => onRetry(p)} data-testid="postiz-post-retry">
                       {t("postizRetry")}
                     </button>
                   )}
-                  <button type="button" className={`${dangerBtn} !py-0.5`} disabled={busy} onClick={() => onDelete(p)} data-testid="postiz-post-delete">
+                  <button type="button" className={rowDangerBtn} disabled={busy} onClick={() => onDelete(p)} data-testid="postiz-post-delete">
                     {t("postizDelete")}
                   </button>
                 </li>
@@ -385,9 +386,9 @@ export function PostsView({ state, onRefresh, onRetry, onDelete, onAccounts }: {
           {notices.length === 0 ? (
             <p className="text-xs text-ink-3">{t("postizNoticesEmpty")}</p>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-line border-y border-line">
               {notices.map((n) => (
-                <li key={n.id} className={`text-xs border border-line rounded-lg px-3 py-2 ${n.read ? "text-ink-3" : "text-ink"}`} data-testid="postiz-notice">
+                <li key={n.id} className={`py-2 text-sm ${n.read ? "text-ink-3" : "text-ink"}`} data-testid="postiz-notice">
                   <span className="text-ink-3 mr-2">{n.createdAt ? n.createdAt.slice(0, 16).replace("T", " ") : ""}</span>
                   {n.content}
                 </li>

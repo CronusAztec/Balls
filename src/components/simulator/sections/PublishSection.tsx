@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { ProgressLine, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
+import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import type { BotPanelProps } from "../useViralBot";
 import type { BotCopy } from "@/lib/bot/copy";
 import { composePost, copyPartsFor, editDraft, emptyDraft, fieldsFor, hasOverrides, resetPlatform, type CopyPart, type Counter, type DraftField, type PublishDraft } from "@/lib/publish/caption"; // --- copy-words --- (copyPartsFor)
@@ -21,7 +22,7 @@ import Dialog from "@/components/ui/Dialog"; // --- user-accounts ---
 import AccountPanel from "@/components/account/AccountPanel"; // --- user-accounts ---
 import { useAccountHint } from "@/lib/account/hint"; // --- user-accounts ---
 
-import { IconClose, IconVideo } from "@/components/ui/icons"; // --- site-redesign ---
+import { IconChevronDown, IconClose, IconVideo } from "@/components/ui/icons"; // --- site-redesign ---
 import ClipEditorDialog from "../clipEditor/ClipEditorDialog"; // --- clip-editor ---
 import { cutFileSpec } from "@/lib/clipEdit/propose"; // --- cut-reedit ---
 import { notifyLibraryChanged } from "@/lib/desktop/libraryChanged"; // --- cut-reedit --- a cut saved here refreshes the open Library
@@ -37,8 +38,11 @@ import { notifyLibraryChanged } from "@/lib/desktop/libraryChanged"; // --- cut-
 export const PUBLISH_KEYS = ["publish", "publishAccounts", "publishQuickShare"];
 
 const PLATFORM_NAMES: Record<PublishPlatform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
-const smallBtn = "px-2 py-1 rounded-md text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
-const inputClass = "w-full px-2.5 py-1.5 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-xs";
+// --- plate-redesign --- one family: outlined buttons for what the block does, text links for what a row can do, no solid one
+// (the stage beside it holds it) and no colour but for a state in words
+const outBtn = buttonClass({ size: "sm", wrap: true });
+const inputClass = "w-full rounded-md border border-line-strong bg-transparent px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 hover:border-ink focus:border-ink [@media(pointer:coarse)]:min-h-11";
+const summaryClass = "flex min-h-9 cursor-pointer items-center text-md text-ink-2 select-none marker:content-none hover:text-ink [@media(pointer:coarse)]:min-h-11";
 
 function modeLabel(t: Translate, mode: string | null): string | null {
   if (!mode) return null;
@@ -72,10 +76,10 @@ const mb = (bytes: number) => (bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 
 function Avatar({ src, name, platform }: { src: string | null; name: string; platform: PublishPlatform }) {
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full object-cover shrink-0 bg-surface-3" />;
+    return <img src={src} alt="" referrerPolicy="no-referrer" className="size-6 object-cover shrink-0 bg-surface-3" />;
   }
   return (
-    <span aria-hidden="true" className="w-6 h-6 rounded-full shrink-0 bg-surface-3 text-xs flex items-center justify-center text-ink">
+    <span aria-hidden="true" className="size-6 shrink-0 bg-surface-3 text-xs flex items-center justify-center text-ink">
       {name.trim().charAt(0).toUpperCase() || PLATFORM_NAMES[platform].charAt(0)}
     </span>
   );
@@ -83,7 +87,7 @@ function Avatar({ src, name, platform }: { src: string | null; name: string; pla
 
 function CounterBadge({ c, p }: { c: Counter; p: Translate }) {
   return (
-    <span className={`tabular-nums ${c.over ? "text-danger font-semibold" : c.used > 0.9 * c.max ? "text-warn" : "text-ink-3"}`} data-publish-counter={c.id} data-over={c.over ? "1" : "0"}>
+    <span className={`tabular-nums ${c.over ? "text-danger font-medium" : c.used > 0.9 * c.max ? "text-warn" : "text-ink-3"}`} data-publish-counter={c.id} data-over={c.over ? "1" : "0"}>
       {p(`counters.${c.id}`, { used: c.used, max: c.max })}
     </span>
   );
@@ -101,17 +105,17 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
           and the Desktop group's open Library reads it at once (notifyLibraryChanged) */}
       {editing && <ClipEditorDialog source={{ blob: editing.blob, name: editing.name, mode: editing.mode, game: editing.game /* --- lab-stage-name --- (the cut is named as its clip is) */, seed: editing.seed, botClipId: editing.botClipId, loopCaption: editing.loopCaption /* --- low-findings --- the cut keeps the bot's copy and the run's loop words */, cutFile: editing.cutFile, fanMadeBurned: editing.fanMadeBurned /* --- badge-safe --- */ }} initialSpec={editing.cutFile ? cutFileSpec(editing.durationSec) : undefined} onClose={() => setEditing(null)} beats={editing.beats ?? null /* --- cut-keeps-ending --- */} desktop={desktop ? { bridge: desktop, meta: editing.library ?? undefined, onSaved: notifyLibraryChanged } : null} />}
       {clip ? (
-        <div className="flex gap-2.5 items-center rounded-lg bg-surface-2/50 border border-line-strong/40 p-2" data-publish-clip-source={clip.source} data-publish-clip-name={clip.name}>
+        <div className="flex items-start gap-3 border-y border-line py-3" data-publish-clip-source={clip.source} data-publish-clip-name={clip.name}>
           {thumb ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumb} alt={p("thumbAlt")} className="w-12 h-16 object-cover rounded-md bg-black shrink-0" />
+            <img src={thumb} alt={p("thumbAlt")} className="aspect-[9/16] w-14 shrink-0 border border-line bg-black object-cover" />
           ) : (
-            <span aria-hidden="true" className="w-12 h-16 rounded-md bg-surface-1 flex items-center justify-center text-lg shrink-0">
+            <span aria-hidden="true" className="flex aspect-[9/16] w-14 shrink-0 items-center justify-center border border-line">
               <IconVideo size={18} className="text-ink-3" />
             </span>
           )}
           <div className="flex-1 min-w-0 text-xs">
-            <div className="text-ink font-medium truncate" title={clip.name}>
+            <div className="truncate text-sm font-medium text-ink" title={clip.name}>
               {clip.name}
             </div>
             <div className="text-xs text-ink-2 flex flex-wrap gap-x-2">
@@ -120,12 +124,12 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
               <span>· {p("megabytes", { mb: mb(clip.bytes) })}</span>
               {clipLabel(t, games, clip) && <span data-testid="publish-clip-mode">· {clipLabel(t, games, clip) /* --- lab-stage-name --- (a Mode Lab game's own name) */}</span>}
             </div>
-          </div>
           {/* --- clip-editor --- the cut for TikTok: start, length, crop-in, hook, end card */}
-          <button type="button" onClick={() => setEditing(clip)} className={`${smallBtn} border border-accent/50 text-accent hover:bg-accent/10`} title={p("editClipTip")} data-testid="publish-edit-clip">
+          <button type="button" onClick={() => setEditing(clip)} className={`${rowBtn} mt-1`} title={p("editClipTip")} data-testid="publish-edit-clip">
             {p("editClip")}
           </button>
-          <button type="button" onClick={() => c.removeClip(clip.id)} className={`${smallBtn} ${offBtn}`} aria-label={p("removeClip")} title={p("removeClip")}>
+          </div>
+          <button type="button" onClick={() => c.removeClip(clip.id)} className={rowIconBtn} aria-label={p("removeClip")} title={p("removeClip")}>
             <IconClose size={14} />
           </button>
         </div>
@@ -136,7 +140,7 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
       )}
       <div className="flex flex-wrap gap-2 items-center">
         {s.clips.length > 1 && (
-          <select aria-label={p("pickClip")} value={s.clipId ?? ""} onChange={(e) => c.selectClip(e.target.value)} className={`${selectClass} text-xs px-2 py-1.5 flex-1 min-w-0`}>
+          <select aria-label={p("pickClip")} value={s.clipId ?? ""} onChange={(e) => c.selectClip(e.target.value)} className={`${selectClass} flex-1 min-w-0`}>
             {s.clips.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name} · {p(`sources.${x.source}`)}
@@ -144,7 +148,7 @@ function ClipCard({ s, clip, p, t, games }: { s: PublishSnapshot; clip: PublishC
             ))}
           </select>
         )}
-        <label className={`${smallBtn} ${offBtn} inline-flex items-center gap-1`}>
+        <label className={`${outBtn} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`}>
           {p("chooseFile")}
           <input
             id="publish-file-input"
@@ -194,35 +198,37 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
   const sourceLine = draft.source === "clip" ? p("wordsFromClip") : draft.source === "mode" && modeName ? p("wordsFromMode", { mode: modeName }) : "";
   return (
     <div className="space-y-2" data-publish-editor={tab}>
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label={p("wordsTitle")}>
+      <div className="flex gap-4 overflow-x-auto border-b border-line [scrollbar-width:none]" role="tablist" aria-label={p("wordsTitle")}>
         {(["all", ...PUBLISH_PLATFORMS] as const).map((x) => {
           const over = x !== "all" && !posts.find((y) => y.platform === x)!.ok;
           return (
-            <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`${smallBtn} ${tab === x ? onBtn : offBtn} ${over ? "ring-1 ring-danger" : ""}`}>
+            <button key={x} type="button" role="tab" aria-selected={tab === x} onClick={() => setTab(x)} className={`${tabWord(tab === x)}${over ? " text-danger" : ""}`}>
               {x === "all" ? p("tabAll") : PLATFORM_NAMES[x]}
               {x !== "all" && hasOverrides(draft, x) ? " •" : ""}
             </button>
           );
         })}
-        <button type="button" onClick={regenerate} className={`${smallBtn} ${offBtn} ml-auto`} title={p("regenerateTip")}>
+      </div>
+      <div className="flex flex-wrap gap-x-4">
+        <button type="button" onClick={regenerate} className={rowBtn} title={p("regenerateTip")}>
           {p("regenerate")}
         </button>
         {/* --- loop-foundation --- the loop clips' words: a number-led lowercase hook with 🔊, a fact, #satisfying #oddlysatisfying + topic tags */}
         {loopStyle && (
-          <button type="button" onClick={loopStyle} className={`${smallBtn} ${offBtn}`} title={p("loopStyleTip")} data-testid="publish-loop-style">
+          <button type="button" onClick={loopStyle} className={rowBtn} title={p("loopStyleTip")} data-testid="publish-loop-style">
             {p("loopStyle")}
           </button>
         )}
       </div>
-      <label className="block text-xs text-ink-2 space-y-1">
+      <label className="block text-sm text-ink-2 space-y-1">
         <span>{p("fieldTitle")}</span>
         <input type="text" value={fields.title} onChange={(e) => set("title", e.target.value)} className={inputClass} data-publish-field="title" />
       </label>
-      <label className="block text-xs text-ink-2 space-y-1">
+      <label className="block text-sm text-ink-2 space-y-1">
         <span>{p("fieldCaption")}</span>
         <textarea value={fields.caption} onChange={(e) => set("caption", e.target.value)} rows={4} className={`${inputClass} resize-y leading-snug`} data-publish-field="caption" />
       </label>
-      <label className="block text-xs text-ink-2 space-y-1">
+      <label className="block text-sm text-ink-2 space-y-1">
         <span>{p("fieldHashtags")}</span>
         <input type="text" value={fields.hashtags} onChange={(e) => set("hashtags", e.target.value)} className={inputClass} placeholder={p("hashtagsPlaceholder")} data-publish-field="hashtags" />
       </label>
@@ -234,7 +240,7 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
       <div className="space-y-1" data-testid="publish-copy-row">
         <div className="flex flex-wrap gap-1.5">
           {parts.map((part) => (
-            <button key={part.part} type="button" onClick={() => void copy(part)} disabled={!part.text} className={`${smallBtn} border border-accent/50 text-accent hover:bg-accent/10`} data-testid={`publish-copy-${copyId(part)}`}>
+            <button key={part.part} type="button" onClick={() => void copy(part)} disabled={!part.text} className={outBtn} data-testid={`publish-copy-${copyId(part)}`}>
               {copyLabel(part)}
             </button>
           ))}
@@ -244,7 +250,7 @@ function CaptionEditor({ s, clip, p, modeName, regenerate, loopStyle }: { s: Pub
         </p>
       </div>
       {platform && hasOverrides(draft, platform) && (
-        <button type="button" onClick={() => c.setDraft(clip.id, resetPlatform(draft, platform))} className={`${smallBtn} ${offBtn}`}>
+        <button type="button" onClick={() => c.setDraft(clip.id, resetPlatform(draft, platform))} className={rowBtn}>
           {p("useShared")}
         </button>
       )}
@@ -269,8 +275,8 @@ function AccountRow({ a, s, p }: { a: AccountView; s: PublishSnapshot; p: Transl
   const c = getPublishController();
   const label = a.handle ? `${a.name} · ${a.handle}` : a.name;
   return (
-    <li className="flex items-center gap-2 text-xs" data-publish-account={a.key} data-publish-platform={a.platform} data-publish-via={a.via}>
-      <input type="checkbox" checked={a.checked} onChange={(e) => c.toggleAccount(a.key, e.target.checked)} className="accent-accent w-4 h-4 cursor-pointer" aria-label={p("sendTo", { name: label })} disabled={s.sending} />
+    <li className="flex min-h-10 items-center gap-2 text-sm" data-publish-account={a.key} data-publish-platform={a.platform} data-publish-via={a.via}>
+      <input type="checkbox" checked={a.checked} onChange={(e) => c.toggleAccount(a.key, e.target.checked)} className="size-4 shrink-0 cursor-pointer" aria-label={p("sendTo", { name: label })} disabled={s.sending} />
       <Avatar src={a.avatar} name={a.name} platform={a.platform} />
       <span className="flex-1 min-w-0 truncate text-ink" title={a.note ?? label}>
         {label}
@@ -278,15 +284,15 @@ function AccountRow({ a, s, p }: { a: AccountView; s: PublishSnapshot; p: Transl
       <span className="text-xs text-ink-3 shrink-0">{p(a.via === "relay" ? "viaRelay" : "viaDirect")}</span>
       {a.expired &&
         (a.via === "youtube" ? (
-          <button type="button" onClick={() => void c.reauthYouTube(a.key)} className={`${smallBtn} bg-warn/20 text-warn hover:bg-warn/30`}>
+          <button type="button" onClick={() => void c.reauthYouTube(a.key)} className={rowBtn}>
             {p("signInAgain")}
           </button>
         ) : (
-          <button type="button" onClick={() => c.connectRelay(a.platform)} className={`${smallBtn} bg-warn/20 text-warn hover:bg-warn/30`}>
+          <button type="button" onClick={() => c.connectRelay(a.platform)} className={rowBtn}>
             {p("reconnect")}
           </button>
         ))}
-      <button type="button" onClick={() => (a.via === "youtube" ? c.removeYouTube(a.id) : void c.removeRelayAccount(a.id))} className={`${smallBtn} ${offBtn}`} aria-label={p("removeAccount", { name: label })} title={p("removeAccount", { name: label })} disabled={s.sending}>
+      <button type="button" onClick={() => (a.via === "youtube" ? c.removeYouTube(a.id) : void c.removeRelayAccount(a.id))} className={rowIconBtn} aria-label={p("removeAccount", { name: label })} title={p("removeAccount", { name: label })} disabled={s.sending}>
         <IconClose size={14} />
       </button>
     </li>
@@ -302,27 +308,27 @@ function Accounts({ s, p, now, inApp }: { s: PublishSnapshot; p: Translate; now:
   const relayButton = (platform: PublishPlatform, label: string) => {
     const missing = !profile ? p("needsRelay") : relayApps && !relayApps[platform] ? p("relayNoApp", { platform: PLATFORM_NAMES[platform] }) : null;
     return (
-      <button type="button" onClick={() => c.connectRelay(platform)} disabled={!!missing || !!s.connecting || s.relay.status === "error"} title={missing ?? undefined} className={`${smallBtn} border border-accent/50 text-accent hover:bg-accent/10`} data-publish-connect={`relay-${platform}`}>
-        + {label}
+      <button type="button" onClick={() => c.connectRelay(platform)} disabled={!!missing || !!s.connecting || s.relay.status === "error"} title={missing ?? undefined} className={outBtn} data-publish-connect={`relay-${platform}`}>
+        {label}
       </button>
     );
   };
   return (
-    <div className="space-y-2.5" data-publish-accounts={accounts.length}>
+    <div className="divide-y divide-line border-y border-line" data-publish-accounts={accounts.length}>
       {PUBLISH_PLATFORMS.map((platform) => {
         const list = accounts.filter((a) => a.platform === platform);
         return (
-          <div key={platform} className="space-y-1.5" data-publish-group={platform}>
+          <div key={platform} className="space-y-1.5 py-2.5" data-publish-group={platform}>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-medium text-ink-2">
+              <span className="text-md text-ink">
                 {PLATFORM_NAMES[platform]}
               </span>
               <span className="text-xs text-ink-3">{p("accountCount", { count: list.length })}</span>
-              <span className="ml-auto flex gap-1 flex-wrap">
+              <span className="ml-auto flex flex-wrap gap-2">
                 {/* --- desktop-exe --- Google's sign-in needs a web origin it accepts; app:// is not one: in the app YouTube goes through the relay */}
                 {platform === "youtube" && !inApp && (
-                  <button type="button" onClick={() => void c.connectYouTube()} disabled={!hasClientId || s.youtube.status !== "idle"} title={hasClientId ? undefined : p("needsClientId")} className={`${smallBtn} border border-accent/50 text-accent hover:bg-accent/10`} data-publish-connect="youtube-direct">
-                    + {s.youtube.status === "idle" ? p("connectGoogle") : p("connecting")}
+                  <button type="button" onClick={() => void c.connectYouTube()} disabled={!hasClientId || s.youtube.status !== "idle"} title={hasClientId ? undefined : p("needsClientId")} className={outBtn} data-publish-connect="youtube-direct">
+                    {s.youtube.status === "idle" ? p("connectGoogle") : p("connecting")}
                   </button>
                 )}
                 {platform === "youtube" ? (profile && relayApps?.youtube ? relayButton("youtube", p("connectViaRelay")) : null) : relayButton(platform, p("connectPlatform", { platform: PLATFORM_NAMES[platform] }))}
@@ -351,7 +357,7 @@ function Accounts({ s, p, now, inApp }: { s: PublishSnapshot; p: Translate; now:
               </p>
             )}
             {list.length > 0 && (
-              <ul className="space-y-1 pl-1">
+              <ul>
                 {list.map((a) => (
                   <AccountRow key={a.key} a={a} s={s} p={p} />
                 ))}
@@ -361,32 +367,32 @@ function Accounts({ s, p, now, inApp }: { s: PublishSnapshot; p: Translate; now:
         );
       })}
       {s.connecting && (
-        <div className="flex items-center justify-between gap-2 text-xs text-ink-2" role="status">
+        <div className="flex items-center justify-between gap-2 py-2 text-sm text-ink-2" role="status">
           <span>{p("waitingSignIn", { platform: PLATFORM_NAMES[s.connecting] })}</span>
-          <button type="button" onClick={() => c.cancelConnect()} className={`${smallBtn} ${offBtn}`}>
+          <button type="button" onClick={() => c.cancelConnect()} className={rowBtn}>
             {p("cancel")}
           </button>
         </div>
       )}
       {s.connectLink && (
-        <p className="text-xs text-warn">
+        <p className="py-2 text-xs text-warn">
           {p("popupBlocked")}{" "}
-          <a href={s.connectLink} target="_blank" rel="noopener" className="underline text-accent">
+          <a href={s.connectLink} target="_blank" rel="noopener" className="text-link">
             {p("openSignIn")}
           </a>
         </p>
       )}
       {s.youtube.error && (
-        <p className="text-xs text-danger leading-snug" title={s.youtube.error}>
+        <p className="py-2 text-xs text-danger leading-snug" title={s.youtube.error}>
           {errorText(p, s.youtube.code, s.youtube.error)}
         </p>
       )}
       {s.relay.error && (
-        <p className="text-xs text-danger leading-snug" data-testid="publish-relay-error" title={s.relay.error}>
+        <p className="py-2 text-xs text-danger leading-snug" data-testid="publish-relay-error" title={s.relay.error}>
           {p("relayError", { error: errorText(p, s.relay.errorCode, s.relay.error) ?? "" })}
         </p>
       )}
-      {s.relay.status === "loading" && <p className="text-xs text-ink-3">{p("loadingAccounts")}</p>}
+      {s.relay.status === "loading" && <p className="py-2 text-xs text-ink-3">{p("loadingAccounts")}</p>}
     </div>
   );
 }
@@ -394,9 +400,9 @@ function Accounts({ s, p, now, inApp }: { s: PublishSnapshot; p: Translate; now:
 function SendRow({ item, p }: { item: SendItem; p: Translate }) {
   const c = getPublishController();
   const pct = Math.round(100 * item.progress);
-  const tone = item.status === "published" ? "text-accent" : item.status === "failed" ? "text-danger" : item.status === "needsAuth" ? "text-warn" : "text-ink-2";
+  const tone = item.status === "published" ? "text-ink" : item.status === "failed" ? "text-danger" : item.status === "needsAuth" ? "text-warn" : "text-ink-2";
   return (
-    <li className="space-y-1 text-xs" data-publish-send={item.key} data-publish-status={item.status} data-publish-progress={pct}>
+    <li className="space-y-1 py-2 text-sm" data-publish-send={item.key} data-publish-status={item.status} data-publish-progress={pct}>
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0 truncate text-ink">{item.label}</span>
         <span className={`shrink-0 ${tone}`}>
@@ -405,12 +411,10 @@ function SendRow({ item, p }: { item: SendItem; p: Translate }) {
         </span>
       </div>
       {(item.status === "uploading" || item.status === "processing" || item.status === "queued") && (
-        <div className="h-1 rounded-full bg-surface-1 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={item.label}>
-          <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
-        </div>
+        <ProgressLine pct={pct} label={item.label} />
       )}
       {item.link && (
-        <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-xs text-accent underline break-all" data-publish-link={item.key}>
+        <a href={item.link} target="_blank" rel="noopener noreferrer" className="text-link text-sm break-all" data-publish-link={item.key}>
           {p("openPost")} ↗
         </a>
       )}
@@ -421,12 +425,12 @@ function SendRow({ item, p }: { item: SendItem; p: Translate }) {
         </p>
       )}
       {item.status === "failed" && (
-        <button type="button" onClick={() => gate("publish") && void c.retry(item.key)} /* --- paywall-gate --- */ className={`${smallBtn} ${offBtn}`}>
+        <button type="button" onClick={() => gate("publish") && void c.retry(item.key)} /* --- paywall-gate --- */ className={rowBtn}>
           {p("retry")}
         </button>
       )}
       {item.status === "needsAuth" && (
-        <button type="button" onClick={() => void c.reauthYouTube(item.key)} className={`${smallBtn} bg-warn/20 text-warn hover:bg-warn/30`}>
+        <button type="button" onClick={() => void c.reauthYouTube(item.key)} className={rowBtn}>
           {p("signInAgain")}
         </button>
       )}
@@ -451,26 +455,26 @@ function RelaySettings({ s, p }: { s: PublishSnapshot; p: Translate }) {
     <div className="space-y-2" data-publish-relays={profiles.length}>
       <p className="text-xs text-ink-3 leading-snug">{p("relayIntro")}</p>
       {profiles.length > 0 && (
-        <ul className="space-y-1.5">
+        <ul className="divide-y divide-line border-y border-line">
           {profiles.map((profile) => {
             const active = profile.id === s.relay.profileId;
             const test = s.test?.profileId === profile.id ? s.test : null;
             return (
-              <li key={profile.id} className={`rounded-lg border px-2 py-1.5 text-xs space-y-1 ${active ? "border-accent/60 bg-accent/5" : "border-line-strong/50"}`} data-publish-relay={profile.id} data-active={active ? "1" : "0"}>
+              <li key={profile.id} className="space-y-1 py-1.5 text-sm" data-publish-relay={profile.id} data-active={active ? "1" : "0"}>
                 <div className="flex items-center gap-2">
-                  <input type="radio" name="publish-relay" checked={active} onChange={() => c.selectProfile(profile.id)} className="accent-accent cursor-pointer" aria-label={p("useRelay", { label: profile.label })} />
+                  <input type="radio" name="publish-relay" checked={active} onChange={() => c.selectProfile(profile.id)} className="size-4 shrink-0 cursor-pointer" aria-label={p("useRelay", { label: profile.label })} />
                   <span className="flex-1 min-w-0 truncate text-ink" title={profile.url}>
                     {profile.label} <span className="text-ink-3">· {profile.url.replace(/^https?:\/\//, "")}</span>
                   </span>
-                  <button type="button" onClick={() => void c.testProfile(profile.id)} className={`${smallBtn} ${offBtn}`}>
+                  <button type="button" onClick={() => void c.testProfile(profile.id)} className={rowBtn}>
                     {p("testConnection")}
                   </button>
-                  <button type="button" onClick={() => c.removeProfile(profile.id)} className={`${smallBtn} ${offBtn}`} aria-label={p("removeRelay", { label: profile.label })}>
+                  <button type="button" onClick={() => c.removeProfile(profile.id)} className={rowIconBtn} aria-label={p("removeRelay", { label: profile.label })}>
                     <IconClose size={14} />
                   </button>
                 </div>
                 {test && (
-                  <p className={`text-xs leading-snug ${test.ok ? "text-accent" : "text-danger"}`} data-testid="publish-relay-test" data-ok={test.ok ? "1" : "0"}>
+                  <p className={`text-xs leading-snug ${test.ok ? "text-ok" : "text-danger"}`} data-testid="publish-relay-test" data-ok={test.ok ? "1" : "0"}>
                     {test.ok ? p("testOk", { label: test.label || profile.label, accounts: test.accounts, platforms: test.platforms.map((x) => PLATFORM_NAMES[x]).join(", ") || "–" }) : p("testFailed", { error: test.error ?? "" })}
                   </p>
                 )}
@@ -485,7 +489,7 @@ function RelaySettings({ s, p }: { s: PublishSnapshot; p: Translate }) {
           <input id="publish-relay-key" type="password" autoComplete="off" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} placeholder={p("relayKey")} className={inputClass} aria-label={p("relayKey")} />
           <input id="publish-relay-label" type="text" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder={p("relayLabel")} className={inputClass} aria-label={p("relayLabel")} />
         </div>
-        <button type="button" onClick={save} className={`${smallBtn} ${onBtn} font-semibold py-1.5`}>
+        <button type="button" onClick={save} className={outBtn}>
           {p("saveRelay")}
         </button>
         {error && <p className="text-xs text-danger">{error}</p>}
@@ -504,12 +508,12 @@ function YouTubeSetup({ s, p }: { s: PublishSnapshot; p: Translate }) {
       <p className="text-xs text-ink-3 leading-snug">{p("ytSetupIntro", { origin })}</p>
       <div className="flex gap-1.5">
         <input id="publish-yt-client" type="text" value={value} onChange={(e) => setValue(e.target.value)} placeholder={s.envClientId || "1234567890-abc.apps.googleusercontent.com"} className={inputClass} aria-label={p("ytClientId")} />
-        <button type="button" onClick={() => c.setClientId(value)} className={`${smallBtn} ${onBtn} font-semibold shrink-0`}>
+        <button type="button" onClick={() => c.setClientId(value)} className={`${outBtn} shrink-0`}>
           {p("save")}
         </button>
       </div>
       {s.envClientId && !s.stored.youtubeClientId && <p className="text-xs text-ink-3">{p("ytBuiltIn")}</p>}
-      <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-xs text-accent underline">
+      <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-link text-sm">
         {p("ytConsole")} ↗
       </a>
     </div>
@@ -520,35 +524,36 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
   const c = getPublishController();
   const recent = s.stored.recent;
   return (
-    <details className="text-xs" data-publish-recent={recent.length}>
-      <summary className="cursor-pointer text-ink-2 select-none">
-        {p("recent")} <span className="text-ink-3">({recent.length})</span>
+    <details className="group text-xs" data-publish-recent={recent.length}>
+      <summary className={summaryClass}>
+        <IconChevronDown size={16} className="mr-2 -rotate-90 text-ink-3 group-open:rotate-0" />
+        {p("recent")} <span className="ml-1.5 text-ink-3">({recent.length})</span>
       </summary>
       {recent.length === 0 ? (
         <p className="mt-1 text-xs text-ink-3">{p("recentEmpty")}</p>
       ) : (
         <div className="mt-1.5 space-y-1.5">
-          <ul className="space-y-1 max-h-56 overflow-y-auto pr-1 custom-scrollbar">
+          <ul className="max-h-56 divide-y divide-line overflow-y-auto border-y border-line custom-scrollbar">
             {recent.map((r) => (
-              <li key={r.id} className="text-xs leading-snug flex flex-wrap gap-x-1.5" data-publish-recent-item={r.status}>
+              <li key={r.id} className="flex flex-wrap gap-x-2 py-2 text-xs leading-snug" data-publish-recent-item={r.status}>
                 <span className="text-ink-3 tabular-nums">{new Date(r.at).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}</span>
                 <span className="text-ink-2">
                   {r.account || PLATFORM_NAMES[r.platform]}
                 </span>
-                <span className={r.status === "failed" ? "text-danger" : "text-accent"}>{p(`recentStatus.${r.status}`)}</span>
+                <span className={r.status === "failed" ? "text-danger" : "text-ink"}>{p(`recentStatus.${r.status}`)}</span>
                 <span className="text-ink-3 truncate max-w-[10rem]" title={r.clip}>
                   {r.clip}
                 </span>
                 {r.link && (
-                  <a href={r.link} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                  <a href={r.link} target="_blank" rel="noopener noreferrer" className="text-link">
                     {p("openPost")} ↗
                   </a>
                 )}
-                {r.error && <span className="text-danger/80 w-full truncate" title={r.error}>{r.error}</span>}
+                {r.error && <span className="text-danger w-full truncate" title={r.error}>{r.error}</span>}
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => c.clearRecent()} className={`${smallBtn} ${offBtn}`}>
+          <button type="button" onClick={() => c.clearRecent()} className={rowBtn}>
             {p("clearRecent")}
           </button>
         </div>
@@ -613,8 +618,8 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
   const status = s.sending ? "sending" : !clip ? "empty" : "ready";
 
   return (
-    <div className={`space-y-3 border-t border-line pt-3 ${search ? "p-3 bg-surface-2/40 rounded-xl border border-line-strong/50" : ""}`} data-publish={status} data-publish-clips={s.clips.length}>
-      <span className="text-sm font-medium text-ink-2 flex items-center">
+    <div className={`space-y-3 border-t border-line pt-3 ${search ? "pb-3" : ""}`} data-publish={status} data-publish-clips={s.clips.length}>
+      <span className="flex items-center text-sm font-medium text-ink-3">
         {t("publish")}
         <Tooltip text={t("publishTip")} />
       </span>
@@ -626,10 +631,10 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
 
       {/* Path C: no set-up */}
       <div className="space-y-1.5" data-testid="publish-quick">
-        <span className="text-xs font-medium text-ink-2">{t("publishQuickShare")}</span>
-        <div className="grid grid-cols-3 gap-1.5">
+        <span className="block text-sm font-medium text-ink-3">{t("publishQuickShare")}</span>
+        <div className="grid grid-cols-3 gap-2">
           {PUBLISH_PLATFORMS.map((platform) => (
-            <button key={platform} type="button" onClick={() => gate("publish") && void c.quickShare(platform)} /* --- paywall-gate --- */ disabled={!clip} className={`flex flex-col items-center gap-1 px-2 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${offBtn}`} data-testid={`publish-share-${platform}`}>
+            <button key={platform} type="button" onClick={() => gate("publish") && void c.quickShare(platform)} /* --- paywall-gate --- */ disabled={!clip} className={`flex flex-col items-center gap-1 px-2 py-2 cursor-pointer rounded-md border border-line-strong text-sm font-medium text-ink hover:border-ink disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3`} data-testid={`publish-share-${platform}`}>
               {/* --- quick-share-pro --- The lock a free visitor's press has always met, shown before the press. It stands under the label, which takes the room over it, so the three locks keep one line when a label wraps. For a Pro licence the lock draws nothing and the label is centred as before. */}
               <span className="my-auto">{p("shareTo", { platform: PLATFORM_NAMES[platform] })}</span>
               <LockBadge />
@@ -648,12 +653,12 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
       </div>
 
       {/* Paths A and B: connected accounts */}
-      <div className="space-y-2 border-t border-line/70 pt-2.5">
-        <span className="text-xs font-medium text-ink-2 flex items-center">
+      <div className="space-y-2 border-t border-line pt-3">
+        <span className="flex items-center text-sm font-medium text-ink-3">
           {t("publishAccounts")}
         </span>
         {nothingSetUp && (
-          <ul className="space-y-1 text-xs text-ink-3 leading-snug list-disc pl-4" data-testid="publish-paths">
+          <ul className="space-y-1 text-xs text-ink-3 leading-snug list-[square] pl-4 marker:text-ink-3" data-testid="publish-paths">
             {!inApp && <li>{p("pathDirect")}</li>}
             <li>{p("pathRelay")}</li>
             <li>{p("pathShare")}</li>
@@ -662,7 +667,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         {/* --- user-accounts --- who is signed in, and the account dialog (sign up, sign in, connect channels) without leaving the studio */}
         <p className="text-xs text-ink-3 leading-snug" data-testid="publish-account-line" data-signed-in={signedInAs ? "1" : "0"}>
           {signedInAs ? p("accountSignedIn", { name: signedInAs }) : p("accountSignedOut")}{" "}
-          <button type="button" onClick={() => setAccountOpen(true)} className="text-accent underline cursor-pointer" data-testid="publish-account-open">
+          <button type="button" onClick={() => setAccountOpen(true)} className="text-link cursor-pointer" data-testid="publish-account-open">
             {p("accountLink")}
           </button>
         </p>
@@ -677,9 +682,9 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
             {p("appYouTube")}
           </p>
         )}
-        <label className="flex items-center justify-between gap-2 text-xs text-ink-2">
+        <label className="flex items-center justify-between gap-2 text-md text-ink-2">
           <span>{p("visibility")}</span>
-          <select value={s.stored.visibility} onChange={(e) => c.setVisibility(e.target.value as Visibility)} className={`${selectClass} text-xs px-2 py-1 w-auto`} aria-label={p("visibility")} id="publish-visibility">
+          <select value={s.stored.visibility} onChange={(e) => c.setVisibility(e.target.value as Visibility)} className={`${selectClass} w-auto`} aria-label={p("visibility")} id="publish-visibility">
             {VISIBILITIES.map((v) => (
               <option key={v} value={v}>
                 {p(`visibilities.${v}`)}
@@ -687,9 +692,9 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => gate("publish") && void c.sendSelected()} /* --- paywall-gate --- */ disabled={!canSend} className="w-full px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-40 disabled:cursor-not-allowed" data-testid="publish-send">
+        <button type="button" onClick={() => gate("publish") && void c.sendSelected()} /* --- paywall-gate --- */ disabled={!canSend} className={buttonClass({ block: true, wrap: true })} data-testid="publish-send">
           {s.sending ? p("sending") : p("sendSelected", { count: plan.targets.length })}
-          <LockBadge tone="inherit" /* --- paywall-gate --- */ />
+          <LockBadge /* --- paywall-gate --- */ />
         </button>
         {plan.blocked.length > 0 && <p className="text-xs text-danger leading-snug">{p("overLimit", { platforms: plan.blocked.map((x) => PLATFORM_NAMES[x]).join(", ") })}</p>}
         {plan.publicOnly.includes("instagram") && (
@@ -705,7 +710,7 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         {plan.instagramNeedsMp4 && <p className="text-xs text-warn leading-snug">{p("instagramMp4")}</p>}
         {!clip && plan.targets.length > 0 && <p className="text-xs text-ink-3">{p("sendNeedsClip")}</p>}
         {s.sends.length > 0 && (
-          <ul className="space-y-2 rounded-lg bg-surface-2/40 border border-line-strong/40 p-2" aria-label={p("progress")} data-publish-sends={s.sends.length}>
+          <ul className="divide-y divide-line border-y border-line" aria-label={p("progress")} data-publish-sends={s.sends.length}>
             {s.sends.map((item) => (
               <SendRow key={item.key} item={item} p={p} />
             ))}
@@ -713,15 +718,21 @@ export default function PublishSection({ t, search, matches, bot, loopCaptionOf 
         )}
       </div>
 
-      <details className="text-xs border-t border-line/70 pt-2.5" data-testid="publish-relay-settings">
-        <summary className="cursor-pointer text-ink-2 select-none">{p("relaySettings")}</summary>
+      <details className="group text-xs border-t border-line pt-3" data-testid="publish-relay-settings">
+        <summary className={summaryClass}>
+          <IconChevronDown size={16} className="mr-2 -rotate-90 text-ink-3 group-open:rotate-0" />
+          {p("relaySettings")}
+        </summary>
         <div className="mt-2">
           <RelaySettings s={s} p={p} />
         </div>
       </details>
       {!inApp && (
-        <details className="text-xs" data-testid="publish-yt-settings">
-          <summary className="cursor-pointer text-ink-2 select-none">{p("ytSetup")}</summary>
+        <details className="group text-xs" data-testid="publish-yt-settings">
+          <summary className={summaryClass}>
+          <IconChevronDown size={16} className="mr-2 -rotate-90 text-ink-3 group-open:rotate-0" />
+          {p("ytSetup")}
+        </summary>
           <div className="mt-2">
             <YouTubeSetup s={s} p={p} />
           </div>

@@ -1,6 +1,8 @@
 import vm from "vm";
 import fs from "fs";
 import path from "path";
+import StudioLoadGuard from "@/components/simulator/studio/StudioLoadGuard";
+import * as React from "react";
 import { describe, expect, it } from "vitest";
 import { STUDIO_LOAD_TIMEOUT_MS, STUDIO_RELOAD_KEY, skeletonLicenceScript, skeletonModeOf, skeletonScript, storedLicence } from "@/components/simulator/studio/StudioSkeleton";
 import { LICENSE_STORAGE_KEY } from "@/lib/billing/config"; // --- transport-words --- (round two Z1d)
@@ -96,6 +98,8 @@ function page(search: string, opts: { stored?: string | null; scripts?: { src: s
 }
 
 const scriptError = (src: string) => ({ target: { tagName: "SCRIPT", src } });
+
+(globalThis as { React?: typeof React }).React = React; // (vitest compiles JSX to React.createElement: the load guard draws its card with it)
 
 describe("the studio skeleton's script", () => {
   it("shows the poster and the name of the mode the address names, Classic otherwise, and none for a share code or the daily challenge", () => {
@@ -325,6 +329,34 @@ describe("the studio skeleton's script", () => {
     expect(locale).toMatch(/<SiteMessages locale=\{locale\} timeZone=\{timeZone\} messages=\{pickMessages\(messages, SHARED_CLIENT_NAMESPACES\)\}>/);
     expect(locale).not.toContain("NextIntlClientProvider");
     expect(src("components", "site", "SiteMessages.tsx")).toMatch(/^"use client";/);
+  });
+
+  // --- plate-redesign --- the loader gives up on a missing script after 120 s: while the studio's card stands the layout's
+  // boundary keeps it, and hands every other error on to the locale's error page
+  it("keeps its card when the loader gives up later, and hands every other error on", () => {
+    const chunk = Object.assign(new Error("Loading chunk 12 failed."), { name: "ChunkLoadError" });
+    const failedCard = (on: boolean) => ({ querySelector: (sel: string) => (on && sel === "[data-studio-skeleton][data-failed]" ? {} : null) });
+    const g = globalThis as { document?: unknown };
+    const had = Object.getOwnPropertyDescriptor(globalThis, "document");
+    try {
+      const cases = [[chunk, true, true], [chunk, false, false], [new Error("boom"), true, false]] as const;
+      for (const [error, card, kept] of cases) {
+        g.document = failedCard(card);
+        const state = StudioLoadGuard.getDerivedStateFromError(error);
+        expect(state, `${error.message} ${card}`).toEqual({ error, kept });
+        const guard = new StudioLoadGuard({ card: "card", children: "studio" });
+        expect(guard.render()).toBe("studio");
+        guard.state = state;
+        if (kept) expect((guard.render() as { props: { children: unknown } }).props.children).toBe("card");
+        else expect(() => guard.render()).toThrow(error);
+      }
+    } finally {
+      if (had) Object.defineProperty(globalThis, "document", had);
+      else delete g.document;
+    }
+    const src = (...parts: string[]) => fs.readFileSync(path.join(__dirname, "..", "src", ...parts), "utf8");
+    expect(src("app", "[locale]", "simulator", "layout.tsx")).toMatch(/<StudioLoadGuard card=\{card\}>\s+<Suspense fallback=\{card\}>\{children\}<\/Suspense>/);
+    for (const file of [src("app", "[locale]", "simulator", "page.tsx"), src("components", "simulator", "studio", "StudioSkeleton.tsx")]) expect(file).not.toMatch(/from "[^"]*StudioLoadGuard"/);
   });
 
   // --- transport-words --- (round two Z1d)

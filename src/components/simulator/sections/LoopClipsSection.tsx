@@ -2,8 +2,7 @@
 
 import { useId } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, offBtn, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
-import NumberField from "../NumberField"; // --- unlimited-sizes --- a number field next to the gain's track
+import { Searchable, offBtn, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import { CLIP_GAIN_TOP_DB, LOOP_CLIP_RULES, LOOP_CLIP_SLOTS, type LoopClipSlotId } from "@/lib/audio/loopClips";
 
 /*
@@ -51,9 +50,9 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
   return (
     <Searchable search={search} matches={matches} labelKey="loopClips">
       <details className="space-y-2" data-testid="loop-clips" data-loop-clips={loaded}>
-        <summary className="text-sm font-medium text-ink-2 flex items-center cursor-pointer">
+        <summary className="text-md text-ink-2 flex items-center cursor-pointer">
           {t("loopClips")}
-          {loaded > 0 && <span className="ml-2 text-xs text-accent">{loaded}</span>}
+          {loaded > 0 && <span className="ml-2 num text-xs text-ink-3">{loaded}</span>}
           <Tooltip text={t("loopClipsTip")} />
         </summary>
         <p className="text-xs text-ink-3 leading-relaxed">{t("loopClipsNote")}</p>
@@ -92,29 +91,18 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
                 {/* --- unlimited-sizes --- the gain (dB): the slot's range is the track's comfort range, the wide track goes on to the
                     gain's float ceiling (about +770 dB) and the number field takes any gain, quieter or louder (the master bus limits the mix) */}
                 {view?.name && (
-                  <div className="flex items-center gap-2">
-                    <SliderTrack
-                      settingKey={`loopClipGain:${slot}`}
-                      label={t("loopClipGain", { slot: t(SLOT_LABELS[slot]) })}
-                      value={view.gainDb}
-                      range={{ min: rule.gainMinDb, max: rule.gainMaxDb, step: 0.5 }}
-                      onChange={(v) => panel.onGain(slot, v)}
-                      top={CLIP_GAIN_TOP_DB}
-                      className="flex-1 min-w-0 h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer"
-                      testId="loop-clip-gain"
-                    />
-                    <NumberField
-                      value={view.gainDb}
-                      onCommit={(v) => panel.onGain(slot, v)}
-                      label={t("loopClipGain", { slot: t(SLOT_LABELS[slot]) })}
-                      range={{ min: rule.gainMinDb, max: rule.gainMaxDb, step: 0.5 }}
-                      rules={{}}
-                      settingKey={`loopClipGain:${slot}`}
-                      className="w-16"
-                      testId="loop-clip-gain-value"
-                    />
-                    <span className="text-xs text-ink-3">dB</span>
-                  </div>
+                  <SliderRow
+                    settingKey={`loopClipGain:${slot}`}
+                    label={t("loopClipGain", { slot: t(SLOT_LABELS[slot]) })}
+                    value={view.gainDb}
+                    range={{ min: rule.gainMinDb, max: rule.gainMaxDb, step: 0.5 }}
+                    display={`${view.gainDb}dB`}
+                    onChange={(v) => panel.onGain(slot, v)}
+                    rules={{}}
+                    top={CLIP_GAIN_TOP_DB}
+                    testId="loop-clip-gain"
+                    fieldTestId="loop-clip-gain-value"
+                  />
                 )}
                 {panel.failed === slot && <p className="text-xs text-danger">{t("loopClipFailed")}</p>}
               </li>

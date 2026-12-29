@@ -63,9 +63,14 @@ export interface NumberFieldProps {
    * value past `range` is a plain value, with no warn tint and no "beyond the slider" tooltip; `range` drives the arrow keys.
    */
   sliderless?: boolean;
+  /** --- plate-redesign --- A short unit drawn inside the field after its number ("px", "s"), for the eye: the slider's own words say it. */
+  unit?: string;
 }
 
-export default function NumberField({ value, onCommit, onClear, placeholder, label, range, rules, disabled, settingKey, className, id, testId, describedBy, changedTip, sliderless }: NumberFieldProps) {
+/** --- plate-redesign --- The room a unit takes at the field's right end, at the field's 13 px type (wide letters and signs count more). */
+const unitRoom = (unit: string) => [...unit].reduce((w, c) => w + (/[%mMW×°]/.test(c) ? (c === "°" ? 5.5 : 11) : /[silt/.]/.test(c) ? 5.5 : 7.8), 0) + 11;
+
+export default function NumberField({ value, onCommit, onClear, placeholder, label, range, rules, disabled, settingKey, className, id, testId, describedBy, changedTip, sliderless, unit }: NumberFieldProps) {
   const t = useTranslations("Uncap");
   const locale = useLocale(); // --- unlimited-sizes --- (review fix) (a refusal's bound in the page's number format)
   const [state, setState] = useState<NumberFieldState>(IDLE_FIELD);
@@ -102,6 +107,11 @@ export default function NumberField({ value, onCommit, onClear, placeholder, lab
   const warn = display.beyond || changedTip !== undefined;
   return (
     <span className="relative inline-flex shrink-0 flex-col items-end">
+      {unit && (
+        <span aria-hidden="true" data-field-unit="" className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-sm text-ink-3">
+          {unit}
+        </span>
+      )}
       {/* No `type` attribute: a text input all the same (any typed form – 1e6, 1,5, 2.5k – reaches the parser), but the
           panel's own text fields (labels, names, codes) stay the only `input[type="text"]` of their cards. */}
       <input
@@ -123,13 +133,14 @@ export default function NumberField({ value, onCommit, onClear, placeholder, lab
         data-testid={testId}
         data-beyond={display.beyond ? "1" : undefined}
         data-changed={changedTip !== undefined ? "1" : undefined}
+        style={unit ? { paddingRight: unitRoom(unit) } : undefined}
         /* --- review fix (site-redesign) --- a 32 px field (44 px on touch), the kit's control height */
-        className={`${className ?? "w-20"} h-8 px-2 text-right font-mono text-xs rounded-md border disabled:opacity-50 [@media(pointer:coarse)]:min-h-11 ${
-          error ? "border-danger bg-danger/8 text-danger" : warn ? "border-warn/60 bg-warn/10 text-warn focus:border-warn" : "border-line-strong bg-surface-2 text-ink focus:border-accent-dim"
+        className={`${className ?? "w-20"} num h-8 px-2 text-right text-sm rounded border bg-transparent disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3 [@media(pointer:coarse)]:min-h-11 ${
+          error ? "border-danger text-danger" : warn ? "border-warn text-warn focus:border-warn" : "border-line-strong text-ink hover:border-ink focus:border-ink"
         }`}
       />
       {message && (
-        <span id={errorId} role="alert" className="absolute right-0 top-full z-20 mt-0.5 w-44 rounded-md border border-danger/36 bg-surface-1 px-1.5 py-0.5 text-right text-xs leading-tight text-danger shadow">
+        <span id={errorId} role="alert" className="absolute right-0 top-full z-20 mt-0.5 w-44 rounded border border-danger bg-surface-1 px-1.5 py-0.5 text-right text-xs leading-tight text-danger">
           {message}
         </span>
       )}

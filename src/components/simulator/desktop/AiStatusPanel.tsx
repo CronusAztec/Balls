@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AiCheck, AiDiagnosis, AiStatus, DesktopApi, DesktopPrefs } from "@/lib/desktop/contract";
-import { Card, Chip, ghostBtn, primaryBtn } from "./ui";
+import { Card, Segment, Segments, ghostBtn, primaryBtn } from "./ui";
 import { aiErrorText } from "./useDesktopAi";
 
 /*
@@ -17,8 +17,7 @@ import { aiErrorText } from "./useDesktopAi";
  * `ai.diagnose` (an older bridge) shows a note instead of the rows.
  */
 
-const DOT: Record<AiCheck["level"], string> = { ok: "bg-accent", warn: "bg-warn", fail: "bg-danger", skip: "bg-surface-3" };
-const TONE: Record<AiCheck["level"], string> = { ok: "text-accent", warn: "text-warn", fail: "text-danger", skip: "text-ink-3" };
+const TONE: Record<AiCheck["level"], string> = { ok: "text-ink", warn: "text-warn", fail: "text-danger", skip: "text-ink-3" };
 
 export default function AiStatusPanel({ bridge, prefs, status, onGpu }: { bridge: DesktopApi; prefs: DesktopPrefs; status: AiStatus | null; onGpu: (mode: "auto" | "off") => void }) {
   const tx = useTranslations("DesktopAiFix");
@@ -114,21 +113,22 @@ export default function AiStatusPanel({ bridge, prefs, status, onGpu }: { bridge
       <p className="text-xs text-ink-3">{tx("statusHint")}</p>
       <div className="flex gap-2 flex-wrap items-center">
         <span className="text-xs text-ink-2">{tx("runOn")}</span>
-        <Chip on={prefs.aiGpu !== "off"} onClick={() => onGpu("auto")} testId="ai-gpu-auto">
-          {tx("runOnAuto")}
-        </Chip>
-        <Chip on={prefs.aiGpu === "off"} onClick={() => onGpu("off")} testId="ai-gpu-off">
-          {tx("runOnCpu")}
-        </Chip>
+        <Segments label={tx("runOn")}>
+          <Segment on={prefs.aiGpu !== "off"} onClick={() => onGpu("auto")} testId="ai-gpu-auto">
+            {tx("runOnAuto")}
+          </Segment>
+          <Segment on={prefs.aiGpu === "off"} onClick={() => onGpu("off")} testId="ai-gpu-off">
+            {tx("runOnCpu")}
+          </Segment>
+        </Segments>
         <span className="text-xs text-ink-3">{tx("runOnHint")}</span>
       </div>
       {!available && <p className="text-xs text-warn">{tx("notAvailable")}</p>}
       {diagnosis && (
-        <ul className="divide-y divide-line border border-line rounded-lg" data-testid="ai-checks" data-deep={diagnosis.deep ? "1" : "0"}>
+        <ul className="divide-y divide-line border-y border-line" data-testid="ai-checks" data-deep={diagnosis.deep ? "1" : "0"}>
           {diagnosis.checks.map((c) => (
-            <li key={c.id} className="px-3 py-2 text-xs space-y-1" data-ai-check={c.id} data-level={c.level}>
+            <li key={c.id} className="space-y-1 py-2 text-sm" data-ai-check={c.id} data-level={c.level}>
               <div className="flex items-start gap-2">
-                <span className={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${DOT[c.level]}`} aria-hidden="true" />
                 <span className="font-semibold text-ink w-28 shrink-0">{tx(`row.${c.id}`)}</span>
                 <span className={`w-20 shrink-0 font-medium ${TONE[c.level]}`}>{tx(`level.${c.level}`)}</span>
                 <span className="text-ink-2 flex-1 break-words" data-testid={`ai-check-${c.id}`}>
@@ -136,9 +136,9 @@ export default function AiStatusPanel({ bridge, prefs, status, onGpu }: { bridge
                 </span>
               </div>
               {c.details.length > 0 && (
-                <details className="pl-[8.5rem] text-ink-3">
+                <details className="text-xs text-ink-3">
                   <summary className="cursor-pointer">{tx("details")}</summary>
-                  <ul className="mt-1 space-y-0.5 font-mono break-all">
+                  <ul className="mt-1 space-y-0.5 break-all">
                     {c.details.map((d, i) => (
                       <li key={i}>{d}</li>
                     ))}
@@ -152,14 +152,14 @@ export default function AiStatusPanel({ bridge, prefs, status, onGpu }: { bridge
       {diagnosis && <p className="text-xs text-ink-3">{diagnosis.deep ? tx("checkedAt", { time: new Date(diagnosis.at).toLocaleTimeString() }) : tx("quickNote")}</p>}
       {error && <p className="text-xs text-danger">{error}</p>}
       {copied && (
-        <p className={`text-xs ${copied === "ok" ? "text-accent" : "text-warn"}`} data-testid="ai-report-copied">
+        <p className={`text-xs ${copied === "ok" ? "text-ink" : "text-warn"}`} data-testid="ai-report-copied">
           {copied === "ok" ? tx("reportCopied") : tx("copyFailed")}
         </p>
       )}
       {diagnosis && (
         <details className="text-xs text-ink-3" open={copied === "failed"}>
           <summary className="cursor-pointer">{tx("report")}</summary>
-          <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all bg-black/40 rounded-lg p-2 font-mono select-all" data-testid="ai-report">
+          <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all border-y border-line py-2 select-all" data-testid="ai-report">
             {JSON.stringify(diagnosis.report, null, 2)}
           </pre>
         </details>

@@ -6,7 +6,7 @@ import type { DesktopApi, LibraryItem } from "@/lib/desktop/contract";
 import { pickedToFile } from "@/lib/desktop/bridge";
 import { onPublishTargetsChange, postText, publishTargets, type PublishTarget } from "@/lib/desktop/publish";
 import { EntitlementRequiredError } from "@/lib/billing/guard"; // --- free-publish --- (round five sweep)
-import { Card, dangerBtn, errorText, formatBytes, formatSeconds, ghostBtn, primaryBtn } from "./ui";
+import { Card, errorText, formatBytes, formatSeconds, ghostBtn, rowBtn, rowDangerBtn } from "./ui";
 
 import { IconVideo } from "@/components/ui/icons"; // --- site-redesign ---
 import ClipEditorDialog, { type ClipEditorSource } from "../clipEditor/ClipEditorDialog"; // --- clip-editor ---
@@ -102,29 +102,28 @@ export default function LibraryPanel({ bridge, items, onRefresh, onRerender, onS
       {editing && <ClipEditorDialog source={editing.source} initialSpec={editing.spec} onClose={() => setEditing(null)} desktop={{ bridge, meta: { hook: editing.item.meta.hook, genes: editing.item.meta.genes /* --- insights --- the cut's genes are the clip's */, title: editing.item.meta.title, link: editing.item.meta.link, caption: editing.item.meta.caption, hashtags: editing.item.meta.hashtags, queueJobId: editing.item.meta.queueJobId, cut: editing.item.meta.cut }, onSaved: onRefresh, suggest: onSuggestCut && !editing.source.cutFile ? (input) => onSuggestCut(editing.item, input) : undefined }} />}
       {/* --- low-findings --- the status line says whether a publish is under way and how many have finished, so a tool waits for an outcome */}
       {status && (
-        <p className="text-xs text-ink-2" data-testid="desktop-library-status" data-library-publishing={publishing ? "1" : "0"} data-library-publishes={publishes} role="status">
+        <p className="text-sm text-ink-2" data-testid="desktop-library-status" data-library-publishing={publishing ? "1" : "0"} data-library-publishes={publishes} role="status">
           {status}
         </p>
       )}
       {items.length === 0 ? (
-        <p className="text-xs text-ink-3 py-6 text-center">{t("libEmpty")}</p>
+        <p className="border-t border-line py-4 text-sm text-ink-3">{t("libEmpty")}</p>
       ) : (
         // --- insights --- while a card's score reasons are open (they open in the card's flow, ScoreChip.tsx) the cards keep their
         // own height: stretched to the open card's row they would show an empty block above their buttons, which `mt-auto` pushes down
-        <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 has-data-[open=1]:items-start">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 has-data-[open=1]:items-start">
           {items.map((item) => (
-            <li key={item.id} className="rounded-lg border border-line bg-surface-1/60 overflow-hidden flex flex-col" data-library-item={item.fileName}>
-              <div className="relative bg-black aspect-video flex items-center justify-center">
+            <li key={item.id} className="flex gap-3 border-t border-line py-3" data-library-item={item.fileName}>
+              <div className="flex h-32 w-18 shrink-0 items-center justify-center self-start overflow-hidden border border-line bg-black">
                 {item.thumbnail ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.thumbnail} alt={item.meta.title} className="h-full object-contain" />
+                  <img src={item.thumbnail} alt={item.meta.title} className="h-full w-full object-contain" />
                 ) : (
                   <IconVideo size={28} className="text-ink-3" />
                 )}
-                {!item.exists && <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-danger/80 text-xs text-ink">{t("libMissing")}</span>}
               </div>
-              <div className="p-2 space-y-1 text-xs flex-1 flex flex-col">
-                <p className="font-semibold text-ink truncate" title={item.path}>
+              <div className="flex min-w-0 flex-1 flex-col space-y-1 text-xs">
+                <p className="truncate text-sm font-semibold text-ink" title={item.path}>
                   {item.fileName}
                 </p>
                 <p className="text-ink-3">
@@ -132,26 +131,27 @@ export default function LibraryPanel({ bridge, items, onRefresh, onRerender, onS
                   {item.width && item.height ? ` · ${item.width}×${item.height}` : ""}
                   {item.encoder ? ` · ${item.encoder}` : ""}
                 </p>
+                {!item.exists && <p className="text-danger">{t("libMissing")}</p>}
                 <p className="text-ink-3">{new Date(item.createdAt).toLocaleString()}</p>
-                {item.meta.hook && <p className="text-accent-strong truncate">{item.meta.hook}</p>}
+                {item.meta.hook && <p className="truncate text-ink-2">{item.meta.hook}</p>}
                 <ScoreChip genes={item.meta.genes} testId="library-score" /* --- insights --- (C6) */ />
-                <div className="flex gap-1.5 flex-wrap mt-auto pt-1">
-                  <button type="button" className={`${primaryBtn} !py-0.5`} disabled={!item.exists} onClick={() => void bridge.library.open(item.id)}>
+                <div className="mt-auto flex flex-wrap gap-x-4 pt-1">
+                  <button type="button" className={rowBtn} disabled={!item.exists} onClick={() => void bridge.library.open(item.id)}>
                     {t("libOpen")}
                   </button>
-                  <button type="button" className={`${ghostBtn} !py-0.5`} disabled={!item.exists} onClick={() => void bridge.library.reveal(item.id)}>
+                  <button type="button" className={rowBtn} disabled={!item.exists} onClick={() => void bridge.library.reveal(item.id)}>
                     {t("libReveal")}
                   </button>
-                  <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => onRerender(item)}>
+                  <button type="button" className={rowBtn} onClick={() => onRerender(item)}>
                     {t("libRerender")}
                   </button>
                   {/* --- clip-editor --- */}
-                  <button type="button" className={`${ghostBtn} !py-0.5`} disabled={!item.exists} onClick={() => void edit(item)} data-testid="library-edit">
+                  <button type="button" className={rowBtn} disabled={!item.exists} onClick={() => void edit(item)} data-testid="library-edit">
                     {t("libEdit")}
                   </button>
                   <button
                     type="button"
-                    className={`${ghostBtn} !py-0.5`}
+                    className={rowBtn}
                     onClick={() =>
                       void navigator.clipboard?.writeText(postText(item.meta)).then(() => {
                         setCopied(item.id);
@@ -163,14 +163,14 @@ export default function LibraryPanel({ bridge, items, onRefresh, onRerender, onS
                   </button>
                   {/* --- desktop-exe --- publish hook: one button per target the Publish feature registered */}
                   {targets.filter((target) => !target.available || target.available(item)).map((target) => (
-                    <button key={target.id} type="button" className={`${primaryBtn} !py-0.5`} disabled={!item.exists} onClick={() => void publish(target, item)} data-testid={`library-target-${target.id}`}>
+                    <button key={target.id} type="button" className={rowBtn} disabled={!item.exists} onClick={() => void publish(target, item)} data-testid={`library-target-${target.id}`}>
                       {target.button ?? t("libPublishTo", { target: target.label }) /* --- social-postiz --- ("Post with Postiz") */}
                     </button>
                   ))}
-                  <button type="button" className={`${ghostBtn} !py-0.5`} onClick={() => remove(item, false)}>
+                  <button type="button" className={rowBtn} onClick={() => remove(item, false)}>
                     {t("libForget")}
                   </button>
-                  <button type="button" className={`${dangerBtn} !py-0.5`} disabled={!item.exists} onClick={() => remove(item, true)}>
+                  <button type="button" className={rowDangerBtn} disabled={!item.exists} onClick={() => remove(item, true)}>
                     {t("libDelete")}
                   </button>
                 </div>

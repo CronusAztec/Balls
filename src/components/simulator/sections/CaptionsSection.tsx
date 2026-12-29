@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, selectClass, segBox, segCell, chipBtn, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import type { ControlSection } from "../Controls";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { IconClose } from "@/components/ui/icons"; // --- site-redesign ---
@@ -63,14 +63,14 @@ function newCaption(t: Translate, type: CaptionType): Caption {
 
 function ButtonRow<T extends string>({ t, values, labels, value, onChange, ariaLabel }: { t: Translate; values: readonly T[]; labels: Readonly<Record<string, string>>; value: T; onChange: (v: T) => void; ariaLabel: string }) {
   return (
-    <div className="grid grid-cols-3 gap-1" role="group" aria-label={ariaLabel}>
+    <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={ariaLabel}>
       {values.map((v) => (
         <button
           type="button"
           key={v}
           onClick={() => onChange(v)}
           aria-pressed={value === v}
-          className={`px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${value === v ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+          className={segCell(value === v)}
         >
           {t(labels[v])}
         </button>
@@ -89,7 +89,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
   return (
     <div className="space-y-3 pt-2">
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-ink-2" htmlFor={`${id}-type`}>
+        <label className="flex items-center text-md text-ink-2" htmlFor={`${id}-type`}>
           {t("captionType")}
           <Tooltip text={t("captionTypeTip")} />
         </label>
@@ -102,7 +102,7 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
         </select>
       </div>
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-ink-2" htmlFor={`${id}-text`}>
+        <label className="flex items-center text-md text-ink-2" htmlFor={`${id}-text`}>
           {t(field.labelKey)}
           <Tooltip text={t(field.tipKey)} />
         </label>
@@ -114,12 +114,12 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
           maxLength={MAX_CAPTION_TEXT_LENGTH}
           placeholder={t(field.placeholderKey)}
           aria-label={t("captionTextOf", { n })}
-          className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+          className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
         />
       </div>
       {caption.type === "question" && (
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-ink-2" htmlFor={`${id}-answer`}>
+          <label className="flex items-center text-md text-ink-2" htmlFor={`${id}-answer`}>
             {t("captionAnswer")}
             <Tooltip text={t("captionAnswerTip")} />
           </label>
@@ -131,12 +131,12 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
             maxLength={MAX_CAPTION_ANSWER_LENGTH}
             placeholder={t("captionDefaultAnswer")}
             aria-label={t("captionAnswerOf", { n })}
-            className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+            className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
           />
         </div>
       )}
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-ink-2">
+        <label className="flex items-center text-md text-ink-2">
           {t("captionPosition")}
           <Tooltip text={t("captionPositionTip")} />
         </label>
@@ -145,43 +145,28 @@ function CaptionForm({ t, caption, index, onChange }: { t: Translate; caption: C
       <Slider t={t} search="" matches={() => true} labelKey="captionStart" tipKey="captionStartTip" value={caption.start} range={RANGES.captionStart} onChange={(start) => onChange({ start })} display={secs(caption.start)} />
       <Slider t={t} search="" matches={() => true} labelKey="captionEnd" tipKey="captionEndTip" value={caption.end} range={RANGES.captionEnd} onChange={(end) => onChange({ end })} display={isOpenEnded(caption) ? t("captionEndOpen") : secs(caption.end)} />
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-ink-2">
+        <label className="flex items-center text-md text-ink-2">
           {t("captionAnimation")}
           <Tooltip text={t("captionAnimationTip")} />
         </label>
         <ButtonRow t={t} values={CAPTION_ANIMATIONS} labels={ANIMATION_LABELS} value={caption.animation} onChange={(animation) => onChange({ animation })} ariaLabel={t("captionAnimationOf", { n })} />
       </div>
       <Slider t={t} search="" matches={() => true} labelKey="captionSize" tipKey="captionSizeTip" value={caption.style.size} range={RANGES.captionSize} onChange={(size) => setStyle({ size })} display={`${caption.style.size.toFixed(1)}×`} />
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-ink-2">{t("captionColor")}</label>
-          <input type="color" value={caption.style.color} onChange={(e) => setStyle({ color: e.target.value })} aria-label={t("captionColorOf", { n })} className="w-full h-9 bg-surface-2 rounded-lg cursor-pointer border border-line-strong" />
-        </div>
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-ink-2 flex items-center justify-between">
-            <span>
-              {t("captionBackground")}
-              <Tooltip text={t("captionBackgroundTip")} />
-            </span>
-            <button
-              type="button"
-              onClick={() => setStyle({ background: caption.style.background ? "" : "#000000" })}
-              aria-pressed={!!caption.style.background}
-              aria-label={t("captionBackgroundOf", { n })}
-              className={`px-2 py-0.5 rounded-md text-xs font-medium transition-all cursor-pointer ${caption.style.background ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
-            >
+      <div>
+        <ColorRow label={t("captionColor")} name={t("captionColorOf", { n })} value={caption.style.color} onChange={(color) => setStyle({ color })} />
+        <ColorRow
+          label={t("captionBackground")}
+          tip={t("captionBackgroundTip")}
+          name={t("captionBackgroundColorOf", { n })}
+          value={caption.style.background || "#000000"}
+          disabled={!caption.style.background}
+          onChange={(background) => setStyle({ background })}
+          aside={
+            <button type="button" onClick={() => setStyle({ background: caption.style.background ? "" : "#000000" })} aria-pressed={!!caption.style.background} aria-label={t("captionBackgroundOf", { n })} className={chipBtn(!!caption.style.background)}>
               {caption.style.background ? t("onTextCase") : t("offTextCase")}
             </button>
-          </label>
-          <input
-            type="color"
-            value={caption.style.background || "#000000"}
-            disabled={!caption.style.background}
-            onChange={(e) => setStyle({ background: e.target.value })}
-            aria-label={t("captionBackgroundColorOf", { n })}
-            className="w-full h-9 bg-surface-2 rounded-lg cursor-pointer border border-line-strong disabled:opacity-30 disabled:cursor-not-allowed"
-          />
-        </div>
+          }
+        />
       </div>
     </div>
   );
@@ -223,7 +208,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
           const label = TYPE_LABELS[caption.type] ?? TYPE_LABELS.text;
           const preview = caption.type === "question" || caption.type === "text" ? caption.text : "";
           return (
-            <div key={i} className="rounded-xl border border-line-strong/60 bg-surface-2/40 px-3 py-2" data-testid="caption-row" data-caption-type={caption.type}>
+            <div key={i} className="border-b border-line py-2" data-testid="caption-row" data-caption-type={caption.type}>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -249,7 +234,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
       </div>
       <Searchable search={search} matches={matches} labelKey="captionAdd">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("captionAdd")}
             <Tooltip text={t("captionAddTip", { max: MAX_CAPTIONS })} />
           </label>
@@ -261,7 +246,7 @@ export default function CaptionsSection({ t, search, matches, settings: s, updat
                 onClick={() => add(type)}
                 disabled={captions.length >= MAX_CAPTIONS}
                 data-testid={`caption-add-${type}`}
-                className="px-2 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer bg-surface-2 text-accent border border-dashed border-accent/40 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed text-left"
+                className="px-2 py-2 rounded text-xs font-semibold transition-colors cursor-pointer border border-line-strong text-ink hover:border-ink disabled:opacity-40 disabled:cursor-not-allowed text-left"
               >
                 {t(TYPE_LABELS[type].labelKey)}
               </button>

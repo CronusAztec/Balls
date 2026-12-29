@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { SONG_RING_SONGS } from "@/lib/physics/modes/songRing";
 
@@ -16,7 +16,6 @@ export interface SongRingSectionProps {
 /** Search keys of the controls rendered here (added to SECTION_KEYS.ball in Controls.tsx so the search box finds them). */
 export const SONG_RING_KEYS = ["srSong", "srLapSec", "srSpeed", "srBalls", "srHelp", "srLive"];
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /**
  * "Song Ring" controls (feature song-ring), shown in the Mode row while Song Ring is the mode (and in the Ball section
@@ -30,19 +29,19 @@ export default function SongRingSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2" data-testid="song-ring">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("srTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("srTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("srDesc")}</p>
         </div>
       )}
       <Searchable search={search} matches={matches} labelKey="srSong">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("srSong")}
             <Tooltip text={t("srSongTip")} />
           </span>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("srSong")} data-testid="song-ring-songs">
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("srSong")} data-testid="song-ring-songs">
             {SONG_RING_SONGS.map((song) => (
-              <button type="button" key={song} onClick={() => update({ srSong: song })} aria-pressed={s.srSong === song} className={pick(s.srSong === song)} data-sr-song={song}>
+              <button type="button" key={song} onClick={() => update({ srSong: song })} aria-pressed={s.srSong === song} className={segCell(s.srSong === song)} data-sr-song={song}>
                 {t(`srSong_${song}`)}
               </button>
             ))}

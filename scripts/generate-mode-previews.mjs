@@ -248,7 +248,7 @@ if (failures.length) {
 // --- daily-gallery --- the gallery cards: read from the served gallery page, rendered from each card's query at its previewAt
 /** --- gallery-every-mode --- A gallery card's picture stays under this many bytes (today's are 4 to 31 KB). */
 const GALLERY_MAX_BYTES = 36_000;
-/** (E2 review) The side of a gallery card's picture: the square every card shows (PosterCard's 360 × 360). */
+/** (E2 review) The side of a gallery card's picture: the square every look of the gallery shows (360 × 360). */
 const GALLERY_SIZE = 360;
 if (renderGallery) {
   const galleryDir = path.join(process.cwd(), "public", "gallery");

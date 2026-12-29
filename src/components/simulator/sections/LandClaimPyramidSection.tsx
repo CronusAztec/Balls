@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { LC_LAYOUTS, LCP_BLOCK_CEILING, lcPyramidBallsAfter, lcPyramidClipSec, lcPyramidHeights, lcPyramidNaturalTotal, lcPyramidSummitHeight, lcPyramidTotal, type LcLayout } from "@/lib/physics/landClaimPyramid";
 
@@ -22,7 +22,6 @@ const LAYOUT_OPTIONS: Record<LcLayout, { icon: string; labelKey: string }> = {
   pyramid: { icon: "◭", labelKey: "lcLayoutPyramid" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 export interface LandClaimPyramidSectionProps {
   t: Translate;
@@ -50,13 +49,13 @@ export default function LandClaimPyramidSection({ t, search, matches, settings: 
     <div className="space-y-3" data-testid="land-claim-pyramid-section" data-layout={s.lcLayout}>
       <Searchable search={search} matches={matches} labelKey="lcLayout">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("lcLayout")}
             <Tooltip text={t("lcLayoutTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("lcLayout")} data-testid="lc-layout">
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("lcLayout")} data-testid="lc-layout">
             {LC_LAYOUTS.map((layout) => (
-              <button type="button" key={layout} onClick={() => update({ lcLayout: layout })} aria-pressed={s.lcLayout === layout} className={pick(s.lcLayout === layout)} data-layout={layout}>
+              <button type="button" key={layout} onClick={() => update({ lcLayout: layout })} aria-pressed={s.lcLayout === layout} className={segCell(s.lcLayout === layout)} data-layout={layout}>
                 <span aria-hidden="true">{LAYOUT_OPTIONS[layout].icon}</span> {t(LAYOUT_OPTIONS[layout].labelKey)}
               </button>
             ))}

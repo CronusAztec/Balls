@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import NumberField from "../NumberField";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { FL_ARENAS, FL_MATCHES, FL_RANDOM, flPanelValue, type FlArena, type FlMatch } from "@/lib/physics/modes/fightLeague";
 import { FL_BY_ID, FL_DIVISIONS, FL_PRESETS, customFightersVersion, fightersOf, subscribeCustomFighters } from "@/lib/physics/modes/fightLeagueRoster";
@@ -78,7 +78,6 @@ type StatField = `fl${"Speed" | "Damage" | "Attack" | "Cast"}${(typeof SLOT_LETT
 const MATCH_LABELS: Record<FlMatch, string> = { "1v1": "flMatch1v1", "2v2": "flMatch2v2", ffa3: "flMatchFfa3", ffa4: "flMatchFfa4", "3v3": "flMatch3v3" /* --- fl-overhaul --- (Stage 5) */, bracket: "flMatchBracket", boss: "flMatchBoss" };
 const ARENA_LABELS: Record<FlArena, string> = { square: "flArenaSquare", circle: "flArenaCircle" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** The preset whose fighters and match the settings hold (null: a custom matchup) – --- fl-overhaul --- (Stage 5) its series length, entrants and a rework's handicaps too. */
 function currentPreset(s: SimulatorSettings): string | null {
@@ -122,13 +121,13 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
     <div className="space-y-3 pt-2" data-testid="fight-league-section">
       {!search && (
         <div className="space-y-1">
-          <p className="text-sm font-semibold text-ink">{t("flTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("flTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("flDesc")}</p>
         </div>
       )}
       <Searchable search={search} matches={matches} labelKey="flPreset">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-ink-2" htmlFor="fl-preset">
+          <label className="flex items-center text-md text-ink-2" htmlFor="fl-preset">
             {t("flPreset")}
             <Tooltip text={t("flPresetTip")} />
           </label>
@@ -146,13 +145,13 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       <FightLeaguePresetGallery t={t} search={search} matches={matches} settings={s} update={update} />
       <Searchable search={search} matches={matches} labelKey="flMatch">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flMatch")}
             <Tooltip text={t("flMatchTip")} />
           </label>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("flMatch")}>
+          <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("flMatch")}>
             {FL_MATCHES.map((m) => (
-              <button type="button" key={m} onClick={() => update(m === "boss" && (s.flFighterA === "thor" || parseFlRandom(s.flFighterA)) ? { flMatch: m, flFighterA: "gerald" } /* --- fl-overhaul --- (Stage 5: Gerald is the boss unless one is chosen) */ : { flMatch: m })} aria-pressed={s.flMatch === m} className={pick(s.flMatch === m)} data-testid={`fl-match-${m}`}>
+              <button type="button" key={m} onClick={() => update(m === "boss" && (s.flFighterA === "thor" || parseFlRandom(s.flFighterA)) ? { flMatch: m, flFighterA: "gerald" } /* --- fl-overhaul --- (Stage 5: Gerald is the boss unless one is chosen) */ : { flMatch: m })} aria-pressed={s.flMatch === m} className={segCell(s.flMatch === m)} data-testid={`fl-match-${m}`}>
                 {t(MATCH_LABELS[m])}
               </button>
             ))}
@@ -174,7 +173,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
                 writeListView(!listView);
                 setListView(!listView);
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${listView ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+              className={chipBtn(listView)}
               data-testid="fl-picker-list-toggle"
             >
               {t("flPickerList")}
@@ -194,7 +193,7 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
             const set = (value: string) => update({ [field]: value } as Partial<SimulatorSettings>);
             return (
               <div key={field} className="space-y-1">
-                <label className="text-sm font-medium text-ink-2" htmlFor={`fl-fighter-${i}`}>
+                <label className="flex items-center text-md text-ink-2" htmlFor={`fl-fighter-${i}`}>
                   {t("flFighterN", { slot: SLOT_LETTERS[i] })}
                   {team && <span className="ml-1 text-xs text-ink-3">· {t("flTeamOf", { team })}</span>}
                   {s.flMatch === "boss" && i === 0 && <span className="ml-1 text-xs text-ink-3">· {t("flBossSlot")}</span>}
@@ -255,13 +254,13 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       <Slider t={t} search={search} matches={matches} labelKey="flSeek" tipKey="flSeekTip" value={s.flSeek} range={RANGES.flSeek} onChange={(v) => update({ flSeek: flPanelValue("flSeek", v) })} display={s.flSeek > 0 ? s.flSeek.toFixed(2) : t("flSeekOff")} />
       <Searchable search={search} matches={matches} labelKey="flArena">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flArena")}
             <Tooltip text={t("flArenaTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("flArena")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("flArena")}>
             {FL_ARENAS.map((a) => (
-              <button type="button" key={a} onClick={() => update({ flArena: a })} aria-pressed={s.flArena === a} className={pick(s.flArena === a)} data-testid={`fl-arena-${a}`}>
+              <button type="button" key={a} onClick={() => update({ flArena: a })} aria-pressed={s.flArena === a} className={segCell(s.flArena === a)} data-testid={`fl-arena-${a}`}>
                 {t(ARENA_LABELS[a])}
               </button>
             ))}
@@ -273,14 +272,14 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flHandicaps">
         <div className="space-y-2" data-testid="fl-handicaps">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flHandicaps")}
             <Tooltip text={t("flHandicapsTip")} />
           </label>
           <div className="grid gap-1.5 text-xs" style={{ gridTemplateColumns: `minmax(4.5rem, auto) repeat(${handicapSlots}, minmax(0, 1fr))` }}>
             <span />
             {Array.from({ length: handicapSlots }, (_, i) => (
-              <span key={i} className="text-center font-bold text-ink-3">
+              <span key={i} className="text-center text-sm text-ink-3">
                 {SLOT_LETTERS[i]}
               </span>
             ))}
@@ -298,20 +297,20 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       </Searchable>
       {/* --- fl-overhaul --- (Stage 3) the Spectacle: how the fight looks, never what happens in it (each applies live) */}
       <Searchable search={search} matches={matches} labelKey="flSpectacle">
-        <p className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-3" data-testid="fl-spectacle">
+        <p className="pt-2 text-sm font-medium text-ink-3" data-testid="fl-spectacle">
           {t("flSpectacle")}
           <Tooltip text={t("flSpectacleTip")} />
         </p>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flStage">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flStage")}
             <Tooltip text={t("flStageTip")} />
           </label>
-          <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("flStage")}>
+          <div className={`${segBox} grid grid-cols-4`} role="group" aria-label={t("flStage")}>
             {FL_STAGES.map((st) => (
-              <button type="button" key={st} onClick={() => update({ flStage: st })} aria-pressed={s.flStage === st} className={pick(s.flStage === st)} data-testid={`fl-stage-${st}`}>
+              <button type="button" key={st} onClick={() => update({ flStage: st })} aria-pressed={s.flStage === st} className={segCell(s.flStage === st)} data-testid={`fl-stage-${st}`}>
                 {t(STAGE_LABELS[st])}
               </button>
             ))}
@@ -320,13 +319,13 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flArenaStyle">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flArenaStyle")}
             <Tooltip text={t("flArenaStyleTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("flArenaStyle")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("flArenaStyle")}>
             {FL_ARENA_STYLES.map((st) => (
-              <button type="button" key={st} onClick={() => update({ flArenaStyle: st })} aria-pressed={s.flArenaStyle === st} className={pick(s.flArenaStyle === st)} data-testid={`fl-arena-style-${st}`}>
+              <button type="button" key={st} onClick={() => update({ flArenaStyle: st })} aria-pressed={s.flArenaStyle === st} className={segCell(s.flArenaStyle === st)} data-testid={`fl-arena-style-${st}`}>
                 {t(ARENA_STYLE_LABELS[st])}
               </button>
             ))}
@@ -352,13 +351,13 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flTags">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flTags")}
             <Tooltip text={t("flTagsTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("flTags")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("flTags")}>
             {FL_TAG_MODES.map((m) => (
-              <button type="button" key={m} onClick={() => update({ flTags: m })} aria-pressed={s.flTags === m} className={pick(s.flTags === m)} data-testid={`fl-tags-${m}`}>
+              <button type="button" key={m} onClick={() => update({ flTags: m })} aria-pressed={s.flTags === m} className={segCell(s.flTags === m)} data-testid={`fl-tags-${m}`}>
                 {t(TAG_LABELS[m])}
               </button>
             ))}
@@ -368,20 +367,20 @@ export default function FightLeagueSection({ t, search, matches, settings: s, up
       {/* --- end fl-overhaul --- */}
       {/* --- fl-overhaul --- (Stage 4) the Sound: how the fight sounds (each applies live, never a restart) */}
       <Searchable search={search} matches={matches} labelKey="flSoundGroup">
-        <p className="pt-2 text-xs font-bold uppercase tracking-wide text-ink-3" data-testid="fl-sound">
+        <p className="pt-2 text-sm font-medium text-ink-3" data-testid="fl-sound">
           {t("flSoundGroup")}
           <Tooltip text={t("flSoundGroupTip")} />
         </p>
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="flSound">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("flSound")}
             <Tooltip text={t("flSoundTip")} />
           </label>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("flSound")}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={t("flSound")}>
             {FL_SOUND_OPTIONS.map((o) => (
-              <button type="button" key={o} onClick={() => update({ flSound: o })} aria-pressed={s.flSound === o} className={pick(s.flSound === o)} data-testid={`fl-sound-${o}`}>
+              <button type="button" key={o} onClick={() => update({ flSound: o })} aria-pressed={s.flSound === o} className={segCell(s.flSound === o)} data-testid={`fl-sound-${o}`}>
                 {t(SOUND_LABELS[o])}
               </button>
             ))}

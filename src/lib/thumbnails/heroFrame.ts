@@ -1,7 +1,7 @@
 /*
  * --- mode-thumbnails --- The frame every mode card's picture shares (public/modes/<mode>.webp).
  *
- * One shape for all of them: a square, like the cards (PosterCard's aspect-square, the daily card's tile and the hero's
+ * One shape for all of them: a square, like the cards (the gallery's plate, the daily card's tile and the hero's
  * still all show the picture 1:1). The subject a mode's hero camera frames (`heroSubjectRect()`) is drawn with the same
  * inset of its surroundings on every side (`heroSourceRect()`), then the same vignette and a subtle glow along the edges in
  * the mode's colour go over it (`drawHeroThumbnail()`). The picture is rendered at 2× the card's ~240 CSS px for retina

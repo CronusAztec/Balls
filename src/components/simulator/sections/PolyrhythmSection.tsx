@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   POLY_ARC_STYLES,
@@ -41,7 +41,6 @@ const ARC_STYLE_LABELS: Record<PolyArcStyle, string> = { chords: "prArcChords", 
 const TEMPO_LABELS: Record<PolyTempos, string> = { harmonic: "prTemposHarmonic", arithmetic: "prTemposArithmetic", custom: "prTemposCustom" };
 const PITCH_LABELS: Record<PolyPitchBy, string> = { index: "prPitchIndex", ratio: "prPitchRatio" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** Seconds for the readout: whole seconds as they are, otherwise one decimal. */
 function formatSeconds(sec: number) {
@@ -53,13 +52,13 @@ function Choice<T extends string>({ t, labelKey, tipKey, options, labels, value,
   const wrap = cols === "wrap"; // --- review fix (ui-i18n) ---
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-ink-2">
+      <label className="flex items-center text-md text-ink-2">
         {t(labelKey)}
         <Tooltip text={t(tipKey)} />
       </label>
-      <div className={wrap ? "flex flex-wrap gap-1" : `grid ${cols} gap-1`} role="group" aria-label={t(labelKey)}>
+      <div className={`${segBox} ${wrap ? "flex flex-wrap" : `grid ${cols}`}`} role="group" aria-label={t(labelKey)}>
         {options.map((option) => (
-          <button type="button" key={option} onClick={() => onChange(option)} aria-pressed={value === option} className={`${wrap ? "flex-auto whitespace-nowrap " : ""}${pick(value === option)}`}>
+          <button type="button" key={option} onClick={() => onChange(option)} aria-pressed={value === option} className={`${wrap ? "flex-auto whitespace-nowrap " : ""}${segCell(value === option)}`}>
             {t(labels[option])}
           </button>
         ))}
@@ -85,13 +84,13 @@ export default function PolyrhythmSection({ t, search, matches, settings: s, upd
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("prDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="prLayout">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("prLayout")}
             <Tooltip text={t("prLayoutTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("prLayout")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("prLayout")}>
             {POLY_LAYOUTS.map((layout) => (
-              <button type="button" key={layout} onClick={() => update({ prLayout: layout })} aria-pressed={s.prLayout === layout} className={pick(s.prLayout === layout)}>
+              <button type="button" key={layout} onClick={() => update({ prLayout: layout })} aria-pressed={s.prLayout === layout} className={segCell(s.prLayout === layout)}>
                 {t(LAYOUT_OPTIONS[layout].labelKey)}
               </button>
             ))}
@@ -126,7 +125,7 @@ export default function PolyrhythmSection({ t, search, matches, settings: s, upd
       {(s.prTempos === "custom" || all) && (
         <Searchable search={search} matches={matches} labelKey="prCustom">
           <div className="space-y-2">
-            <label htmlFor="poly-custom-ratios" className="text-sm font-medium text-ink-2 flex items-center justify-between">
+            <label htmlFor="poly-custom-ratios" className="text-md text-ink-2 flex items-center justify-between">
               <span>
                 {t("prCustom")}
                 <Tooltip text={t("prCustomTip")} />
@@ -140,7 +139,7 @@ export default function PolyrhythmSection({ t, search, matches, settings: s, upd
               value={s.prCustom}
               placeholder="3,4,5,7"
               onChange={(e) => update({ prCustom: sanitizeCustomRatios(e.target.value) })}
-              className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm tabular-nums"
+              className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm tabular-nums"
             />
           </div>
         </Searchable>

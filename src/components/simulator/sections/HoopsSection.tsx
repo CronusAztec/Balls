@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { HOOPS_LOOK, HOOPS_PRESETS, hoopsClipSec, hoopsPresetFields, hoopsSettingsOf, type HoopsPreset } from "@/lib/physics/hoopsFields";
 import { HOOPS_RAMP_SHAPES, criticalTurns, hoopRadii, type HoopsRampShape } from "@/lib/physics/modes/hoops";
@@ -28,7 +28,6 @@ export const HOOPS_KEYS = ["hpPresets", "hpCount", "hpRadiusMax", "hpRadiusMin",
 
 const SHAPE_LABELS: Record<HoopsRampShape, string> = { linear: "hpShapeLinear", ease: "hpShapeEase", steps: "hpShapeSteps" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** The spins (turns a second) the outer and the inner bead lift past, and how many beads the fastest spin never lifts. */
 export function hoopsLiftRange(s: SimulatorSettings): { outer: number; inner: number; never: number; count: number } {
@@ -54,13 +53,13 @@ export default function HoopsSection({ t, search, matches, settings: s, update }
     <div className="space-y-3 pt-2" data-testid="hoops-section" data-hoops-shape={s.hpRampShape} data-hoops-return={s.hpReturn ? "1" : "0"}>
       <Searchable search={search} matches={matches} labelKey="hpPresets">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("hpPresets")}
             <Tooltip text={t("hpPresetsTip")} />
           </span>
           <div className="grid grid-cols-3 gap-1.5">
             {HOOPS_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={pick(false)} data-hoops-preset={preset.id}>
+              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={actBtn} data-hoops-preset={preset.id}>
                 {t(preset.labelKey)}
               </button>
             ))}
@@ -81,13 +80,13 @@ export default function HoopsSection({ t, search, matches, settings: s, update }
       <Slider t={t} search={search} matches={matches} labelKey="hpRamp" tipKey="hpRampTip" value={s.hpRamp} range={RANGES.hpRamp} onChange={(v) => update({ hpRamp: v })} display={`${s.hpRamp}s`} />
       <Searchable search={search} matches={matches} labelKey="hpRampShape">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             <span id={shapeId}>{t("hpRampShape")}</span>
             <Tooltip text={t("hpRampShapeTip")} />
           </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-labelledby={shapeId}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-labelledby={shapeId}>
             {HOOPS_RAMP_SHAPES.map((shape) => (
-              <button key={shape} type="button" onClick={() => update({ hpRampShape: shape })} aria-pressed={s.hpRampShape === shape} className={pick(s.hpRampShape === shape)} data-hoops-ramp-shape={shape}>
+              <button key={shape} type="button" onClick={() => update({ hpRampShape: shape })} aria-pressed={s.hpRampShape === shape} className={segCell(s.hpRampShape === shape)} data-hoops-ramp-shape={shape}>
                 {t(SHAPE_LABELS[shape])}
               </button>
             ))}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   SC_ENVELOPES,
@@ -51,7 +51,6 @@ const VOICE_LABELS: Record<ScVoice, string> = { pluck: "scVoicePluck", chime: "s
 /** The run's stars shown as chips at most (a bigger run says how many more). */
 const CHIPS_MAX = 12;
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A seed for the random coprime set (the button is the page's, not the simulation's: any seed will do). */
 function randomSeed(): number {
@@ -87,13 +86,13 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
       {!search && <p className="text-xs text-ink-3 leading-relaxed">{t("scStarDesc")}</p>}
       <Searchable search={search} matches={matches} labelKey="scStarPresets">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("scStarPresets")}
             <Tooltip text={t("scStarPresetsTip")} />
           </span>
           <div className="grid grid-cols-3 gap-1.5">
             {SC_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-sc-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-sc-preset={id}>
                 {t(SC_PRESET_LABELS[id])}
               </button>
             ))}
@@ -103,7 +102,7 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
       <Slider t={t} search={search} matches={matches} labelKey="scBalls" tipKey="scBallsTip" value={s.scBalls} range={RANGES.scBalls} onChange={(v) => update({ scBalls: v })} display={String(s.scBalls)} />
       <Searchable search={search} matches={matches} labelKey="scStars">
         <div className="space-y-1.5">
-          <label htmlFor="sc-stars" className="text-sm font-medium text-ink-2 flex items-center">
+          <label htmlFor="sc-stars" className="text-md text-ink-2 flex items-center">
             {t("scStars")}
             <Tooltip text={t("scStarsTip")} />
           </label>
@@ -121,21 +120,21 @@ export default function StarChordsSection({ t, search, matches, settings: s, upd
               placeholder="5/2, 7/3, 8/3, 9/4, 12/5"
               spellCheck={false}
               autoComplete="off"
-              className="min-w-0 flex-1 px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm font-mono"
+              className="min-w-0 flex-1 px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm num"
               data-testid="sc-stars"
             />
-            <button type="button" onClick={randomize} className={`${pick(false)} shrink-0 px-2.5`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
+            <button type="button" onClick={randomize} className={`${actBtn} shrink-0`} title={t("scStarsRandomTip")} data-testid="sc-stars-random">
               {t("scStarsRandom")}
             </button>
           </div>
           <div className="flex flex-wrap gap-1" aria-label={t("scStarsRun")} data-testid="sc-stars-run">
             {run.map((star, i) => (
-              <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-mono text-ink-2">
+              <span key={i} className="inline-flex items-center gap-1 num border border-line px-1.5 py-0.5 text-xs text-ink-2">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: ballColorOf(i, balls, s.scPalette, s.ballColor) }} aria-hidden="true" />
                 {star.n}/{star.k}
               </span>
             ))}
-            {balls > shownCount && <span className="px-1 text-[11px] text-ink-3">{t("scStarsMore", { count: balls - shownCount })}</span>}
+            {balls > shownCount && <span className="px-1 text-xs text-ink-3">{t("scStarsMore", { count: balls - shownCount })}</span>}
           </div>
           {balls > typed.length && <p className="text-xs text-ink-3 leading-relaxed">{t("scStarsExtended", { typed: typed.length })}</p>}
         </div>
@@ -165,13 +164,13 @@ function ButtonRow<V extends string>({ t, search, matches, labelKey, tipKey, val
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className={`grid gap-1 ${values.length > 3 ? "grid-cols-4" : "grid-cols-3"}`} role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid ${values.length > 3 ? "grid-cols-4" : "grid-cols-3"}`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-sc-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-sc-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}

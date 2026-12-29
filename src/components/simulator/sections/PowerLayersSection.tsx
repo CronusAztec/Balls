@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { PL_BADGES, PL_SEQUENCES, bouncePeriodSec, buildPowerPlan, resolvePowerLayersSettings, runFinishSec, sequencePowers, type PlBadge, type PlSequence } from "@/lib/physics/modes/powerLayers";
 
@@ -26,7 +26,6 @@ const SEQUENCE_OPTIONS: Record<PlSequence, { labelKey: string }> = {
 
 const BADGE_LABELS: Record<PlBadge, string> = { sound: "plBadgeSound", warning: "plBadgeWarning", both: "plBadgeBoth", none: "plBadgeNone" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** The run in numbers for the summary line: hits and seconds (null for chaos, whose hit count the seed decides). */
 export function powerLayersRunInfo(s: SimulatorSettings): { hits: number; seconds: number; period: number } | null {
@@ -52,20 +51,20 @@ export default function PowerLayersSection({ t, search, matches, settings: s, up
     <div className="space-y-3 pt-2" data-testid="power-layers">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("plTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("plTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("plDesc")}</p>
         </div>
       )}
       <Slider t={t} search={search} matches={matches} labelKey="plLayers" tipKey="plLayersTip" value={s.plLayers} range={RANGES.plLayers} onChange={(v) => update({ plLayers: v })} display={String(s.plLayers)} />
       <Searchable search={search} matches={matches} labelKey="plSequence">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("plSequence")}
             <Tooltip text={t("plSequenceTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("plSequence")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("plSequence")}>
             {PL_SEQUENCES.map((id) => (
-              <button type="button" key={id} onClick={() => update({ plSequence: id })} aria-pressed={s.plSequence === id} className={pick(s.plSequence === id)}>
+              <button type="button" key={id} onClick={() => update({ plSequence: id })} aria-pressed={s.plSequence === id} className={segCell(s.plSequence === id)}>
                 {t(SEQUENCE_OPTIONS[id].labelKey)}
               </button>
             ))}
@@ -81,7 +80,7 @@ export default function PowerLayersSection({ t, search, matches, settings: s, up
       <Slider t={t} search={search} matches={matches} labelKey="plSpeed" tipKey="plSpeedTip" value={s.plSpeed} range={RANGES.plSpeed} onChange={(v) => update({ plSpeed: v })} display={`${s.plSpeed.toFixed(2)}×`} />
       <Searchable search={search} matches={matches} labelKey="plBadge">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="power-layers-badge">
+          <label className="flex items-center text-md text-ink-2" htmlFor="power-layers-badge">
             {t("plBadge")}
             <Tooltip text={t("plBadgeTip")} />
           </label>

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import {
   FS_PRESET_IDS,
@@ -43,7 +43,6 @@ export const FUNNEL_SPIN_KEYS = ["vxPreset", "vxRelease", "vxView", "vxWaves", "
 const RELEASE_LABELS = { stagger: "vxReleaseStagger", rings: "vxReleaseRings" } as const;
 const VIEW_LABELS = { top: "vxViewTop", perspective: "vxViewPerspective" } as const;
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /** A number as the panel shows it: at most `digits` decimals, trailing zeros dropped. */
 function short(value: number, digits = 2): string {
@@ -90,19 +89,19 @@ export default function FunnelSpinSection({ search, matches, settings: s, update
     >
       {!search && (
         <div className="space-y-1 border-t border-line pt-3">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("vxFunnelTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("vxFunnelTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("vxFunnelDesc")}</p>
         </div>
       )}
       <Searchable search={search} matches={matches} labelKey="vxPreset">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("vxPreset")}
             <Tooltip text={t("vxPresetTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5" data-testid="fs-presets">
             {FS_PRESET_IDS.map((id) => (
-              <button key={id} type="button" onClick={() => applyPreset(id)} className={pick(false)} data-fs-preset={id}>
+              <button key={id} type="button" onClick={() => applyPreset(id)} className={actBtn} data-fs-preset={id}>
                 {t(FS_PRESET_LABELS[id])}
               </button>
             ))}
@@ -152,13 +151,13 @@ function ButtonRow<V extends string>({ search, matches, labelKey, tipKey, values
   return (
     <Searchable search={search} matches={matches} labelKey={labelKey}>
       <div className="space-y-1.5">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t(labelKey)}
           <Tooltip text={t(tipKey)} />
         </span>
-        <div className="grid grid-cols-2 gap-1" role="group" aria-label={t(labelKey)}>
+        <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t(labelKey)}>
           {values.map((v) => (
-            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={pick(value === v)} data-fs-option={`${labelKey}:${v}`}>
+            <button type="button" key={v} onClick={() => onChange(v)} aria-pressed={value === v} className={segCell(value === v)} data-fs-option={`${labelKey}:${v}`}>
               {t(String(labels[v]))}
             </button>
           ))}
@@ -181,7 +180,7 @@ function WavesField({ search, matches, value, onChange }: { search: string; matc
   return (
     <Searchable search={search} matches={matches} labelKey="vxWaves">
       <div className="space-y-1.5">
-        <label className="text-sm font-medium text-ink-2 flex items-center" htmlFor="fs-waves">
+        <label className="text-md text-ink-2 flex items-center" htmlFor="fs-waves">
           {t("vxWaves")}
           <Tooltip text={t("vxWavesTip")} />
         </label>
@@ -190,7 +189,7 @@ function WavesField({ search, matches, value, onChange }: { search: string; matc
             id="fs-waves"
             type="text"
             inputMode="numeric"
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm text-ink num"
+            className="min-w-0 flex-1 rounded border border-line bg-surface-2 px-2 py-1.5 text-sm text-ink num"
             value={draft ?? value}
             aria-label={t("vxWaves")}
             onChange={(e) => setDraft(e.target.value)}
@@ -200,10 +199,10 @@ function WavesField({ search, matches, value, onChange }: { search: string; matc
             }}
             data-testid="fs-waves"
           />
-          <button type="button" className={pick(false) + " px-2"} onClick={() => onChange(formatWaves([...waves, 2 * waves[waves.length - 1]]))} title={t("vxWavesDouble")} aria-label={t("vxWavesDouble")} data-fs-waves="double">
+          <button type="button" className={actBtn} onClick={() => onChange(formatWaves([...waves, 2 * waves[waves.length - 1]]))} title={t("vxWavesDouble")} aria-label={t("vxWavesDouble")} data-fs-waves="double">
             ×2
           </button>
-          <button type="button" className={pick(false) + " px-2"} onClick={() => onChange(formatWaves(waves.length > 1 ? waves.slice(0, -1) : waves))} title={t("vxWavesDrop")} aria-label={t("vxWavesDrop")} data-fs-waves="drop" disabled={waves.length <= 1}>
+          <button type="button" className={actBtn} onClick={() => onChange(formatWaves(waves.length > 1 ? waves.slice(0, -1) : waves))} title={t("vxWavesDrop")} aria-label={t("vxWavesDrop")} data-fs-waves="drop" disabled={waves.length <= 1}>
             −
           </button>
         </div>

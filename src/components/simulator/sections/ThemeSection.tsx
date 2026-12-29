@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import Tooltip from "../Tooltip";
-import { ColorPicker, Searchable, Slider, offBtn, onBtn, rainbowBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { dropZone, Searchable, Slider, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { startSettings } from "@/lib/studioLooks"; // --- pace-as-look ---
 import { BACKGROUND_TYPES, PARTICLE_STYLES, THEMES, isThemeIntact, normalizeHexColor, plainLookPatch, themeById, themePatch, type BackgroundType, type ParticleStyle, type Theme } from "@/lib/themes";
@@ -42,14 +42,17 @@ const PARTICLE_LABELS: Record<ParticleStyle, [string, string]> = {
   bubbles: ["🫧", "themeParticleBubbles"],
 };
 
-function backgroundCss(type: "solid" | "gradient", colors: readonly string[]): string {
+export function backgroundCss(type: "solid" | "gradient", colors: readonly string[]): string {
   return type === "gradient" ? `linear-gradient(to bottom, ${colors[0]}, ${colors[1]})` : colors[0];
 }
 
+/** The ring of a look whose walls are the rainbow's. */
+export const RAINBOW_RING: CSSProperties = { background: "conic-gradient(#f43f5e, #facc15, #4ade80, #22d3ee, #818cf8, #f43f5e)", WebkitMask: "radial-gradient(circle, transparent 11px, #000 12px)", mask: "radial-gradient(circle, transparent 11px, #000 12px)" };
+
 /** A small preview of a look: the background, a ring in the wall colour and the two balls. */
-function Swatch({ background, ring, ball, ball2 }: { background: string; ring: CSSProperties; ball: string; ball2: string }) {
+export function Swatch({ background, ring, ball, ball2, className = "h-10" }: { background: string; ring: CSSProperties; ball: string; ball2: string; className?: string }) {
   return (
-    <span className="relative block w-full h-10 rounded-md overflow-hidden border border-line-strong/70" style={{ background }} aria-hidden="true">
+    <span className={`relative block w-full overflow-hidden border border-line ${className}`} style={{ background }} aria-hidden="true">
       <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full" style={ring} />
       <span className="absolute left-1/2 top-1/2 -translate-x-[3px] -translate-y-[5px] w-2 h-2 rounded-full" style={{ background: ball, boxShadow: `0 0 4px ${ball}` }} />
       <span className="absolute left-1/2 top-1/2 translate-x-[2px] translate-y-[1px] w-1.5 h-1.5 rounded-full" style={{ background: ball2 }} />
@@ -65,12 +68,12 @@ function ThemeCard({ label, selected, edited, onClick, children }: { label: stri
       aria-pressed={selected}
       aria-label={label}
       title={label}
-      className={`flex flex-col items-stretch gap-1 p-1 rounded-lg transition-all cursor-pointer bg-surface-2/60 hover:bg-surface-3/70 ${selected ? (edited ? "ring-2 ring-accent/50" : "ring-2 ring-accent") : "ring-1 ring-transparent"}`}
+      className={`flex flex-col items-stretch gap-1 p-1 rounded-md border transition-colors cursor-pointer ${selected ? (edited ? "border-dashed border-ink" : "border-ink bg-surface-2") : "border-transparent hover:border-line-strong"}`}
     >
       {children}
       {/* --- one-name --- (round two, C5) a name takes a second line rather than an ellipsis ("Zachód słońca" on the first
           screen's cards); a word too long for a line of its own still breaks rather than spill past the card */}
-      <span className={`text-xs leading-tight line-clamp-2 break-words ${selected ? "text-accent font-semibold" : "text-ink-2"}`}>{label}</span>
+      <span className={`text-xs leading-tight line-clamp-2 break-words ${selected ? "font-semibold text-ink" : "text-ink-2"}`}>{label}</span>
     </button>
   );
 }
@@ -87,16 +90,16 @@ export function ThemeCards({ t, search, matches, settings: s, update }: Omit<The
   return (
     <Searchable search={search} matches={matches} labelKey="theme">
       <div className="space-y-2" data-testid="theme-section">
-        <label className="text-sm font-medium text-ink-2 flex items-center justify-between gap-2">
+        <label className="text-md text-ink-2 flex items-center justify-between gap-2">
           <span>
             {t("theme")}
             <Tooltip text={t("themeTip")} />
           </span>
           {edited && <span className="text-xs font-normal text-ink-3 truncate" data-testid="theme-edited">{t("themeEdited")}</span>}
         </label>
-        <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={t("theme")}>
+        <div className="grid grid-cols-4 gap-1" role="group" aria-label={t("theme")}>
           <ThemeCard label={t("themeDefault")} selected={!s.themeId} edited={false} onClick={pickDefault}>
-            <Swatch background="#0a0a0a" ring={{ background: "conic-gradient(#f43f5e, #facc15, #4ade80, #22d3ee, #818cf8, #f43f5e)", WebkitMask: "radial-gradient(circle, transparent 11px, #000 12px)", mask: "radial-gradient(circle, transparent 11px, #000 12px)" }} ball="#ffffff" ball2="#ff3366" />
+            <Swatch background="#0a0a0a" ring={RAINBOW_RING} ball="#ffffff" ball2="#ff3366" />
           </ThemeCard>
           {THEMES.map((theme) => (
             <ThemeCard key={theme.id} label={t(theme.nameKey)} selected={s.themeId === theme.id} edited={s.themeId === theme.id && edited} onClick={() => pickTheme(theme)}>
@@ -129,39 +132,33 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
 
       <Searchable search={search} matches={matches} labelKey="themeBackground">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("themeBackground")}
             <Tooltip text={t("themeBackgroundTip")} />
           </label>
-          <div className="flex gap-1" role="group" aria-label={t("themeBackground")}>
+          <div className={`${segBox} flex`} role="group" aria-label={t("themeBackground")}>
             {BACKGROUND_TYPES.map((type) => (
               <button
                 type="button"
                 key={type}
                 onClick={() => update({ backgroundType: type })}
                 aria-pressed={s.backgroundType === type}
-                className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.backgroundType === type ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex-1 ${segCell(s.backgroundType === type)}`}
               >
                 {t(BACKGROUND_LABELS[type])}
               </button>
             ))}
           </div>
-          {s.backgroundType === "solid" && <ColorPicker value={hex(colors[0])} onChange={(v) => setColor(0, v)} label={t("themeBgColor")} />}
+          {s.backgroundType === "solid" && <ColorRow label={t("themeBgColor")} value={hex(colors[0])} onChange={(v) => setColor(0, v)} />}
           {s.backgroundType === "gradient" && (
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <span className="text-xs text-ink-3">{t("themeBgTop")}</span>
-                <ColorPicker value={hex(colors[0])} onChange={(v) => setColor(0, v)} label={t("themeBgTop")} />
-              </div>
-              <div className="space-y-1">
-                <span className="text-xs text-ink-3">{t("themeBgBottom")}</span>
-                <ColorPicker value={hex(colors[1])} onChange={(v) => setColor(1, v)} label={t("themeBgBottom")} />
-              </div>
+            <div>
+              <ColorRow label={t("themeBgTop")} value={hex(colors[0])} onChange={(v) => setColor(0, v)} />
+              <ColorRow label={t("themeBgBottom")} value={hex(colors[1])} onChange={(v) => setColor(1, v)} />
             </div>
           )}
           {s.backgroundType === "image" &&
             (image.image ? (
-              <div className="flex items-center gap-3 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="theme-bg-image">
+              <div className="flex items-center gap-3 px-3 py-2 rounded border border-line" data-testid="theme-bg-image">
                 <div className="flex-shrink-0 rounded-md" style={{ width: 48, height: 32, backgroundImage: `url(${image.image.url})`, backgroundSize: "cover", backgroundPosition: "center" }} aria-hidden="true" />
                 <p className="flex-1 min-w-0 text-sm text-ink truncate" title={image.image.name}>
                   {image.image.name}
@@ -183,11 +180,9 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                   const file = e.dataTransfer.files?.[0];
                   if (file) image.onUpload(file);
                 }}
-                className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
-                  drag ? "bg-accent/10 border-accent text-accent scale-[1.02]" : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-                }`}
+                className={dropZone(drag)}
               >
-                <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+                <IconUpload size={16} className="shrink-0 text-ink-3" />
                 <span className="font-semibold">{drag ? t("themeBgDrop") : t("themeBgChoose")}</span>
                 <input
                   id="theme-bg-input"
@@ -213,11 +208,11 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
 
       <Searchable search={search} matches={matches} labelKey="themeParticles">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("themeParticles")}
             <Tooltip text={t("themeParticlesTip")} />
           </label>
-          <div className="grid grid-cols-5 gap-1" role="group" aria-label={t("themeParticles")}>
+          <div className={`${segBox} grid grid-cols-5`} role="group" aria-label={t("themeParticles")}>
             {PARTICLE_STYLES.map((style) => (
               <button
                 type="button"
@@ -226,7 +221,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                 aria-pressed={s.particleStyle === style}
                 aria-label={t(PARTICLE_LABELS[style][1])}
                 title={t(PARTICLE_LABELS[style][1])}
-                className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.particleStyle === style ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                className={`flex flex-col items-center gap-0.5 ${segCell(s.particleStyle === style)}`}
               >
                 <span className="text-base leading-none" aria-hidden="true">
                   {PARTICLE_LABELS[style][0]}
@@ -243,16 +238,16 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
           <div className="space-y-2">
             {/* --- review fix (ui-i18n) --- the buttons wrap under a long label (es "Colores del rastro") on a narrow panel */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("themeTrail")}
                 <Tooltip text={t("themeTrailTip")} />
               </label>
-              <div className="flex gap-1" role="group" aria-label={t("themeTrail")}>
+              <div className={`${segBox} flex`} role="group" aria-label={t("themeTrail")}>
                 <button
                   type="button"
                   onClick={() => update({ trailColors: [] })}
                   aria-pressed={!customTrail}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${!customTrail ? rainbowBtn : offBtn}`}
+                  className={segCell(!customTrail)}
                 >
                   {t("themeTrailRainbow")}
                 </button>
@@ -262,16 +257,16 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                     if (!customTrail) update({ trailColors: [hex(s.ballColor), hex(s.circleColor)] });
                   }}
                   aria-pressed={customTrail}
-                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${customTrail ? onBtn : offBtn}`}
+                  className={segCell(customTrail)}
                 >
                   {t("themeTrailCustom")}
                 </button>
               </div>
             </div>
             {customTrail && (
-              <div className="grid grid-cols-2 gap-2">
-                <ColorPicker value={hex(s.trailColors[0])} onChange={(v) => update({ trailColors: [v, s.trailColors[1]] })} label={t("themeTrailStart")} />
-                <ColorPicker value={hex(s.trailColors[1])} onChange={(v) => update({ trailColors: [s.trailColors[0], v] })} label={t("themeTrailEnd")} />
+              <div>
+                <ColorRow label={t("themeTrailStart")} value={hex(s.trailColors[0])} onChange={(v) => update({ trailColors: [v, s.trailColors[1]] })} />
+                <ColorRow label={t("themeTrailEnd")} value={hex(s.trailColors[1])} onChange={(v) => update({ trailColors: [s.trailColors[0], v] })} />
               </div>
             )}
           </div>

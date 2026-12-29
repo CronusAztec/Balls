@@ -30,7 +30,7 @@ export default function AiSetupCard({ ai }: { ai: DesktopAiApi }) {
   const size = `${Math.max(1, Math.round(model.size / 1e9))} GB`;
   return (
     <Card title={tx("setupTitle")} testId="ai-setup">
-      <p className="text-xs text-ink-2">{tx("setupBody")}</p>
+      <p className="text-sm text-ink-2">{tx("setupBody")}</p>
       <div className="flex gap-2 flex-wrap">
         <button
           type="button"

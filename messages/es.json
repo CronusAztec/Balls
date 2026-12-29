@@ -2161,7 +2161,7 @@
     "flPickerEmpty": "Ningún luchador coincide con la búsqueda.",
     "flPickerOpen": "Elige el luchador {slot}",
     "flPickerList": "Vista de lista",
-    "flPickerNew": "NUEVO",
+    "flPickerNew": "nuevo",
     "flPickerClose": "Cerrar",
     "flRole": "Rol: {role}",
     "flRandomHintScope": "Lo elige la semilla en {group}.",
@@ -3657,12 +3657,12 @@
     "truncated": "Solo se renderizan los primeros {max} clips: un lote admite como máximo {max}.",
     "start": "Renderizar lote",
     "unsupported": "El renderizado por lotes usa la exportación rápida, que necesita WebCodecs, y este navegador no lo tiene.",
-    "statusRunning": "Renderizando el clip {current} de {total}…",
+    "statusRunning": "Renderizando {current} de {total}",
     "statusStopping": "Parando después de este clip…",
     "statusFinished": "Renderizados {done} de {total} clips en {time}.",
-    "statusStopped": "Detenido: {done} de {total} clips renderizados en {time}.",
+    "statusStopped": "Detenido. {done} de {total} clips renderizados en {time}.",
     "stop": "Parar tras este clip",
-    "stopTip": "Deja terminar el clip que se está renderizando y después detiene el lote. El botón Cancelar de la barra de progreso ⚡ de arriba lo detiene al instante.",
+    "stopTip": "Deja terminar el clip que se está renderizando y después detiene el lote. El botón Cancelar de la barra de progreso de arriba lo detiene al instante.",
     "queueLabel": "Cola del lote",
     "jobSeed": "semilla {seed}",
     "jobLink": "enlace",
@@ -3804,7 +3804,7 @@
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "scroll": "Desplazar la forma de onda",
-    "editHint": "Haz clic para añadir una marca, clic en una marca para quitarla, arrástrala para moverla. Las marcas ámbar empiezan un compás.",
+    "editHint": "Haz clic para añadir una marca, clic en una marca para quitarla, arrástrala para moverla. Las marcas blancas empiezan un compás.",
     "play": "Reproducir",
     "pause": "Pausa",
     "tap": "Marcar (T)",
@@ -3869,7 +3869,7 @@
     "open": "Abrir en el simulador",
     "reroll": "Volver a sortear",
     "renderAll": "Renderizar todo",
-    "rendering": "Renderizando el clip {current} de {total}…",
+    "rendering": "Renderizando {current} de {total}",
     "renderDone": "{done} de {total} clips renderizados – se está descargando el ZIP con los vídeos, los textos, manifest.json y posting-schedule.md.",
     "renderFailed": "No se pudo renderizar ningún clip.",
     "stop": "Parar tras este clip",
@@ -5502,7 +5502,7 @@
       "queued": "en espera",
       "uploading": "subiendo",
       "processing": "procesando",
-      "published": "publicado ✓",
+      "published": "publicado",
       "failed": "error",
       "needsAuth": "sesión caducada"
     },
@@ -6298,7 +6298,16 @@
       "makeClipStartNote": "Con un toque encuentra una partida de este modo que termina a tiempo y ajusta la duración.",
       "makeClipLoopNote": "Con un toque reproduce el bucle propio de este modo desde el inicio, listo para grabar.",
       "makeClipReady": "Clip listo: {mode}, {seconds, plural, one {# segundo} other {# segundos}}",
-      "aboutMode": "Sobre este modo"
+      "aboutMode": "Sobre este modo",
+      "length": "Duración",
+      "stateReady": "Listo. Pulsa Iniciar o Espacio.",
+      "statePlaying": "En marcha.",
+      "statePaused": "En pausa.",
+      "stateRecording": "Grabando. {now} de {total}.",
+      "stateFlash": "Esta partida puede tener luces intermitentes.",
+      "footFormat": "MP4 si el navegador lo admite. Si no, WebM.",
+      "runNotes": "Esta partida",
+      "closeNotes": "Cerrar las notas de la partida"
     },
     "dialog": {
       "close": "Cerrar"
@@ -6896,6 +6905,7 @@
   "Watermark": {
     "tag": "Marca de agua",
     "noteRecording": "Grabando en el plan gratuito: este vídeo lleva la marca de agua de {siteName}.",
+    "footNote": "Los clips gratuitos llevan una pequeña marca de agua.",
     "remove": "Quitar la marca de agua",
     "liveTagTip": "Plan gratuito: las simulaciones y los vídeos llevan una pequeña marca de agua. Pro la quita.",
     "liveNote": "Plan gratuito: el simulador y los vídeos que grabes o exportes aquí llevan una pequeña marca de agua de {siteName}."
@@ -7860,6 +7870,7 @@
       "length": "Fijar la duración del clip en {sec} s"
     },
     "pinned": "Esta partida queda fijada.",
+    "lists": "Muestra el primer sonido, el final y las palabras del clip.",
     "footer": "Son reglas propias de este sitio. No predicen visualizaciones."
   },
   "ClipHooks": {

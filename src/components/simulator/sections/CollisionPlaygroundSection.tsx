@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { COLLIDE_CONTAINERS, collideBodyCount, collideSettingsOf, resolveCollideSettings, type CollideContainer } from "@/lib/physics/modes/collide"; // (--- unlimited-sizes --- the ring's bodies as the run builds them)
 
@@ -21,7 +21,6 @@ const CONTAINER_OPTIONS: Record<CollideContainer, { labelKey: string }> = {
   box: { labelKey: "cpContainerBox" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 const pct = (v: number) => `${Math.round(100 * v)}%`;
 
 /**
@@ -39,7 +38,7 @@ export default function CollisionPlaygroundSection({ t, search, matches, setting
     <div className="space-y-3 pt-2" data-testid="collision-playground">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("cpTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("cpTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("cpDesc")}</p>
         </div>
       )}
@@ -58,13 +57,13 @@ export default function CollisionPlaygroundSection({ t, search, matches, setting
       {(!s.cpRing || !!search) && (
         <Searchable search={search} matches={matches} labelKey="cpContainer">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-ink-2">
+            <label className="flex items-center text-md text-ink-2">
               {t("cpContainer")}
               <Tooltip text={t("cpContainerTip")} />
             </label>
-            <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("cpContainer")}>
+            <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("cpContainer")}>
               {COLLIDE_CONTAINERS.map((container) => (
-                <button type="button" key={container} onClick={() => update({ cpContainer: container })} aria-pressed={s.cpContainer === container} className={pick(s.cpContainer === container)}>
+                <button type="button" key={container} onClick={() => update({ cpContainer: container })} aria-pressed={s.cpContainer === container} className={segCell(s.cpContainer === container)}>
                   {t(CONTAINER_OPTIONS[container].labelKey)}
                 </button>
               ))}

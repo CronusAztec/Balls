@@ -3,7 +3,8 @@
 import { useId, useState } from "react";
 import { useMessages, useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
-import { Searchable, SliderTrack, offBtn, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { ProgressLine, rowBtn, Searchable, selectClass, switchButton, SwitchTrack, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
+import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
 import { CLIP_CEILING } from "@/lib/uncap"; // --- unlimited-sizes --- (the wide track of a clip count ends at its ceiling)
 import { BOT_FAMILIES, BOT_PLATFORMS, ENDING_CHOICES, LENGTH_BUCKETS, recipeById, type BotFamily, type EndingChoice, type LengthBucket } from "@/lib/bot/playbook";
 import type { ClipPlan } from "@/lib/bot/planner";
@@ -13,8 +14,6 @@ import { TEMPLATE_FORMAT_IDS, TEMPLATE_FORMATS, endingsAlternate, templateById, 
 import type { ModeId } from "@/lib/physics/types";
 import { modeNameKey } from "@/lib/bot/output"; // --- bot-templates --- (studio2 review round 2, 25: the key the files name a mode by)
 import type { BotClarity, BotPanelProps } from "../useViralBot";
-import { IconRestart, IconVideo } from "@/components/ui/icons"; // --- site-redesign ---
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
 
 export type { BotPanelProps } from "../useViralBot";
@@ -51,13 +50,11 @@ function modeLabel(t: Translate, mode: ModeId): string {
   return t.has(key) ? t(key) : mode;
 }
 
-const scoreTone = (score: number) => (score >= 90 ? "bg-accent text-accent-ink" : score >= 75 ? "bg-warn text-accent-ink" : "bg-danger text-ink");
-
 // --- bot-templates --- the clarity lines of "Why this clip": the Simple score, then each gate (a failed one says why)
 function ClarityLines({ lines, b }: { lines: BotClarity | null; b: Translate }) {
   const state = lines === null || lines === "checking" ? "checking" : lines === "failed" ? "failed" : "done";
   return (
-    <div className="mt-1.5 border-t border-line-strong/30 pt-1.5" data-bot-clarity={state} data-bot-simple={typeof lines === "object" && lines ? lines.simple : undefined}>
+    <div className="mt-1.5 border-t border-line pt-1.5" data-bot-clarity={state} data-bot-simple={typeof lines === "object" && lines ? lines.simple : undefined}>
       {/* (one status line: "Checking…", then the Simple score – what a screen reader hears when the check ends) */}
       <p role="status" className={`text-xs tabular-nums ${state === "done" ? "font-medium text-ink-2" : state === "failed" ? "text-warn" : "text-ink-3"}`}>
         {typeof lines === "object" && lines ? b("crew.simple", { score: lines.simple, band: b(`crew.bands.${lines.band}`) }) : b(state === "failed" ? "crew.failed" : "crew.checking")}
@@ -69,10 +66,8 @@ function ClarityLines({ lines, b }: { lines: BotClarity | null; b: Translate }) 
               const why = !g.ok && b.has(`crew.problems.${g.key}`) ? b(`crew.problems.${g.key}`, g.values) : "";
               return (
                 <li key={g.id} className="flex gap-1.5 text-xs leading-snug" data-bot-gate={g.id} data-bot-gate-ok={g.ok ? "1" : "0"}>
-                  <span aria-hidden="true" className={g.ok ? "text-accent" : "text-danger"}>
-                    {g.ok ? "✓" : "✕"}
-                  </span>
-                  <span className="sr-only">{b(g.ok ? "crew.ok" : "crew.notOk")}:</span>
+                  {/* --- plate-redesign --- the verdict as a word: a gate that fails in the full ink, one that passes in the third */}
+                  <span className={g.ok ? "text-ink-3" : "font-medium text-ink"}>{b(g.ok ? "crew.ok" : "crew.notOk")}:</span>
                   <span className="flex-1 text-ink-2">
                     {why ? <span className="text-ink-3">{b(`crew.gates.${g.name}`)}:</span> : b(`crew.gates.${g.name}`)} {why && <span data-bot-gate-why="">{why}</span>}
                   </span>
@@ -107,21 +102,21 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
     }
   };
   return (
-    <li className="rounded-lg bg-surface-2/50 border border-line-strong/40 px-2.5 py-2 text-xs space-y-1.5" data-bot-clip={clip.id} data-bot-recipe={clip.recipe} data-bot-score={clip.score} data-bot-ending={clip.ending} data-bot-seed={clip.seed} data-bot-template={clip.template} data-bot-look={clip.look ?? "bot"}>
+    <li className="space-y-1.5 py-3 text-xs" data-bot-clip={clip.id} data-bot-recipe={clip.recipe} data-bot-score={clip.score} data-bot-ending={clip.ending} data-bot-seed={clip.seed} data-bot-template={clip.template} data-bot-look={clip.look ?? "bot"}>
       <div className="flex items-start gap-2">
-        <span className="text-ink-3 tabular-nums w-5 shrink-0">{clip.index}.</span>
+        <span className="num w-5 shrink-0 text-sm text-ink-3">{clip.index}</span>
         <div className="flex-1 min-w-0">
           {/* --- bot-templates --- (studio round 1, 6) a template's name wraps to a second line, never cut: at phone width a Mode Lab
               game's name ("Laboratorium trybów · Gra z laboratorium · Wyścig przez kołki") lost the game, the one part that differs */}
-          <div className={`text-ink font-medium ${template ? "line-clamp-2 break-words" : "truncate"}`} title={name} data-bot-name="">
+          <div className={`text-sm text-ink font-medium ${template ? "line-clamp-2 break-words" : "truncate"}`} title={name} data-bot-name="">
             {name} {!template && <span className="text-ink-3 font-normal">· {modeLabel(t, clip.mode)}</span>}
           </div>
-          <div className="text-ink-2 italic truncate" title={clip.hook}>
+          <div className="truncate text-ink-2" title={clip.hook}>
             “{clip.hook}”
           </div>
         </div>
-        <span className={`shrink-0 px-1.5 py-0.5 rounded-md font-bold tabular-nums ${scoreTone(clip.score)}`} title={b("score")} aria-label={`${b("score")} ${clip.score}`}>
-          {clip.score}
+        <span className="num shrink-0 text-xs text-ink-2" title={b("score")} aria-label={`${b("score")} ${clip.score}`}>
+          {b("score")} <span className="text-md font-semibold text-ink">{clip.score}</span>
         </span>
       </div>
       <div className="pl-7 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-ink-2 tabular-nums">
@@ -133,17 +128,14 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
       </div>
       {!clip.timing.found && <p className="pl-7 text-xs text-warn">{b("closest")}</p>}
       <details className="pl-7" onToggle={(e) => e.currentTarget.open && judged && bot.onClarity(clip.id) /* --- bot-templates --- */}>
-        <summary className="cursor-pointer text-xs text-accent select-none">{b("why")}</summary>
+        <summary className="cursor-pointer text-sm text-ink-2 select-none hover:text-ink [@media(pointer:coarse)]:py-3">{b("why")}</summary>
         <ul className="mt-1 space-y-0.5">
           {clip.reasons.map((r) => (
             <li key={r.id} className="flex gap-1.5 text-xs leading-snug" data-bot-reason={r.id}>
-              <span aria-hidden="true" className={r.points === r.max ? "text-accent" : r.points > 0 ? "text-warn" : "text-danger"}>
-                {r.points === r.max ? "✓" : r.points > 0 ? "◐" : "✕"}
-              </span>
               <span className="flex-1 text-ink-2">
                 <span className="text-ink-3">{b(`checklist.${r.id}`)}:</span> {b(`reasons.${r.key}`, reasonValues(r.values, (path) => (b.has(path) ? b(path) : "")))}
               </span>
-              <span className="text-ink-3 tabular-nums">
+              <span className={`num ${r.points === r.max ? "text-ink-3" : "text-ink"}`}>
                 {r.points}/{r.max}
               </span>
             </li>
@@ -154,19 +146,20 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
         ) : (
           // --- bot-templates --- (studio round 1, 3) the bot's own look: one neutral line, no verdict of the Simple look's rules –
           // (studio2 review round 2, 5) with the Simple switch on already, to plan again: the switch changes the next plan only
-          <p className="mt-1.5 border-t border-line-strong/30 pt-1.5 text-xs text-ink-3" data-bot-clarity="botLook" data-bot-clarity-line={lookLine}>
+          <p className="mt-1.5 border-t border-line pt-1.5 text-xs text-ink-3" data-bot-clarity="botLook" data-bot-clarity-line={lookLine}>
             {b(lookLine ?? "crew.botLook")}
           </p>
         )}
       </details>
-      <div className="pl-7 flex flex-wrap gap-1.5">
-        <button type="button" onClick={() => bot.onOpen(clip.id)} disabled={busy} className="px-2 py-1 rounded-md bg-surface-3 text-ink hover:bg-surface-3 disabled:opacity-40 cursor-pointer">
-          ▶ {b("open")}
+      <div className="flex flex-wrap gap-x-4 pl-7">
+        <button type="button" onClick={() => bot.onOpen(clip.id)} disabled={busy} className={rowBtn}>
+          {b("open")}
         </button>
-        <button type="button" onClick={() => bot.onReroll(clip.id)} disabled={busy} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 disabled:opacity-40 cursor-pointer">
-          {bot.rerolling === clip.id ? "…" : <IconRestart size={14} />} {b("reroll")}
+        <button type="button" onClick={() => bot.onReroll(clip.id)} disabled={busy} className={rowBtn}>
+          {b("reroll")}
+          {bot.rerolling === clip.id ? "…" : ""}
         </button>
-        <button type="button" onClick={() => void copy()} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer">
+        <button type="button" onClick={() => void copy()} className={rowBtn}>
           {copied ? b("copied") : `${b("copyCaption")}`}
         </button>
       </div>
@@ -193,35 +186,29 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
   return (
     <Searchable search={search} matches={matches} labelKey="viralBot">
       <div className="space-y-3 border-t border-line pt-3" data-bot={status} data-bot-clips={plan?.clips.length ?? 0} data-bot-rendered={bot.render.done} data-bot-watermarked={bot.render.watermarked /* --- bot-templates --- the last render's watermarked clips */}>
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="flex items-center text-sm font-medium text-ink-3">
           {t("viralBot")}
           <Tooltip text={t("viralBotTip")} />
         </span>
         <p className="text-xs text-ink-3 leading-snug">{b("intro")}</p>
 
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label={b("platform")}>
+        <div className={`${segBox} grid grid-cols-3`} role="group" aria-label={b("platform")}>
           {BOT_PLATFORMS.map((p) => (
-            <button key={p} type="button" aria-pressed={o.platform === p} disabled={busy} onClick={() => bot.setOptions(platformSwitched(o, p)) /* --- bot-templates --- (studio2 review round 2, 1) */} className={`px-2 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${o.platform === p ? onBtn : offBtn}`}>
+            <button key={p} type="button" aria-pressed={o.platform === p} disabled={busy} onClick={() => bot.setOptions(platformSwitched(o, p)) /* --- bot-templates --- (studio2 review round 2, 1) */} className={segCell(o.platform === p)}>
               {b(`platforms.${p}`)}
             </button>
           ))}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs text-ink-2 flex items-center justify-between" htmlFor="bot-count">
-            <span>{b("count")}</span>
-            <span className="text-ink-3 tabular-nums">{o.count}</span>
-          </label>
-          <SliderTrack id="bot-count" settingKey="botCount" label={b("count")} value={o.count} range={BOT_COUNT_RANGE} onChange={(v) => bot.setOptions({ count: v })} disabled={busy} top={CLIP_CEILING} /* --- unlimited-sizes --- (a plan renders at most its clips' ceiling: the wide track ends there) */ />
-          <NumberField value={o.count} onCommit={(v) => bot.setOptions({ count: v })} label={b("count")} range={BOT_COUNT_RANGE} rules={{ min: BOT_COUNT_RANGE.min, integer: true }} disabled={busy} settingKey="botCount" /* --- uncap-all --- */ />
-        </div>
+        {/* --- unlimited-sizes --- (a plan renders at most its clips' ceiling: the wide track ends there) */}
+        <SliderRow id="bot-count" settingKey="botCount" label={b("count")} value={o.count} range={BOT_COUNT_RANGE} rules={{ min: BOT_COUNT_RANGE.min, integer: true }} onChange={(v) => bot.setOptions({ count: v })} disabled={busy} top={CLIP_CEILING} />
 
         {/* --- planner-selects --- (round five sweep) one select a row: three abreast in the panel's column cut their chosen
             words at 1280 px in English, Polish and Spanish */}
         <div className="grid grid-cols-1 gap-2">
-          <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor="bot-family">
+          <label className="flex flex-col gap-1 text-sm text-ink-2" htmlFor="bot-family">
             {b("family")}
-            <select id="bot-family" value={o.family} disabled={busy} onChange={(e) => bot.setOptions({ family: e.target.value as BotFamily | "all" })} className={`${selectClass} text-xs px-2`}>
+            <select id="bot-family" value={o.family} disabled={busy} onChange={(e) => bot.setOptions({ family: e.target.value as BotFamily | "all" })} className={`${selectClass}`}>
               <option value="all">{b("familyAll")}</option>
               {BOT_FAMILIES.map((f) => (
                 <option key={f} value={f}>
@@ -230,9 +217,9 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor="bot-bucket">
+          <label className="flex flex-col gap-1 text-sm text-ink-2" htmlFor="bot-bucket">
             {b("bucket")}
-            <select id="bot-bucket" value={lengths.value} disabled={busy} onChange={(e) => bot.setOptions({ bucket: e.target.value as LengthBucket | "auto" })} className={`${selectClass} text-xs px-2`}>
+            <select id="bot-bucket" value={lengths.value} disabled={busy} onChange={(e) => bot.setOptions({ bucket: e.target.value as LengthBucket | "auto" })} className={`${selectClass}`}>
               {lengths.options.map((k) => (
                 <option key={k} value={k}>
                   {b(`buckets.${k}`)}
@@ -240,9 +227,9 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor="bot-ending">
+          <label className="flex flex-col gap-1 text-sm text-ink-2" htmlFor="bot-ending">
             {b("ending")}
-            <select id="bot-ending" value={endings.value} disabled={busy} onChange={(e) => bot.setOptions({ ending: e.target.value as EndingChoice })} className={`${selectClass} text-xs px-2`}>
+            <select id="bot-ending" value={endings.value} disabled={busy} onChange={(e) => bot.setOptions({ ending: e.target.value as EndingChoice })} className={`${selectClass}`}>
               {endings.options.map((k) => (
                 <option key={k} value={k}>
                   {b(`endings.${k}`)}
@@ -253,9 +240,9 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
         </div>
 
         {/* --- bot-templates --- the Template choice (its series' ready templates, by format) and the Simple switch */}
-        <label className="flex flex-col gap-1 text-xs text-ink-2" htmlFor="bot-template">
+        <label className="flex flex-col gap-1 text-sm text-ink-2" htmlFor="bot-template">
           {b("template")}
-          <select id="bot-template" value={chosenTemplate(o) ?? "auto"} disabled={busy} onChange={(e) => bot.setOptions(templateSwitched(o, e.target.value === "auto" ? undefined : e.target.value))} className={`${selectClass} text-xs px-2 w-full min-w-0`}>
+          <select id="bot-template" value={chosenTemplate(o) ?? "auto"} disabled={busy} onChange={(e) => bot.setOptions(templateSwitched(o, e.target.value === "auto" ? undefined : e.target.value))} className={`${selectClass} w-full min-w-0`}>
             <option value="auto">{b("templateAuto")}</option>
             {TEMPLATE_FORMAT_IDS.map((f) => {
               const list = templateChoices(o.family, o.platform /* --- bot-templates --- (studio2 review round 2, 1) */).filter((x) => x.format.id === f);
@@ -279,14 +266,14 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
         )}
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0 text-xs leading-snug">
-            <span id={simpleIds.label} className="block text-ink-2">
+            <span id={simpleIds.label} className="block text-md text-ink-2">
               {b("simpleLook")}
             </span>
             <span id={simpleIds.line} className="block text-ink-3">
               {b("looks.simple.line")}
             </span>
           </span>
-          {/* the panel's switch (ControlPrimitives' Toggle): a track and a knob in a button the panel's hit targets size, ON / OFF beside */}
+          {/* the panel's switch (ControlPrimitives' Toggle): --- plate-redesign --- the house switch, no ON / OFF word */}
           <button
             type="button"
             role="switch"
@@ -300,31 +287,26 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
               if (e.key === " ") e.stopPropagation();
             }}
             data-bot-simple-switch=""
-            className="group/sw inline-flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-0.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:min-h-11"
+            className={`${switchButton} disabled:cursor-not-allowed disabled:opacity-40`}
           >
-            <span aria-hidden="true" className={`num text-xs tracking-[0.08em] ${simple ? "text-ink" : "text-ink-3"}`}>
-              {t(simple ? "onText" : "offText")}
-            </span>
-            <span aria-hidden="true" className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors duration-150 ${simple ? onBtn : "bg-surface-3 group-hover/sw:bg-[rgb(242_242_237/0.16)]"}`}>
-              <span className={`absolute left-0.5 h-4 w-4 rounded-full shadow-sm transition-transform duration-150 ${simple ? "translate-x-4 bg-accent-ink" : "bg-ink-2"}`} />
-            </span>
+            <SwitchTrack on={simple} />
           </button>
         </div>
         {/* --- end bot-templates --- */}
 
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={bot.onPlan} disabled={busy} className="px-3 py-2.5 rounded-xl font-bold text-sm cursor-pointer bg-accent text-accent-ink hover:bg-accent-strong disabled:opacity-40 disabled:cursor-not-allowed">
+          <button type="button" onClick={bot.onPlan} disabled={busy} className={buttonClass({ wrap: true })}>
             {b("planClips")}
           </button>
-          <button type="button" onClick={bot.onToday} disabled={busy} className="px-3 py-2.5 rounded-xl font-bold text-sm cursor-pointer border border-accent/60 text-accent bg-surface-1/40 hover:bg-accent/10 disabled:opacity-40 disabled:cursor-not-allowed">
+          <button type="button" onClick={bot.onToday} disabled={busy} className={buttonClass({ wrap: true })}>
             {b("today")}
           </button>
         </div>
 
         {bot.planning && (
-          <div className="flex items-center justify-between gap-2 text-xs text-ink-2" role="status">
+          <div className="flex items-center justify-between gap-2 text-sm text-ink-2" role="status">
             <span className="tabular-nums">{b("planning", { current: bot.planning.current, total: bot.planning.total, seeds: bot.planning.seeds })}</span>
-            <button type="button" onClick={bot.onCancel} className="px-2.5 py-1 rounded-md bg-surface-3 text-ink hover:bg-surface-3 cursor-pointer">
+            <button type="button" onClick={bot.onCancel} className={rowBtn}>
               {b("cancel")}
             </button>
           </div>
@@ -334,16 +316,16 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
 
         {plan && (
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
+            <div className="flex items-center justify-between gap-2 text-sm text-ink-2">
               <span>{b("planFor", { count: plan.clips.length, date: plan.date, platform: b(`platforms.${plan.platform}`) })}</span>
-              <button type="button" onClick={bot.onClear} disabled={busy} className="px-2 py-0.5 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 disabled:opacity-40 cursor-pointer">
+              <button type="button" onClick={bot.onClear} disabled={busy} className={rowBtn}>
                 {b("clear")}
               </button>
             </div>
             {bot.worldChanged && <p className="text-xs text-warn leading-snug">{b("worldChanged")}</p>}
             {/* --- tone-sweep --- (round five M1.1) whose score it is, once above the list rather than under every clip's */}
             <p className="text-xs text-ink-3 leading-snug" data-testid="bot-score-note">{b("scoreNote")}</p>
-            <ol className="space-y-1.5 max-h-[28rem] overflow-y-auto pr-1 custom-scrollbar" aria-label={b("title")}>
+            <ol className="max-h-[28rem] divide-y divide-line overflow-y-auto border-y border-line pr-1 custom-scrollbar" aria-label={b("title")}>
               {plan.clips.map((clip) => (
                 <ClipRow key={clip.id} clip={clip} t={t} b={b} bot={bot} botCopy={botCopy} />
               ))}
@@ -353,26 +335,24 @@ export default function BotSection({ t, search, matches, bot }: { t: Translate; 
             <p className="text-xs text-ink-3 leading-snug" data-bot-notes={endingsAlternate(plan.clips) ? "alternate" : "trial"}>
               {b(endingsAlternate(plan.clips) ? "notes" : "notesTrial")}
             </p>
-            <button type="button" onClick={bot.onRenderAll} disabled={!canRender} className="w-full px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer border border-accent/60 text-accent bg-surface-1/40 hover:bg-accent/10 disabled:opacity-40 disabled:cursor-not-allowed">
-              <IconVideo size={16} /> {b("renderAll")}
+            <button type="button" onClick={bot.onRenderAll} disabled={!canRender} className={buttonClass({ block: true, wrap: true })}>
+              {b("renderAll")}
               <WatermarkBadge /* --- free-watermark --- */ />
             </button>
             {rendering && (
               <div className="space-y-1.5" role="status">
-                <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
+                <div className="flex items-center justify-between gap-2 text-sm text-ink-2">
                   <span className="tabular-nums">{b("rendering", { current: bot.renderCurrent, total: bot.render.total })}</span>
-                  <button type="button" onClick={bot.onStop} className="px-2.5 py-1 rounded-md bg-surface-3 text-ink hover:bg-surface-3 text-xs cursor-pointer">
+                  <button type="button" onClick={bot.onStop} className={rowBtn}>
                     {b("stop")}
                   </button>
                 </div>
                 {bot.renderProgress !== null && (
-                  <div className="h-1.5 rounded-full bg-surface-1 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * bot.renderProgress)}>
-                    <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${Math.round(100 * bot.renderProgress)}%` }} />
-                  </div>
+                  <ProgressLine pct={Math.round(100 * bot.renderProgress)} />
                 )}
               </div>
             )}
-            {bot.render.status === "done" && <p className="text-xs text-accent leading-snug">{b("renderDone", { done: bot.render.done, total: bot.render.total })}</p>}
+            {bot.render.status === "done" && <p className="text-sm text-ink leading-snug">{b("renderDone", { done: bot.render.done, total: bot.render.total })}</p>}
             {bot.render.status === "failed" && <p className="text-xs text-danger leading-snug">{b("renderFailed")}</p>}
             {bot.supported === false && <p className="text-xs text-warn leading-snug">{b("unsupported")}</p>}
             {bot.disabled && !busy && <p className="text-xs text-ink-3 leading-snug" data-testid={bot.splitRace ? "bot-split-race" : undefined}>{b(bot.splitRace ? "splitRace" : "busy")}</p>}{/* --- split-screen --- */}

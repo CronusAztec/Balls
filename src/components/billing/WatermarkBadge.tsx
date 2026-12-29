@@ -23,20 +23,31 @@ export function IconWatermark({ size = 20, className }: { size?: number; classNa
  * Display only: whether a video is watermarked is sealed by lib/watermark/seal.ts when it starts, from the verified licence –
  * removing this tag (or anything else on the page) changes nothing in the video.
  *
- * `tone`: "accent" on the quiet buttons, "inherit" on a filled one (the accent fill would swallow an accent tag).
+ * `tone`: "accent" on the quiet buttons, "inherit" on a filled one (the button's own ink).
+ * --- plate-redesign --- No box, no capitals: a drop and the word in the small type. (The border is there unseen: the
+ * skeleton of the studio's bar keeps the tag's room by its box, StudioSkeleton.tsx.)
+ *
+ * --- plate-redesign --- `quiet`: the tag without its picture, for the studio's bar and notes from 1024 px, where one line
+ * under the bar says it in words. The explanation stays in the button's accessible name and on the tag, as before.
  */
-export default function WatermarkBadge({ className, tone = "accent", compact = false }: { className?: string; tone?: "accent" | "inherit"; compact?: boolean }) {
+export default function WatermarkBadge({ className, tone = "accent", compact = false, quiet = false }: { className?: string; tone?: "accent" | "inherit"; compact?: boolean; quiet?: boolean }) {
   const t = useTranslations("Watermark");
   const { status } = useEntitlement();
   if (status !== "free") return null;
   const tip = t("liveTagTip"); // --- watermark-everywhere --- (free simulations carry the mark too, not only the videos)
+  if (quiet)
+    return (
+      <span data-watermark-tag="" title={tip} className="sr-only">
+        {` – ${tip}`}
+      </span>
+    );
   return (
     <span
       data-watermark-tag=""
       title={tip}
       className={cx(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-sm border px-1 font-mono text-[10px] font-medium uppercase leading-4 tracking-wide",
-        tone === "accent" ? "border-accent-dim/60 text-accent" : "border-current text-current opacity-80",
+        "inline-flex shrink-0 items-center gap-1 border border-transparent px-1 text-xs font-normal leading-4",
+        tone === "accent" ? "text-ink-3" : "text-current",
         className,
       )}
     >

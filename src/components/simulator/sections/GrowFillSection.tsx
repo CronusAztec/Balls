@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import Tooltip from "../Tooltip";
-import { ColorPicker, Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { ColorPicker, Searchable, Slider, Toggle, selectClass, segBox, segCell, actBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { FILL_LOOP_LOOK, GROW_FILL_PRESETS, MAX_RAMP_STOPS, growFillPresetFields, parseRamp, serializeRamp, type GrowFillPreset } from "@/lib/physics/growFill";
 import { GROW_LAWS, GROW_ON_FILL, type GrowLaw, type GrowOnFill } from "@/lib/physics/modes/grow";
@@ -28,7 +28,6 @@ export const GROW_FILL_KEYS = ["growPresets", "growLaw", "growOnFill", "growStep
 const LAW_LABELS: Record<GrowLaw, string> = { approach: "growLawApproach", multiply: "growLawMultiply", add: "growLawAdd" };
 const FILL_LABELS: Record<GrowOnFill, string> = { stay: "growFillStay", loop: "growFillLoop", finish: "growFillFinish" };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 export default function GrowFillSection({ t, search, matches, settings: s, update }: GrowFillSectionProps) {
   const lawId = useId();
@@ -45,13 +44,13 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
     <div className="space-y-3 pt-2 border-t border-line/60" data-testid="grow-fill-section" data-grow-law={s.growLaw} data-grow-fill={s.growOnFill}>
       <Searchable search={search} matches={matches} labelKey="growPresets">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             {t("growPresets")}
             <Tooltip text={t("growPresetsTip")} />
           </span>
           <div className="grid grid-cols-2 gap-1.5">
             {GROW_FILL_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={pick(false)} data-grow-preset={preset.id}>
+              <button key={preset.id} type="button" onClick={() => applyPreset(preset.id)} className={actBtn} data-grow-preset={preset.id}>
                 {t(preset.labelKey)}
               </button>
             ))}
@@ -60,7 +59,7 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="growLaw">
         <div className="space-y-1.5">
-          <label htmlFor={lawId} className="text-sm font-medium text-ink-2 flex items-center">
+          <label htmlFor={lawId} className="text-md text-ink-2 flex items-center">
             {t("growLaw")}
             <Tooltip text={t("growLawTip")} />
           </label>
@@ -75,13 +74,13 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
       </Searchable>
       <Searchable search={search} matches={matches} labelKey="growOnFill">
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-ink-2 flex items-center">
+          <span className="text-md text-ink-2 flex items-center">
             <span id={fillId}>{t("growOnFill")}</span>
             <Tooltip text={t("growOnFillTip")} />
           </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-labelledby={fillId}>
+          <div className={`${segBox} grid grid-cols-3`} role="group" aria-labelledby={fillId}>
             {GROW_ON_FILL.map((fill) => (
-              <button key={fill} type="button" onClick={() => update({ growOnFill: fill })} aria-pressed={s.growOnFill === fill} className={pick(s.growOnFill === fill)} data-grow-on-fill={fill}>
+              <button key={fill} type="button" onClick={() => update({ growOnFill: fill })} aria-pressed={s.growOnFill === fill} className={segCell(s.growOnFill === fill)} data-grow-on-fill={fill}>
                 {t(FILL_LABELS[fill])}
               </button>
             ))}
@@ -106,7 +105,7 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
       {(s.growHue || !!search) && (
         <Searchable search={search} matches={matches} labelKey="growRamp">
           <div className="space-y-1.5" data-testid="grow-ramp">
-            <span className="text-sm font-medium text-ink-2 flex items-center">
+            <span className="text-md text-ink-2 flex items-center">
               {t("growRamp")}
               <Tooltip text={t("growRampTip")} />
             </span>
@@ -114,7 +113,7 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
             <div className="grid grid-cols-3 gap-1.5">
               {ramp.map((stop, i) => (
                 <div key={i} className="flex items-center gap-1">
-                  <ColorPicker value={stop} onChange={(v) => setRamp(ramp.map((c, j) => (j === i ? v : c)))} label={t("growRampStop", { n: i + 1 })} />
+                  <ColorPicker value={stop} onChange={(v) => setRamp(ramp.map((c, j) => (j === i ? v : c)))} label={t("growRampStop", { n: i + 1 })} hex={false} />
                   {ramp.length > 2 && (
                     <button type="button" onClick={() => setRamp(ramp.filter((_, j) => j !== i))} className="text-xs text-ink-3 hover:text-ink cursor-pointer px-1" aria-label={t("growRampRemove", { n: i + 1 })}>
                       ×
@@ -124,7 +123,7 @@ export default function GrowFillSection({ t, search, matches, settings: s, updat
               ))}
             </div>
             {ramp.length < MAX_RAMP_STOPS && (
-              <button type="button" onClick={() => setRamp([...ramp, ramp[ramp.length - 1]])} className={pick(false)}>
+              <button type="button" onClick={() => setRamp([...ramp, ramp[ramp.length - 1]])} className={actBtn}>
                 {t("growRampAdd")}
               </button>
             )}

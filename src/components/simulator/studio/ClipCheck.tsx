@@ -15,7 +15,7 @@ import type { ClipCheckLine, ClipCheckLineId } from "@/lib/insights/clipCheck";
  * runs until it is pressed; Stop ends it and leaves the rows empty. The rows keep one height whatever they say (each holds
  * every wording it can show, unseen, in one grid cell), so the panel never jumps when the lines arrive. A change of the
  * settings or of the run after the check marks the lines with "Check again". No score, no grade: a footer says these are the
- * site's own rules.
+ * site's own rules. --- plate-redesign --- The three lines are ruled rows; the clip itself is the stage beside them.
  * (S4 review) The list is named after the row and is a polite live region, so a screen reader hears the lines when they
  * arrive. Check and Stop share one place, so a Stop within STOP_GUARD_MS of the press is taken for a double tap and ignored.
  * The fix gives the focus back to Check (the fix is disabled once the lines are out of date).
@@ -165,16 +165,23 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
                 {words}
               </p>
             ))}
-            <div className="col-start-1 row-start-2 mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-3" style={{ visibility: running ? "visible" : "hidden" }} aria-hidden="true">
-              <div className="h-full rounded-full bg-accent transition-[width] duration-200" style={{ width: `${Math.round(100 * (phase.kind === "running" ? phase.share : 0))}%` }} />
+            <div className="col-start-1 row-start-2 mt-1 h-0.5 w-full overflow-hidden bg-surface-3" style={{ visibility: running ? "visible" : "hidden" }} aria-hidden="true">
+              <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${Math.round(100 * (phase.kind === "running" ? phase.share : 0))}%` }} />
             </div>
           </div>
         </div>
-        <ul className={cx("space-y-2 text-xs", stale ? "text-ink-3" : "text-ink-2")} aria-label={controls("clipCheck")} aria-live="polite">
+        {/* --- plate-redesign --- before a check the rows are only room: no rules, and one line that says what will stand there */}
+        <div className="relative">
+          {!result && (
+            <p className="absolute inset-x-0 top-0 text-xs text-ink-3" data-clip-check-lists="">
+              {t("lists")} {t("footer")}
+            </p>
+          )}
+        <ul className={cx("divide-y border-y text-sm", result ? "divide-line border-line" : "divide-transparent border-transparent", stale ? "text-ink-3" : "text-ink-2")} aria-label={controls("clipCheck")} aria-live="polite">
           {ROWS.map((id) => {
             const shown = result?.lines.find((l) => l.id === id) ?? null;
             return (
-              <li key={id} className="grid" data-clip-check-line={id} data-state={shown?.state ?? ""} data-words={shown?.words ?? ""}>
+              <li key={id} className="grid py-2" data-clip-check-line={id} data-state={shown?.state ?? ""} data-words={shown?.words ?? ""}>
                 {ROOM[id].map((l) => (
                   <span key={l.words} aria-hidden="true" className="invisible col-start-1 row-start-1">
                     {lineOf(l, true)}
@@ -189,7 +196,8 @@ export default function ClipCheck({ search, matches, check, onFix }: { search: s
             );
           })}
         </ul>
-        <p className="text-xs text-ink-3">{t("footer")}</p>
+        </div>
+        <p className={cx("text-xs text-ink-3", !result && "invisible")}>{t("footer")}</p>
       </div>
     </Searchable>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { BATTLE_ARENAS, ctfTimeLimitSec, type BattleArena } from "@/lib/physics/modes/arenaGames";
 
@@ -21,7 +21,6 @@ const ARENA_OPTIONS: Record<BattleArena, { labelKey: string }> = {
   circle: { labelKey: "btArenaCircle" },
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 /**
  * "Arena games" controls (feature jdm-arena-games), shown in the Mode row while Battle Royale or Capture the Flag is the
@@ -38,7 +37,7 @@ export default function ArenaGamesSection({ t, search, matches, settings: s, upd
     <div className="space-y-3 pt-2" data-testid="arena-games-section">
       {!search && (
         <>
-          <p className="text-sm font-semibold text-ink">{t("arenaTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("arenaTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t(ctf ? "ctfDesc" : "btDesc")}</p>
         </>
       )}
@@ -49,13 +48,13 @@ export default function ArenaGamesSection({ t, search, matches, settings: s, upd
           <Slider t={t} search={search} matches={matches} labelKey="btDamage" tipKey="btDamageTip" value={s.btDamage} range={RANGES.btDamage} onChange={(v) => update({ btDamage: v })} display={`${s.btDamage.toFixed(2)}×`} />
           <Searchable search={search} matches={matches} labelKey="btArena">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">
+              <label className="flex items-center text-md text-ink-2">
                 {t("btArena")}
                 <Tooltip text={t("btArenaTip")} />
               </label>
-              <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("btArena")}>
+              <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("btArena")}>
                 {BATTLE_ARENAS.map((id) => (
-                  <button type="button" key={id} onClick={() => update({ btArena: id })} aria-pressed={s.btArena === id} className={pick(s.btArena === id)}>
+                  <button type="button" key={id} onClick={() => update({ btArena: id })} aria-pressed={s.btArena === id} className={segCell(s.btArena === id)}>
                     {t(ARENA_OPTIONS[id].labelKey)}
                   </button>
                 ))}

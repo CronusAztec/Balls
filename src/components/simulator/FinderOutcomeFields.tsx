@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Tooltip from "./Tooltip";
-import { selectClass, sliderStyle, type Translate } from "./ControlPrimitives";
+import { selectClass, SliderRow, type Translate } from "./ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { effectiveBallCount } from "@/lib/teams";
 import { stringBattleBallName } from "@/lib/physics/modes/stringBattle"; // --- odd-string-battle ---
@@ -16,7 +16,6 @@ import { ESCAPE_AT_TOLERANCE_SEC, type FinderOutcomeKind } from "@/lib/simulatio
 import { barLineDistanceMs } from "@/lib/simulation/outcomes"; // --- loop-foundation ---
 import { houseSideNames } from "./sideHouse"; // --- plate-redesign ---
 import type { FinderProgress, FinderResult } from "@/lib/simulation/finder";
-import NumberField from "./NumberField"; // --- uncap-all --- a number field next to every numeric control
 
 /*
  * --- rigged --- The "Outcome" part of the Find Simulation panel (Simulator.tsx): what the found run must do – last the
@@ -191,12 +190,13 @@ export interface FinderOutcomeSelectProps {
  * The compact Outcome select in the Find Simulation panel's title row (so the classic panel keeps its height); nothing
  * when the run length is all the finder can search in this mode.
  */
-export function FinderOutcomeSelect({ outcomes, outcome, onOutcome, disabled, battle, territory, landClaim }: FinderOutcomeSelectProps) {
+// --- plate-redesign --- `rows`: a row of label and field, as the notes column beside the stage lays Find out (from 1024 px)
+export function FinderOutcomeSelect({ outcomes, outcome, onOutcome, disabled, battle, territory, landClaim, rows = false }: FinderOutcomeSelectProps & { rows?: boolean }) {
   const r = useTranslations("Rigged");
   if (outcomes.length === 0 || (outcomes.length === 1 && outcomes[0] === "duration")) return null;
   return (
-    <span className="ml-auto flex items-center gap-1 min-w-0" data-testid="finder-outcome">
-      <label className="text-xs font-bold uppercase tracking-wider text-ink-3 hidden sm:flex items-center shrink-0" htmlFor="find-outcome">
+    <span className={rows ? "flex min-h-10 min-w-0 items-center justify-between gap-3" : "ml-auto flex items-center gap-1 min-w-0"} data-testid="finder-outcome">
+      <label className={rows ? "flex shrink-0 items-center text-ink-2" : "eyebrow text-ink-3 hidden sm:flex items-center shrink-0"} htmlFor="find-outcome">
         {r("outcome")}
         <Tooltip text={r("outcomeTip")} />
       </label>
@@ -207,7 +207,7 @@ export function FinderOutcomeSelect({ outcomes, outcome, onOutcome, disabled, ba
         title={r(hintKey(outcome, battle, territory, landClaim))}
         disabled={disabled}
         onChange={(e) => onOutcome(e.target.value as FinderOutcomeKind)}
-        className="h-8 min-w-0 max-w-[11rem] px-2 bg-surface-2 text-ink text-xs rounded-md border border-line-strong focus:border-accent-dim cursor-pointer disabled:opacity-50 [@media(pointer:coarse)]:min-h-11" /* --- review fix (site-redesign) --- a 32 px target (44 px on touch) */
+        className={`${selectClass} h-8! min-w-0 max-w-[11rem] text-sm!`} /* --- review fix (site-redesign) --- a 32 px target (44 px on touch) */
       >
         {outcomes.map((kind) => (
           <option key={kind} value={kind}>
@@ -261,131 +261,32 @@ export default function FinderOutcomeFields({ outcome, escapeAt, onEscapeAt, win
       {/* --- fl-overhaul --- (Stage 5) the fewest lead changes, the wave the boss falls at */}
       {(outcome === "lead-changes" || outcome === "boss-falls-at" || outcome === "final-balls") /* --- brick-rebuild --- (final-balls: the fewest balls at the smash's end) */ && (
         <div className="space-y-1.5" data-testid="finder-count">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-count">
-              {r(outcome === "lead-changes" ? "leadChangesCount" : outcome === "final-balls" ? "finalBallsCount" : "bossWave")}
-            </label>
-            <span className="text-xs font-mono text-accent">{outcome === "lead-changes" || outcome === "final-balls" ? `≥ ${count}` : count}</span>
-          </div>
-          <input
-            id="find-count"
-            type="range"
-            min={countRange.min}
-            max={countRange.max}
-            step={countRange.step}
-            value={count}
-            disabled={disabled}
-            onChange={(e) => onCount?.(Number(e.target.value))}
-            aria-label={r(outcome === "lead-changes" ? "leadChangesCount" : outcome === "final-balls" ? "finalBallsCount" : "bossWave")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(count, countRange.min, countRange.max)}
-          />
-          <NumberField value={count} onCommit={(n) => onCount?.(Math.max(1, Math.round(n)))} label={r(outcome === "lead-changes" ? "leadChangesCount" : outcome === "final-balls" ? "finalBallsCount" : "bossWave")} range={countRange} rules={{ min: countRange.min, integer: true }} disabled={disabled} settingKey="findCount" />
+          <SliderRow plain id="find-count" settingKey="findCount" label={r(outcome === "lead-changes" ? "leadChangesCount" : outcome === "final-balls" ? "finalBallsCount" : "bossWave")} value={count} range={countRange} rules={{ min: countRange.min, integer: true }} onChange={(n) => onCount?.(Math.max(1, Math.round(n)))} disabled={disabled} note={outcome === "lead-changes" || outcome === "final-balls" ? "≥" : undefined} />
         </div>
       )}
       {(outcome === "escapes-at" || outcome === "resolves-at" || outcome === "both-low-at") /* --- orb-grid --- (--- fl-overhaul --- Stage 5: the cliffhanger's second) */ && (
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-escape-at">
-              {r(outcome === "resolves-at" ? "resolveAt" : outcome === "both-low-at" ? "bothLowAt" : "escapeAt")}
-            </label>
-            <span className="text-xs font-mono text-accent">
-              {escapeAt.toFixed(1)}s ±{ESCAPE_AT_TOLERANCE_SEC}s
-            </span>
-          </div>
-          <input
-            id="find-escape-at"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r(outcome === "resolves-at" ? "resolveAt" : outcome === "both-low-at" ? "bothLowAt" : "escapeAt")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r(outcome === "resolves-at" ? "resolveAt" : outcome === "both-low-at" ? "bothLowAt" : "escapeAt")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" /* --- uncap-all --- */ />
+          <SliderRow plain id="find-escape-at" settingKey="findEscapeAt" label={r(outcome === "resolves-at" ? "resolveAt" : outcome === "both-low-at" ? "bothLowAt" : "escapeAt")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note={`±${ESCAPE_AT_TOLERANCE_SEC}s`} />
         </div>
       )}
       {/* --- loop-foundation --- the fill's time limit (the escape slider's range and field) */}
       {outcome === "fills-by" && (
         <div className="space-y-1.5" data-testid="finder-fill-by">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-fill-by">
-              {r("fillBy")}
-            </label>
-            <span className="text-xs font-mono text-accent">≤ {escapeAt.toFixed(1)}s</span>
-          </div>
-          <input
-            id="find-fill-by"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("fillBy")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("fillBy")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-fill-by" settingKey="findEscapeAt" label={r("fillBy")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note="≤" />
         </div>
       )}
       {/* --- end loop-foundation --- */}
       {/* --- bead-hoops --- every bead up within a time limit (the escape slider's range and field) */}
       {outcome === "all-up-by" && (
         <div className="space-y-1.5" data-testid="finder-all-up-by">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-all-up-by">
-              {r("allUpBy")}
-            </label>
-            <span className="text-xs font-mono text-accent">≤ {escapeAt.toFixed(1)}s</span>
-          </div>
-          <input
-            id="find-all-up-by"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("allUpBy")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("allUpBy")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-all-up-by" settingKey="findEscapeAt" label={r("allUpBy")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note="≤" />
         </div>
       )}
       {/* --- end bead-hoops --- */}
       {/* --- chaos-fan --- the fan's split at a chosen second ± 0.5 s (the escape slider's range and field) */}
       {outcome === "diverges-at" && (
         <div className="space-y-1.5" data-testid="finder-diverge-at">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-diverge-at">
-              {r("divergeAt")}
-            </label>
-            <span className="text-xs font-mono text-accent">
-              {escapeAt.toFixed(1)}s ±{ESCAPE_AT_TOLERANCE_SEC}s
-            </span>
-          </div>
-          <input
-            id="find-diverge-at"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("divergeAt")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("divergeAt")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-diverge-at" settingKey="findEscapeAt" label={r("divergeAt")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note={`±${ESCAPE_AT_TOLERANCE_SEC}s`} />
           {/* --- low-findings-2 --- a target the fan can never meet (past its forward run): said plainly, never clamped */}
           {divergeTargetUnreachable(outcome, escapeAt, divergeLatestSec) && (
             <p className="text-xs text-danger leading-relaxed" role="alert" data-testid="finder-diverge-unreachable">
@@ -398,59 +299,19 @@ export default function FinderOutcomeFields({ outcome, escapeAt, onEscapeAt, win
       {/* --- ring-escape --- the first ring at a chosen second ± 0.5 s (the escape slider's range and field) */}
       {outcome === "ring-at" && (
         <div className="space-y-1.5" data-testid="finder-ring-at">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-ring-at">
-              {r("ringAt")}
-            </label>
-            <span className="text-xs font-mono text-accent">
-              {escapeAt.toFixed(1)}s ±{ESCAPE_AT_TOLERANCE_SEC}s
-            </span>
-          </div>
-          <input
-            id="find-ring-at"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("ringAt")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("ringAt")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-ring-at" settingKey="findEscapeAt" label={r("ringAt")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note={`±${ESCAPE_AT_TOLERANCE_SEC}s`} />
         </div>
       )}
       {/* --- end ring-escape --- */}
       {/* --- colour-sort --- the sort's time limit (the escape slider's range and field) and the colour to be sorted last */}
       {outcome === "sorted-by" && (
         <div className="space-y-1.5" data-testid="finder-sorted-by">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-sorted-by">
-              {r("sortedBy")}
-            </label>
-            <span className="text-xs font-mono text-accent">≤ {escapeAt.toFixed(1)}s</span>
-          </div>
-          <input
-            id="find-sorted-by"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("sortedBy")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("sortedBy")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-sorted-by" settingKey="findEscapeAt" label={r("sortedBy")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note="≤" />
         </div>
       )}
       {outcome === "last-colour" && (
         <div className="space-y-1.5" data-testid="finder-last-colour">
-          <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-last-colour">
+          <label className="flex items-center text-md text-ink-2" htmlFor="find-last-colour">
             {r("lastColourPick")}
           </label>
           <select id="find-last-colour" value={Math.min(winner, teamNames.length - 1)} disabled={disabled} onChange={(e) => onWinner(Number(e.target.value))} className={`${selectClass} text-sm disabled:opacity-50`}>
@@ -466,32 +327,13 @@ export default function FinderOutcomeFields({ outcome, escapeAt, onEscapeAt, win
       {/* --- brick-rebuild --- the smash's time limit for its last brick (the escape slider's range and field) */}
       {outcome === "bricks-cleared-by" && (
         <div className="space-y-1.5" data-testid="finder-cleared-by">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-cleared-by">
-              {r("clearedBy")}
-            </label>
-            <span className="text-xs font-mono text-accent">≤ {escapeAt.toFixed(1)}s</span>
-          </div>
-          <input
-            id="find-cleared-by"
-            type="range"
-            min={range.min}
-            max={range.max}
-            step={range.step}
-            value={escapeAt}
-            disabled={disabled}
-            onChange={(e) => onEscapeAt(Number(e.target.value))}
-            aria-label={r("clearedBy")}
-            className="w-full h-1.5 bg-surface-2 rounded-full appearance-none cursor-pointer disabled:opacity-50"
-            style={sliderStyle(escapeAt, range.min, range.max)}
-          />
-          <NumberField value={escapeAt} onCommit={onEscapeAt} label={r("clearedBy")} range={range} rules={{ min: range.min }} disabled={disabled} settingKey="findEscapeAt" />
+          <SliderRow plain id="find-cleared-by" settingKey="findEscapeAt" label={r("clearedBy")} value={escapeAt} range={range} rules={{ min: range.min }} onChange={onEscapeAt} disabled={disabled} display={`${escapeAt.toFixed(1)}s`} note="≤" />
         </div>
       )}
       {/* --- end brick-rebuild --- */}
       {(outcome === "winner" || outcome === "champion") /* (--- fl-overhaul --- Stage 5: a bracket's champion among its pinned entrants) */ && (
         <div className="space-y-1.5">
-          <label className="text-xs font-bold uppercase tracking-wider text-ink-3" htmlFor="find-winner">
+          <label className="flex items-center text-md text-ink-2" htmlFor="find-winner">
             {r(outcome === "champion" ? "championPick" : "winnerTeam")}
           </label>
           <select id="find-winner" value={Math.min(winner, teamNames.length - 1)} disabled={disabled} onChange={(e) => onWinner(Number(e.target.value))} className={`${selectClass} text-sm disabled:opacity-50`}>

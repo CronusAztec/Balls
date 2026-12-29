@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, Toggle, onBtn, selectClass, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { MAX_CUP_TITLE_LENGTH, RACE_CAMERAS, RACE_SHAPES, type RaceCamera, type RaceShape } from "@/lib/physics/modes/race";
 import { RACE_FEATURES, resolveRaceTrackSettings, type RaceFeature } from "@/lib/physics/raceTrack";
@@ -41,10 +41,9 @@ const FEATURE_LABELS: Record<RaceFeature, string> = {
   gates: "rcFeatureGates",
 };
 
-const pick = (active: boolean) => `px-1 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${active ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`;
 
 function GroupTitle({ children }: { children: string }) {
-  return <p className="pt-1 text-xs font-bold uppercase tracking-[0.16em] text-ink-3">{children}</p>;
+  return <p className="pt-1 text-sm font-medium text-ink-3">{children}</p>;
 }
 
 /** The cup kept in this browser (lib/raceCup.ts), re-rendering when a race is scored or the cup is reset. */
@@ -80,7 +79,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
     <div className="space-y-3 pt-2" data-testid="race-section">
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("rcTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("rcTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("rcDesc")}</p>
         </div>
       )}
@@ -88,13 +87,13 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       <Slider t={t} search={search} matches={matches} labelKey="rcRacers" tipKey="rcRacersTip" value={s.rcRacers} range={RANGES.rcRacers} onChange={(v) => update({ rcRacers: v, rcWinner: s.rcWinner >= v ? -1 : s.rcWinner })} display={String(s.rcRacers)} />
       <Searchable search={search} matches={matches} labelKey="rcShape">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rcShape")}
             <Tooltip text={t("rcShapeTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rcShape")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rcShape")}>
             {RACE_SHAPES.map((shape) => (
-              <button type="button" key={shape} onClick={() => update({ rcShape: shape })} aria-pressed={s.rcShape === shape} className={pick(s.rcShape === shape)}>
+              <button type="button" key={shape} onClick={() => update({ rcShape: shape })} aria-pressed={s.rcShape === shape} className={segCell(s.rcShape === shape)}>
                 {t(SHAPE_OPTIONS[shape].labelKey)}
               </button>
             ))}
@@ -104,7 +103,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && (
         <div className="flex flex-wrap gap-1" data-testid="race-roster">
           {roster.names.slice(0, s.rcRacers).map((name, i) => (
-            <span key={i} className="inline-flex items-center gap-1 rounded-md bg-surface-2/80 px-1.5 py-0.5 text-xs text-ink-2">
+            <span key={i} className="inline-flex items-center gap-1 text-sm text-ink-2">
               <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: roster.colors[i] }} />
               {roster.emoji[i] ? `${roster.emoji[i]} ` : ""}
               {name}
@@ -118,7 +117,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       <Slider t={t} search={search} matches={matches} labelKey="rcLaps" tipKey="rcLapsTip" value={s.rcLaps} range={RANGES.rcLaps} onChange={(v) => update({ rcLaps: v })} display={String(s.rcLaps)} />
       <Searchable search={search} matches={matches} labelKey="rcFeature">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="race-feature">
+          <label className="flex items-center text-md text-ink-2" htmlFor="race-feature">
             {t("rcFeature")}
             <Tooltip text={t("rcFeatureTip")} />
           </label>
@@ -134,13 +133,13 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && <GroupTitle>{t("rcGroupView")}</GroupTitle>}
       <Searchable search={search} matches={matches} labelKey="rcCamera">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("rcCamera")}
             <Tooltip text={t("rcCameraTip")} />
           </label>
-          <div className="grid grid-cols-2 gap-1" role="group" aria-label={t("rcCamera")}>
+          <div className={`${segBox} grid grid-cols-2`} role="group" aria-label={t("rcCamera")}>
             {RACE_CAMERAS.map((camera) => (
-              <button type="button" key={camera} onClick={() => update({ rcCamera: camera })} aria-pressed={s.rcCamera === camera} className={pick(s.rcCamera === camera)}>
+              <button type="button" key={camera} onClick={() => update({ rcCamera: camera })} aria-pressed={s.rcCamera === camera} className={segCell(s.rcCamera === camera)}>
                 {t(CAMERA_OPTIONS[camera].labelKey)}
               </button>
             ))}
@@ -161,7 +160,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
         <>
           <Searchable search={search} matches={matches} labelKey="rcCupTitle">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2" htmlFor="race-cup-title">
+              <label className="flex items-center text-md text-ink-2" htmlFor="race-cup-title">
                 {t("rcCupTitle")}
                 <Tooltip text={t("rcCupTitleTip")} />
               </label>
@@ -173,7 +172,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
                 onChange={(e) => update({ rcCupTitle: Array.from(e.target.value).slice(0, MAX_CUP_TITLE_LENGTH).join("") })}
                 placeholder={t(CUP_TITLE_KEYS[s.rcFeature])}
                 aria-label={t("rcCupTitle")}
-                className="w-full px-3 py-2 bg-surface-2 text-ink rounded-lg border border-line-strong focus:border-accent-dim placeholder:text-ink-3 text-sm"
+                className="w-full px-3 py-2 bg-transparent text-ink rounded border border-line-strong hover:border-ink focus:border-ink placeholder:text-ink-3 text-sm"
               />
             </div>
           </Searchable>
@@ -182,7 +181,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
               <p className="text-xs text-ink-3 leading-relaxed" data-testid="race-cup-summary">
                 {cupHere && cupHere.races > 0 && leader >= 0 ? t("rcCupSummary", { races: cupHere.races, name: roster.names[leader], points: cupHere.points[leader] }) : t("rcCupEmpty")}
               </p>
-              <button type="button" onClick={() => raceCupStore.reset()} disabled={!cup} className="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium bg-surface-2 text-ink-2 hover:bg-surface-3 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              <button type="button" onClick={() => raceCupStore.reset()} disabled={!cup} className="shrink-0 px-2.5 py-1 rounded-md text-xs font-medium border border-line-strong text-ink-2 hover:border-ink hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
                 {t("rcCupReset")}
               </button>
             </div>
@@ -192,7 +191,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
       {!search && <GroupTitle>{t("rcGroupRig")}</GroupTitle>}
       <Searchable search={search} matches={matches} labelKey="rcWinner">
         <div className="space-y-2">
-          <label className="text-sm font-medium text-ink-2" htmlFor="race-winner">
+          <label className="flex items-center text-md text-ink-2" htmlFor="race-winner">
             {t("rcWinner")}
             <Tooltip text={t("rcWinnerTip")} />
           </label>

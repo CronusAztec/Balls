@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
-import { IconCheck, IconClose, IconDownload, IconLink, IconUpload } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconCopy, IconDownload, IconUpload } from "@/components/ui/icons";
 import { fastExportDoneLine, type FastExportState } from "../sections/FastExportSection";
 import { downloadExport } from "@/lib/recording/fastRender";
 import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
 import { formatBytes } from "@/lib/project";
-import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { modeNeighbours, OPEN_SETTING_EVENT } from "@/lib/siteDesign";
+import { StageModeContext, stepToMode } from "./StageStrip";
 
 /*
  * --- export-result --- (round four S2.2) What a finished clip offers, the same on every screen: a fast export and Record Video
@@ -31,6 +32,10 @@ import { OPEN_SETTING_EVENT } from "@/lib/siteDesign";
  * through the reducer below): an old result hid the next run's end on a phone and lay over its canvas on a laptop. Where the
  * row cuts the done line short (a phone, a narrow card) a tap on the words shows it whole. Close from the keyboard hands the
  * focus back to the control that made the clip, or to the bar's Fast export, never to the page.
+ * --- plate-redesign --- From 1024 px it stands in the notes column (`column`): the frame beside it is the clip's own plate and
+ * nothing lies over the picture. The file's name, two ruled rows (its length and size, how it was made), Download again
+ * (solid once the run is over, when no other button in view is: `lead`) and the other ways on as text links. It takes the run
+ * end's place there, as it takes the dock's on a phone, and gives it back once closed. Below 1024 px it is the one row it was.
  */
 
 type FastDone = Extract<FastExportState, { status: "done" }>;
@@ -95,7 +100,7 @@ export function exportResultReducer(state: ExportResultState | null, action: Exp
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
 
 /** The result of the last clip. `onCopyLink` null: the page's settings are no longer the clip's, so no link can replay it. */
-export default function ExportResult({ result, onCopyLink, onClose }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void }) {
+export default function ExportResult({ result, onCopyLink, onClose, column = false, lead = false, onNewRun = null, next = false }: { result: ExportResultState; onCopyLink: (() => void) | null; onClose: () => void; /** --- plate-redesign --- in the notes column, from 1024 px */ column?: boolean; /** Download again is the one solid button (the bar's is not) */ lead?: boolean; /** The run has ended with its seed pinned: New run, as the run end offers it (null: not) */ onNewRun?: (() => void) | null; /** The run has ended: Next mode, as the run end offers it */ next?: boolean }) {
   const t = useTranslations("FastExport");
   const sim = useTranslations("Simulator");
   const controls = useTranslations("Controls");
@@ -140,6 +145,62 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
       to?.focus({ preventScroll: true });
     });
   };
+  // --- plate-redesign --- (in the notes column the result stands where the run's end does: its New run and Next mode stay)
+  const studio = useTranslations("SiteRedesign.studio");
+  const modes = useTranslations("Modes");
+  const mode = useContext(StageModeContext);
+  const after = next && mode ? (modeNeighbours(mode)?.next ?? null) : null;
+  const publish = () => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }));
+  // --- plate-redesign --- (the notes column: the same words, buttons and order, ruled rows and text links)
+  if (column) {
+    const link = "text-link cursor-pointer text-left text-sm";
+    return (
+      <div ref={root} tabIndex={-1} className="export-result-notes" role="status" data-testid="fast-export-result" data-export-source={result.source}>
+        <div className="export-result-text">
+          <p className="export-result-name" data-testid="fast-export-file" title={result.name}>
+            <span className="export-result-base">{result.name.slice(0, dot)}</span>
+            <span className="shrink-0">{result.name.slice(dot)}</span>
+          </p>
+          <p className="export-result-sub">
+            <span className="export-result-meta num">
+              {result.durationSec !== null && `${one(result.durationSec)} s · `}
+              {speeds && `${speeds} · `}
+              {formatBytes(result.bytes)}
+              {result.watermarked !== false && <WatermarkBadge compact quiet /* (the foot line under the bar says it in words) */ />}
+            </span>
+          </p>
+          {line && <p className="export-result-line">{line}</p>}
+        </div>
+        <Button block size="md" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} icon={<IconDownload size={16} />} data-testid="export-result-save">
+          {t("resultSave")}
+        </Button>
+        <div className="run-end-links">
+          {onCopyLink && (
+            <button type="button" onClick={onCopyLink} className={link} data-testid="export-result-copy">
+              {sim("copyRunLink")}
+            </button>
+          )}
+          <button type="button" onClick={publish} className={link} data-testid="fast-export-publish">
+            {controls("publish")}
+          </button>
+          <button type="button" onClick={close} className={link} data-testid="export-result-close">
+            {t("resultClose")}
+          </button>
+          {/* (last: Save, Copy link, Publish and Close keep their order for the Tab key) */}
+          {onNewRun && (
+            <button type="button" onClick={onNewRun} title={sim("newRunTip")} className={link}>
+              {sim("newRun")}
+            </button>
+          )}
+          {after && mode && (
+            <button type="button" onClick={() => stepToMode(after, mode)} className={link} data-testid="export-result-next">
+              {studio("nextMode", { name: modes(`${after}.name`) })}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div ref={root} tabIndex={-1} className="export-result" role="status" data-testid="fast-export-result" data-export-source={result.source} data-whole={whole || undefined}>
       <IconCheck size={16} className="export-result-tick text-ok" />
@@ -160,7 +221,7 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
         </p>
       </div>
       <div className="export-result-actions">
-        <Button size="sm" variant="secondary" onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
+        <Button size="sm" variant={lead ? "primary" : "secondary"} onClick={() => downloadExport(result.blob, result.extension)} aria-label={t("resultSave")} title={t("resultSave")} icon={<IconDownload size={16} />} className={icon} data-testid="export-result-save" />
         {onCopyLink && (
           <Button
             size="sm"
@@ -171,12 +232,12 @@ export default function ExportResult({ result, onCopyLink, onClose }: { result: 
             }}
             aria-label={sim("copyRunLink")}
             title={sim("copyRunLink")}
-            icon={copied ? <IconCheck size={16} className="text-accent" /> : <IconLink size={16} />}
+            icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconCopy size={16} />}
             className={icon}
             data-testid="export-result-copy"
           />
         )}
-        <Button size="sm" variant="secondary" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SETTING_EVENT, { detail: "publish" }))} aria-label={controls("publish")} title={controls("publish")} icon={<IconUpload size={16} />} className="shrink-0 [@media(pointer:coarse)]:min-w-11" data-testid="fast-export-publish">
+        <Button size="sm" variant="secondary" onClick={publish} aria-label={controls("publish")} title={controls("publish")} icon={<IconUpload size={16} />} className="shrink-0 [@media(pointer:coarse)]:min-w-11" data-testid="fast-export-publish">
           <span data-result-word="">{controls("publish")}</span>
         </Button>
         <Button size="sm" variant="ghost" onClick={close} aria-label={t("resultClose")} title={t("resultClose")} icon={<IconClose size={16} />} className={icon} data-testid="export-result-close" />

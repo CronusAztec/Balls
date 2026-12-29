@@ -277,26 +277,26 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
 
   const selected = fromLink || unreadable ? "" : resolved.catalogId;
   const gamesLabel = useId();
-  const gameButton = "w-full text-left px-2.5 py-1.5 rounded-lg transition-all cursor-pointer bg-surface-2/60 hover:bg-surface-3/70";
+  const gameButton = "w-full text-left px-2.5 py-1.5 rounded transition-colors cursor-pointer hover:bg-surface-2";
 
   return (
     <div className="space-y-3 pt-2" data-testid="blueprint" data-blueprint-catalog={resolved.catalogId} data-blueprint-link={fromLink ? "1" : "0"}>
       {!search && (
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("blTitle")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("blTitle")}</p>
           <p className="text-xs text-ink-3 leading-relaxed">{t("blDesc")}</p>
         </div>
       )}
       {/* --- the catalog: every game with its one-line pitch (a game of a link sits on top while it plays) */}
       <Searchable search={search} matches={matches} labelKey="blPreset">
         <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink-2" id={gamesLabel}>
+          <p className="text-sm font-medium text-ink-3" id={gamesLabel}>
             {t("blPreset")}
           </p>
           <div role="group" aria-labelledby={gamesLabel} className="grid gap-1" data-testid="blueprint-catalog" data-value={selected}>
             {fromLink && (
               <div className={`${gameButton} ring-2 ring-accent cursor-default`} aria-current="true" data-testid="blueprint-game-link">
-                <span className="block text-sm font-semibold text-accent leading-tight">{base.meta.name || t("blFromLink")}</span>
+                <span className="block text-sm font-semibold text-ink leading-tight">{base.meta.name || t("blFromLink")}</span>
                 <span className="block text-xs text-ink-3 leading-snug">{t("blFromLink")}</span>
               </div>
             )}
@@ -311,7 +311,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
                   className={`${gameButton} ${on ? "ring-2 ring-accent" : "ring-1 ring-transparent"}`}
                   data-testid={`blueprint-game-${id}`}
                 >
-                  <span className={`block text-sm leading-tight ${on ? "font-semibold text-accent" : "font-medium text-ink"}`}>{catalogKey(id, "name") ?? id}</span>
+                  <span className={`block text-sm leading-tight ${on ? "font-semibold text-ink" : "text-ink-2"}`}>{catalogKey(id, "name") ?? id}</span>
                   <span className="block text-xs text-ink-3 leading-snug">{catalogKey(id, "line") ?? ""}</span>
                 </button>
               );
@@ -320,7 +320,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
         </div>
       </Searchable>
       {!search && (
-        <div className="space-y-1 rounded-lg bg-surface-2/50 border border-line-strong/40 px-2.5 py-2" data-testid="blueprint-about">
+        <div className="space-y-1 border-y border-line py-2.5" data-testid="blueprint-about">
           <p className="text-sm font-semibold text-ink">{name}</p>
           {description && <p className="text-xs text-ink-2 leading-relaxed">{description}</p>}
           {fromLink && <p className="text-xs text-ink-3">{t("blLinkNote")}</p>}
@@ -358,7 +358,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       {/* --- How it plays: the arena, the start, every rule and the ending, in plain words */}
       {!search && (
         <div className="space-y-1" data-testid="blueprint-how">
-          <p className="text-xs font-bold uppercase tracking-wider text-ink-2">{t("blHow")}</p>
+          <p className="text-sm font-medium text-ink-3">{t("blHow")}</p>
           <ul className="space-y-1 wrap-anywhere">
             {summary.map((line, i) => (
               <li key={i} className="text-xs text-ink-2 leading-relaxed">
@@ -370,10 +370,10 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       )}
       {!search && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button type="button" onClick={running ? stopCheck : runCheck} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="blueprint-check" data-running={running ? "1" : "0"}>
+          <button type="button" onClick={running ? stopCheck : runCheck} className="px-2 py-1 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="blueprint-check" data-running={running ? "1" : "0"}>
             {running ? t("blCheckStop") : t("blCheck")}
           </button>
-          <button type="button" onClick={() => void copyLink()} className="px-2 py-1 rounded-md bg-surface-2 text-ink-2 hover:bg-surface-3 cursor-pointer" data-testid="blueprint-copy">
+          <button type="button" onClick={() => void copyLink()} className="px-2 py-1 rounded-md border border-line-strong text-ink-2 hover:border-ink hover:text-ink cursor-pointer" data-testid="blueprint-copy">
             {copy === "copied" ? t("blCopied") : t("blCopyLink")}
           </button>
           <span role="status" aria-live="polite" className="text-ink-3" data-testid="blueprint-check-progress">
@@ -387,7 +387,7 @@ export default function BlueprintSection({ t, search, matches, settings: s, upda
       {!search && copy === "failed" && (
         <div className="space-y-1" data-testid="blueprint-copy-failed">
           <p className="text-xs text-warn">{t("blCopyFailed")}</p>
-          <input type="text" readOnly value={copiedLink} aria-label={t("blLinkField")} onFocus={(e) => e.currentTarget.select()} className="w-full px-2 py-1 rounded-md bg-surface-2 text-xs text-ink-2 font-mono" data-testid="blueprint-link-field" />
+          <input type="text" readOnly value={copiedLink} aria-label={t("blLinkField")} onFocus={(e) => e.currentTarget.select()} className="w-full px-2.5 py-1.5 rounded-md border border-line-strong bg-transparent text-xs text-ink-2 num" data-testid="blueprint-link-field" />
         </div>
       )}
       {!search && (

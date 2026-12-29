@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, Slider, SliderTrack, Toggle, onBtn, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { dropZone, Searchable, Slider, Toggle, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import { PAINT_BEAT_SOURCES } from "@/lib/physics/picturePaint";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { IconClose, IconUpload } from "@/components/ui/icons"; // --- site-redesign ---
-import NumberField from "../NumberField"; // --- uncap-all --- a number field next to every numeric control
-import { rulesForRange } from "../unlimitedSlider"; // --- uncap-all ---
 
 /** The picture uploaded in this session (a data: URL kept in memory, like the custom ball image). */
 export interface PaintPictureInfo {
@@ -76,13 +74,13 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
       )}
       <Searchable search={search} matches={matches} labelKey="picturePaint">
         <div className="space-y-3">
-          <label className="text-sm font-medium text-ink-2">
+          <label className="flex items-center text-md text-ink-2">
             {t("picturePaint")}
             <Tooltip text={t("picturePaintTip")} />
           </label>
           <p className="text-xs text-ink-3 leading-relaxed">{t("picturePaintDesc")}</p>
           {picture ? (
-            <div className="flex items-center gap-3 px-3 py-2 bg-surface-2/60 rounded-lg border border-line-strong/60" data-testid="paint-picture">
+            <div className="flex items-center gap-3 px-3 py-2 rounded border border-line" data-testid="paint-picture">
               <div
                 className="flex-shrink-0 rounded-full"
                 style={{ width: 40, height: 40, backgroundImage: `url(${picture.url})`, backgroundSize: "cover", backgroundPosition: "center", boxShadow: "0 0 8px rgba(147, 209, 25, 0.35)" }}
@@ -108,11 +106,9 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
                 const file = e.dataTransfer.files?.[0];
                 if (file) onUpload(file);
               }}
-              className={`flex items-center justify-center gap-2 w-full px-4 py-3 rounded-lg font-medium transition-all text-xs cursor-pointer border border-dashed ${
-                drag ? `bg-accent/10 border-accent text-accent scale-[1.02]` : "bg-surface-2 border-line-strong text-ink-2 hover:bg-surface-3 hover:border-ink-3"
-              }`}
+              className={dropZone(drag)}
             >
-              <IconUpload size={20} className={drag ? "text-accent" : "text-ink-3"} />
+              <IconUpload size={16} className="shrink-0 text-ink-3" />
               <span className="font-semibold">{drag ? t("dropPictureHere") : t("choosePictureFile")}</span>
               <input
                 id="paint-picture-input"
@@ -147,34 +143,25 @@ export default function PicturePaintSection({ t, search, matches, settings: s, u
         <>
           <Searchable search={search} matches={matches} labelKey="paintBeatSource">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-ink-2">{t("paintBeatSource")}</label>
-              <div className="flex gap-1" role="group" aria-label={t("paintBeatSource")}>
+              <label className="flex items-center text-md text-ink-2">{t("paintBeatSource")}</label>
+              <div className={`${segBox} flex`} role="group" aria-label={t("paintBeatSource")}>
                 {PAINT_BEAT_SOURCES.map((source) => (
                   <button
                     type="button"
                     key={source}
                     onClick={() => update({ paintBeatSource: source })}
                     aria-pressed={s.paintBeatSource === source}
-                    className={`flex-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${s.paintBeatSource === source ? onBtn : "bg-surface-2 text-ink-2 hover:bg-surface-3"}`}
+                    className={`flex-1 ${segCell(s.paintBeatSource === source)}`}
                   >
                     {source === "song" ? `${t("paintBeatSourceSong")}` : `${t("paintBeatSourceBpm")}`}
                   </button>
                 ))}
               </div>
-              <p className={`text-xs leading-relaxed ${beat.bpm !== null && beat.bpm > 0 && !beat.analyzing ? "text-accent" : "text-ink-3"}`} data-testid="paint-detected-bpm" role="status">
+              <p className={`text-xs leading-relaxed ${beat.bpm !== null && beat.bpm > 0 && !beat.analyzing ? "text-ink" : "text-ink-3"}`} data-testid="paint-detected-bpm" role="status">
                 {beatStatus}
               </p>
               {(s.paintBeatSource === "bpm" || !!search) && (
-                <>
-                  <label className="text-sm font-medium text-ink-2 flex items-center justify-between mt-1">
-                    <span>{t("paintManualBpm")}</span>
-                    <span className="text-ink-3">{s.bpm}</span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <SliderTrack settingKey="bpm" label={t("paintManualBpm")} value={s.bpm} range={RANGES.bpm} onChange={(v) => update({ bpm: v })} /* --- unlimited-sizes --- */ />
-                    <NumberField value={s.bpm} onCommit={(v) => update({ bpm: v })} label={t("paintManualBpm")} range={RANGES.bpm} rules={rulesForRange(RANGES.bpm)} settingKey="bpm" /* --- uncap-all --- */ />
-                  </div>
-                </>
+                <SliderRow settingKey="bpm" label={t("paintManualBpm")} value={s.bpm} range={RANGES.bpm} onChange={(v) => update({ bpm: v })} />
               )}
             </div>
           </Searchable>

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
 import { IconBolt } from "@/components/ui/icons"; // --- site-redesign ---
-import { Searchable, offBtn, onBtn, type Matcher, type Translate } from "../ControlPrimitives";
+import { Searchable, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { FAST_EXPORT_FPS, FAST_EXPORT_RANGES, realtimeFactor, resolveFastExportFps, type FastExportPhase } from "@/lib/recording/fastRenderPlan";
 import NumberField from "../NumberField"; // --- uncap-all ---
 import WatermarkBadge from "@/components/billing/WatermarkBadge"; // --- free-watermark --- (was the paywall's lock: everyone renders, watermarked without Pro)
@@ -114,7 +114,8 @@ export function cancelOnEscape(onCancel: () => void) {
  * keyboard dropped the focus to the page, and it stayed there after the export: the one that comes takes the focus from
  * the one that held it as it went (without a scroll). A press whose button did not hold the focus changes nothing.
  */
-export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord }: FastExportPanelProps & { labelClassName?: string; labelWord?: string }) {
+// --- plate-redesign --- `size` and `badge`: from 1024 px the bar's buttons are 40 px high and carry no badge (Simulator.tsx: the foot line says it)
+export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord, size = "sm", badge = true }: FastExportPanelProps & { labelClassName?: string; labelWord?: string; size?: "sm" | "md"; badge?: boolean }) {
   const t = useTranslations("FastExport");
   const running = state.status === "running";
   const pct = running ? Math.round(100 * state.progress) : 0;
@@ -184,23 +185,23 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
       ref={rootRef /* --- phone-studio --- */}
     >
       {running ? (
-        <div className="flex h-8 min-w-0 max-w-full items-center gap-2 rounded-md border border-line bg-surface-2 pl-2.5 pr-1 [@media(pointer:coarse)]:h-11" title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
-          <IconBolt size={16} className="shrink-0 text-accent" />
+        <div className={`flex ${size === "md" ? "h-10" : "h-8"} min-w-0 max-w-full items-center gap-2 rounded border border-line-strong pl-2.5 pr-1 [@media(pointer:coarse)]:h-11`} title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
+          <IconBolt size={16} className="shrink-0 text-ink-2" />
           <span className="num min-w-0 max-w-[11rem] truncate text-xs text-ink-2">{label}</span>
-          <div className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-            <div className="h-full rounded-full bg-accent transition-[width] duration-150" style={{ width: `${pct}%` }} />
+          <div className="h-0.5 w-16 shrink-0 overflow-hidden bg-surface-3" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
           </div>
           <span className="num w-9 shrink-0 text-right text-xs text-ink">{pct}%</span>
           {/* (on a touch screen as tall as the readout, its 1 px lines included) */}
-          <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onCancel} onKeyDown={cancelOnEscape(onCancel) /* --- export-escape --- */} className="h-6 shrink-0 rounded-[5px] px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
+          <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onCancel} onKeyDown={cancelOnEscape(onCancel) /* --- export-escape --- */} className="h-6 shrink-0 rounded px-2 text-xs font-medium text-ink-2 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:-my-px [@media(pointer:coarse)]:h-11">
             {t("cancel")}
           </button>
         </div>
       ) : (
-        <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size: "sm" })}>
+        <button type="button" ref={passFocus /* --- fast-export-focus --- */} onClick={onStart} disabled={disabled || handPlay} title={t("buttonTip")} className={buttonClass({ variant: "secondary", size })}>
           <IconBolt size={16} />
           <span className={labelClassName} data-word={labelWord /* --- transport-words --- */}>{t("button")}</span>
-          <WatermarkBadge compact /* --- free-watermark --- */ />
+          <WatermarkBadge compact quiet={!badge} /* --- free-watermark --- */ />
         </button>
       )}
     </div>
@@ -229,12 +230,12 @@ export function FastExportFpsControl({ t, search, matches, settings: s, update, 
   return (
     <Searchable search={search} matches={matches} labelKey="fastExportFps">
       <div className="space-y-2">
-        <span className="text-sm font-medium text-ink-2 flex items-center">
+        <span className="text-md text-ink-2 flex items-center">
           {t("fastExportFps")}
           <Tooltip text={t("fastExportFpsTip")} />
         </span>
         <div className="flex items-center gap-2">
-          <div className="grid flex-1 grid-cols-2 gap-2" role="group" aria-label={t("fastExportFps")}>
+          <div className={`${segBox} grid flex-1 grid-cols-2`} role="group" aria-label={t("fastExportFps")}>
             {FAST_EXPORT_FPS.map((value) => (
               <button
                 key={value}
@@ -242,7 +243,7 @@ export function FastExportFpsControl({ t, search, matches, settings: s, update, 
                 disabled={disabled}
                 onClick={() => update({ fastExportFps: value })}
                 aria-pressed={fps === value}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${fps === value ? onBtn : offBtn}`}
+                className={segCell(fps === value)}
               >
                 {t(value === 30 ? "fastExportFps30" : "fastExportFps60")}
               </button>
