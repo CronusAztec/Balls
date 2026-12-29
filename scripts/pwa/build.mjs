@@ -28,8 +28,12 @@ export const SHELL_PAGES = ["", "simulator"];
  * failed fetch fails the whole install; version.json / build.txt change with every build and say nothing the app needs offline).
  */
 export const NOT_PRECACHED = new Set(["og.png", "robots.txt", "sitemap.xml", "404.html", SW_FILE, "version.json", "build.txt", "_headers", "_redirects"]);
-/** Folders of the same kind: the per-page social cards (og/…) and the press kit's downloads (press/…). */
-export const NOT_PRECACHED_PREFIXES = ["og/", "press/"];
+/**
+ * Folders of the same kind: the per-page social cards (og/…) and the press kit's downloads (press/…). --- plate-redesign --- And the mode
+ * pages' own pictures, the tall ones of three languages and the large ones, up to 11 MB in all: those pages are cached when they are opened, and so are
+ * the pictures on them, while the 480 px card pictures (modes/<id>.webp) stay on the list for the studio and the walls.
+ */
+export const NOT_PRECACHED_PREFIXES = ["og/", "press/", "modes/tall/", "modes/large/"];
 /** Files larger than this are cached when first used instead of on install. */
 export const MAX_PRECACHE_FILE_BYTES = 4 * 1024 * 1024;
 /** --- precache-split --- The critical files (what the worker's install downloads, 0.8 MB unpacked today, about a fifth of that on the wire) may not grow beyond this: the build stops instead. */

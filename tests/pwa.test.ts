@@ -174,8 +174,8 @@ describe("precache list and version", () => {
     expect(list).toContain("favicon.ico");
     expect(selectPrecache(["og.png", "og-card.png", "ogre/x.png", "pressed/x.png", "icons/_headers.png", "sub/_headers", "sub/version.json"], { locales: [], sizes: {} })).toEqual(["og-card.png", "ogre/x.png", "pressed/x.png", "icons/_headers.png", "sub/_headers", "sub/version.json"]);
     expect([...NOT_PRECACHED].sort()).toEqual(["404.html", "_headers", "_redirects", "build.txt", "og.png", "robots.txt", "sitemap.xml", "sw.js", "version.json"]);
-    expect(NOT_PRECACHED_PREFIXES).toEqual(["og/", "press/"]);
-    expect(["_headers", "_redirects", "version.json", "build.txt", "og/a.png", "og/en/b.png", "press/c.pdf"].every(isNotPrecached)).toBe(true);
+    expect(NOT_PRECACHED_PREFIXES).toEqual(["og/", "press/", "modes/tall/", "modes/large/"]);
+    expect(["_headers", "_redirects", "version.json", "build.txt", "og/a.png", "og/en/b.png", "press/c.pdf", "modes/tall/pl/classic.webp", "modes/large/classic.webp"].every(isNotPrecached)).toBe(true);
     expect(["og-card.png", "ogre/x.png", "modes/classic.webp"].some(isNotPrecached)).toBe(false);
   });
 
