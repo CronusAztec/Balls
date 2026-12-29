@@ -27934,11 +27934,12 @@ await smokeBlock("preview-pause", async () => {
   );
 
   // --- plate-redesign --- a phone's visit costs the page alone: the plate rests on its still picture, with the hook and the count
-  // set over it, and the engine (over 2 MB of script) is fetched at the first scroll, or at a press of Play
+  // set over it, and the engine (over 2 MB of script) is fetched at the first scroll, or at a press of Play (on a tablet, whose
+  // first screen holds the slate: on a phone the way to Play is a scroll already)
   const rest = [];
-  for (const ask of ["scroll", "press"]) {
-    const run = { ask };
-    const { c, p } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  for (const [ask, width, height] of [["scroll", 390, 844], ["press", 820, 1180]]) {
+    const run = { ask, size: `${width}x${height}` };
+    const { c, p } = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
     try {
       let scripts = 0;
       const sizes = [];
@@ -27960,6 +27961,7 @@ await smokeBlock("preview-pause", async () => {
       run.live = await drawn(p);
       await p.waitForTimeout(400);
       await Promise.all(sizes);
+      run.scrolled = await p.evaluate(() => Math.round(window.scrollY));
       run.after = Math.round(scripts / 1024);
       run.running = await stateOf(p);
     } catch (err) {
@@ -27970,8 +27972,8 @@ await smokeBlock("preview-pause", async () => {
     rest.push(run);
   }
   check(
-    "preview-pause: a phone (390 × 844) that opens the landing page and touches nothing fetches at most 1,000 KB of script in 6 s and shows the run's first frame as a still, with its count and a Play button; the first scroll, or a press of Play, fetches the engine and plays it",
-    rest.every((r) => !r.error && r.scripts > 200 && r.scripts <= 1000 && r.state?.badge === "Preview" && r.state.pressed === "true" && r.state.caption === "Classic" && !r.state.canvas && r.still.picture === "home/hero-classic.webp" && r.still.count === "ringsleft7/7" && r.still.clock.startsWith("0:00") && r.live && r.after > r.scripts + 1000 && r.running?.badge === heroWords.en.live && r.running.pressed === "false"),
+    "preview-pause: a phone (390 × 844) or a tablet (820 × 1180) that opens the landing page and touches nothing fetches at most 1,000 KB of script in 6 s and shows the run's first frame as a still, with its count and a Play button; the first scroll, or a press of Play without one, fetches the engine and plays it",
+    rest.every((r) => !r.error && r.scripts > 200 && r.scripts <= 1000 && r.state?.badge === "Preview" && r.state.pressed === "true" && r.state.caption === "Classic" && !r.state.canvas && r.still.picture === "home/hero-classic.webp" && r.still.count === "ringsleft7/7" && r.still.clock.startsWith("0:00") && r.live && (r.ask === "scroll" ? r.scrolled > 0 : r.scrolled === 0) && r.after > r.scripts + 1000 && r.running?.badge === heroWords.en.live && r.running.pressed === "false"),
     `(${JSON.stringify(rest)})`,
   );
 
