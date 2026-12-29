@@ -645,6 +645,7 @@ export class OrbGridLayer {
   // --- plate-redesign --- the middle of the field's height in the house look (at unit focal length), and what it was measured for
   private reachGen = -1;
   private reachElevation = NaN;
+  private reachTurn = Infinity;
   private reachMid = 0;
   // --- plate-redesign --- the house look's colours for the view's palette (flat discs, and the points level's packed words)
   houseBall?: string;
@@ -1045,25 +1046,30 @@ export class OrbGridLayer {
 
   /**
    * --- plate-redesign --- The house look: the field in the middle of the square, between the highest any orb ever comes and
-   * the slab's near corner. (The fit above keeps a line of the old HUD's height over it, and holds a place at the far edge for
-   * the highest hop, which is not there.) Measured on each orb's distance from the middle, so a turn of the field and the
-   * orbit leave it where it is.
+   * the slab's near edge. (The fit above keeps a line of the old HUD's height over it, and holds a place at the far edge for
+   * the highest hop, which is not there.) Measured on the field as it stands turned; where the camera orbits, on each orb's
+   * distance from the middle, so the orbit leaves the field where it is.
    */
   private centreHouse(cam: OrbCamera, view: OrbGridView, height: number) {
     const L = view.layout!;
+    const s = view.settings;
     const hop = view.model === "rhythm" ? view.apex : view.drop;
-    if (this.reachGen !== view.generation || this.reachElevation !== view.settings.elevation) {
+    const turn = s.orbit ? NaN : s.rotation;
+    if (this.reachGen !== view.generation || this.reachElevation !== s.elevation || !Object.is(this.reachTurn, turn)) {
       this.reachGen = view.generation;
-      this.reachElevation = view.settings.elevation;
+      this.reachElevation = s.elevation;
+      this.reachTurn = turn;
+      // (a point's height on the screen at unit focal length: `y` away from the camera, `z` over the slab)
+      const at = (y: number, z: number) => (y * cam.sinE + z * cam.cosE) / Math.max(1e-6, y * cam.cosE - z * cam.sinE + cam.distance);
       let up = -Infinity;
+      let down = Infinity;
       for (let i = 0; i < L.count; i++) {
-        const y = Math.hypot(L.x[i], L.y[i]);
-        const z = hop[i] + 2 * view.radius[i];
-        up = Math.max(up, (y * cam.sinE + z * cam.cosE) / Math.max(1e-6, y * cam.cosE - z * cam.sinE + cam.distance));
+        const far = Math.hypot(L.x[i], L.y[i]);
+        const y = s.orbit ? far : L.x[i] * cam.sinA + L.y[i] * cam.cosA;
+        up = Math.max(up, at(y, hop[i] + 2 * view.radius[i]));
+        down = Math.min(down, at((s.orbit ? -far : y) * (far > 0 ? 1 + SLAB_MARGIN / far : 1), -SLAB_THICKNESS));
       }
-      const near = L.radius + SLAB_MARGIN;
-      const down = (-near * cam.sinE - SLAB_THICKNESS * cam.cosE) / Math.max(1e-6, -near * cam.cosE + SLAB_THICKNESS * cam.sinE + cam.distance);
-      this.reachMid = Number.isFinite(up) ? (up + down) / 2 : 0;
+      this.reachMid = L.count > 0 ? (up + down) / 2 : 0;
     }
     cam.cy = height / 2 + cam.focal * this.reachMid;
   }

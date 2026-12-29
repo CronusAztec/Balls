@@ -507,6 +507,13 @@ describe("Bouncing Orbs in the house look", () => {
       let top = Infinity;
       for (let i = 0; i < view.count; i++) top = Math.min(top, projectPoint(cam, view.layout!.x[i], view.layout!.y[i], hop[i] + 2 * view.radius[i], pt).y);
       expect(top, turn).toBeGreaterThan(0);
+      // a field that stands still has as much of the square over its highest hop as under the slab (drawn from its outermost orbs)
+      if (!turn.includes("ogO")) {
+        let low = -Infinity;
+        for (let i = 0; i < view.count; i++) low = Math.max(low, projectPoint(cam, view.layout!.x[i], view.layout!.y[i], -0.05, pt).y);
+        expect(SIDE - low - top, turn).toBeGreaterThan(0);
+        expect(SIDE - low - top, turn).toBeLessThan(0.04 * SIDE); // (the slab's margin past them)
+      }
       endHouse();
       expect(layer.camera(view, SIDE, SIDE, 0).cy, turn).toBe(own); // (every other look has the camera it had)
     }
