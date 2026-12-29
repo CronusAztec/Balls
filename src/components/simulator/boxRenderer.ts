@@ -646,10 +646,12 @@ export function drawBoxHouseShapes(ctx: CanvasRenderingContext2D, balls: Ball[],
   ctx.shadowBlur = 0;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (let i = 0; i < balls.length; i++) {
+  // (twice through the shapes: the ghosts of those at 0 first, so none stands over a tile that still counts)
+  for (let k = 0; k < 2 * balls.length; k++) {
+    const i = k % balls.length;
     const ball = balls[i];
     const st = view.shapes.get(ball.id);
-    if (!st) continue;
+    if (!st || st.done !== k < balls.length) continue;
     const hw = shapeHalfWidth(shape, ball.radius);
     const hh = shapeHalfHeight(shape, ball.radius);
     const age = ticksAgoMs(view, st.lastHitTick);

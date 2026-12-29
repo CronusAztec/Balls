@@ -91,7 +91,7 @@ import { DEFAULT_MERGE_RING_LABELS, MERGE_RING_DATA_KEYS, MergeRingDataset, Merg
 import { plainTransform } from "./mergeRingGlow";
 import { FINAL_BANNER_DELAY_MS } from "@/lib/physics/modes/mergeRing"; // --- merge-ring-staged ---
 // --- spiral-glass --- Spiral Glass: the glass tiles, the rainbow line, the shards, the pops, the badge, the caption and the HUD
-import { DEFAULT_SPIRAL_GLASS_LABELS, SPIRAL_GLASS_DATA_KEYS, SpiralGlassDataset, SpiralGlassLayer, clearedSeconds, spiralGlassHouseBall, type SpiralGlassLabels, type SpiralGlassRenderOptions } from "./spiralGlassRenderer";
+import { DEFAULT_SPIRAL_GLASS_LABELS, SPIRAL_GLASS_DATA_KEYS, SpiralGlassDataset, SpiralGlassLayer, clearedSeconds, spiralGlassHouseBall, spiralHouseView, type SpiralGlassLabels, type SpiralGlassRenderOptions } from "./spiralGlassRenderer";
 // --- song-ring --- Song Ring: the note tiles, the wall, the hub, the playhead, the sparks, the count and the end banner
 import { DEFAULT_SONG_RING_LABELS, SONG_RING_DATA_KEYS, SongRingDataset, SongRingLayer, completeSeconds, type SongRingLabels, type SongRingRenderOptions } from "./songRingRenderer";
 import { DEFAULT_SAND_PLATE_LABELS, SAND_PLATE_DATA_KEYS, SandPlateDataset, SandPlateLayer, sandPlateBannerShows, type SandPlateLabels } from "./sandPlateRenderer"; // --- sand-plate ---
@@ -2043,7 +2043,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
               ? brickHouseZoom(engine.getBrickRebuildView(), Math.min(size.width, size.height))
               : engine.isBeatMachineMode()
                 ? beatMachineHouseZoom(engine.getBeatMachineView(), Math.min(size.width, size.height)) // (the marble machine: as wide as the words over it)
-                : null
+                : engine.isSpiralGlassMode()
+                  ? spiralHouseView(engine.getSpiralGlassView().layout, clipLine(Math.min(size.width, size.height)))
+                  : null
           : null;
       // (none of these: the race's and the runner's own view, opened with their camera above, stays)
       const houseView = fieldView ?? ringView ?? stageView;
@@ -3476,6 +3478,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
         if (house && (engine.isPendulumMode() || engine.isSongRingMode() || engine.isDropMode())) break; // --- plate-redesign --- (Pendulum Wave, Song Ring and Ball Drop end on their own ring, notes and pegs and the verdict: no confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
+        if (house && (spiralGlassView || glassView?.homeReached || journeyView?.homeReached)) break; // --- plate-redesign --- (Spiral Glass, and the door Glass Smash and the Journey end at: their own shards, the lit door and the verdict, no confetti)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);

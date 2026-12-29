@@ -494,7 +494,7 @@ export function collideHouseReserve(view: Pick<CollideView, "antiActive" | "pour
 }
 
 /** The closed stage of a run that pours, as the canvas draws it: its radius (a share of the short side), and how long before the pour it steps back (simulation ms). */
-export const COLLIDE_HOUSE_CLOSE = { radius: 0.44, backMs: 900 } as const;
+export const COLLIDE_HOUSE_CLOSE = { radius: 0.433, backMs: 900 } as const;
 
 /**
  * Where the canvas draws the stage of a run that pours (houseView.ts: p' = k p + (x, y); null: as it is). The physics lays that stage out smaller and at the top,

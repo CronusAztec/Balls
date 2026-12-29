@@ -1,8 +1,9 @@
-import { CLEAR_HOLD_MS, POP_MS, TILES_PER_TURN, TILE_FLASH_MS, bandInner, bandOuter, lineHue, linePoint, pointOf, type SpiralGlassView } from "@/lib/physics/modes/spiralGlass";
+import { CLEAR_HOLD_MS, POP_MS, TILES_PER_TURN, TILE_FLASH_MS, bandInner, bandOuter, lineHue, linePoint, pointOf, type SpiralGlassLayout, type SpiralGlassView } from "@/lib/physics/modes/spiralGlass";
 import { clipLine, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
 import { textFont } from "./clipType"; // --- plate-redesign --- (the shared type: Archivo, not the system's sans-serif)
 import { drawHouseWiden, houseNoteColor, houseSettle, houseStruck } from "./houseEvents"; // --- plate-redesign ---
 import { houseStartWeight } from "./houseFeed"; // --- plate-redesign ---
+import { houseRingView, houseViewNow, type HouseView } from "./houseView"; // --- plate-redesign ---
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /**
@@ -108,8 +109,19 @@ export const HOUSE_SPIRAL_BALLS = 9;
 export const HOUSE_POP_REACH = 3.8;
 /** The share of the pitch the start's strike measures the line's room on (houseFeed.ts `houseStartWeight()` takes 0.6 of it: a line a third of the band at most). */
 export const HOUSE_SPIRAL_ROOM = 0.6;
+/** How finely the house look draws the line, which is larger there and alone in the picture: no corner shows at 1080. */
+export const HOUSE_SPIRAL_POINTS = 240;
 /** A tile this many seams wide or wider at its inner wall has its seam drawn. */
 export const HOUSE_SPIRAL_SEAM = 3;
+
+/**
+ * Where the canvas draws the spiral in the house look (houseView.ts; null: as it is): as wide as the words over it, like every
+ * ring of the look, and in the middle of the square (the old look keeps its badge's room over it). Draw only.
+ */
+export function spiralHouseView(L: Pick<SpiralGlassLayout, "cx" | "cy" | "outerRadius" | "top" | "side"> | null, line: number): HouseView | null {
+  const v = L && houseRingView(L.cx, L.cy, L.outerRadius, L.side, line);
+  return v && { ...v, y: v.y + (L.top + L.side / 2 - L.cy) };
+}
 
 /** The house look's colour of ball `index` (its place among the run's balls): the ramp, one step a ball, so a new ball never recolours an old one. */
 export function spiralGlassHouseBall(index: number): string {
@@ -289,12 +301,12 @@ export class SpiralGlassLayer {
     }
     ctx.stroke();
     // (the start's strike: the turns stand a pitch apart, and the glass between them stays in sight)
-    ctx.lineWidth = houseStartWeight(clipLine(h.side), h.struck, HOUSE_SPIRAL_ROOM * L.pitch);
+    ctx.lineWidth = houseStartWeight(clipLine(h.side) / (houseViewNow()?.k ?? 1), h.struck, HOUSE_SPIRAL_ROOM * L.pitch);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = h.color;
     const total = L.turns + L.tail;
-    const n = Math.ceil(total * LINE_POINTS_PER_TURN);
+    const n = Math.ceil(total * HOUSE_SPIRAL_POINTS);
     ctx.beginPath();
     for (let k = 0; k <= n; k++) {
       const q = linePoint(L, (total * k) / n);

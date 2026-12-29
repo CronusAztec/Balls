@@ -70,8 +70,8 @@ export function brickPalette(view: Pick<BrickRebuildView, "pictureSource" | "pic
   return own.length >= view.picture.palette.length ? own : CLIP_SET;
 }
 
-/** The box as the canvas draws it: where its top and its bottom stand in the square (shares of the side), and the most of the width it takes. */
-export const BRICK_HOUSE_BOX = { top: 0.04, bottom: 0.91, width: 0.9 } as const;
+/** The box as the canvas draws it: where its top and its bottom stand in the square (shares of the side; its line is outside them, and struck it still ends over the watermark's corner), and the most of the width it takes. */
+export const BRICK_HOUSE_BOX = { top: 0.04, bottom: 0.895, width: 0.9 } as const;
 
 /**
  * Where the canvas draws the box in the house look (houseView.ts: p' = k p + (x, y); null: as it is). The old look keeps the bands over and under the box for its
@@ -163,7 +163,12 @@ export class BrickRebuildLayer {
     }
     ctx.beginPath();
     if (f.layout === "mandala") ctx.arc(f.cx, f.cy, f.radius, 0, 2 * Math.PI);
-    else ctx.rect(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0);
+    else {
+      // (--- plate-redesign --- the bricks reach the walls: the look's line stands outside them, at rest and struck, so no brick
+      // lies over it and it shows through no gap between two)
+      const out = house ? ctx.lineWidth / 2 : 0;
+      ctx.rect(f.x0 - out, f.y0 - out, f.x1 - f.x0 + 2 * out, f.y1 - f.y0 + 2 * out);
+    }
     ctx.stroke();
     this.drawBricks(ctx, view, opts);
     this.drawGhosts(ctx, view);

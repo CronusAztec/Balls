@@ -2,10 +2,11 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HOUSE_PANE, drawGlassOverlay, drawGlassShards, drawGlassWorld, housePaneFill, type GlassRenderOptions } from "@/components/simulator/glassRenderer";
+import { houseMargin } from "@/components/simulator/houseView";
 import { DEFAULT_MERGE_RING_LABELS, HOUSE_MERGE, MergeRingLayer, mergeRingHouseTier, type MergeRingRenderOptions } from "@/components/simulator/mergeRingRenderer";
 import { PERFECT_FIT_ENGLISH, PF_HOUSE, PerfectFitLayer, perfectFitHouseColor, perfectFitHouseState, perfectFitTurnSec } from "@/components/simulator/perfectFitRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
-import { DEFAULT_SPIRAL_GLASS_LABELS, HOUSE_GLASS, HOUSE_SPIRAL_BALLS, SpiralGlassLayer, houseGlassFill, spiralGlassHouseBall, type SpiralGlassRenderOptions } from "@/components/simulator/spiralGlassRenderer";
+import { HOUSE_SPIRAL_POINTS, DEFAULT_SPIRAL_GLASS_LABELS, HOUSE_GLASS, HOUSE_SPIRAL_BALLS, SpiralGlassLayer, houseGlassFill, spiralGlassHouseBall, spiralHouseView, type SpiralGlassRenderOptions } from "@/components/simulator/spiralGlassRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipMix, clipRamp } from "@/lib/clipLook";
 import { settingsFromSearchParams } from "@/lib/settings";
@@ -276,6 +277,35 @@ describe("Spiral Glass in the house look", () => {
     expect(again.drawn.filter((d) => d.name === "stroke" && d.width === clipLine(1080)).every((d) => d.stroke === h.color)).toBe(true);
     expect(again.drawn.filter((d) => d.name === "stroke").every((d) => d.stroke === h.color || d.stroke === h.ground)).toBe(true);
     expect(again.drawn.every((d) => !/hsl/.test(String(d.stroke)) && !/hsl/.test(String(d.fill)))).toBe(true);
+  });
+
+  it("draws the line with no corner in sight: a chord leaves the curve by less than a tenth of a px at 1080", () => {
+    const e = engineOf("spiralGlass");
+    e.update(1000 / 60, 0);
+    const L = e.getSpiralGlassView().layout!;
+    expect(L.outerRadius * (1 - Math.cos(Math.PI / HOUSE_SPIRAL_POINTS))).toBeLessThan(0.1);
+    const h = beginHouse(1080);
+    const { ctx, g } = recorder();
+    let points = 0;
+    let line = 0;
+    ctx.beginPath = () => void (points = 0);
+    ctx.lineTo = () => void points++;
+    ctx.stroke = () => {
+      if (ctx.strokeStyle === h.color) line = Math.max(line, points);
+    };
+    new SpiralGlassLayer().drawWorld(g, e.getSpiralGlassView(), opts);
+    expect(line).toBeGreaterThanOrEqual((L.turns + L.tail) * HOUSE_SPIRAL_POINTS);
+  });
+
+  it("is as wide as the words over it and stands in the middle of the square", () => {
+    const L = engineOf("spiralGlass").getSpiralGlassView().layout!;
+    const line = clipLine(L.side);
+    const view = spiralHouseView(L, line)!;
+    expect(view.k).toBeGreaterThan(1);
+    expect(view.k * L.outerRadius).toBeCloseTo(L.side / 2 - houseMargin(L.side) - line, 6);
+    expect(view.k * L.cx + view.x).toBeCloseTo(L.cx, 6);
+    expect(view.k * L.cy + view.y).toBeCloseTo(L.top + L.side / 2, 6);
+    expect(spiralHouseView(null, line)).toBeNull();
   });
 
   it("draws what it drew in every other look: the badge and its count", () => {
