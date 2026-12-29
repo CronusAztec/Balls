@@ -132,7 +132,7 @@ import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPat
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont, verdictWords } from "./clipType";
 import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { StageLayer } from "./stageLayer"; // --- plate-redesign ---
-import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
+import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headOpen, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame, type HeadStage } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseMatchSpan, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
 import { closeHouseView, houseFieldView, houseRingsView, openHouseView } from "./houseView"; // --- plate-redesign --- (where String Battle's ring and the Maze stand in the square)
@@ -154,7 +154,7 @@ import { COLOUR_SORT_DATA_KEYS, ColourSortLayer, colourSortHouseColor, writeColo
 import { STAR_CHORDS_DATA_KEYS, StarChordsLayer, writeStarChordsDataset, type StarChordsRenderOptions } from "./starChordsRenderer"; // --- chord-stars ---
 import { HOOPS_DATA_KEYS, HoopsLayer, hoopsExtentPx, hoopsHouseAllUp, hoopsHouseCounter, hoopsHouseInnerLast, hoopsHouseRate, hoopsRenderTimeMs, type HoopsRenderOptions } from "./hoopsRenderer"; // --- bead-hoops ---
 import { writeChaosFanData } from "./chaosFanRenderer"; // --- chaos-fan ---
-import { LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudHouseLine /* --- plate-redesign --- */, loopHudHouseWords /* --- plate-redesign --- */, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
+import { LOOP_HUD_MARGIN_MODES /* --- hud-room --- */, drawLoopHud, loopHudBands, loopHudCount, loopHudFrame, loopHudHouseLine /* --- plate-redesign --- */, loopHudHouseWords /* --- plate-redesign --- */, loopHudLiveLayout, loopHudStackShare, stackLoopHudBelow, houseHookWords /* --- plate-redesign --- */, type HouseHookSpec, type LoopHudSpec } from "@/lib/loop/hud"; // --- loop-foundation --- (--- low-findings-2 --- stacked under a mode's band)
 import { RingTimerLine, ringRainbowColor, writeRingEscapeData, type RingEscapeLook } from "./ringEscapeRenderer"; // --- ring-escape ---
 import { EndBannerLayer, accumulationBannerAt, endBannerMarkY, placeEndBanner } from "./endBanner"; // --- end-banner --- (--- mark-clear ---)
 import { SHATTER_INSET, collapseDone, drawShatterDamage, drawShatterShards, ringFallStartMs, shatterBand } from "./shatterRenderer"; // --- shatter-demolition ---
@@ -553,6 +553,8 @@ export interface CanvasProps {
   growLook?: GrowLook | null;
   /** The loop HUD's words (null = off): previewed around the ring live; the recorder draws it into every export frame. */
   loopHud?: LoopHudSpec | null;
+  /** --- plate-redesign --- The house look's question while the loop HUD is off (null: none); no other look draws it. */
+  houseHook?: HouseHookSpec | null;
   // --- end loop-foundation ---
   /** --- ring-escape --- Classic's Ring Escape look: the rainbow by ring and the time-in-ring line (null outside Classic); see ringEscapeRenderer.ts. */
   ringEscape?: RingEscapeLook | null;
@@ -807,6 +809,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     orbArenas = 1, // --- orb-grid ---
     growLook = null, // --- loop-foundation ---
     loopHud = null, // --- loop-foundation ---
+    houseHook = null, // --- plate-redesign ---
     ringEscape = null, // --- ring-escape ---
     stageLabel = "", // --- canvas-label ---
     stageLayer, // --- plate-redesign ---
@@ -856,6 +859,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   growLookRef.current = growLook;
   const loopHudRef = useRef<LoopHudSpec | null>(loopHud);
   loopHudRef.current = loopHud;
+  const houseHookRef = useRef<HouseHookSpec | null>(houseHook); // --- plate-redesign ---
+  houseHookRef.current = houseHook;
   const loopHudPictureRef = useRef(-1); // --- hud-room --- (−1: not measured yet)
   const ringEscapeRef = useRef<RingEscapeLook | null>(ringEscape); // --- ring-escape --- (read by the draw loop)
   ringEscapeRef.current = ringEscape;
@@ -3491,12 +3496,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && (multBoard || conveyorView || plView)) break; // (the board, the belt and the layers: a gate's bar, a ring and the stack's edge swell instead)
         if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
         if (house && (engine.isPendulumMode() || engine.isSongRingMode() || engine.isDropMode())) break; // --- plate-redesign --- (Pendulum Wave, Song Ring and Ball Drop end on their own ring, notes and pegs and the verdict: no confetti)
+        if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break; // --- plate-redesign --- (Polyrhythm and Circle Illusion strike nothing: their only pieces were the finale's confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
         if (house && (spiralGlassView || glassView?.homeReached || journeyView?.homeReached)) break; // --- plate-redesign --- (Spiral Glass, and the door Glass Smash and the Journey end at: their own shards, the lit door and the verdict, no confetti)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);
-        if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break; // --- plate-redesign --- (Polyrhythm and Circle Illusion strike nothing: their only pieces were the finale's confetti)
         ctx.rotate(part.rotation);
         const life = part.life / part.maxLife;
         ctx.globalAlpha = life;
@@ -3946,7 +3951,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // --- plate-redesign --- the house look: the head block counts the seconds down to the row back in line, and the
           // verdict's result is the time the row took
           if (house && prog.finished) houseResult = houseSeconds(engine.getPendulumView().timeSec);
-          else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter(houseSeconds(engine.getPendulumSecondsToAlignment()));
+          else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPendulumSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });
           if (prog.finished) bigBanner(L.pendulumDone, L.pendulumInLine(prog.count, prog.total), "#a3e635", 0.8); // --- end-banner --- (under the row of bobs back in line: the picture the words are about)
         }
         // --- plate-redesign --- Spinning Hoops in the house look: the beads up are the head block's counter under a label of
@@ -3992,7 +3997,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           // counts the seconds down to every voice ticking together, and the verdict's result is the time the voices took
           if (house && prog.finished) houseResult = houseSeconds(pv.timeSec);
           else if (house && !replay && pv.settings.alignMeter) handCounter(L.polyrhythmInLine ? L.polyrhythmInLine(inLinePercent(pv.inLine)) : `in line ${inLinePercent(pv.inLine)}%`);
-          else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter(houseSeconds(engine.getPolyrhythmSecondsToAlignment()));
+          else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPolyrhythmSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });
           if (prog.finished) bigBanner(L.polyrhythmDone, L.polyrhythmAligned(prog.count, prog.total), "#a3e635", arcsAt ?? (pv.settings.layout === "rings" ? 0.73 : undefined), polyrhythmBannerWidth(pv, minDim));
         }
         // --- jdm-double-pendulum --- the finale of the clip: what the harp played (or the sparring hits, or the seconds of chaos).
@@ -4027,7 +4032,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             else handCounter({ value: String(illusionView.joined), unit: `/ ${illusionView.count}`, label: HW.dropBalls });
           } else if (illusionView.type === "nested") handCounter({ value: houseCount(illusionView.collisions, L.locale), label: L.collideCount ?? DEFAULT_LABELS.collideCount! }, houseCountRoom(4, L.locale));
           else if (illusionView.finished) resultInParts(illusionView.cyclesDone, cyclesLabel);
-          else if (illusionView.type === "rings") handCounter(houseSeconds(illusionHouseSecondsToLine(illusionView))); // (a cycle is 24 s and more: the seconds left until the balls are back in line)
+          else if (illusionView.type === "rings") handCounter({ ...houseSeconds(illusionHouseSecondsToLine(illusionView)), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine }); // (a cycle is 24 s and more: the seconds left until the balls are back in line)
           else handCounter(illusionView.settings.cycles > 0 ? { value: String(illusionView.cyclesDone), unit: `/ ${illusionView.settings.cycles}`, label: cyclesLabel } : { value: houseCount(illusionView.cyclesDone, L.locale), label: cyclesLabel });
         }
         if (illusionView && illusionView.finished && illusionView.staged) bigBanner(L.illusionCircle ?? DEFAULT_LABELS.illusionCircle!, L.illusionCircleSub ?? DEFAULT_LABELS.illusionCircleSub!, "#a3e635", 0.75);
@@ -4310,12 +4315,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           modeBanner: (engine.isShatterMode() && engine.hasShatterEscaped() && collapseDone(engine.getShatterView())) /* --- shatter-demolition --- */ || (isColorMatch && engine.hasColorMatchEscaped()) || multView.outgrown || (!!lcView && lcView.finished) /* --- land-claim --- (its verdict in the middle) */ || endBannerMid /* --- end-banner --- (any mode's end banner there) */,
           holdBanner: cam.holdsEndScreen(), // --- camera --- the winner banner waits for the escape replay
           modeVerdict: !!lcView && landClaimVerdictShows(lcView), // --- verdict-plate --- (Land Claim's plate names the winner: no second card)
+          ownCounter: !!loopHudRef.current, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
         });
       }
 
       // Top / bottom text (the recorder draws its own copy at export resolution)
       liveEdgeTextLines(Math.min(size.width, size.height), cy, arena, p.textSize, !!p.topText, !!p.bottomText, edgeLines);
-          ownCounter: !!loopHudRef.current, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
       if ((p.topText || p.bottomText) && !recordingRef.current) {
         ctx.save();
         ctx.textAlign = "center";
@@ -4372,14 +4377,19 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // are not drawn, live or in a clip. The hook is the title as it was written (the loop HUD sets its own in lower case),
       // with a capital first letter: a name in it keeps its capital. With no title typed the hook is the mode's default
       // (the message `ClipHooks.<modeId>`, handed over in the spec), and a mode without one shows none (lib/loop/hud.ts
-      // `loopHudHouseWords()`).
-      if (house && hudSpec) {
-        const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
-        const words = loopHudHouseWords(hudSpec, hudFrame);
-        handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));
-        if (hudSpec.house && !hudSpec.house.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
-        if (hudSpec.house && !hudSpec.house.title?.trim() && lcView?.pyramid && lcView.teams < 2) handHook(capitalFirst(hudSpec.title, hudSpec.locale)); // (a pyramid of one colour has nobody to claim more land than)
-        if (hudFrame.counter) handCounter(hudFrame.counter);
+      // `loopHudHouseWords()`). The start look says the same words with the loop HUD off (`houseHook`, the setting `clipHook`):
+      // no counter comes with them, the mode hands its own.
+      const hookSpec = hudSpec ? null : houseHookRef.current;
+      if (house && (hudSpec || hookSpec)) {
+        const hudFrame = hudSpec ? loopHudFrame(hudSpec, loopHudCount(engine)) : null;
+        const words = hudSpec && hudFrame ? loopHudHouseWords(hudSpec, hudFrame) : houseHookWords(hookSpec!);
+        const { house: ownWords, locale } = hudSpec ?? { house: hookSpec!, locale: hookSpec!.locale };
+        const oneColour = !!lcView?.pyramid && lcView.teams < 2; // (a pyramid of one colour has nobody to claim more land than: the loop HUD's title, or no question)
+        const held = !!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour); // (a title typed in the mode's own field, String Battle's or Land Claim's, is the hook already)
+        handHook(held ? "" : capitalFirst(words.hook, locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), locale));
+        if (ownWords && !ownWords.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
+        if (hudSpec?.house && !hudSpec.house.title?.trim() && oneColour) handHook(capitalFirst(hudSpec.title, locale));
+        if (hudFrame?.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside
       // the recorded square, so the clips carry it), "out in t s" once the ball is out; data-ring-* for tools and the smoke test

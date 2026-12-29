@@ -10,6 +10,7 @@ import { recordingTextLayout } from "@/lib/recording/recorder";
 import { seedParam } from "@/lib/recording/batch"; // --- low-findings --- (the `seed=` of a share link)
 import { pageUrl } from "@/lib/site";
 import { applyTheme } from "@/lib/themes";
+import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { BOT_LOCALES, copyString, fillTemplate, postCopy, recipeCopyPath, recipeCopyVars, recipeText, seriesLabel, type BotCopy, type BotLocale } from "./copy";
 import { DEFAULT_BOT_WORLD, finderRequestOfSettings, type BotWorld } from "./finderRequest";
 import { actionSampleSec, actionTrackSteps, actionUnder, bannerUnder, stakeUnder, type ActionTrack, type SquareBox } from "./actionTrack"; // --- templates --- (where the run moves)
@@ -695,7 +696,7 @@ const HOLD_SEC = { teams: 3, stringBattle: 3, arena: 3, multipliers: 2, stop: 0.
  * OVERFLOW, which a plan cannot know, is left out.
  */
 export function endHoldsSec(s: SimulatorSettings, captioned = s.captions.length > 0): number {
-  const banner = endBannerHoldMs({ mode: s.mode, captioned, loopHud: s.loopHud }) / 1000; // --- end-hold --- (with the post holds: the longest plays)
+  const banner = endBannerHoldMs({ mode: s.mode, captioned, loopHud: s.loopHud, house: isHouseLook(s) }) / 1000; // --- end-hold --- (with the post holds: the longest plays)
   let pre = 0;
   if (s.mode === "stringBattle") pre = HOLD_SEC.stringBattle;
   else if (s.mode === "battle" || s.mode === "ctf") pre = HOLD_SEC.arena;

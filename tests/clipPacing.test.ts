@@ -270,7 +270,7 @@ describe("--- finales-in-clip --- the finale inside the default clip", () => {
     expect(clipStartSettings("drawingMachine")).toEqual({ dmMachine: "orbits", backgroundType: "solid", backgroundColors: ["#05060c", "#05060c"], loopHud: true });
     for (const mode of ["hoops", "drawingMachine"] as const) {
       const start: SimulatorSettings = startSettings(mode);
-      expect(settingsFromSearchParams(settingsToSearchParams(start)), mode).toEqual(applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate")); // --- plate-redesign --- its fields, drawn in the house look
+      expect(settingsFromSearchParams(settingsToSearchParams(start)), mode).toEqual({ ...applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"), clipHook: true }); // --- plate-redesign --- its fields, drawn in the house look, with the mode's question
     }
   });
 
@@ -841,7 +841,7 @@ describe("--- weak-start-looks --- (round two A8b) Hoops ends on all eight up", 
   // --- dp-three-start --- (round four M1.3, D5) the harp with three pendulums and 2.5 s trails since; the link base keeps one
   it("starts the Double Pendulum on its harp with three pendulums (the link base keeps one), and Conveyor Belt on its rings", () => {
     expect(clipStartSettings("doublePendulum")).toEqual({ dpCount: 3, dpTrailSeconds: 2.5 });
-    expect(startSettings("doublePendulum")).toEqual(applyTheme({ ...defaultSettings("doublePendulum"), dpCount: 3, dpTrailSeconds: 2.5 }, "plate")); // --- plate-redesign ---
+    expect(startSettings("doublePendulum")).toEqual({ ...applyTheme({ ...defaultSettings("doublePendulum"), dpCount: 3, dpTrailSeconds: 2.5 }, "plate"), clipHook: true }); // --- plate-redesign ---
     expect([defaultSettings("doublePendulum").dpCount, defaultSettings("doublePendulum").dpTrailSeconds, defaultSettings("doublePendulum").dpFan]).toEqual([1, 4, false]);
     expect(clipStartSettings("conveyor")).toEqual({ cvInterval: 2 });
   });
@@ -1326,7 +1326,7 @@ describe("--- loop-whole-cycles --- (round four M1.4) Loop start looks record wh
 
   it("starts Chord Stars on its link base's run in a clip of 16 s, and leaves every run, link and Find target as it was", () => {
     expect(clipStartSettings("starChords")).toEqual({ recordingDuration: 16 });
-    expect(startSettings("starChords")).toEqual(applyTheme({ ...defaultSettings("starChords"), recordingDuration: 16 }, "plate")); // --- plate-redesign ---
+    expect(startSettings("starChords")).toEqual({ ...applyTheme({ ...defaultSettings("starChords"), recordingDuration: 16 }, "plate"), clipHook: true }); // --- plate-redesign ---
     expect(runQueryOf(settingsToSearchParams(startSettings("starChords")).toString())).toBe("mode=starChords&dur=16");
     expect(settingsFromSearchParams(new URLSearchParams("mode=starChords")).recordingDuration).toBe(30);
     // the Looks row: Plain and the card play the clip of one loop, the gallery's Golden Stars the page's 30

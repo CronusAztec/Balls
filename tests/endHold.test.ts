@@ -64,6 +64,9 @@ describe("the end banner's hold", () => {
       expect([mode, hold]).toEqual([mode, END_BANNER_HOLD_MS]);
       expect(endBannerHoldMs({ mode, captioned: true, loopHud: false, mergeRingOverflow: true })).toBe(0);
       expect(endBannerHoldMs({ mode, captioned: false, loopHud: true, mergeRingOverflow: true })).toBe(0);
+      // --- plate-redesign --- in the house look the canvas says and holds the verdict with the loop HUD on too; captions still end their clip themselves
+      expect(endBannerHoldMs({ mode, captioned: false, loopHud: true, house: true, mergeRingOverflow: true }), mode).toBe(hold);
+      expect(endBannerHoldMs({ mode, captioned: true, loopHud: true, house: true, mergeRingOverflow: true }), mode).toBe(0);
     }
     expect(END_BANNER_HOLD_MS).toBe(1500);
     // Merge Ring holds its OVERFLOW only: its FINAL FORM holds 2 s of its own
@@ -148,7 +151,7 @@ describe("the end banner's hold", () => {
     expect(src).toMatch(/endHolds: \(engine\) => fastExportEndHolds\(engine, teamsPlay\),/);
     expect(src).not.toMatch(/endBannerHoldOf/);
     // the found run's recording length covers the canvas' hold
-    expect(src).toMatch(/const holdMs = Math\.max\([^;]*endBannerHoldMs\(\{ mode: settings\.mode, captioned: settings\.captions\.length > 0, loopHud: settings\.loopHud \}\)/);
+    expect(src).toMatch(/const holdMs = Math\.max\([^;]*endBannerHoldMs\(\{ mode: settings\.mode, captioned: settings\.captions\.length > 0, loopHud: settings\.loopHud, house: isHouseLook\(settings\) \}\)/);
   });
 });
 

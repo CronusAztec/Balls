@@ -1236,6 +1236,8 @@ export interface SimulatorSettings {
   /** The HUD's title and subtitle, "" = the mode's own words (URL `lht`, `lhs`). */
   loopHudTitle: string;
   loopHudSubtitle: string;
+  /** --- plate-redesign --- The house look says the mode's question, or the typed title, until the verdict (URL `hk`; off on the link base, on in every start look). */
+  clipHook: boolean;
   // --- end loop-foundation ---
   // --- colour-sort --- Colour Sort (lib/physics/modes/colourSort.ts; lib/physics/colourSortSettings.ts): sizes and speeds in px of the reference clip
   /** Colours – and rings: K − 1 gated rings and the outer wall; 2–8 on the slider, any number from 2 typed (URL `csc`). */

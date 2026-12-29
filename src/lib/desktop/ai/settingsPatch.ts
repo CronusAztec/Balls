@@ -151,6 +151,7 @@ export const CATALOG: readonly [key: string, description: string][] = [
   // --- low-findings --- the loop contract and its HUD (any mode; nothing changes in one that does not loop)
   ["exportWholeLoops", "recordings of a looping run end on a whole number of its cycles"],
   ["loopHud", "the loop HUD: a lowercase title and one counter drawn into the clip"],
+  ["clipHook", "in the Plate look: the mode's question at the top left until the verdict"], // --- plate-redesign ---
   ["topText", "text at the top of the video"],
   ["bottomText", "text at the bottom of the video"],
   ["textSize", "size of the top / bottom text"],

@@ -48,8 +48,8 @@ const COUNTERS: Record<string, { value: string; unit: string; label: string; swa
   beatMachine: { value: "000", unit: "/ 000", label: "canvasHouseNotes" },
   songRing: { value: "00", unit: "/ 00", label: "canvasHouseNotes" },
   vortex: { value: "000", unit: "/ 000", label: "canvasHouseSwallowed" },
-  pendulum: { value: "00.0", unit: "s", label: "" }, // (the seconds to the pattern closing: a counter without a label)
-  polyrhythm: { value: "00.0", unit: "s", label: "" },
+  pendulum: { value: "00.0", unit: "s", label: "canvasHouseUntilLine" }, // (the seconds to the pattern closing)
+  polyrhythm: { value: "00.0", unit: "s", label: "canvasHouseUntilLine" },
   doublePendulum: { value: "0,000", unit: "", label: "canvasHouseDpPlucks" },
   orbGrid: { value: "00,000", unit: "", label: "canvasHouseOrbs" },
   starChords: { value: "0", unit: "/ 0", label: "canvasHouseStarsClosing" },
@@ -225,10 +225,18 @@ describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
     expect(page).toContain("const key = `ClipHooks.${s.mode}`;");
     expect(page).toContain('return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle, title: s.loopHudTitle } };');
     const canvas = read("src/components/simulator/Canvas.tsx");
-    expect(canvas).toContain("const words = loopHudHouseWords(hudSpec, hudFrame);");
-    expect(canvas).toContain("handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));");
-    expect(canvas.match(/= loopHudHouseWords\(/g)!.length).toBe(1);
-    expect(canvas.slice(canvas.indexOf("const words = loopHudHouseWords(") - 200, canvas.indexOf("const words = loopHudHouseWords("))).toContain("if (house && hudSpec) {");
+    expect(canvas).toContain("const words = hudSpec && hudFrame ? loopHudHouseWords(hudSpec, hudFrame) : houseHookWords(hookSpec!);");
+    expect(canvas).toContain("handHook(held ? \"\" : capitalFirst(words.hook, locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), locale));");
+    expect(canvas.match(/\? loopHudHouseWords\(/g)!.length).toBe(1);
+    expect(canvas.slice(canvas.indexOf("? loopHudHouseWords(") - 300, canvas.indexOf("? loopHudHouseWords("))).toContain("if (house && (hudSpec || hookSpec)) {");
+    // the start look's question (`clipHook`) comes the same way, without the loop HUD's own words and counter, and only while that is off
+    expect(page).toContain("if (!s.clipHook || s.loopHud) return null;");
+    expect(canvas).toContain("const hookSpec = hudSpec ? null : houseHookRef.current;");
+    // ... and never over a title typed in the mode's own field (String Battle, Land Claim), nor over a pyramid of one colour
+    expect(canvas).toContain('const held = !!hookSpec && !hookSpec.title?.trim() && (!!headOpen()?.hook || oneColour);');
+    expect(read("src/components/simulator/stringCircleRenderer.ts")).toContain("if (this.title) handHook(this.title);");
+    expect(read("src/components/simulator/landClaimRenderer.ts")).toContain("if (typed) handHook(typed);");
+    expect(canvas.match(/houseHookRef\.current/g)!.length).toBe(2); // (set once, read once: nothing outside the house branch knows it)
     // the other looks draw the loop HUD from the spec's title, as before: nothing but the house reader reads `house`
     const hud = read("src/lib/loop/hud.ts");
     expect(hud.match(/spec\.house/g)!.length).toBe(1);

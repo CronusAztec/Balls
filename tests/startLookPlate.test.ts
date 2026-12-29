@@ -63,12 +63,12 @@ describe("the start look is drawn in the house look", () => {
     for (const mode of MODE_IDS) {
       const start = startSettings(mode);
       expect([mode, isHouseLook(start), houseLookDraws(mode), isThemeIntact(start)]).toEqual([mode, true, true, true]);
-      expect(start, mode).toEqual(applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"));
+      expect(start, mode).toEqual({ ...applyTheme({ ...defaultSettings(mode), ...clipStartSettings(mode) }, "plate"), clipHook: true }); // (and the mode's question: words alone, the run's request below does not know them)
       // (what the patch leaves alone is the start look as it was)
       const before = spectrumStart(mode);
       expect(isHouseLook(before), mode).toBe(false);
       const moved = (Object.keys(start) as (keyof SimulatorSettings)[]).filter((key) => JSON.stringify(start[key]) !== JSON.stringify(before[key]));
-      for (const key of moved) expect(THEME_LOOK_KEYS as readonly string[], `${mode} ${key}`).toContain(key);
+      for (const key of moved) expect([...THEME_LOOK_KEYS, "clipHook"] as readonly string[], `${mode} ${key}`).toContain(key);
     }
   });
 
@@ -180,7 +180,7 @@ describe("a look the visitor chose", () => {
   it("the picker's Spectrum card puts back the mode's own colours and nothing else; the Plate card goes back to the start look", () => {
     for (const mode of MODE_IDS) {
       const start = startSettings(mode);
-      expect({ ...start, ...spectrumPatch(start) }, mode).toEqual(spectrumStart(mode));
+      expect({ ...start, ...spectrumPatch(start) }, mode).toEqual({ ...spectrumStart(mode), clipHook: true }); // (the question's switch stays as it was: Spectrum does not draw it)
       expect(applyTheme({ ...start, ...spectrumPatch(start) }, "plate"), mode).toEqual(start);
     }
     expect(themeById("plate")).toBe(THEMES[0]);
@@ -252,12 +252,12 @@ describe("the run under a look", () => {
 
 // Decision 31: a day's picture may be Plate because its run is the very run of its deal, for every mode the deal can choose
 describe("the daily deal in the house look", () => {
-  it("opens the deal's own settings but for the colours", () => {
+  it("opens the deal's own settings but for the colours and the question", () => {
     for (let i = 0; i < DAILY_POOL.length; i++) {
       const deal = dailyChallenge(addDays(DAILY_EPOCH, i));
       const today = dailySettings(deal);
       expect([deal.mode, isHouseLook(today)]).toEqual([deal.mode, true]);
-      expect(today, deal.mode).toEqual(applyTheme(read(deal.query), "plate"));
+      expect(today, deal.mode).toEqual({ ...applyTheme(read(deal.query), "plate"), clipHook: true });
     }
   });
 

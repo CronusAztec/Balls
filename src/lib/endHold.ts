@@ -12,7 +12,8 @@ import type { ModeId } from "@/lib/physics/types";
  * What cannot draw reads the hold here instead: the planner's clip length (lib/bot/planner.ts `endHoldsSec()`, which the
  * insights' clip length reads too) and a found run's recording length (Simulator.tsx). A clip with captions of its own has no
  * such hold (the canvas holds nothing under captions: every clip the bot and the studio plan, whose words are its ending), nor
- * does a loop clip (its seam ends it). The modes whose banner comes earlier keep their own holds (Glass Smash's and Journey's
+ * does a loop clip (its seam ends it), but in the house look (--- plate-redesign ---), where the canvas says the verdict and holds
+ * it whether the loop HUD is on or not. The modes whose banner comes earlier keep their own holds (Glass Smash's and Journey's
  * celebration, Merge Ring's FINAL FORM, the maze's, Bullseye's, the arenas'...). Measured on the start looks, seeds 1–4: each
  * of these banners came on the run's last frame.
  */
@@ -30,13 +31,15 @@ export interface EndBannerHoldContext {
   captioned: boolean;
   /** The loop HUD is on: the loop's seam ends the clip. */
   loopHud: boolean;
+  /** --- plate-redesign --- The run is drawn in the house look (lib/clipLook.ts isHouseLook()): its verdict comes and holds with the loop HUD on too. */
+  house?: boolean;
   /** Merge Ring's run ended in an OVERFLOW (its FINAL FORM holds 2 s of its own); unknown (a plan, a link scored): none. */
   mergeRingOverflow?: boolean;
 }
 
 /** The end banner's hold of a finished run (ms): END_BANNER_HOLD_MS for such an ending, 0 otherwise. */
 export function endBannerHoldMs(c: EndBannerHoldContext): number {
-  if (c.captioned || c.loopHud || !(END_BANNER_HOLD_MODES as readonly string[]).includes(c.mode)) return 0;
+  if (c.captioned || (c.loopHud && !c.house) || !(END_BANNER_HOLD_MODES as readonly string[]).includes(c.mode)) return 0;
   if (c.mode === "mergeRing" && !c.mergeRingOverflow) return 0;
   return END_BANNER_HOLD_MS;
 }

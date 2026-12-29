@@ -8,7 +8,7 @@ import { LCP_SOLO_COLOR, LCP_SOLO_NAME } from "@/lib/physics/landClaimPyramid";
 import { LAND_CLAIM_PYRAMID_DATA_KEYS, LandClaimPyramidLayer, lcPyramidBallsOnFloor, writeLandClaimPyramidDataset } from "./landClaimPyramidRenderer";
 import { EndBannerLayer, type EndBannerText } from "./endBanner"; // --- verdict-plate ---
 // --- plate-redesign --- (the wall layout in the house look: landClaimHouseRenderer.ts draws it; every word in the clip's type)
-import { counterOfText, handCounter } from "@/lib/recording/headBlock";
+import { counterOfText, handCounter, handHook } from "@/lib/recording/headBlock";
 import { clipFont, sentenceCase } from "./clipType";
 import { drawLandClaimHouseBand, drawLandClaimHouseBodies, landClaimHouseBlocks, LAND_CLAIM_HOUSE_ROWS } from "./landClaimHouseRenderer";
 import { houseSeconds } from "./houseEvents";
@@ -941,10 +941,12 @@ export class LandClaimLayer {
     this.easeBars(view, frame.dtMs);
     this.title = view.settings.title || o.labels.title; // --- plate-redesign --- (as it is written: no capitals in a clip's words, in any look)
     // --- plate-redesign --- the house look: the band a ruled score, a row a side; who leads is the head block's counter under
-    // that side's square, the winner its verdict with its share of the land. No title, no confetti.
+    // that side's square, the winner its verdict with its share of the land. A typed title is the hook, as in String Battle. No confetti.
     const h = this.houseOf();
     if (h) {
       ctx.restore();
+      const typed = (view.settings.title || "").trim();
+      if (typed) handHook(typed);
       const W = sideWords();
       this.hudDrawn = view.settings.hud;
       this.bannerDrawn = false;

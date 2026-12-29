@@ -51,6 +51,7 @@ import { WAVE_TANK_KEYS } from "./sections/WaveTankSection"; // --- wave-tank --
 import { RING_ESCAPE_KEYS } from "./sections/RingEscapeSection"; // --- ring-escape ---
 import { BRICK_REBUILD_KEYS } from "./sections/BrickRebuildSection"; // --- brick-rebuild ---
 import { DRAWING_MACHINE_KEYS } from "./sections/DrawingMachineSection"; // --- drawing-machine ---
+import { CLIP_HOOK_KEYS, LOOP_HUD_KEYS } from "./sections/LoopSection"; // --- plate-redesign ---
 import { VIDEO_BEATS_KEYS } from "./sections/VideoBeatsSection";
 import { VORTEX_KEYS } from "./sections/VortexSection";
 import { WALL_WOBBLE_KEYS } from "./sections/WallWobbleSection";
@@ -222,6 +223,8 @@ export interface PanelShown {
   bot: boolean;
   /** --- clip-check --- (round five S4.1) the Clip check row (offered where the page offers Find; absent: not offered). */
   clipCheck?: boolean;
+  /** --- plate-redesign --- The page is in the house look: the clip's question in the place of the loop HUD (sections/LoopSection.tsx). */
+  houseLook?: boolean;
 }
 
 const MULTIPLIER_GROUP_SET: ReadonlySet<string> = new Set(MULTIPLIER_KEYS);
@@ -279,6 +282,8 @@ export function sectionKeyShown(key: string, p: PanelShown, multipliers: boolean
   if (SPLAT_BARRIER_SET.has(key)) return supportsSplats(p.mode);
   // --- ring-escape --- Classic's ring generation (the gap layout, the spin, the rainbow, the time in the ring, the ring sounds)
   if (RING_ESCAPE_SET.has(key)) return p.mode === "classic";
+  if (CLIP_HOOK_KEYS.includes(key)) return !!p.houseLook; // --- plate-redesign ---
+  if (LOOP_HUD_KEYS.includes(key)) return !p.houseLook;
   return true;
 }
 
@@ -317,6 +322,7 @@ export const SETTING_SEARCH_WORDS: Readonly<Record<string, Record<SearchLocale, 
   videoDuration: { en: "length clip seconds long", pl: "długość klip sekundy", es: "longitud clip segundos" },
   videoResolution: { en: "format size vertical aspect recording", pl: "format rozmiar pion proporcje nagrania", es: "formato tamaño vertical proporción de grabación" },
   topText: { en: "hook title headline caption text", pl: "haczyk tytuł nagłówek napis tekst", es: "gancho título titular texto" },
+  clipHook: { en: "loop hud hook title headline text", pl: "hud pętli haczyk tytuł nagłówek napis tekst", es: "hud de bucle gancho título titular texto" }, // --- plate-redesign ---
   bottomText: { en: "caption subtitle text", pl: "napis podpis tekst", es: "subtítulo texto" },
   customWatermark: { en: "logo", pl: "logo znak", es: "logo marca" },
   textSize: { en: "font", pl: "czcionka", es: "fuente" },

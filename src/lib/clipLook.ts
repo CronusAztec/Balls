@@ -33,6 +33,13 @@ export function isHouseLook(settings: { themeId?: string | null } | null | undef
 }
 
 /**
+ * What the start look, today's run and the picker's house card ask for beside the theme: the question at the top left of the
+ * clip (the setting `clipHook`, lib/loop/loopSettings.ts). A field of its own, not a part of the theme's patch: a link that
+ * names the theme alone draws as it did.
+ */
+export const HOUSE_QUESTION = { clipHook: true } as const;
+
+/**
  * The modes whose picture is drawn in the house look (the engine's mode names; "target" is Countdown): Classic and
  * its ring family, then Grow, Lines, Paint and Portal. The theme's card is offered on every mode and a link may name the theme on any of them, but the look
  * is more than its colours: a head block above the world, flat shapes, the mode's own count and verdict handed to the

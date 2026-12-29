@@ -131,7 +131,7 @@ describe("the loop contract: whole cycles", () => {
 
 describe("the loop settings: Export whole loops and the loop HUD", () => {
   it("defaults to whole loops on and the HUD off, and round-trips through links and presets", () => {
-    expect(DEFAULT_LOOP_FIELDS).toEqual({ exportWholeLoops: true, loopHud: false, loopHudTitle: "", loopHudSubtitle: "" });
+    expect(DEFAULT_LOOP_FIELDS).toEqual({ exportWholeLoops: true, loopHud: false, loopHudTitle: "", loopHudSubtitle: "", clipHook: false });
     for (const mode of MODE_IDS) expect(defaultSettings(mode)).toMatchObject(mode === "starChords" || mode === "ellipseFoci" /* --- ellipse-foci --- */ || mode === "beatMachine" /* --- beat-machine --- */ || mode === "drawingMachine" /* --- drawing-machine --- */ || mode === "perfectFit" /* --- perfect-fit --- */ || mode === "waveTank" /* --- wave-tank --- */ || mode === "colourSort" /* --- colour-sort --- (its counter is the mode: its own defaults turn the HUD on) */ || mode === "brickRebuild" /* --- brick-rebuild --- (its brick counter is the mode) */ ? { ...DEFAULT_LOOP_FIELDS, loopHud: true } : DEFAULT_LOOP_FIELDS); // --- chord-stars --- (its look starts with the HUD on)
     const s = { ...defaultSettings("grow"), exportWholeLoops: false, loopHud: true, loopHudTitle: "Every bounce, bigger", loopHudSubtitle: "watch the end" };
     const params = settingsToSearchParams(s);
@@ -148,7 +148,7 @@ describe("the loop settings: Export whole loops and the loop HUD", () => {
     const p = new URLSearchParams();
     writeLoopParams({ ...fields, loopHud: true }, fields, p);
     readLoopParams(new URLSearchParams("lh=1&wl=2&lht=%20hi%20"), fields);
-    expect(fields).toEqual({ exportWholeLoops: true, loopHud: true, loopHudTitle: "hi", loopHudSubtitle: "" });
+    expect(fields).toEqual({ exportWholeLoops: true, loopHud: true, loopHudTitle: "hi", loopHudSubtitle: "", clipHook: false });
     expect(p.toString()).toBe("lh=1");
   });
 });

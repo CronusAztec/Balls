@@ -1904,6 +1904,7 @@ export default function Controls(props: ControlsProps) {
     batch: !!props.batch,
     bot: !!props.bot,
     clipCheck: !!props.clipCheck, // --- clip-check ---
+    houseLook: isHouseLook(s), // --- plate-redesign --- (the clip's question in the place of the loop HUD)
   };
   const paletteState = JSON.stringify(paletteShown);
   const paletteEntries = useMemo<PaletteEntry[]>(() => {
@@ -2820,7 +2821,7 @@ function sectionFields(section: ControlSection, d: SimulatorSettings): Partial<S
         ...defaultVideoBeatsFields(), // --- video-beats --- the song's beat, no markers, On beat off, no video background
       };
     case "recording":
-      return { recordingResolution: d.recordingResolution, recordingDuration: d.recordingDuration, watermarkText: d.watermarkText, topText: d.topText, bottomText: d.bottomText, textSize: d.textSize, fastExportFps: d.fastExportFps }; // --- fast-render --- (fastExportFps)
+      return { recordingResolution: d.recordingResolution, recordingDuration: d.recordingDuration, watermarkText: d.watermarkText, topText: d.topText, bottomText: d.bottomText, textSize: d.textSize, fastExportFps: d.fastExportFps, clipHook: d.clipHook /* --- plate-redesign --- (the start look's question) */ }; // --- fast-render --- (fastExportFps)
     // --- teams --- no roster (the balls stay), names and scoreboard back on, top left
     case "teams": {
       const teams = defaultTeamSettings();
