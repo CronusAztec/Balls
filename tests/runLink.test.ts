@@ -77,7 +77,9 @@ describe("the length of a run's file", () => {
     const start = sim.slice(sim.indexOf("const startFastExport = useCallback("), sim.indexOf("const cancelFastExport = useCallback("));
     expect(start).toContain("exportSecondsOf(s.recordingDuration, untilSec)");
     // the length, the frames estimate and the slow motion's clip all follow it
-    expect(start).toContain("frames: Math.round(clipSec * fps)");
+    // (the estimate counts to the finished run's own end, never past the clip's: expectedExportFrames, tests/fastRender.test.ts)
+    expect(start).toContain("frames: expectedExportFrames(clipSec, expectedSec, fps)");
+    expect(start).toMatch(/let expectedSec: number \| undefined;\s*if \(!batchJob && typeof untilSec === "number"\) \{[^}]*expectedSec = untilSec \+/);
     expect(start).toContain("durationSec: clipSec,");
     expect(start).toContain("1000 * clipSec)");
     expect(start).not.toMatch(/s\.recordingDuration \* fps|durationSec: s\.recordingDuration|1000 \* s\.recordingDuration/);

@@ -619,8 +619,55 @@ describe("the wiring: every live canvas stamps its frames last, offline canvases
     // characters, the beats of an imported video's waveform, --- clip-editor --- the preview of a finished export's cut,
     // which lib/clipEdit/draw.ts stamps with the page's seal like the file it previews)
     const notSimulations = ["src/components/simulator/sections/CharacterSection.tsx", "src/components/simulator/sections/VideoBeatsSection.tsx", "src/components/simulator/clipEditor/ClipEditorDialog.tsx"];
-    expect(canvases.filter((f) => !notSimulations.includes(f)).sort()).toEqual(["src/components/simulator/Canvas.tsx", "src/components/simulator/splitScreenCanvas.tsx", "src/components/site/LivePreview.tsx"]);
+    // --- plate-redesign --- Simulator.tsx has the layer over the stage's frame: it draws no simulation, only the bars, the clip's words
+    // there and a copy of the canvas below it after its stamp (the next test proves it)
+    expect(canvases.filter((f) => !notSimulations.includes(f)).sort()).toEqual(["src/components/simulator/Canvas.tsx", "src/components/simulator/Simulator.tsx", "src/components/simulator/splitScreenCanvas.tsx", "src/components/site/LivePreview.tsx"]);
     for (const f of notSimulations) expect(read(f), f).not.toMatch(/PhysicsEngine|createEngineForSettings|engine\.update\(/);
+  });
+
+  // --- plate-redesign --- the second canvas of the stage (components/simulator/stageLayer.ts, data-testid "stage-layer")
+  it("the layer over the stage's frame shows no frame without the mark: it copies the stage's canvas alone, after its stamp, and leaves it uncovered otherwise", async () => {
+    // the page: one <canvas> of its own, handed to the two stages and read by nothing else (no export, recorder or picture)
+    const page = strip(read("src/components/simulator/Simulator.tsx"));
+    expect(page.match(/<canvas\b/g)).toHaveLength(1);
+    expect(page).toMatch(/<canvas ref=\{stageLayerRef\}[^>]*data-testid="stage-layer" \/>/);
+    expect(page.match(/stageLayerRef/g)).toHaveLength(3);
+    expect(page).not.toMatch(/stageLayerRef\.current|querySelector\([^)]*(canvas|stage-layer)/);
+    expect(strip(read("src/components/simulator/stageLayer.ts"))).not.toMatch(/toDataURL|toBlob|captureStream|getImageData|PhysicsEngine|engine\./);
+    // the two stages paint it once a frame, after the frame's stamp, with nothing drawn into their canvas in between
+    for (const file of ["Canvas.tsx", "splitScreenCanvas.tsx"]) {
+      const src = strip(read(`src/components/simulator/${file}`));
+      expect(src.match(/\.paint\(\{ head:/g), file).toHaveLength(1);
+      const stamped = src.indexOf("stampLiveFrame(liveFrame)");
+      const painted = src.indexOf("frameLayer.paint({ head:");
+      expect(stamped, file).toBeGreaterThan(0);
+      expect(painted, file).toBeGreaterThan(stamped);
+      expect(src.slice(stamped, painted), file).not.toMatch(/ctx\.|return|requestAnimationFrame/);
+    }
+    // the drawing itself, with no licence stored: the layer's one picture is the stage's canvas, whose last pass is the mark
+    storeLicence(null);
+    vi.stubGlobal("document", fakeDocument());
+    vi.stubGlobal("window", { devicePixelRatio: 1, addEventListener: () => undefined, removeEventListener: () => undefined });
+    const { live } = await fresh();
+    const { StageLayer } = await import("@/components/simulator/stageLayer");
+    const { emptyHead, headStage } = await import("@/lib/recording/headBlock");
+    const place = (canvas: FakeCanvas, left: number, top: number, width: number, height: number) => Object.assign(canvas, { getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }), closest: () => null });
+    const head = { ...emptyHead(), hook: "Will it get out?" };
+    const frame = { head, worldWidth: 900, ground: () => undefined, groundKey: "a", groundImage: null, faces: true };
+    for (const tall of [false, true]) {
+      const source = place(fakeCanvas(900, 900), 0, tall ? 350 : 0, 900, 900);
+      const layer = place(fakeCanvas(900, tall ? 1600 : 900), 0, 0, 900, tall ? 1600 : 900);
+      const stage = new StageLayer(layer as unknown as HTMLCanvasElement, source as unknown as HTMLCanvasElement);
+      for (let i = 0; i < 3; i++) {
+        expect(draws(stamp(live, source, i * 16)).length, "the stage's canvas carries the mark").toBeGreaterThan(0);
+        expect(live.liveMarkCovers(source as unknown as HTMLCanvasElement)).toBe(true);
+        stage.paint({ ...frame, strip: tall ? null : headStage(900, 900, 900, 450) });
+      }
+      // (a frame with a bar has the words in it and no picture; one without shows the whole marked canvas, nothing cut from it)
+      expect(drawsOf(layer.ctx).map((c) => [c.args[0] === source, ...c.args.slice(1, 5)])).toEqual(tall ? [] : Array(3).fill([true, 0, 0, 900, 900]));
+      // and what it fills never lies on the canvas in sight: the ground is clipped to the frame less the picture
+      if (tall) expect(layer.ctx.calls.filter((c) => c.name === "rect").map((c) => c.args)).toEqual([[0, 0, 900, 1600], [0, 350, 900, 900]]);
+    }
   });
 
   it("the Windows app runs the same page and renderer: no canvas drawing of its own", () => {
