@@ -3036,6 +3036,15 @@ header:has([inert] [data-pending]) {
   .studio-transport button:has([data-word="restart"][data-word-off]) {
     padding-inline: 12px;
   }
+  /* (Record Video is its icon where a running export's readout needs the room: studio/transportWords.ts) */
+  .studio-transport [data-word-wide][data-word-off] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 /* --- plate-redesign --- Forced colours (Windows high contrast): the page's grounds, pictures and shadows go, and with them every
    state that was a fill. The slider gets its track and knob back, the switch its knob, and what is on, chosen or current takes

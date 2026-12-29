@@ -15802,7 +15802,7 @@ await smokeBlock("studio-fit", async () => {
           states[state] = await p.evaluate(() => {
             const bar = document.querySelector(".studio-transport");
             const panel = document.querySelector(".studio-panel").getBoundingClientRect().left;
-            const buttons = [...bar.querySelectorAll("button")].map((b) => {
+            const buttons = [...bar.querySelectorAll("button")].filter((b) => getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().width > 0).map((b) => {
               const r = b.getBoundingClientRect();
               return { right: Math.round(r.right), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
             });

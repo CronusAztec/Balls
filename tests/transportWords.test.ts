@@ -9,7 +9,7 @@
 import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { ROOM_OFF, RUN_ROOM, TRANSPORT_WORDS, WORD_OFF, fitTransportWords, onOneLine, type TransportWord, type WordBar, type WordLabel } from "@/components/simulator/studio/transportWords";
+import { EXPORT_DETAIL, ROOM_OFF, RUN_ROOM, TRANSPORT_WORDS, WORD_OFF, fitTransportWords, onOneLine, type TransportWord, type WordBar, type WordLabel } from "@/components/simulator/studio/transportWords";
 import { SKELETON_BUTTON_CLASS, SKELETON_TAG_CLASS } from "@/components/simulator/studio/StudioSkeleton"; // --- transport-words --- (round two Z1d)
 import { buttonClass } from "@/components/ui/Button";
 
@@ -353,6 +353,57 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     }
     expect(moved.lines).toBeGreaterThan(50);
     expect(moved.words).toBeGreaterThan(50);
+  });
+
+  // --- plate-redesign --- from 1024 px the bar never wraps: a running export's readout ran on under the settings panel, Cancel
+  // with it. The widths are the browser's at 1280 px while a run plays (the readout: icon, percentage and Cancel, 40 px high)
+  it("a running export on the one-line bar: icon, percentage and Cancel always stay, the track and the frame count come back where they fit, and Record Video gives way last", () => {
+    const part = (adds: number) => {
+      const attrs = new Map<string, string>();
+      return { adds, on: () => !attrs.has(WORD_OFF), getAttribute: (n: string) => attrs.get(n) ?? null, setAttribute: (n: string, v: string) => void attrs.set(n, v), removeAttribute: (n: string) => void attrs.delete(n) };
+    };
+    const model = (content: number, state: "running" | "idle") => {
+      const label = part(184);
+      const track = part(72);
+      const record = part(96);
+      const share = part(99);
+      const room = part(RUN_ROOM_W - 160);
+      const roomOn = () => room.getAttribute(ROOM_OFF) === null;
+      const shareWord = Object.assign(share, { getAttribute: (n: string) => (n === "data-word" ? "share" : null) });
+      const width = () => 160 + (roomOn() ? room.adds : 0) + 12 + 42 + 6 + 42 + (record.on() ? record.adds : 0) + 6 + 130 + (label.on() ? label.adds : 0) + (track.on() ? track.adds : 0) + 6 + 40 + (share.on() ? share.adds : 0);
+      const bar: WordBar = {
+        get scrollWidth() {
+          return Math.max(content, width());
+        },
+        clientWidth: content,
+        children: [{ getBoundingClientRect: () => ({ top: 0, bottom: 40 }) }],
+        querySelector: (sel) => (sel === '[data-fast-export="running"]' ? (state === "running" ? {} : null) : sel === '[data-word-wide="record"]' ? record : sel === `[${RUN_ROOM}]` ? room : null),
+        querySelectorAll: (sel) => (sel === `[${EXPORT_DETAIL}]` ? [label, track] : [shareWord]),
+      };
+      return { bar, width, label, track, record, share, roomOn };
+    };
+    const seen = new Set<string>();
+    for (let content = 444; content <= 1200; content += 4) {
+      const m = model(content, "running");
+      fitTransportWords(m.bar, true);
+      expect(m.width(), `${content}`).toBeLessThanOrEqual(content + 1);
+      expect(m.roomOn(), `${content}`).toBe(false);
+      if (!m.record.on()) expect(content, "Record Video goes only where the bare readout does not fit beside it").toBeLessThan(540);
+      seen.add([m.record.on() && "record", m.track.on() && "track", m.label.on() && "label"].filter(Boolean).join());
+    }
+    for (const state of ["track", "record", "record,track", "record,track,label"]) expect([...seen], state).toContain(state);
+    // the export over: Record Video has its words again; and the bar that wraps or scrolls (a phone) keeps its whole readout
+    const m = model(480, "running");
+    fitTransportWords(m.bar, true);
+    expect(m.record.on()).toBe(false);
+    fitTransportWords(m.bar);
+    expect([m.record.on(), m.label.on(), m.track.on()]).toEqual([true, true, true]);
+    const read = (file: string) => fs.readFileSync(path.join(process.cwd(), file), "utf8");
+    // the readout's parts are marked in the page, and its ticking words never make a new fit
+    const fast = read("src/components/simulator/sections/FastExportSection.tsx");
+    expect(fast.match(/data-export-detail=""/g)?.length).toBe(2);
+    expect(fast).toMatch(/pl-2\.5 pr-1[^\n]*data-word-steady/);
+    expect(read("src/app/globals.css")).toMatch(/\.studio-transport \[data-word-wide\]\[data-word-off\] \{\s*position: absolute;/);
   });
 
   it("Link copied is no longer than Copy share link in any language (the share button's words never need a new fit)", () => {

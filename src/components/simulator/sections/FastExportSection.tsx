@@ -185,10 +185,10 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
       ref={rootRef /* --- phone-studio --- */}
     >
       {running ? (
-        <div className={`flex ${size === "md" ? "h-10" : "h-8"} min-w-0 max-w-full items-center gap-2 rounded border border-line-strong pl-2.5 pr-1 [@media(pointer:coarse)]:h-11`} title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
+        <div className={`flex ${size === "md" ? "h-10" : "h-8"} min-w-0 max-w-full items-center gap-2 rounded border border-line-strong pl-2.5 pr-1 [@media(pointer:coarse)]:h-11`} data-word-steady /* --- plate-redesign --- (its words tick inside boxes of one width from 1024 px: the bar is fitted once an export, not at every frame) */ title={speed > 0 ? t("speed", { speed: one(speed) }) : undefined}>
           <IconBolt size={16} className="shrink-0 text-ink-2" />
-          <span className="num min-w-0 max-w-[11rem] truncate text-xs text-ink-2">{label}</span>
-          <div className="h-0.5 w-16 shrink-0 overflow-hidden bg-surface-3" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span className="num min-w-0 max-w-[11rem] truncate text-xs text-ink-2 lg:w-[11rem] lg:shrink-0 data-[word-off]:sr-only" data-export-detail="" /* --- plate-redesign --- (from 1024 px the frame count and the track show where the bar has room: studio/transportWords.ts) */>{label}</span>
+          <div data-export-detail="" className="h-0.5 w-16 shrink-0 overflow-hidden bg-surface-3 data-[word-off]:sr-only" role="progressbar" aria-label={t("progressLabel")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
             <div className="h-full bg-ink transition-[width] duration-150" style={{ width: `${pct}%` }} />
           </div>
           <span className="num w-9 shrink-0 text-right text-xs text-ink">{pct}%</span>
