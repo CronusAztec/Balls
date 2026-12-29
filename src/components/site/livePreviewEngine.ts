@@ -33,8 +33,14 @@ export const PREVIEW_MODES: readonly ModeId[] = ["classic", "multiply", "drop", 
 const STEP_MS = 16.666;
 const TWO_PI = Math.PI * 2;
 
-/** --- plate-redesign --- How far into its run a mode's preview starts (seconds): Multiply where it is a swarm, Grow where the ball is no longer a dot. */
-export const PREVIEW_FROM_SEC: Readonly<Partial<Record<ModeId, number>>> = { multiply: 9, drop: 1, grow: 5 };
+/**
+ * --- plate-redesign --- How far into its run a mode's preview starts (seconds): Classic at a hit, its first ring about to break,
+ * Multiply where it is a swarm, Grow where the ball is no longer a dot. That first frame is also the still picture the hero
+ * shows until the run plays (lib/heroStills.ts), so a change here needs `node scripts/generate-hero-stills.mjs`.
+ */
+export const PREVIEW_FROM_SEC: Readonly<Partial<Record<ModeId, number>>> = { classic: 1.3, multiply: 9, drop: 2, grow: 5 };
+/** --- plate-redesign --- The steps before that frame whose events are noted, so the first frame has its tail and its hits (longer than a tail). */
+const PREVIEW_LEAD_STEPS = 30;
 
 /** --- plate-redesign --- A mode's words in the preview: the hook, and what its count counts (the canvas' own messages, in the page's language). */
 export interface PreviewWords {
@@ -58,14 +64,33 @@ export interface PreviewScene {
 }
 
 /** A headless engine for `mode`: the settings and the seed its card opens, in the world its card's picture is taken in, `PREVIEW_FROM_SEC` into the run. */
-export function createPreviewEngine(mode: ModeId, words: PreviewWords, locale: string): { engine: PhysicsEngine; scene: PreviewScene } {
+export function createPreviewEngine(mode: ModeId, words: PreviewWords, locale: string, fromSec = PREVIEW_FROM_SEC[mode] ?? 0): { engine: PhysicsEngine; scene: PreviewScene } {
   void clipFontsReady();
   const settings = settingsFromSearchParams(new URLSearchParams(cardQuery(mode)));
   const engine = createEngineForSettings(physicsConfigOfSettings(settings, HERO_WORLD), mode, modeSettingsOfSettings(settings), HERO_MOMENTS[mode].seed);
   engine.setWallBreakStyle("none"); // (the look draws a break itself: no particles)
-  for (let i = Math.round(((PREVIEW_FROM_SEC[mode] ?? 0) * 1000) / STEP_MS); i > 0; i--) engine.update(STEP_MS, 0);
   const scene: PreviewScene = { mode, world: HERO_WORLD, words, locale, tail: new HouseTail(), breaks: new HouseBreakLog(), notes: new DropHouseNotes(), grow: new GrowLayer(), growLook: mode === "grow" ? growLookOf(settings) : null, head: emptyHead() };
+  for (let i = Math.round((fromSec * 1000) / STEP_MS); i > 0; i--) {
+    engine.update(STEP_MS, 0);
+    if (i > 1 && i <= PREVIEW_LEAD_STEPS) notePreview(engine, scene); // (the last step's are noted as it is drawn)
+  }
   return { engine, scene };
+}
+
+/** What the scene keeps of the frame the engine is at: a ring that broke, a note that sounded, the ball's way. */
+function notePreview(engine: PhysicsEngine, scene: PreviewScene): void {
+  const side = Math.min(scene.world.width, scene.world.height);
+  const balls = engine.getBalls();
+  const now = engine.getElapsedMs();
+  const broken = engine.getBrokenWalls();
+  if (scene.mode === "drop") scene.notes.note(engine.getDropView(), engine.getObstacles(), balls, engine.getDropSettings().sizeVariation);
+  else scene.breaks.note(broken, now);
+  if (balls.length !== 1) {
+    scene.tail.rest(now, balls.length > 1);
+    return;
+  }
+  const room = engine.getCircularWalls().find((_, i) => !broken.has(i))?.radius ?? Infinity;
+  scene.tail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, now, 0.25 * side, houseTailReach(balls[0].radius, side, room));
 }
 
 /** Advances the engine by a frame's worth of fixed steps (at most four, so a slow frame never snowballs). */
@@ -150,19 +175,8 @@ function disc(ctx: CanvasRenderingContext2D, ball: Ball, color: string): void {
 function drawBalls(ctx: CanvasRenderingContext2D, engine: PhysicsEngine, scene: PreviewScene, cx: number, cy: number, side: number, h: HouseFrame, palette: PreviewPalette): void {
   const balls = engine.getBalls();
   const now = engine.getElapsedMs();
-  const walls = engine.getCircularWalls();
-  const broken = engine.getBrokenWalls();
   const drop = scene.mode === "drop";
   const spread = drop ? engine.getDropSettings().sizeVariation : 0;
-  if (balls.length === 1) {
-    let room = Infinity;
-    for (let i = 0; i < walls.length; i++) {
-      if (broken.has(i)) continue;
-      room = walls[i].radius;
-      break;
-    }
-    scene.tail.note(balls[0].id, balls[0].x, balls[0].y, balls[0].radius, now, 0.25 * side, houseTailReach(balls[0].radius, side, room));
-  } else scene.tail.rest(now, balls.length > 1);
   const launch = scene.tail.launch;
   if (launch) drawHouseLaunch(ctx, launch.x, launch.y, launch.radius, now - launch.atMs, houseRingReach(launch.x, launch.y, launch.radius, HOUSE_LAUNCH.reach * side, cx, cy, h), h);
   const grow = scene.growLook ? engine.getGrowView() : null;
@@ -232,6 +246,7 @@ export function drawPreview(ctx: CanvasRenderingContext2D, engine: PhysicsEngine
   const cy = world.height / 2;
   const now = engine.getElapsedMs();
   const h = beginHouse(side, palette.wall, palette.background, now);
+  notePreview(engine, scene);
   ctx.save();
   ctx.beginPath();
   ctx.rect(place.square.x, place.square.y, place.square.side, place.square.side);
@@ -244,13 +259,11 @@ export function drawPreview(ctx: CanvasRenderingContext2D, engine: PhysicsEngine
   ctx.translate(-cx, -cy);
   if (scene.mode === "drop") {
     const view = engine.getDropView();
-    scene.notes.note(view, engine.getObstacles(), engine.getBalls(), engine.getDropSettings().sizeVariation);
     drawDropHouse(ctx, view, engine.getObstacles(), scene.notes, h);
   } else {
     const walls = engine.getCircularWalls();
     const broken = engine.getBrokenWalls();
     drawRings(ctx, engine, cx, cy, side, h.line, palette);
-    scene.breaks.note(broken, now);
     scene.breaks.draw(ctx, walls, cx, cy, now, h);
     drawHouseHits(ctx, engine.getWallContacts(), now, walls, broken, cx, cy, h);
   }

@@ -27798,6 +27798,34 @@ await smokeBlock("landing-continue", async () => {
     sideways.every((r) => !r.error && !!r.hero.link && r.hero.row.h === 18 && r.hero.link.inView && r.hero.sideways <= 0 && linkOk(r)) && sideways.slice(0, 5).every((r) => firstScreen(r) && r.hero.download?.shown === true) && sideways.slice(5).every((r) => r.hero.download?.shown === false),
     `(${JSON.stringify(sideways.map((r) => ({ locale: r.locale, size: r.size, error: r.error, studio: r.hero?.studio, row: r.hero?.row, download: r.hero?.download, sideways: r.hero?.sideways })))})`,
   );
+  // --- plate-redesign --- a tablet held upright: the plate beside the text, not under it with half the page empty next to it
+  const tablet = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await browser.newContext({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      tablet.push({
+        locale,
+        ...(await p.evaluate(() => {
+          const box = (el) => el.getBoundingClientRect();
+          const text = box(document.querySelector("#hero-title").parentElement);
+          const plate = box(document.querySelector('[data-testid="live-preview"]').closest("figure"));
+          const row = [...document.querySelectorAll("figcaption button")].map((b) => Math.round(box(b).top));
+          return { gap: Math.round(plate.left - text.right), middles: Math.round(Math.abs(plate.top + plate.bottom - text.top - text.bottom) / 2), slate: Math.round(plate.bottom), rows: new Set(row).size, sideways: document.documentElement.scrollWidth - window.innerWidth };
+        })),
+      });
+    } catch (err) {
+      tablet.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "sideways-hero: on a tablet held upright (820 × 1180, en, pl and es) the plate stands beside the hero's text, centred against it, with its slate on one line in the first screen",
+    tablet.every((r) => !r.error && r.gap >= 24 && r.gap <= 48 && r.middles <= 1 && r.slate <= 1180 && r.rows === 1 && r.sideways <= 0),
+    `(${JSON.stringify(tablet)})`,
+  );
   const downloadAt = async (width, height, touch) => {
     const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
     try {
@@ -27902,6 +27930,48 @@ await smokeBlock("preview-pause", async () => {
     "preview-pause: at 1280 × 800 the preview's Pause (in the slate, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the state at Preview; Next shows Multiply still paused; Play moves the frame again under the Playing state",
     !desk.error && desk.live && heroWords.en.live === "Playing" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Multiply" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
     `(${JSON.stringify(desk)})`,
+  );
+
+  // --- plate-redesign --- a phone's visit costs the page alone: the plate rests on its still picture, with the hook and the count
+  // set over it, and the engine (over 2 MB of script) is fetched at the first scroll, or at a press of Play
+  const rest = [];
+  for (const ask of ["scroll", "press"]) {
+    const run = { ask };
+    const { c, p } = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      let scripts = 0;
+      const sizes = [];
+      p.on("response", (r) => {
+        if (r.request().resourceType() === "script") sizes.push(r.body().then((b) => (scripts += b.length)).catch(() => {}));
+      });
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(6000); // (past the 4 s the browser is given to be idle)
+      await Promise.all(sizes);
+      run.scripts = Math.round(scripts / 1024);
+      run.state = await stateOf(p);
+      run.still = await p.evaluate(() => {
+        const link = document.querySelector('[data-testid="live-preview"]');
+        const picture = [...link.querySelectorAll("div")].map((el) => /home\/hero-[a-z]+\.webp/.exec(getComputedStyle(el).backgroundImage)?.[0]).find(Boolean) ?? null;
+        return { picture, count: (link.querySelector("[data-still-count]")?.textContent ?? "").replace(/\s+/g, ""), clock: document.querySelector("figcaption .num")?.textContent ?? null };
+      });
+      if (ask === "scroll") await p.evaluate(() => window.scrollBy(0, 40));
+      else await p.getByRole("button", { name: "Play preview", exact: true }).tap();
+      run.live = await drawn(p);
+      await p.waitForTimeout(400);
+      await Promise.all(sizes);
+      run.after = Math.round(scripts / 1024);
+      run.running = await stateOf(p);
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    rest.push(run);
+  }
+  check(
+    "preview-pause: a phone (390 × 844) that opens the landing page and touches nothing fetches at most 1,000 KB of script in 6 s and shows the run's first frame as a still, with its count and a Play button; the first scroll, or a press of Play, fetches the engine and plays it",
+    rest.every((r) => !r.error && r.scripts > 200 && r.scripts <= 1000 && r.state?.badge === "Preview" && r.state.pressed === "true" && r.state.caption === "Classic" && !r.state.canvas && r.still.picture === "home/hero-classic.webp" && r.still.count === "ringsleft7/7" && r.still.clock.startsWith("0:00") && r.live && r.after > r.scripts + 1000 && r.running?.badge === heroWords.en.live && r.running.pressed === "false"),
+    `(${JSON.stringify(rest)})`,
   );
 
   // reduced motion: paused from the start, nothing rotates

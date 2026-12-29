@@ -1,0 +1,99 @@
+{
+  "counts": {
+    "classic": {
+      "value": "7",
+      "unit": "/ 7"
+    },
+    "multiply": {
+      "value": "66",
+      "unit": "/ 200"
+    },
+    "drop": {
+      "value": "0",
+      "unit": "/ 16"
+    },
+    "grow": {
+      "value": "25",
+      "unit": "%"
+    }
+  },
+  "hooks": {
+    "Will it get out?": {
+      "size": 112,
+      "lines": [
+        "Will it get out?"
+      ]
+    },
+    "One ball becomes how many?": {
+      "size": 96,
+      "lines": [
+        "One ball becomes",
+        "how many?"
+      ]
+    },
+    "Every hit is a note": {
+      "size": 112,
+      "lines": [
+        "Every hit is a note"
+      ]
+    },
+    "Will it fill the ring?": {
+      "size": 112,
+      "lines": [
+        "Will it fill the ring?"
+      ]
+    },
+    "Czy się wydostanie?": {
+      "size": 96,
+      "lines": [
+        "Czy się",
+        "wydostanie?"
+      ]
+    },
+    "Ile piłek zrobi się z jednej?": {
+      "size": 96,
+      "lines": [
+        "Ile piłek zrobi",
+        "się z jednej?"
+      ]
+    },
+    "Każde odbicie to nuta": {
+      "size": 96,
+      "lines": [
+        "Każde odbicie to nuta"
+      ]
+    },
+    "Czy wypełni pierścień?": {
+      "size": 96,
+      "lines": [
+        "Czy wypełni",
+        "pierścień?"
+      ]
+    },
+    "¿Conseguirá salir?": {
+      "size": 96,
+      "lines": [
+        "¿Conseguirá salir?"
+      ]
+    },
+    "¿Cuántas salen de una pelota?": {
+      "size": 96,
+      "lines": [
+        "¿Cuántas salen",
+        "de una pelota?"
+      ]
+    },
+    "Cada golpe es una nota": {
+      "size": 96,
+      "lines": [
+        "Cada golpe es una nota"
+      ]
+    },
+    "¿Llenará el anillo?": {
+      "size": 112,
+      "lines": [
+        "¿Llenará el anillo?"
+      ]
+    }
+  }
+}
