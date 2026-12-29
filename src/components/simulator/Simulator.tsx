@@ -4097,7 +4097,7 @@ export default function Simulator() {
   const makeKind = useMemo(() => makeClipKind(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start ---
   const makeAsIs = useMemo(() => makeClipAsIs(settings.mode, viralBot.options.platform, makeGame), [settings.mode, viralBot.options.platform, makeGame]); // --- make-clip-start --- (A-g4 review) a fixed loop
   // (--- make-clip-start --- a start clip's own Find makes the page search: the press stays busy, not disabled, so the button keeps its focus)
-  const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs };
+  const makeClipProps: MakeClipProps = { onMake: () => void makeClip(true), busy: viralBot.making, made: madeOn, disabled: makeBlocked && !viralBot.making, kind: makeKind, asIs: makeAsIs, daily: dailyOn };
   // --- plate-redesign --- (the ready screen's own button went with the card over the frame: Make me a clip is the panel's.
   // The two refs stay: a search's Cancel and Pause take the focus the bar loses, below)
   const finderCancelRef = useRef<HTMLButtonElement>(null);
@@ -4458,6 +4458,12 @@ export default function Simulator() {
   const transportRef = useRef<HTMLDivElement>(null);
   useTransportWords(transportRef); // --- transport-words --- (Round two, C9)
   const barSize = wide ? "md" : "sm"; // --- plate-redesign --- (the bar's buttons are 40 px high from 1024 px)
+  // --- plate-redesign --- the notes column shows the clock again once a found run stands on the stage or a run starts: scrolled
+  // down to Find, it cut the clock in two for the whole run (from 1024 px only: below, the notes are a sheet of their own)
+  const notesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (wide && notesRef.current) notesRef.current.scrollTop = 0;
+  }, [wide, foundCount, isStarted]);
   const runPlays = isStarted && !finished; // --- transport-words --- (C-g3 review) Pause, Restart and the speeds show; otherwise their room is held
   const restartButtonRef = useRef<HTMLButtonElement>(null);
   const transportFocused = useRef(false);
@@ -5466,7 +5472,7 @@ export default function Simulator() {
   // (--- export-result --- the last clip's result: over the stage's foot below 1024 px, in the notes column from there up)
   const clipResult = exportResult && <ExportResult result={exportResult} onCopyLink={exportResultLinked ? () => void copyShareLink(exportResult.seed) : null} onClose={() => setExportResult((last) => exportResultReducer(last, { type: "close" }))} column={wide} lead={isStarted && finished && !isRecording} onNewRun={isStarted && finished && !isRecording && runEnd?.pinned ? newRun : null} next={isStarted && finished && !isRecording && !!runEnd} />;
   const notesBlock = (
-    <div className="stage-notes">
+    <div ref={notesRef} className="stage-notes">
       <StageStrip {...stripProps} fpsReadout={<FpsReadout canvasRef={canvasRef} className="num text-ink-2" />} notes={wide} layout={wide ? undefined : "facts"} recording={isRecording} onNewRun={isRecording || isSearching ? undefined : newRun}>
         {stateLine && (
           <p className="stage-state" data-testid="stage-state" data-state={isRecording ? "recording" : undefined}>
@@ -5586,7 +5592,7 @@ export default function Simulator() {
           {/* --- end-banner --- the run is over: the mode's verdict stays readable. --- run-end --- nothing over the canvas at
               all now: Restart Simulation is in the transport bar and what to do next under it (the run-end card) */}
           {isSearching && (
-            <div className={`${scrim} z-20`}>
+            <div className={`${scrim} z-20 bg-bg!`} /* --- plate-redesign --- (no last run through it: its verdict stood behind these words) */>
               <div className="w-full max-w-xs space-y-4 px-4 text-center">
                 <IconTarget size={32} className="mx-auto text-ink-2" />
                 <p className="text-sm text-ink-2">{t("Simulator.findingSimulation")}</p>
