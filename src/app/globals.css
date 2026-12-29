@@ -1719,6 +1719,7 @@ dialog.ui-dialog[open] {
        on a narrow phone, so every name of the three languages shows whole) */
     .stage-row {
       position: relative;
+      container: stage-row / inline-size;
       display: flex;
       height: 44px;
       flex: none;
@@ -1791,6 +1792,32 @@ dialog.ui-dialog[open] {
       border-radius: 50%;
       background: var(--color-danger);
       animation: var(--animate-rec);
+    }
+    /* (a narrow row, on a phone of 320 px or one of 640 or 667 px held sideways: the mode's name takes the room of the clip's
+       length, which the run's notes hold too, and stands on up to three small lines, so names are neither cut nor broken in a word) */
+    @container stage-row (width < 330px) {
+      .stage-row-mode {
+        padding-inline-end: 0;
+        gap: 4px;
+        font-size: var(--text-sm);
+        line-height: 1.1;
+      }
+      .stage-row-name {
+        -webkit-line-clamp: 3;
+      }
+      .stage-row-time {
+        padding-inline: 4px 8px;
+      }
+      .stage-row-more {
+        display: none;
+      }
+      .stage-row-time .stage-clip-len {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
     }
     /* (the bar: every button a 44 px target, its word a screen reader's) */
     .studio-transport {

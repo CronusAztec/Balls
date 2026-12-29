@@ -32,6 +32,14 @@ describe("the studio's access rules", () => {
     expect(css).toMatch(/:is\(a, button, summary\):not\(\.studio \*, header \*\) \{\s*scroll-margin-bottom: calc\(56px/);
   });
 
+  it("a narrow stage row gives the mode's name the room of the clip's length, on up to three lines", () => {
+    // (50 names in three languages: all whole at 320, 640 and 667 px. "Klasyczn / y" and "Metronomy i ..." before)
+    expect(css).toMatch(/\.stage-row \{[^}]*container: stage-row \/ inline-size;/);
+    const narrow = css.slice(css.indexOf("@container stage-row (width < 330px)"), css.indexOf("@container stage-row (width < 330px)") + 900);
+    expect(narrow).toMatch(/\.stage-row-name \{\s*-webkit-line-clamp: 3;/);
+    expect(narrow).toMatch(/\.stage-row-time \.stage-clip-len \{[^}]*clip-path: inset\(50%\);/);
+  });
+
   it("forced colours keep the slider's track and knob, the switch's knob and what is chosen", () => {
     const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
     for (const rule of ['input[type="range"]', ".switch-knob", '[aria-pressed="true"]', "Highlight", "CanvasText"]) expect(forced).toContain(rule);
