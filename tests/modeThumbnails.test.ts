@@ -7,18 +7,22 @@ import es from "../messages/es.json";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { MODE_CARD_ORDER } from "@/lib/modes";
 import { defaultSettings, engineSettingKeys, settingsFromSearchParams } from "@/lib/settings";
-import { HERO_BAND_SHARE, HERO_BASE_QUERY, HERO_DRESSING_KEYS, HERO_MOMENTS, HERO_PAYOFF_LAG_SEC, HERO_TAIL_SEC, cardQuery, heroDressing, heroMomentSec, heroQuery, missingHeroModes, pictureQuery } from "@/lib/thumbnails/heroMoments";
+import { HERO_BAND_SHARE, HERO_BASE_QUERY, HERO_DRESSING_KEYS, HERO_LOOK_QUERY, HERO_MOMENTS, HERO_PAYOFF_LAG_SEC, HERO_TAIL_SEC, cardQuery, heroDressing, heroMomentSec, heroQuery, missingHeroModes, pictureQuery } from "@/lib/thumbnails/heroMoments";
+import { applyTheme } from "@/lib/themes"; // --- plate-redesign ---
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { createEngineForSettings } from "@/lib/simulation/finder";
 import {
   HERO_WORLD,
   THUMB_CSS_SIZE,
+  THUMB_EDGE_GLOW,
   THUMB_INSET,
   THUMB_MAX_BYTES,
   THUMB_QUALITIES,
   THUMB_SIZE,
+  THUMB_VIGNETTE,
   backdropOf,
   dataUrlBytes,
+  drawHeroThumbnail,
   encodeUnderBudget,
   heroRenderScale,
   heroSourceRect,
@@ -94,6 +98,28 @@ describe("the hero table", () => {
     }
     expect(HERO_BASE_QUERY).toContain("glow=1");
     expect(HERO_BASE_QUERY).toContain("trails=1");
+  });
+
+  // --- plate-redesign --- the cards open and picture the house look
+  it("every mode's card is in the house look: the whole patch of the Plate theme, no colour of the card's own", () => {
+    expect(HERO_BASE_QUERY).toContain(HERO_LOOK_QUERY);
+    for (const id of MODE_IDS) {
+      const plain = settingsFromSearchParams(new URLSearchParams(`mode=${id}`));
+      expect(settingsFromSearchParams(new URLSearchParams(`mode=${id}&${HERO_LOOK_QUERY}`)), id).toEqual(applyTheme(plain, "plate"));
+      for (const query of [cardQuery(id), pictureQuery(id)]) {
+        const s = settingsFromSearchParams(new URLSearchParams(query));
+        expect(s, id).toEqual(applyTheme(s, "plate"));
+        expect(s.ballFace, `${id}: a face on the ball`).toBe("none");
+      }
+    }
+  });
+
+  it("draws nothing over a card picture: no vignette and no edge glow", () => {
+    expect([THUMB_VIGNETTE, THUMB_EDGE_GLOW]).toEqual([0, 0]);
+    const names: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, { get: (o, k) => (k in o ? o[k as string] : () => (names.push(String(k)), { addColorStop() {} })), set: (o, k, v) => ((o[k as string] = v), true) }) as unknown as CanvasRenderingContext2D;
+    drawHeroThumbnail(ctx, {} as CanvasImageSource, 2, { x: 0, y: 0, side: 450 }, THUMB_SIZE, { tint: "#ff5a36", backdrop: "#0b0b0d" });
+    expect(names).toEqual(["save", "setTransform", "fillRect", "drawImage", "restore"]);
   });
 
   it("every key of an entry's own settings changes the mode's run (no typo, no no-op)", () => {
@@ -304,7 +330,7 @@ describe("the shared frame", () => {
     expect(heroRenderScale(10)).toBe(6);
     expect(tintRgba("#93d119", 0.5)).toBe("rgba(147, 209, 25, 0.5)");
     expect(tintRgba("#fff", 2)).toBe("rgba(255, 255, 255, 1)");
-    expect(tintRgba("nope", 0.1)).toBe("rgba(147, 209, 25, 0.1)");
+    expect(tintRgba("nope", 0.1)).toBe("rgba(255, 90, 54, 0.1)"); // (--- plate-redesign --- the house look's vermilion)
     expect(backdropOf([[30, 30, 30, 255], [10, 11, 12, 255], [200, 0, 0, 255], [11, 11, 11, 255]])).toBe("rgb(10, 11, 12)");
     expect(backdropOf([])).toBe("#000000");
   });

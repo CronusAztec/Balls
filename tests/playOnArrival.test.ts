@@ -180,7 +180,7 @@ describe("the ways into the studio that leave the word, and the studio that take
     expect(read("src/components/site/LivePreview.tsx")).toContain("onClick={(e) => playOnArrivalClick(e, cardHref(mode))}");
     expect(read("src/components/site/ModesOverview.tsx")).toContain("playOnArrivalClick(e, cardHref(id))");
     // --- plate-redesign --- (the hero's pictures are the live plate's now, the line above: its row of four PlayLinks is gone)
-    expect(read("src/components/site/Hero.tsx")).toMatch(/<StudioLink className=[^\n]*data-track-id="hero_studio">[\s\S]*<LivePreview \/>/);
+    expect(read("src/components/site/Hero.tsx")).toMatch(/<StudioLink className=[^\n]*data-track-id="hero_studio">[\s\S]*<LivePreview words=\{words\} \/>/);
     expect(read("src/components/site/HomeGallery.tsx")).toMatch(/<PlayLink\s+href=\{galleryHref\(preset\)\}/);
     expect(read("src/app/[locale]/gallery/page.tsx")).toMatch(/<PlayLink\s+href=\{galleryHref\(preset\)\}/);
     const modePage = read("src/app/[locale]/modes/[mode]/page.tsx");

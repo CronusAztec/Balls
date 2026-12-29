@@ -160,7 +160,8 @@ describe("mode pages: what each shows", () => {
     }
     // the trade-off of D2: the Challenge looks that come out like another look of the row (the card's, or Plain for String Battle,
     // whose deal sets nothing) are shown once, as that look, and leave their page; Ball Drop's was its card's run before too
-    expect(gone.sort()).toEqual(["ctf", "drop", "glass", "multipliers", "paddle", "race", "stringBattle", "vortex"]);
+    // (--- plate-redesign --- Glass Smash and Vortex keep theirs: a card in the house look puts no face on its ball, the deal does)
+    expect(gone.sort()).toEqual(["ctf", "drop", "multipliers", "paddle", "race", "stringBattle"]);
     // 1.17.0's deals, as 1.17.0 wrote the day's query: their run fields on the link base, 1.17.0's (8 screens; 24 obstacles at
     // 0.6; no goal), not the start look's pace (6 screens; 18 at 0.85; 20 catches)
     const DEALS_1_17_0 = {

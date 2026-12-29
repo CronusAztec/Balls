@@ -3,9 +3,10 @@
  *
  * One shape for all of them: a square, like the cards (the gallery's plate, the daily card's tile and the hero's
  * still all show the picture 1:1). The subject a mode's hero camera frames (`heroSubjectRect()`) is drawn with the same
- * inset of its surroundings on every side (`heroSourceRect()`), then the same vignette and a subtle glow along the edges in
- * the mode's colour go over it (`drawHeroThumbnail()`). The picture is rendered at 2× the card's ~240 CSS px for retina
- * screens and encoded as WebP under THUMB_MAX_BYTES, stepping the quality down until it fits (`encodeUnderBudget()`).
+ * inset of its surroundings on every side (`heroSourceRect()`) and nothing goes over it (`drawHeroThumbnail()`): --- plate-redesign ---
+ * a card is a frame of the clip, flat to its edge (it had a vignette and a glow along the edges in the mode's colour; both are
+ * left as options no caller asks for). The picture is rendered at 2× the card's ~240 CSS px for retina screens and encoded as
+ * WebP under THUMB_MAX_BYTES, stepping the quality down until it fits (`encodeUnderBudget()`).
  *
  * Pure geometry plus canvas helpers that take the context or canvas they draw on (nothing global), shared by the page's
  * still capture (components/simulator/useHeroStill.ts), the generator (scripts/generate-mode-previews.mjs, through the
@@ -19,14 +20,20 @@ export const THUMB_SIZE = 2 * THUMB_CSS_SIZE;
 /** Every card picture is a WebP under this many bytes (60 KB). */
 export const THUMB_MAX_BYTES = 60_000;
 export const THUMB_TYPE = "image/webp";
+/**
+ * --- plate-redesign --- The picture of a mode's own page, public/modes/large/<mode>.webp: the same frame at twice the side, for the
+ * page's plate (up to 480 CSS px) on a dense screen, under a budget of its own. A flat picture grows little with its side.
+ */
+export const THUMB_LARGE_SIZE = 2 * THUMB_SIZE;
+export const THUMB_LARGE_MAX_BYTES = 110_000;
 /** The margin of surroundings kept around the subject on every side, as a fraction of the picture's side. */
 export const THUMB_INSET = 0.04;
 /** The WebP qualities tried, best first: the first encoding under the byte budget is kept. */
 export const THUMB_QUALITIES: readonly number[] = [0.9, 0.86, 0.82, 0.78, 0.74, 0.7, 0.66, 0.62, 0.58, 0.54, 0.5, 0.45, 0.4, 0.35, 0.3];
-/** How dark the vignette makes the corners (0–1). */
-export const THUMB_VIGNETTE = 0.62;
-/** How strong the mode-coloured edge glow is (its alpha at the edge, 0–1): a hint of the mode's colour, not a border. */
-export const THUMB_EDGE_GLOW = 0.36;
+/** How dark the vignette makes the corners (0–1): --- plate-redesign --- none. */
+export const THUMB_VIGNETTE = 0;
+/** How strong the mode-coloured edge glow is (its alpha at the edge, 0–1): --- plate-redesign --- none. */
+export const THUMB_EDGE_GLOW = 0;
 /**
  * The world every hero moment is tuned for: the 16:9 stage of a desktop window (lib/simulation/world.ts – a 1400 × 900
  * viewport's stage). Seeds and seconds play out differently in another world, so the generator refuses any other.
@@ -84,9 +91,9 @@ export function heroRenderScale(sourceSide: number, size = THUMB_SIZE): number {
   return Math.min(6, Math.max(2, Math.ceil(wanted * 4) / 4));
 }
 
-/** "#rrggbb" or "#rgb" as "rgba(r, g, b, alpha)" (an unreadable colour is the site's lime). */
+/** "#rrggbb" or "#rgb" as "rgba(r, g, b, alpha)" (an unreadable colour is the house look's vermilion). */
 export function tintRgba(hex: string, alpha: number): string {
-  let h = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex).trim())?.[1] ?? "93d119";
+  let h = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex).trim())?.[1] ?? "ff5a36";
   if (h.length === 3) h = h.replace(/./g, (c) => c + c);
   const n = parseInt(h, 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, alpha))})`;
@@ -94,7 +101,7 @@ export function tintRgba(hex: string, alpha: number): string {
 
 /** The look of the frame over a picture. */
 export interface HeroFrameStyle {
-  /** The mode's colour ("#rrggbb"): the edge glow. */
+  /** The mode's colour ("#rrggbb"): the edge glow, for a caller that asks for one. */
   tint: string;
   /** The stage's backdrop ("#rrggbb" or any CSS colour), shown where the inset reaches past the world (black by default). */
   backdrop?: string;
@@ -105,7 +112,7 @@ export interface HeroFrameStyle {
 
 /**
  * Draws a card picture into `ctx` (`size` × `size`): `rect` (world px) of `source` – a canvas of the world drawn at
- * `sourceScale` device px per world px –, filtered down, then the vignette and the mode-coloured edge glow.
+ * `sourceScale` device px per world px –, filtered down, and nothing over it unless the style asks for the vignette or the edge glow.
  */
 export function drawHeroThumbnail(ctx: CanvasRenderingContext2D, source: CanvasImageSource, sourceScale: number, rect: WorldRect, size: number, style: HeroFrameStyle): void {
   ctx.save();

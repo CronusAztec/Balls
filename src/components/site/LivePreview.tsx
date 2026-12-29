@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { assetPath } from "@/lib/site";
 import type { ModeId } from "@/lib/physics/types";
@@ -10,6 +10,7 @@ import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
+import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign ---
 
 /*
  * --- site-redesign --- The hero's live, muted mini simulation in a 9:16 phone frame: the real engine with a fixed seed
@@ -49,10 +50,15 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * its focus ring is the paper's ink (on the wrapper it took the plate's bone, which cannot be seen on paper). The frame and
  * the run's ground are the plate's own near-black, not pure black. The engine starts once a tenth of the frame is in view
  * (IN_VIEW_SHARE): a phone's first screen holds a quarter to a half of it, and at a half it never played there. The card's
- * square picture fills the frame until the canvas has drawn (it stood letterboxed in the 9:16 frame, under a black band).
+ * --- plate-redesign --- (the run as a clip) The frame plays the run its link opens, as the clip it makes: the card's settings
+ * and seed in the house look, the hook and the count over the square (`words`: the canvas' own messages, read on the server
+ * by Hero.tsx, so the page's HTML does not carry the canvas' catalogue). The card's square picture stands where the run's
+ * square will be until the canvas has drawn, so nothing jumps when the canvas fades in.
  */
 
 const MODES: readonly ModeId[] = ["classic", "multiply", "drop", "grow"];
+/** --- plate-redesign --- No words: the frame draws the run alone. */
+const NO_WORDS: PreviewWords = { hook: "", count: "" };
 const ROTATE_MS = 8000;
 /** --- plate-redesign --- How often the slate's rule and time move on. */
 const TICK_MS = 250;
@@ -117,7 +123,8 @@ function lightweight(): boolean {
   return !!connection && (connection.saveData === true || /^(slow-2g|2g|3g)$/.test(connection.effectiveType ?? ""));
 }
 
-export default function LivePreview() {
+export default function LivePreview({ words }: { words: Readonly<Partial<Record<ModeId, PreviewWords>>> }) {
+  const locale = useLocale();
   const t = useTranslations("SiteRedesign");
   const modes = useTranslations("Modes");
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -252,9 +259,9 @@ export default function LivePreview() {
     let cancelStep = whenIdle(
       () => {
         if (cancelled) return;
-        let engine: ReturnType<typeof createPreviewEngine>;
+        let run: ReturnType<typeof createPreviewEngine>;
         try {
-          engine = createPreviewEngine(mode, FRAME_W, FRAME_H);
+          run = createPreviewEngine(mode, words[mode] ?? NO_WORDS, locale);
         } catch (err: unknown) {
           fail(err);
           return;
@@ -271,18 +278,14 @@ export default function LivePreview() {
               canvas.width = Math.round(FRAME_W * dpr);
               canvas.height = Math.round(FRAME_H * dpr);
               ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-              const styles = getComputedStyle(frame);
-              const palette = {
-                background: styles.getPropertyValue("--color-bg").trim() || "#0b0b0d", // --- plate-redesign --- (review fix) the plate's ground
-                wall: styles.getPropertyValue("--color-ink").trim() || "#f2f2ed",
-                ball: styles.getPropertyValue("--color-accent").trim() || "#b0f02a",
-                ballAlt: styles.getPropertyValue("--color-ink").trim() || "#f2f2ed",
-              };
+              // --- plate-redesign --- the clip's own three colours (lib/clipLook.ts): the frame shows what a clip looks like
+              const palette = { background: "#0b0b0d", wall: "#e9e7e0", ball: "#ff5a36" };
+              const { engine, scene } = run;
               const state = { acc: 0 };
               // --- watermark-everywhere --- a free visitor's preview carries the watermark too, drawn into its pixels after each frame
               // (lib/watermark/live.ts – the same gate and mark as the studio's canvas; the whole phone frame is its area)
               const mark: LiveFrame = { canvas, ctx, nowMs: performance.now(), area: { x: 0, y: 0, width: canvas.width, height: canvas.height } };
-              drawPreview(ctx, engine, FRAME_W, FRAME_H, palette);
+              drawPreview(ctx, engine, FRAME_W, FRAME_H, palette, scene);
               stampLiveFrame(mark);
               setDrawn((shown) => shown ?? mode); // --- studio-first-open --- the first frame is drawn (and marked): the canvas fades in
               tick = (now: number) => {
@@ -291,7 +294,7 @@ export default function LivePreview() {
                 const frameMs = last ? Math.min(now - last, 100) : 16.666;
                 last = now;
                 stepPreview(engine, state, frameMs);
-                drawPreview(ctx, engine, FRAME_W, FRAME_H, palette);
+                drawPreview(ctx, engine, FRAME_W, FRAME_H, palette, scene);
                 mark.nowMs = now;
                 stampLiveFrame(mark); // --- watermark-everywhere --- (the frame's last pass)
                 schedule();
@@ -320,7 +323,7 @@ export default function LivePreview() {
       document.removeEventListener("visibilitychange", onVisibility);
       if (resumeRef.current === onVisibility) resumeRef.current = null; // --- preview-pause ---
     };
-  }, [view, mode]);
+  }, [view, mode, words, locale]);
 
   const name = modes(`${mode}.name`);
   const shown = view === "live" && drawn !== null;
@@ -335,7 +338,7 @@ export default function LivePreview() {
   return (
     <figure className="w-full max-w-[420px] min-w-0 lg:col-span-4 lg:max-w-none" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the slate's own word */}>
       {/* --- plate-redesign --- the frame is a plate on a paper page: the run drawn in it (the walls in the ink, the ball in
-          the accent token, its ground, all read from the frame) takes the plate's colours. The link carries no text and is
+          vermilion, on its ground) is a clip in the house look. The link carries no text and is
           named by its label (--- perf-pass --- WCAG 2.5.3): the slate's words stand under the frame, outside the link.
           (review fix) The plate ground starts at the frame, so the link around it keeps the paper's ink for its focus ring. */}
       <div className="relative">
@@ -343,7 +346,15 @@ export default function LivePreview() {
         {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
         <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="block" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
           <div ref={frameRef} data-ground="plate" className="relative aspect-[9/16] overflow-hidden">
-            <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
+            <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
+            {/* --- plate-redesign --- the hook over the still picture, where the clip's head block has it (headBlock.ts `headPlace()`:
+                its baseline a fifth of the frame down), so the frame is a clip from the page's first paint and under reduced
+                motion; the canvas draws its own once it runs. Not read out: the link's name says what the frame is. */}
+            {!shown && words[mode]?.hook && (
+              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[79.6%]">
+                <span className="block max-w-[66%] text-balance text-[9.6cqw] leading-[0.98] font-semibold text-ink [font-stretch:62%]">{words[mode]?.hook}</span>
+              </span>
+            )}
             {view === "live" && <canvas ref={canvasRef} className={cx("absolute inset-0 h-full w-full transition-opacity duration-500", drawn ? "opacity-100" : "opacity-0")} aria-hidden="true" />}
           </div>
         </Link>
