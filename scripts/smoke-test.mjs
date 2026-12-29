@@ -4174,6 +4174,9 @@ await page.getByRole("button", { name: /Visual Effects/ }).click();
       names.join() === "Plate,Spectrum" && neon === "neon" && q.get("theme") === "plate" && q.get("bc") === "#ff5a36" && q.get("cc") === "#e9e7e0" && q.get("lc") === "#e9e7e0" && !q.has("bgt") && !q.has("ps") && q.get("rwalls") === "0" && pressed === "true" && near(corner, [11, 11, 13], 3),
       `(${names.join()}, ${neon}, ${q}, Plate pressed=${pressed}, corner ${corner})`,
     );
+    // (Reset Category also cleared the link's reactive background, which a check below reads: back to the block's own link)
+    await page.goto(`${BASE}/en/simulator/?mode=classic&bg=1`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /Visual Effects/ }).click();
   }
   await themeGroup.getByRole("button", { name: "Sunset", exact: true }).click();
   await page.waitForTimeout(400);
