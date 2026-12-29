@@ -477,7 +477,7 @@ export class FlBodiesPainter {
     // the look's glow, the winner's glow, the buffs' auras (glow sprites: no shadow, no gradient per frame)
     if (row.look?.glow && !fr.glow.flat /* --- plate-redesign --- (the house look: a fighter is its flat disc) */) fr.glow.draw(ctx, row.look.glow, x, y, 1.9 * r, 0.42 * base);
     const winner = view.matchOver && view.winnerTeam >= 0 && f.team === view.winnerTeam; // (--- fl-overhaul --- Stage 5: the match's winner)
-    if (winner) fr.glow.draw(ctx, row.accent, x, y, 2.3 * r, 0.5 + 0.2 * Math.sin(now / 160));
+    if (winner && !fr.glow.flat /* --- plate-redesign --- (the house look: the arena is the winner's colour, no disc round it) */) fr.glow.draw(ctx, row.accent, x, y, 2.3 * r, 0.5 + 0.2 * Math.sin(now / 160));
     if (now < f.speedMulUntil && f.speedMul > 1) {
       const sp = Math.hypot(f.vx, f.vy);
       if (sp > 1) {

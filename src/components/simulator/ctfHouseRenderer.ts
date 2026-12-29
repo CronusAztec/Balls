@@ -131,7 +131,7 @@ export function drawCtfHouseStage(ctx: CanvasRenderingContext2D, view: ArenaView
   ctx.strokeStyle = h.color;
   ctx.lineWidth = h.line;
   ctx.strokeRect(x0, y0, 2 * f.halfW, 2 * f.halfH);
-  const since = (wall: number) => now - view.wallHitMs[wall];
+  const since = (wall: number) => (view.finished ? Infinity : now - view.wallHitMs[wall]); // (under the verdict the frame rests, as the battle's does)
   drawHouseWallStrikes(ctx, x0, y0, x1, y1, { top: since(WALL_TOP), right: since(WALL_RIGHT), bottom: since(WALL_BOTTOM), left: since(WALL_LEFT) }, h);
   // the flags that stand or lie: at home, or where a carrier lost one
   for (let team = 0; team < view.flags.length; team++) {

@@ -96,10 +96,11 @@ export function drawBattleHouseStage(ctx: CanvasRenderingContext2D, view: ArenaV
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  // a wall that was just hit swells and settles (the zone's edge is the wall the squares meet)
+  // a wall that was just hit swells and settles (the zone's edge is the wall the squares meet); under the verdict the frame
+  // rests: the clock stops on the last picture, and a wall caught in its swell would stay thick there
   const hw = f.halfW * z;
   const hh = f.halfH * z;
-  const since = (wall: number) => now - view.wallHitMs[wall];
+  const since = (wall: number) => (view.finished ? Infinity : now - view.wallHitMs[wall]);
   if (f.kind !== "circle") drawHouseWallStrikes(ctx, f.cx - hw, f.cy - hh, f.cx + hw, f.cy + hh, { top: since(WALL_TOP), right: since(WALL_RIGHT), bottom: since(WALL_BOTTOM), left: since(WALL_LEFT) }, h);
   else {
     for (let w = 0; w < 8; w++) {

@@ -16,7 +16,7 @@ import { HOUSE_LIST, drawHouseList, houseListRow, houseSideNames, houseSides, ty
 import { defaultRacerNames } from "@/components/simulator/sections/RaceSection";
 import { PD_PLATFORM } from "@/lib/physics/modes/paddle";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, houseLookDraws } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipLine, clipMix, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { TRACK_X0, TRACK_X1 } from "@/lib/physics/raceTrack";
 import { RACER_NAME_KEYS, racerColor } from "@/lib/raceRoster";
@@ -363,6 +363,9 @@ describe("Capture the Flag in the house look", () => {
     // the winner's half is the brighter one
     expect(ctfHouseHalfShare(view, 0)).toBe(CTF_HOUSE_HALF.won);
     expect(ctfHouseHalfShare(view, 1)).toBeLessThan(CTF_HOUSE_HALF.won);
+    // the frame rests under the verdict: a wall hit as the clock stops is not left thick on the last picture
+    view.wallHitMs.fill(view.timeMs);
+    expect(Math.max(...ctfFrame(engine, true).rec.drawn.filter((d) => d.stroke === CLIP.bone).map((d) => d.width))).toBeCloseTo(clipLine(SIDE), 6);
   });
 
   it("stays today's picture outside the look: its palette, its glow, its banner, in sentence case", () => {
@@ -599,6 +602,10 @@ describe("Race in the house look", () => {
     expect(places.map((d) => String(d.args[0])).sort()).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
     for (const d of places) expect(d.fill).toBe(CLIP.ground);
     expect(texts(rec.drawn)).toHaveLength(8);
+    // every tail lies under every racer: none crosses a place
+    const tail = (d: Drawn) => d.name === "fill" && (RACE_HOUSE_COLORS as readonly string[]).includes(String(d.fill));
+    expect(rec.drawn.filter(tail).length).toBeGreaterThanOrEqual(view.racers);
+    expect(rec.drawn.findLastIndex(tail)).toBeLessThan(rec.drawn.indexOf(places[0]));
     for (let i = 0; i < view.racers; i++) expect(fills(rec.drawn), RACE_NAMES[i]).toContain(RACE_HOUSE_COLORS[i]);
     expect(strokes(rec.drawn)).toContain(CLIP.bone);
     // the count: the leader's square over "leads", its share of the way; the newest call the quiet line over the hook

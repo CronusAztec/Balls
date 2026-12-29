@@ -324,7 +324,7 @@ function drawRow(ctx: CanvasRenderingContext2D, row: RaceRow, view: RaceView, tr
 
 /**
  * World space, the racers, last of the standings first so the leader is on top: a short flat tail (every racer's on a
- * small grid, the leader's alone on a large one), the flat square or disc with the ground round it, its place in the
+ * small grid, the leader's alone on a large one), under every racer, the flat square or disc with the ground round it, its place in the
  * ground colour (or the roster's emoji), a hairline ring round the leader, and one widening ring after a swap.
  */
 export function drawRaceHouseRacers(ctx: CanvasRenderingContext2D, balls: readonly Ball[], view: RaceView, h: HouseFrame, look: RaceHouseLook): void {
@@ -337,22 +337,22 @@ export function drawRaceHouseRacers(ctx: CanvasRenderingContext2D, balls: readon
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
+  const ballOf = (i: number): Ball | undefined => (balls[i] && balls[i].id - base === i ? balls[i] : balls.find((b) => b.id - base === i));
+  // the tails first, so no tail crosses a racer's place
+  for (let k = view.order.length - 1; k >= 0; k--) {
+    const ball = ballOf(view.order[k]);
+    if (!ball || !look.showTrails || ball.trail.length <= 1 || (view.racers > HOUSE_CROWD_TAILS && k !== 0)) continue;
+    const len = ball.trail.length;
+    const trail = ball.trail;
+    const at0 = ball.trailIndex;
+    drawHouseTail(ctx, len, (j) => trail[(at0 + j) % len], ball.radius, look.colorOf(view.order[k]), look.trailThickness, houseTailFrom(len, ball.radius, h.side));
+  }
   for (let k = view.order.length - 1; k >= 0; k--) {
     const i = view.order[k];
-    let ball: Ball | undefined = balls[i];
-    if (!ball || ball.id - base !== i) {
-      ball = undefined;
-      for (const b of balls) if (b.id - base === i) ball = b;
-      if (!ball) continue;
-    }
+    const ball = ballOf(i);
+    if (!ball) continue;
     const color = look.colorOf(i);
     const r = ball.radius;
-    if (look.showTrails && ball.trail.length > 1 && (view.racers <= HOUSE_CROWD_TAILS || k === 0)) {
-      const len = ball.trail.length;
-      const trail = ball.trail;
-      const at0 = ball.trailIndex;
-      drawHouseTail(ctx, len, (j) => trail[(at0 + j) % len], r, color, look.trailThickness, houseTailFrom(len, r, h.side));
-    }
     const half = square ? 0.9 * r : r;
     const rim = Math.max(1, Math.min(h.hair, 0.2 * r));
     ctx.save();

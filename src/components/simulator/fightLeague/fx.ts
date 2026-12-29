@@ -1108,7 +1108,7 @@ export class FlFxPainter {
       let lw = 2;
       for (const f of view.fighters) {
         if (!f.alive) continue;
-        const R = f.r * (0.4 + 1.2 * u);
+        const R = f.r * ((this.quiet ? 1 : 0.4) + 1.2 * u); // (--- plate-redesign --- the house look: from the disc's rim, not over its number)
         lw = Math.max(lw, 0.1 * f.r * (1 - u));
         ctx.moveTo(fr.x(f) + R, fr.y(f));
         ctx.arc(fr.x(f), fr.y(f), R, 0, TWO_PI);

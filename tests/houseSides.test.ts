@@ -14,7 +14,7 @@ import { DEFAULT_STRING_BATTLE_LABELS, StringBattleLayer, type StringBattleRende
 import { DEFAULT_STRING_CIRCLE_LABELS, StringCircleLayer } from "@/components/simulator/stringCircleRenderer";
 import { DEFAULT_TERRITORY_LABELS, TerritoryLayer, type TerritoryRenderOptions } from "@/components/simulator/territoryRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipMix, houseLookDraws } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipMix, houseLookDraws } from "@/lib/clipLook";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { HEAD, HEAD_LABEL_SWATCH, beginHead, drawHead, emptyHead, endHead, headPlace, headRightWidth, type HeadFrame } from "@/lib/recording/headBlock";
 import { defaultSettings, settingsFromSearchParams } from "@/lib/settings";
@@ -395,6 +395,13 @@ describe("Battle in the house look", () => {
     expect(Number(head.counter!.value)).toBeGreaterThan(0);
     // no plate, no panel: the verdict's words are the head block's alone
     expect(words(rec.drawn).filter((w) => /wins/i.test(w))).toEqual([]);
+    // the frame rests under the verdict: a wall hit as the clock stops is not left thick on the last picture
+    view.wallHitMs.fill(view.timeMs);
+    const still = recorder();
+    const again = frameOpen(engine.getElapsedMs());
+    layer.drawStage(still.g, view, o);
+    again.shut();
+    expect(Math.max(...still.drawn.filter((d) => d.stroke === CLIP.bone).map((d) => d.width))).toBeCloseTo(clipLine(SIDE), 6);
   });
 
   it("keeps today's picture in every other look, its words in sentence case", () => {
@@ -559,6 +566,14 @@ describe("String Battle's web in the house look", () => {
     expectFlat(rec.ctx, rec.drawn, "string battle verdict");
     expect(head.verdict).toMatchObject({ text: `${NAMES[view.winner % 8]} wins.`, swatch: CLIP_SET[view.winner % CLIP_SET.length] });
     expect(["threads held", "knocked out"]).toContain(head.counter!.label);
+    // a knockout's pieces stay in the ring (the picture's edge would cut them)
+    view.bursts.push({ x: view.cx, y: view.cy - 0.9 * view.radius, slot: 0, t0: o.nowMs - 100, radius: 40, seed: 3 } as (typeof view.bursts)[number]);
+    const burst = recorder();
+    const again = frameOpen(engine.getElapsedMs());
+    layer.drawBodies(burst.g, view, o);
+    again.shut();
+    const clip = burst.ctx.calls.findIndex((c) => c.name === "clip");
+    expect(burst.ctx.calls[clip - 1]).toMatchObject({ name: "arc", args: [view.cx, view.cy, view.radius, 0, 2 * Math.PI] });
     expect(words(rec.drawn).filter((w) => /wins/i.test(w))).toEqual([]);
   });
 

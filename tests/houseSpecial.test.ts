@@ -270,6 +270,7 @@ describe("Fight League", () => {
     expect(layer.verdictTitle).toBe(`${winner.row.name} wins.`); // (the page's status region hears it)
     expect(said(over.drawn)).not.toContain("wins");
     expect(fills(rec.drawn)).toContain(houseWonGround({ ground: CLIP.ground }, flHouseColor(winner))); // (the winner takes the arena)
+    expect(rec.drawn.filter((d) => d.name === "fill" && d.fill === winner.row.accent && d.alpha < 1)).toEqual([]); // (and no see-through disc stands round it)
   });
 
   it("stays today's picture outside the look: the noir stage with its own title, icons and block", () => {

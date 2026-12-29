@@ -270,7 +270,12 @@ export function drawStringBattleHouseBodies(
   for (const burst of view.bursts) {
     const age = now - burst.t0;
     if (age < 0 || age >= SB_BURST_MS) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(view.cx, view.cy, view.radius, 0, TWO_PI);
+    ctx.clip(); // (the pieces stay in the ring: past it the picture's edge cut them)
     drawHousePieces(ctx, burst.x, burst.y, age, SB_HOUSE_BURST_PIECES, burst.seed, 6 * burst.radius, 0.9 * burst.radius, h.line, colorOf(burst.slot), 0, TWO_PI, SB_BURST_MS);
+    ctx.restore();
     drawHouseWiden(ctx, burst.x, burst.y, age, burst.radius, Math.min(6 * burst.radius, Math.max(1.5 * burst.radius, view.radius - Math.hypot(burst.x - view.cx, burst.y - view.cy))), h.color, h.hair);
   }
   ctx.restore();
