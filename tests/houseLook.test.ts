@@ -226,7 +226,7 @@ describe("the canvas' wiring of the house look", () => {
   });
 
   it("draws no last line and no end disc while the escape replay plays, and notes no way from it", () => {
-    expect(canvas).toMatch(/if \(houseVerdict && houseLook && !replay && housePath\.x\.length > 1 && /);
+    expect(canvas).toMatch(/if \(houseVerdict && houseLook && housePath\.x\.length > 1 && [^\n/]* && !replay [^\n]*drawHousePath\(ctx, housePath, /);
     expect(canvas).toMatch(/if \(replay\) \{\s*\/\/[^\n]*\n\s*\} else if \(!houseCrowd && balls\.length === 1 && [^\n]*noteClipPath\(housePath, /);
   });
 
