@@ -1,16 +1,16 @@
 {
   "Headings": {
     "modes": "Tryby",
-    "modesEscape": "Tryby ucieczki",
-    "modesRhythm": "Tryby rytmiczne i polirytmiczne",
+    "modesEscape": "Ucieczka",
+    "modesRhythm": "Rytm",
     "faq": "Pytania",
     "howItWorks": "Jak powstaje klip",
-    "modesBattle": "Tryby bitewne",
-    "modesJourney": "Tryby podróży",
-    "modesLab": "Tryby z laboratorium",
-    "modesMusic": "Tryby muzyczne i rytmiczne",
-    "modesLoops": "Tryby pętli i wzorów",
-    "modesSmash": "Tryby rozbijania i łączenia"
+    "modesBattle": "Bitwa",
+    "modesJourney": "Podróż",
+    "modesLab": "Lab",
+    "modesMusic": "Muzyka",
+    "modesLoops": "Pętle",
+    "modesSmash": "Rozbijanie"
   },
   "Navbar": {
     "simulator": "Symulator",

@@ -126,11 +126,15 @@ describe("mode shelves", () => {
         expect((m.Headings as Record<string, string>)[`modes${cap(id)}`]?.length ?? 0, `${locale} Headings.modes${cap(id)}`).toBeGreaterThan(0);
       }
     }
-    // scripts/smoke-test.mjs finds the Beat Runner's shelf as the first heading that says "rhythm", and looks these three up by name
+    // scripts/smoke-test.mjs finds the Beat Runner's shelf as the first heading that says "music", and looks these up by name
     const headings = en.Headings as Record<string, string>;
-    expect(MODE_SHELF_IDS.filter((id) => /rhythm/i.test(headings[`modes${cap(id)}`]))).toEqual(["music"]);
-    expect([headings.modesEscape, headings.modesBattle, headings.modesJourney]).toEqual(["Escape modes", "Battle modes", "Journey modes"]);
-    expect([headings.modesMusic, headings.modesLoops, headings.modesSmash]).toEqual(["Music & rhythm modes", "Loop & pattern modes", "Smash & merge modes"]);
+    expect(MODE_SHELF_IDS.filter((id) => /music/i.test(headings[`modes${cap(id)}`]))).toEqual(["music"]);
+    expect([headings.modesEscape, headings.modesBattle, headings.modesJourney]).toEqual(["Escape", "Battle", "Journey"]);
+    expect([headings.modesMusic, headings.modesLoops, headings.modesSmash]).toEqual(["Music", "Loops", "Smash"]);
+    // a family has one name: the wall's heading says what its chip says
+    for (const [locale, m] of Object.entries({ en, pl, es })) {
+      for (const id of MODE_SHELF_IDS) expect((m.Headings as Record<string, string>)[`modes${cap(id)}`], `${locale} ${id}`).toBe((m.SiteRedesign.families as Record<string, string>)[id]);
+    }
   });
 
   // --- studio-fit --- the stage strip's arrows

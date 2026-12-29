@@ -1,16 +1,16 @@
 {
   "Headings": {
     "modes": "Los modos",
-    "modesEscape": "Modos de escape",
-    "modesRhythm": "Modos de ritmo y polirritmia",
+    "modesEscape": "Escape",
+    "modesRhythm": "Ritmo",
     "faq": "Preguntas",
     "howItWorks": "Cómo se hace un clip",
-    "modesBattle": "Modos de batalla",
-    "modesJourney": "Modos de viaje",
-    "modesLab": "Modos de laboratorio",
-    "modesMusic": "Modos de música y ritmo",
-    "modesLoops": "Modos de bucles y patrones",
-    "modesSmash": "Modos de romper y fusionar"
+    "modesBattle": "Batalla",
+    "modesJourney": "Viaje",
+    "modesLab": "Lab",
+    "modesMusic": "Música",
+    "modesLoops": "Bucles",
+    "modesSmash": "Romper"
   },
   "Navbar": {
     "simulator": "Simulador",
