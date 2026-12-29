@@ -71,7 +71,7 @@ export function brickPalette(view: Pick<BrickRebuildView, "pictureSource" | "pic
 }
 
 /** The box as the canvas draws it: where its top and its bottom stand in the square (shares of the side), and the most of the width it takes. */
-export const BRICK_HOUSE_BOX = { top: 0.04, bottom: 0.925, width: 0.9 } as const;
+export const BRICK_HOUSE_BOX = { top: 0.04, bottom: 0.91, width: 0.9 } as const;
 
 /**
  * Where the canvas draws the box in the house look (houseView.ts: p' = k p + (x, y); null: as it is). The old look keeps the bands over and under the box for its

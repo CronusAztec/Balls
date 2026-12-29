@@ -289,9 +289,14 @@ function drawGlassWorldHouse(ctx: CanvasRenderingContext2D, view: GlassView, opt
 
 /** The flying shards in the house look: flat bone pieces without an edge, over the panes and under the ball. */
 function drawGlassShardsHouse(ctx: CanvasRenderingContext2D, view: GlassView, viewTop: number, viewBottom: number, h: HouseFrame) {
-  if (view.shardCount === 0) return;
+  const f = view.level?.field;
+  if (view.shardCount === 0 || !f) return;
   const shape = view.shardShape;
   ctx.save();
+  // (between the walls: a piece flies against a wall, never through its line)
+  ctx.beginPath();
+  ctx.rect(f.left, viewTop, f.right - f.left, viewBottom - viewTop);
+  ctx.clip();
   ctx.fillStyle = h.color;
   for (let i = 0; i < view.shardCount; i++) {
     const x = view.shardX[i];

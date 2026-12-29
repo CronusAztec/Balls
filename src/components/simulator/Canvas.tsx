@@ -3026,7 +3026,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
-        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() /* (Paint's still is its painting, Grow's the full disc, Lines' its string art) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() && !journeyView /* (Paint's still is its painting, Grow's the full disc, Lines' its string art, the Journey's the ball in its lit door) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
         // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
         // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
         const tailMs = engine.getElapsedMs();
