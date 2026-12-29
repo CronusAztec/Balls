@@ -1,4 +1,6 @@
+import { clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
 import { TILE_RECT, type TileView } from "@/lib/physics/tiles";
+import type { HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
 /*
  * --- tiles --- Canvas drawing of a TileField (lib/physics/tiles.ts, the destructible tiles with hit points of the Blueprint
@@ -13,6 +15,10 @@ import { TILE_RECT, type TileView } from "@/lib/physics/tiles";
  * time), so a pause freezes it and a recording replays it; nothing is allocated per frame (the colour strings are cached
  * when the palette or the style changes). `draw()` is `drawStanding()` (what changes only when a tile is hit: a caller may
  * keep it in a bitmap keyed by `view.version`) then `drawTransients()` (the flashes and the break outlines).
+ *
+ * --- plate-redesign --- In the house look (`TilesRenderOptions.house`) every style is one: a tile is its colour, flat, a seam
+ * of the ground between two tiles, a step nearer the ground at every hit; no rim, no crack lines. A hit lights it to the wall
+ * colour for a moment, a break leaves one hairline that widens and fades.
  */
 
 export const TILE_STYLES = ["glass", "brick", "neon"] as const;
@@ -41,7 +47,12 @@ export interface TilesRenderOptions {
   colorBy?: "row" | "col";
   /** The outline's width in px (1.5 by default). */
   lineWidth?: number;
+  /** --- plate-redesign --- The house look's frame: flat tiles in the look (null or absent: the style above). */
+  house?: Pick<HouseFrame, "color" | "ground" | "hair"> | null;
 }
+
+/** --- plate-redesign --- How much of its colour a tile keeps on the ground at each damage step in the house look. */
+export const TILE_HOUSE_SHADES: readonly number[] = [1, 0.68, 0.5, 0.34];
 
 /** A tile's damage step: 0 at full hit points, `TILE_HP_SHADES − 1` when nearly broken. */
 export function hpShade(hp: number, maxHp: number): number {
@@ -58,6 +69,9 @@ export function rgbOf(color: string): [number, number, number] {
   const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
+
+/** --- plate-redesign --- `color` as "#rrggbb" (what `clipMix()` reads). */
+const hexOf = (color: string) => `#${rgbOf(color).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 
 const rgba = (r: number, g: number, b: number, a: number) => `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Number(a.toFixed(3))})`;
 
@@ -186,6 +200,7 @@ export function traceCracks(ctx: CanvasRenderingContext2D, view: TileView, i: nu
 export class TilesLayer {
   private palette: readonly string[] | null = null;
   private style: TileStyle | null = null;
+  private ground: string | null = null; // --- plate-redesign --- (the house look's ground the fills were mixed on)
   /** Cached strings, by colour × shade. */
   private fills: string[] = [];
   private strokes: string[] = [];
@@ -203,15 +218,16 @@ export class TilesLayer {
   }
 
   /** Rebuilds the colour strings when the palette (by reference) or the style changed. */
-  private prepare(style: TileStyle, palette: readonly string[]) {
-    if (palette === this.palette && style === this.style) return;
+  private prepare(style: TileStyle, palette: readonly string[], ground: string | null = null) {
+    if (palette === this.palette && style === this.style && ground === this.ground) return;
+    this.ground = ground;
     this.palette = palette;
     this.style = style;
     this.fills = [];
     this.strokes = [];
     for (const color of palette) {
       for (let s = 0; s < TILE_HP_SHADES; s++) {
-        this.fills.push(tileFill(style, color, s));
+        this.fills.push(ground ? clipMix(ground, hexOf(color), TILE_HOUSE_SHADES[s]) : tileFill(style, color, s)); // --- plate-redesign ---
         this.strokes.push(tileStroke(style, color, s));
       }
     }
@@ -231,7 +247,8 @@ export class TilesLayer {
     if (n === 0) return;
     const palette = opts.palette && opts.palette.length > 0 ? opts.palette : DEFAULT_TILE_PALETTE;
     const style = opts.style;
-    this.prepare(style, palette);
+    const house = opts.house ?? null; // --- plate-redesign ---
+    this.prepare(style, palette, house?.ground);
     if (this.group.length < n) this.group = new Int16Array(view.capacity);
     const group = this.group;
     const counts = this.groupCount;
@@ -257,7 +274,7 @@ export class TilesLayer {
       for (let i = 0; i < n; i++) if (group[i] === g) traceTile(ctx, view, i);
       ctx.fillStyle = this.fills[g];
       ctx.fill();
-      if (style === "neon") {
+      if (style === "neon" && !house) {
         // the glow: a wide faint line under a thin bright one, in the tile's colour
         ctx.strokeStyle = this.strokes[g];
         ctx.globalAlpha = 0.22;
@@ -268,7 +285,7 @@ export class TilesLayer {
         ctx.stroke();
       }
     }
-    if (style !== "neon") {
+    if (house || style !== "neon") {
       // glass and brick: one rim (the mortar) round every standing tile
       ctx.beginPath();
       let any = false;
@@ -278,10 +295,14 @@ export class TilesLayer {
         any = true;
       }
       if (any) {
-        ctx.strokeStyle = this.strokes[0];
-        ctx.lineWidth = style === "brick" ? width * 1.4 : width * 0.8;
+        ctx.strokeStyle = house ? house.ground : this.strokes[0]; // --- plate-redesign --- (the seam)
+        ctx.lineWidth = house ? house.hair : style === "brick" ? width * 1.4 : width * 0.8;
         ctx.stroke();
       }
+    }
+    if (house) {
+      ctx.restore();
+      return; // --- plate-redesign --- (the damage is the tile's step towards the ground)
     }
     // the cracks of the damaged tiles: one stroke for all of them
     let cracked = false;
@@ -306,7 +327,8 @@ export class TilesLayer {
     const n = view.count;
     if (n === 0) return;
     const palette = opts.palette && opts.palette.length > 0 ? opts.palette : DEFAULT_TILE_PALETTE;
-    this.prepare(opts.style, palette);
+    const house = opts.house ?? null; // --- plate-redesign ---
+    this.prepare(opts.style, palette, house?.ground);
     const width = opts.lineWidth && opts.lineWidth > 0 ? opts.lineWidth : 1.5;
     ctx.save();
     ctx.lineJoin = "round";
@@ -318,8 +340,13 @@ export class TilesLayer {
         if (f <= 0) continue;
         ctx.beginPath();
         traceTile(ctx, view, i);
-        ctx.fillStyle = this.flashes[Math.round(f * FLASH_STEPS)];
+        // --- plate-redesign --- (the house look lights the tile to the wall colour)
+        if (house) {
+          ctx.globalAlpha = f;
+          ctx.fillStyle = house.color;
+        } else ctx.fillStyle = this.flashes[Math.round(f * FLASH_STEPS)];
         ctx.fill();
+        ctx.globalAlpha = 1;
         continue;
       }
       const age = now - view.brokeMs[i];
@@ -332,8 +359,9 @@ export class TilesLayer {
       ctx.translate(-view.px[i], -view.py[i]);
       ctx.beginPath();
       traceTile(ctx, view, i);
-      ctx.strokeStyle = this.breaks[Math.round((alpha / 0.9) * FLASH_STEPS)];
-      ctx.lineWidth = width / grow;
+      if (house) ctx.globalAlpha = alpha / 0.9; // --- plate-redesign ---
+      ctx.strokeStyle = house ? house.color : this.breaks[Math.round((alpha / 0.9) * FLASH_STEPS)];
+      ctx.lineWidth = (house ? house.hair : width) / grow;
       ctx.stroke();
       ctx.restore();
     }
