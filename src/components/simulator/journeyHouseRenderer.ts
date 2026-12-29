@@ -42,15 +42,20 @@ export const JOURNEY_HOUSE_SCORE_MS = 1300;
 /** The score's size at 1080. */
 export const JOURNEY_HOUSE_SCORE = 56;
 
+/** Ends this near to a stage's edge (px) are on it. */
+const PLACE_EPS = 0.01;
+
 /**
  * Where a thing stands on the way: behind the ball (-1), in the stage the ball is in (0) or ahead of it (1). A thing from
- * `y` to `y1` (a wall down several stages) is in the ball's stage when any of it is.
+ * `y` to `y1` (a wall down several stages) is in the ball's stage when any of it is; one that ends where the stage begins is
+ * behind, and one that begins where it ends is the way on.
  */
 export function journeyHousePlace(view: Pick<JourneyView, "stages" | "active">, y: number, y1: number = y): -1 | 0 | 1 {
   const stage = view.stages[view.active];
   if (!stage) return 0;
-  if (Math.max(y, y1) < stage.bounds.top) return -1;
-  if (Math.min(y, y1) > stage.bounds.bottom) return 1;
+  // (a wall that only touches the stage's edge: the same on both sides of the column, whatever the last digit of its end is)
+  if (Math.max(y, y1) < stage.bounds.top + PLACE_EPS) return -1;
+  if (Math.min(y, y1) > stage.bounds.bottom + PLACE_EPS) return 1;
   return 0;
 }
 
@@ -123,6 +128,7 @@ const ends: SegmentEnds = { x1: 0, y1: 0, x2: 0, y2: 0 };
 export function drawJourneyHouseObstacles(ctx: CanvasRenderingContext2D, view: JourneyView, obstacles: readonly Obstacle[], hits: JourneyHouseHits, simMs: number, h: HouseFrame, top: number, bottom: number): number {
   let drawn = 0;
   const rest = clipLine(h.side);
+  const f = view.field;
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.shadowBlur = 0;
@@ -134,7 +140,10 @@ export function drawJourneyHouseObstacles(ctx: CanvasRenderingContext2D, view: J
       if (o.y + 2 * o.radius < top || o.y - 2 * o.radius > bottom) continue;
       const place = journeyHousePlace(view, o.y);
       const struck = houseStruck(hits.age(o, simMs));
-      ctx.fillStyle = struck > 0 ? h.color : journeyHouseColor(place, h);
+      // (a peg set into the column's wall is part of that line: never a grey dot on it, and gone with the stage)
+      const inWall = f !== null && (o.x - o.radius <= f.left || o.x + o.radius >= f.right);
+      if (inWall && place < 0) continue;
+      ctx.fillStyle = struck > 0 || inWall ? h.color : journeyHouseColor(place, h);
       ctx.beginPath();
       ctx.arc(o.x, o.y, Math.max(1, o.radius * (place < 0 ? 0.7 : 1) * houseSwell(struck, JOURNEY_HOUSE_PEG)), 0, TWO_PI);
       ctx.fill();

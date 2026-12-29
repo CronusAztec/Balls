@@ -3453,6 +3453,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
         if (house && (engine.isPendulumMode() || engine.isSongRingMode() || engine.isDropMode())) break; // --- plate-redesign --- (Pendulum Wave, Song Ring and Ball Drop end on their own ring, notes and pegs and the verdict: no confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
+        if (house && (spiralGlassView || glassView?.homeReached || journeyView?.homeReached)) break; // --- plate-redesign --- (Spiral Glass, and the door Glass Smash and the Journey end at: their own shards, the lit door and the verdict, no confetti)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);

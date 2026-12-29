@@ -197,6 +197,8 @@ describe("the four modes are of the house look, whole", () => {
     expect(canvasSource).toMatch(/if \(bullseyeView && !house\) noteTitleBlock\(hud, liveSquare, titleInset, 2, "both"\);/);
     // the three that end on their own pieces and the verdict draw no confetti, as flat shards or otherwise
     expect(canvasSource).toMatch(/if \(house && \(engine\.isBoxMode\(\) \|\| engine\.isCollideMode\(\) \|\| bullseyeView\)\) break;/);
+    // Spiral Glass, and the door Glass Smash and the Journey end at: the same
+    expect(canvasSource).toMatch(/if \(house && \(spiralGlassView \|\| glassView\?\.homeReached \|\| journeyView\?\.homeReached\)\) break;/);
     // Bullseye's first shot and Brick Smash's first ball are one of several: no last line, no lone tail, no launch ring
     expect(canvasSource).toContain("const houseCrowd = bullseyeView !== null || brView !== null;");
     expect(canvasSource).toMatch(/if \(!houseCrowd && balls\.length === 1 && !pfView /);
@@ -295,6 +297,21 @@ describe("Bouncing Shapes in the house look", () => {
     const lower = drawn.findIndex((d) => d.name === "fillText" && d.fill === CLIP.ground);
     expect(lower).toBeGreaterThan(0);
     expect(drawn.slice(lower).some((d) => d.name === "fill" && d.fill !== CLIP.ground)).toBe(true);
+  });
+
+  it("draws the ghost of a shape at 0 under the tiles that still count, whatever their order", () => {
+    const e = engineOf("box");
+    expect(step(e, () => e.getBoxView().doneCount === 1, 60 * 120)).toBe(true);
+    const view = e.getBoxView();
+    beginHouse(1080, CLIP.bone, CLIP.ground, 60_000);
+    for (const balls of [[...e.getBalls()], [...e.getBalls()].reverse()]) {
+      const { g, drawn } = recorder();
+      drawBoxShapes(g, balls, view, opts);
+      const ghost = drawn.findIndex((d) => d.name === "fillText" && d.fill === CLIP.ghost);
+      const first = drawn.findIndex((d) => d.name === "fillText" && d.fill === CLIP.ground);
+      expect(ghost).toBeGreaterThanOrEqual(0);
+      expect(first).toBeGreaterThan(ghost);
+    }
   });
 
   it("leaves a shape at 0 as a ghost with its pieces, and counts the bounces left", () => {
@@ -741,6 +758,27 @@ describe("Brick Smash in the house look", () => {
     expect(z.k * (f.x1 - f.x0)).toBeLessThanOrEqual(BRICK_HOUSE_BOX.width * side + 1e-6);
     expect(brickHouseZoom({ ...view, paddleOn: true }, side)).toBeNull();
     expect(brickHouseZoom({ ...view, field: { ...f, layout: "mandala" } }, side)).toBeNull();
+  });
+
+  it("draws the box's line outside the walls, at rest and struck: no brick lies on it", () => {
+    const view = engineOf("brickRebuild").getBrickRebuildView();
+    const f = view.field;
+    const opts = { dpr: 1, hudOn: true } as unknown as BrickRebuildRenderOptions;
+    const box = (sinceStart: number) => {
+      const h = beginHouse(1080, CLIP.bone, CLIP.ground, sinceStart);
+      const { g, ctx } = recorder();
+      const rects: number[][] = [];
+      ctx.rect = (...r: number[]) => void rects.push([...r, ctx.lineWidth]);
+      new BrickRebuildLayer().drawStage(g, view, opts);
+      return { line: h.line, rect: rects[0] };
+    };
+    for (const since of [0, 60_000]) {
+      const { line, rect } = box(since);
+      const [x, y, w, tall, width] = rect;
+      expect(width).toBe(line);
+      expect([x + width / 2, y + width / 2, x + w - width / 2, y + tall - width / 2].map((v) => Math.round(1e6 * v))).toEqual([f.x0, f.y0, f.x1, f.y1].map((v) => Math.round(1e6 * v)));
+    }
+    expect(box(0).line).toBeGreaterThan(box(60_000).line);
   });
 
   it("counts the bricks standing of the whole picture under a label of its own", () => {

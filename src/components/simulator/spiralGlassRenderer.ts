@@ -109,6 +109,8 @@ export const HOUSE_SPIRAL_BALLS = 9;
 export const HOUSE_POP_REACH = 3.8;
 /** The share of the pitch the start's strike measures the line's room on (houseFeed.ts `houseStartWeight()` takes 0.6 of it: a line a third of the band at most). */
 export const HOUSE_SPIRAL_ROOM = 0.6;
+/** How finely the house look draws the line, which is larger there and alone in the picture: no corner shows at 1080. */
+export const HOUSE_SPIRAL_POINTS = 240;
 /** A tile this many seams wide or wider at its inner wall has its seam drawn. */
 export const HOUSE_SPIRAL_SEAM = 3;
 
@@ -304,7 +306,7 @@ export class SpiralGlassLayer {
     ctx.lineJoin = "round";
     ctx.strokeStyle = h.color;
     const total = L.turns + L.tail;
-    const n = Math.ceil(total * LINE_POINTS_PER_TURN);
+    const n = Math.ceil(total * HOUSE_SPIRAL_POINTS);
     ctx.beginPath();
     for (let k = 0; k <= n; k++) {
       const q = linePoint(L, (total * k) / n);

@@ -366,9 +366,25 @@ describe("the Journey", () => {
   it("knows where a thing stands on the way: behind, in the ball's stage or ahead", () => {
     const view = { active: 1, stages: [{ bounds: { top: 0, bottom: 100 } }, { bounds: { top: 100, bottom: 200 } }, { bounds: { top: 200, bottom: 300 } }] } as unknown as Parameters<typeof journeyHousePlace>[0];
     expect([journeyHousePlace(view, 50), journeyHousePlace(view, 150), journeyHousePlace(view, 250), journeyHousePlace(view, 50, 250)]).toEqual([-1, 0, 1, 0]);
+    // (a wall that ends where the stage begins is behind and one that begins where it ends is the way on, whatever the rounding: the column's two sides agree)
+    expect([100 - 1e-9, 100, 100 + 1e-9].map((y) => journeyHousePlace(view, 60, y))).toEqual([-1, -1, -1]);
+    expect([200 - 1e-9, 200, 200 + 1e-9].map((y) => journeyHousePlace(view, y, 260))).toEqual([0, 0, 0]);
     const h = { color: CLIP.bone, waiting: "#777777" };
     expect([journeyHouseColor(-1, h), journeyHouseColor(0, h), journeyHouseColor(1, h)]).toEqual([CLIP.ghost, CLIP.bone, "#777777"]);
     for (let i = 0; i < 6; i++) expect(journeyHouseBand(i)).toMatch(HEX);
+  });
+
+  it("draws no peg as a grey dot on the column's wall: one set into the wall is bone, and gone with its stage", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.journey);
+    run(engine, 40, () => engine.getJourneyView().stages[engine.getJourneyView().active].kind === "funnel");
+    const f = engine.getJourneyView().field!;
+    const inWall = engine.getObstacles().filter((o) => o.kind === "circle" && (o.x - o.radius <= f.left || o.x + o.radius >= f.right));
+    expect(inWall.length).toBeGreaterThan(0);
+    const { rec } = journeyFrame(engine, true);
+    const dots = rec.ctx.calls.filter((c) => c.name === "arc").map((c) => c.args as number[]);
+    expect(inWall.some((o) => dots.some(([x, y]) => x !== o.x && y === o.y))).toBe(true); // (their rows are in view: the pegs beside them are drawn)
+    for (const o of inWall) expect(dots.some(([x, y]) => x === o.x && y === o.y), `peg at ${Math.round(o.x)}, ${Math.round(o.y)}`).toBe(false);
   });
 
   it("stays today's picture outside the look: the map with its glyphs, the clock and the stages' own colours", () => {
