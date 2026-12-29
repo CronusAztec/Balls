@@ -44,7 +44,19 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * Below 1024 px the bar is the mark, the wordmark and the menu button; the sheet has the destinations as ruled rows, the
  * languages and Open the studio, its one solid button. The same bar stands on the plate in the studio: every colour is
  * the ground's token.
+ * The bar's words are as high as the bar, so their focus ring lies inside them (outside, its top edge was off the screen),
+ * and 8 px of padding, taken out of the gaps, keep it clear of the word. Account is marked as the current page as the
+ * others are.
  */
+
+// (the ring's offset is marked important: the page's own focus rule in globals.css stands outside the layers and would win)
+// --- plate-redesign --- a word of the bar: the bar's height, the ink and a 2 px ink line on the bar's foot on its own page
+const barLink = (current: boolean, className = "") =>
+  cx(
+    "relative h-full items-center px-2 text-md whitespace-nowrap -outline-offset-2! transition-colors duration-150",
+    current ? "text-ink after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-ink" : "text-ink-2 hover:text-ink",
+    className,
+  );
 
 export default function Navbar({ variant = "default" }: { variant?: "default" | "studio" }) {
   const t = useTranslations("SiteRedesign");
@@ -146,13 +158,10 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           </Link>
         </div>
 
-        <nav aria-label={t("nav.primary")} className="hidden h-full shrink-0 items-center gap-[1.625rem] lg:flex">
+        <nav aria-label={t("nav.primary")} className="-mx-2 hidden h-full shrink-0 items-center gap-2.5 lg:flex">
           {links.map((link) => {
             const current = isCurrent(link.href);
-            const className = cx(
-              "relative inline-flex h-full items-center text-md whitespace-nowrap transition-colors duration-150",
-              current ? "text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-ink" : "text-ink-2 hover:text-ink",
-            );
+            const className = barLink(current, "inline-flex");
             return link.href === "/#modes" && onLanding ? (
               <a key={link.href} href="#modes" className={className}>
                 {link.label}
@@ -165,7 +174,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           })}
         </nav>
 
-        <div className="ml-auto flex min-w-0 items-center gap-2 lg:gap-6">
+        <div className="ml-auto flex h-full min-w-0 items-center gap-2 lg:gap-6">
           {/* --- user-accounts --- the account: its name once signed in, "Account" before */}
           <Link
             href="/account"
@@ -173,7 +182,7 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
             title={nav("account")}
             data-testid="navbar-account"
             data-signed-in={signedInAs ? "1" : "0"}
-            className={cx("hidden h-8 min-w-0 max-w-[10rem] items-center rounded-sm text-md transition-colors duration-150 hover:text-ink lg:inline-flex [@media(pointer:coarse)]:h-11", isCurrent("/account") ? "text-ink" : "text-ink-2")}
+            className={barLink(isCurrent("/account"), "-mx-2 hidden min-w-0 max-w-[11rem] lg:inline-flex")}
           >
             <span className="truncate">{accountLabel}</span>
           </Link>
