@@ -151,7 +151,7 @@ export default function FightLeagueShowsSection({ t, search, matches, settings: 
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitEntrants();
               }}
-              className="w-full rounded border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink"
+              className="w-full rounded border border-line-strong bg-transparent px-2.5 py-1.5 text-sm text-ink hover:border-ink focus:border-ink"
               data-testid="fl-entrants"
               spellCheck={false}
             />

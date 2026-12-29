@@ -67,7 +67,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
       {/* --- legal-audit --- the accessibility statement: WCAG 2.1 AA as the aim, reduced motion, the keyboard, where to report a barrier */}
       <section>
         <h2>{t("accessibility.title")}</h2>
-        <p>{t("accessibility.text")}</p>
+        <p>{t.rich("accessibility.text", { feedback: link("/feedback") })}</p>
       </section>
       <section>
         <h2>{t("h2_3")}</h2>
@@ -78,7 +78,7 @@ export default async function AboutPage({ params }: { params: Promise<{ locale: 
         <p>{t.rich("p7", v)}</p>
       </section>
       <div className="not-prose border-t border-line pt-8">
-        <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "md" })}>
+        <StudioLink href="/simulator" className={buttonClass({ variant: "primary", size: "xl", wrap: true })}>
           {t("cta")}
           <IconArrowRight size={16} />
         </StudioLink>

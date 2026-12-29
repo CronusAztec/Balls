@@ -2,6 +2,7 @@ import type { BounceMathView } from "@/lib/physics/bounceMathRuntime";
 import { formatBounceValue } from "@/lib/simulation/bounceMath";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, sentenceCase } from "@/lib/recording/clipText"; // --- plate-redesign ---
+import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 
 /**
  * --- bounce-math --- The canvas' side of bounce math: the rules' wall thickness and wobble (canvas parameters the engine's
@@ -63,7 +64,8 @@ export class BounceMathLayer {
   private chipCount = 0;
   private readonly widths: number[] = [];
 
-  private addChip(text: string, color: string, pop: boolean) {
+  private addChip(words: string, color: string, pop: boolean) {
+    const text = localDecimals(words, headOpen()?.locale); // --- plate-redesign --- (the house look: one decimal mark in a frame)
     let chip = this.chips[this.chipCount];
     if (!chip) {
       chip = { text, color, pop };

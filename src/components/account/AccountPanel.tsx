@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Button, { buttonClass } from "@/components/ui/Button";
-import Field, { pageInputClass } from "@/components/site/PageField";
+import Field, { fieldError, focusField, pageInputClass } from "@/components/site/PageField";
 import { IconArrowRight, IconClose, IconPlus } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useAccount } from "@/lib/account/hooks";
+import { isDesktopApp } from "@/lib/desktop/bridge";
 import { ACCOUNT_PROFILE_ID, type AccountSnapshot } from "@/lib/account/controller";
 import { accountViews, getPublishController, type AccountView, type PublishSnapshot } from "@/lib/publish/controller";
 import { PUBLISH_PLATFORMS, type PublishPlatform } from "@/lib/publish/platforms";
@@ -18,12 +19,13 @@ import { assetPath } from "@/lib/site";
  * number of TikTok, Instagram and YouTube accounts, each added through the platform's own sign-in popup and kept on the
  * relay – then a pointer to the studio's Publish block, and Security (change the password, delete the account). The account's
  * state is lib/account/controller.ts; the channels are the Publish controller's relay accounts of the account's profile.
- * --- social-postiz --- The Windows app no longer connects channels here: a callout on top (Account.postiz) sends it to Postiz,
+ * --- social-postiz --- The Windows app no longer connects channels here: a note (Account.postiz) sends it to Postiz,
  * where the channels are connected, and to the download page. The relay UI below stays for the browser studio.
  * --- plate-redesign --- A ruled list, no cards: every part is a section under an ink rule, its title in the side column and
  * its rows in the main one from 768 px on the page (stacked in the studio's dialog, which is narrow whatever the window is).
  * A platform is a row under a hairline. One solid button at most a state: Create account or Sign in when signed out, Open the
- * studio when signed in. Every other action is outlined or a text link. The two notes on top are ruled rows too.
+ * studio when signed in. Every other action is outlined or a text link. The two notes are ruled rows too: the Windows app's stands
+ * on top in the app and in the studio's dialog, and after the form on a browser's page, which is about the browser studio.
  */
 
 const PLATFORM_NAMES: Record<PublishPlatform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
@@ -67,6 +69,18 @@ function errorText(t: Translate, code: string | null, raw: string | null): strin
   return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : raw;
 }
 
+/** An error that belongs to no field, by the button it answers. One that belongs to a field stands under it (Field's `error`). */
+function FormError({ error, code }: { error: string; code: string | null }) {
+  return (
+    <p role="alert" className="text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-error" data-code={code ?? ""}>
+      {error}
+    </p>
+  );
+}
+const PASSWORD_ERRORS = ["weakPassword", "weak_password", "bad_password"];
+/** The field of the sign-in form an error is about. */
+const formField = (code: string | null): "email" | "password" | null => (code === null ? null : ["badEmail", "bad_email", "email_taken"].includes(code) ? "email" : PASSWORD_ERRORS.includes(code) ? "password" : null);
+
 function Avatar({ src, name }: { src: string | null; name: string }) {
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
@@ -98,6 +112,7 @@ function ServerSettings({ a, t }: { a: AccountSnapshot; t: Translate }) {
   } catch {
     host = a.relayUrl;
   }
+  const error = a.errorCode === "badUrl" ? errorText(t, a.errorCode, a.error) : null;
   return (
     <details className="mt-8 border-y border-line text-[0.9375rem]" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="account-server">
       <summary className="flex min-h-11 cursor-pointer select-none items-center font-medium text-ink hover:underline hover:decoration-2 hover:underline-offset-4">{t("server.summary")}</summary>
@@ -106,11 +121,29 @@ function ServerSettings({ a, t }: { a: AccountSnapshot; t: Translate }) {
         {a.healthStatus === "loading" && <Hint>{t("server.checking")}</Hint>}
         {a.healthStatus === "ok" && host && <Hint tone="ok">{t("server.ready", { host })}</Hint>}
         {a.healthStatus === "error" && <Hint tone="danger">{t("server.unreachable")}</Hint>}
-        <Field label={t("server.label")} htmlFor={id}>
-          <input id={id} type="url" value={value} onChange={(e) => setValue(e.target.value)} placeholder={a.relayUrl || t("server.placeholder")} className={fieldInput} autoComplete="off" spellCheck={false} />
+        <Field label={t("server.label")} htmlFor={id} error={error} errorTestId="account-error" errorCode="badUrl">
+          <input
+            id={id}
+            type="url"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) controller.dismiss();
+            }}
+            placeholder={a.relayUrl || t("server.placeholder")}
+            className={fieldInput}
+            autoComplete="off"
+            spellCheck={false}
+            {...fieldError(id, error)}
+          />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => controller.setRelayUrl(value)} disabled={!value.trim()}>
+          <Button
+            onClick={() => {
+              if (!controller.setRelayUrl(value)) focusField(id);
+            }}
+            disabled={!value.trim()}
+          >
             {t("server.save")}
           </Button>
           {a.envRelayUrl && (
@@ -134,15 +167,39 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
   const { controller } = useAccount();
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [form, setForm] = useState({ name: "", email: "", password: "" });
-  const ids = { name: useId(), email: useId(), password: useId() };
+  const ids = { name: useId(), email: useId(), password: useId(), panel: useId() };
   const closed = mode === "signup" && a.health?.signup === false;
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (a.busy) return;
     void (mode === "signup" ? controller.signup(form.email, form.password, form.name) : controller.login(form.email, form.password)).then((ok) => {
-      if (ok) setForm({ name: "", email: "", password: "" });
+      if (ok) return setForm({ name: "", email: "", password: "" });
+      const field = formField(controller.getSnapshot().errorCode);
+      if (field) focusField(ids[field]);
     });
   };
-  const error = errorText(t, a.errorCode, a.error);
+  const wrongField = formField(a.errorCode);
+  // (a wrong server address is said under its own field, in the Server block)
+  const error = a.errorCode === "badUrl" ? null : errorText(t, a.errorCode, a.error);
+  const wrong = (field: "email" | "password") => (wrongField === field ? error : null);
+  const edit = (field: "name" | "email" | "password", value: string) => {
+    setForm({ ...form, [field]: value });
+    if (wrongField === field) controller.dismiss();
+  };
+  const tabId = (m: string) => `${ids.panel}-${m}`;
+  const show = (m: "signup" | "login") => {
+    if (m === mode) return;
+    setMode(m);
+    controller.dismiss();
+  };
+  // the arrow keys, Home and End move between the two words, as in every tab list; the Tab key stops at the open one
+  const onTabKey = (e: KeyboardEvent) => {
+    const to = e.key === "Home" ? "signup" : e.key === "End" ? "login" : /^Arrow(Left|Right|Up|Down)$/.test(e.key) ? (mode === "signup" ? "login" : "signup") : null;
+    if (!to) return;
+    e.preventDefault();
+    show(to);
+    document.getElementById(tabId(to))?.focus();
+  };
   return (
     <section className={sectionClass(embedded)} aria-labelledby="account-form-title" data-testid="account-signed-out">
       <h2 id="account-form-title" className="sr-only">
@@ -156,11 +213,12 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
             key={m}
             type="button"
             role="tab"
+            id={tabId(m)}
             aria-selected={mode === m}
-            onClick={() => {
-              setMode(m);
-              controller.dismiss();
-            }}
+            aria-controls={ids.panel}
+            tabIndex={mode === m ? 0 : -1}
+            onClick={() => show(m)}
+            onKeyDown={onTabKey}
             className={cx("type-h3 -mb-px inline-flex min-h-11 cursor-pointer items-center border-b-2 transition-colors duration-150", !embedded && "md:min-h-9", mode === m ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink")}
             data-testid={`account-tab-${m}`}
           >
@@ -168,7 +226,7 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
           </button>
         ))}
       </div>
-      <div className={cx(mainClass(embedded), "mt-7 max-w-[460px]")}>
+      <div role="tabpanel" id={ids.panel} aria-labelledby={tabId(mode)} className={cx(mainClass(embedded), "mt-7 max-w-[460px]")}>
       {a.notice && a.notice !== "passwordChanged" && (
         <p role="status" className="mb-5 text-[0.9375rem] leading-[1.47] text-ink" data-testid="account-notice">
           {t(`notice.${a.notice}`)}
@@ -177,24 +235,21 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
       <form onSubmit={submit} className="space-y-5" noValidate>
         {mode === "signup" && (
           <Field label={t("form.name")} htmlFor={ids.name} hint={t("form.nameHint")}>
-            <input id={ids.name} type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={fieldInput} autoComplete="name" maxLength={60} />
+            <input id={ids.name} type="text" value={form.name} onChange={(e) => edit("name", e.target.value)} className={fieldInput} autoComplete="name" maxLength={60} />
           </Field>
         )}
-        <Field label={t("form.email")} htmlFor={ids.email}>
-          <input id={ids.email} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={fieldInput} autoComplete="email" inputMode="email" required />
+        <Field label={t("form.email")} htmlFor={ids.email} error={wrong("email")} errorTestId="account-error" errorCode={a.errorCode ?? ""}>
+          <input id={ids.email} type="email" value={form.email} onChange={(e) => edit("email", e.target.value)} className={fieldInput} autoComplete="email" inputMode="email" required {...fieldError(ids.email, wrong("email"))} />
         </Field>
-        <Field label={t("form.password")} htmlFor={ids.password} hint={mode === "signup" ? t("form.passwordHint") : undefined}>
-          <input id={ids.password} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={fieldInput} autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
+        <Field label={t("form.password")} htmlFor={ids.password} hint={mode === "signup" ? t("form.passwordHint") : undefined} error={wrong("password")} errorTestId="account-error" errorCode={a.errorCode ?? ""}>
+          <input id={ids.password} type="password" value={form.password} onChange={(e) => edit("password", e.target.value)} className={fieldInput} autoComplete={mode === "signup" ? "new-password" : "current-password"} required {...fieldError(ids.password, wrong("password"))} />
         </Field>
         {closed && <Hint tone="warn">{t("server.closed")}</Hint>}
-        {error && (
-          <p role="alert" className="text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
-            {error}
-          </p>
-        )}
-        <Button type="submit" variant="primary" size="xl" block disabled={a.busy || !a.relayUrl || closed} data-testid="account-submit">
+        {error && !wrongField && <FormError error={error} code={a.errorCode} />}
+        <Button type="submit" variant="primary" size="xl" block disabled={!a.relayUrl || closed} aria-disabled={a.busy || undefined} data-testid="account-submit">
           {a.busy ? t("form.working") : mode === "signup" ? t("form.createAccount") : t("form.signIn")}
         </Button>
+        {!a.relayUrl && <Hint>{t("form.noServer")}</Hint>}
         {mode === "signup" && (
           <p className="type-small text-ink-3">
             {t.rich("form.agree", {
@@ -339,7 +394,22 @@ function Security({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
   const ids = { current: useId(), next: useId(), del: useId() };
   const [pw, setPw] = useState({ current: "", next: "" });
   const [del, setDel] = useState("");
+  // which of the two forms was sent last: its error stands in it, under the password it is about or else over its button
+  const [sent, setSent] = useState<"password" | "delete" | null>(null);
   const error = errorText(t, a.errorCode, a.error);
+  const wrong = !sent || !a.errorCode ? null : a.errorCode === "bad_credentials" ? (sent === "delete" ? "del" : "current") : sent === "password" && PASSWORD_ERRORS.includes(a.errorCode) ? "next" : null;
+  const errorOf = (field: "current" | "next" | "del") => (wrong === field ? error : null);
+  const fieldProps = (field: "current" | "next" | "del") => ({ error: errorOf(field), errorTestId: "account-error", errorCode: a.errorCode ?? "" });
+  const send = (form: "password" | "delete", request: () => Promise<boolean>) => {
+    if (a.busy) return;
+    setSent(form);
+    void request().then((ok) => {
+      if (ok) return setPw({ current: "", next: "" });
+      const code = controller.getSnapshot().errorCode;
+      if (code === "bad_credentials") focusField(form === "delete" ? ids.del : ids.current);
+      else if (form === "password" && code && PASSWORD_ERRORS.includes(code)) focusField(ids.next);
+    });
+  };
   return (
     <section className={sectionClass(embedded)} aria-labelledby="account-security">
       <div className={sideClass(embedded)}>
@@ -353,26 +423,27 @@ function Security({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
           {t("notice.passwordChanged")}
         </p>
       )}
-      {error && (
-        <p role="alert" className="mb-5 text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-error" data-code={a.errorCode ?? ""}>
-          {error}
-        </p>
+      {error && !sent && (
+        <div className="mb-5">
+          <FormError error={error} code={a.errorCode} />
+        </div>
       )}
       <div className={cx("grid gap-x-6 gap-y-10", !embedded && "lg:grid-cols-2")}>
         <form
           className="max-w-[360px] space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            void controller.changePassword(pw.current, pw.next).then((ok) => ok && setPw({ current: "", next: "" }));
+            send("password", () => controller.changePassword(pw.current, pw.next));
           }}
         >
-          <Field label={t("security.currentPassword")} htmlFor={ids.current}>
-            <input id={ids.current} type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={fieldInput} autoComplete="current-password" required />
+          <Field label={t("security.currentPassword")} htmlFor={ids.current} {...fieldProps("current")}>
+            <input id={ids.current} type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={fieldInput} autoComplete="current-password" required {...fieldError(ids.current, errorOf("current"))} />
           </Field>
-          <Field label={t("security.newPassword")} htmlFor={ids.next} hint={t("form.passwordHint")}>
-            <input id={ids.next} type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={fieldInput} autoComplete="new-password" required />
+          <Field label={t("security.newPassword")} htmlFor={ids.next} hint={t("form.passwordHint")} {...fieldProps("next")}>
+            <input id={ids.next} type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={fieldInput} autoComplete="new-password" required {...fieldError(ids.next, errorOf("next"))} />
           </Field>
-          <Button type="submit" size="lg" disabled={a.busy || !pw.current || !pw.next}>
+          {error && sent === "password" && !wrong && <FormError error={error} code={a.errorCode} />}
+          <Button type="submit" size="lg" disabled={!pw.current || !pw.next} aria-disabled={a.busy || undefined}>
             {t("security.changePassword")}
           </Button>
         </form>
@@ -380,15 +451,16 @@ function Security({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
           className="max-w-[360px] space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            void controller.deleteAccount(del);
+            send("delete", () => controller.deleteAccount(del));
           }}
         >
           <h3 className="text-base font-semibold text-ink">{t("security.deleteTitle")}</h3>
           <Hint tone="warn">{t("security.deleteWarning")}</Hint>
-          <Field label={t("security.deletePassword")} htmlFor={ids.del}>
-            <input id={ids.del} type="password" value={del} onChange={(e) => setDel(e.target.value)} className={fieldInput} autoComplete="current-password" required />
+          <Field label={t("security.deletePassword")} htmlFor={ids.del} {...fieldProps("del")}>
+            <input id={ids.del} type="password" value={del} onChange={(e) => setDel(e.target.value)} className={fieldInput} autoComplete="current-password" required {...fieldError(ids.del, errorOf("del"))} />
           </Field>
-          <Button type="submit" variant="danger" size="lg" disabled={a.busy || !del} data-testid="account-delete">
+          {error && sent === "delete" && !wrong && <FormError error={error} code={a.errorCode} />}
+          <Button type="submit" variant="danger" size="lg" disabled={!del} aria-disabled={a.busy || undefined} data-testid="account-delete">
             {t("security.delete")}
           </Button>
         </form>
@@ -441,6 +513,26 @@ function SignedIn({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
   );
 }
 
+/** --- social-postiz --- the Windows app connects channels in Postiz and posts from its Accounts and Posts tabs, not here */
+function WindowsAppNote({ t, embedded, lead = false }: { t: Translate; embedded: boolean; lead?: boolean }) {
+  return (
+    <div className={sectionClass(embedded, lead && embedded)} data-testid="account-postiz">
+      <p className={cx(sideClass(embedded), h2Class)}>{t("postiz.title")}</p>
+      <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
+        <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
+        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
+          <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={cx(textLink, touchLink)}>
+            {t("postiz.link")}
+          </a>
+          <SiteLink href="/download" embedded={embedded} className={cx(textLink, touchLink)}>
+            {t("postiz.download")}
+          </SiteLink>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** `embedded`: inside the studio's Account dialog, where "Open the studio" would point at the page it is on. */
 export default function AccountPanel({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations("Account");
@@ -448,23 +540,10 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
   if (!a.ready) return <div className="min-h-[240px]" aria-busy="true" data-testid="account-loading" />;
   // --- legal-copy --- the relay's own answer decides: when its health lists no platform, no channel can be connected, and the page says so
   const noPlatform = a.healthStatus === "ok" && !!a.health && !a.health.platforms.tiktok && !a.health.platforms.instagram && !a.health.platforms.youtube;
+  const appFirst = embedded || isDesktopApp();
   return (
     <>
-      {/* --- social-postiz --- the Windows app connects channels in Postiz and posts from its Accounts and Posts tabs, not here */}
-      <div className={sectionClass(embedded, embedded)} data-testid="account-postiz">
-        <p className={cx(sideClass(embedded), h2Class)}>{t("postiz.title")}</p>
-        <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
-          <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
-          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
-            <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={cx(textLink, touchLink)}>
-              {t("postiz.link")}
-            </a>
-            <SiteLink href="/download" embedded={embedded} className={cx(textLink, touchLink)}>
-              {t("postiz.download")}
-            </SiteLink>
-          </p>
-        </div>
-      </div>
+      {appFirst && <WindowsAppNote t={t} embedded={embedded} lead />}
       {noPlatform && (
         <div role="status" className={sectionClass(embedded)} data-testid="account-channels-closed">
           <p className={cx(sideClass(embedded), h2Class, "text-warn")}>{t("closed.title")}</p>
@@ -472,6 +551,7 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
         </div>
       )}
       {a.session ? <SignedIn a={a} t={t} embedded={embedded} /> : <SignedOut a={a} t={t} embedded={embedded} />}
+      {!appFirst && <WindowsAppNote t={t} embedded={embedded} />}
     </>
   );
 }

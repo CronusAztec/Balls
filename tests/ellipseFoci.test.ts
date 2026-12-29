@@ -540,7 +540,7 @@ describe("Focus Shot: Find Simulation", () => {
     }
     const t = createTranslator({ locale: "en", messages: en, namespace: "Rigged" });
     expect(t("foundConvergeOnBeat", { transit: "4.80", bars: 2, loops: 1 })).toBe("Found: a convergence every 4.80s (2 bars), 1 whole loop in the clip");
-    expect(t("foundLongestCollapse", { aim: "2.5", passes: 1 })).toBe("Found: start angle 2.5°: a comet after 1 pass");
+    expect(t("foundLongestCollapse", { aim: "2.5", passes: 1 })).toBe("Found: start angle 2.5°. A comet after 1 pass");
   });
 
   it("finds the start angle of the longest collapse within one step of the volley, and nothing for a circle", () => {

@@ -15,6 +15,7 @@ import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont } from "./clipType"; // --- plate-redesign ---
 // --- plate-redesign --- the house look: the readouts as plain words in the shared type
 import { plainWords, stripEmoji, textFont } from "@/lib/recording/clipText";
+import { headOpen, localDecimals } from "@/lib/recording/headBlock";
 import { houseFrame } from "./ringHouseRenderer";
 
 export interface UncapLabels {
@@ -71,7 +72,7 @@ export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, lab
   if (!info.show) return;
   const badges: { text: string; color: string }[] = [];
   if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: OVERFLOW_COLOR });
-  badges.push({ text: labels.speed(formatCompact(Math.round(info.speed))), color: CLIP.bone });
+  badges.push({ text: labels.speed(localDecimals(formatCompact(Math.round(info.speed)), headOpen()?.locale) /* --- plate-redesign --- (the frame's decimal mark) */), color: CLIP.bone });
   ctx.save();
   const fs = Math.max(11, 0.032 * side);
   const pad = 0.025 * side;

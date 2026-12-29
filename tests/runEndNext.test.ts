@@ -4,7 +4,7 @@ import path from "path";
 import { MODE_IDS, type ModeId } from "@/lib/physics/types";
 import { modeNeighbours, modesOnShelf } from "@/lib/siteDesign";
 import { RECENT_MODES_KEY } from "@/lib/modeRecent";
-import { runClockSec, stepToMode } from "@/components/simulator/studio/StageStrip";
+import { moveRunClock, runClockSec, stepToMode, writeRunClock } from "@/components/simulator/studio/StageStrip";
 import en from "../messages/en.json";
 import pl from "../messages/pl.json";
 import es from "../messages/es.json";
@@ -132,12 +132,12 @@ describe("the run-end card", () => {
   it("never moves the page in the sheet's layout (the dock), and beside the stage moves it no further than keeps the stage frame under the header", () => {
     // --- plate-redesign --- (the phone layout) the dock at every width below 1024 px, the two layouts of Controls.tsx: the
     // sheet layout (a phone or a tablet held upright, a window under 768 px taller than 500 px) and the sideways one
-    const query = "(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px)";
+    const query = "(max-width: 1023.98px) and (orientation: portrait), (max-width: 767.98px) and (min-height: 500.02px), (max-width: 559.98px)";
     expect(read("src/components/simulator/Controls.tsx")).toContain(`const phone = useMediaQuery("${query}");`);
     expect(card).toContain('const narrow = useMediaQuery("(max-width: 1023.98px)");');
     // ...and a phone held sideways has the dock too, as a column of icons in the bar's own column (it lay over the whole
     // sticky bar there: the bar is beside the frame now, and nothing lies over the end banner)
-    expect(read("src/components/simulator/Controls.tsx")).toContain('const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");');
+    expect(read("src/components/simulator/Controls.tsx")).toContain('const side = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");');
     expect(card).toContain("const dock = narrow;");
     // the dock scrolls nothing: the effect stops there, before any measure
     expect(card).toContain("if (!el || dock) return;");
@@ -200,7 +200,7 @@ describe("the page's run-status region and the focus of a run that plays", () =>
     expect(sim.slice(at + region.length, sim.indexOf("</p>", at)).trim()).toBe("{runStatusWords}");
     // its words: the card's own line, under the card's own condition, otherwise nothing (--- run-verdict --- round four M3.3: the
     // line ends with the title of the verdict the canvas drew when there is one, tests/labGame.test.ts)
-    expect(sim).toContain('const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? t("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";');
+    expect(sim).toContain('const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? said("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : said("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";');
     expect(sim).toMatch(/\{isStarted && finished && !isRecording && runEnd && \(\s*<RunEndCard/);
     // the made clip's region is still the one MakeClipStatus owns
     expect(read("src/components/simulator/studio/MakeClipButton.tsx")).toContain('<p role="status" aria-live="polite" aria-atomic="true" className="sr-only" data-testid="make-clip-status">');
@@ -241,6 +241,22 @@ describe("the stage clock at a run's end (run-clock-end)", () => {
     // the card's own reading of the same engine, to the tenth both show
     const card = (elapsedMs: number, at: number) => (at >= 0 ? at : elapsedMs) / 1000;
     for (const [elapsed, at] of [[27800, 16133.28], [16133.28, 16133.28], [9000, -1], [64000.0001, 63999.9]]) expect(runClockSec(elapsed, at).toFixed(1)).toBe(card(elapsed, at).toFixed(1));
+  });
+
+  // --- plate-redesign --- from 1024 px the clock is the notes column's, below it the stage row's: a paused or finished run writes
+  // no more, so the clock that takes over must get the second the other one showed
+  it("goes over to the clock of the other layout, with the mark of a clip that has ended", () => {
+    const clock = () => {
+      const button = { past: false, toggleAttribute: (_: string, on: boolean) => (button.past = on) };
+      return { textContent: "0.0s", closest: () => button, button } as unknown as HTMLElement & { button: { past: boolean } };
+    };
+    const [wide, narrow, untouched] = [clock(), clock(), clock()];
+    writeRunClock(wide, 31.25, 30);
+    moveRunClock(wide, narrow, 30);
+    expect([narrow.textContent, narrow.button.past]).toEqual([wide.textContent, true]);
+    moveRunClock(untouched, narrow, 30); // (a clock nothing was written into yet has no second to hand on)
+    expect(narrow.textContent).toBe(wide.textContent);
+    expect(sim).toContain("if (from && to && from !== to) moveRunClock(from, to, clockClipSec);");
   });
 
   it("is what the page writes: the timer and the write at the end go through it, and the card reads the same engine", () => {

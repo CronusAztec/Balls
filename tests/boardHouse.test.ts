@@ -18,6 +18,7 @@ import {
 } from "@/components/simulator/multiplierRenderer";
 import { DEFAULT_POWER_LAYERS_LABELS, PL_HOUSE_BANDS, PL_HOUSE_CUTS, PL_HOUSE_MARGIN, PL_HOUSE_TICK, PL_HOUSE_ZOOM, PowerHouseCuts, PowerLayersLayer, powerHouseBand, powerHouseColor, powerHouseNext, powerHouseZoom } from "@/components/simulator/powerLayersRenderer";
 import { HOUSE_CROWD_TAILS } from "@/components/simulator/houseFeed";
+import { beginHead, emptyHead, endHead } from "@/lib/recording/headBlock";
 import { HOUSE_SWARM_TAILS, beginHouse, endHouse, houseSwarmTailFrom } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP, CLIP_SET, HOUSE_MODES, clipLine, clipRamp, clipSetColor, clipWaiting } from "@/lib/clipLook";
@@ -438,6 +439,12 @@ describe("Multipliers in the house look", () => {
     drawMultipliersBoard(door.g, shut, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
     const wait = 2 - (((view.tick * view.tickMs) / 1000) % 2);
     expect(texts(door.drawn).map((d) => String(d.args[0]))).toContain(`${wait.toFixed(1)} s`);
+    // (in Polish and Spanish with the comma the head block writes)
+    const polish = recorder(WORLD.width);
+    beginHead(emptyHead(), undefined, "pl");
+    drawMultipliersBoard(polish.g, shut, options(), DEFAULT_MULTIPLIER_LABELS, board.originY - board.side, board.floorY + 10);
+    endHead();
+    expect(texts(polish.drawn).map((d) => String(d.args[0]))).toContain(`${wait.toFixed(1).replace(".", ",")} s`);
     endHouse();
     // the old look keeps its board, and names home in words: no emoji in any look
     const old = recorder(WORLD.width);

@@ -7,6 +7,7 @@ import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { Link } from "@/i18n/navigation";
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { routing, type Locale } from "@/i18n/routing";
 import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
@@ -147,7 +148,7 @@ export default async function ModePage({ params }: Params) {
               </ol>
             </nav>
             <h1 className="type-d2 mt-2 break-words text-ink sm:mt-3">{name}</h1>
-            <p className="type-lede mt-5 max-w-[27em] text-ink-2">{modes(`${mode}.description`)}</p>
+            <p className="type-lede mt-5 max-w-[27em] text-ink-2">{pageLine(lang, modes(`${mode}.description`))}</p>
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3">
               {/* (a long name wraps on a phone instead of widening the page) */}
               <PlayLink href={studio} className={buttonClass({ variant: "primary", size: "xl", wrap: true, className: "max-w-full text-balance max-sm:w-full" })} data-testid="mode-page-open">
@@ -170,7 +171,7 @@ export default async function ModePage({ params }: Params) {
               <h2 id="mode-how" className="type-h3 text-ink">
                 {t("howTitle")}
               </h2>
-              <p className="type-body mt-2 max-w-[36em] text-ink-2">{intro}</p>
+              <p className="type-body mt-2 max-w-[36em] text-ink-2">{pageLine(lang, intro)}</p>
             </section>
           )}
         </header>
@@ -233,7 +234,7 @@ export default async function ModePage({ params }: Params) {
                             <img src={assetPath(`/gallery/${preset.id}.webp`)} alt="" loading="lazy" decoding="async" width={360} height={360} className="h-full w-full object-cover" />
                           </span>
                           <span id={`look-${look.id}`} className={lone ? "type-caption block text-ink-2 sm:col-span-2 sm:max-w-[30em] sm:text-base sm:leading-[1.5]" : "type-caption mt-2.5 block text-ink-2"}>
-                            <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{presetName}.</b> {preset.description[lang]}
+                            <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{presetName}.</b> {pageLine(lang, preset.description[lang])}
                           </span>
                         </PlayLink>
                       </li>
@@ -280,7 +281,7 @@ export default async function ModePage({ params }: Params) {
                         {modes(`${other}.name`)}
                       </Link>
                     </h3>
-                    <p className="min-w-0 text-[0.9375rem] leading-[1.47] text-ink-2">{modes(`${other}.description`)}</p>
+                    <p className="min-w-0 text-[0.9375rem] leading-[1.47] text-ink-2">{pageLine(lang, modes(`${other}.description`))}</p>
                     <IconArrowRight size={16} className="hidden self-center text-ink-3 transition-colors duration-150 group-hover:text-ink sm:block" />
                   </li>
                 ))}

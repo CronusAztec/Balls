@@ -136,7 +136,7 @@ export const DEFAULT_FL_SHOW_LABELS: FlShowLabels = {
   rematch: "Rematch.",
   round: (code) => (code === "final" ? "Final" : code === "sf" ? "Semi-final" : code === "qf" ? "Quarter-final" : "Round of 16"),
   champion: "Champion",
-  bossFalls: (name) => `The boss falls – ${name}`,
+  bossFalls: (name) => `The boss falls to ${name}`,
   bossSurvives: (n, total) => `Boss survives ${n}/${total}`,
   wave: (n, m) => `Wave ${n}/${m}`,
   phase2: "Phase 2",

@@ -1,13 +1,14 @@
 "use client";
 
 import { useContext, useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
 import { IconBolt, IconCheck, IconChevronRight, IconCopy, IconLink, IconShuffle, IconVideo } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { StageModeContext, stepToMode } from "./StageStrip"; // --- run-end-next ---
 import { formatRunSeconds } from "@/lib/daily"; // --- daily-panel ---
 import { copyDailyLink } from "../DailyChallengeUi";
@@ -75,7 +76,7 @@ export default function RunEndCard({
   /** --- daily-panel --- The daily challenge this run finished (null: none). */
   daily?: DailyResult | null;
 }) {
-  const t = useTranslations("Simulator");
+  const t = withPageNumbers(useTranslations("Simulator"), useLocale());
   // --- run-end-next ---
   const studio = useTranslations("SiteRedesign.studio");
   const modes = useTranslations("Modes");
@@ -137,7 +138,7 @@ export default function RunEndCard({
     const room = frame === undefined ? over : Math.max(0, frame - (document.querySelector("header")?.getBoundingClientRect().bottom ?? 0));
     window.scrollBy({ top: Math.min(over, room), behavior });
   }, [dock]);
-  const dailyWords = useTranslations("Daily"); // --- daily-panel ---
+  const dailyWords = withPageNumbers(useTranslations("Daily"), useLocale()); // --- daily-panel ---
   const copy = () => {
     if (daily) return void copyDailyLink(daily.challenge).then(() => setCopied(true), () => {});
     onCopyLink();
@@ -211,7 +212,7 @@ export default function RunEndCard({
 // --- plate-redesign --- The finished run in the notes column beside the frame (from 1024 px): the state line, the solid
 // Export this run (the one solid button in view then) and the other three as text links. The same handlers as the card's.
 function RunEndNotes({ seconds, exportRun, exportDisabled, onCopyLink, pinned, onNewRun, next, nextLabel }: { seconds: number; exportRun: (e: { currentTarget: HTMLElement }) => void; exportDisabled: boolean | "busy"; onCopyLink: () => void; pinned: boolean; onNewRun: () => void; next: (() => void) | null; nextLabel: string }) {
-  const t = useTranslations("Simulator");
+  const t = withPageNumbers(useTranslations("Simulator"), useLocale());
   const link = "text-link cursor-pointer text-left text-sm";
   return (
     <div className="run-end-notes" data-testid="run-end">

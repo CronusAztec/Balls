@@ -1,16 +1,16 @@
 {
   "Headings": {
     "modes": "The modes",
-    "modesEscape": "Escape modes",
-    "modesRhythm": "Rhythm & polyrhythm modes",
+    "modesEscape": "Escape",
+    "modesRhythm": "Rhythm",
     "faq": "Questions",
     "howItWorks": "How a clip is made",
-    "modesBattle": "Battle modes",
-    "modesJourney": "Journey modes",
-    "modesLab": "Lab modes",
-    "modesMusic": "Music & rhythm modes",
-    "modesLoops": "Loop & pattern modes",
-    "modesSmash": "Smash & merge modes"
+    "modesBattle": "Battle",
+    "modesJourney": "Journey",
+    "modesLab": "Lab",
+    "modesMusic": "Music",
+    "modesLoops": "Loops",
+    "modesSmash": "Smash"
   },
   "Navbar": {
     "simulator": "Simulator",
@@ -158,7 +158,7 @@
     "canvasMpHome": "home",
     "canvasMpSlowMo": "SLOW-MO [factor]",
     "canvasMpOutgrew": "Outgrew the arena.",
-    "canvasMpOutgrewSub": "Size [size] – too big to hold",
+    "canvasMpOutgrewSub": "Size [size], too big to hold",
     "canvasMpMadeItHome": "{count} {name} made it home",
     "canvasMpMadeItHomeSub": "{count, plural, one {# clone along the way} other {# clones along the way}}",
     "canvasMpMadeItHomeLost": "{count} lost",
@@ -272,7 +272,7 @@
   "HowItWorks": {
     "step1": {
       "title": "Pick a mode",
-      "description": "Choose one of {count} modes. Rings to escape, rhythm machines, duels and journeys."
+      "description": "There are {count}. Rings to escape, rhythm machines, duels and journeys."
     },
     "step2": {
       "title": "Make it yours",
@@ -768,7 +768,7 @@
     "themeTrailStart": "Trail colour 1",
     "themeTrailEnd": "Trail colour 2",
     "modePolyrhythm": "Metronomes & Polyrhythms",
-    "prDesc": "Voices ticking at their own tempos. Every tick plays a note. When they all tick together the screen flashes and a chord sounds.",
+    "prDesc": "Voices ticking at their own tempos. Every tick plays a note. When they all tick together a chord sounds.",
     "prLayout": "Layout",
     "prLayoutTip": "Rings: a dot on each ring orbits a whole number of times per cycle and ticks at 12 o'clock. Arcs: dots slide across a circle and tick at both ends. Metronomes: a grid of pendulums ticking at both extremes. Spiral: orbiting dots whose tick points lie on a spiral. You can switch the layout mid-run.",
     "prLayoutRings": "Rings",
@@ -884,7 +884,7 @@
     "slowMoMs": "Slow-Mo Length",
     "slowMoMsTip": "How long each slow-motion moment lasts, in real time. Afterwards a short pause keeps back-to-back near misses from slowing down the whole run.",
     "replayOnEscape": "Replay on Escape",
-    "replayOnEscapeTip": "When a ball escapes the outer wall and the run ends, its last 2 seconds play again at half speed with a Replay badge before the end screen – in recordings too.",
+    "replayOnEscapeTip": "When a ball escapes the outer wall and the run ends, its last 2 seconds play again at half speed with a Replay badge before the end screen. Recordings show it too.",
     "replayOnEscapeModes": "The replay plays in the escape modes: Classic, Accumulation, Portal, Shatter and Color Match.",
     "modeGlass": "Glass Smash",
     "glassTitle": "Glass",
@@ -909,7 +909,7 @@
     "mpTitle": "Multipliers",
     "mpDesc": "Speed, size, damage, bounce and gravity multipliers stack on the ball with no cap unless you set one. Pickups float in the ring modes.",
     "multiplierPickups": "Multiplier Pickups",
-    "multiplierPickupsTip": "Floating orbs – x2 speed, x1.5 size, x2 damage, x2 balls… – appear at seeded times and places inside the ball's ring. Touching one stacks it on the ball with a burst, a rising arpeggio and a pop of the HUD badge. Seeds and Find Simulation include them.",
+    "multiplierPickupsTip": "Floating orbs (x2 speed, x1.5 size, x2 damage, x2 balls…) appear at seeded times and places inside the ball's ring. Touching one stacks it on the ball with a burst, a rising arpeggio and a pop of the HUD badge. Seeds and Find Simulation include them.",
     "pickupRate": "Pickup Rate",
     "pickupRateTip": "How many orbs appear per 10 seconds on average. The slider's usual range is 0 to 3, and a typed number goes past it.",
     "pickupRateValue": "{rate} / 10 s",
@@ -1076,7 +1076,7 @@
     "timelineAuto": "Auto",
     "timelineAutoTip": "Automated by the timeline: the value follows its keyframes. Edit them in the Timeline section.",
     "modeDoublePendulum": "Double Pendulum",
-    "dpDesc": "Chaotic double pendulums swing over a harp. Every string a bob crosses plays its note, and the last bob paints a rainbow trail. Add pendulums, a third arm, or let two spar.",
+    "dpDesc": "Chaotic double pendulums swing over a harp. Every string a bob crosses plays its note, and the last bob leaves a long trail. Add pendulums, a third arm, or let two spar.",
     "dpGroupRig": "Setup",
     "dpGroupStart": "Start",
     "dpGroupPhysics": "Physics",
@@ -1172,7 +1172,7 @@
     "wallWobbleTip": "Circular walls bulge where a ball hits them; the bulge travels round the wall and dies away like jelly. Visual only – the physics, seeds and Find Simulation stay the same.",
     "wallWobbleOff": "Off",
     "modeStringBattle": "String Battle",
-    "sbDesc": "Every wall bounce anchors a glowing thread from the ring to the ball. The combat rule decides who pays for crossing a thread. The last ball standing wins.",
+    "sbDesc": "Every wall bounce anchors a thread from the ring to the ball. The combat rule decides who pays for crossing a thread. The last ball standing wins.",
     "sbRule": "Combat Rule",
     "sbRuleTip": "Cut: a ball crossing an enemy thread cuts it and the thread's owner loses a life. Touch: the threads are lasers, and a ball touching an enemy thread loses a life itself. Collide: a collision costs the slower ball a life. After a lost life a ball is shielded for a moment.",
     "sbRuleCut": "Cut",
@@ -1210,9 +1210,9 @@
     "sbPaletteNote": "Palette: {names} – or set a roster in Teams & Scoreboard.",
     "modePowerLayers": "Power Layers",
     "plTitle": "Power layers",
-    "plDesc": "A stack of rainbow layers stands between the ball and freedom. Every hit destroys as many layers as the power, then the power grows. When the last layer shatters the ball falls free.",
+    "plDesc": "A stack of thin layers stands between the ball and freedom. Every hit destroys as many layers as the power, then the power grows. When the last layer shatters the ball falls free.",
     "plLayers": "Layers",
-    "plLayersTip": "How many thin rainbow layers the stack holds. The slider's usual range is 20 to 800, and a typed number goes past it. A run builds at most 5,000. With the power doubling on every hit, 120 layers fall in 7 hits and 800 in 10.",
+    "plLayersTip": "How many thin layers the stack holds. The slider's usual range is 20 to 800, and a typed number goes past it. A run builds at most 5,000. With the power doubling on every hit, 120 layers fall in 7 hits and 800 in 10.",
     "plSequence": "Power Sequence",
     "plSequenceTip": "How the power grows after every hit: doubling (1, 2, 4, 8 …), Fibonacci (1, 1, 2, 3, 5 …), the primes (2, 3, 5, 7 …), +1 per hit (1, 2, 3 …) or chaos, where every power is drawn from the seed between 0 and twice the best so far, so some hits destroy dozens of layers and others change nothing.",
     "plSeqDouble": "Double (x2)",
@@ -1568,7 +1568,7 @@
     "journeyStagesCode": "Stage Code",
     "journeyStagesCodeTip": "The route as text: stage names separated by commas, \"-s\" or \"-l\" for a small or large stage (e.g. rings,pegs-l,glass-s,multipliers,home). Paste one to load a route – it is what share links carry.",
     "journeyRunInfo": "{count, plural, one {# stage} other {# stages}}, then home. Every journey ends at home, so Find Simulation can pick a seed for your clip length.",
-    "journeyRunAuto": "A random journey of {count, plural, one {# stage} other {# stages}}, then home – the seed draws the route, so every seed plays a new one.",
+    "journeyRunAuto": "A random journey of {count, plural, one {# stage} other {# stages}}, then home. The seed draws the route, so every seed plays a new one.",
     "modeBullseye": "Bullseye",
     "modeMergeRing": "Merge Ring",
     "byTitle": "Bullseye",
@@ -1591,7 +1591,7 @@
     "byPerfectInfo": "Shot {shot} is rigged to hit the bullseye.",
     "byPerfectBeyond": "The perfect shot comes after the last of the {shots} shots, so no shot is rigged.",
     "mrTitle": "Merge Ring",
-    "mrDesc": "Balls drop through a chute into a rainbow ring and pile up. Two balls of the same tier fuse into the next one. The run ends with the final form or an overflow.",
+    "mrDesc": "Balls drop through a chute into a ring and pile up. Two balls of the same tier fuse into the next one. The run ends with the final form or an overflow.",
     "mrTiers": "Tiers",
     "mrTiersTip": "How many tiers the ladder has, from 5 to 10. The top tier is the final form. More tiers mean more merges before it appears.",
     "mrInterval": "Drop Interval",
@@ -1605,7 +1605,7 @@
     "mrRunInfo": "{tiers} tiers. The seed decides when the final form appears or the ring overflows, so Find Simulation can hit your clip length.",
     "modeSpiralGlass": "Spiral Glass",
     "sgTitle": "Spiral Glass",
-    "sgDesc": "Balls run along a spiral of frosted glass and chip it away from the outside in. Every lap past the badge adds a ball. The run ends when the glass is gone.",
+    "sgDesc": "Balls run along a spiral of frosted glass and chip it away from the outside in. Every lap adds a ball. The run ends when the glass is gone.",
     "sgTurns": "Turns",
     "sgTurnsTip": "How many turns the spiral makes. The slider's usual range is 3 to 10, and a typed number goes past it. A run builds at most 24. Every turn is a band of 36 glass tiles, and more turns mean a longer run.",
     "sgGlassHp": "Glass Strength",
@@ -1733,7 +1733,7 @@
     "tyHud": "Percentage HUD",
     "tyHudTip": "The band over the board: Pick a side, the countdown, the line with every team's share and the live percentage bar. With a team roster it also stands in for the scoreboard.",
     "modeMaze": "Maze Escape",
-    "mzDesc": "A maze with a red entrance on top and an exit at the bottom. Balls drop in one after another, bounce their way through and paint every cell they pass. The first one out wins.",
+    "mzDesc": "A maze with an entrance on top and an exit at the bottom. Balls drop in one after another, bounce their way through and paint every cell they pass. The first one out wins.",
     "mzBrain": "Brain",
     "mzBrainTip": "How the balls find their way. Bounce: pure physics, they ricochet through the corridors. Wall follower: one hand on the wall at every junction, it always finds the exit. Explorer: prefers corridors it has not been down yet and backtracks from dead ends.",
     "mzBrainBounce": "Bounce",
@@ -1834,7 +1834,7 @@
     "splatGrowNote": "In Grow the splats only paint the ring – the ball grows to fill it.",
     "modeOrbGrid": "Bouncing Orbs",
     "ogTitle": "Bouncing Orbs",
-    "ogDesc": "Thousands of orbs, each bouncing on its own spot. Their tempos vary across the field, so waves roll through it and every orb lands together at the end of a cycle. The decay model lets them settle.",
+    "ogDesc": "Over a thousand orbs, each bouncing on its own spot. Their tempos vary across the field, so waves roll through it and every orb lands together at the end of a cycle. The decay model lets them settle.",
     "ogFieldHeading": "Field",
     "ogVariationHeading": "Variation",
     "ogLookHeading": "Look",
@@ -2053,7 +2053,7 @@
     "scLineupNote": "Balls past the roster play the line-up's countries, named by their codes: {codes}. A ball keeps up to {max} strings.",
     "scRosterNote": "Every ball wears the Teams & Scoreboard roster (its Country picker fills a row with a flag). A ball keeps up to {max} strings.",
     "scTitle": "Title Line",
-    "scTitleTip": "The line at the top of the clip: empty shows String circle – type Country fight or anything else (up to 40 characters).",
+    "scTitleTip": "The line at the top of the clip. Empty shows String circle. Type Country fight or anything else (up to 40 characters).",
     "scTitlePlaceholder": "String circle",
     "scHud": "Standings Strip",
     "scHudTip": "A strip at the bottom of the clip: every flag still in with its share of the rim, the leader first (it takes the Teams scoreboard's place).",
@@ -2081,7 +2081,7 @@
     "ogRhythmCentre": "Centre outwards",
     "ogRhythmVaried": "Varied",
     "ogPoly": "Polyrhythm",
-    "ogPolyTip": "On: every group bounces a whole number of times per cycle, so the whole field lands together at the end of every cycle (in phase) and morphs through waves in between. Off: one tempo for the whole field, its phase shifting across it – a steady travelling wave that never lines up.",
+    "ogPolyTip": "On: every group bounces a whole number of times per cycle, so the whole field lands together at the end of every cycle (in phase) and morphs through waves in between. Off: one tempo for the whole field, its phase shifting across it. That is a steady travelling wave that never lines up.",
     "ogGroup": "Groups",
     "ogGroupTip": "How the field splits into groups that share a tempo: rows, columns, rings from the centre, diagonals from corner to corner, a checkerboard, or every orb on its own.",
     "ogGroupRows": "Rows",
@@ -2625,11 +2625,11 @@
     },
     "paint": {
       "name": "Paint",
-      "description": "The ball paints a rainbow trail and a counter climbs to 100%. Can it cover the whole circle?"
+      "description": "The ball paints wherever it goes and a counter climbs to 100%. Can it cover the whole circle?"
     },
     "target": {
       "name": "Target",
-      "description": "Numbered targets on the wall. Hit them in order and each one breaks. Miss and it flashes red."
+      "description": "Numbered targets on the wall. Hit them in order and each one breaks. Any other hit bounces off."
     },
     "grow": {
       "name": "Grow",
@@ -2661,7 +2661,7 @@
     },
     "polyrhythm": {
       "name": "Metronomes & Polyrhythms",
-      "description": "Hundreds of voices tick at their own tempo and drift apart. Then they all hit at once with a flash."
+      "description": "Every dot keeps its own tempo, so they drift apart. Then all of them tick on the same beat."
     },
     "collide": {
       "name": "Collision Playground",
@@ -2685,15 +2685,15 @@
     },
     "stringBattle": {
       "name": "String Battle",
-      "description": "Every bounce leaves a glowing thread. Cut an enemy thread and they lose a life. Last ball standing wins."
+      "description": "Every bounce leaves a thread. A ball whose last thread is cut is out. Last ball standing wins."
     },
     "powerLayers": {
       "name": "Power Layers",
-      "description": "A ball bounces against a stack of hundreds of rainbow layers. Every hit destroys more. The power doubles."
+      "description": "A ball bounces against a stack of hundreds of thin layers. Every hit destroys more. The power doubles."
     },
     "race": {
       "name": "Square Racing Grand Prix",
-      "description": "Squares race down a track of bumpers, funnels and turbo pads. Live standings, a podium, confetti."
+      "description": "Squares race down a track of bumpers, funnels and turbo pads. The first three end up on a podium."
     },
     "battle": {
       "name": "Square Battle Royale",
@@ -2721,11 +2721,11 @@
     },
     "bullseye": {
       "name": "Bullseye",
-      "description": "Balls fire through pegs onto a dartboard. Every ring scores. A centre hit is a bullseye with confetti."
+      "description": "Balls fire through pegs onto a dartboard. Every ring scores, and the centre is a bullseye."
     },
     "mergeRing": {
       "name": "Merge Ring",
-      "description": "Balls drop into a rainbow ring and fuse tier by tier. Does the final form appear before it overflows?"
+      "description": "Balls drop into a ring and fuse tier by tier. Does the final form appear before it overflows?"
     },
     "spiralGlass": {
       "name": "Spiral Glass",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Maze Escape",
-      "description": "Balls drop into a glowing maze and bounce their way out, painting every path they take. First one out wins."
+      "description": "Balls drop into a maze and bounce their way out, painting every path they take. First one out wins."
     },
     "conveyor": {
       "name": "Conveyor Belt",
@@ -2761,7 +2761,7 @@
     },
     "orbGrid": {
       "name": "Bouncing Orbs",
-      "description": "Thousands of orbs bounce on their own spot. Waves roll across the field until every orb lands together."
+      "description": "Over a thousand orbs, each bouncing on its own spot. Waves roll through until they all land together."
     },
     "fightLeague": {
       "name": "Fight League",
@@ -3234,19 +3234,19 @@
     "metaTitle": "Make Bouncing Ball Videos for TikTok with {siteName}",
     "metaDescription": "Make bouncing-ball videos for TikTok with {siteName}. {count} modes, custom physics, free vertical 1080×1920 export, no sign-up. Pro removes the watermark.",
     "badge": "Guide",
-    "title": "Bouncing Ball Videos for TikTok",
+    "title": "Bouncing ball videos for TikTok",
     "p1": "Bouncing-ball videos are easy to follow. A ball trapped in rings tries to bounce its way out, and people stay to see if it does. {siteName} is built for exactly these clips, free, with a vertical export. Pro removes the watermark.",
     "p2": "The tension is built in. The ball speeds up, the gap looks too small, then it slips through and the wall breaks. That fits in a clip of 15 to 60 seconds.",
-    "h2_1": "A Simple Idea on Screen",
+    "h2_1": "A simple idea on screen",
     "p3": "A ball that might escape gives people a reason to watch to the end, and to watch again. Add a melody and every wall hit plays the next note.",
     "p4": "No dialogue, no face, no setup. A clean visual hook that works even for someone half-scrolling.",
-    "h2_2": "Export in the Right Format",
+    "h2_2": "Export in the right format",
     "p5": "TikTok wants 9:16 vertical, 1080×1920. {siteName} records at that size, so there is no cropping and no editor. Set the length, press record, download.",
     "p6": "You can also export square, HD or Full HD for Reels, Shorts and other platforms. Recording happens in your browser and nothing is uploaded. Free videos carry a small {siteName} watermark. Pro removes it.",
-    "h2_3": "Start with a Simple Recipe",
+    "h2_3": "Start with a simple recipe",
     "p7": "A clear hook in the first second, a visible counter, and a payoff when the ball escapes. Find Simulation picks a seed for the clip length you want, so you plan instead of guessing.",
     "p8": "Every mode has its own rhythm, from Classic to Glass Smash. Save your favourite setups as presets and post a new video every day.",
-    "cta": "Make Your First TikTok Ball Video"
+    "cta": "Make your first TikTok ball video"
   },
   "About": {
     "metaTitle": "About {siteName}, the Ball Physics Video Maker",
@@ -3264,7 +3264,7 @@
     "p5": "Your work stays with you. Presets live in your browser and videos render on your own machine. We do not want your data. The details are in our <privacy>privacy policy</privacy>.",
     "accessibility": {
       "title": "Accessibility",
-      "text": "We aim to meet WCAG 2.1 AA. The simulator respects reduced motion and the pages work with a keyboard. Tell us through the feedback page if something is in your way."
+      "text": "We aim to meet WCAG 2.1 AA. The simulator respects reduced motion and the pages work with a keyboard. Tell us through the <feedback>feedback page</feedback> if something is in your way."
     },
     "h2_3": "Who makes this",
     "p6": "{siteName} is a small independent project. New modes and settings appear because creators ask for them. Write in through the <feedback>feedback page</feedback>.",
@@ -3275,7 +3275,7 @@
     "toolP1": "A browser tool for the bouncing-ball videos that fill TikTok, Reels and Shorts. Pick a mode, change a few settings and watch it play. When the clip is ready, record it and download it. An idea becomes a video in a couple of minutes.",
     "toolP2": "The format is simple. A ball bounces inside a ring with a gap. Every time it slips through, something pays off. The tool can find a run that ends inside the clip length you set.",
     "tweakTitle": "Built to be tweaked",
-    "tweakP": "Add rings for a longer build-up or remove them for a fast payoff. Turn on rainbow walls, pick a break effect, add glow and a colour trail. Put your own image on the ball, write a hook across the top and load a melody.",
+    "tweakP": "Add rings for a longer build-up or remove them for a fast payoff. Change the size of the gap, the speed of the ball and the look. Put your own image on the ball, write a hook across the top and load a melody.",
     "exportTitle": "Record, export, post",
     "exportP": "When the run looks right, record it in the browser and export a vertical video. No screen capture, no re-encoding. Save the setup as a preset and post a new one every day."
   },
@@ -3424,7 +3424,7 @@
     "findConvergeOnBeat": "Put the Convergences on the Beat",
     "findLongestCollapse": "Find the Longest Collapse",
     "foundConvergeOnBeat": "Found: a convergence every {transit}s ({bars, plural, one {# bar} other {# bars}}), {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
-    "foundLongestCollapse": "Found: start angle {aim}°: a comet after {passes, plural, one {# pass} other {# passes}}",
+    "foundLongestCollapse": "Found: start angle {aim}°. A comet after {passes, plural, one {# pass} other {# passes}}",
     "missLongestCollapse": "The swarm never narrowed under two ball radii ({seeds} start angles)",
     "overlayLongestCollapse": "Tested {tested} start angles: the swarm never narrowed under two ball radii within the search. A circle never collapses – try a higher eccentricity.",
     "outcomeUpset": "Upset",
@@ -3471,14 +3471,14 @@
     "hintMostInFlight": "Searches seeded original tunes for the busiest machine: the most marbles out of their tubes at the same moment.",
     "findNoTubeConflict": "Find a Tune Without Spares",
     "findMostInFlight": "Find the Busiest Tune",
-    "foundNoTubeConflict": "Found: every marble is back in time: {notes} notes a loop, {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
+    "foundNoTubeConflict": "Found: every marble is back in time. {notes} notes a loop, {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
     "foundMostInFlight": "Found: up to {marbles} marbles in flight at once, {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
     "missNoTubeConflict": "Every tune needed a spare marble (the fewest: {spares}; {seeds} seeds)",
     "overlayNoTubeConflict": "Tested {tested} seeded tunes: each needed at least {spares} spare marbles. Raise Marbles per tube, slow the tempo or lengthen the loop.",
     "outcomeRingOnBar": "Last ring on a bar",
     "hintRingOnBar": "The last ring of a loop vanishes into the hole within ±20 ms of a bar line – four beats at the BPM set under Sound. A ring run does not depend on the seed, so the search tunes the wave interval (and, with one wave, the spin friction) instead.",
     "findRingOnBar": "Find the last ring on a bar",
-    "foundRingOnBar": "Found: wave interval {interval}s, spin friction {friction}: the last ring vanishes at {time}s, on bar {bars}; {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
+    "foundRingOnBar": "Found: wave interval {interval}s, spin friction {friction}. The last ring vanishes at {time}s, on bar {bars}. {loops, plural, one {# whole loop} other {# whole loops}} in the clip",
     "missRingOnBar": "No wave interval or spin friction within reach puts the last ring on a bar line ({tested} tried) – a ring run needs some friction to slip down.",
     "outcomeSummitLast": "The summit falls last",
     "hintSummitLast": "The centre column is the last one standing: its top block is the pyramid's last. Every seed's first knock-down is played to its end.",
@@ -4994,8 +4994,8 @@
   "Daily": {
     "cardPlayed": "Played today · {seconds}s",
     "homeLabel": "Today's run.",
-    "homeText": "One mode and one seed a day, the same for everyone.",
-    "homeRun": "{mode}, seed {seed}",
+    "homeText": "A new one every day, the same for everyone.",
+    "homeRun": "{mode}",
     "play": "Play today's seed",
     "streak": "{days, plural, one {# day} other {# days}} in a row",
     "barActive": "Daily challenge #{number} · {mode} · seed {seed}",
@@ -5003,7 +5003,8 @@
     "resultTime": "{seconds}s",
     "resultInvite": "Send your friends the same seed and compare your runs.",
     "copyResult": "Copy challenge link",
-    "copied": "Copied. Paste it anywhere."
+    "copied": "Copied. Paste it anywhere.",
+    "homePlay": "Play today's run"
   },
   "Gallery": {
     "navLabel": "Gallery",
@@ -5039,10 +5040,10 @@
       "hoops": "Every hoop holds one bead, and the hoops spin faster and faster. Past a certain speed a bead climbs up its hoop, the biggest hoop first. Each bead that lifts plays its own note.",
       "lines": "Every time the ball hits the wall, a line ties that spot to the ball. The lines follow it wherever it goes. Bounce by bounce, the run draws its own string art.",
       "multiply": "Every time a ball slips out through the gap, new balls appear. The count keeps climbing, and one ball becomes a swarm in seconds.",
-      "paint": "The ball leaves a rainbow trail wherever it goes. A counter shows how much of the circle it has covered, climbing towards 100%. Load a picture and the trail reveals it instead.",
+      "paint": "The ball leaves a thick stripe of paint wherever it goes. A counter shows how much of the circle it has covered, climbing towards 100%. Load a picture and the paint reveals it instead.",
       "portal": "Portals come in pairs of one colour. The ball falls into one and comes out of its twin. After a few trips a portal burns out and leaves a gap to escape through.",
       "shatter": "Every ring is built from cracked segments. Each hit chips one off, with a note that climbs ring by ring. Once the ball smashes a path out, the whole wall falls apart.",
-      "target": "Numbered targets sit round the wall. The ball has to hit them in order, from the highest number down, and each one breaks. If it hits the wrong one, that target flashes red."
+      "target": "Numbered targets sit round the wall. The ball has to hit them in order, from the highest number down, and each one breaks. Any other target only bounces the ball back."
     },
     "how": {
       "classic": "The ball bounces inside a stack of turning rings, each with one gap. A ring breaks when the ball slips through its gap, and the next ring is the wall. The run ends when the ball is out of the last one."
@@ -5065,7 +5066,7 @@
       },
       "multiply": {
         "1": "How many new balls appear every time one slips out through the gap.",
-        "2": "Every escape plays a higher note, and the run ends in a burst at the swarm's limit."
+        "2": "Every escape plays a higher note, and the run ends once the swarm reaches its limit."
       },
       "target": {
         "1": "How many numbered targets sit round the wall, waiting to be hit in order.",
@@ -5163,13 +5164,13 @@
       },
       "paddle": {
         "1": "How well the platform plays, and below 100% it starts to miss now and then.",
-        "2": "How many misses the hearts above the field allow before the game is over.",
+        "2": "How many misses are allowed before the game is over.",
         "3": "How hard a hit off the platform's centre kicks the ball sideways and spins it."
       },
       "doublePendulum": {
         "1": "Two arms make the classic double pendulum, and a third adds a wild whip at the end.",
         "2": "How many pendulums hang from one pivot, swinging as one at first and then flying apart.",
-        "3": "Two mirrored pendulums hang side by side, and every clash flashes and plays a low note."
+        "3": "Two mirrored pendulums hang side by side, and every clash plays a low note."
       },
       "vortex": {
         "1": "How many balls spiral down the vortex, each playing every ring on its way to the hole.",
@@ -5182,7 +5183,7 @@
         "3": "Every impact squashes an orb for a split second, like a ball of jelly."
       },
       "box": {
-        "1": "Squares, circles or a DVD-style logo bounce round the box, and a corner hit flashes.",
+        "1": "Squares, circles or a DVD-style logo bounce round the box, and a corner hit stands out.",
         "2": "How many shapes start from the centre, gliding through each other so each keeps its own rhythm.",
         "3": "The number on each shape drops with every wall hit, and the run ends when all reach zero."
       },
@@ -5234,7 +5235,7 @@
       },
       "lines": {
         "1": "The ball also bounces off a small centre dot, so the string art takes a new shape.",
-        "2": "How many strings the ball ties before the finished picture flashes with a chord."
+        "2": "How many strings the ball ties before the picture is finished and a chord plays."
       },
       "paint": {
         "1": "Every bounce steers the ball towards the biggest unpainted patch, so the circle fills inside one clip.",
@@ -5250,14 +5251,14 @@
         "2": "Fill three rectangles with the twelve five-square shapes, or fill and clear whole lines of a Tetris well."
       },
       "bullseye": {
-        "1": "How many balls fly at the target, with the total and the best shot on the final banner.",
+        "1": "How many balls fly at the target, and the score at the end adds up every one.",
         "2": "How many scoring rings the target has, and fewer rings make each one wider.",
         "3": "The target slides left and right, carrying the balls stuck in it."
       },
       "spiralGlass": {
         "1": "How many turns the glass spiral makes, and more turns make a longer run.",
         "2": "How many hits a glass tile takes before it breaks, so thick glass keeps the balls outside longer.",
-        "3": "How many balls the spiral holds at once, and the badge keeps counting after it is full."
+        "3": "How many balls the spiral holds at once, and after that a lap adds no more."
       },
       "glass": {
         "1": "How many panes the first stage holds, and deeper stages pack in more so the hits speed up.",
@@ -5265,7 +5266,7 @@
         "3": "How many stages of glass the ball smashes through before it reaches home."
       },
       "powerLayers": {
-        "1": "How many thin rainbow layers stand between the ball and freedom.",
+        "1": "How many thin layers stand between the ball and freedom.",
         "2": "How the ball's power grows after each hit, doubling, climbing like Fibonacci or jumping at random.",
         "3": "How many times a second the ball bounces, and faster bounces make a shorter run."
       },
@@ -5300,7 +5301,7 @@
     "installApp": "Install app",
     "installAppTip": "Install {siteName} on this device. It opens in its own window and starts from your home screen. The home page works offline, and so does the simulator once its files have downloaded in the background.",
     "offlinePageTitle": "Offline – {siteName}",
-    "offlineTitle": "You're offline",
+    "offlineTitle": "You’re offline",
     "offlineBody": "This page is not saved on this device yet. The home page works offline. The studio works offline once its files have downloaded in the background, which does not start on a slow or metered connection. Reconnect, or open the studio below.",
     "offlineRetry": "Try again",
     "offlineSimulator": "Open the studio",
@@ -5622,7 +5623,7 @@
     "playsAs": "Past this game's own bounds, so it plays {value}. The link keeps your number.",
     "playsNone": "Past this game's own bounds, so the game leaves this part out. The link keeps your number.",
     "beyondTip": "{value} runs as typed, past the slider's usual range of {min}–{max}.",
-    "memoryCeiling": "Memory-safety ceiling: the run builds at most {value} of these (Arena full); the link keeps your number.",
+    "memoryCeiling": "Memory-safety ceiling: the run builds at most {value} of these (Arena full). The link keeps your number.",
     "canvasSpeed": "[speed] px/s",
     "canvasOverflow": "Numbers overflowed ×[count]",
     "finderEndless": "These values never end a run, so there is nothing to search for – it just keeps going (record it instead)."
@@ -6267,6 +6268,7 @@
       "makeClipLoopNote": "Plays this mode's own loop from the start, ready to record, in one press.",
       "makeClipReady": "Clip ready: {mode}, {seconds, plural, one {# second} other {# seconds}}",
       "aboutMode": "About this mode",
+      "aboutSetting": "About this setting",
       "length": "Length",
       "stateReady": "Ready. Press Start, or Space.",
       "statePlaying": "Playing.",
@@ -6339,7 +6341,7 @@
       "stripe": "Pay by card",
       "paypal": "PayPal",
       "crypto": "Crypto",
-      "cryptoCoins": "Crypto takes BTC, ETH, USDT and over 300 other coins.",
+      "cryptoCoins": "With crypto you can pay in BTC, ETH, USDT and over 300 other coins.",
       "stripeNote": "Apple Pay and Google Pay come with the card checkout.",
       "cryptoNote": "Crypto buys a prepaid period of {days} days and does not renew by itself. Buy another period when it ends.",
       "notConfigured": "Payments are not configured yet. Please check back soon.",
@@ -6465,12 +6467,12 @@
       "download": "Downloading rendered videos"
     },
     "licenseError": {
-      "malformed": "the licence is damaged.",
-      "header": "the licence is of an unknown kind.",
-      "payload": "the licence is incomplete.",
-      "signature": "the licence was not issued for this site.",
-      "expired": "the licence has already expired.",
-      "key": "this site cannot check licences right now."
+      "malformed": "The licence is damaged.",
+      "header": "This site does not know this kind of licence.",
+      "payload": "The licence is incomplete.",
+      "signature": "The licence was not issued for this site.",
+      "expired": "The licence has already expired.",
+      "key": "This site cannot check licences right now."
     },
     "notes": {
       "title": "Good to know",
@@ -6528,7 +6530,7 @@
       "submit": "Use this key",
       "working": "Checking the key…",
       "success": "Installed. You are Pro until {date}.",
-      "failed": "The key could not be used: {message}",
+      "damaged": "This licence key is damaged. Copy the whole key again.",
       "empty": "Paste the licence key first."
     },
     "liveMark": "Free simulations and free videos carry a small {siteName} watermark, in a corner of the canvas while you play and in every clip you make. Pro removes it from both.",
@@ -6782,7 +6784,7 @@
     "canvasHouseStanding": "standing",
     "canvasHouseDamage": "damage",
     "canvasChampion": "Champion",
-    "canvasBossFalls": "The boss falls – [name]",
+    "canvasBossFalls": "The boss falls to [name]",
     "canvasBossSurvives": "Boss survives [n]/[total]",
     "canvasWave": "Wave [n]/[m]",
     "canvasPhase2": "Phase 2",
@@ -7480,7 +7482,8 @@
       "createAccount": "Create account",
       "signIn": "Sign in",
       "working": "One moment…",
-      "agree": "By creating an account you confirm that you are at least 16 and accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>."
+      "agree": "By creating an account you confirm that you are at least 16 and accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.",
+      "noServer": "Enter the address of an account server under Server first."
     },
     "server": {
       "summary": "Server",
@@ -7489,7 +7492,7 @@
       "placeholder": "https://my-relay.onrender.com",
       "save": "Use this server",
       "reset": "Use the default",
-      "none": "No account server is set up in this build. Open Server below and enter the address of your relay.",
+      "none": "No account server is set up in this build. Enter the address of your relay here.",
       "checking": "Checking the server…",
       "unreachable": "The server did not answer. Check the address and try again.",
       "closed": "This server is not taking new accounts. Sign in instead.",
@@ -7587,7 +7590,7 @@
     "metaTitle": "Changelog – {siteName}",
     "metaDescription": "What changed in {siteName} and in the Windows app, newest first. New modes, fixes and improvements.",
     "badge": "Changelog",
-    "title": "What's new in {siteName}",
+    "title": "What’s new in {siteName}",
     "intro": "The releases of the website and the Windows app, newest first.",
     "filterLabel": "Show",
     "filterAll": "Everything",
@@ -7691,6 +7694,8 @@
     "about": {
       "title": "Descriptions",
       "intro": "Three lengths. Copy the one that fits and keep the name as written.",
+      "copy": "Copy",
+      "copied": "Copied",
       "shortLabel": "Short · {words} words",
       "mediumLabel": "Medium · {words} words",
       "longLabel": "Long · {words} words",
@@ -7700,7 +7705,7 @@
     },
     "brand": {
       "title": "Logo and colours",
-      "intro": "The mark is a red ball just outside the gap of an open ring, on a black tile.",
+      "intro": "The mark is a red ball just outside the gap of an open ring, on a black tile. Press a file to download it.",
       "logoAlt": "{siteName} logo",
       "cardAlt": "{siteName} social card",
       "fileSvg": "Logo, SVG",

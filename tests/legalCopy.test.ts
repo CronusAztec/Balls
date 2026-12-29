@@ -582,7 +582,7 @@ describe("legal audit: the account form, the Connect YouTube control and the sma
     expect(es.TikTokBallVideos.badge).toBe("Guía");
     expect(en.About.accessibility.title).toBe("Accessibility");
     expect(en.About.accessibility.text).toContain("WCAG 2.1 AA");
-    expect(read("src", "app", "[locale]", "about", "page.tsx")).toContain('t("accessibility.text")');
+    expect(read("src", "app", "[locale]", "about", "page.tsx")).toContain('t.rich("accessibility.text", { feedback: link("/feedback") })');
     expect(en.Desktop.postizIntro).toMatch(/Your use of Postiz is under Postiz's own terms, and a paid Postiz plan may be needed for its API\.$/);
     each((locale, flat) => {
       expect(flat["SiteRedesign.hero.title"], locale).not.toMatch(/TikTok/);

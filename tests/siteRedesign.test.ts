@@ -126,11 +126,15 @@ describe("mode shelves", () => {
         expect((m.Headings as Record<string, string>)[`modes${cap(id)}`]?.length ?? 0, `${locale} Headings.modes${cap(id)}`).toBeGreaterThan(0);
       }
     }
-    // scripts/smoke-test.mjs finds the Beat Runner's shelf as the first heading that says "rhythm", and looks these three up by name
+    // scripts/smoke-test.mjs finds the Beat Runner's shelf as the first heading that says "music", and looks these up by name
     const headings = en.Headings as Record<string, string>;
-    expect(MODE_SHELF_IDS.filter((id) => /rhythm/i.test(headings[`modes${cap(id)}`]))).toEqual(["music"]);
-    expect([headings.modesEscape, headings.modesBattle, headings.modesJourney]).toEqual(["Escape modes", "Battle modes", "Journey modes"]);
-    expect([headings.modesMusic, headings.modesLoops, headings.modesSmash]).toEqual(["Music & rhythm modes", "Loop & pattern modes", "Smash & merge modes"]);
+    expect(MODE_SHELF_IDS.filter((id) => /music/i.test(headings[`modes${cap(id)}`]))).toEqual(["music"]);
+    expect([headings.modesEscape, headings.modesBattle, headings.modesJourney]).toEqual(["Escape", "Battle", "Journey"]);
+    expect([headings.modesMusic, headings.modesLoops, headings.modesSmash]).toEqual(["Music", "Loops", "Smash"]);
+    // a family has one name: the wall's heading says what its chip says
+    for (const [locale, m] of Object.entries({ en, pl, es })) {
+      for (const id of MODE_SHELF_IDS) expect((m.Headings as Record<string, string>)[`modes${cap(id)}`], `${locale} ${id}`).toBe((m.SiteRedesign.families as Record<string, string>)[id]);
+    }
   });
 
   // --- studio-fit --- the stage strip's arrows
@@ -864,7 +868,7 @@ describe("design rules", () => {
     expect(step("d2")).toEqual({ "font-size": "clamp(2.875rem, 5.6vw, 5rem)", "line-height": "0.95", "font-weight": "600", "font-stretch": "62%", "letter-spacing": "0", "text-wrap": "balance" });
     expect(step("h2")).toEqual({ "font-size": "1.75rem", "line-height": "1.2", "font-weight": "500", "letter-spacing": "-0.012em" });
     expect(step("h3")).toEqual({ "font-size": "1.1875rem", "line-height": "1.3", "font-weight": "600", "letter-spacing": "-0.005em" });
-    expect(step("lede")).toEqual({ "font-size": "clamp(1.125rem, 1.5vw, 1.3125rem)", "line-height": "1.45", "font-weight": "400" });
+    expect(step("lede")).toEqual({ "font-size": "clamp(1.125rem, 1.5vw, 1.3125rem)", "line-height": "1.45", "font-weight": "400", "text-wrap": "pretty" });
     expect(step("body")).toEqual({ "font-size": "1.0625rem", "line-height": "1.53", "font-weight": "400" });
     expect(step("caption")).toEqual({ "font-size": "0.875rem", "line-height": "1.46", "font-weight": "400" });
     expect(step("ui")).toEqual({ "font-size": "0.875rem", "line-height": "1.25" });

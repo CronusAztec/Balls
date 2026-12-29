@@ -84,10 +84,10 @@ function engineOf(query: string, seed = 2): PhysicsEngine {
 function run(engine: PhysicsEngine, seconds: number, until?: () => boolean) {
   for (let i = 0; i < Math.round(seconds * 60); i++) { if (until?.()) return; engine.update(STEP, 0); engine.consumeSoundEvents(); }
 }
-function frameOpen(runMs = Infinity): { head: HeadFrame; shut: () => HeadFrame } {
+function frameOpen(runMs = Infinity, locale?: string): { head: HeadFrame; shut: () => HeadFrame } {
   beginHouse(SIDE, CLIP.bone, CLIP.ground, runMs);
   houseSides(null);
-  const head = beginHead(emptyHead());
+  const head = beginHead(emptyHead(), undefined, locale);
   return { head, shut: () => { endHead(); endHouse(); return head; } };
 }
 const balanced = (ctx: FakeContext) => ctx.calls.filter((c) => c.name === "save").length === ctx.calls.filter((c) => c.name === "restore").length;
@@ -170,11 +170,11 @@ function mazeFrame(engine: PhysicsEngine, look: boolean) {
 }
 
 /** One frame of the race: the world under the camera, then the screen. */
-function raceFrame(engine: PhysicsEngine, look: boolean, page: CanvasRaceOptions | null = racePage()) {
+function raceFrame(engine: PhysicsEngine, look: boolean, page: CanvasRaceOptions | null = racePage(), locale?: string) {
   const view = engine.getRaceView();
   const layer = new RaceLayer();
   const rec = recorder();
-  const frame = look ? frameOpen(engine.getElapsedMs()) : null;
+  const frame = look ? frameOpen(engine.getElapsedMs(), locale) : null;
   rec.g.save();
   layer.applyCamera(rec.g, view, page);
   const moved = rec.ctx.calls.filter((c) => c.name === "translate")[0]?.args as number[];
@@ -690,6 +690,13 @@ describe("Race in the house look", () => {
     for (const i of [first, second, third]) expect(words).toContain(RACE_NAMES[i]);
     for (let k = 3; k < 8; k++) expect(words, `place ${k + 1}`).toContain(`${k + 1}. ${RACE_NAMES[view.finishOrder[k]]} +`);
     expect(words).not.toMatch(/Podium|wins/);
+    // the times under the steps and the gaps of the rest: a point in English, a comma in Polish and Spanish, as in the head block
+    expect(words.replace(/ /g, "")).toMatch(/\d+\.\d\ds/);
+    for (const locale of ["pl", "es"]) {
+      const line = said(raceFrame(engine, true, racePage(), locale).rec.drawn).replace(/ /g, "");
+      expect(line, locale).toMatch(/\d+,\d\ds/);
+      expect(line, locale).not.toMatch(/\d\.\d/);
+    }
     // the page's status region still hears the podium in words
     expect(layer.verdictTitle).toBe(`Podium: 1st ${RACE_NAMES[first]}, 2nd ${RACE_NAMES[second]}, 3rd ${RACE_NAMES[third]}`);
   });

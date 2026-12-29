@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BLUEPRINT_HOUSE_SET, blueprintHouseColor, blueprintHouseFloor, blueprintHouseNextRing, blueprintHousePalette } from "@/components/simulator/blueprintHouseRenderer";
-import { BlueprintLayer, DEFAULT_BLUEPRINT_LABELS, endTitle, type BlueprintLabels } from "@/components/simulator/blueprintRenderer";
+import { BlueprintLayer, DEFAULT_BLUEPRINT_LABELS, blueprintHouseCounters, endTitle, type BlueprintLabels } from "@/components/simulator/blueprintRenderer";
 import { FL_HOUSE_ARENA, FL_HOUSE_MARGIN, FL_HOUSE_ROW_Y, flHouseBlockSpan, flHouseColor, flHouseCounter, flHouseMatchup } from "@/components/simulator/fightLeague/house";
 import { flDrawnName } from "@/components/simulator/fightLeague/frame";
 import { DEFAULT_FIGHT_LEAGUE_LABELS, FightLeagueLayer, type FightLeagueRenderOptions } from "@/components/simulator/fightLeagueRenderer";
@@ -406,12 +406,27 @@ describe("Mode Lab", () => {
         const at = `${locale} ${id}`;
         expect(drawnGlow(rec), at).toEqual([]);
         expect(layer.bannerTitle, at).toBe("");
-        expect(head!.sub, at).toBe(labels.catalog[id].name);
+        // the game's name on the quiet line, and its second count after it; two teams' counts are one score
+        const [first, second] = view.hud;
+        const words = labels.catalog[id].hud!;
+        const score = id === "sleepers";
+        expect(head!.sub, at).toBe(second && !score ? `${labels.catalog[id].name} · ${words[1]} ${second.value}` : labels.catalog[id].name);
         expect(head!.verdict, at).toBeNull();
-        const first = view.hud[0];
-        if (first) expect(head!.counter!.label, at).toBe(labels.catalog[id].hud![0]);
+        if (first) expect(head!.counter!.label, at).toBe(score ? `${words[0]} : ${words[1]}` : words[0]);
+        if (score) expect(head!.counter!.value, at).toBe(`${first.value} : ${second.value}`);
       }
     }
+  });
+
+  it("hands a count over in its parts: its label as written, a minus sign, a digit in a label and a clock's unit", () => {
+    const hudOf = (...hud: { show: string; label: string; value: string }[]) => ({ hud, bp: null });
+    expect(blueprintHouseCounters(hudOf({ show: "a", label: "Team 1", value: "7" })).counter).toEqual({ value: "7", label: "Team 1" });
+    expect(blueprintHouseCounters(hudOf({ show: "a", label: "points", value: "-3" })).counter).toEqual({ value: "-3", label: "points" });
+    expect(blueprintHouseCounters(hudOf({ show: "a", label: "to go / 40", value: "12" })).counter).toEqual({ value: "12", label: "to go / 40" });
+    expect(blueprintHouseCounters(hudOf({ show: "time", label: "time", value: "12 s" })).counter).toEqual({ value: "12", unit: "s", label: "time" });
+    const two = blueprintHouseCounters(hudOf({ show: "a", label: "rings", value: "3" }, { show: "b", label: "speed", value: "1.5" }), undefined, "pl");
+    expect(two).toEqual({ counter: { value: "3", label: "rings" }, reserve: "", second: "speed 1,5" });
+    expect(blueprintHouseCounters(hudOf())).toEqual({ counter: null, reserve: "", second: "" });
   });
 
   it("leaves the hook its room beside every game's counter, in the three languages", () => {

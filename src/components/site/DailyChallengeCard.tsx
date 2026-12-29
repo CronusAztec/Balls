@@ -46,11 +46,11 @@ export default function DailyChallengeCard() {
         <strong className="font-semibold text-ink">{t("homeLabel")}</strong> {t("homeText")}{" "}
         {/* (on a touch screen the link's target is 44 px high: the padding is taken back by the margin, so the line keeps its height) */}
         <Link href={`/simulator?${DAILY_PARAM}=1`} className="text-link font-medium whitespace-nowrap [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:inline-block [@media(pointer:coarse)]:py-3" data-testid="daily-play">
-          {t("play")}
+          {t("homePlay")}
         </Link>
       </p>
       <p className="num mt-0.5 min-h-[2lh] text-ink-3 sm:min-h-[1lh]">
-        {c && t("homeRun", { mode: modes(`${c.mode}.name`), seed: c.seed })}
+        {c && t("homeRun", { mode: modes(`${c.mode}.name`) })}
         {state && state.todayMs !== null && <span data-testid="daily-played"> · {t("cardPlayed", { seconds: formatRunSeconds(state.todayMs) })}</span>}
         {state && state.streak > 0 && <span> · {t("streak", { days: state.streak })}</span>}
       </p>

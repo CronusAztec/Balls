@@ -141,6 +141,7 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
                       type="file"
                       accept="audio/*,.wav,.ogg,.flac,.mp3,.m4a,.aac,.webm"
                       className="sr-only"
+                      tabIndex={-1} // (its button beside it is the stop, and says which sound)
                       aria-label={t("flClipFile", { slot: label, name: row.name })}
                       data-testid={inputId}
                       onChange={(e) => {
@@ -149,13 +150,13 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
                         void add(id, slot, file);
                       }}
                     />
-                    <button type="button" className={btn} onClick={() => document.getElementById(inputId)?.click()} data-testid={`fl-clip-add-${id}-${slot}`}>
+                    <button type="button" className={btn} onClick={() => document.getElementById(inputId)?.click()} aria-label={`${t("flClipAdd")}: ${t("flClipFile", { slot: label, name: row.name })}`} data-testid={`fl-clip-add-${id}-${slot}`}>
                       {t("flClipAdd")}
                     </button>
-                    <button type="button" className={btn} disabled={!rec} onClick={() => rec && play(rec)} data-testid={`fl-clip-play-${id}-${slot}`}>
+                    <button type="button" className={btn} disabled={!rec} onClick={() => rec && play(rec)} aria-label={`${t("flClipPlay")}: ${t("flClipFile", { slot: label, name: row.name })}`} data-testid={`fl-clip-play-${id}-${slot}`}>
                       {t("flClipPlay")}
                     </button>
-                    <button type="button" className={btn} disabled={!rec} onClick={() => void flClipStore().remove(key)} data-testid={`fl-clip-remove-${id}-${slot}`}>
+                    <button type="button" className={btn} disabled={!rec} onClick={() => void flClipStore().remove(key)} aria-label={`${t("flClipRemove")}: ${t("flClipFile", { slot: label, name: row.name })}`} data-testid={`fl-clip-remove-${id}-${slot}`}>
                       {t("flClipRemove")}
                     </button>
                   </div>
@@ -182,6 +183,7 @@ export default function FlCustomSoundsPanel({ t, fighterIds, enabled }: FlCustom
           type="file"
           accept=".zip,application/zip"
           className="sr-only"
+          tabIndex={-1}
           aria-label={t("flClipImport")}
           data-testid="fl-clip-import-input"
           onChange={(e) => {

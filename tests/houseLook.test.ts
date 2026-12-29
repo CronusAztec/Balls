@@ -207,11 +207,12 @@ describe("the canvas' wiring of the house look", () => {
   });
 
   it("gives the live stage's preview a strip above the world, not the picture's top: the frame's own pixels drawn smaller, never offline, in a recording or while obstacles are edited", () => {
-    expect(canvas).toContain("ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);");
+    expect(canvas).toContain("shrinkStage(ctx, canvas, stage.shrink, paintGround);");
+    expect(read("src/components/simulator/shrinkStage.ts")).toContain("ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);");
     expect(canvas).toContain("drawHead(ctx, block, stage.geometry);");
     expect(canvas).toContain("headBottom = stage.bottom;");
     // the strip comes before the live watermark pass, which is the canvas' last and keeps its own size
-    expect(canvas.indexOf("ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);")).toBeLessThan(canvas.indexOf("hud.topBand(Math.max(modeTopHud, headBottom));"));
+    expect(canvas.indexOf("shrinkStage(ctx, canvas, stage.shrink, paintGround);")).toBeLessThan(canvas.indexOf("if (headBottom > 0) hud.topBand(headBottom);"));
     // a recording's first frame is the canvas as it stands: the preview leaves the stage first, and the page waits for that frame
     expect(canvas).toContain("const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;");
     expect(canvas).toContain("} else if (headOff && preview.overSquare) {");
@@ -222,6 +223,11 @@ describe("the canvas' wiring of the house look", () => {
     expect(page.indexOf(wait)).toBeLessThan(page.indexOf("canvasRef.current?.setRecording(true, resolution);"));
     // the block over the picture is left for the frames the strip cannot serve
     expect(canvas).toContain("} else if (!offline && (!preview.overSquare || !recordingRef.current)) {");
+  });
+
+  it("draws no last line and no end disc while the escape replay plays, and notes no way from it", () => {
+    expect(canvas).toMatch(/if \(houseVerdict && houseLook && housePath\.x\.length > 1 && [^\n/]* && !replay [^\n]*drawHousePath\(ctx, housePath, /);
+    expect(canvas).toMatch(/if \(replay\) \{\s*\/\/[^\n]*\n\s*\} else if \(!houseCrowd && balls\.length === 1 && [^\n]*noteClipPath\(housePath, /);
   });
 
   it("previews the block on the live stage only: an offline frame leaves it to the compositor, and a recording keeps it off the picture", () => {

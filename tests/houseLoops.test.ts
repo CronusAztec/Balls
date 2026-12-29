@@ -1048,7 +1048,7 @@ describe("the words these modes draw", () => {
     }
     for (const mode of LOOP_MODES) expect(es.ClipHooks[mode].startsWith("¿"), mode).toBe(es.ClipHooks[mode].endsWith("?"));
     expect(en.ClipHooks.pendulum).toBe("When do they line up again?");
-    expect(pl.ClipHooks.hoops).toBe("Który koralik wejdzie ostatni?");
+    expect(pl.ClipHooks.hoops).toBe("Który wespnie się ostatni?");
     expect(es.ClipHooks.ellipseFoci).toBe("¿Llegan todas al mismo punto?");
     // each mode asks or says its own thing: the two rows that line up do not share a question, and Hoops says "bolita" as its label does
     expect([en.ClipHooks.polyrhythm, en.ClipHooks.doublePendulum, en.ClipHooks.orbGrid]).toEqual(["Each one keeps its own beat", "A hair apart at the start", "When do they land as one?"]);

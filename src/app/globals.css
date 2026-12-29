@@ -292,6 +292,7 @@
   letter-spacing: -0.005em;
 }
 @utility type-lede {
+  text-wrap: pretty;
   font-size: clamp(1.125rem, 1.5vw, 1.3125rem);
   line-height: 1.45;
   font-weight: 400;
@@ -438,10 +439,12 @@
   }
 }
 /* --- plate-redesign --- Rings that stand inside their box: the buttons of the row over a phone's or a tablet's frame (it is as
-   high as they are, and what lies above and beside it cut a ring 2 px off them), the finished clip in the notes column and the panel's own.
+   high as they are, and what lies above and beside it cut a ring 2 px off them), the finished clip in the notes column, the panel's own
+   and the rail's items (a phone's tab bar and the column from 1024 px scroll, and a box that scrolls cuts what lies outside it).
    Outside every layer, as the ring itself is: a layer's rule loses to it. */
 .stage-row :focus-visible,
 .studio-panel:focus-visible,
+.studio-rail-item:focus-visible,
 .studio .export-result-notes:focus-visible {
   outline-offset: -2px;
 }
@@ -1298,12 +1301,16 @@ dialog.ui-dialog[open] {
       height: var(--side);
     }
     /* (the "Link copied!" chip lies over the frame's foot; a finished clip's result stands in the notes column) */
+    /* (6 px of the column's own room round its words: it scrolls, and the focus rings, 4 px outside a button, were cut at its sides) */
     .stage-notes {
       display: flex;
       flex: 1 1 0;
       min-width: 0;
-      max-width: 288px;
+      max-width: 300px;
       flex-direction: column;
+      margin-inline: -6px;
+      padding-inline: 6px;
+      padding-bottom: 6px;
       overflow-x: hidden;
       overflow-y: auto;
       scrollbar-width: thin;
@@ -1534,10 +1541,13 @@ dialog.ui-dialog[open] {
     /* (a fixed height: the frame above never changes size with the foot's words, least of all while a clip is recorded.
        One line from 1280 px, two below it, where the stage is 600 px wide; while a clip is recorded the watermark sentence
        is longer and stands alone) */
+    /* (its 4 px at the top and the left are room for its link's focus ring, which its clip would cut) */
     .studio-footline {
       display: flex;
-      height: 44px;
+      height: 48px;
       flex: none;
+      margin: -4px 0 0 -4px;
+      padding: 4px 0 0 4px;
       flex-wrap: wrap;
       align-content: flex-start;
       justify-content: flex-start;
@@ -1553,7 +1563,7 @@ dialog.ui-dialog[open] {
   }
   @media (width >= 1280px) {
     .studio-footline {
-      height: 32px;
+      height: 36px;
       flex-wrap: nowrap;
     }
     .studio-footline > * {
@@ -1564,6 +1574,7 @@ dialog.ui-dialog[open] {
     }
     .studio-footline > [data-testid="free-watermark-note"] {
       flex: none;
+      overflow: visible;
     }
   }
   @media (1024px <= width < 1280px) {
@@ -1929,7 +1940,7 @@ dialog.ui-dialog[open] {
   /* --- plate-redesign --- (the sideways layout) the result fits the room under the clip's square: two lines of words over a
      row of 44 px buttons, 84 px, as wide as the frame. Its Download again is then the one solid button and its link the
      run's, so the finished run's column keeps New run and Next mode */
-  @media (768px <= width < 1024px) and (orientation: landscape), (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+  @media (768px <= width < 1024px) and (orientation: landscape), (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) {
     .export-result {
       width: 100%;
       margin-bottom: 0;
@@ -1943,7 +1954,7 @@ dialog.ui-dialog[open] {
   }
 
   /* --- plate-redesign --- the sheet layout */
-  @media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px) {
+  @media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px), (width < 560px) {
     .studio {
       --studio-sheet-h: calc(min(max(330px, 40svh), 45svh) + var(--studio-rail-h));
       --studio-desk-h: var(--studio-sheet-h);
@@ -2235,7 +2246,7 @@ dialog.ui-dialog[open] {
   }
 
   /* --- plate-redesign --- the sideways layout */
-  @media (768px <= width < 1024px) and (orientation: landscape), (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+  @media (768px <= width < 1024px) and (orientation: landscape), (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) {
     .studio {
       --studio-h: calc(100svh - 56px - env(safe-area-inset-bottom, 0px));
       --land-bar: 109px;
@@ -2440,8 +2451,8 @@ dialog.ui-dialog[open] {
       padding-bottom: 0;
     }
   }
-  /* (a phone held sideways: no header, the studio is the whole screen) */
-  @media (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+  /* (a phone held sideways, not a desktop window zoomed to 200 %: no header, the studio is the whole screen) */
+  @media (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) and (pointer: coarse) {
     .studio {
       --studio-h: calc(100svh - env(safe-area-inset-bottom, 0px));
     }
@@ -2815,7 +2826,7 @@ header:has([inert] [data-pending]) {
     content: "";
   }
 }
-@media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px) {
+@media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px), (width < 560px) {
   /* (the bar's right-hand buttons are the bar's own items, so a running export's readout can take the second row) */
   .studio:not(.studio-sheet-open) .studio-transport > .ml-auto,
   .studio-sheet-open .studio-transport > .ml-auto {
@@ -2862,12 +2873,16 @@ header:has([inert] [data-pending]) {
   .studio-sheet-open .studio-transport:has(.stage-speeds) :is(button, [data-fast-export]) {
     flex: none;
   }
+  /* (a link the keyboard reaches under the studio stops above the tab bar, which is fixed over the page's foot) */
+  [data-ground="plate"]:has(.studio) :is(a, button, summary):not(.studio *, header *) {
+    scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px);
+  }
   /* (the page behind an open sheet does not scroll) */
   html:has(.studio-sheet-open) {
     overflow: hidden;
   }
 }
-@media (768px <= width < 1024px) and (orientation: landscape), (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+@media (768px <= width < 1024px) and (orientation: landscape), (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) {
   .studio-transport > :first-child,
   .studio-transport > :first-child > .flex,
   .studio-transport > .stage-speeds,
@@ -2895,8 +2910,94 @@ header:has([inert] [data-pending]) {
     width: auto;
   }
 }
-/* (a phone held sideways: no header, the studio is the whole screen; the page's sides keep clear of a notch) */
-@media (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+/* (the sideways layout under a mouse: a desktop window, small or zoomed to 150 or 200 %. The bar is one column of words, 140 px:
+   Start or Pause with Restart, the speeds or a finished run's ways on in a row held for them, then Find, Record Video, Fast
+   export and the link. So nothing under it moves when a run starts or ends) */
+@media (768px <= width < 1024px) and (orientation: landscape) and (pointer: fine), (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) and (pointer: fine) {
+  .studio {
+    --land-bar: 157px;
+  }
+  .studio-stage-column {
+    --frame-w: min(var(--studio-h) * var(--frame-ratio, 0.5625), 100vw - 56px - var(--land-bar) - min(240px, 45vw));
+  }
+  .studio-transport {
+    grid-template-columns: 140px;
+    grid-template-rows: 44px 32px auto;
+  }
+  .studio-transport > .ml-auto {
+    grid-area: 3 / 1;
+  }
+  .studio-transport > :first-child,
+  .studio-transport > :first-child > .flex,
+  .studio-transport > .stage-speeds,
+  .stage-speeds > [role="group"] {
+    flex-direction: row;
+  }
+  .studio-transport > :first-child > .flex > :first-child {
+    flex: 1 1 0;
+  }
+  .stage-speeds > [role="group"] {
+    flex: 1 1 0;
+  }
+  .stage-speeds > [role="group"] > button {
+    min-height: 32px;
+    flex: 1 1 0;
+    border-top: 0;
+    border-left: 1px solid var(--color-line-strong);
+  }
+  .stage-speeds > [role="group"] > button:first-child {
+    border-left: 0;
+  }
+  .studio-transport :is(button, [data-start-room], [data-find-room]):not(.studio-footline *, .stage-speeds *) {
+    height: auto;
+    min-height: 40px;
+    justify-content: flex-start;
+    padding: 4px 10px;
+    line-height: 1.15;
+    text-align: start;
+    white-space: normal;
+  }
+  .studio-transport [data-fast-export] > button {
+    width: 100%;
+  }
+  .studio-transport :is([data-word]:not([data-word="restart"]), [data-word-wide], [data-bar-word], [data-start-word]) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  .run-dock {
+    top: 56px;
+    width: 140px;
+    height: 32px;
+    flex-direction: row;
+  }
+  .run-dock > button {
+    min-width: 0;
+    height: 32px;
+    flex: 1 1 0;
+    padding: 0;
+  }
+  .stage-row-button {
+    width: 28px;
+  }
+  /* (the panel's zone is about 240 px there: the row gives the mode's name what it can) */
+  @media (width < 768px) {
+    .stage-row-mode {
+      font-size: var(--text-sm);
+    }
+    .stage-row-time {
+      padding-inline: 4px 8px;
+    }
+    .stage-row-more {
+      display: none;
+    }
+  }
+}
+/* (a phone held sideways, not a desktop window zoomed to 200 %: no header, the studio is the whole screen; the page's sides keep clear of a notch) */
+@media (560px <= width < 1024px) and (orientation: landscape) and (height <= 500px) and (pointer: coarse) {
   [data-ground="plate"]:has(.studio) > header {
     display: none;
   }
@@ -2918,5 +3019,45 @@ header:has([inert] [data-pending]) {
      after a run. Simulator.tsx, data-run-room) */
   .studio-transport button:has([data-word="restart"][data-word-off]) {
     padding-inline: 12px;
+  }
+}
+/* --- plate-redesign --- Forced colours (Windows high contrast): the page's grounds, pictures and shadows go, and with them every
+   state that was a fill. The slider gets its track and knob back, the switch its knob, and what is on, chosen or current takes
+   the system's own pair for it. */
+@media (forced-colors: active) {
+  input[type="range"] {
+    forced-color-adjust: none;
+    background: linear-gradient(CanvasText, CanvasText) center / 100% 2px no-repeat !important;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    background: ButtonText !important;
+  }
+  input[type="range"]::-moz-range-thumb {
+    background: ButtonText !important;
+  }
+  input[type="range"]:focus-visible {
+    outline-color: Highlight;
+  }
+  .switch-knob,
+  input[type="checkbox"].switch::after {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  .gallery-tab {
+    border-bottom-color: Canvas;
+  }
+  :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track,
+  input[type="checkbox"].switch:checked,
+  :is(button, [role="option"], [role="tab"]):is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):not([role="switch"], :has(> .switch-track)),
+  :checked ~ .chip-mode,
+  :checked ~ .gallery-tab {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  :is([aria-checked="true"], [aria-pressed="true"]) > .switch-track .switch-knob,
+  input[type="checkbox"].switch:checked::after {
+    background: HighlightText;
   }
 }

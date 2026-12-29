@@ -13,6 +13,7 @@ import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { TRACK_X0, TRACK_X1, firstRowFrom, type RaceRow, type RaceTrack } from "@/lib/physics/raceTrack";
 import type { Ball } from "@/lib/physics/types";
 import { racerColor } from "@/lib/raceRoster";
+import { headOpen } from "@/lib/recording/headBlock";
 import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
 import { DEFAULT_HOUSE_WORDS, drawHouseWiden, houseStruck } from "./houseEvents";
 import { HOUSE_CROWD_TAILS, drawHouseTail, houseTailFrom } from "./houseFeed";
@@ -465,7 +466,7 @@ export function drawRaceHouseStandings(
     const place = view.place[i];
     row.color = look.colorOf(i);
     row.name = look.nameOf(i);
-    row.value = place < 0 ? labels.dnf : place > 0 ? labels.place(place) : k === 0 ? labels.leader : `+${raceSeconds(view.gapMs[i], 1, labels.locale)}`;
+    row.value = place < 0 ? labels.dnf : place > 0 ? labels.place(place) : k === 0 ? labels.leader : `+${raceSeconds(view.gapMs[i], 1, labels.locale ?? headOpen()?.locale)}`;
     row.strong = k === 0 || place > 0;
   }
   return drawHouseList(ctx, rows, n, f.left + 0.03 * S, f.top + 0.03 * S + insetTop, (TRACK_X0 - 0.07) * S, f.bottom - 0.1 * S, h);
@@ -603,7 +604,7 @@ export function drawRaceHousePodium(
     ctx.fillText(look.nameOf(i), x, baseY + 0.043 * S, bw);
     ctx.font = textFont(0.0315 * S, 500);
     ctx.fillStyle = CLIP.dim;
-    const time = slot === 0 ? `${raceSeconds(view.finishMs[i], 2, labels.locale)} s` : `+${raceSeconds(view.finishMs[i] - view.finishMs[first], 1, labels.locale)} s`;
+    const time = slot === 0 ? `${raceSeconds(view.finishMs[i], 2, labels.locale ?? headOpen()?.locale)} s` : `+${raceSeconds(view.finishMs[i] - view.finishMs[first], 1, labels.locale ?? headOpen()?.locale)} s`;
     fillTabular(ctx, time, x - tabularWidth(ctx, time) / 2, baseY + 0.086 * S, "left");
   }
   // The line the steps stand on.
@@ -626,7 +627,7 @@ export function drawRaceHousePodium(
         const place = view.place[i];
         row.color = look.colorOf(i);
         row.name = `${rest.firstPlace + k}. ${look.nameOf(i)}`;
-        row.value = place < 0 ? labels.dnf : `+${raceSeconds(place === 0 ? view.gapMs[i] : view.finishMs[i] - view.finishMs[first], 1, labels.locale)}`;
+        row.value = place < 0 ? labels.dnf : `+${raceSeconds(place === 0 ? view.gapMs[i] : view.finishMs[i] - view.finishMs[first], 1, labels.locale ?? headOpen()?.locale)}`;
         row.strong = place > 0;
       }
       if (count > 0) drawHouseList(ctx, rows, count, f.cx - wide / 2 + col * (colW + 2 * P.gap * S), top, colW, bottom + 1, h);

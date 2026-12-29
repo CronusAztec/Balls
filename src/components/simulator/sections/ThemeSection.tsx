@@ -199,7 +199,7 @@ export default function ThemeSection({ t, search, matches, settings: s, update, 
                   id="theme-bg-input"
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {

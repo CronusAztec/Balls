@@ -18,6 +18,7 @@ import {
   clipFontsLoaded,
   clipFontsReady,
   clipWidth,
+  cutLine,
   fillTabular,
   fitLines,
   fitSteps,
@@ -282,6 +283,35 @@ describe("the fit rules", () => {
     expect(lost.lines[1].endsWith("…")).toBe(true);
     expect(lost.size).toBeCloseTo(0.55 * 72, 6);
     expect(fitLines(ctx, "", font, 112, 96, 72, 8, 200)).toEqual({ size: 112, lines: [] });
+  });
+
+  it("never draws a line wider than its room: words without spaces break between characters, a word too long goes on in the next line", () => {
+    const { ctx } = measurer();
+    const fits = (text: string, width: number) => {
+      const fit = fitLines(ctx, text, font, 112, 96, 72, 8, width);
+      ctx.font = font(fit.size);
+      expect(fit.lines.length, text).toBeLessThanOrEqual(2);
+      for (const line of fit.lines) expect(ctx.measureText(line).width, `${text} | ${line}`).toBeLessThanOrEqual(width);
+      return fit;
+    };
+    // Japanese and Chinese: two whole lines at a size of the rule, no character lost, no line starting with a stop
+    const japanese = "このボールは最後の輪から抜け出せるのか、最後まで見て。";
+    const two = fits(japanese, 760);
+    expect(two.lines.join("")).toBe(japanese);
+    expect(two.size).toBeGreaterThanOrEqual(0.55 * 72);
+    for (const line of two.lines) expect(line).not.toMatch(/^[、。]/);
+    expect(fits("球能逃出最后一个圆环吗", 480).lines.join("")).toBe("球能逃出最后一个圆环吗");
+    // one long word: both lines are used, and what is still too long ends in an ellipsis
+    const long = fits("w".repeat(60), 400);
+    expect(long.lines).toHaveLength(2);
+    expect(long.lines[0]).toMatch(/^w+$/);
+    expect(long.lines[1]).toMatch(/^w+…$/);
+    fits(`${"w".repeat(40)} and more words after it`, 400);
+    fits(`a ${"w".repeat(60)}`, 400);
+    // an emoji or an accented letter is cut whole
+    const emoji = fits("👩‍🚀".repeat(20), 400);
+    expect(emoji.lines.join("").replace("…", "").replaceAll("👩‍🚀", "")).toBe("");
+    expect(cutLine(ctx, "👍🏽👍🏽👍🏽👍🏽👍🏽👍🏽", 200).replace("…", "").replaceAll("👍🏽", "")).toBe("");
   });
 });
 

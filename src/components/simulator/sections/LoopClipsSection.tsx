@@ -1,8 +1,7 @@
 "use client";
 
-import { useId } from "react";
 import Tooltip from "../Tooltip";
-import { Searchable, offBtn, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
+import { Searchable, fileLabel, offBtn, SliderRow, type Matcher, type Translate } from "../ControlPrimitives"; // --- unlimited-sizes --- (SliderTrack)
 import { CLIP_GAIN_TOP_DB, LOOP_CLIP_RULES, LOOP_CLIP_SLOTS, type LoopClipSlotId } from "@/lib/audio/loopClips";
 
 /*
@@ -45,7 +44,6 @@ const SLOT_LABELS: Record<LoopClipSlotId, string> = {
 };
 
 export default function LoopClipsSection({ t, search, matches, panel }: { t: Translate; search: string; matches: Matcher; panel: LoopClipsPanelProps }) {
-  const baseId = useId();
   const loaded = panel.clips.filter((c) => c.name !== null).length;
   return (
     <Searchable search={search} matches={matches} labelKey="loopClips">
@@ -60,7 +58,6 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
           {LOOP_CLIP_SLOTS.map((slot) => {
             const view = panel.clips.find((c) => c.slot === slot);
             const rule = LOOP_CLIP_RULES[slot];
-            const inputId = `${baseId}-${slot}`;
             return (
               <li key={slot} className="space-y-1" data-loop-clip={slot} data-loaded={view?.name ? "1" : "0"}>
                 <div className="flex items-center gap-2 text-xs">
@@ -68,22 +65,23 @@ export default function LoopClipsSection({ t, search, matches, panel }: { t: Tra
                     {t(SLOT_LABELS[slot])}
                     {view?.name ? <span className="text-ink-3"> · {view.name}</span> : null}
                   </span>
-                  <label htmlFor={inputId} className={`px-2 py-1 rounded-md text-xs cursor-pointer ${offBtn}`}>
+                  {/* --- plate-redesign --- (the input inside its label, which shows the ring; ten slots, so each names its own) */}
+                  <label className={`px-2 py-1 rounded-md text-xs ${fileLabel} ${offBtn}`}>
                     {t(view?.name ? "loopClipReplace" : "loopClipLoad")}
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="sr-only"
+                      aria-label={`${t(view?.name ? "loopClipReplace" : "loopClipLoad")}: ${t(SLOT_LABELS[slot])}`}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) panel.onLoad(slot, file);
+                        e.target.value = "";
+                      }}
+                    />
                   </label>
-                  <input
-                    id={inputId}
-                    type="file"
-                    accept="audio/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) panel.onLoad(slot, file);
-                      e.target.value = "";
-                    }}
-                  />
                   {view?.name && (
-                    <button type="button" onClick={() => panel.onClear(slot)} className={`px-2 py-1 rounded-md text-xs cursor-pointer ${offBtn}`}>
+                    <button type="button" onClick={() => panel.onClear(slot)} aria-label={`${t("loopClipClear")}: ${t(SLOT_LABELS[slot])}`} className={`px-2 py-1 rounded-md text-xs cursor-pointer ${offBtn}`}>
                       {t("loopClipClear")}
                     </button>
                   )}

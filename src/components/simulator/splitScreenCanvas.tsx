@@ -13,6 +13,9 @@ import { BackgroundPainter, type BackgroundLook } from "./themeRenderer";
 import { DEFAULT_BACKGROUND_COLORS } from "@/lib/themes";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont, textFont } from "./clipType"; // --- plate-redesign ---
+import { drawHead, headPreview, headStage, localDecimals, publishHead, publishedHead, type HeadFrame } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { SPLIT_BANNER_RISE, splitLabelSize, splitStageHead, splitTile, splitTileHead, splitTileX } from "@/lib/recording/splitHeads"; // --- plate-redesign ---
+import { paintAround, shrinkHud, shrinkStage, shrunkCrop, unshrunkX, type GroundPainter } from "./shrinkStage"; // --- plate-redesign ---
 import { FrameGate } from "./renderBudget"; // --- review fix (performance) ---
 import { RealTimeLanes, type RealTimeInput } from "@/lib/simulation/realTime"; // --- slow-motion ---
 import { liveWorldOf } from "@/lib/simulation/world"; // --- world ---
@@ -28,6 +31,8 @@ import { DEFAULT_UNLIMITED_LABELS, RaceRealTimeBadge } from "./unlimitedRenderer
  * runner catch restarts, has every arena step and draw, and composes them into the visible canvas – the viewports tile
  * the centred square the recorder crops, so a recording holds the whole race – with the arena labels, the race banner
  * (who escaped / finished first, and when), the watermark, the Top / Bottom Text and the captions on top.
+ * --- plate-redesign --- In the house look the arenas hand their words to head blocks, which their own canvases never draw:
+ * the stage draws each arena's in its tile (lib/recording/splitHeads.ts) and publishes the race's hook as its own.
  * Canvas.tsx exports its component wrapped in this; with one arena it renders the canvas as it always did.
  */
 
@@ -64,6 +69,8 @@ const DEFAULT_TEXT: SplitScreenLabels = {
 const TWO_PI = Math.PI * 2;
 /** How often (ms) the race's numbers are mirrored onto the element (data-split-*) for tools and the smoke test. */
 const DATASET_MS = 150;
+/** --- plate-redesign --- How long the hook stays off the stage for a recording about to start (Canvas.tsx `prepareRecording()`). */
+const HEAD_OFF_MS = 2000;
 
 interface ArenaSlot {
   renderer: OfflineFrameRenderer | null;
@@ -109,6 +116,10 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
   const clipStartRef = useRef(0);
   const clipLag0Ref = useRef(0); // --- review fix (modes-gerald-odd) --- the arenas' slow-motion lag when the recording started
   const exportSizeRef = useRef<{ width: number; height: number } | null>(null);
+  // --- plate-redesign --- (whether the last frame made its picture smaller for the race's hook, and until when none does)
+  const headOnStageRef = useRef(false);
+  const headOffUntilRef = useRef(0);
+  const stageShrinkRef = useRef(1); // (pictureX(): how much smaller the last frame drew its picture)
   const songProgressRef = useRef<number | null>(null);
   const captionLayerRef = useRef<CaptionLayer | null>(null);
   const painterRef = useRef<BackgroundPainter | null>(null);
@@ -196,6 +207,18 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       recordingRef.current = v;
       exportSizeRef.current = v ? (exportSize ?? null) : null;
     },
+    // --- plate-redesign ---
+    prepareRecording: () => {
+      headOffUntilRef.current = performance.now() + HEAD_OFF_MS;
+      return headOnStageRef.current;
+    },
+    // (the pointer steers the first arena, whose picture may be smaller in its tile)
+    pictureX: (x: number) => {
+      const on = unshrunkX(x, world?.width ?? 0, stageShrinkRef.current);
+      const first = slotsRef.current[0]?.renderer;
+      const vp = viewports[0];
+      return vp && first && publishedHead(first.canvas) ? vp.x + splitTileX(on - vp.x, vp.width, vp.height) : on;
+    },
     setAudioIntensity: () => {},
     setSongProgress: (v: number | null) => {
       songProgressRef.current = v;
@@ -205,7 +228,12 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     framesDrawn: () => framesDrawnRef.current, // --- review fix (performance) --- (the composed frames)
     setRecordingTap: (tap: ((hud: LiveHud | null) => void) | null) => void (recordingTapRef.current = tap), // --- low-findings ---
     noteWallBreak: () => slotsRef.current[0]?.renderer?.noteWallBreak(),
-    paintRecordingBackground: (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => (painterRef.current ??= new BackgroundPainter()).paintExport(c, width, height, crop, lookOf(propsRef.current, bgImageRef.current)),
+    paintRecordingBackground: (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
+      // --- plate-redesign --- (the house look: the ground the arenas are drawn on, in the bars too)
+      const first = slotsRef.current[0]?.renderer;
+      if (first && publishedHead(first.canvas)) first.paintBackground(c, width, height, crop);
+      else (painterRef.current ??= new BackgroundPainter()).paintExport(c, width, height, crop, lookOf(propsRef.current, bgImageRef.current));
+    },
     holdsEndScreen: () =>
       slotsRef.current.some((s, i) => i < splitRef.current.engines.length && !!s.renderer?.holdsEndScreen()) ||
       (captionLayerRef.current?.holdsEndScreen() ?? false) ||
@@ -240,6 +268,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     let lastData = 0;
     let bannerVersion = -1;
     let bannerNames: readonly string[] | null = null;
+    let bannerLocale: string | undefined;
     let bannerText = "";
     let bannerSub = "";
     let bannerSince = 0; // when the banner (re)appeared: it pops in
@@ -335,11 +364,40 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       liveHud.reset(dpr); // --- watermark-everywhere --- (the labels, the text lines and the captions below report themselves)
       painter.paint(ctx, W, H, lookOf(p, bgImageRef.current), dpr);
+      // --- plate-redesign --- an arena in the house look carries its words in the head block it publishes: drawn in its tile,
+      // above its world (in a tile without that room its picture is drawn smaller under a strip, as any frame's is)
+      let stageHead: HeadFrame | null = null;
+      let house = false;
+      let words = "";
+      let locale: string | undefined; // (the head blocks' own: the race's times take the same decimal mark)
       for (let i = 0; i < n; i++) {
         const r = slots[i]?.renderer;
         const vp = viewports[i];
-        if (r && r.canvas.width > 0 && r.canvas.height > 0) ctx.drawImage(r.canvas, vp.x, vp.y, vp.width, vp.height);
+        if (!r || !(r.canvas.width > 0 && r.canvas.height > 0)) continue;
+        const head = publishedHead(r.canvas);
+        if (!head) {
+          ctx.drawImage(r.canvas, vp.x, vp.y, vp.width, vp.height);
+          continue;
+        }
+        const tile = splitTile(vp.width, vp.height);
+        const pic = tile.picture;
+        house = true;
+        locale = head.locale;
+        if (i === 0) stageHead = splitStageHead(head);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(vp.x, vp.y, vp.width, vp.height);
+        ctx.clip();
+        ctx.translate(vp.x, vp.y);
+        ctx.drawImage(r.canvas, pic.x, pic.y, pic.width, pic.height);
+        if (tile.strip) paintAround(ctx, vp.width, vp.height, pic, shrunkCrop(vp.width, vp.height, pic.x, pic.y, pic.width / vp.width), r.paintBackground);
+        const own = splitTileHead(head);
+        const rect = drawHead(ctx, own, tile.geometry);
+        ctx.restore();
+        if (rect.height > 0) liveHud.block(vp.x + rect.x, vp.y + rect.y, rect.width, rect.height); // (the badge keeps clear of the words)
+        words += `${i > 0 ? "/" : ""}${own.verdict?.text ?? ""}|${own.counter ? [own.counter.label ?? "", own.counter.value, own.counter.unit ?? ""].join(";") : own.note}`;
       }
+      publishHead(canvas, stageHead); // (the race's hook, which the recorder draws at export resolution)
       const lineW = Math.max(1.5, 0.004 * side);
       ctx.save();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
@@ -362,7 +420,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       // The race: arena labels with each arena's time and place, the banner of the first escape / finish.
       const standings = runner.standings();
       const version = runner.version();
-      if (version !== bannerVersion || sp.labels !== bannerNames) {
+      if (version !== bannerVersion || sp.labels !== bannerNames || locale !== bannerLocale) {
+        bannerLocale = locale;
+        const secondsOf = (ms: number) => localDecimals(formatRaceSeconds(ms), locale);
         bannerVersion = version;
         bannerNames = sp.labels;
         const text = sp.text ?? DEFAULT_TEXT;
@@ -373,22 +433,25 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
           const m = marks[i];
           const ms = m ? (m.escapeMs >= 0 ? m.escapeMs : m.finishMs) : -1;
           const place = labelPlaces[i];
-          return place >= 0 && ms >= 0 ? `${place + 1}. ${label} · ${text.seconds(formatRaceSeconds(ms))}` : label;
+          return place >= 0 && ms >= 0 ? `${place + 1}. ${label} · ${text.seconds(secondsOf(ms))}` : label;
         });
         let next = "";
         if (standings.winners.length > 0) {
           const names = standings.winners.map((i) => sp.labels[i] ?? String(i + 1));
           next = names.length > 1 ? text.tie(names.join(" & ")) : standings.kind === "escaped" ? text.escaped(names[0]) : text.finished(names[0]);
-          bannerSub = text.seconds(formatRaceSeconds(standings.timeMs));
+          bannerSub = text.seconds(secondsOf(standings.timeMs));
         }
         if (next !== bannerText) bannerSince = now;
         bannerText = next;
       }
       // Live, a canvas about as wide as it is tall has the page's buttons over its corners: the labels keep clear of them.
-      const live = !recordingRef.current && ((W - side) / 2) * k < 170;
+      // (--- plate-redesign --- the house look's stage has no buttons over it, and its names are small where words stand under them)
+      const live = !house && !recordingRef.current && ((W - side) / 2) * k < 170;
       for (let i = 0; i < n; i++) {
         const vp = viewports[i];
-        const fs = Math.max(10, Math.min(26, 0.07 * Math.min(vp.width, vp.height)));
+        const strip = house && splitTile(vp.width, vp.height).strip;
+        const fs = splitLabelSize(vp.width, vp.height, strip);
+        const edge = (strip ? 0.2 : 0.35) * fs;
         // The bottom row's labels sit at its bottom edge, away from the banner between the rows.
         const bottomRow = vp.y > oy + 1 && vp.y + vp.height >= oy + side - 1;
         const place = labelPlaces[i] ?? -1;
@@ -400,8 +463,8 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const dot = 0.55 * fs;
         const w = ctx.measureText(text).width + 2 * pad + dot + 0.4 * fs;
         const h = 1.6 * fs;
-        const x = vp.x + 0.35 * fs;
-        const y = bottomRow ? vp.y + vp.height - 0.35 * fs - h - (live ? 56 : 0) : vp.y + 0.35 * fs + (live && vp.y <= oy + 1 ? 52 : 0);
+        const x = vp.x + edge;
+        const y = bottomRow ? vp.y + vp.height - edge - h - (live ? 56 : 0) : vp.y + edge + (live && vp.y <= oy + 1 ? 52 : 0);
         liveHud.block(x, y, w, h); // --- watermark-everywhere --- (the badge keeps clear of the arena labels)
         // --- plate-redesign --- a flat plate, turned over for the arena that came first
         ctx.fillStyle = place === 0 ? CLIP.bone : clipAlpha(CLIP.ground, 0.72);
@@ -431,7 +494,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         const fs = Math.max(14, 0.05 * side);
         const age = now - bannerSince;
         const pop = age < 280 ? 0.7 + 0.3 * Math.sin((Math.PI / 2) * (age / 280)) : 1;
-        const cy = oy + bannerAnchor(sp.layout, n) * side;
+        const cy = oy + (bannerAnchor(sp.layout, n) - (house && sp.layout === "grid" ? SPLIT_BANNER_RISE : 0)) * side; // (--- plate-redesign --- off the second row's words)
         ctx.save();
         ctx.translate(ox + side / 2, cy);
         ctx.scale(pop, pop);
@@ -478,7 +541,7 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       const captionOptions = p.captions ?? null;
       const playing = !p.isPaused && !!p.isStarted;
       if (captionOptions && sp.engines[0]) {
-        const live = !recordingRef.current && ((W - side) / 2) * k < 170;
+        const live = !house && !recordingRef.current && ((W - side) / 2) * k < 170;
         const exportSize = recordingRef.current ? exportSizeRef.current : null;
         if (exportSize && (hasTop || hasBottom)) {
           recordingTextLayout(exportSize.width, exportSize.height, p.textSize ?? 1, exportText);
@@ -497,6 +560,25 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
       const badgeInset = !recordingRef.current ? 52 : 0;
       const realTimeBadge = realTime && raceBadge.draw(ctx, p.labels?.unlimited ?? DEFAULT_UNLIMITED_LABELS, ox, oy, side, now, badgeInset);
 
+      // --- plate-redesign --- the race's hook on the live stage, as Canvas.tsx draws a run's: in the bar above the square where
+      // there is one, else in a strip that the finished picture, drawn a little smaller, leaves above it. Never in a square that
+      // is being recorded: the compositor draws it there
+      headOnStageRef.current = false;
+      stageShrinkRef.current = 1;
+      let headBottom = 0; // (the strip's end: 0 with no strip)
+      if (stageHead) {
+        const preview = headPreview(W, H, side, oy + side / 2);
+        const strip = !recordingRef.current && now >= headOffUntilRef.current && canvas.width > 0 && canvas.height > 0 ? headStage(W, H, side, oy + side / 2) : null;
+        const ground: GroundPainter = (c, width, height, crop) => slots[0]?.renderer?.paintBackground(c, width, height, crop);
+        if (strip) {
+          shrinkStage(ctx, canvas, strip.shrink, ground);
+          stageShrinkRef.current = strip.shrink;
+          drawHead(ctx, stageHead, strip.geometry);
+          headBottom = strip.bottom;
+          headOnStageRef.current = true;
+        } else if (!preview.overSquare) drawHead(ctx, stageHead, preview.geometry);
+      }
+
       // --- watermark-everywhere --- The composed frame's last pass: the watermark of a visitor without a Pro licence, once for
       // the whole race (lib/watermark/live.ts – the arenas' own canvases are offline and carry none), clear of the arena labels,
       // the Top / Bottom Text (the recorder's lines while it records) and the captions; the recorder copies it with the frame.
@@ -512,6 +594,9 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         if (captionLayer.usesTop) liveHud.topBand(captionLayer.stackEdges.top);
         if (captionLayer.usesBottom) liveHud.bottomBand(captionLayer.stackEdges.bottom);
         if (realTimeBadge) noteCornerReadouts(liveHud, badgeSquare, true, 1, badgeInset); // --- slow-motion --- (the race's real-time badge)
+        // --- plate-redesign --- the words above lie in the picture: where the stage drew it smaller, they went with it
+        shrinkHud(liveHud, canvas.width, canvas.height, stageShrinkRef.current);
+        if (headBottom > 0) liveHud.topBand(headBottom);
         liveFrame.nowMs = now;
         if (recExport) {
           liveRecording.startMs = clipStartRef.current;
@@ -548,6 +633,11 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
         setData("splitWinnerMs", standings.timeMs >= 0 ? String(Math.round(standings.timeMs)) : "");
         setData("splitKind", standings.kind ?? "");
         setData("splitBanner", bannerText ? "1" : "0");
+        // --- plate-redesign --- (each arena's verdict and counter, as its tile drew them; the race's hook)
+        if (house) setData("splitHeads", words);
+        else delete canvas.dataset.splitHeads;
+        if (stageHead) setData("head", `${stageHead.hook}|`);
+        else delete canvas.dataset.head;
         setData("splitFinished", runner.allFinished() ? "1" : "0");
         // --- slow-motion --- with the switch off: the arenas' steps on the real-time clock and the time it could not simulate
         if (realTime) {
@@ -576,7 +666,8 @@ function SplitScreenStage({ props, split, Inner, handleRef }: { props: CanvasPro
     const canvas = canvasRef.current;
     return () => {
       if (!canvas) return;
-      for (const key of Object.keys(canvas.dataset)) if (key.startsWith("split")) delete canvas.dataset[key];
+      publishHead(canvas, null); // --- plate-redesign ---
+      for (const key of Object.keys(canvas.dataset)) if (key.startsWith("split") || key === "head") delete canvas.dataset[key];
     };
   }, []);
 

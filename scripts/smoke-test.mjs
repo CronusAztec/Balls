@@ -1147,7 +1147,7 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   shortcuts.studio = await shortcutsOf();
   check(
     "hero: its actions are Open the studio, the download, today's run and the live plate, in that order, and no other link",
-    heroLinks.length === 4 && heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, `${BASE_PATH}/en/download/`, `${BASE_PATH}/en/simulator/?daily=1`].join() && heroLinks[0].startsWith("Open the studio>") && heroLinks[1].startsWith("Download for Windows>") && heroLinks[2].startsWith("Play today's seed>") && /\/en\/simulator\/\?mode=classic&/.test(heroLinks[3]),
+    heroLinks.length === 4 && heroLinks.slice(0, 3).map((link) => link.split(">")[1]).join() === [`${BASE_PATH}/en/simulator/`, `${BASE_PATH}/en/download/`, `${BASE_PATH}/en/simulator/?daily=1`].join() && heroLinks[0].startsWith("Open the studio>") && heroLinks[1].startsWith("Download for Windows>") && heroLinks[2].startsWith("Play today's run>") && /\/en\/simulator\/\?mode=classic&/.test(heroLinks[3]),
     `(${heroLinks.join(" | ")})`,
   );
   check(
@@ -6726,7 +6726,7 @@ await smokeBlock("odd-string-battle", async () => {
   check("asset /modes/stringBattle.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const card = await page.locator('#modes a[data-mode-card="stringBattle"]').count();
-  const heading = await page.getByRole("heading", { name: "Battle modes" }).count();
+  const heading = await page.locator("#modes").getByRole("heading", { name: /^Battle\b/, level: 3 }).count();
   check("the String Battle card is on the landing page under the battle heading", card === 1 && heading === 1, `(cards=${card}, heading=${heading})`);
 }
 {
@@ -8441,11 +8441,11 @@ await smokeBlock("jdm-rhythm-runner", async () => {
   }
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const inRhythm = await page.evaluate(() => {
-    const heading = [...document.querySelectorAll("#modes h3")].find((h) => /rhythm/i.test(h.textContent || ""));
+    const heading = [...document.querySelectorAll("#modes h3")].find((h) => /music/i.test(h.textContent || ""));
     const group = heading?.nextElementSibling;
     return ["runner", "paddle"].map((m) => !!group?.querySelector(`a[data-mode-card="${m}"]`)); // --- plate-redesign --- (a row of the index, not a card with a picture)
   });
-  check("the Beat Runner and Paddle Keep-Up cards sit under the rhythm heading", inRhythm.every(Boolean), `(${JSON.stringify(inRhythm)})`);
+  check("the Beat Runner and Paddle Keep-Up cards sit under the music heading", inRhythm.every(Boolean), `(${JSON.stringify(inRhythm)})`);
 }
 /** Frame rates of the page over `ms` of requestAnimationFrame: the average and the worst half-second window. */
 const jrFrameRates = async (ms) => {
@@ -10292,7 +10292,7 @@ await smokeBlock("viral-bot", async () => {
 
 await smokeBlock("gerald-journey", async () => {
 // --- gerald-journey ---
-// 33. Journey: the preview image and the card under its own "Journey modes" heading; URL → the Journey block of the Mode
+// 33. Journey: the preview image and the card under its own "Journey" heading; URL → the Journey block of the Mode
 // row (the stage rows with their sizes, the stage code, the run line, no Wall Count), the panel's edits → URL (move with
 // the arrows, a size, remove, add before HOME, a pasted stage code, Random Stages) and the search box; a short route at 1×
 // that clears its stages in order at 30+ fps with a swoosh at every transition (OscillatorNode.start is instrumented: the
@@ -10304,7 +10304,7 @@ await smokeBlock("gerald-journey", async () => {
   check("asset /modes/journey.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const card = (await page.locator('#modes a[data-mode-card="journey"]').count()) === 1;
-  const heading = (await page.getByRole("heading", { name: "Journey modes" }).count()) === 1;
+  const heading = (await page.locator("#modes").getByRole("heading", { name: /^Journey\b/, level: 3 }).count()) === 1;
   check("the Journey card is on the landing page under its own heading", card && heading, `(card=${card}, heading=${heading})`);
 }
 /** Frame rates of the page over `ms` of requestAnimationFrame: the average and the worst half-second window. */
@@ -14590,7 +14590,7 @@ await smokeBlock("odd-territory", async () => {
   check("asset /modes/territory.webp", res.ok(), `(${res.status()}, ${res.headers()["content-type"]})`);
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const card = await page.locator('#modes a[data-mode-card="territory"]').count();
-  const heading = await page.getByRole("heading", { name: "Battle modes" }).count();
+  const heading = await page.locator("#modes").getByRole("heading", { name: /^Battle\b/, level: 3 }).count();
   check("the Territory card is on the landing page under the battle heading", card === 1 && heading === 1, `(cards=${card}, heading=${heading})`);
 }
 {
@@ -14789,7 +14789,7 @@ await smokeBlock("odd-maze", async () => {
   const inBattle = await page.evaluate(() => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="maze"]') && !!group.querySelector('a[data-mode-card="stringBattle"]');
   });
@@ -15631,6 +15631,49 @@ await smokeBlock("studio-fit", async () => {
       across.every((a) => a.sharp && a.world === "800x450" && a.seen >= 250) && across[0].sheet && !across[1].sheet && across[1].column && across[2].sheet && across[3].sheet,
       `(${JSON.stringify(across.map((a) => ({ seen: a.seen, frame: a.frame, world: a.world, sharp: a.sharp, sheet: a.sheet, column: a.column })))})`,
     );
+    // --- kept-world --- a window narrowed across 1024 px while a run plays (a page zoomed to 150 %, a half-screen snap): the frame has
+    // no size for a moment there, which stopped the canvas for good and let the shared seed go. The clock is another element on
+    // each side of 1024 px: a paused run's second goes over to it
+    {
+      const q = await (await browser.newContext({ viewport: { width: 1366, height: 768 } })).newPage();
+      try {
+        const died = [];
+        q.on("pageerror", (e) => died.push(e.message));
+        await q.goto(`${BASE}/en/simulator/?mode=classic&seed=5&theme=plate`, { waitUntil: "networkidle" });
+        await hydrated(q);
+        await q.evaluate(() => {
+          window.__worlds = [];
+          new MutationObserver((list) => list.forEach((m) => window.__worlds.push(m.target.dataset.world))).observe(document.querySelector("canvas[data-world]"), { attributes: true, attributeFilter: ["data-world"] });
+        });
+        const picture = () => q.evaluate(() => document.querySelector("canvas[data-world]").toDataURL());
+        await q.getByRole("button", { name: "Start Simulator" }).click();
+        const seen = [];
+        for (const [width, height] of [[911, 512], [1366, 768], [683, 768], [1366, 768]]) {
+          await q.setViewportSize({ width, height });
+          await q.waitForTimeout(500);
+          const before = await picture();
+          const moving = await q.waitForFunction((was) => document.querySelector("canvas[data-world]").toDataURL() !== was, before, { timeout: 5000 }).then(() => true, () => false);
+          seen.push({ width, moving, seed: new URL(q.url()).searchParams.get("seed") });
+        }
+        await q.getByRole("button", { name: "Pause", exact: true }).first().click();
+        await q.waitForTimeout(300);
+        const clock = () => q.evaluate(() => document.querySelector('[data-testid="stage-time"] .tabular-nums').textContent);
+        const paused = [await clock()];
+        for (const width of [900, 1366]) {
+          await q.setViewportSize({ width, height: 768 });
+          await q.waitForTimeout(400);
+          paused.push(await clock());
+        }
+        const worlds = await q.evaluate(() => window.__worlds);
+        check(
+          "a window narrowed across 1024 px while a run plays (911×512, 683×768) and widened again: the picture moves on, the shared seed stays in the address, the world is never another, and a paused run's clock keeps its second",
+          died.length === 0 && seen.every((r) => r.moving && r.seed === "5") && worlds.length === 0 && paused[0] !== "0.0s" && paused.every((c) => c === paused[0]),
+          `(${JSON.stringify({ seen, worlds, paused, died })})`,
+        );
+      } finally {
+        await q.context().close().catch(() => {});
+      }
+    }
     // held sideways: no sheet, the whole canvas on the first screen (--- tablet-sheet --- C-g4 review: the desk a column beside
     // the stage, and the whole canvas still in view after a tap on the tab strip and a slider moved, its frame and world kept)
     const sideways = [];
@@ -16914,7 +16957,7 @@ await smokeBlock("gerald-conveyor", async () => {
   const inEscape = await page.evaluate(() => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="conveyor"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });
@@ -18105,7 +18148,7 @@ await smokeBlock("orb-grid", async () => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loops");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="orbGrid"]') && !!group.querySelector('a[data-mode-card="pendulum"]');
   });
@@ -18499,7 +18542,7 @@ await smokeBlock("fight-league", async () => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     // --- mode-shelves --- (the wall groups by what a visitor looks for: every fight sits on the Battle shelf)
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="fightLeague"]') && !!group.querySelector('a[data-mode-card="ctf"]');
   });
@@ -19338,7 +19381,7 @@ await smokeBlock("land-claim", async () => {
   const inBattle = await page.evaluate(() => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Battle");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="landClaim"]') && !!group.querySelector('a[data-mode-card="maze"]');
   });
@@ -22091,7 +22134,7 @@ await smokeBlock("chord-stars", async () => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loops");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="starChords"]') && !!group.querySelector('a[data-mode-card="illusion"]');
   });
@@ -22272,7 +22315,7 @@ await smokeBlock("bead-hoops", async () => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
     // --- mode-shelves --- (the wall groups by what a visitor looks for: the loops have their own shelf, with its own heading)
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loop & pattern modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Loops");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="hoops"]') && !!group.querySelector('a[data-mode-card="pendulum"]');
   });
@@ -22735,7 +22778,7 @@ await smokeBlock("colour-sort", async () => {
   const inEscape = await page.evaluate(() => {
     // (the heading's own text: the site redesign adds the family's mode count in an aria-hidden span)
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="colourSort"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });
@@ -24761,7 +24804,7 @@ await smokeBlock("brick-rebuild", async () => {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
   const inEscape = await page.evaluate(() => {
     const ownText = (h) => [...h.childNodes].filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true")).map((n) => n.textContent).join("").trim();
-    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape modes");
+    const heading = [...document.querySelectorAll("h2, h3")].find((h) => ownText(h) === "Escape");
     const group = heading?.parentElement;
     return !!group && !!group.querySelector('a[data-mode-card="brickRebuild"]') && !!group.querySelector('a[data-mode-card="classic"]');
   });

@@ -4,6 +4,7 @@ import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import type { Ball } from "@/lib/physics/types";
 import { inCaptionColumn } from "@/lib/captions";
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
+import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { capitalFirst, clipFont, plainWords, sentenceCase, textFont } from "./clipType"; // --- plate-redesign --- (the shared type, the words' case)
 import { HOUSE_CROWD_TAILS, HOUSE_STRIKE, drawHouseStrike, drawHouseTail, houseSwell } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame, houseSwarmTailFrom, type HouseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
@@ -257,6 +258,7 @@ function drawBoardHouse(ctx: CanvasRenderingContext2D, view: MultipliersView, o:
       const wait = gate.period - ((((t + gate.phase) % gate.period) + gate.period) % gate.period);
       digits = `${Math.max(0, wait).toFixed(1)} s`; // (the door's timer with its unit)
     }
+    digits = localDecimals(digits, headOpen()?.locale); // (one decimal mark in a frame: the head block's)
     let size = numeral;
     const gap = parts.word && digits ? 0.22 * size : 0;
     const widthAt = (fs: number) => {
@@ -797,7 +799,7 @@ export function drawPickupOrbs(ctx: CanvasRenderingContext2D, mv: MultiplierView
     ctx.stroke();
     ctx.fillStyle = "#ffffff";
     ctx.font = textFont(Number((0.62 * r).toFixed(1)), 700);
-    ctx.fillText(`x${orb.factor}`, orb.x, orb.y - 0.12 * r);
+    ctx.fillText(localDecimals(`x${orb.factor}`, headOpen()?.locale), orb.x, orb.y - 0.12 * r);
     ctx.fillStyle = color;
     ctx.font = textFont(Number((0.3 * r).toFixed(1)), 700);
     ctx.fillText(pickupWord(orb.kind, labels), orb.x, orb.y + 0.42 * r);
@@ -862,7 +864,7 @@ export function drawMultiplierHud(ctx: CanvasRenderingContext2D, mv: MultiplierV
     const changed = mv.changedAt[key];
     const shown = key === "balls" ? mv.balls > 1 || changed > -Infinity || board !== null : value !== 1 || changed > -Infinity;
     if (!shown) continue;
-    const text = capitalFirst(key === "balls" ? `${labels.balls} ${value}` : `${labels[key]} ${formatMultiplier(value)}`); // --- plate-redesign --- (sentence case)
+    const text = capitalFirst(key === "balls" ? `${labels.balls} ${value}` : `${labels[key]} ${localDecimals(formatMultiplier(value), headOpen()?.locale)}`); // --- plate-redesign --- (sentence case)
     const age = nowMs - changed;
     const pop = age >= 0 && age < BADGE_POP_MS ? 1 + 0.2 * (1 - age / BADGE_POP_MS) * (1 - age / BADGE_POP_MS) : 1;
     const glow = age >= 0 && age < BADGE_GLOW_MS ? 1 - age / BADGE_GLOW_MS : 0;

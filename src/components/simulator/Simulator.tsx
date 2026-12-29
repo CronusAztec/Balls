@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { useLocale, useMessages } from "next-intl"; // --- viral-bot ---
 import { useViralBot, type MadeClip } from "./useViralBot"; // --- viral-bot ---
@@ -23,7 +23,7 @@ import type { PaintBeatInfo, PaintPictureInfo } from "./sections/PicturePaintSec
 import type { ThemeImageInfo, ThemeImageProps } from "./sections/ThemeSection"; // --- themes
 import Tooltip from "./Tooltip";
 // --- site-redesign --- the studio's stage: strip, transport bar, mode picker
-import StageStrip, { runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
+import StageStrip, { moveRunClock, runClockSec, writeRunClock } from "./studio/StageStrip"; // --- clip-end-mark --- (round four S4.2: the clock's one writer) --- run-clock-end --- (the second it shows)
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- plate-redesign --- (the stage from 1024 px)
 import ModePicker from "./studio/ModePicker";
 import RunEndCard from "./studio/RunEndCard"; // --- run-end --- what to do next once a run is over (under the stage)
@@ -164,7 +164,8 @@ import { playFightEvent } from "@/lib/audio/flDispatch"; // --- fl-overhaul ---
 import { flClipStore } from "@/lib/audio/flClips"; // --- fl-overhaul --- (Stage 4) the custom clips, on this device only
 import { mergeArenaSettings, resolvedArenas, splitRestartKey, splitScreenCarryOver, withArenaSeeds } from "@/lib/splitScreen";
 import { clipFindTarget, clipPacingFindSec, isBareStudioVisit, nextFindTarget, pageFindSec, type ClipFindTarget, type FindTargetAuto } from "@/lib/clipPacing"; // --- clip-start --- (review fix B2) --- finder-target --- (review fix B6) --- find-target-follows --- (round two A2b)
-import { cardLinkPatch, modeChangeStart, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
+import { cardLinkPatch, modeChangeStart, notePlainLook, plainLookKept, selectedMode, startSettings } from "@/lib/studioLooks"; // --- card-looks --- --- plate-redesign --- (startSettings: a first visit; modeChangeStart: a mode picked on the page)
 import { makeClipAsIs, makeClipKind, wantsMadeClip, type MakeClipFind } from "@/lib/bot/makeClip"; // --- make-clip --- (--- make-clip-start --- the kind, a fixed loop and a start clip's Find)
 import { labGameOf, stageWordsKey } from "@/lib/labGame"; // --- lab-stage-name --- (round four M3.3: the Mode Lab game on the stage, kept by Make me a clip)
 import { MakeClipStatus, type MakeClipProps } from "./studio/MakeClipButton"; // --- make-clip --- (--- make-clip-status --- its live region)
@@ -227,6 +228,7 @@ import {
 } from "@/lib/settings";
 import { dropPresetRun, loadPresetRuns, presetRunOf, savePresetRun, type PresetRuns } from "@/lib/presetRuns"; // --- kept-run --- (round five S3.1) the run a saved preset keeps
 import { scrollBehavior } from "@/lib/reducedMotion"; // --- review fix (ui-i18n) --- no smooth scrolling under reduced motion
+import { frameGround } from "./shrinkStage"; // --- plate-redesign ---
 // --- paywall-gate --- the Unlock dialog ("Remove the watermark"; Publish is a Pro feature)
 import { UnlockDialogHost } from "@/components/billing/UnlockDialog";
 // --- end paywall-gate ---
@@ -358,6 +360,8 @@ function RecordingLine({ clipSec }: { clipSec: number }) {
 
 export default function Simulator() {
   const t = useTranslations();
+  const locale = useLocale();
+  const said = useMemo(() => withPageNumbers(t, locale), [t, locale]); // --- plate-redesign --- (t for a line with a second written as a decimal: "28,4 s" in Polish and Spanish)
   const searchParams = useSearchParams();
 
   const engineRef = useRef<PhysicsEngine | null>(null);
@@ -517,8 +521,18 @@ export default function Simulator() {
 
   // --- plate-redesign --- the visitor put the page in a look without a theme (the Spectrum card, a saved look): a mode change keeps it
   const plainLookChosenRef = useRef(false);
+  useEffect(() => {
+    // (the choice outlives a reload of the page, whose address cannot say it: lib/studioLooks.ts)
+    const [entry] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    plainLookChosenRef.current = plainLookKept(entry?.type, () => window.sessionStorage);
+    if (!plainLookChosenRef.current) notePlainLook(false, () => window.sessionStorage);
+  }, []);
   const update = useCallback((patch: Partial<SimulatorSettings>) => {
-    if (patch.themeId === "") plainLookChosenRef.current = true; // --- plate-redesign ---
+    if (patch.themeId !== undefined) {
+      // --- plate-redesign ---
+      plainLookChosenRef.current = patch.themeId === "";
+      notePlainLook(plainLookChosenRef.current, () => window.sessionStorage);
+    }
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
@@ -2255,7 +2269,8 @@ export default function Simulator() {
       const rect = canvas.getBoundingClientRect();
       const f = engine.getPaddleView().field;
       // --- world --- the pointer in world px (the canvas draws the fixed world at the frame's scale)
-      const px = (e.clientX - rect.left) / Math.max(1e-6, liveWorldOf(rect).scale);
+      const seen = (e.clientX - rect.left) / Math.max(1e-6, liveWorldOf(rect).scale);
+      const px = canvasRef.current?.pictureX?.(seen) ?? seen; // --- plate-redesign --- (the stage may draw its picture smaller, under the head block)
       // --- split-screen --- during a race the first arena is drawn scaled into its viewport (world px)
       const vp = splitRunnerRef.current?.isActive() ? splitRunnerRef.current.viewports()[0] : undefined;
       const x = vp ? (px - vp.x) / vp.scale : px;
@@ -2978,7 +2993,17 @@ export default function Simulator() {
   const wide = useMediaQuery("(min-width: 1024px)");
   // (the sideways layout below 1024 px, the query of Controls.tsx and globals.css: its bar is two columns of icons with no
   // room for the foot line, which is the notes sheet's last line there)
-  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (min-width: 560px) and (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
+  // --- plate-redesign --- the clock is another element from 1024 px than below it: the new one starts at the second the last
+  // one showed (a paused or finished run writes no more, so a tablet turned on its side read 0.0s)
+  const clockElRef = useRef<HTMLSpanElement | null>(null);
+  const clockClipSec = s.recordingDuration;
+  useLayoutEffect(() => {
+    const from = clockElRef.current;
+    const to = timeLabelRef.current;
+    clockElRef.current = to;
+    if (from && to && from !== to) moveRunClock(from, to, clockClipSec);
+  }, [wide, clockClipSec]);
   const worldBoxRef = useRef<HTMLDivElement>(null);
   // (the canvas measures its box on a window resize alone: a format, a timeline bar or a layout that resizes the frame says so)
   useEffect(() => {
@@ -4489,7 +4514,7 @@ export default function Simulator() {
   // canvas of its own and the split stage, the page's canvas then, hands the page no verdict (splitScreenCanvas.tsx has no
   // getVerdict). Whether to say its banner, the arena that finished first, or an arena's own verdict is the owner's call)
   const runVerdict = useMemo(() => (runEnd ? (canvasRef.current?.getVerdict?.() ?? "") : ""), [runEnd]);
-  const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? t("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : t("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";
+  const runStatusWords = isStarted && finished && !isRecording && runEnd ? (runVerdict ? said("Simulator.runOverVerdict", { seconds: runEnd.seconds.toFixed(1), verdict: runVerdict }) : said("Simulator.runOver", { seconds: runEnd.seconds.toFixed(1) })) : "";
   /** --- run-end --- New run: the pinned seed goes (with the found run's promise) and another run plays with the same settings. */
   const newRun = useCallback(() => {
     engineRef.current?.setSeed(null);
@@ -5213,7 +5238,7 @@ export default function Simulator() {
   const clipCheckPanel: ClipCheckPanelProps | undefined =
     finderShown && settings.arenaCount < 2 && !dailyOn && !handPlayed ? { run: checkClip, stamp: `${settingsStamp}|${pinnedSeed}`, disabled: isRecording || isSearching || fastRunning || batchRender.running || !engineReady } : undefined;
   // --- find-answers --- (round three S1.3) the words of the Find block's own button: the bar's Find button's
-  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
+  const finderGoWords = isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })));
   const scrim = "absolute inset-0 flex items-center justify-center bg-bg/80";
   // --- plate-redesign --- the stage's parts, placed by width below: the strip, what follows a finished run, the Find block
   // and the notes. From 1024 px they are the notes column beside the frame; below, the notes sheet
@@ -5232,7 +5257,7 @@ export default function Simulator() {
   ) : isSearching ? (
     t("Simulator.findingSimulation")
   ) : foundHere && searchResult ? (
-    t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
+    said("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) })
   ) : !isStarted ? (
     searchResult && !searchResult.found ? t("Simulator.didNotFind") : t("SiteRedesign.studio.stateReady")
   ) : finished ? (
@@ -5319,7 +5344,7 @@ export default function Simulator() {
               </div>
               <div className="flex items-center justify-between text-xs text-ink-3">
                 <span className="num">{searchProgress.depthLeftMs !== undefined /* --- finder-depth --- */ ? t("Controls.seedProgressDeeper", { tested: searchProgress.seedsTested, left: Math.ceil(searchProgress.depthLeftMs / 1000) }) : t("Controls.seedProgress", { tested: searchProgress.seedsTested, max: searchProgress.maxSeeds })}</span>
-                {searchOutcome !== "duration" /* --- rigged --- */ ? <span>{outcomeProgressText(t, searchOutcome, searchProgress)}</span> : searchProgress.bestDuration > 0 && <span>{t("Controls.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</span>}
+                {searchOutcome !== "duration" /* --- rigged --- */ ? <span>{outcomeProgressText(said, searchOutcome, searchProgress)}</span> : searchProgress.bestDuration > 0 && <span>{said("Controls.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</span>}
               </div>
             </div>
           )}
@@ -5328,7 +5353,7 @@ export default function Simulator() {
               <IconWarning size={16} className="mt-0.5 shrink-0 text-danger" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium text-danger">{t("Controls.didNotFind")}</p>
-                <p className="text-xs text-ink-2">{outcomeMissText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.fixedDuration ? t(settings.mode === "doublePendulum" ? "Controls.dpFixedRunLength" : settings.mode === "powerLayers" ? "Controls.plFixedRunLength" /* --- odd-power-layers --- */ : settings.mode === "territory" ? "Territory.fixedRunLength" /* --- odd-territory --- */ : settings.mode === "landClaim" ? "LandClaim.fixedRunLength" /* --- land-claim --- */ : settings.mode === "sandPlate" ? "Controls.spFixedRunLength" /* --- sand-plate --- */ : "Controls.fixedRunLength", { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Controls.mpClosestCount", { count: searchResult.count ?? 0, seeds: searchResult.seedsTested }) : t("Controls.closestDurationWithSeeds", { duration: searchResult.duration.toFixed(1), seeds: searchResult.seedsTested }))}</p>
+                <p className="text-xs text-ink-2">{outcomeMissText(said, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.fixedDuration ? said(settings.mode === "doublePendulum" ? "Controls.dpFixedRunLength" : settings.mode === "powerLayers" ? "Controls.plFixedRunLength" /* --- odd-power-layers --- */ : settings.mode === "territory" ? "Territory.fixedRunLength" /* --- odd-territory --- */ : settings.mode === "landClaim" ? "LandClaim.fixedRunLength" /* --- land-claim --- */ : settings.mode === "sandPlate" ? "Controls.spFixedRunLength" /* --- sand-plate --- */ : "Controls.fixedRunLength", { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Controls.mpClosestCount", { count: searchResult.count ?? 0, seeds: searchResult.seedsTested }) : said("Controls.closestDurationWithSeeds", { duration: searchResult.duration.toFixed(1), seeds: searchResult.seedsTested }))}</p>
               </div>
               <button type="button" onClick={() => setSearchResult(null)} className="-my-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-surface-3 hover:text-ink cursor-pointer [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label={t("Controls.clearSearch")}>
                 <IconClose size={14} />
@@ -5352,7 +5377,7 @@ export default function Simulator() {
             <div className="studio-finder-found flex items-start gap-2 rounded-md border border-ok/25 bg-ok/5 px-3 py-2" data-testid="find-found">
               <IconCheck size={16} className="mt-0.5 shrink-0 text-ok" />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-ok">{outcomeFoundText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? t("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : t("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>
+                <p className="text-xs font-medium text-ok">{outcomeFoundText(said, searchResult, outcomeText) /* --- rigged --- */ ?? (mpCountSearch && searchResult.count !== undefined ? said("Controls.mpFoundCount", { count: searchResult.count, duration: searchResult.duration.toFixed(1) }) : said("Controls.foundDuration", { duration: searchResult.duration.toFixed(1) }))}</p>
                 <p className="num text-xs text-ink-3">{t("Controls.seedTested", { seed: searchResult.seed, tested: searchResult.seedsTested })}</p>
                 {/* --- video-beats --- On beat: how many beats the found run's wall hits land on */}
                 {searchResult.beatsCovered !== undefined && (
@@ -5460,7 +5485,7 @@ export default function Simulator() {
     </div>
   );
   const stage = (
-    <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": s.backgroundColors[0] } as CSSProperties}>
+    <div className="studio-stage-column" style={{ "--frame-ratio": String(frameRatio), "--frame-ground": frameGround(s.backgroundType, s.backgroundColors) /* --- plate-redesign --- */ } as CSSProperties}>
       <div className="stage-work">
         {/* --- plate-redesign --- below 1024 px: the row with the mode and the clock (the clock opens the notes sheet) */}
         {!wide && <StageStrip {...stripProps} fpsReadout={null} recording={isRecording} />}
@@ -5568,7 +5593,7 @@ export default function Simulator() {
                       <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${(searchProgress.seedsTested / searchProgress.maxSeeds) * 100}%` }} />
                     </div>
                     <p className="num text-xs text-ink-2">{searchProgress.depthLeftMs !== undefined /* --- finder-depth --- (deeper: the seeds and the time left) */ ? t("Simulator.seedProgressDeeper", { tested: searchProgress.seedsTested, left: Math.ceil(searchProgress.depthLeftMs / 1000) }) : t("Simulator.seedProgress", { tested: searchProgress.seedsTested, max: searchProgress.maxSeeds })}</p>
-                    {searchOutcome !== "duration" /* --- rigged --- */ ? <p className="text-xs text-ink-3">{outcomeProgressText(t, searchOutcome, searchProgress)}</p> : searchProgress.bestDuration > 0 && <p className="text-xs text-ink-3">{mpCountSearch && searchProgress.bestCount !== undefined ? t("Simulator.finderMpClosestCount", { count: searchProgress.bestCount }) : t("Simulator.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</p>}
+                    {searchOutcome !== "duration" /* --- rigged --- */ ? <p className="text-xs text-ink-3">{outcomeProgressText(said, searchOutcome, searchProgress)}</p> : searchProgress.bestDuration > 0 && <p className="text-xs text-ink-3">{mpCountSearch && searchProgress.bestCount !== undefined ? t("Simulator.finderMpClosestCount", { count: searchProgress.bestCount }) : said("Simulator.closestDuration", { duration: searchProgress.bestDuration.toFixed(1) })}</p>}
                   </div>
                 )}
                 <Button ref={finderCancelRef /* --- make-clip-start --- (A-g4 review) a stage press's focus while it searches */} variant="secondary" size="sm" onClick={cancelFinder}>
@@ -5583,7 +5608,7 @@ export default function Simulator() {
                 <IconWarning size={28} className="mx-auto text-danger" />
                 <p className="text-md font-medium text-danger">{t("Simulator.didNotFind")}</p>
                 <p className="text-xs text-ink-2">
-                  {outcomeOverlayText(t, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.endless ? t("Simulator.finderEndless") : searchResult.fixedDuration ? t(tyFinderFixedKey /* --- odd-power-layers --- odd-territory --- */, { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Simulator.finderMpTestedClosest", { tested: searchResult.seedsTested, closest: searchResult.count ?? 0, target: settings.mpTarget }) : t("Simulator.testedSeedsClosest", { tested: searchResult.seedsTested, closest: searchResult.duration.toFixed(1), target: findDuration, tolerance: findTolerance }))}
+                  {outcomeOverlayText(said, searchResult, outcomeText) /* --- rigged --- */ ?? (searchResult.endless ? t("Simulator.finderEndless") : searchResult.fixedDuration ? said(tyFinderFixedKey /* --- odd-power-layers --- odd-territory --- */, { duration: searchResult.duration.toFixed(1) }) : mpCountSearch ? t("Simulator.finderMpTestedClosest", { tested: searchResult.seedsTested, closest: searchResult.count ?? 0, target: settings.mpTarget }) : said("Simulator.testedSeedsClosest", { tested: searchResult.seedsTested, closest: searchResult.duration.toFixed(1), target: findDuration, tolerance: findTolerance }))}
                 </p>
                 <Button variant="secondary" size="sm" onClick={() => setSearchResult(null)}>
                   {t("Simulator.tryAgain")}
@@ -5597,7 +5622,7 @@ export default function Simulator() {
           {!isStarted && !isSearching && !(searchResult && !searchResult.found) && obstacleEditing && (
             <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-3" data-testid="obstacle-ready-bar">
               <div className={`flex flex-col items-center gap-1 bg-bg/85 px-3 py-2 rounded border border-line`} /* --- plate-redesign --- (a ruled plate, radius 4) */>
-                <span className="text-md text-ink-2">{searchResult?.found ? t("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
+                <span className="text-md text-ink-2">{searchResult?.found ? said("Simulator.readyToStartSimulationFor", { duration: searchResult.duration.toFixed(1) }) : t("Simulator.ready")}</span>
                 {/* A found seed holds only while nothing changes – moving an obstacle included (it drops the seed). */}
                 {searchResult?.found && (
                   <p className="max-w-sm text-center text-xs font-medium leading-snug text-warn" data-testid="obstacle-ready-warning">
@@ -5698,7 +5723,7 @@ export default function Simulator() {
           {finderShown ? (
             <Button variant="secondary" size={barSize} onClick={isSearching ? cancelFinder : runFinder} disabled={isRecording || (!isSearching && divergeUnreachable) /* --- low-findings-2 --- (a split the fan can never meet: the field says why) */} icon={<IconTarget size={16} />} title={t("Controls.findSimulationTip")}>
               <span data-word="find" className="data-[word-off]:sr-only">
-                {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(t, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
+                {isSearching ? t("Controls.cancelSearch") : (outcomeButtonText(said, finderOutcome, outcomeText) /* --- rigged --- */ ?? (mpCountSearch ? t("Controls.mpFindTarget", { target: settings.mpTarget }) : t("Controls.findDurationSimulation", { duration: findDuration })))}
               </span>
             </Button>
           ) : (

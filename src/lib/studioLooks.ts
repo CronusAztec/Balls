@@ -57,6 +57,25 @@ export function modeChangeStart(mode: ModeId, current: SimulatorSettings, chosen
   if (!themeById(current.themeId) && !chosen && own.some((look) => CARRIED_LOOK_KEYS.every((key) => same(current[key], look[key])))) return startSettings(mode);
   return { ...startSettingsIn(mode, current.themeId), ...modeChangeCarryOver(current, own) };
 }
+/** The tab's note that its visitor chose a look without a theme: the address of such a page reads like an old link's, whose look nobody chose. */
+export const PLAIN_LOOK_KEY = "jumpingballslive_plain_look";
+/** Notes the choice in this tab (`chosen`), or takes the note away when a theme is picked or everything is reset. Never throws (blocked site data). */
+export function notePlainLook(chosen: boolean, storage: () => Pick<Storage, "setItem" | "removeItem">): void {
+  try {
+    if (chosen) storage().setItem(PLAIN_LOOK_KEY, "1");
+    else storage().removeItem(PLAIN_LOOK_KEY);
+  } catch {
+    // (the choice then lasts until the page is reloaded)
+  }
+}
+/** Whether the page that just loaded is a reload of one whose visitor chose a look without a theme. Any other visit is a new page: nobody chose its look yet. */
+export function plainLookKept(navigationType: string | undefined, storage: () => Pick<Storage, "getItem">): boolean {
+  try {
+    return navigationType === "reload" && storage().getItem(PLAIN_LOOK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 /** What a page without a theme takes into another mode (themes.ts themeCarryOver). */
 const CARRIED_LOOK_KEYS = ["backgroundType", "backgroundColors", "backgroundDim", "particleStyle", "trailColors"] as const satisfies readonly (keyof SimulatorSettings)[];
 // --- end plate-redesign ---

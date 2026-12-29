@@ -5,6 +5,7 @@ import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { TileField } from "@/lib/physics/tiles";
 import { BANNER_POP_SEC, BlueprintDataset, BlueprintLayer, CALM_FLASH_RADIUS, CLOCK_LAST_SEC, CORNER_MIN_SCALE, CROWNED_MAX, CROWNED_RING, DEFAULT_BLUEPRINT_LABELS, LayerCache, RING_BREAK_SEC, RING_SHARDS, bannerPop, crownedBalls, endSub, endTitle, fillResultLine, mixHex, overlayPlacement, recorderSquare } from "@/components/simulator/blueprintRenderer";
+import { beginHead, emptyHead, endHead } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { BLUEPRINT_CATALOG_IDS, catalogBlueprint, encodeBlueprint, sanitizeBlueprint } from "@/lib/blueprint"; // --- blueprint-catalog-m23 --- (catalogBlueprint)
 import { WALL_HALF } from "@/lib/blueprint/runtime/world";
 import { TilesLayer, crackHash, traceCracks } from "@/components/simulator/tilesRenderer";
@@ -318,15 +319,20 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
   });
 
   // --- review fix (blueprint) --- the HUD keeps clear of the arena, one clock, a HUD frozen at the finish, a link's marker
-  it("puts the title block above the square in a portrait frame, beside it in a landscape one, and on a plate in a square one", () => {
+  it("puts the title block above the square in a portrait frame, and on a plate inside it in a landscape or a square one", () => {
     const blockH = 60;
     const portrait = overlayPlacement(450, 800, recorderSquare(450, 800), blockH, 52);
     expect(portrait.plate).toBe(false);
     expect(portrait.top + blockH).toBeLessThanOrEqual(recorderSquare(450, 800).y0);
     expect(portrait.top).toBeGreaterThanOrEqual(52);
     const landscape = overlayPlacement(800, 450, recorderSquare(800, 450), blockH, 0);
-    expect(landscape.plate).toBe(false);
-    expect(landscape.left + landscape.maxWidth).toBeLessThanOrEqual(recorderSquare(800, 450).x0);
+    // (--- plate-redesign --- the stage shows a wide canvas through the clip's own frame: the bands beside the square are cut off)
+    const wide = recorderSquare(800, 450);
+    expect(landscape.plate).toBe(true);
+    expect(landscape.left).toBeGreaterThanOrEqual(wide.x0);
+    expect(landscape.right).toBeLessThanOrEqual(wide.x0 + wide.side);
+    expect(landscape.left + landscape.maxWidth).toBeLessThanOrEqual(wide.x0 + wide.side);
+    expect(landscape.top).toBeGreaterThanOrEqual(wide.y0);
     expect(overlayPlacement(450, 450, recorderSquare(450, 450), blockH, 0).plate).toBe(true);
   });
 
@@ -504,6 +510,9 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
     expect(view.hud[0].value).toBe(`${whole} s`);
     expect(endSub(view, DEFAULT_BLUEPRINT_LABELS)).toBe(`${whole}.0 s`);
     expect(fillResultLine("DONE IN {time}", view, DEFAULT_BLUEPRINT_LABELS)).toBe(`DONE IN ${whole}.0 s`);
+    beginHead(emptyHead(), undefined, "pl"); // (--- plate-redesign --- the house look: the head block's comma)
+    expect(fillResultLine("DONE IN {time}", view, DEFAULT_BLUEPRINT_LABELS)).toBe(`DONE IN ${whole},0 s`);
+    endHead();
     // the drawn frame says the same: the HUD's clock and the banner's subline
     for (let i = 0; i < 30; i++) engine.update(1000 / 60, 0);
     const { ctx, rec } = fakeContext();

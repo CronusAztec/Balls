@@ -25,7 +25,7 @@ import { DEFAULT_MULTIPLIER_LABELS, MULTIPLIER_DATA_KEYS, drawMultiplierHud, dra
 import { formatMultiplier } from "@/lib/physics/multipliers";
 import { COVERAGE_DONE } from "@/lib/physics/picturePaint";
 import { FrameGate, GLOW_SPRITE_SIZE, PaintTrailLayer, bodySpriteRadius, cacheSprite, drawStringArt } from "./renderBudget"; // --- review fix (performance) ---
-import { liveWorldOf } from "@/lib/simulation/world"; // --- world --- (the fixed world the canvas scales)
+import { remeasuredWorld } from "@/lib/simulation/world"; // --- world --- (the fixed world the canvas scales)
 // --- gerald-faces ---
 import { FaceLayer } from "./faceRenderer";
 import type { CharacterRenderOptions } from "@/lib/character/character";
@@ -130,6 +130,7 @@ import { flFontsLoaded } from "./fightLeague/text";
 import { HOUSE_COLORS, houseBallColor, houseRunColors, linkBaseColors, type RunBase, type RunColors } from "@/lib/houseColors"; // --- plate-redesign ---
 import { CLIP, clipAlpha, clipHair, clipInk, clipLine, clipWaiting, emptyClipPath, houseLookDraws, isHouseLook, noteClipPath } from "@/lib/clipLook";
 import { capitalFirst, clipFont, clipFontsLoaded, clipFontsReady, textFont } from "./clipType";
+import { shrinkHud, shrinkStage, unshrunkX } from "./shrinkStage"; // --- plate-redesign ---
 import { beginHead, counterOfText, drawHead, emptyHead, endHead, handCounter, handHook, handVerdict, headPreview, headStage, publishHead, type HeadCounter, type HeadFrame } from "@/lib/recording/headBlock";
 import { DEFAULT_HOUSE_WORDS, houseCount, houseCountRoom, houseSeconds, type HouseWords } from "./houseEvents"; // --- plate-redesign --- (the loop and pattern modes' countdown to the pattern closing; the music and the loop modes' own labels and verdicts)
 import { HOUSE_HIT_RING, HouseBreakLog, beginHouse, drawHouseHits, drawHousePath, endHouse, houseMatchColor, houseMatchGone, houseMatchSpan, houseRingReach, houseRingsStruck, houseShatterColor, houseSwarmTailFrom, isHouseRingMode } from "./ringHouseRenderer"; // --- plate-redesign --- (the ring family in the house look)
@@ -427,6 +428,11 @@ export interface CanvasHandle {
    * waits for one drawn frame when it did.
    */
   prepareRecording?: () => boolean;
+  /**
+   * --- plate-redesign --- The world x under a pointer at `x` (world px of the visible canvas), where the house look's live
+   * stage draws its picture smaller under the head block's strip: what is steered by hand follows the picture as it is seen.
+   */
+  pictureX?: (x: number) => number;
   /**
    * --- run-verdict --- (round four M3.3) The title of the verdict the canvas drew ("BLUE STAYS IN", "RED WINS!"), "" for none:
    * Mode Lab's end banner, a mode's end banner (the last of the stack) or the verdict plate a mode draws itself (the arenas' winner
@@ -817,6 +823,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   // pixels, and until when it stays off for a recording that is about to start)
   const headOnStageRef = useRef(false);
   const headOffUntilRef = useRef(0);
+  const stageShrinkRef = useRef(1); // (pictureX(): how much smaller the last frame drew its picture)
   /** --- captions --- performance.now() when the current recording started, and the export frame it records into. */
   const clipStartRef = useRef(0);
   /** --- review fix (modes-gerald-odd) --- the camera's slow-motion lag when the recording started (the clip clock subtracts what it adds since). */
@@ -1060,6 +1067,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       headOffUntilRef.current = performance.now() + HEAD_OFF_MS;
       return headOnStageRef.current;
     },
+    pictureX: (x: number) => unshrunkX(x, sizeRef.current.width, stageShrinkRef.current), // --- plate-redesign ---
     noteWallBreak: () => facesRef.current?.noteWallBreak(), // --- gerald-faces ---
     // --- themes
     paintRecordingBackground: (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
@@ -1142,6 +1150,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
     const resize = () => {
       let world: { width: number; height: number };
+      let reshaped = false;
       if (offline) {
         // --- fast-render --- (offline: the engine's world at the export's scale)
         world = { width: offline.worldWidth, height: offline.worldHeight };
@@ -1150,7 +1159,14 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         canvas.height = world.height * scale;
       } else {
         const rect = canvas.getBoundingClientRect();
-        const live = liveWorldOf(rect);
+        // --- kept-world --- a frame without a size (the layout is changing across 1024 px): the canvas, the world and the seed
+        // stay, and the frame's own observer (Simulator.tsx) measures again once it has one. The scale is the kept canvas' own
+        const live = remeasuredWorld(rect, measuredSizeRef.current);
+        if (!live) {
+          scale = canvas.height / sizeRef.current.height;
+          return;
+        }
+        reshaped = live.changed;
         world = { width: live.width, height: live.height };
         scale = dpr * live.scale;
         canvas.width = Math.round(rect.width * dpr);
@@ -1163,9 +1179,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (canvas.dataset.world !== `${world.width}x${world.height}`) canvas.dataset.world = `${world.width}x${world.height}`; // for tools and the smoke test
         // --- review fix (modes-rhythm) --- a new world after the first measurement (the frame's shape changed – a window resize
         // only rescales the drawing) invalidates a found seed
-        const last = measuredSizeRef.current;
-        measuredSizeRef.current = world;
-        if (last && (Math.abs(last.width - world.width) > 0.5 || Math.abs(last.height - world.height) > 0.5)) onSizeChangeRef.current?.(world.width, world.height);
+        measuredSizeRef.current = scale > 0 ? world : null; // (--- kept-world --- a frame not laid out yet is no measurement)
+        if (reshaped) onSizeChangeRef.current?.(world.width, world.height);
       }
     };
     resize();
@@ -1606,6 +1621,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       paintFrame(now, frameMs, p, false, orbDrawStart);
     };
     // --- end slow-motion --- (offline)
+
+    /** The page's background round this canvas' picture: in an export's bars, and in the strip and at the sides of the live stage's smaller picture (--- plate-redesign --- shrinkStage.ts). */
+    const paintGround = (c: CanvasRenderingContext2D, width: number, height: number, crop: RecordingCrop) => {
+      bgPainter().paintExport(c, width, height, crop, backgroundLook());
+      if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
+      if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
+    };
 
     const draw = (ts?: number) => {
       const now = offline ? offline.now() : (ts ?? performance.now()); // --- fast-render --- (offline: the export's clock) --- review fix (performance) --- (the rAF timestamp: vsync-aligned)
@@ -3017,7 +3039,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // --- plate-redesign --- (Bullseye's first shot is one of several and Brick Smash's ball one of a crowd to come: no last
         // line, no lone tail and no launch ring for either)
         const houseCrowd = bullseyeView !== null || brView !== null;
-        if (!houseCrowd && balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
+        // (the escape replay shows the ball's last way itself: nothing is noted from it, and the line and its disc wait for its end)
+        if (replay) {
+          // (the path stays as the run left it)
+        } else if (!houseCrowd && balls.length === 1 && !pfView /* (Perfect Fit's anchor ball is not drawn: no last line, no tail, no launch ring) */) noteClipPath(housePath, balls[0].x, balls[0].y, engine.getElapsedMs(), 0.25 * Math.min(size.width, size.height), houseVerdict);
         else if (balls.length > 1 || (!houseVerdict && engine.getElapsedMs() < (housePath.ms[housePath.ms.length - 1] ?? 0))) housePath.x.length = housePath.y.length = housePath.ms.length = 0;
         // --- plate-redesign --- (the pattern modes – Circle Illusion, Wave Tank, Sand Plate, Drawing Machines – draw their own
         // bodies, or none: the engine's ball there leaves no last line, no tail and no launch ring)
@@ -3026,7 +3051,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         // (full at its new end and fading towards its old one, at most 1.35 sides long, and ending in the ball's disc where
         // the ball left the picture: a line, not a scribble; ringHouseRenderer.ts)
         if (balls.length === 1) housePathRadius = balls[0].radius;
-        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() && !journeyView /* (Paint's still is its painting, Grow's the full disc, Lines' its string art, the Journey's the ball in its lit door) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
+        if (houseVerdict && houseLook && housePath.x.length > 1 && !engine.isPaintMode() && !isGrow && !engine.isLinesMode() && !journeyView && !replay /* (Paint's still is its painting, Grow's the full disc, Lines' its string art, the Journey's the ball in its lit door) */ && !arenaView && !sbView && !tyView && !lcView /* (a contest between sides: its still is the ground the winner kept) */ && !mazeView /* (Maze: the ways through it are the lines) */) drawHousePath(ctx, housePath, housePathColor || CLIP.vermilion, houseLook, cx, cy, housePathRadius);
         // the feed's strength (houseFeed.ts): a lone ball's way for its longer tail, and its launch as one 3 px ring from
         // where it entered, so the first event of a clip is its first frame; a swarm keeps the engine's tails
         const tailMs = engine.getElapsedMs();
@@ -4942,24 +4967,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           const headOff = !offline && performance.now() < headOffUntilRef.current;
           const stage = !offline && !recordingRef.current && !obstacleEditingRef.current && !headOff ? headStage(size.width, size.height, sq, cy) : null;
           headOnStageRef.current = false;
-          if (stage) {
-            const w = canvas.width * stage.shrink;
-            const h = canvas.height * stage.shrink;
-            const x = (canvas.width - w) / 2;
-            const y = canvas.height - h;
-            ctx.save();
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.globalAlpha = 1;
-            ctx.globalCompositeOperation = "source-over";
-            ctx.shadowBlur = 0;
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, y, w, h);
-            ctx.fillStyle = p.backgroundColor;
-            ctx.fillRect(0, 0, canvas.width, Math.ceil(y));
-            ctx.fillRect(0, Math.floor(y), Math.ceil(x), canvas.height - Math.floor(y));
-            ctx.fillRect(Math.floor(x + w), Math.floor(y), canvas.width - Math.floor(x + w), canvas.height - Math.floor(y));
-            ctx.restore();
+          stageShrinkRef.current = 1;
+          if (stage && canvas.width > 0 && canvas.height > 0 /* (a canvas without a size cannot be copied) */) {
+            shrinkStage(ctx, canvas, stage.shrink, paintGround);
+            stageShrinkRef.current = stage.shrink;
             ctx.save();
             ctx.globalAlpha = 1;
             drawHead(ctx, block, stage.geometry);
@@ -4979,6 +4990,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           setCanvasData("head", `${block.verdict ? block.verdict.text : block.hook}|${block.counter ? [block.counter.label ?? "", block.counter.value, block.counter.unit ?? ""].join(";") : block.note}`);
         } else {
           headOnStageRef.current = false;
+          stageShrinkRef.current = 1;
           clearRingData("head"); // (the helper that takes a data-* attribute off)
         }
       }
@@ -4990,7 +5002,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         liveSquare.side = sq;
         const recording = recordingRef.current;
         const titleInset = !recording && (size.width - sq) / 2 < 170 ? 52 : 0;
-        hud.topBand(Math.max(modeTopHud, headBottom)); // (--- plate-redesign --- the head block previewed over the square)
+        hud.topBand(modeTopHud);
         if (teamLayer.isActive() && teamLayer.scoreboardRect(ctx, size.width, size.height, teamInset, liveBoard)) hud.block(liveBoard.x, liveBoard.y, liveBoard.w, liveBoard.h);
         if (arenaView?.field) hud.topBand(liveSquare.y0 + HUD_BAND * sq);
         // --- fl-card-badge --- (round two, B7b) the end card up: the card, the boxes and the fan-made line as blocks, so the badge takes
@@ -5060,6 +5072,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
             noteEdgeText(hud, cx, liveEdge, p.topText, p.bottomText, loopHudRef.current && exportSize.height <= exportSize.width ? sq : 0 /* --- hud-room --- */);
           } else noteEdgeText(hud, cx, edgeLines, p.topText, p.bottomText);
         }
+        // --- plate-redesign --- the words above lie in the picture: where the stage drew it smaller, they went with it. The head block's
+        // own strip (or its preview over the square) is reported as it lies
+        shrinkHud(hud, canvas.width, canvas.height, stageShrinkRef.current);
+        if (headBottom > 0) hud.topBand(headBottom);
         if (!offline) {
           liveFrame.nowMs = now;
           if (exportSize) {
@@ -5102,11 +5118,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         loopHudPicture: () => Math.abs(loopHudPictureRef.current), // --- hud-room ---
         hud: () => liveHud, // --- low-findings --- (the HUD the last frame reported, in canvas px)
         stepOnce: realTimeStepper.step, // --- slow-motion --- (a driver that paces the steps with the switch off: one whole step, its time scale)
-        paintBackground: (c, width, height, crop) => {
-          bgPainter().paintExport(c, width, height, crop, backgroundLook());
-          if (engine.isFightLeagueMode()) flLayer.paintExportBackdrop(c, width, height, crop); // --- fl-overhaul --- (Stage 3) the stage in the bars, the 9:16 plates
-          if (engine.isBeatMachineMode()) machineLayer.paintExportBackdrop(c, width, height); // --- stage-fill --- (round two, B8) Beat Machines' stage in the bars
-        },
+        paintBackground: paintGround,
         ready: () => {
           const pics = picturesRef.current;
           return clipFontsLoaded() /* --- plate-redesign --- (the clip's faces: no first frame in a stand-in face) */ && (!pics.ballImage || imageLoadedRef.current) && (!pics.paintPicture || !!paintImageRef.current) && (!pics.backgroundImage || !!bgImageRef.current) && (!engine.isFightLeagueMode() || flFontsLoaded()); // (--- fl-overhaul --- Fight League's fonts)

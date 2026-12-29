@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { buttonClass } from "@/components/ui/Button";
-import { inputClass } from "@/components/ui/Field";
+import CopyButton from "@/components/site/CopyButton";
+import PageField, { fieldError, focusField, pageInputClass, pageTextareaClass } from "@/components/site/PageField";
 import { IconCheck, IconWarning } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { isEmail, isReceiptRef, nextClaimPoll, parseClaimParams, pricingReturnUrl, type BillingClient } from "@/lib/billing/api";
@@ -32,12 +33,13 @@ import { siteBaseUrl, useBilling, useLicenseRenewal, useStoredReceipt } from "./
  * --- plate-redesign --- No cards: the claim is a notice (a surface step and a control border, radius 4, one sentence with
  * its state's colour), a receipt reference is a ruled line, the licence is its sentence with its actions under it, and the
  * forms' fields and buttons are 44 px high, as a page's are. Nothing pulses while a claim waits: the sentence says it.
+ * What is wrong with a field stands under that field, which takes the focus; what the backend refused stands by the button.
  */
 
 /** "until <date>": the paid period's end of a licence that expires at `expMs`, in the page's language. */
 const until = (expMs: number, locale: string) => formatLicenseDate(paidUntilMs(expMs), locale);
 
-/** Why a licence the backend sent could not be installed, in words. */
+/** Why a licence could not be installed, a sentence of its own. (Only what the billing server says stands behind "could not be …:".) */
 function licenseErrorText(t: ReturnType<typeof useTranslations>, error: LicenseError): string {
   return t(`licenseError.${error}`);
 }
@@ -48,26 +50,6 @@ export function PricingTestMode() {
   return testMode ? <TestModeNote className="mt-6 max-w-[42rem]" /> : null;
 }
 
-/** Copies `text`, saying "Copied" on the button for a moment. */
-function CopyButton({ text, label, testId }: { text: string; label: string; testId?: string }) {
-  const t = useTranslations("Billing");
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard unavailable: the text is on screen to select */
-    }
-  };
-  return (
-    <button type="button" className={buttonClass({ variant: "ghost", size: "sm" })} onClick={() => void copy()} data-testid={testId}>
-      {copied ? t("manage.copied") : label}
-    </button>
-  );
-}
-
 /** A receipt reference on screen – to restore the purchase on another device or in the desktop app – with Copy. */
 function ReceiptReference({ value, hint, testId }: { value: string; hint: string; testId: string }) {
   const t = useTranslations("Billing");
@@ -76,7 +58,7 @@ function ReceiptReference({ value, hint, testId }: { value: string; hint: string
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm text-ink-2">{t("manage.reference")}</span>
         <code className="num min-w-0 break-all text-sm text-ink select-all">{value}</code>
-        <CopyButton text={value} label={t("manage.copyRef")} testId={`${testId}-copy`} />
+        <CopyButton text={value} label={t("manage.copyRef")} copied={t("manage.copied")} testId={`${testId}-copy`} />
       </div>
       <p className="mt-1 text-xs leading-relaxed text-ink-3">{hint}</p>
     </div>
@@ -121,7 +103,7 @@ export function ClaimPanel() {
       if (!alive) return;
       // a failure keeps the reference on screen too: Restore asks for it
       if (!r.ok) {
-        setState({ kind: "failed", message: r.message, ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: r.message }), ref });
         return;
       }
       const answer = r.value;
@@ -139,7 +121,7 @@ export function ClaimPanel() {
       }
       if (answer.kind !== "token") {
         // a refusal: any error but the rate limit (a pending answer never gets here: it asks again or times out above)
-        setState({ kind: "failed", message: answer.kind === "error" ? answer.message || answer.error : answer.kind, ref });
+        setState({ kind: "failed", message: t("claim.failed", { message: answer.kind === "error" ? answer.message || answer.error : answer.kind }), ref });
         return;
       }
       const installed = await getEntitlementStore().install(answer.token, { provider, ref });
@@ -185,7 +167,7 @@ export function ClaimPanel() {
         : state.kind === "success"
           ? t("claim.success", { date: until(state.until, locale) })
           : state.kind === "failed"
-            ? t("claim.failed", { message: state.message })
+            ? state.message
             : state.kind === "timeout"
               ? t("claim.timeout")
               : t("claim.notConfigured");
@@ -262,6 +244,7 @@ export function LicencePanel() {
   const manageStripe = provider === "stripe" || receipt?.provider === "stripe";
   const managePaypal = provider === "paypal" || receipt?.provider === "paypal";
   const openPortal = async () => {
+    if (busy) return;
     if (!client || !email) {
       setNote(t("pay.notConfigured"));
       return;
@@ -306,7 +289,7 @@ export function LicencePanel() {
         {email && <p className="mt-1 text-[0.9375rem] text-ink-2">{t(view.kind === "pro" ? "manage.email" : "manage.lapsedEmail", { email })}</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {manageStripe && (
-            <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => void openPortal()} disabled={busy} data-testid="billing-manage">
+            <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => void openPortal()} aria-disabled={busy || undefined} data-testid="billing-manage">
               {busy ? t("manage.opening") : t("manage.stripe")}
             </button>
           )}
@@ -341,7 +324,8 @@ export function LicencePanel() {
   );
 }
 
-type RestoreState = { kind: "idle" } | { kind: "working" } | { kind: "success"; until: number } | { kind: "failed"; message: string };
+/** (`field`: the message is about that field and stands under it) */
+type RestoreState = { kind: "idle" } | { kind: "working" } | { kind: "success"; until: number } | { kind: "failed"; message: string; field?: "email" | "ref" };
 
 /** Restore purchase: the checkout email and the receipt reference → this browser's licence. */
 export function RestoreForm() {
@@ -360,12 +344,15 @@ export function RestoreForm() {
   }, [knownEmail]);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (state.kind === "working") return;
     if (!isEmail(email)) {
-      setState({ kind: "failed", message: t("email.invalid") });
+      setState({ kind: "failed", message: t("email.invalid"), field: "email" });
+      focusField(`${id}-email`);
       return;
     }
     if (!isReceiptRef(ref)) {
-      setState({ kind: "failed", message: t("restore.refInvalid") });
+      setState({ kind: "failed", message: t("restore.refInvalid"), field: "ref" });
+      focusField(`${id}-ref`);
       return;
     }
     if (!client) {
@@ -375,11 +362,11 @@ export function RestoreForm() {
     setState({ kind: "working" });
     const r = await client.restore(email, ref);
     if (!r.ok) {
-      setState({ kind: "failed", message: r.message });
+      setState({ kind: "failed", message: t("restore.failed", { message: r.message }) });
       return;
     }
     if (r.value.kind !== "token") {
-      setState({ kind: "failed", message: r.value.kind === "error" ? r.value.message || r.value.error : r.value.kind });
+      setState({ kind: "failed", message: t("restore.failed", { message: r.value.kind === "error" ? r.value.message || r.value.error : r.value.kind }) });
       return;
     }
     const provider = decodeLicense(r.value.token)?.payload?.provider ?? null;
@@ -391,25 +378,51 @@ export function RestoreForm() {
     track("restore", { via: "email_ref" }); // --- analytics --- (README "Analytics events")
     setState({ kind: "success", until: installed.payload.exp * 1000 });
   };
+  const wrong = (field: "email" | "ref") => (state.kind === "failed" && state.field === field ? state.message : null);
+  const edited = (field: "email" | "ref") => {
+    if (wrong(field)) setState({ kind: "idle" });
+  };
   return (
     <form onSubmit={(e) => void submit(e)} className="max-w-[42rem] space-y-4" data-testid="billing-restore" data-restore-state={state.kind} noValidate>
       <p className="text-base leading-[1.5] text-ink-2">{t("restore.intro")}</p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <label htmlFor={`${id}-email`} className="text-sm font-medium text-ink-2">
-            {t("email.label")}
-          </label>
-          <input id={`${id}-email`} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t("email.placeholder")} className={cx(inputClass, "min-h-11 text-base")} data-testid="billing-restore-email" />
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor={`${id}-ref`} className="text-sm font-medium text-ink-2">
-            {t("restore.ref")}
-          </label>
-          <input id={`${id}-ref`} type="text" autoComplete="off" spellCheck={false} value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t("restore.refPlaceholder")} className={cx(inputClass, "num min-h-11 text-base")} data-testid="billing-restore-ref" />
-        </div>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+        <PageField label={t("email.label")} htmlFor={`${id}-email`} error={wrong("email")}>
+          <input
+            id={`${id}-email`}
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              edited("email");
+            }}
+            placeholder={t("email.placeholder")}
+            className={pageInputClass}
+            data-testid="billing-restore-email"
+            {...fieldError(`${id}-email`, wrong("email"))}
+          />
+        </PageField>
+        <PageField label={t("restore.ref")} htmlFor={`${id}-ref`} error={wrong("ref")}>
+          <input
+            id={`${id}-ref`}
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            value={ref}
+            onChange={(e) => {
+              setRef(e.target.value);
+              edited("ref");
+            }}
+            placeholder={t("restore.refPlaceholder")}
+            className={cx(pageInputClass, "num")}
+            data-testid="billing-restore-ref"
+            {...fieldError(`${id}-ref`, wrong("ref"))}
+          />
+        </PageField>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} disabled={state.kind === "working"} data-testid="billing-restore-submit">
+        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} aria-disabled={state.kind === "working" || undefined} data-testid="billing-restore-submit">
           {state.kind === "working" ? t("restore.working") : t("restore.submit")}
         </button>
         {state.kind === "success" && (
@@ -423,9 +436,9 @@ export function RestoreForm() {
             {t("claim.backToSetup")}
           </a>
         )}
-        {state.kind === "failed" && (
+        {state.kind === "failed" && !state.field && (
           <p className="text-sm text-danger" role="status">
-            {t("restore.failed", { message: state.message })}
+            {state.message}
           </p>
         )}
       </div>
@@ -433,7 +446,7 @@ export function RestoreForm() {
   );
 }
 
-type PasteState = { kind: "idle" } | { kind: "working" } | { kind: "success"; until: number } | { kind: "failed"; message: string };
+type PasteState = { kind: "idle" } | { kind: "working" } | { kind: "success"; until: number } | { kind: "failed"; message: string; field: boolean };
 
 /**
  * Paste a licence key: a key copied on another device ("Copy licence key") or taken into the desktop app goes in here and is
@@ -447,43 +460,50 @@ export function PasteKeyForm() {
   const [state, setState] = useState<PasteState>({ kind: "idle" });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (state.kind === "working") return;
     const token = key.trim();
     if (!token) {
-      setState({ kind: "failed", message: t("paste.empty") });
+      setState({ kind: "failed", message: t("paste.empty"), field: true });
+      focusField(`${id}-key`);
       return;
     }
     setState({ kind: "working" });
     const installed = await getEntitlementStore().install(token);
     if (!installed.ok) {
-      setState({ kind: "failed", message: licenseErrorText(t, installed.error) });
+      // (a site that cannot check licences says nothing about the key itself)
+      const field = installed.error !== "key";
+      setState({ kind: "failed", message: installed.error === "malformed" || installed.error === "payload" ? t("paste.damaged") : licenseErrorText(t, installed.error), field });
+      if (field) focusField(`${id}-key`);
       return;
     }
     setKey("");
     track("restore", { via: "key" }); // --- analytics --- (a licence key pasted from another device)
     setState({ kind: "success", until: installed.payload.exp * 1000 });
   };
+  const wrong = state.kind === "failed" && state.field ? state.message : null;
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-10 max-w-[42rem] space-y-3 border-t border-line pt-8" data-testid="billing-paste" data-paste-state={state.kind} noValidate>
       <h3 className="type-h3 text-ink">{t("paste.title")}</h3>
       <p className="text-[0.9375rem] leading-[1.47] text-ink-2">{t("paste.intro")}</p>
-      <div className="space-y-1.5">
-        <label htmlFor={`${id}-key`} className="text-sm font-medium text-ink-2">
-          {t("paste.label")}
-        </label>
+      <PageField label={t("paste.label")} htmlFor={`${id}-key`} error={wrong}>
         <textarea
           id={`${id}-key`}
           rows={3}
           autoComplete="off"
           spellCheck={false}
           value={key}
-          onChange={(e) => setKey(e.target.value)}
+          onChange={(e) => {
+            setKey(e.target.value);
+            if (wrong) setState({ kind: "idle" });
+          }}
           placeholder={t("paste.placeholder")}
-          className={cx(inputClass, "num h-auto min-h-20 resize-y py-2 text-xs leading-relaxed break-all")}
+          className={cx(pageTextareaClass, "num min-h-20 break-all")}
           data-testid="billing-paste-key"
+          {...fieldError(`${id}-key`, wrong)}
         />
-      </div>
+      </PageField>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} disabled={state.kind === "working"} data-testid="billing-paste-submit">
+        <button type="submit" className={buttonClass({ variant: "secondary", size: "lg" })} aria-disabled={state.kind === "working" || undefined} data-testid="billing-paste-submit">
           {state.kind === "working" ? t("paste.working") : t("paste.submit")}
         </button>
         {state.kind === "success" && (
@@ -492,9 +512,9 @@ export function PasteKeyForm() {
             {t("paste.success", { date: until(state.until, locale) })}
           </p>
         )}
-        {state.kind === "failed" && (
+        {state.kind === "failed" && !state.field && (
           <p className="text-sm text-danger" role="status">
-            {t("paste.failed", { message: state.message })}
+            {state.message}
           </p>
         )}
       </div>

@@ -19,7 +19,7 @@ import PlayLink from "./PlayLink"; // --- play-on-arrival ---
  * --- play-on-arrival --- (round two C2) a plate plays its run as the studio opens (PlayLink, lib/playOnArrival.ts).
  * The TikTok guide ends with this section too (--- guide-looks ---).
  */
-export default function HomeGallery() {
+export default function HomeGallery({ more }: { more?: React.ReactNode }) {
   const t = useTranslations("Gallery");
   const locale = useLocale();
   const lang = hasLocale(routing.locales, locale) ? locale : routing.defaultLocale;
@@ -36,6 +36,8 @@ export default function HomeGallery() {
             {t("homeAll")}
             <IconArrowRight size={16} />
           </Link>
+          {/* (a second way on, on a line of its own: the TikTok guide's link to the modes) */}
+          {more && <div>{more}</div>}
         </div>
         <ul className="home-main grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9" data-testid="home-gallery-row">
           {presets.map((preset) => (
