@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { Searchable, Slider, Toggle, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
+import { houseSideNames } from "../sideHouse"; // --- plate-redesign ---
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { SB_PALETTE, SB_RULES, SB_STYLES, type SbRule, type SbStyle } from "@/lib/physics/modes/stringBattle";
 import StringCircleSection, { STRING_CIRCLE_KEYS } from "./StringCircleSection"; // --- string-circle ---
@@ -48,6 +50,7 @@ const STYLE_OPTIONS: Record<SbStyle, { labelKey: string; hintKey: string }> = {
  * and HUD follow live). A team roster (Teams & Scoreboard) gives the first balls its colours and names.
  */
 export default function StringBattleSection({ t, search, matches, settings: s, update }: StringBattleSectionProps) {
+  const sides = houseSideNames(s, 8, useTranslations("Simulator")("canvasHouseSideNames")); // --- plate-redesign --- (the clip's own names)
   const all = !!search;
   const rosterBalls = Math.min(s.teams.length, s.sbBalls);
   // --- string-circle --- the circle style always cuts, keeps its own fans and draws no warning badge: those controls are the other styles'
@@ -118,7 +121,7 @@ export default function StringBattleSection({ t, search, matches, settings: s, u
       <Slider t={t} search={search} matches={matches} labelKey="sbBalls" tipKey="sbBallsTip" value={s.sbBalls} range={RANGES.sbBalls} onChange={(v) => update({ sbBalls: v })} display={String(s.sbBalls)} />
       {!search && !circle && (
         <p className="text-xs text-ink-3 leading-relaxed" data-testid="string-battle-palette">
-          {rosterBalls > 0 ? t("sbRosterNote", { count: rosterBalls, balls: s.sbBalls }) : t("sbPaletteNote", { names: SB_PALETTE.slice(0, s.sbBalls).map((p) => p.name).join(" · ") })}
+          {rosterBalls > 0 ? t("sbRosterNote", { count: rosterBalls, balls: s.sbBalls }) : t("sbPaletteNote", { names: (sides ?? SB_PALETTE.map((p) => p.name)).slice(0, s.sbBalls).join(" · ") })}
         </p>
       )}
       {(!strings || all) && <Slider t={t} search={search} matches={matches} labelKey="sbLives" tipKey="sbLivesTip" value={s.sbLives} range={RANGES.sbLives} onChange={(v) => update({ sbLives: v })} display={String(s.sbLives)} /> /* --- string-battle-alive --- (the lives rule's) */}

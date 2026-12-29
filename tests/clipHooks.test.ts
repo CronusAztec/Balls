@@ -171,11 +171,11 @@ describe("the reader (lib/loop/hud.ts loopHudHouseWords)", () => {
     expect(loopHudHouseLine("")).toBe("");
   });
 
-  it("is wired in the page and the canvas: the page hands the hook over only while no title is typed, the canvas draws it in the house look only", () => {
+  it("is wired in the page and the canvas: the page hands over the hook and the title that was typed, the canvas draws it in the house look only", () => {
     const page = read("src/components/simulator/Simulator.tsx");
-    expect(page).toContain("if (!loopHudWords || s.loopHudTitle) return loopHudWords;");
+    expect(page).toContain("if (!loopHudWords) return loopHudWords;");
     expect(page).toContain("const key = `ClipHooks.${s.mode}`;");
-    expect(page).toContain('return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle } };');
+    expect(page).toContain('return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle, title: s.loopHudTitle } };');
     const canvas = read("src/components/simulator/Canvas.tsx");
     expect(canvas).toContain("const words = loopHudHouseWords(hudSpec, hudFrame);");
     expect(canvas).toContain("handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));");

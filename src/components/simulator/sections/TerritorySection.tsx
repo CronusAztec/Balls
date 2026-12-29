@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
+import { houseSideColor, houseSideNames } from "../sideHouse"; // --- plate-redesign ---
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { TY_PALETTE, TY_POWERS, parseTyPowers, serializeTyPowers, territoryClipSec, territoryRows, type TyPower } from "@/lib/physics/modes/territory";
 
@@ -41,8 +43,10 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
     next[team] = power;
     update({ tyPowers: serializeTyPowers(next) });
   };
-  const teamName = (team: number) => (team < s.teams.length ? s.teams[team].name || t("tyTeamN", { n: team + 1 }) : TY_PALETTE[team].name);
-  const teamColor = (team: number) => (team < s.teams.length ? s.teams[team].color : TY_PALETTE[team].color);
+  // --- plate-redesign --- in the house look a side goes by the clip's colour and its name
+  const sides = houseSideNames(s, 4, useTranslations("Simulator")("canvasHouseSideNames"));
+  const teamName = (team: number) => (team < s.teams.length ? s.teams[team].name || t("tyTeamN", { n: team + 1 }) : sides ? sides[team] : TY_PALETTE[team].name);
+  const teamColor = (team: number) => (team < s.teams.length ? s.teams[team].color : sides ? houseSideColor(team, null) : TY_PALETTE[team].color);
   const used = new Set(powers.slice(0, teams));
   return (
     <div className="space-y-3 pt-2" data-testid="territory-section">
@@ -62,7 +66,7 @@ export default function TerritorySection({ t, search, matches, settings: s, upda
           </div>
           {!search && (
             <p className="text-xs text-ink-3 leading-relaxed" data-testid="territory-teams-note">
-              {s.teams.length > 0 ? t("tyRosterNote", { count: Math.min(s.teams.length, teams), teams }) : t("tyPaletteNote", { names: TY_PALETTE.slice(0, teams).map((p) => p.name).join(" · ") })}
+              {s.teams.length > 0 ? t("tyRosterNote", { count: Math.min(s.teams.length, teams), teams }) : t("tyPaletteNote", { names: (sides ?? TY_PALETTE.map((p) => p.name)).slice(0, teams).join(" · ") })}
             </p>
           )}
         </div>

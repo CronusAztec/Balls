@@ -32,7 +32,7 @@ export default function RiggedSection({ t, search, matches: matchesOwn, settings
   const group = !!search && matchesOwn("riggedGroup");
   const matches: Matcher = group ? () => true : matchesOwn;
   const count = effectiveBallCount(s);
-  const names = teamChoiceNames(s, (kind, n) => root(kind === "team" ? "Rigged.teamN" : "Rigged.ballN", { n }));
+  const names = teamChoiceNames(s, (kind, n) => root(kind === "team" ? "Rigged.teamN" : "Rigged.ballN", { n }), undefined, root("Simulator.canvasHouseSideNames") /* --- plate-redesign --- (the clip's own names) */);
   const winnerPlays = (WINNER_MODES.includes(s.mode) || BATTLE_WINNER_MODES.includes(s.mode)) /* --- odd-string-battle --- */ && count >= 2;
   const winner = s.forcedWinner >= 0 && s.forcedWinner < count ? s.forcedWinner : -1;
   const body = (

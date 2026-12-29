@@ -4200,7 +4200,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         const hudFrame = loopHudFrame(hudSpec, loopHudCount(engine));
         const words = loopHudHouseWords(hudSpec, hudFrame);
         handHook(capitalFirst(words.hook, hudSpec.locale), words.alpha, capitalFirst(loopHudHouseLine(words.sub), hudSpec.locale));
-        if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own)
+        if (hudSpec.house && !hudSpec.house.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS)); // (Circle Illusion's rings and nested circles hide nothing: a hook of their own, while no title is typed)
         if (hudFrame.counter) handCounter(hudFrame.counter);
       }
       // --- ring-escape --- Classic's time in the ring: "ring k: t s" in the loop HUD's amber counter style under the rings (inside

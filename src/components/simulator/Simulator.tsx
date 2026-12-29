@@ -928,9 +928,9 @@ export default function Simulator() {
   // message `ClipHooks.<modeId>`; a mode without one shows none) and only a typed subtitle. The other looks keep the words
   // above (lib/loop/hud.ts `loopHudHouseWords()`).
   const loopHudSpec = useMemo<LoopHudSpec | null>(() => {
-    if (!loopHudWords || s.loopHudTitle) return loopHudWords;
+    if (!loopHudWords) return loopHudWords;
     const key = `ClipHooks.${s.mode}`;
-    return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle } };
+    return { ...loopHudWords, house: { hook: t.has(key) ? t(key) : "", sub: s.loopHudSubtitle, title: s.loopHudTitle } };
   }, [loopHudWords, s.loopHudTitle, s.loopHudSubtitle, s.mode, t]);
   const loopHudRef = useRef({ spec: loopHudSpec, locale: hudLocale });
   loopHudRef.current = { spec: loopHudSpec, locale: hudLocale };
@@ -2365,7 +2365,7 @@ export default function Simulator() {
   // --- low-findings-2 --- the chaos fan run backwards only splits on its forward run: a later "Splits at" is said, never searched
   const divergeLatestSec = s.mode === "doublePendulum" && s.dpFan ? fanSplitLatestSec(s, ESCAPE_AT_TOLERANCE_SEC) : null;
   const divergeUnreachable = divergeTargetUnreachable(finderOutcome, findEscapeAt, divergeLatestSec);
-  const winnerNames = teamChoiceNames(s, (kind, n) => t(kind === "team" ? "Rigged.teamN" : "Rigged.ballN", { n }), t("Rigged.challengers") /* --- fl-overhaul --- (Stage 5: a boss rush's side 1) */);
+  const winnerNames = teamChoiceNames(s, (kind, n) => t(kind === "team" ? "Rigged.teamN" : "Rigged.ballN", { n }), t("Rigged.challengers") /* --- fl-overhaul --- (Stage 5: a boss rush's side 1) */, t("Simulator.canvasHouseSideNames") /* --- plate-redesign --- (the clip's own names) */);
   const findWinnerTeam = Math.max(0, Math.min(findWinner, winnerNames.length - 1));
   const outcomeText = { duration: findDuration, escapeAt: findEscapeAt, winnerName: winnerNames[findWinnerTeam] ?? "", barSec: barSeconds(s.bpm) /* --- loop-foundation --- (fill on a bar line) */, count: findCount /* --- brick-rebuild --- (the fewest balls) */ };
   const riggedNote = [s.neverEscape && neverEscapeApplies(s.mode) ? t("Rigged.noteNeverEscape") : "", forcedWinnerApplies(s.mode, ballCount, s.forcedWinner, s.neverEscape) ? t(s.mode === "landClaim" ? "Rigged.noteFavoured" /* --- land-claim --- (honest steering: the favourite, not a certainty) */ : flShow && flShow !== "single" ? "Rigged.noteShow" /* --- fl-overhaul --- (Stage 5: the format named) */ : "Rigged.noteWinner", { name: winnerNames[s.forcedWinner] ?? "", format: flShow && flShow !== "single" ? t(`Rigged.showFormat_${flShow}`) : "" }) : ""].filter(Boolean).join(" · ");

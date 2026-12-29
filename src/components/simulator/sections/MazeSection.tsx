@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { Searchable, Slider, Toggle, segBox, segCell, ColorRow, type Matcher, type Translate } from "../ControlPrimitives";
+import { houseSideNames } from "../sideHouse"; // --- plate-redesign ---
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
 import { mazeRowsFor } from "@/lib/physics/mazeGrid";
 import { DEFAULT_MAZE_SETTINGS, MZ_BRAINS, MZ_HANDS, MZ_PALETTE, type MazeBrain, type MazeHand } from "@/lib/physics/modes/maze";
@@ -36,6 +38,7 @@ const HAND_OPTIONS: Record<MazeHand, string> = { left: "mzHandLeft", right: "mzH
  * balls its colours and names.
  */
 export default function MazeSection({ t, search, matches, settings: s, update }: MazeSectionProps) {
+  const sides = houseSideNames(s, 8, useTranslations("Simulator")("canvasHouseSideNames")); // --- plate-redesign --- (the clip's own names)
   const all = !!search;
   const rows = mazeRowsFor(s.mzCols);
   const rosterBalls = Math.min(s.teams.length, s.mzBalls, 6);
@@ -82,7 +85,7 @@ export default function MazeSection({ t, search, matches, settings: s, update }:
       <Slider t={t} search={search} matches={matches} labelKey="mzBalls" tipKey="mzBallsTip" value={s.mzBalls} range={RANGES.mzBalls} onChange={(v) => update({ mzBalls: v })} display={String(s.mzBalls)} />
       {!search && (
         <p className="text-xs text-ink-3 leading-relaxed" data-testid="maze-palette">
-          {rosterBalls > 0 ? t("mzRosterNote", { count: rosterBalls, balls: s.mzBalls }) : t("mzPaletteNote", { names: MZ_PALETTE.slice(0, s.mzBalls).map((p) => p.name).join(" · ") })}
+          {rosterBalls > 0 ? t("mzRosterNote", { count: rosterBalls, balls: s.mzBalls }) : t("mzPaletteNote", { names: (sides ?? MZ_PALETTE.map((p) => p.name)).slice(0, s.mzBalls).join(" · ") })}
         </p>
       )}
       <Slider t={t} search={search} matches={matches} labelKey="mzCols" tipKey="mzColsTip" value={s.mzCols} range={RANGES.mzCols} onChange={(v) => update({ mzCols: v })} display={`${s.mzCols} × ${rows}`} />

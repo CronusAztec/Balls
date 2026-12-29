@@ -619,8 +619,8 @@ describe("the head block's words", () => {
       }
     }
     expect(illusionHouseHook("rings", {})).toBe("");
-    // (a typed title is the visitor's: the spec has no house words then)
-    expect(canvasSource).toContain("if (hudSpec.house && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS));");
+    // (a typed title is the visitor's: the page hands it over in `house.title`, and the type's own hook never replaces it)
+    expect(canvasSource).toContain("if (hudSpec.house && !hudSpec.house.title?.trim() && illusionView) handHook(illusionHouseHook(illusionView.type, labelsRef.current ?? DEFAULT_LABELS));");
   });
 
   it("counts the rings down to the moment their balls are back in line", () => {
