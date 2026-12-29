@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { buttonClass } from "@/components/ui/Button";
+import { buttonClass, type ButtonVariant } from "@/components/ui/Button";
 
 /*
- * --- plate-redesign --- A quiet button that copies a text and says so for a moment: a receipt reference (the pricing page)
+ * --- plate-redesign --- A small button that copies a text and says so for a moment: a receipt reference (the pricing page)
  * and the press page's descriptions. It gets its words as props, so a static page needs no client messages for it.
  */
-export default function CopyButton({ text, label, copied, describedBy, testId, className }: { text: string; label: string; copied: string; describedBy?: string; testId?: string; className?: string }) {
+export default function CopyButton({ text, label, copied, describedBy, testId, variant = "ghost", className }: { text: string; label: string; copied: string; describedBy?: string; testId?: string; variant?: ButtonVariant; className?: string }) {
   const [done, setDone] = useState(false);
   const copy = async () => {
     try {
@@ -19,7 +19,7 @@ export default function CopyButton({ text, label, copied, describedBy, testId, c
     }
   };
   return (
-    <button type="button" className={buttonClass({ variant: "ghost", size: "sm", className })} onClick={() => void copy()} aria-describedby={describedBy} data-testid={testId}>
+    <button type="button" className={buttonClass({ variant, size: "sm", className })} onClick={() => void copy()} aria-describedby={describedBy} data-testid={testId}>
       <span aria-live="polite">{done ? copied : label}</span>
     </button>
   );

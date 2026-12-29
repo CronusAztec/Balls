@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import ProseLayout from "@/components/site/ProseLayout";
+import CopyButton from "@/components/site/CopyButton";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
 import { breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
@@ -11,7 +12,7 @@ import { MODE_CARD_ORDER } from "@/lib/modes";
 import { PLANS, yearlySavingPercent } from "@/lib/billing/config";
 import { faqPrices } from "@/lib/faqValues";
 import { DESKTOP_VERSION } from "@/lib/desktop/release";
-import { buildLabel } from "@/lib/buildInfo";
+import { BUILD_VERSION } from "@/lib/buildInfo";
 import { LEGAL_NAME, SUPPORT_EMAIL } from "@/lib/operator";
 import { CHANGELOG, formatChangelogDate } from "@/content/changelog";
 
@@ -27,7 +28,8 @@ import { CHANGELOG, formatChangelogDate } from "@/content/changelog";
  * --- plate-redesign --- A prose page: ruled lists and tables in the reading column, no cards. The fact sheet and the three
  * descriptions are ruled rows with their label beside them, a logo file is a square plate with its name under it (the name
  * is the download), and the colours are a ruled table of a square, a name and a value: the paper, the ink and the plate,
- * then the clip's set of eight in its order. The two limes are gone with the old look.
+ * then the clip's set of eight in its order. The two limes are gone with the old look. Each description has a Copy button
+ * (a small client component that gets its words as props), and the website's version stands without its commit.
  */
 
 /** The text colour of the site (`--color-ink` in globals.css, tests/pressPage.test.ts compares the two): the only swatch that is not a code constant. */
@@ -61,6 +63,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const v = { siteName: SITE_NAME };
   return pageMetadata({ locale, path: "/press", title: t("metaTitle", v), description: t("metaDescription", v) }); // --- seo ---
 }
+
+/** A file's name with its size in one piece: "PNG 512 × 512" never breaks across two lines. */
+const keepSize = (name: string) => name.replace(/PNG \d+ × \d+/, (size) => size.replace(/ /g, "\u00a0"));
 
 /** How many words a text has once its placeholders are filled (what the label of a description says). */
 const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
@@ -108,7 +113,7 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
     [t("facts.freeLabel"), t("facts.freeValue")],
     [t("facts.priceLabel"), t("facts.priceValue", values)],
     ...(firstSite ? ([[t("facts.releasedLabel"), <time key="released" dateTime={firstSite.date}>{formatChangelogDate(firstSite.date, locale)}</time>]] as [string, React.ReactNode][]) : []),
-    [t("facts.websiteLabel"), <span key="website" className="num" data-testid="press-website-version">{buildLabel()}</span>],
+    [t("facts.websiteLabel"), <span key="website" className="num" data-testid="press-website-version">{`v${BUILD_VERSION}`}</span>],
     [t("facts.appLabel"), <span key="app" className="num" data-testid="press-app-version">{DESKTOP_VERSION}</span>],
     ...(LEGAL_NAME ? ([[t("facts.operatorLabel"), LEGAL_NAME]] as [string, React.ReactNode][]) : []),
     [t("facts.contactLabel"), contactLink],
@@ -144,7 +149,7 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
         lede={t("intro")}
         meta={
           <span data-testid="press-versions">
-            {t("metaWebsite", { label: buildLabel() })} · {t("metaApp", { version: DESKTOP_VERSION })}
+            {t("metaWebsite", { label: `v${BUILD_VERSION}` })} · {t("metaApp", { version: DESKTOP_VERSION })}
           </span>
         }
         toc={sections}
@@ -178,8 +183,9 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
                 const text = t(`about.${length}`, values);
                 return (
                   <li key={length} className={ruledRow} data-testid={`press-boilerplate-${length}`}>
-                    <p className={rowName}>{t(`about.${length}Label`, { words: countWords(text) })}</p>
+                    <p id={`press-${length}`} className={rowName}>{t(`about.${length}Label`, { words: countWords(text) })}</p>
                     <p className={`${rowText} select-all`}>{text}</p>
+                    <CopyButton text={text} label={t("about.copy")} copied={t("about.copied")} describedBy={`press-${length}`} variant="secondary" className="mt-2 mb-1 justify-self-start sm:col-start-2" />
                   </li>
                 );
               })}
@@ -199,7 +205,7 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={assetPath(file.path)} alt={t("brand.logoAlt", v)} width={64} height={64} className="h-16 w-16" />
                     </span>
-                    <span className={plateName}>{t(`brand.${file.label}`)}</span>
+                    <span className={plateName}>{keepSize(t(`brand.${file.label}`))}</span>
                   </a>
                 </li>
               ))}
@@ -209,7 +215,7 @@ export default async function PressPage({ params }: { params: Promise<{ locale: 
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={assetPath(`/og/${locale}/home.png`)} alt={t("brand.cardAlt", v)} width={1200} height={630} loading="lazy" className="h-auto w-full" />
                   </span>
-                  <span className={plateName}>{t("brand.fileCard")}</span>
+                  <span className={plateName}>{keepSize(t("brand.fileCard"))}</span>
                 </a>
               </li>
             </ul>

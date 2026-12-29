@@ -156,7 +156,7 @@ describe("the press page reads the code, not typed numbers", () => {
     expect(PAGE.split("\n")[0]).not.toContain("use client");
     expect(PAGE).not.toMatch(/["'`]use client["'`]/);
     expect(PAGE).not.toMatch(/\$\s?6\.99|\$\s?49\b|\b45\b|\b1\.\d+\.\d+\b/);
-    for (const read of ["MODE_CARD_ORDER.length", "faqPrices(locale)", "yearlySavingPercent(PLANS)", "DESKTOP_VERSION", "buildLabel()", "SUPPORT_EMAIL", "LEGAL_NAME", "CHANGELOG", "formatChangelogDate", "CLIP.ground", "CLIP.vermilion", "PWA_THEME_COLOR"]) expect(PAGE, read).toContain(read);
+    for (const read of ["MODE_CARD_ORDER.length", "faqPrices(locale)", "yearlySavingPercent(PLANS)", "DESKTOP_VERSION", "`v${BUILD_VERSION}`", "SUPPORT_EMAIL", "LEGAL_NAME", "CHANGELOG", "formatChangelogDate", "CLIP.ground", "CLIP.vermilion", "PWA_THEME_COLOR"]) expect(PAGE, read).toContain(read);
     expect(PAGE).toContain("mailto:${SUPPORT_EMAIL}");
     expect(PAGE).toContain('href="/feedback"');
     expect(PAGE).toContain('link("/changelog")');
