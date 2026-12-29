@@ -128,10 +128,10 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
             {site("prose.onThisPage")}
             <IconChevronDown size={16} className="shrink-0 text-ink-3 group-open:rotate-180" />
           </summary>
-          <ul className="columns-2 gap-x-6 pb-4 sm:columns-3">
+          <ul className="columns-2 gap-x-3 pb-4 sm:columns-3 sm:gap-x-6">
             {CHANGELOG.map((r) => (
               <li key={r.id} data-toc-group={r.product}>
-                <a href={`#${r.id}`} className="inline-flex min-h-9 items-center text-md text-ink-2 hover:text-ink hover:underline [@media(pointer:coarse)]:min-h-11">
+                <a href={`#${r.id}`} className="inline-flex min-h-9 items-center text-md text-balance text-ink-2 hover:text-ink hover:underline [@media(pointer:coarse)]:min-h-11">
                   {nameOf(r)}
                 </a>
               </li>
