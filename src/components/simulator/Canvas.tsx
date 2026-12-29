@@ -3496,6 +3496,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();
         ctx.translate(part.x, part.y);
+        if (house && (engine.isPolyrhythmMode() || engine.isIllusionMode())) break; // --- plate-redesign --- (Polyrhythm and Circle Illusion strike nothing: their only pieces were the finale's confetti)
         ctx.rotate(part.rotation);
         const life = part.life / part.maxLife;
         ctx.globalAlpha = life;
