@@ -5,7 +5,13 @@ import type { TeamEntry } from "@/lib/teams";
 import { flagGlyphsSupported } from "./landClaimRenderer";
 import { sbShieldMs } from "@/lib/physics/modes/stringDuel"; // --- string-battle-alive ---
 import { SB_FINALE_PULSE } from "./stringBattleRenderer"; // --- calm-finale ---
-import { clipFont } from "./clipType"; // --- plate-redesign --- (every word in the clip's type)
+// --- plate-redesign --- (the circle style in the house look: stringCircleHouseRenderer.ts draws it; every word in the clip's type)
+import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
+import { clipFont } from "./clipType";
+import { endBannerEntrance } from "./endBanner";
+import { houseFrame } from "./ringHouseRenderer";
+import { houseLead, houseSideColor, houseSideName, sideWords } from "./sideHouse";
+import { drawStringCircleHouseBodies, drawStringCircleHouseStage, type StringCircleWall } from "./stringCircleHouseRenderer";
 
 /**
  * --- string-circle --- Canvas drawing of the String Battle's circle style (lib/physics/modes/stringCircle.ts), one
@@ -270,13 +276,17 @@ export class StringCircleLayer {
   /* ------------------------------------------------------------------ looks */
 
   private refreshLooks(view: StringBattleView, o: StringCircleRenderOptions) {
-    let key = `${view.count}|`;
+    // --- plate-redesign --- (the house look: a side takes the ordered set's colour and its name, no country's; a roster's own stay)
+    const h = houseFrame();
+    const names = h ? sideWords().names : null;
+    let key = `${view.count}|${names ? names.join(",") : ""}|`;
     for (let i = 0; i < Math.min(o.roster.length, view.count); i++) key += `${o.roster[i].color}:${o.roster[i].name}:${o.roster[i].emoji};`;
     if (key === this.looksKey) return;
     this.looksKey = key;
     const roster = o.roster.slice(0, view.count).map((t, i) => ({ name: t.name || o.labels.team(i + 1), color: t.color, emoji: t.emoji }));
-    this.looks = circleLineup(roster, view.count).map((l) => {
-      const rgb = fanColor(l.color);
+    this.looks = circleLineup(roster, view.count).map((line, i) => {
+      const l = h ? { ...line, name: roster[i]?.name ?? houseSideName(i), color: houseSideColor(i, roster[i]?.color), ...(roster[i] ? {} : { emoji: "", code: "" }) } : line;
+      const rgb = h ? hexRgb(l.color) : fanColor(l.color);
       const alpha: string[] = [];
       for (let k = 0; k <= 20; k++) alpha.push(`rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(k / 20).toFixed(2)})`);
       const fan = `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
@@ -437,10 +447,35 @@ export class StringCircleLayer {
     } else ctx.arc(view.cx, view.cy, R, 0, TWO_PI);
   }
 
+  // --- plate-redesign --- what the house drawing is handed: a slot's colour, its ball, its name, and the wall's own path
+  private readonly houseColor = (slot: number): string => this.colorOf(slot);
+  private readonly houseAt = (slot: number): Ball | null => this.drawn[slot] ?? null;
+  private readonly houseName = (slot: number): string => this.nameOf(slot);
+  private readonly houseStage = { segments: 0, arcs: 0 };
+  private houseWallView: StringBattleView | null = null;
+  private readonly houseWall: StringCircleWall = {
+    whole: (ctx, radius) => {
+      if (this.houseWallView) this.wallPath(ctx, this.houseWallView, radius / this.houseWallView.radius);
+    },
+    stretch: (ctx, radius, from, to) => {
+      if (this.houseWallView) this.arcPath(ctx, this.houseWallView, radius, from, to, this.houseWallView.circle?.sides ?? 0);
+    },
+  };
+
   /** World space, before the balls: the wall, the strings leaving, the fans and the rim arcs. */
   drawStage(ctx: CanvasRenderingContext2D, view: StringBattleView, balls: readonly Ball[], o: StringCircleRenderOptions) {
     this.beginFrame(view, balls, o);
     const now = o.nowMs;
+    // --- plate-redesign --- the house look: the wall as the score, the fans and the strings leaving, flat
+    const h = houseFrame();
+    if (h) {
+      this.thinFans(view);
+      this.houseWallView = view;
+      const drawn = drawStringCircleHouseStage(ctx, view, now, h, this.houseColor, this.houseAt, this.houseWall, verdictRimOwner(view), this.stride, this.houseStage);
+      this.segments = drawn.segments;
+      this.arcs = drawn.arcs;
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
@@ -465,12 +500,17 @@ export class StringCircleLayer {
     ctx.restore();
   }
 
-  private drawFans(ctx: CanvasRenderingContext2D, view: StringBattleView, now: number, dpr: number) {
+  /** Steps the stride the fans are thinned to for the strings now on the canvas. */
+  private thinFans(view: StringBattleView) {
     let total = 0;
     for (const f of view.fighters) if (f.alive) total += f.strings.length;
     // The stride for this many strings – up at once, down only 10 % below the step (no flip-flop at a step's edge)
     const want = total > FAN_LOD_STRINGS ? Math.ceil(total / FAN_LOD_STRINGS) : 1;
     if (want > this.stride || (want < this.stride && total < 0.9 * FAN_LOD_STRINGS * (this.stride - 1))) this.stride = want;
+  }
+
+  private drawFans(ctx: CanvasRenderingContext2D, view: StringBattleView, now: number, dpr: number) {
+    this.thinFans(view);
     const stride = this.stride;
     const boost = Math.sqrt(stride); // a thinned fan's strings a little stronger, so it keeps its weight
     this.segments = 0;
@@ -640,6 +680,12 @@ export class StringCircleLayer {
   drawBodies(ctx: CanvasRenderingContext2D, view: StringBattleView, o: StringCircleRenderOptions) {
     const now = o.nowMs;
     const c = view.circle;
+    // --- plate-redesign --- the house look: flat discs with their figure or their lives, the shield's ring, the knockouts
+    const h = houseFrame();
+    if (h) {
+      drawStringCircleHouseBodies(ctx, view, now, h, this.houseColor, this.houseAt, (slot) => this.shielded(view, slot, now), o.showNames && o.roster.length > 0 ? this.houseName : null);
+      return;
+    }
     const startLives = Math.max(1, view.settings.lives);
     ctx.save();
     ctx.globalAlpha = 1;
@@ -765,6 +811,37 @@ export class StringCircleLayer {
     const side = Math.min(o.width, o.height);
     const sx = (o.width - side) / 2;
     const sy = (o.height - side) / 2;
+    // --- plate-redesign --- the house look: the head block carries every word. Who holds the most of the rim is its counter,
+    // under that side's square, the winner its verdict with the share it won on (what crowned it otherwise: the balls it
+    // knocked out); a title somebody typed is its hook. No title in the picture, no chips, no confetti.
+    if (houseFrame()) {
+      const W = sideWords();
+      this.title = (view.settings.title || "").trim();
+      this.titleDrawn = false;
+      this.hudDrawn = false;
+      this.bannerDrawn = false;
+      this.verdictTitle = "";
+      this.verdictLine = "";
+      this.stripTop = Infinity;
+      this.stripSlots.length = 0;
+      this.confetti = 0;
+      for (const box of [this.titleBox, this.titleAvoid]) box.x = box.y = box.w = box.h = 0;
+      if (this.title) handHook(this.title);
+      const share = verdictShares(view);
+      if (view.finished && !frame.teamBanner) {
+        const winner = view.winner;
+        const pct = winner >= 0 ? Math.round(100 * (share[winner] ?? 0)) : 0;
+        this.verdictTitle = winner >= 0 ? o.labels.wins(this.nameOf(winner)) : o.labels.draw;
+        this.verdictLine = pct > 0 ? o.labels.rim(pct) : "";
+        this.bannerDrawn = true;
+        const result = winner < 0 ? "" : pct > 0 ? { value: String(pct), unit: "%", label: W.rim } : { value: String(view.fighters[winner]?.kills ?? 0), label: W.cuts };
+        handVerdict(this.verdictTitle, result, winner >= 0 ? this.colorOf(winner) : undefined, endBannerEntrance(o.nowMs - view.finishedMs).alpha);
+      } else if (!view.finished && view.settings.hud) {
+        const lead = houseLead(share, view.count);
+        handCounter({ value: String(Math.round(100 * (share[lead.side] ?? 0))), unit: "%", label: W.rim, swatch: lead.alone ? this.colorOf(lead.side) : undefined });
+      }
+      return 0;
+    }
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;

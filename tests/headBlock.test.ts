@@ -260,6 +260,16 @@ describe("the interface a renderer hands its words through", () => {
     expect(frame.counter).toEqual({ value: "3" });
   });
 
+  it("writes the first words of a split line as a label, in small letters like every other", () => {
+    for (const [locale, line, label] of [["en", "From one ball in 12.4s", "from one ball in"], ["pl", "Łącznie w 12.4 s", "łącznie w"], ["es", "Llenó el anillo en 12.4 s", "llenó el anillo en"]] as const) {
+      const frame = emptyHead();
+      beginHead(frame, undefined, locale);
+      handVerdict("Full.", line);
+      expect(frame.counter?.label, locale).toBe(label);
+      endHead();
+    }
+  });
+
   it("gives the running counter the room of its widest value, so the hook beside it never changes size when the count gains a digit", () => {
     // with a total: the total's digits; a plain count: three digits; a time or a decimal: two digits before its first mark
     expect(counterReserve({ value: "7", unit: "/ 7" })).toBe("0");

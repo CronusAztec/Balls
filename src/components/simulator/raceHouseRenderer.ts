@@ -6,17 +6,17 @@
 // raceRenderer.ts keeps the bookkeeping (the cup's table, the podium's moment, the words the page's status region says)
 // and calls these where `houseFrame()` is set. Nothing here reads a clock or writes to the engine: a frame is a function
 // of the view.
-import { CLIP, CLIP_UNIT, clipMix } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, CLIP_UNIT, clipMix } from "@/lib/clipLook";
 import { COUNT_BEAT_MS, type RaceView } from "@/lib/physics/modes/race";
 import { segmentEndpoints, type SegmentEnds } from "@/lib/physics/obstacles";
 import { TRACK_X0, TRACK_X1, firstRowFrom, type RaceRow, type RaceTrack } from "@/lib/physics/raceTrack";
 import type { Ball } from "@/lib/physics/types";
 import { racerColor } from "@/lib/raceRoster";
 import { clipFont, fillTabular, tabularWidth, textFont } from "./clipType";
-import { drawHouseWiden, houseStruck } from "./houseEvents";
+import { DEFAULT_HOUSE_WORDS, drawHouseWiden, houseStruck } from "./houseEvents";
 import { HOUSE_CROWD_TAILS, drawHouseTail, houseTailFrom } from "./houseFeed";
 import type { HouseFrame } from "./ringHouseRenderer";
-import { drawHouseHatch, drawHouseList, houseListRow, type HouseListRow } from "./sideHouse";
+import { drawHouseHatch, drawHouseList, houseListRow, houseNamesIn, type HouseListRow } from "./sideHouse";
 
 const TWO_PI = Math.PI * 2;
 
@@ -32,29 +32,34 @@ export const RACE_HOUSE_COUNT = { size: 0.2, swell: 0.22, ms: 220 } as const;
 export const RACE_HOUSE_PODIUM = { steps: [0.26, 0.19, 0.13], width: 0.2, gap: 0.02, base: 0.64, rest: 0.775, restBottom: 0.918, riseMs: 600, clearMs: 400 } as const;
 
 /**
- * The racer colours in the look, by slot: each default colour's own pigment, so the default names still say what is seen
- * ("Red" vermilion, "Blue" cobalt, "Green" viridian, "Gold" amber, "Purple" violet, "Orange" between vermilion and amber,
- * "Pink" rose, "Cyan" teal; then "Lime", "White", "Brown", "Teal", "Indigo", "Silver", "Maroon", "Mint" as mixes of the
- * same pigments). Sixteen: a larger grid keeps the page's colours.
+ * The racer colours in the look, by slot. The first eight are the ordered set in its order, as in every contest between
+ * sides (racer 1 vermilion, racer 2 cobalt, racer 3 amber …), so a colour goes by one name in all of them; the next eight
+ * are mixes of the same pigments with a name of their own (`RACE_HOUSE_NAME_KEYS`). Sixteen: a larger grid keeps the
+ * page's colours.
  */
 export const RACE_HOUSE_COLORS: readonly string[] = [
-  CLIP.vermilion,
-  CLIP.cobalt,
-  CLIP.viridian,
-  CLIP.amber,
-  CLIP.violet,
+  ...CLIP_SET,
   clipMix(CLIP.vermilion, CLIP.amber, 0.55),
-  CLIP.rose,
-  CLIP.teal,
   clipMix(CLIP.viridian, CLIP.amber, 0.5),
-  CLIP.bone,
+  clipMix(CLIP.teal, CLIP.bone, 0.5),
   clipMix(CLIP.amber, CLIP.ground, 0.5),
-  clipMix(CLIP.teal, CLIP.ground, 0.4),
   clipMix(CLIP.cobalt, CLIP.violet, 0.5),
   CLIP.dim,
   clipMix(CLIP.vermilion, CLIP.ground, 0.5),
   clipMix(CLIP.viridian, CLIP.bone, 0.5),
 ];
+
+/** The names of the mixes after the ordered set: "Orange", "Lime", "Cyan", "Brown", "Indigo", "Silver", "Maroon", "Mint" (keys of the Controls namespace). */
+export const RACE_HOUSE_NAME_KEYS: readonly string[] = ["rcName6", "rcName9", "rcName8", "rcName11", "rcName13", "rcName14", "rcName15", "rcName16"];
+
+/**
+ * The racers' names in the look, for the panel and the clip alike: the ordered set's from the message the other contests
+ * use (`list`: `Simulator.canvasHouseSideNames`), then the mixes' (`t`: the Controls namespace).
+ */
+export function raceHouseNames(t: (key: string) => string, list?: string | null): string[] {
+  const set = houseNamesIn(list || DEFAULT_HOUSE_WORDS.sideNames || "").slice(0, CLIP_SET.length);
+  return [...set, ...RACE_HOUSE_NAME_KEYS.map((key) => t(key))];
+}
 
 /**
  * Racer `i`'s colour in the look: the pigment of its slot while it races in the page's default colour for that slot, a

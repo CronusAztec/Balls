@@ -13,6 +13,9 @@ import type { Ball } from "@/lib/physics/types";
 import { formatCompact } from "@/lib/uncap";
 import { CLIP, clipAlpha } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont } from "./clipType"; // --- plate-redesign ---
+// --- plate-redesign --- the house look: the readouts as plain words in the shared type
+import { plainWords, stripEmoji, textFont } from "@/lib/recording/clipText";
+import { houseFrame } from "./ringHouseRenderer";
 
 export interface UncapLabels {
   /** "{speed} px/s": the fastest ball. */
@@ -60,11 +63,14 @@ export function fastestSpeed(balls: readonly Pick<Ball, "vx" | "vy">[]): number 
   return best;
 }
 
+/** The overflow badge's colour. */
+const OVERFLOW_COLOR = CLIP.vermilion;
+
 /** The readouts, bottom left of the square (`x0`, `y0`, `side`); `bottomInset` lifts them above the live page's buttons. */
 export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, labels: UncapLabels, x0: number, y0: number, side: number, bottomInset = 0) {
   if (!info.show) return;
   const badges: { text: string; color: string }[] = [];
-  if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: CLIP.vermilion });
+  if (info.rescued > 0) badges.push({ text: labels.overflow(formatCompact(info.rescued)), color: OVERFLOW_COLOR });
   badges.push({ text: labels.speed(formatCompact(Math.round(info.speed))), color: CLIP.bone });
   ctx.save();
   const fs = Math.max(11, 0.032 * side);
@@ -75,6 +81,18 @@ export function drawUncapHud(ctx: CanvasRenderingContext2D, info: UncapInfo, lab
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   let y = y0 + side - pad - h - bottomInset;
+  // --- plate-redesign --- the house look: one flat line each, no badge, no sign and no capitals; an overflow in the hot colour
+  if (houseFrame()) {
+    ctx.font = textFont(Number(Math.max(11, 0.026 * side).toFixed(1)), 600);
+    for (const badge of badges) {
+      const over = badge.color === OVERFLOW_COLOR;
+      ctx.fillStyle = over ? CLIP.vermilion : CLIP.dim;
+      ctx.fillText(over ? plainWords(badge.text) : stripEmoji(badge.text).trim().toLowerCase() /* (a number and its unit) */, x0 + pad, y + h / 2);
+      y -= h;
+    }
+    ctx.restore();
+    return;
+  }
   for (const badge of badges) {
     const w = ctx.measureText(badge.text).width + 1.2 * fs;
     const x = x0 + pad;

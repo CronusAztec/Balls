@@ -249,10 +249,14 @@ export interface HouseWords {
   battleHealth?: string;
   tyBoard?: string;
   lcLand?: string;
+  /** (its pyramid played by one colour, which has no rival to beat: the verdict once every block is gone) */
+  lcDown?: string;
   sbThreads?: string;
   sbHeld?: string;
   sbCuts?: string;
   sbDuel?: string;
+  /** (its circle style: the share of the wall the leading side holds) */
+  scRim?: string;
 }
 
 /** The English words (the messages' own), for a canvas without a page. */
@@ -281,13 +285,27 @@ export const DEFAULT_HOUSE_WORDS: HouseWords = {
   battleHealth: "health left",
   tyBoard: "of the board",
   lcLand: "of the land",
+  lcDown: "All down.",
   sbThreads: "most threads",
   sbHeld: "threads held",
   sbCuts: "knocked out",
   sbDuel: "Final duel",
+  scRim: "of the rim",
 };
 
 const countFormats = new Map<string, Intl.NumberFormat | null>();
+const countRooms = new Map<string, string>();
+
+/**
+ * The room of a count in `digits` digits, as headBlock.ts `handCounter()` takes it ("0,000" for four in English, "0000" in
+ * Polish and Spanish): for a count that passes a thousand while the hook beside it is read.
+ */
+export function houseCountRoom(digits: number, locale?: string): string {
+  const key = `${digits}/${locale ?? ""}`;
+  let room = countRooms.get(key);
+  if (room === undefined) countRooms.set(key, (room = houseCount(10 ** (digits - 1), locale).replace(/\d/g, "0")));
+  return room;
+}
 
 /**
  * A whole count as the head block's numeral, grouped as the frame's language groups it ("1,186" in English, "1186" in

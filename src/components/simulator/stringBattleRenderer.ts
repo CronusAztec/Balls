@@ -11,7 +11,7 @@ import { clipFont, sentenceCase } from "./clipType";
 import { endBannerEntrance } from "./endBanner";
 import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 import { houseSideColor, houseSideName, sideWords } from "./sideHouse";
-import { drawStringBattleHouseBodies, drawStringBattleHouseStage, type StringBattleHouseBodies } from "./stringBattleHouseRenderer";
+import { printStringBattleHouse, drawStringBattleHouseBodies, drawStringBattleHouseStage, type StringBattleHouseBodies } from "./stringBattleHouseRenderer";
 
 /**
  * Canvas drawing of the String Battle (feature odd-string-battle; lib/physics/modes/stringBattle.ts), one
@@ -264,14 +264,14 @@ export class StringBattleLayer {
 
   /* ------------------------------------------------------------------ looks */
 
-  /** --- plate-redesign --- The house look's frame when this battle is drawn in it: the web style (the neon and circle styles keep their own picture; Canvas.tsx opens no head block for them). */
-  private houseOf(view: StringBattleView): HouseFrame | null {
-    return view.settings.style === "web" ? houseFrame() : null;
+  /** --- plate-redesign --- The house look's frame when this battle is drawn in it (the web and the neon style; the circle style's own layer reads the same one). */
+  private houseOf(): HouseFrame | null {
+    return houseFrame();
   }
 
   private refreshLooks(view: StringBattleView, o: StringBattleRenderOptions) {
     // --- plate-redesign --- (the house look: a ball takes the ordered set's colour and its name; a roster's own stay)
-    const house = this.houseOf(view) ? sideWords().names : null;
+    const house = this.houseOf() ? sideWords().names : null;
     let key = `${view.count}|${house ? house.join(",") : ""}|`;
     for (let i = 0; i < Math.min(o.roster.length, view.count); i++) key += `${o.roster[i].color}:${o.roster[i].name};`;
     if (key === this.looksKey) return;
@@ -396,7 +396,7 @@ export class StringBattleLayer {
     // A lost life starts a glitch (3–6 frames) in the neon style.
     if (view.livesLost > this.seenLivesLost) {
       this.seenLivesLost = view.livesLost;
-      if (view.settings.style === "neon" && !this.reduced) {
+      if (view.settings.style === "neon" && !this.reduced && !this.houseOf() /* --- plate-redesign --- (no glitch in the look) */) {
         this.glitchSerial++;
         this.glitches++;
         this.glitchFrames = 3 + Math.floor(4 * hash01(this.glitchSerial, view.generation));
@@ -425,10 +425,13 @@ export class StringBattleLayer {
     const neon = view.settings.style === "neon";
     const now = o.nowMs;
     // --- plate-redesign --- the house look: the ring, the threads and their knots, flat (stringBattleHouseRenderer.ts)
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     if (h) {
       this.wobbling = 0;
-      drawStringBattleHouseStage(ctx, view, now, h, this.houseColor, this.houseAt);
+      if (neon) this.printHouse(ctx, view, o, h);
+      this.wobble.beginFrame(o.contacts, now, neon ? view.settings.wobble : 0);
+      drawStringBattleHouseStage(ctx, view, now, h, this.houseColor, this.houseAt, neon, neon ? (r) => this.wobble.traceCircle(ctx, 0, view.cx, view.cy, r) : undefined);
+      if (this.wobble.active(0)) this.wobbling = 1;
       return;
     }
     ctx.save();
@@ -504,17 +507,7 @@ export class StringBattleLayer {
 
   /** The neon style's paint layer: every thread's infinite line added in, never cleared (the moiré), then the layer itself. */
   private paintNeon(ctx: CanvasRenderingContext2D, view: StringBattleView, o: StringBattleRenderOptions) {
-    const w = Math.max(1, Math.round(o.width * o.dpr));
-    const h = Math.max(1, Math.round(o.height * o.dpr));
-    if (!this.accum || this.accum.width !== w || this.accum.height !== h || this.accumGeneration !== view.generation) {
-      if (!this.accum) this.accum = document.createElement("canvas");
-      this.accum.width = w;
-      this.accum.height = h;
-      this.accumCtx = this.accum.getContext("2d");
-      this.accumGeneration = view.generation;
-      this.painted = 0;
-    }
-    const a = this.accumCtx;
+    const a = this.paintLayer(view, o);
     if (!a) return;
     if (o.simDtMs > 0 && !view.finished) {
       // Alpha per frame scaled by the simulation time it covers, so the art builds at the same pace at any frame rate.
@@ -542,8 +535,34 @@ export class StringBattleLayer {
     }
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(this.accum, 0, 0, o.width, o.height);
+    ctx.drawImage(this.accum!, 0, 0, o.width, o.height);
     ctx.restore();
+  }
+
+  /** The paint layer's context, the canvas' size at its raster scale and empty for a new run; null without one. */
+  private paintLayer(view: StringBattleView, o: StringBattleRenderOptions): CanvasRenderingContext2D | null {
+    const w = Math.max(1, Math.round(o.width * o.dpr));
+    const h = Math.max(1, Math.round(o.height * o.dpr));
+    if (!this.accum || this.accum.width !== w || this.accum.height !== h || this.accumGeneration !== view.generation) {
+      if (!this.accum) this.accum = document.createElement("canvas");
+      this.accum.width = w;
+      this.accum.height = h;
+      this.accumCtx = this.accum.getContext("2d");
+      this.accumGeneration = view.generation;
+      this.painted = 0;
+    }
+    return this.accumCtx;
+  }
+
+  /** --- plate-redesign --- The neon style's print in the house look: the same layer, laid flat (stringBattleHouseRenderer.ts `printStringBattleHouse()`). */
+  private printHouse(ctx: CanvasRenderingContext2D, view: StringBattleView, o: StringBattleRenderOptions, h: HouseFrame) {
+    const a = this.paintLayer(view, o);
+    if (!a) return;
+    if (!view.finished) {
+      a.setTransform(o.dpr, 0, 0, o.dpr, 0, 0);
+      this.painted += printStringBattleHouse(a, view, o.simDtMs, h, this.houseColor, this.houseAt);
+    }
+    ctx.drawImage(this.accum!, 0, 0, o.width, o.height);
   }
 
   private drawRing(ctx: CanvasRenderingContext2D, view: StringBattleView, o: StringBattleRenderOptions) {
@@ -634,9 +653,9 @@ export class StringBattleLayer {
     const now = o.nowMs;
     const neon = view.settings.style === "neon";
     // --- plate-redesign --- the house look: flat discs with their figure, the shield's ring, the knockouts
-    const h = this.houseOf(view);
+    const h = this.houseOf();
     if (h) {
-      const drawn = drawStringBattleHouseBodies(ctx, view, now, h, this.houseColor, this.houseAt, (slot) => this.shielded(view, slot, now), o.showNames && o.roster.length > 0 ? this.houseName : null, this.houseBodies);
+      const drawn = drawStringBattleHouseBodies(ctx, view, now, h, this.houseColor, this.houseAt, (slot) => this.shielded(view, slot, now), o.showNames && o.roster.length > 0 ? this.houseName : null, this.houseBodies, neon);
       this.numbers = Array.from(drawn.figures, (x) => x ?? "-").join(",");
       this.shieldedSlots = drawn.shielded;
       return;
@@ -751,7 +770,7 @@ export class StringBattleLayer {
     // --- plate-redesign --- the house look: the most threads a ball holds is the head block's counter, under that ball's
     // square while one ball leads (the balls still in under the lives rule); the winner its verdict with what crowned it.
     // No badge, no panel, no confetti.
-    if (this.houseOf(view)) {
+    if (this.houseOf()) {
       const W = sideWords();
       this.badgeDrawn = false;
       this.hudDrawn = false;
@@ -765,7 +784,8 @@ export class StringBattleLayer {
         this.verdictTitle = said;
         this.bannerDrawn = true;
         handVerdict(said, !w ? "" : sbHeldVerdict(view) ? { value: String(w.strings.length), label: W.held } : { value: String(w.kills), label: W.cuts }, winner >= 0 ? this.colorOf(winner) : undefined, endBannerEntrance(o.nowMs - view.finishedMs).alpha);
-      } else if (!view.finished && sbHudShown(view.settings)) {
+      } else if (!view.finished && view.settings.hud) {
+        // (the neon style's too: the counter stands in the head block, not over its print)
         if (view.settings.life === "strings") {
           let most = -1;
           let lead = -1;

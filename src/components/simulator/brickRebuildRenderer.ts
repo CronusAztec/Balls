@@ -4,6 +4,7 @@ import type { BrickRebuildView } from "@/lib/physics/modes/brickRebuild";
 import { BR_COLOURS, BRICK_REBUILD_LOOK } from "@/lib/physics/brickRebuildSettings";
 // --- plate-redesign --- the house look (lib/clipLook.ts): the shared type, and the frame's line for the box
 import { textFont } from "./clipType";
+import { CLIP, CLIP_SET } from "@/lib/clipLook";
 import { houseFrame } from "./ringHouseRenderer";
 
 /*
@@ -38,13 +39,36 @@ export interface BrickRebuildRenderOptions {
 
 // --- plate-redesign --- Brick Smash in the house look (lib/clipLook.ts)
 /*
- * The mode has a palette of its own with a reason (a logo printed on paper: navy, teal and yellow bricks on a cream page), so
- * in the house look it keeps it. What it takes from the look: the shared type, the head block (the hook, and the bricks
- * standing of all of them as its counter: Canvas.tsx), and the box as a line of the look's weight that the run's start
- * strikes. The picture's ground is the mode's paper whatever ground the theme row wrote: the canvas paints the square with
- * it under the stage (`BRICK_HOUSE.paper`), so the bricks keep the contrast they were drawn for.
+ * The built-in pictures (the emblem, the mandala, typed words) are printed for a cream page: navy bricks, which the look's
+ * ground would swallow. In the house look they are laid in the look's own colours instead, on the look's own ground, or on
+ * the visitor's: a cobalt wall, an amber ring and a bone square, broken by the run's ball colour. Every brick is one flat
+ * colour (no vignette), a hurt one is darker, a broken one goes grey. The box is a line of the look's weight that the run's
+ * start strikes, and the bricks standing of all of them are the head block's counter (Canvas.tsx).
+ *
+ * A picture of the visitor's own keeps its colours and the paper they are laid on (`BRICK_HOUSE.paper`, the square of the
+ * frame): nobody but the visitor knows which of them the dark ground would swallow.
  */
-export const BRICK_HOUSE = { paper: BRICK_REBUILD_LOOK.backgroundColors[0] as string, line: BR_COLOURS.paddle as string } as const;
+export const BRICK_HOUSE = {
+  paper: BRICK_REBUILD_LOOK.backgroundColors[0] as string,
+  /** The box and the paddle on that paper. */
+  line: BR_COLOURS.paddle as string,
+  /** The built-in pictures' colours by their palette's index: the wall, the ring (a word's shadow), the square (the letters). */
+  bricks: [CLIP.cobalt, CLIP.amber, CLIP.bone] as readonly string[],
+  /** The kaleidoscope's flower: the wall, its core, the petals and their rims, the tips and the rim. */
+  mandala: [CLIP.cobalt, CLIP.vermilion, CLIP.rose, CLIP.amber, CLIP.bone, CLIP.viridian, CLIP.teal] as readonly string[],
+} as const;
+
+/** Whether the house look keeps the paper under the bricks: a picture of the visitor's own. */
+export function brickHousePaper(view: Pick<BrickRebuildView, "pictureSource">): boolean {
+  return view.pictureSource === "upload";
+}
+
+/** The bricks' colours: the picture's own, or the look's for a built-in picture in the house look. */
+export function brickPalette(view: Pick<BrickRebuildView, "pictureSource" | "picture">, house: boolean): readonly string[] {
+  if (!house || brickHousePaper(view)) return view.picture.palette;
+  const own = view.pictureSource === "mandala" ? BRICK_HOUSE.mandala : BRICK_HOUSE.bricks;
+  return own.length >= view.picture.palette.length ? own : CLIP_SET;
+}
 
 /** The head block's counter: the bricks standing of the whole picture, under their label. */
 export function brickHouseCounter(view: Pick<BrickRebuildView, "bricks" | "total">, label: string): { value: string; unit: string; label: string } {
@@ -89,6 +113,9 @@ export class BrickRebuildLayer {
   private key = "";
   private pxW = 1;
   private pxH = 1;
+  // --- plate-redesign --- this frame's bricks: their colours, and whether they are the look's flat ones
+  private palette: readonly string[] = [];
+  private flat = false;
 
   /** Whether this layer draws the balls (the outline look); off, the page's ball pass draws them and `drawStage()` their images. */
   drawsBodies(view: BrickRebuildView): boolean {
@@ -99,15 +126,18 @@ export class BrickRebuildLayer {
   drawStage(ctx: CanvasRenderingContext2D, view: BrickRebuildView, opts: BrickRebuildRenderOptions) {
     const f = view.field;
     const hair = 1 / Math.max(1e-6, opts.dpr);
+    // --- plate-redesign --- (the look's own bricks on its ground; a visitor's picture stays on its paper)
+    const house = houseFrame();
+    this.flat = house !== null && !brickHousePaper(view);
+    this.palette = brickPalette(view, house !== null);
     ctx.save();
     // the box's (or the circle's) thin grey border
     ctx.strokeStyle = BR_COLOURS.border;
     ctx.lineWidth = Math.max(hair, 1.5 * hair);
-    // --- plate-redesign --- the house look: the mode keeps its palette (BRICK_HOUSE below); the box is a line of the look's
-    // weight in the palette's navy, struck with the run's start like every field's line
-    const house = houseFrame();
+    // --- plate-redesign --- the house look: the box is a line of the look's weight, struck with the run's start like every
+    // field's line, in the wall colour (navy on a visitor's paper)
     if (house) {
-      ctx.strokeStyle = BRICK_HOUSE.line;
+      ctx.strokeStyle = this.flat ? house.color : BRICK_HOUSE.line;
       ctx.lineWidth = house.line;
       ctx.lineJoin = "miter";
     }
@@ -147,15 +177,15 @@ export class BrickRebuildLayer {
     const hp = view.hp[cell] ?? 0;
     if (!view.mask[cell] || hp <= 0) return;
     const g = Math.min(1, Math.max(0.5, 0.06 * Math.min(w, h)));
-    c.fillStyle = view.picture.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
+    c.fillStyle = this.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
     c.fillRect(x + g, y + g, Math.max(0, w - 2 * g), Math.max(0, h - 2 * g));
-    const dark = this.shade(view, cell);
+    const dark = this.flat ? 0 /* --- plate-redesign --- (flat bricks) */ : this.shade(view, cell);
     if (dark > 0.004) {
       c.fillStyle = `rgba(0, 0, 0, ${dark.toFixed(3)})`;
       c.fillRect(x + g, y + g, Math.max(0, w - 2 * g), Math.max(0, h - 2 * g));
     }
     if (hp < view.hpMax) {
-      c.fillStyle = `rgba(255, 255, 255, ${(0.45 * (1 - hp / view.hpMax)).toFixed(3)})`;
+      c.fillStyle = `rgba(${this.flat ? "11, 11, 13" /* --- plate-redesign --- (a hurt brick is darker: bone has no lighter) */ : "255, 255, 255"}, ${(0.45 * (1 - hp / view.hpMax)).toFixed(3)})`;
       c.fillRect(x + g, y + g, Math.max(0, w - 2 * g), Math.max(0, h - 2 * g));
     }
   }
@@ -175,7 +205,7 @@ export class BrickRebuildLayer {
       pxW = Math.max(1, Math.round((pxW * BR_LAYER_MAX_PX) / big));
       pxH = Math.max(1, Math.round((pxH * BR_LAYER_MAX_PX) / big));
     }
-    const key = `${view.generation}|${view.pictureVersion}|${pxW}|${pxH}|${f.cols}|${f.rows}`;
+    const key = `${view.generation}|${view.pictureVersion}|${pxW}|${pxH}|${f.cols}|${f.rows}|${this.palette.join()}`;
     if (key !== this.key || !this.lctx) {
       this.key = key;
       this.pxW = pxW;
@@ -194,7 +224,7 @@ export class BrickRebuildLayer {
       // no offscreen canvas (a headless run): the standing bricks straight onto the canvas
       for (let cell = 0; cell < n; cell++) {
         if (!view.mask[cell] || view.hp[cell] <= 0) continue;
-        ctx.fillStyle = view.picture.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
+        ctx.fillStyle = this.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
         ctx.fillRect(f.gx + (cell % f.cols) * f.cw, f.gy + Math.floor(cell / f.cols) * f.ch, f.cw, f.ch);
       }
       return;
@@ -219,7 +249,7 @@ export class BrickRebuildLayer {
   private drawGhosts(ctx: CanvasRenderingContext2D, view: BrickRebuildView) {
     const f = view.field;
     let drawn = 0;
-    ctx.fillStyle = BR_COLOURS.ghost;
+    ctx.fillStyle = this.flat ? CLIP.dim /* --- plate-redesign --- */ : BR_COLOURS.ghost;
     for (let k = 0; k < view.ghostCount; k++) {
       const at = (view.ghostHead - 1 - k + view.ghostCell.length) % view.ghostCell.length;
       const age = view.cycleMs - view.ghostMs[at];
@@ -242,14 +272,14 @@ export class BrickRebuildLayer {
 
   /** The auto-paddle and the gold capsules falling toward it. */
   private drawPaddle(ctx: CanvasRenderingContext2D, view: BrickRebuildView) {
-    ctx.fillStyle = BR_COLOURS.paddle;
+    ctx.fillStyle = this.flat ? CLIP.bone /* --- plate-redesign --- */ : BR_COLOURS.paddle;
     ctx.fillRect(view.paddleX - view.paddleW / 2, view.paddleY, view.paddleW, view.paddleH);
     const w = view.capsuleW;
     const h = view.capsuleH;
     for (let i = 0; i < view.capCount; i++) {
       const x = view.capX[i];
       const y = view.capY[i];
-      ctx.fillStyle = BR_COLOURS.capsule;
+      ctx.fillStyle = this.flat ? CLIP.amber /* --- plate-redesign --- */ : BR_COLOURS.capsule;
       ctx.beginPath();
       ctx.moveTo(x - w / 2 + h / 2, y - h / 2);
       ctx.lineTo(x + w / 2 - h / 2, y - h / 2);
@@ -258,6 +288,7 @@ export class BrickRebuildLayer {
       ctx.arc(x - w / 2 + h / 2, y, h / 2, Math.PI / 2, (3 * Math.PI) / 2);
       ctx.closePath();
       ctx.fill();
+      if (this.flat) continue; // --- plate-redesign --- (a flat capsule: no rim)
       ctx.strokeStyle = BR_COLOURS.capsuleRim;
       ctx.lineWidth = Math.max(0.5, 0.12 * h);
       ctx.stroke();
@@ -284,7 +315,7 @@ export class BrickRebuildLayer {
       rebuildFlight(POINT.x, POINT.y, tx, ty, rebuildBend(angle), u, FLIGHT);
       const w = f.cw * FLIGHT.scale;
       const h = f.ch * FLIGHT.scale;
-      ctx.fillStyle = view.picture.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
+      ctx.fillStyle = this.palette[view.picture.colours[cell] ?? 0] ?? "#1b2350";
       ctx.fillRect(FLIGHT.x - w / 2, FLIGHT.y - h / 2, w, h);
       flying++;
     }
@@ -296,7 +327,7 @@ export class BrickRebuildLayer {
     const f = view.field;
     const size = Math.max(6, 0.045 * (f.y1 - f.y0));
     ctx.font = textFont(Number(size.toFixed(1)), 600); // --- plate-redesign --- (the shared face, in every look)
-    ctx.fillStyle = BR_COLOURS.counter;
+    ctx.fillStyle = this.flat ? CLIP.dim /* --- plate-redesign --- */ : BR_COLOURS.counter;
     ctx.textBaseline = "top";
     const y = f.y1 + 0.6 * size;
     if (!opts.hudOn && !houseFrame() /* --- plate-redesign --- (the house look: the bricks are the head block's counter) */) {
@@ -321,7 +352,9 @@ export class BrickRebuildLayer {
     const images = Math.max(1, view.images);
     const mode = view.mirror ? "mirror" : "rotate";
     const hair = 1 / Math.max(1e-6, opts.dpr);
-    const outline = view.settings.outline;
+    // --- plate-redesign --- the house look: a flat disc in the run's ball colour (hollow and navy on a visitor's paper only)
+    const flat = houseFrame() !== null && !brickHousePaper(view);
+    const outline = view.settings.outline && !flat;
     let drawn = 0;
     ctx.save();
     ctx.lineWidth = Math.max(hair, 0.18 * view.ballRadius);
@@ -348,7 +381,7 @@ export class BrickRebuildLayer {
       }
     };
     pass(imagesOnly ? 1 : view.ballAlpha, balls.length, (i) => balls[i].x, (i) => balls[i].y, (i) => balls[i].radius, (i) => balls[i].color);
-    if (view.phase === "rebuild" && !imagesOnly) pass(view.startAlpha, view.startX.length, (i) => view.startX[i], (i) => view.startY[i], () => view.ballRadius, () => BR_COLOURS.ballFill);
+    if (view.phase === "rebuild" && !imagesOnly) pass(view.startAlpha, view.startX.length, (i) => view.startX[i], (i) => view.startY[i], () => view.ballRadius, () => (flat ? (balls[0]?.color ?? CLIP.vermilion) : BR_COLOURS.ballFill));
     ctx.globalAlpha = 1;
     ctx.restore();
     this.ballsDrawn = drawn;

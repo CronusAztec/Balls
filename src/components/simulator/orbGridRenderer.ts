@@ -643,16 +643,18 @@ export class OrbGridLayer {
   /** The end banner's backdrop as drawn since the last `takeBanner()` (world px; w = 0: none) – the data-og-banner attribute. */
   private readonly banner: OrbBannerBox = { x: 0, y: 0, w: 0, h: 0, r: 0 };
   // --- plate-redesign --- the house look's colours for the view's palette (flat discs, and the points level's packed words)
+  houseBall?: string;
   private houseKey = "";
   private houseDisc: string[] = [];
   private housePacked = new Uint32Array(0);
 
   private houseColorsOf(view: OrbGridView): string[] {
     const s = view.settings;
-    const key = `${s.palette}|${s.palette === "ball" ? s.ballColor : ""}`;
+    const ball = this.houseBall || s.ballColor;
+    const key = `${s.palette}|${s.palette === "ball" ? ball : ""}`;
     if (key !== this.houseKey) {
       this.houseKey = key;
-      this.houseDisc = orbHouseColors(s.palette, s.ballColor);
+      this.houseDisc = orbHouseColors(s.palette, ball);
       this.housePacked = new Uint32Array(this.houseDisc.length);
       for (let i = 0; i < this.houseDisc.length; i++) {
         const c = hexRgb(this.houseDisc[i]);

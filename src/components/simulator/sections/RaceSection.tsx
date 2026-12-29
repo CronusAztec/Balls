@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useTranslations } from "next-intl";
 import Tooltip from "../Tooltip";
 import { Searchable, Slider, Toggle, selectClass, segBox, segCell, type Matcher, type Translate } from "../ControlPrimitives";
 import { RANGES, type SimulatorSettings } from "@/lib/settings";
@@ -8,6 +9,8 @@ import { MAX_CUP_TITLE_LENGTH, RACE_CAMERAS, RACE_SHAPES, type RaceCamera, type 
 import { RACE_FEATURES, resolveRaceTrackSettings, type RaceFeature } from "@/lib/physics/raceTrack";
 import { rankCup, raceCupStore } from "@/lib/raceCup";
 import { CUP_TITLE_KEYS, RACER_NAME_KEYS, raceRoster } from "@/lib/raceRoster";
+import { isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
+import { raceHouseColor, raceHouseNames } from "../raceHouseRenderer";
 
 export interface RaceSectionProps {
   t: Translate;
@@ -51,8 +54,13 @@ export function useRaceCup() {
   return useSyncExternalStore(raceCupStore.subscribe, raceCupStore.get, () => null);
 }
 
-/** The translated default racer names (the colour names of the racer palette). */
-export function defaultRacerNames(t: (key: string) => string): string[] {
+/**
+ * The translated default racer names (the colour names of the racer palette).
+ * --- plate-redesign --- In the house look they are the names the clip draws them by, one name a colour with the other
+ * contests between sides (`sides`: the message `Simulator.canvasHouseSideNames`; raceHouseRenderer.ts `raceHouseNames()`).
+ */
+export function defaultRacerNames(t: (key: string) => string, look: { themeId?: string | null }, sides: string): string[] {
+  if (isHouseLook(look)) return raceHouseNames(t, sides);
   return RACER_NAME_KEYS.map((key) => t(key));
 }
 
@@ -71,7 +79,7 @@ export function cupTitleOf(t: (key: string) => string, s: Pick<SimulatorSettings
  */
 export default function RaceSection({ t, search, matches, settings: s, update }: RaceSectionProps) {
   const cup = useRaceCup();
-  const roster = raceRoster(s.teams, defaultRacerNames(t), resolveRaceTrackSettings({ racers: s.rcRacers }).racers); // --- review fix (uncap-all) --- (a slot per racer of the grid)
+  const roster = raceRoster(s.teams, defaultRacerNames(t, s, useTranslations("Simulator")("canvasHouseSideNames")), resolveRaceTrackSettings({ racers: s.rcRacers }).racers); // --- review fix (uncap-all) --- (a slot per racer of the grid)
   const cupHere = cup && cup.racers === s.rcRacers ? cup : null;
   const leader = cupHere && cupHere.races > 0 ? rankCup(cupHere)[0] : -1;
   const rigged = s.rcWinner >= 0 && s.rcWinner < s.rcRacers;
@@ -104,7 +112,7 @@ export default function RaceSection({ t, search, matches, settings: s, update }:
         <div className="flex flex-wrap gap-1" data-testid="race-roster">
           {roster.names.slice(0, s.rcRacers).map((name, i) => (
             <span key={i} className="inline-flex items-center gap-1 text-sm text-ink-2">
-              <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: roster.colors[i] }} />
+              <span className="inline-block h-2 w-2 rounded-sm" style={{ backgroundColor: isHouseLook(s) ? raceHouseColor(i, roster.colors[i]) /* --- plate-redesign --- (the colour the clip draws) */ : roster.colors[i] }} />
               {roster.emoji[i] ? `${roster.emoji[i]} ` : ""}
               {name}
             </span>

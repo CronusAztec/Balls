@@ -758,7 +758,7 @@ describe("Land Claim pyramid: the summit of any size, the stacked HUDs, the comp
     expect(lcPyramidLayout(p, true, undefined, 0)).toEqual(alone);
   });
 
-  it("words the Competitors for the pyramid: from one, alone in yellow, in every language", () => {
+  it("words the Competitors for the pyramid: from one, alone, in every language", () => {
     for (const m of [en, pl, es]) {
       const c = m.Controls as Record<string, string>;
       expect(c.lcTeamsTipPyramid).toMatch(/\b1\b/);
@@ -768,6 +768,6 @@ describe("Land Claim pyramid: the summit of any size, the stacked HUDs, the comp
     }
     expect(en.Controls.lcTeamsTip).toMatch(/2 to 12/);
     expect(en.Controls.lcTeamsTipPyramid).toMatch(/1 to 12/);
-    expect(en.Controls.lcTeamsTipPyramid).toMatch(/yellow/);
+    expect(en.Controls.lcTeamsTipPyramid).toMatch(/One plays alone\./); // (its colour is the look's: the note under the slider names it)
   });
 });

@@ -2,6 +2,7 @@ import type { DrawingMachineView } from "@/lib/physics/modes/drawingMachine";
 import { orbitAngle, rampRgb } from "@/lib/physics/drawingMachine";
 import { houseStartWeight } from "./houseFeed"; // --- plate-redesign ---
 import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 
 /*
  * --- drawing-machine --- Drawing Machines' picture (lib/physics/modes/drawingMachine.ts runs it), drawn in world px under the
@@ -74,6 +75,21 @@ const NO_DASH: number[] = [];
 const SUN_GLOW_RINGS = [3.4, 2.5, 1.8] as const;
 /** --- plate-redesign --- A planet in the house look: a flat disc this much larger, in place of its halo (2.1 planets wide). */
 export const DM_HOUSE_PLANET = 1.6;
+/**
+ * --- plate-redesign --- The orbits in the house look: the chords run through the look's one ramp as the years pass (vermilion,
+ * amber, bone) in place of the dark blue and violet that the ground swallowed, the orbits are guides, the marks and their
+ * joins bone, the sun one flat disc. The planets keep the colours they are known by, and a chosen ink (`dmi`) is drawn as
+ * chosen: only "auto", the machine's own, is the look's.
+ */
+export const DM_HOUSE_ORBITS = { orbit: CLIP.ghost as string, sun: CLIP.amber as string, line: CLIP.bone as string, ink: [CLIP.vermilion, CLIP.amber, CLIP.bone] as readonly string[] } as const;
+
+/** --- plate-redesign --- The chords' alpha on the look's ramp: a single red line carries less light than the blue it stands for. */
+export const DM_HOUSE_CHORD_ALPHA = 0.8;
+
+/** The chords' ramp of a view in the frame's look. */
+export function dmChordInk(view: Pick<DrawingMachineView, "machine" | "ink" | "settings">, house: boolean): readonly string[] {
+  return house && view.machine === "orbits" && view.settings.ink === "auto" ? DM_HOUSE_ORBITS.ink : view.ink;
+}
 
 type Layer = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 /** Makes the offscreen layer's canvas (null where there is no DOM: the layer then draws straight onto the frame). */
@@ -383,7 +399,7 @@ export class DrawingMachineLayer {
     const h = 2 * view.cy;
     ctx.save();
     // --- plate-redesign --- (the house look: the sky is the frame's own ground, so the square has no edge against the bands
-    // over and under it; the stars, the orbits and the chords keep the mode's colours)
+    // over and under it)
     if (!houseFrame()) {
       ctx.fillStyle = L.sky;
       ctx.fillRect(0, 0, w, h);
@@ -398,7 +414,7 @@ export class DrawingMachineLayer {
     }
     // the orbits (--- plate-redesign --- in the house look the run's start is on them: struck once, heavier, as it begins)
     const house = houseFrame();
-    ctx.strokeStyle = L.orbit;
+    ctx.strokeStyle = house ? DM_HOUSE_ORBITS.orbit : L.orbit;
     ctx.lineWidth = house ? houseStartWeight(Math.max(0.5, unit), house.struck) : Math.max(0.5, unit);
     ctx.beginPath();
     ctx.arc(view.cx, view.cy, view.innerOrbit, 0, Math.PI * 2);
@@ -425,14 +441,16 @@ export class DrawingMachineLayer {
         ctx.fill();
       }
     }
-    ctx.fillStyle = L.sun;
+    ctx.fillStyle = house ? DM_HOUSE_ORBITS.sun : L.sun;
     ctx.beginPath();
     ctx.arc(view.cx, view.cy, sr, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = L.sunCore;
-    ctx.beginPath();
-    ctx.arc(view.cx, view.cy, sr * 0.55, 0, Math.PI * 2);
-    ctx.fill();
+    if (!house) {
+      ctx.fillStyle = L.sunCore;
+      ctx.beginPath();
+      ctx.arc(view.cx, view.cy, sr * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -526,7 +544,7 @@ export class DrawingMachineLayer {
     const marks = view.marksVisible;
     this.marksDrawn = 0;
     if (view.settings.pentagram && marks >= 2) {
-      ctx.strokeStyle = L.pentagram;
+      ctx.strokeStyle = houseFrame() ? DM_HOUSE_ORBITS.line : L.pentagram; // --- plate-redesign ---
       ctx.lineWidth = Math.max(1, 2 * unit);
       ctx.lineJoin = "round";
       ctx.beginPath();
@@ -539,7 +557,7 @@ export class DrawingMachineLayer {
       }
       ctx.stroke();
     }
-    ctx.fillStyle = L.mark;
+    ctx.fillStyle = houseFrame() ? DM_HOUSE_ORBITS.line : L.mark; // --- plate-redesign ---
     const mr = Math.max(1, 5 * unit);
     for (let j = 0; j < marks; j += stride) {
       const a = orbitAngle(view.periods.outer, j * view.synodic);
@@ -588,9 +606,10 @@ export class DrawingMachineLayer {
       this.traceInk = view.ink;
       this.tracePalette = rampPalette(view.ink, DM_TRACE_ALPHA);
     }
-    if (this.chordInk !== view.ink || this.chordPalette.length === 0) {
-      this.chordInk = view.ink;
-      this.chordPalette = rampPalette(view.ink, DM_CHORD_ALPHA);
+    const chordInk = dmChordInk(view, houseFrame() !== null); // --- plate-redesign ---
+    if (this.chordInk !== chordInk || this.chordPalette.length === 0) {
+      this.chordInk = chordInk;
+      this.chordPalette = rampPalette(chordInk, chordInk === DM_HOUSE_ORBITS.ink ? DM_HOUSE_CHORD_ALPHA : DM_CHORD_ALPHA);
     }
   }
 

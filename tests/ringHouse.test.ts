@@ -824,6 +824,12 @@ describe("Shatter in the house look", () => {
     expect(rings.map((r) => [r.stroke, r.width])).toEqual([[CLIP.bone, 3]]);
     expect(falling.drawn.some((d) => d.stroke === "#ffffff")).toBe(false);
     expect(falling.drawn.filter((d) => d.name === "fill").every((d) => d.fill === CLIP.amber)).toBe(true); // the bricks and shards in the ring's colour
+    // (at its full strength to the end: what falls gets smaller, never paler, as amber fading over the ground turns brown)
+    expect(falling.drawn.filter((d) => d.name === "fill").every((d) => d.alpha === 1)).toBe(true);
+    endHouse();
+    const old = recorder();
+    drawShatterShards(old.g, segments, [walls[0]], [0], 40, 540, 540, 1100, fallen, () => CLIP.amber);
+    expect(old.drawn.filter((d) => d.name === "fill").every((d) => (d.alpha as number) < 1)).toBe(true);
   });
 });
 
@@ -870,7 +876,7 @@ describe("the canvas' wiring (Canvas.tsx)", () => {
     expect(canvasSource).toContain("const houseRing = house && isHouseRingMode(engine.getCurrentModeName());");
     // (with the run's own time and its loop seams, so the frame's lines carry the run's start and every seam's: houseFeed.ts
     // `houseStart()`, `houseSeamStart()`; the idle stage has none)
-    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookRef.current.backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;");
+    expect(canvasSource).toContain("const houseLook = house ? beginHouse(Math.min(sizeRef.current.width, sizeRef.current.height), p.circleColor, themeLookNow().backgroundColors[0], p.isStarted ? engine.getElapsedMs() : Infinity, engine.getLoopSeams()) : null;");
     expect(canvasSource).toContain("if (!house) endHouse();");
     expect(canvasSource.match(/beginHouse\(/g)!.length).toBe(1);
   });

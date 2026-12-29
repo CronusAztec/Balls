@@ -456,7 +456,7 @@ describe("Multipliers in the house look", () => {
 describe("the canvas' wiring (Canvas.tsx)", () => {
   it("hands each mode's count to the head block and its ending to the verdict", () => {
     expect(canvasSource).toContain("else if (plView && house && !replay) handCounter({ value: String(Math.max(0, plView.layers - plView.gone)), unit: `/ ${plView.layers}`,");
-    expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home });');
+    expect(canvasSource).toContain('else if (multBoard && house && !replay) handCounter({ value: String(multBoard.home), unit: "", label: multLabels.home }, "0000");');
     expect(canvasSource).toContain("else if (conveyorView && conveyorView.layout && house && !replay) handCounter(conveyorHouseCounter(conveyorView, L.conveyor ?? DEFAULT_CONVEYOR_LABELS));");
     // (a sort that ended with every ball home: the verdict and its whole count through the hold and the remix, so a clip's last frame carries the result)
     expect(canvasSource).toContain('if (csHouse.phase !== "sort" && csHouse.completeOk) handVerdict(L.sortedVerdict ?? DEFAULT_LABELS.sortedVerdict!, { value: String(csHouse.total), unit: `/ ${csHouse.total}`, label: sortedLabel });');

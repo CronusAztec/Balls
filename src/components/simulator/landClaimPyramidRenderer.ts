@@ -1,5 +1,8 @@
 import type { Ball } from "@/lib/physics/types";
 import { LC_FLY_LOG, LC_FLY_MS, LC_HUD_BAND, type LandClaimView } from "@/lib/physics/modes/landClaim";
+import { CLIP, clipMix } from "@/lib/clipLook"; // --- plate-redesign ---
+import { drawHousePieces } from "./houseEvents";
+import { houseFrame, type HouseFrame } from "./ringHouseRenderer";
 import { lcPyramidLayerColor, lcPyramidShownHeight, lcPyramidStepOf, type LcPyramidView } from "@/lib/physics/landClaimPyramid";
 
 /*
@@ -19,6 +22,12 @@ import { lcPyramidLayerColor, lcPyramidShownHeight, lcPyramidStepOf, type LcPyra
  * on, under it (else within ±40 % of its middle, clear of the loop HUD's title and counter). Visual only: it reads the view and
  * never writes to the engine; the rebuild's rising columns come from the view's level, the flights and the flash from the
  * simulation clock. A frame allocates nothing in steady state (the colours, the sprites and the depth order are kept).
+ *
+ * --- plate-redesign --- In the house look (lib/clipLook.ts) the same drawing is a print in three flat tones: the floor the
+ * ground inside one bone line, the blocks the line colour, the summit whole and every step under it a little nearer the
+ * ground, the seams cut in the ground colour; the balls flat discs of their side's colour, a knocked block a flat cube of
+ * the hitter's. The summit's fall is one hairline that widens over the floor and a few flat pieces: no light, no glow, no
+ * glossy ball, no slab of another colour.
  */
 
 /** Colours of the floor and the slab. */
@@ -82,6 +91,18 @@ export function lcPyramidLayout(p: LcPyramidView, hud: boolean, out: LcPyramidLa
   return out;
 }
 
+// --- plate-redesign --- the pyramid's tones in the house look
+/** How far the lowest step, and each front face, is mixed into the ground; the seams and the summit's ring (ms). */
+export const LCP_HOUSE = { base: 0.42, left: 0.3, right: 0.52, slab: 0.8, widenMs: 700, pieces: 14 } as const;
+
+/** Step `s` of `steps` in the look: its top face, its left and its right front face. */
+export function lcPyramidHouseTones(s: number, steps: number, h: Pick<HouseFrame, "color" | "ground">): { top: string; left: string; right: string } {
+  const up = steps > 1 ? Math.max(0, Math.min(1, s / (steps - 1))) : 1;
+  const top = clipMix(h.color, h.ground, LCP_HOUSE.base * (1 - up));
+  return { top, left: clipMix(top, h.ground, LCP_HOUSE.left), right: clipMix(top, h.ground, LCP_HOUSE.right) };
+}
+// --- end plate-redesign ---
+
 function hexRgb(color: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(color);
   if (!m) return [255, 255, 255];
@@ -102,6 +123,7 @@ export class LandClaimPyramidLayer {
   private leftColors: string[] = [];
   private rightColors: string[] = [];
   private colorSteps = -1;
+  private colorLook = ""; // --- plate-redesign --- (what the tones were mixed for: the house look's line and ground)
   /** The balls' depth order (kept between frames: an insertion sort of a nearly sorted list) and their depths. */
   private order = new Int32Array(64);
   private depth = new Float64Array(64);
@@ -122,12 +144,22 @@ export class LandClaimPyramidLayer {
   }
 
   private colors(steps: number) {
-    if (steps === this.colorSteps) return;
+    const h = houseFrame(); // --- plate-redesign ---
+    const look = h ? `${h.color}|${h.ground}` : "";
+    if (steps === this.colorSteps && look === this.colorLook) return;
     this.colorSteps = steps;
+    this.colorLook = look;
     this.topColors = [];
     this.leftColors = [];
     this.rightColors = [];
     for (let s = 0; s < steps; s++) {
+      if (h) {
+        const tones = lcPyramidHouseTones(s, steps, h);
+        this.topColors.push(tones.top);
+        this.leftColors.push(tones.left);
+        this.rightColors.push(tones.right);
+        continue;
+      }
       const c = lcPyramidLayerColor(s, steps);
       this.topColors.push(shade(c, 1.18));
       this.leftColors.push(shade(c, 0.82));
@@ -160,7 +192,8 @@ export class LandClaimPyramidLayer {
 
   /** World space, under everything: the slab, the floor and the grid the pyramid stands on. */
   drawStage(ctx: CanvasRenderingContext2D, view: LandClaimView, p: LcPyramidView, stack = 0 /* --- low-findings-2 --- (the loop HUD stacked under the band) */) {
-    const L = lcPyramidLayout(p, view.settings.hud, this.layout, stack);
+    const house = houseFrame(); // --- plate-redesign --- (the look's band lists sides: a pyramid of one has none, and nothing stacks under it)
+    const L = lcPyramidLayout(p, view.settings.hud && !(house && view.teams < 2), this.layout, house ? 0 : stack);
     this.top = L.top;
     this.bottom = L.bottom;
     this.scale = L.k;
@@ -173,7 +206,7 @@ export class LandClaimPyramidLayer {
     // the slab's two front faces
     const X = (u: number, v: number) => L.ox + (u - v) * COS30 * L.k;
     const Y = (u: number, v: number, z: number) => L.oy + ((u + v) * SIN30 - z) * L.k;
-    ctx.fillStyle = SLAB_LEFT;
+    ctx.fillStyle = house ? clipMix(house.color, house.ground, LCP_HOUSE.slab) : SLAB_LEFT;
     ctx.beginPath();
     ctx.moveTo(X(-h, h), Y(-h, h, 0));
     ctx.lineTo(X(h, h), Y(h, h, 0));
@@ -181,7 +214,7 @@ export class LandClaimPyramidLayer {
     ctx.lineTo(X(-h, h), Y(-h, h, -slab));
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = SLAB_RIGHT;
+    ctx.fillStyle = house ? clipMix(house.color, house.ground, (1 + LCP_HOUSE.slab) / 2) : SLAB_RIGHT;
     ctx.beginPath();
     ctx.moveTo(X(h, h), Y(h, h, 0));
     ctx.lineTo(X(h, -h), Y(h, -h, 0));
@@ -190,7 +223,7 @@ export class LandClaimPyramidLayer {
     ctx.closePath();
     ctx.fill();
     // the floor
-    ctx.fillStyle = FLOOR_TOP;
+    ctx.fillStyle = house ? house.ground : FLOOR_TOP;
     ctx.beginPath();
     ctx.moveTo(X(-h, -h), Y(-h, -h, 0));
     ctx.lineTo(X(h, -h), Y(h, -h, 0));
@@ -198,13 +231,20 @@ export class LandClaimPyramidLayer {
     ctx.lineTo(X(-h, h), Y(-h, h, 0));
     ctx.closePath();
     ctx.fill();
+    if (house) {
+      // (the floor's edge is what the balls turn at: one line of the look, struck with the run's start)
+      ctx.strokeStyle = house.color;
+      ctx.lineWidth = house.line;
+      ctx.lineJoin = "miter";
+      ctx.stroke();
+    }
     // the pyramid's footprint: a faint grid (the columns knocked bare are floor again)
     const g = f.grid;
     if (g <= 200) {
       const a = f.gx0;
       const b = f.gx0 + g * f.cell;
-      ctx.strokeStyle = FLOOR_GRID;
-      ctx.lineWidth = Math.max(0.5, 0.04 * f.cell * L.k);
+      ctx.strokeStyle = house ? CLIP.hatch : FLOOR_GRID;
+      ctx.lineWidth = house ? 0.5 * house.hair : Math.max(0.5, 0.04 * f.cell * L.k);
       ctx.beginPath();
       for (let i = 0; i <= g; i++) {
         const c = a + i * f.cell;
@@ -216,7 +256,7 @@ export class LandClaimPyramidLayer {
       ctx.stroke();
     }
     // the cleared floor glows a moment (the hold of a looping run)
-    if (p.phase === "hold" && p.clearMs >= 0) {
+    if (!house && p.phase === "hold" && p.clearMs >= 0) {
       ctx.fillStyle = "rgba(242, 196, 106, 0.06)";
       ctx.beginPath();
       ctx.moveTo(X(-h, -h), Y(-h, -h, 0));
@@ -328,7 +368,7 @@ export class LandClaimPyramidLayer {
     ctx.closePath();
     ctx.fill();
     if (c * k > 4) {
-      ctx.strokeStyle = EDGE;
+      ctx.strokeStyle = houseFrame()?.ground ?? EDGE;
       ctx.lineWidth = Math.max(0.5, 0.035 * c * k);
       ctx.stroke();
     }
@@ -361,7 +401,8 @@ export class LandClaimPyramidLayer {
       z = z1;
     }
     if (blockPx >= 3) {
-      ctx.strokeStyle = SEAM;
+      const h = houseFrame(); // --- plate-redesign ---
+      ctx.strokeStyle = h ? h.ground : SEAM;
       ctx.lineWidth = Math.max(0.5, 0.06 * blockPx);
       ctx.beginPath();
       for (let r = Math.ceil(from + 1e-9); r < to - 1e-9; r++) {
@@ -383,12 +424,19 @@ export class LandClaimPyramidLayer {
     const v = b.y - cy;
     const x = L.ox + (u - v) * COS30 * L.k;
     const y = L.oy + (u + v) * SIN30 * L.k;
-    ctx.fillStyle = "rgba(0, 0, 0, 0.38)";
+    const h = houseFrame(); // --- plate-redesign --- (a flat disc with a rim in the ground colour, its foot a flat mark on the floor)
+    ctx.fillStyle = h ? CLIP.hatch : "rgba(0, 0, 0, 0.38)";
     ctx.beginPath();
     ctx.ellipse(x, y, 1.05 * r, 0.55 * r, 0, 0, TWO_PI);
     ctx.fill();
     const color = colorOf(b.team ?? 0);
-    const s = this.sprite(color);
+    if (h) {
+      ctx.fillStyle = h.ground;
+      ctx.beginPath();
+      ctx.arc(x, y - r, r + Math.min(0.5 * h.hair, 0.25 * r), 0, TWO_PI);
+      ctx.fill();
+    }
+    const s = h ? null : this.sprite(color);
     if (s) ctx.drawImage(s, x - r, y - 2 * r, 2 * r, 2 * r);
     else {
       ctx.fillStyle = color;
@@ -428,30 +476,33 @@ export class LandClaimPyramidLayer {
       const s = 0.42 * c * k * (1 - 0.45 * life);
       if (s < 0.4) continue;
       const color = colorOf(view.flyTeam[e]);
-      ctx.globalAlpha = Math.pow(1 - life, 1.3);
+      const h = houseFrame(); // --- plate-redesign --- (flat: it shrinks as it flies and does not fade)
+      const cube = h ? s * (1 - life) * 1.35 : s;
+      if (cube < 0.4) continue;
+      ctx.globalAlpha = h ? 1 : Math.pow(1 - life, 1.3);
       // a small cube: its top and its two front faces
-      ctx.fillStyle = shade(color, 1.2);
+      ctx.fillStyle = h ? color : shade(color, 1.2);
       ctx.beginPath();
-      ctx.moveTo(x, y - s);
-      ctx.lineTo(x + COS30 * s, y - 0.5 * s);
+      ctx.moveTo(x, y - cube);
+      ctx.lineTo(x + COS30 * cube, y - 0.5 * cube);
       ctx.lineTo(x, y);
-      ctx.lineTo(x - COS30 * s, y - 0.5 * s);
+      ctx.lineTo(x - COS30 * cube, y - 0.5 * cube);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = color;
+      ctx.fillStyle = h ? clipMix(color, h.ground, LCP_HOUSE.left) : color;
       ctx.beginPath();
-      ctx.moveTo(x - COS30 * s, y - 0.5 * s);
+      ctx.moveTo(x - COS30 * cube, y - 0.5 * cube);
       ctx.lineTo(x, y);
-      ctx.lineTo(x, y + s);
-      ctx.lineTo(x - COS30 * s, y + 0.5 * s);
+      ctx.lineTo(x, y + cube);
+      ctx.lineTo(x - COS30 * cube, y + 0.5 * cube);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = shade(color, 0.7);
+      ctx.fillStyle = h ? clipMix(color, h.ground, LCP_HOUSE.right) : shade(color, 0.7);
       ctx.beginPath();
-      ctx.moveTo(x + COS30 * s, y - 0.5 * s);
+      ctx.moveTo(x + COS30 * cube, y - 0.5 * cube);
       ctx.lineTo(x, y);
-      ctx.lineTo(x, y + s);
-      ctx.lineTo(x + COS30 * s, y + 0.5 * s);
+      ctx.lineTo(x, y + cube);
+      ctx.lineTo(x + COS30 * cube, y + 0.5 * cube);
       ctx.closePath();
       ctx.fill();
       this.flying++;
@@ -467,6 +518,24 @@ export class LandClaimPyramidLayer {
     if (age < 0 || age >= FLASH_MS) return;
     const L = this.layout;
     const f = p.field;
+    // --- plate-redesign --- the house look: one hairline that widens over the floor, and flat pieces where the summit stood
+    const h = houseFrame();
+    if (h) {
+      const t = age / LCP_HOUSE.widenMs;
+      if (t < 1) {
+        const R = f.half * L.k * (0.12 + 0.85 * (1 - (1 - t) * (1 - t)));
+        ctx.globalAlpha = 1 - t * t;
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = h.hair;
+        ctx.beginPath();
+        ctx.ellipse(L.ox, L.oy, R * COS30 * Math.SQRT2 * 0.82, R * SIN30 * Math.SQRT2 * 0.82, 0, 0, TWO_PI);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      drawHousePieces(ctx, L.ox, L.oy - p.maxRows * L.block * L.k * 0.8, age, LCP_HOUSE.pieces, 1 + Math.round(p.summitMs), 0.5 * f.half * L.k, 0.045 * h.side, h.line, h.color, -Math.PI / 2, 1.3 * Math.PI, FLASH_MS);
+      this.flash = true;
+      return;
+    }
     const u = age / FLASH_MS;
     const x = L.ox;
     const y = L.oy;
