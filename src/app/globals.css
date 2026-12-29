@@ -2054,6 +2054,10 @@ dialog.ui-dialog[open] {
       display: flex;
       flex-direction: column-reverse;
     }
+    /* (the bar's own line takes a px of its 56: a button of 56 lost the foot of its focus ring) */
+    .studio-rail-item {
+      height: 55px;
+    }
     .studio-rail {
       position: static;
       height: var(--studio-rail-h);
@@ -2102,7 +2106,9 @@ dialog.ui-dialog[open] {
     .studio-transport > .studio-footline {
       flex-direction: column;
       justify-content: center;
-      overflow: hidden;
+      /* (cut 4 px outside the box, so the watermark link keeps its focus ring) */
+      overflow: clip;
+      overflow-clip-margin: 4px;
     }
     .studio-transport > .stage-speeds {
       gap: 12px;

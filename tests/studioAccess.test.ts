@@ -34,6 +34,13 @@ describe("the studio's access rules", () => {
     expect(css).toMatch(/\[data-ground="plate"\]:has\(\.studio\) footer \{\s*padding-bottom: calc\(56px/);
   });
 
+  it("on a phone's bar the arrow keys bring an item into full view, with its whole ring", () => {
+    // ("Napisy" had the focus past the edge of a 320 px screen; a 56 px item in a bar of 55 lost the foot of its ring)
+    expect(read("src/components/ui/Tabs.tsx")).toMatch(/el\?\.focus\(\);[\s\S]{0,200}if \(el\) revealInStrip\(el\);/);
+    expect(css).toMatch(/\.studio-rail-item \{\s*height: 55px;/);
+    expect(css).toMatch(/\.studio-transport > \.studio-footline \{[^}]*overflow: clip;\s*overflow-clip-margin: 4px;/);
+  });
+
   it("a narrow stage row gives the mode's name the room of the clip's length, on up to three lines", () => {
     // (50 names in three languages: all whole at 320, 640 and 667 px. "Klasyczn / y" and "Metronomy i ..." before)
     expect(css).toMatch(/\.stage-row \{[^}]*container: stage-row \/ inline-size;/);
