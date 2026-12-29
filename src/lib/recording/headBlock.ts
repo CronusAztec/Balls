@@ -539,7 +539,8 @@ const LEADS_ON = new Set("a an the to of at and its or el la se los las un una a
 /**
  * A hook's two lines with such words taken over to the second, while it has the room and the first keeps two words, or one long
  * one; and with a Polish "się" that opens the second taken back to its verb at the end of the first, where it fits there (one
- * before an infinitive belongs to that: "przestaną / się zderzać").
+ * before an infinitive belongs to that: "przestaną / się zderzać"). A number that opens a sentence goes with its noun too
+ * ("8 fighters. / 1 champion.").
  */
 function tidyBreak(ctx: ClipMeasurer, lines: string[], font: string, maxWidth: number): string[] {
   if (lines.length !== 2) return lines;
@@ -548,7 +549,7 @@ function tidyBreak(ctx: ClipMeasurer, lines: string[], font: string, maxWidth: n
   for (;;) {
     const words = first.split(" ");
     const last = words.pop()!;
-    if (words.length === 0 || !LEADS_ON.has(last.toLowerCase())) break;
+    if (words.length === 0 || !(LEADS_ON.has(last.toLowerCase()) || (/^\d+$/.test(last) && /[.!?]$/.test(words.at(-1)!)))) break;
     if (words.length === 1 && characters(words[0]).length < 7) break;
     if (clipWidth(ctx, `${last} ${second}`, font) > maxWidth) break;
     first = words.join(" ");

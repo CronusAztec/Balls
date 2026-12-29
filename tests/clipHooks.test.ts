@@ -154,6 +154,8 @@ describe("the break of a question on two lines", () => {
     expect(linesOf("Who holds the last thread?", "stringBattle", "en")).toEqual(["Who holds", "the last thread?"]);
     expect(linesOf("¿Mantendrá la pelota arriba?", "paddle", "es")).toEqual(["¿Mantendrá", "la pelota arriba?"]);
     expect(linesOf("¿Llegan todas al mismo punto?", "ellipseFoci", "es")).toEqual(["¿Llegan todas", "al mismo punto?"]);
+    // (a planned clip's hook of two sentences: the number that opens the second goes with its noun)
+    expect(linesOf("8 fighters. 1 champion.", "fightLeague", "en")).toEqual(["8 fighters.", "1 champion."]);
   });
 
   it("never opens the second line with a Polish \"się\": it stays with its verb", () => {
