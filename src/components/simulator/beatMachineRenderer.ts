@@ -139,8 +139,8 @@ export function beatMachineShares(hz: readonly number[]): number[] {
   return hz.map((f) => pitchShare(f, low, high));
 }
 
-/** How much of its note's colour a key that has sounded keeps: enough that amber does not turn brown on the ground and its letter reads. */
-export const BM_HOUSE_PLAYED = 0.7;
+/** How far a key that has sounded sinks from its note's colour into the ground (houseEvents.ts `housePlayed()`): little enough that amber does not turn brown and the key's letter reads. */
+export const BM_HOUSE_PLAYED = 0.25;
 
 /** The most the marble machine is enlarged in the house look, and the room it keeps to the square's sides and to its top and bottom (shares of the side; the sides': the head block's own margin). */
 export const BM_HOUSE_ZOOM = { most: 1.4, side: 64 / 1080, top: 0.035, bottom: 0.075 } as const;

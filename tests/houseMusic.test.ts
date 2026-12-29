@@ -724,6 +724,11 @@ describe("Beat Machines in the house look", () => {
     expect(fills(drawn)).not.toContain(h.waiting);
     const rested = shares.filter((share, b) => t - view.lastNoteSec[b] > BM_HOUSE_STRUCK_SEC && fills(drawn).includes(housePlayed(houseNoteColor(share), h.ground, BM_HOUSE_PLAYED)));
     expect(rested.length).toBeGreaterThan(0);
+    // (nearer its note than the ground: the letter on it, drawn in the ground, keeps 4.5 to 1 on every key but the lowest, 3 to 1 there)
+    const level = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = shares.map((share) => (level(housePlayed(houseNoteColor(share), h.ground, BM_HOUSE_PLAYED)) + 0.05) / (level(h.ground) + 0.05));
+    expect(Math.min(...contrast)).toBeGreaterThanOrEqual(3);
+    expect(contrast.filter((c) => c < 4.5).length).toBeLessThanOrEqual(1);
     // struck again at a loop's end, the keys that have sounded show their notes at full strength, not all one bone
     const seam = beginHouse(SIDE, undefined, undefined, 100);
     expect(seam.struck).toBe(1);
