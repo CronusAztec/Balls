@@ -5,7 +5,7 @@ import type { Ball } from "@/lib/physics/types";
 import { addRaceToCup, racePoints, rankCup, type RaceCup, type RaceResult } from "@/lib/raceCup";
 import { ACCENT } from "@/lib/site";
 // --- plate-redesign --- (the house look: raceHouseRenderer.ts draws the corridor, the racers, the list and the podium; every word in the clip's type)
-import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock";
+import { handCounter, handHook, handVerdict, keepCounterRoom } from "@/lib/recording/headBlock";
 import { clipFont, textFont } from "./clipType";
 import { houseSeconds } from "./houseEvents";
 import { drawRaceHouseCountdown, drawRaceHouseCup, drawRaceHouseMap, drawRaceHousePodium, drawRaceHouseRacers, drawRaceHouseStandings, drawRaceHouseWorld, raceHouseColor, raceHouseShift, raceHouseView, type RaceHouseLook } from "./raceHouseRenderer";
@@ -818,11 +818,16 @@ export class RaceLayer {
     const winner = view.winner;
     if (winner >= 0 && view.place[winner] > 0) {
       handVerdict(labels.wins(name(winner)), { ...houseSeconds(view.finishMs[winner] / 1000), label: "" }, look.colorOf(winner), Math.max(0, Math.min(1, (t - view.winnerAtMs) / 300)));
-    } else if (view.phase !== "countdown") {
+    } else {
       const lead = view.order[0] ?? 0;
-      if (track.laps > 1) handCounter({ value: String(Math.max(1, Math.min(track.laps, view.lap[lead]))), unit: `/ ${track.laps}`, label: labels.lapWord ?? DEFAULT_RACE_LABELS.lapWord!, swatch: look.colorOf(lead) });
-      else handCounter({ value: String(Math.max(0, Math.min(100, Math.floor((100 * view.progress[lead]) / Math.max(1, track.finishY - track.yStart))))), unit: "%", label: labels.leads ?? DEFAULT_RACE_LABELS.leads!, swatch: look.colorOf(lead) });
-      const c = currentCallout(view, t);
+      const count =
+        track.laps > 1
+          ? { value: String(Math.max(1, Math.min(track.laps, view.lap[lead]))), unit: `/ ${track.laps}`, label: labels.lapWord ?? DEFAULT_RACE_LABELS.lapWord!, swatch: look.colorOf(lead) }
+          : { value: String(Math.max(0, Math.min(100, Math.floor((100 * view.progress[lead]) / Math.max(1, track.finishY - track.yStart))))), unit: "%", label: labels.leads ?? DEFAULT_RACE_LABELS.leads!, swatch: look.colorOf(lead) };
+      // (nobody leads before the lights go out: the count's room alone, so the hook beside it keeps its lines at the start)
+      if (view.phase === "countdown") keepCounterRoom(count);
+      else handCounter(count);
+      const c = view.phase === "countdown" ? null : currentCallout(view, t);
       if (c && c.kind !== "winner") {
         handHook("", 1, c.kind === "lead" ? labels.takesLead(name(c.a)) : c.kind === "swap" ? labels.swapped(name(c.a), name(c.b)) : c.kind === "finalLap" ? labels.finalLap : labels.passes(name(c.a), name(c.b)));
       }
