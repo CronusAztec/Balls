@@ -318,15 +318,20 @@ describe("blueprint renderer: cracks, trails, banner and dataset", () => {
   });
 
   // --- review fix (blueprint) --- the HUD keeps clear of the arena, one clock, a HUD frozen at the finish, a link's marker
-  it("puts the title block above the square in a portrait frame, beside it in a landscape one, and on a plate in a square one", () => {
+  it("puts the title block above the square in a portrait frame, and on a plate inside it in a landscape or a square one", () => {
     const blockH = 60;
     const portrait = overlayPlacement(450, 800, recorderSquare(450, 800), blockH, 52);
     expect(portrait.plate).toBe(false);
     expect(portrait.top + blockH).toBeLessThanOrEqual(recorderSquare(450, 800).y0);
     expect(portrait.top).toBeGreaterThanOrEqual(52);
     const landscape = overlayPlacement(800, 450, recorderSquare(800, 450), blockH, 0);
-    expect(landscape.plate).toBe(false);
-    expect(landscape.left + landscape.maxWidth).toBeLessThanOrEqual(recorderSquare(800, 450).x0);
+    // (--- plate-redesign --- the stage shows a wide canvas through the clip's own frame: the bands beside the square are cut off)
+    const wide = recorderSquare(800, 450);
+    expect(landscape.plate).toBe(true);
+    expect(landscape.left).toBeGreaterThanOrEqual(wide.x0);
+    expect(landscape.right).toBeLessThanOrEqual(wide.x0 + wide.side);
+    expect(landscape.left + landscape.maxWidth).toBeLessThanOrEqual(wide.x0 + wide.side);
+    expect(landscape.top).toBeGreaterThanOrEqual(wide.y0);
     expect(overlayPlacement(450, 450, recorderSquare(450, 450), blockH, 0).plate).toBe(true);
   });
 

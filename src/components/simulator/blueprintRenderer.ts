@@ -8,10 +8,10 @@ import { WALL_HALF, type WorldBall } from "@/lib/blueprint/runtime/world";
 // --- plate-redesign --- (what blueprintHouseRenderer.ts reads of the language, through this file)
 export { DEFAULTS, DEFAULT_PALETTE } from "@/lib/blueprint/schema";
 export { WALL_HALF, ballLabel, type BlueprintView };
-import { handCounter, handHook, handVerdict } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { handCounter, handHook, handVerdict, headOpen, localDecimals, type HeadCounter } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 // --- plate-redesign --- (the house look: the tile shell kept, a bone rim, the default palette's colours from the ordered set)
 import { blueprintHouseColor, blueprintHousePalette, drawBlueprintHouseField, drawBlueprintHouseMarks, drawBlueprintHousePulse, drawBlueprintHouseWalls } from "./blueprintHouseRenderer";
-import { clipFont, textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
+import { clipFont, plainWords, textFont } from "./clipType"; // --- plate-redesign --- (the shared type)
 import { houseSeconds } from "./houseEvents"; // --- plate-redesign ---
 import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
 
@@ -115,9 +115,10 @@ export interface OverlayRect {
 
 /**
  * --- review fix (blueprint) --- Where the overlay's title block (left) and clock (right) go in a frame of `width` × `height`
- * world px round its recorder square: in the free band above the square (portrait) or beside it (landscape) when the block
- * fits there, else in the square's top corners on a dark plate. `blockH` is the title block's height, `inset` the page's
- * buttons at the top of a live portrait or square frame. --- review fix (blueprint) --- A frame that is `recorded` (Record
+ * world px round its recorder square: in the free band above the square (portrait) when the block fits there, else in the
+ * square's top corners on a dark plate. `blockH` is the title block's height, `inset` the page's buttons at the top of a
+ * live portrait or square frame. --- plate-redesign --- Never beside the square: the stage shows a wide canvas through the
+ * clip's own frame, which cuts the bands beside the square away (the title and every counter were gone live). --- review fix (blueprint) --- A frame that is `recorded` (Record
  * Video, the fast export, the batch, the bot, the render queue) keeps everything inside the square: the recorder and the
  * export copy only the square, so a block in the band would never reach the clip. The band is a live-view nicety.
  */
@@ -126,8 +127,6 @@ export function overlayPlacement(width: number, height: number, sq: HudSquare, b
   if (!recorded) {
     // portrait: the band above the square, the block's bottom just over the square's top edge
     if (sq.y0 >= blockH + inset + 0.02 * sq.side) return { left: sq.x0 + pad, right: sq.x0 + sq.side - pad, top: sq.y0 - 0.02 * sq.side - blockH, maxWidth: 0.6 * sq.side, plate: false };
-    // landscape: the bands beside the square (the block in the left one, the clock in the right one), level with its top
-    if (height <= width && sq.x0 >= 0.3 * sq.side) return { left: pad, right: width - pad, top: sq.y0 + 0.03 * sq.side + inset, maxWidth: sq.x0 - 1.5 * pad, plate: false };
   }
   // no free band: the square's top corners – on a plate, unless fitCorner() finds the block a place clear of the arena
   return { left: sq.x0 + pad, right: sq.x0 + sq.side - pad, top: sq.y0 + 0.03 * sq.side + inset, maxWidth: 0.6 * sq.side, plate: true };
@@ -314,6 +313,37 @@ export function fillResultLine(template: string, view: BlueprintView, labels: Bl
 
 /** --- plate-redesign --- `text` with a capital first letter (a result line may start with a team's name, a counter with its label). */
 const sentence = (text: string) => text.replace(/\p{L}/u, (c) => c.toUpperCase());
+
+/** --- plate-redesign --- The HUD of a game in the house look: the head block's counter, and the second count as words for its quiet line. */
+export interface BlueprintHouseCounters {
+  counter: HeadCounter | null;
+  /** The room the counter keeps beside the hook ("" leaves it to the head block). */
+  reserve: string;
+  second: string;
+}
+
+/**
+ * --- plate-redesign --- The HUD's counters (two at most) for the head block. Two teams' counts are one score, "19 : 12" under
+ * "red : blue": a race is read by both numbers. Else the first is the counter and the second goes in words on the quiet
+ * line. Every count is handed over in its parts, never as one line to split again: a label may end in a digit ("Team 1").
+ */
+export function blueprintHouseCounters(view: Pick<BlueprintView, "hud" | "bp">, names?: readonly string[], locale?: string): BlueprintHouseCounters {
+  const labelOf = (i: number) => plainWords(names?.[i] ?? view.hud[i].label ?? view.hud[i].show, locale);
+  const [a, b] = view.hud;
+  if (!a) return { counter: null, reserve: "", second: "" };
+  if (b) {
+    const teams = view.bp?.look.teamNames ?? [];
+    const team = (show: string) => teams.some((name) => name.toLowerCase() === show.toLowerCase());
+    if (team(a.show) && team(b.show)) return { counter: { value: `${a.value} : ${b.value}`, label: `${labelOf(0)} : ${labelOf(1)}` }, reserve: "00 : 00", second: "" };
+  }
+  // (a clock's "12 s" is the numeral and its unit)
+  const parts = /^(-?\d+(?:\.\d+)?)\s*(.*)$/.exec(a.value);
+  const counter: HeadCounter = { value: parts ? parts[1] : a.value };
+  if (parts?.[2]) counter.unit = parts[2];
+  const label = labelOf(0);
+  if (label) counter.label = label;
+  return { counter, reserve: "", second: b ? `${labelOf(1)} ${localDecimals(b.value, locale)}`.trim() : "" };
+}
 
 /** The end banner's title: the result line, in the page's language for a catalog entry. */
 export function endTitle(view: BlueprintView, labels: BlueprintLabels): string {
@@ -1206,8 +1236,9 @@ export class BlueprintLayer {
   /**
    * --- plate-redesign --- The house look's words, handed to the head block: the game's name as the quiet line over the hook
    * (a game from a link says so after it; the clock takes the line in its last seconds, the arena-full notice while it
-   * shows), the first HUD counter as the counter, and once the run is over the result line as the verdict, with the
-   * winner's colour square and when it ended as the result.
+   * shows), the HUD's counters (`blueprintHouseCounters()`: the first as the counter with the second at the end of the quiet
+   * line, or two teams' counts as one score), and once the run is over the result line as the verdict, with the winner's
+   * colour square and when it ended as the result.
    */
   private houseOverlay(view: BlueprintView, labels: BlueprintLabels, cat: BlueprintCatalogLabels | undefined, marker: string) {
     const bp = view.bp!;
@@ -1224,7 +1255,9 @@ export class BlueprintLayer {
       this.clockText = labels.timeLeft(left);
     }
     const name = cat?.name ?? bp.meta.name;
-    handHook("", 1, this.arenaFullOn ? labels.arenaFull : showClock ? this.clockText : marker ? `${name} · ${marker}` : name);
+    const { counter, reserve, second } = blueprintHouseCounters(view, cat?.hud, headOpen()?.locale);
+    const line = this.arenaFullOn ? labels.arenaFull : showClock ? this.clockText : marker ? `${name} · ${marker}` : name;
+    handHook("", 1, second && !view.result.finished ? `${line} · ${second}` : line);
     if (view.result.finished) {
       const title = endTitle(view, labels);
       if (!title) return;
@@ -1233,11 +1266,7 @@ export class BlueprintLayer {
       handVerdict(title, houseSeconds(endTimeTenths(view.result.timeSec)), winner >= 0 ? blueprintHouseColor(bp.look.palette[winner % bp.look.palette.length] ?? "") || undefined : undefined);
       return;
     }
-    const first = view.hud[0];
-    if (first) {
-      const label = cat?.hud?.[0] ?? first.label ?? first.show;
-      handCounter(label ? `${label} ${first.value}` : first.value);
-    }
+    if (counter) handCounter(counter, reserve);
   }
 
   /** --- lab-crowned --- Whether the overlay draws in the space the balls were drawn in this frame (the page's camera is plain). */
