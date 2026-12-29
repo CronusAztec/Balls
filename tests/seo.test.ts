@@ -304,7 +304,7 @@ describe("pageMetadata", () => {
     expect((await card({})).alt).toContain(pl.Seo.card.gallery.title);
     expect((await card({})).alt).toContain(pl.Seo.card.gallery.sub);
     // a headline without a full stop of its own gets one, so the alt text reads as sentences
-    expect((await card({ image: "pricing" })).alt).toContain(`${pl.Seo.card.pricing.title}. ${pl.Seo.card.pricing.sub}`);
+    expect((await card({ image: "download" })).alt).toContain(`${pl.Seo.card.download.title}. ${pl.Seo.card.download.sub}`);
   });
 
   it("lets a page give a shorter social title and line, and marks noindex", async () => {

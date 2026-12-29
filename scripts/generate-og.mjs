@@ -1,42 +1,32 @@
 /**
- * Renders public/og.png, the 1200×630 social preview image (Open Graph / Twitter card): a screenshot of the
- * simulator page, taken from the exported site in headless Chromium a few seconds into the default run.
+ * Renders public/og.png, the 1200×630 social preview image (Open Graph / Twitter card) of the pages without a card of their own
+ * (the legal pages, the feedback form, the account page), in every language: the card of scripts/generate-og-cards.mjs with the
+ * site's name for its title and no line under it, beside a run of Classic on its way out.
  *
- * Requires the exported site to be served (BASE_URL, default http://localhost:3000 plus NEXT_PUBLIC_BASE_PATH;
- * see `npm start`) and Playwright. Run: node scripts/generate-og.mjs
+ * --- plate-redesign --- The frame is a visitor's own (scripts/lib/clip-frames.mjs): the free watermark is on it. It needs the
+ * exported site served (BASE_URL, default http://localhost:3000 plus NEXT_PUBLIC_BASE_PATH), built with the live address:
+ *   NEXT_PUBLIC_SITE_DOMAIN=jumpingballslive.com npm run build && npm start
+ * Run: node scripts/generate-og.mjs
  */
 import { chromium } from "playwright";
+import fs from "fs";
 import path from "path";
 import { loadDotEnv } from "./dotenv.mjs";
-import { LICENSE_STORAGE_KEY, installLicenseScript, signTestLicense } from "./lib/test-license.mjs"; // --- watermark-everywhere ---
+import { openClipFrames } from "./lib/clip-frames.mjs";
+import { CARD_CROP, CARD_HEIGHT, CARD_WIDTH, SITE_NAME, drawCard } from "./lib/og-card.mjs";
 
 loadDotEnv();
 const BASE = (process.env.BASE_URL || `http://localhost:3000${process.env.NEXT_PUBLIC_BASE_PATH || ""}`).replace(/\/+$/, "");
 const OUT = path.resolve("public/og.png");
 
-const browser = await chromium.launch();
+const clips = await openClipFrames(BASE);
+const frame = await clips.frame({ locale: "en", mode: "classic", seed: 1, at: 7, crop: CARD_CROP }).finally(() => clips.close());
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 try {
-  // --- watermark-everywhere --- rendered as Pro (the free canvas carries the watermark): a TEST-key licence for a test-mode build,
-  // PREVIEW_LICENSE (a real licence key) for a production one
-  const context = await browser.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-  await context.addInitScript(installLicenseScript, { key: LICENSE_STORAGE_KEY, token: process.env.PREVIEW_LICENSE || signTestLicense({ sub: "previews@example.com", days: 2 }) });
-  // --- frame-guide --- (round four S4.2, D6) the studio shows its 9:16 frame guide to a visitor who never chose: this one has
-  // turned it off, so the card shows the whole stage undimmed, as it always did
-  await context.addInitScript(() => {
-    try {
-      localStorage.setItem("jumpingballslive_frame_guide", "off");
-    } catch {
-      /* no storage: the card would show the guide */
-    }
-  });
-  const page = await context.newPage();
-  await page.goto(`${BASE}/en/simulator/?glow=1`, { waitUntil: "networkidle" });
-  await page.waitForSelector("canvas");
-  const start = page.getByRole("button", { name: /Start Simulator/ });
-  if (await start.isVisible().catch(() => false)) await start.click();
-  await page.waitForTimeout(4500); // a few rings drawn, the timer at ~4.5 s
-  await page.screenshot({ path: OUT, type: "png", clip: { x: 0, y: 0, width: 1200, height: 630 } });
-  console.log(`wrote ${OUT}`);
+  const page = await browser.newPage({ viewport: { width: CARD_WIDTH, height: CARD_HEIGHT }, deviceScaleFactor: 1 });
+  const { picture } = await drawCard(page, { title: SITE_NAME, frame }, "png");
+  fs.writeFileSync(OUT, picture);
+  console.log(`wrote ${OUT} (${(picture.length / 1024).toFixed(1)} KB)`);
 } finally {
   await browser.close();
 }

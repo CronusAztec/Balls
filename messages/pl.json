@@ -7616,10 +7616,10 @@
   "Seo": {
     "breadcrumbHome": "Strona główna",
     "cardAlt": "{siteName}. {title} {sub}",
-    "defaultAlt": "Symulator {siteName}: piłka odbija się w kolorowych pierścieniach.",
+    "defaultAlt": "Symulator {siteName}: piłka wydostaje się z pierścieni.",
     "card": {
       "home": {
-        "title": "Satysfakcjonująca fizyka piłek na TikToka.",
+        "title": "Wypuść piłkę. Opublikuj to, co się stanie.",
         "sub": "Wybierz tryb, dostrój fizykę, wyeksportuj pionowy klip. Za darmo, bez konta."
       },
       "simulator": {
@@ -7635,8 +7635,8 @@
         "sub": "Karta graficzna koduje klipy, a kolejka przerabia całe serie. Pobierz za darmo."
       },
       "pricing": {
-        "title": "Baw się i eksportuj za darmo",
-        "sub": "Pro usuwa znak wodny. Płać kartą lub w krypto."
+        "title": "Za darmo ze znakiem wodnym. Pro bez niego.",
+        "sub": "Każdy tryb i każde ustawienie za darmo. Za Pro płacisz kartą lub w krypto."
       },
       "about": {
         "title": "Dlaczego powstał {siteName}",
