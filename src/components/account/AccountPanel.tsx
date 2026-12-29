@@ -7,6 +7,7 @@ import Field, { fieldError, focusField, pageInputClass } from "@/components/site
 import { IconArrowRight, IconClose, IconPlus } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useAccount } from "@/lib/account/hooks";
+import { isDesktopApp } from "@/lib/desktop/bridge";
 import { ACCOUNT_PROFILE_ID, type AccountSnapshot } from "@/lib/account/controller";
 import { accountViews, getPublishController, type AccountView, type PublishSnapshot } from "@/lib/publish/controller";
 import { PUBLISH_PLATFORMS, type PublishPlatform } from "@/lib/publish/platforms";
@@ -18,12 +19,13 @@ import { assetPath } from "@/lib/site";
  * number of TikTok, Instagram and YouTube accounts, each added through the platform's own sign-in popup and kept on the
  * relay – then a pointer to the studio's Publish block, and Security (change the password, delete the account). The account's
  * state is lib/account/controller.ts; the channels are the Publish controller's relay accounts of the account's profile.
- * --- social-postiz --- The Windows app no longer connects channels here: a callout on top (Account.postiz) sends it to Postiz,
+ * --- social-postiz --- The Windows app no longer connects channels here: a note (Account.postiz) sends it to Postiz,
  * where the channels are connected, and to the download page. The relay UI below stays for the browser studio.
  * --- plate-redesign --- A ruled list, no cards: every part is a section under an ink rule, its title in the side column and
  * its rows in the main one from 768 px on the page (stacked in the studio's dialog, which is narrow whatever the window is).
  * A platform is a row under a hairline. One solid button at most a state: Create account or Sign in when signed out, Open the
- * studio when signed in. Every other action is outlined or a text link. The two notes on top are ruled rows too.
+ * studio when signed in. Every other action is outlined or a text link. The two notes are ruled rows too: the Windows app's stands
+ * on top in the app and in the studio's dialog, and after the form on a browser's page, which is about the browser studio.
  */
 
 const PLATFORM_NAMES: Record<PublishPlatform, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
@@ -247,6 +249,7 @@ function SignedOut({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embed
         <Button type="submit" variant="primary" size="xl" block disabled={!a.relayUrl || closed} aria-disabled={a.busy || undefined} data-testid="account-submit">
           {a.busy ? t("form.working") : mode === "signup" ? t("form.createAccount") : t("form.signIn")}
         </Button>
+        {!a.relayUrl && <Hint>{t("form.noServer")}</Hint>}
         {mode === "signup" && (
           <p className="type-small text-ink-3">
             {t.rich("form.agree", {
@@ -510,6 +513,26 @@ function SignedIn({ a, t, embedded }: { a: AccountSnapshot; t: Translate; embedd
   );
 }
 
+/** --- social-postiz --- the Windows app connects channels in Postiz and posts from its Accounts and Posts tabs, not here */
+function WindowsAppNote({ t, embedded, lead = false }: { t: Translate; embedded: boolean; lead?: boolean }) {
+  return (
+    <div className={sectionClass(embedded, lead && embedded)} data-testid="account-postiz">
+      <p className={cx(sideClass(embedded), h2Class)}>{t("postiz.title")}</p>
+      <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
+        <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
+        <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
+          <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={cx(textLink, touchLink)}>
+            {t("postiz.link")}
+          </a>
+          <SiteLink href="/download" embedded={embedded} className={cx(textLink, touchLink)}>
+            {t("postiz.download")}
+          </SiteLink>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** `embedded`: inside the studio's Account dialog, where "Open the studio" would point at the page it is on. */
 export default function AccountPanel({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations("Account");
@@ -517,23 +540,10 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
   if (!a.ready) return <div className="min-h-[240px]" aria-busy="true" data-testid="account-loading" />;
   // --- legal-copy --- the relay's own answer decides: when its health lists no platform, no channel can be connected, and the page says so
   const noPlatform = a.healthStatus === "ok" && !!a.health && !a.health.platforms.tiktok && !a.health.platforms.instagram && !a.health.platforms.youtube;
+  const appFirst = embedded || isDesktopApp();
   return (
     <>
-      {/* --- social-postiz --- the Windows app connects channels in Postiz and posts from its Accounts and Posts tabs, not here */}
-      <div className={sectionClass(embedded, embedded)} data-testid="account-postiz">
-        <p className={cx(sideClass(embedded), h2Class)}>{t("postiz.title")}</p>
-        <div className={cx(mainClass(embedded), "mt-2 max-w-[60ch]")}>
-          <p className="text-base leading-[1.5] text-ink-2">{t("postiz.text")}</p>
-          <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-base">
-            <a href="https://postiz.com" target="_blank" rel="noopener noreferrer" className={cx(textLink, touchLink)}>
-              {t("postiz.link")}
-            </a>
-            <SiteLink href="/download" embedded={embedded} className={cx(textLink, touchLink)}>
-              {t("postiz.download")}
-            </SiteLink>
-          </p>
-        </div>
-      </div>
+      {appFirst && <WindowsAppNote t={t} embedded={embedded} lead />}
       {noPlatform && (
         <div role="status" className={sectionClass(embedded)} data-testid="account-channels-closed">
           <p className={cx(sideClass(embedded), h2Class, "text-warn")}>{t("closed.title")}</p>
@@ -541,6 +551,7 @@ export default function AccountPanel({ embedded = false }: { embedded?: boolean 
         </div>
       )}
       {a.session ? <SignedIn a={a} t={t} embedded={embedded} /> : <SignedOut a={a} t={t} embedded={embedded} />}
+      {!appFirst && <WindowsAppNote t={t} embedded={embedded} />}
     </>
   );
 }

@@ -7482,7 +7482,8 @@
       "createAccount": "Crear cuenta",
       "signIn": "Iniciar sesión",
       "working": "Un momento…",
-      "agree": "Al crear la cuenta confirmas que tienes al menos 16 años y aceptas los <terms>términos</terms> y la <privacy>política de privacidad</privacy>."
+      "agree": "Al crear la cuenta confirmas que tienes al menos 16 años y aceptas los <terms>términos</terms> y la <privacy>política de privacidad</privacy>.",
+      "noServer": "Introduce primero la dirección de un servidor de cuentas en Servidor."
     },
     "server": {
       "summary": "Servidor",

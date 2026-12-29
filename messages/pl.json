@@ -7482,7 +7482,8 @@
       "createAccount": "Załóż konto",
       "signIn": "Zaloguj się",
       "working": "Chwileczkę…",
-      "agree": "Zakładając konto, potwierdzasz, że masz co najmniej 16 lat, i akceptujesz <terms>regulamin</terms> oraz <privacy>politykę prywatności</privacy>."
+      "agree": "Zakładając konto, potwierdzasz, że masz co najmniej 16 lat, i akceptujesz <terms>regulamin</terms> oraz <privacy>politykę prywatności</privacy>.",
+      "noServer": "Najpierw wpisz adres serwera kont w sekcji Serwer."
     },
     "server": {
       "summary": "Serwer",

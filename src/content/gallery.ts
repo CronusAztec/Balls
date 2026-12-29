@@ -179,8 +179,8 @@ export const GALLERY: readonly GalleryPreset[] = [
     previewAt: 12,
     name: { en: "Paint the Circle", pl: "Zamaluj koło", es: "Pinta el círculo" },
     description: {
-      en: "A big soft brush under low gravity sweeps the arena in thick rainbow strokes while the counter races to 100 %.",
-      pl: "Duży, miękki pędzel przy niskiej grawitacji zamiata arenę grubymi, tęczowymi pociągnięciami, a licznik pędzi do 100 %.",
+      en: "A big soft brush under low gravity sweeps the arena in thick rainbow strokes while the counter races to 100%.",
+      pl: "Duży, miękki pędzel przy niskiej grawitacji zamiata arenę grubymi, tęczowymi pociągnięciami, a licznik pędzi do 100%.",
       es: "Un pincel grande y suave con poca gravedad barre la arena con gruesos trazos arcoíris mientras el contador corre hacia el 100 %.",
     },
   },
