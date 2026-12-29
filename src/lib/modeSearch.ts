@@ -246,6 +246,11 @@ export interface LabGame {
   image?: string;
 }
 
+/** --- plate-redesign --- A game's line as the lists of modes show it, among whole sentences: with a full stop where it has no closing mark. */
+export function closedLine(line: string): string {
+  return !line || /[.!?…]$/.test(line) ? line : `${line}.`;
+}
+
 /** A game's look in the gallery (src/content/gallery.ts): the link's query and the picture's address. */
 export interface LabGameGalleryLook {
   query: string;

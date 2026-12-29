@@ -17,11 +17,11 @@ import { useModifierKey } from "@/components/ui/useModifierKey";
 import { cx } from "@/components/ui/cx";
 
 /*
- * --- site-redesign --- The footer: columns of links (Language is this page in the other languages), then the foot line
- * with the keyboard shortcuts.
+ * --- site-redesign --- The footer: columns of links (Language is this page in the other languages), then the foot line,
+ * in the studio with the keyboard shortcuts.
  * --- site-nav --- A language link keeps the page's query, hash and scroll position (useSwitchLocale.ts; its href is the
- * plain page, for a new tab and for a browser without scripts). The shortcut line lists only keys that work on the page
- * it is on: the studio's three in the studio, "/" for the mode search on the landing page, and nothing anywhere else. The
+ * plain page, for a new tab and for a browser without scripts). The shortcut line is the studio's, with its three keys, and
+ * stands on no other page (--- plate-redesign --- the landing page's search field shows its own "/"). The
  * studio says so itself (`shortcuts="studio"`): a path prefix also matched a 404 under /simulator/, whose static HTML is
  * rendered for another path, so its client render differed and threw.
  * --- not-found-languages --- (Round two, C9) The static 404 page names the page its language links lead to
@@ -56,7 +56,6 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
   const mod = useModifierKey();
   const switchLocale = useSwitchLocale();
   const inStudio = shortcuts === "studio";
-  const onLanding = pathname === "/";
 
   // --- plate-redesign --- four groups: the product, the project, the legal pages and the languages
   const product = [
@@ -195,13 +194,6 @@ export default function Footer({ shortcuts }: { shortcuts?: "studio" } = {}) {
               <span>{t("restart")}</span>
               <Kbd>{mod} K</Kbd>
               <span>{s("studio.search")}</span>
-            </p>
-          )}
-          {onLanding && (
-            <p role="group" className="hidden items-center gap-2 sm:flex" aria-label={t("shortcuts")}>
-              <span>{t("shortcuts")}</span>
-              <Kbd>/</Kbd>
-              <span>{s("modesWall.search")}</span>
             </p>
           )}
         </div>

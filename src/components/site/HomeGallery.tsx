@@ -1,4 +1,5 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { Link } from "@/i18n/navigation";
 import { GALLERY_COUNT, HOME_START_MODES, startLookHref } from "@/content/gallery";
 import { assetPath } from "@/lib/site";
@@ -20,6 +21,7 @@ import PlayLink from "./PlayLink"; // --- play-on-arrival ---
 export default function HomeGallery({ more }: { more?: React.ReactNode }) {
   const t = useTranslations("Gallery");
   const modes = useTranslations("Modes");
+  const locale = useLocale();
   return (
     <section className="border-b border-line" aria-labelledby="home-gallery-title" data-testid="home-gallery">
       <div className="site-container home-section">
@@ -45,7 +47,7 @@ export default function HomeGallery({ more }: { more?: React.ReactNode }) {
                   <img src={assetPath(`/modes/${mode}.webp`)} alt="" loading="lazy" fetchPriority="low" decoding="async" width={480} height={480} className="h-full w-full object-cover" />
                 </span>
                 <span className="type-caption mt-2.5 block text-ink-2">
-                  <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{modes(`${mode}.name`)}.</b> {modes(`${mode}.description`)}
+                  <b className="font-semibold text-ink decoration-2 underline-offset-4 group-hover:underline">{modes(`${mode}.name`)}.</b> {pageLine(locale, modes(`${mode}.description`))}
                 </span>
               </PlayLink>
             </li>

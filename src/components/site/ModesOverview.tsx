@@ -7,9 +7,10 @@ import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { Link } from "@/i18n/navigation";
 import type { ModeId } from "@/lib/physics/types";
 import { MODE_SHELF_IDS, MODE_SORT_IDS, SHOW_SHELF_EVENT, WALL_QUERY_MAX, isNewMode, modeShelves, shelfOf, sortModes, wallStateFromSearch, wallStateToSearch, type ModeSort, type ShelfId } from "@/lib/siteDesign";
-import { findLabGame, searchModes, type LabGame, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search --- --- lab-game-search ---
+import { closedLine, findLabGame, searchModes, type LabGame, type ModeSearchItem } from "@/lib/modeSearch"; // --- mode-search --- --- lab-game-search ---
 import { readRecentModes, rememberRecentMode } from "@/lib/modeRecent"; // --- mode-shelves ---
 import { takeHandedState } from "@/lib/siteTrail"; // --- site-nav --- a language switch hands the wall's history state over
+import { showFocusInRow } from "@/lib/rowIntoView"; // --- plate-redesign ---
 import { cardHref, cardQuery } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
 import type { SelectModeLook } from "@/lib/studioLooks"; // --- card-looks --- (a type only: the studio's half reads the settings)
 import { BUILD_VERSION } from "@/lib/buildInfo";
@@ -37,8 +38,13 @@ const HEADING_KEYS: Readonly<Record<string, string>> = { ...CATEGORY_HEADINGS, m
  */
 const pickerMemory: { shelf: ShelfId | "all"; sort: ModeSort; scrollTop: number | null } = { shelf: "all", sort: "featured", scrollTop: null };
 
-/** The sort's down arrow (the second ink), drawn as the select's background. */
-const SORT_ARROW = `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='#a8a8b0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='m5.5 8 4.5 4.5L14.5 8'/></svg>")}")`;
+/**
+ * The sort's down arrow in the second ink, drawn as the select's background: the paper's on the landing page, the plate's in the
+ * studio's picker (a picture in a data address cannot read a colour of the page).
+ */
+const sortArrow = (ink: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='${ink}' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><path d='m5.5 8 4.5 4.5L14.5 8'/></svg>`)}")`;
+const SORT_ARROW_PAPER = sortArrow("#45454b");
+const SORT_ARROW_PLATE = sortArrow("#a8a8b0");
 
 /** The nearest ancestor that scrolls its content (the dialog's body, for the picker). */
 function scrollerOf(el: HTMLElement): HTMLElement | null {
@@ -189,13 +195,23 @@ export default function ModesOverview({
   const [chipsFade, setChipsFade] = useState(false);
   /** --- plate-redesign --- The row under the pointer or the focus: the side plate shows its picture (the landing page). */
   const [pointed, setPointed] = useState<ModeId | "lab" | null>(null); // ("lab": the row of the game a search names)
-  // (only a pointer that moved points at a row: when the keyboard's focus scrolls the page, the browser reports the row that
-  // slid under a resting mouse too, at the place the mouse already was, and that row must not take the plate from the focus)
+  // (when the page scrolls, the browser reports the row that slid under a resting mouse as entered, at the place the mouse already
+  // was. After a wheel that is the row the pointer is on, and the plate follows it. While the keyboard's focus set the plate, only a
+  // pointer that moved may take it: the focus scrolls the page itself)
   const pointerAt = useRef<{ x: number; y: number } | null>(null);
-  const pointAt = (id: ModeId | "lab") => (e: { clientX: number; clientY: number }) => {
-    const at = pointerAt.current;
-    if (at && at.x === e.clientX && at.y === e.clientY) return;
-    pointerAt.current = { x: e.clientX, y: e.clientY };
+  const plateOfFocus = useRef(false);
+  const pointAt = (id: ModeId | "lab") => {
+    const onRow = (e: { clientX: number; clientY: number }) => {
+      const at = pointerAt.current;
+      pointerAt.current = { x: e.clientX, y: e.clientY };
+      if (plateOfFocus.current && (!at || (at.x === e.clientX && at.y === e.clientY))) return;
+      plateOfFocus.current = false;
+      setPointed(id);
+    };
+    return { onPointerEnter: onRow, onPointerMove: onRow };
+  };
+  const focusAt = (id: ModeId | "lab") => {
+    plateOfFocus.current = true;
     setPointed(id);
   };
   const sectionRef = useRef<HTMLElement>(null);
@@ -204,6 +220,10 @@ export default function ModesOverview({
   const chipsRef = useRef<HTMLDivElement>(null);
   /** Where the wall's content starts, right under the bar. */
   const startRef = useRef<HTMLDivElement>(null);
+  /** --- plate-redesign --- The landing page's section title, beside the bar on a wide page and above it on a phone. */
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  /** --- plate-redesign --- Where the bar stops: the page's header (--site-header-h), or the top of the picker's dialog (0). */
+  const barStop = () => (barRef.current ? parseFloat(getComputedStyle(barRef.current).top) || 0 : 0);
   /** The visitor changed the search, the shelf or the sort: the new list is shown from its start. */
   const fromStart = useRef(false);
 
@@ -368,7 +388,7 @@ export default function ModesOverview({
       input.select();
       // (the bar is in view while the wall is: only a visitor above or below the wall is taken to it)
       const box = input.getBoundingClientRect();
-      if (box.top < 56 || box.bottom > window.innerHeight) sectionRef.current?.scrollIntoView();
+      if (box.top < barStop() || box.bottom > window.innerHeight) sectionRef.current?.scrollIntoView();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -424,7 +444,10 @@ export default function ModesOverview({
     const bar = barRef.current;
     if (!start || !bar) return;
     const scroller = picker ? scrollerOf(start) : null;
-    const under = (scroller ? scroller.getBoundingClientRect().top : 56) + bar.getBoundingClientRect().height;
+    // (--- plate-redesign --- beside the bar, on a wide page, stands the section's title: both come to rest 24 px under the header,
+    // so the title is whole. On a phone the title is above, out of view, and the bar rests on the header)
+    const beside = (titleRef.current?.getBoundingClientRect().right ?? Infinity) <= bar.getBoundingClientRect().left;
+    const under = (scroller ? scroller.getBoundingClientRect().top : barStop() + (beside ? 24 : 0)) + bar.getBoundingClientRect().height;
     const delta = start.getBoundingClientRect().top - under;
     if (delta >= -1) return;
     if (scroller) scroller.scrollTop += delta;
@@ -543,8 +566,8 @@ export default function ModesOverview({
     const isNew = !isCurrent && isNewMode(id, BUILD_VERSION);
     // (a row the keyboard moves to stops clear of the bar)
     return (
-      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className="picker-row" onPointerMove={pointAt(id)} onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => (setStoodOn(id), setPointed(id))}>
-        {pickerRow({ name: nameOf(id), text: t(`${id}.description`), word: isCurrent ? s("modesWall.current") : isNew ? s("modesWall.new") : flat ? chipLabel(shelfOf(id)) : undefined, wordTestId: isNew ? "mode-new" : undefined, heading: headingLevel })}
+      <div key={id} role="button" tabIndex={id === tabStop ? 0 : -1} aria-pressed={isCurrent} data-mode-card={id} className="picker-row" {...pointAt(id)} onClick={() => pick(id, true) /* --- card-looks --- */} onKeyDown={(e) => onCardKey(e, id)} onFocus={() => (setStoodOn(id), focusAt(id))}>
+        {pickerRow({ name: nameOf(id), text: pageLine(locale, t(`${id}.description`)) /* --- polish-spacing --- */, word: isCurrent ? s("modesWall.current") : isNew ? s("modesWall.new") : flat ? chipLabel(shelfOf(id)) : undefined, wordTestId: isNew ? "mode-new" : undefined, heading: headingLevel })}
       </div>
     );
   };
@@ -554,13 +577,13 @@ export default function ModesOverview({
   const row = (id: ModeId) => {
     const name = nameOf(id);
     return (
-      <li key={id} className="wall-row" onPointerMove={pointAt(id)}>
+      <li key={id} className="wall-row" {...pointAt(id)}>
         <div className="flex items-start gap-2">
           <Link
             href={cardHref(id) /* --- card-looks --- */}
             data-mode-card={id}
             className="wall-row-name"
-            onFocus={() => setPointed(id)}
+            onFocus={() => focusAt(id)}
             onClick={(e) => {
               rememberRecentMode(id);
               playOnArrivalClick(e, cardHref(id)); // --- play-on-arrival --- (round two C2) the run plays as the studio opens
@@ -580,7 +603,7 @@ export default function ModesOverview({
             title={s("modesWall.about", { name })}
             className="wall-info" /* --- html-room --- (round four S1.1) the class strings of 50 info links, once in globals.css */
             data-mode-info={id}
-            onFocus={() => setPointed(id)}
+            onFocus={() => focusAt(id)}
           >
             {/* --- icon-mask --- (Q6) one span painted through the wall's one info mask, not 50 inline <svg> copies */}
             <MaskIcon name="info" className="h-4 w-4" />
@@ -597,13 +620,13 @@ export default function ModesOverview({
   const labRow = (game: LabGame) => {
     const href = `/simulator?${game.look}`;
     return (
-      <li key={`lab-${game.id}`} className="wall-row" onPointerMove={pointAt("lab")}>
+      <li key={`lab-${game.id}`} className="wall-row" {...pointAt("lab")}>
         <div className="flex items-start gap-2">
           <Link
             href={href}
             data-lab-game={game.id}
             className="wall-row-name"
-            onFocus={() => setPointed("lab")}
+            onFocus={() => focusAt("lab")}
             onClick={(e) => {
               rememberRecentMode("blueprint");
               playOnArrivalClick(e, href); // --- play-on-arrival --- the game plays as the studio opens
@@ -614,7 +637,7 @@ export default function ModesOverview({
           </Link>
           <span className="shrink-0 text-sm leading-[1.6] text-ink-3">{nameOf("blueprint")}</span>
         </div>
-        <p className="wall-row-text">{game.line}</p>
+        <p className="wall-row-text">{pageLine(locale, closedLine(game.line))}</p>
       </li>
     );
   };
@@ -636,14 +659,14 @@ export default function ModesOverview({
       else to.focus();
     };
     return (
-      <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className="picker-row" onPointerMove={pointAt("lab")} onFocus={() => setPointed("lab")} onClick={() => pickGame(game)} onKeyDown={onKey}>
-        {pickerRow({ name: game.name, text: game.line, word: nameOf("blueprint"), heading: "h3" })}
+      <div key={`lab-${game.id}`} role="button" tabIndex={0} data-lab-game={game.id} className="picker-row" {...pointAt("lab")} onFocus={() => focusAt("lab")} onClick={() => pickGame(game)} onKeyDown={onKey}>
+        {pickerRow({ name: game.name, text: pageLine(locale, closedLine(game.line)), word: nameOf("blueprint"), heading: "h3" })}
       </div>
     );
   };
 
   const chips = (
-    <div ref={chipsRef} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
+    <div ref={chipsRef} onFocus={(e) => showFocusInRow(e, chipsRef.current) /* --- plate-redesign --- (AX1-12) */} className={cx("-mx-4 mt-2 flex overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", picker ? "sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0" : "sm:mx-0 sm:px-0", chipsFade && "[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)]")}>
       {picker && surpriseLabel && (
         <Button size="sm" onClick={surprise} aria-label={surpriseLabel} title={surpriseLabel} data-testid="modes-surprise-chip" className="mr-2 w-8 shrink-0 px-0 sm:hidden [@media(pointer:coarse)]:w-11">
           <IconShuffle size={16} />
@@ -667,7 +690,7 @@ export default function ModesOverview({
   // the list is scrolled to (the picker opens on the current mode's card, which may be far down)
   // --- plate-redesign --- names as text links after the word, with no pictures of their own
   const recentRow = shownRecent.length > 0 && (
-    <div className="-mx-4 mt-1 flex items-center gap-4 overflow-x-auto px-4 [scrollbar-width:none] sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
+    <div onFocus={(e) => showFocusInRow(e, e.currentTarget)} className="-mx-4 mt-1 flex items-center gap-4 overflow-x-auto px-4 [scrollbar-width:none] sm:-ml-6 sm:mr-0 sm:pl-6 sm:pr-0 [&::-webkit-scrollbar]:hidden" data-testid="modes-recent">
       <span className="shrink-0 text-sm text-ink-3">{s("modesWall.recent")}</span>
       {shownRecent.map((id) => (
         <button key={id} type="button" onClick={() => pick(id)} className="text-link inline-flex h-8 shrink-0 cursor-pointer items-center text-sm whitespace-nowrap [@media(pointer:coarse)]:h-11">
@@ -724,7 +747,7 @@ export default function ModesOverview({
             value={sort}
             onChange={(e) => changeSort(e.target.value as ModeSort)}
             data-testid="modes-sort"
-            style={{ backgroundImage: SORT_ARROW, backgroundSize: "16px 16px", backgroundPosition: "right 8px center" }}
+            style={{ backgroundImage: picker ? SORT_ARROW_PLATE : SORT_ARROW_PAPER, backgroundSize: "16px 16px", backgroundPosition: "right 8px center" }}
             className="h-9 appearance-none rounded-md border border-line-strong bg-transparent bg-no-repeat pl-3 pr-8 text-md text-ink transition-colors duration-150 hover:border-ink focus:border-ink cursor-pointer [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-base"
           >
             {MODE_SORT_IDS.map((id) => (
@@ -746,16 +769,17 @@ export default function ModesOverview({
     </div>
   );
 
-  // --- mode-shelves --- what a search found, said aloud too; with nothing found, the way back
+  // --- mode-shelves --- what a search found, said aloud too; with nothing found, the way back (--- plate-redesign --- on the
+  // list's own first line, flush left as everything on the page: the sentence and a text link)
   const foundLine = (
-    <div className={q ? (listed.length ? "mt-4" : "flex flex-col items-center gap-4 py-16 text-center") : "sr-only"}>
-      <p aria-live="polite" data-testid="modes-found" className={listed.length ? "text-sm text-ink-3" : "text-md text-ink-2"}>
+    <div className={q ? (listed.length ? "mt-4" : "mt-4 flex flex-col items-start gap-x-6 gap-y-2 sm:flex-row sm:items-baseline") : "sr-only"}>
+      <p aria-live="polite" data-testid="modes-found" className={listed.length ? "text-sm text-ink-3" : "min-w-0 break-words text-base text-ink-2"}>
         {q ? (listed.length ? s("modesWall.found", { count: listed.length }) : s("modesWall.empty", { query: q })) : ""}
       </p>
       {q && listed.length === 0 && (
-        <Button variant="secondary" size="sm" onClick={clearSearch}>
+        <button type="button" onClick={clearSearch} className="text-link inline-flex shrink-0 cursor-pointer items-center text-base font-medium [@media(pointer:coarse)]:min-h-11">
           {s("modesWall.clear")}
-        </Button>
+        </button>
       )}
     </div>
   );
@@ -811,7 +835,7 @@ export default function ModesOverview({
         <MaskIconStyle icons={["info"]} />
         <div className="site-container home-section">
           <div className="home-side">
-            <h2 id="modes-title" className="type-h2 text-ink">
+            <h2 ref={titleRef} id="modes-title" className="type-h2 text-ink">
               {headings("modes")}
             </h2>
             <p className="home-side-text">{s("modesWall.intro", { count: total })}</p>

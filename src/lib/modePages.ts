@@ -84,6 +84,14 @@ export function modePageLooks(mode: ModeId): ModePageLook[] {
 }
 
 /**
+ * --- plate-redesign --- (PG1-14) The looks a mode page offers as "Or open it as": the ones without a picture, less the card's own
+ * ("As pictured"), which is the link of the page's main button and of its plate. The studio's Looks row keeps all of them.
+ */
+export function modePageOtherLooks(looks: readonly ModePageLook[]): ModePageLook[] {
+  return looks.filter((look) => !look.preset && look.kind !== "card");
+}
+
+/**
  * The intro of the mode's own block in the studio (the message the panel section shows above its controls), as
  * "Namespace.key". A mode whose block has none is left out: its page shows no "How it plays".
  */

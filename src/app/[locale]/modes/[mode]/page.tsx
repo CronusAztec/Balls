@@ -15,9 +15,11 @@ import { SITE_NAME, absoluteUrl, assetPath } from "@/lib/site";
 import { OG_SIZE, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 import { modeNeighbours, shelfOf } from "@/lib/siteDesign";
 import { cardHref } from "@/lib/thumbnails/heroMoments";
-import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_HOW, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
+import { MESSAGE_VALUES, MODE_FIRST_SETTINGS, MODE_INTROS, MODE_PAGES_PATH, MODE_PAGE_HOW, MODE_PAGE_INTROS, modeMetaDescription, modeOfSlug, modeOgImagePathIn, modePageLooks, modePageModes, modePageOtherLooks, modePagePath, modeSettingLineKey, modeSlug, relatedModes, starterSettings } from "@/lib/modePages";
 import type { ModeId } from "@/lib/physics/types";
+import { THUMB_TALL_SIZE } from "@/lib/thumbnails/heroFrame"; // --- plate-redesign ---
 import { buttonClass } from "@/components/ui/Button";
+import { cx } from "@/components/ui/cx";
 import { IconArrowRight } from "@/components/ui/icons";
 
 /*
@@ -36,16 +38,23 @@ import { IconArrowRight } from "@/components/ui/icons";
  * (PlayLink, lib/playOnArrival.ts). (C-g3 review) So do the looks' Try it and the other looks, as the gallery's Try it does.
  * --- plate-redesign --- One template, the fifty modes: the mode's picture as a plate at the left from 768 px (it stays in
  * view while its text scrolls by), at the right the trail, the name in the page-title step, the one-liner as the lede, the
- * page's ONE solid button "Open {name} in the studio" and a text link to the looks, then How it plays. The plate is square,
- * five columns of twelve: the page's picture is the mode's card picture, a square, and a 9:16 frame would cut its sides off
- * or stand it between black bands. It is never drawn wider than 480 px; a dense screen gets the 960 px picture where the mode
- * has one (public/modes/large, written by scripts/generate-mode-previews.mjs). (It takes a 9:16 still the day the pictures have one: the frame's shape is one class.)
+ * page's ONE solid button "Open {name} in the studio" and a text link to the looks, then How it plays. The plate is
+ * 9:16, the clip a visitor gets in the page's language (PG1-5: public/modes/tall/<locale>, written by scripts/generate-mode-previews.mjs):
+ * four columns of twelve from 1024 px and never taller than the window, so it stands whole while the text scrolls. A mode without a
+ * tall picture shows its card picture, a square of five columns and at most 480 px; a dense screen gets the 960 px one where the mode
+ * has it (public/modes/large).
  * On a phone the plate follows the head and How it plays follows the plate. The page has no frames of a run, so How it plays
  * is its sentences. Then three ruled sections with a side head, as the home page's: the first settings to change (rows: a
  * name and one sentence; the basics as a line of names), the looks (square plates with a caption, each one link; the other
  * looks as text links) and the related modes (rows: name, one-liner, arrow), closed by the Next mode line (the wall's next
  * mode, lib/siteDesign.ts modeNeighbours, as the studio's Next mode) and the way into the studio as a text link.
  */
+
+/** --- plate-redesign --- (PG1-5) The mode's 9:16 picture in the page's language, or null while it has not been rendered. */
+function tallPicture(mode: ModeId, locale: string): string | null {
+  const file = `/modes/tall/${locale}/${mode}.webp`;
+  return fs.existsSync(path.join(process.cwd(), "public", file)) ? assetPath(file) : null;
+}
 
 /**
  * --- plate-redesign --- The plate's sources: the 480 px card picture and the 960 px one beside it. Read while the page is built:
@@ -116,7 +125,7 @@ export default async function ModePage({ params }: Params) {
   const intro = MODE_PAGE_HOW.includes(mode) ? t(`how.${mode}` as never) : MODE_INTROS[mode] ? await messageOf(locale, MODE_INTROS[mode]) : MODE_PAGE_INTROS.includes(mode) ? t(`intro.${mode}` as never) : null;
   const looks = modePageLooks(mode);
   const presets = looks.filter((look) => look.preset);
-  const otherLooks = looks.filter((look) => !look.preset);
+  const otherLooks = modePageOtherLooks(looks); // --- plate-redesign --- (PG1-14) not the picture's own: the main button opens that one
   const lone = presets.length === 1; // --- plate-redesign --- (pages review) one look is laid as a row
   // (each setting's name and its line; one a catalog lacks, a control renamed since, is left out)
   // --- mode-page-words --- the line is the page's own (ModePage.setting.<mode>.<n>), the studio's tooltip only where none is written yet
@@ -126,11 +135,15 @@ export default async function ModePage({ params }: Params) {
   const related = relatedModes(mode);
   const studio = cardHref(mode);
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("index.badge"), path: MODE_PAGES_PATH }, { name, path: modePagePath(mode) }]); // --- modes-index --- Home > All modes > the mode
+  const tall = tallPicture(mode, lang); // --- plate-redesign --- (PG1-5)
+  // (beside a tall plate the text has seven columns, as wide as its lines are long)
+  const textColumns = tall ? "md:col-span-7 md:col-start-6" : "md:col-span-6 md:col-start-7";
   const next = modeNeighbours(mode)?.next ?? null; // --- plate-redesign --- the Next mode line
-  // --- plate-redesign --- a ruled row of two columns from 640 px: a name (220 px) and its sentence
+  // --- plate-redesign --- a ruled row of two columns from 640 px: a name (220 px) and its sentence; the settings and the related
+  // modes are set alike (PG1-15)
   const ruledRow = "grid gap-x-6 gap-y-1 border-t border-line py-3 last:border-b sm:grid-cols-[220px_minmax(0,1fr)] sm:items-baseline";
   const rowName = "min-w-0 break-words text-base font-semibold leading-[1.35] text-ink";
-  const rowText = "min-w-0 text-base leading-[1.5] text-ink-2 max-sm:text-[0.9375rem]";
+  const rowText = "min-w-0 text-[0.9375rem] leading-[1.47] text-ink-2";
   const textLink = "text-link inline-flex items-center gap-2 font-medium [@media(pointer:coarse)]:min-h-11";
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -143,7 +156,7 @@ export default async function ModePage({ params }: Params) {
             the line of the other pages' titles: 56 px under the header from 640 px, 64 px from 1024 px; on a phone the
             trail's 44 px tap height is its air) */}
         <header className="site-container grid gap-y-8 pb-12 pt-6 sm:pt-14 md:grid-cols-12 md:grid-rows-[auto_1fr] md:gap-x-6 md:gap-y-0 md:pb-16 lg:pt-16">
-          <div className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-1">
+          <div className={cx("min-w-0 md:row-start-1", textColumns)}>
             {/* --- modes-index --- the trail: every mode (the modes index), then this mode's family on it */}
             <nav aria-label={t("crumbLabel")} className="type-small text-ink-3">
               <ol className="flex flex-wrap items-center gap-x-1.5">
@@ -174,12 +187,15 @@ export default async function ModePage({ params }: Params) {
             </div>
           </div>
           {/* (the plate opens the studio too, for a pointer: the button beside it is the keyboard's and a reader's way) */}
-          <PlayLink href={studio} className="block aspect-square w-full bg-plate sm:max-md:max-w-[420px] md:max-w-[480px] md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-1 md:self-start" aria-label={t("open")} tabIndex={-1}>
+          <PlayLink href={studio} className={cx(
+              "block w-full bg-plate md:sticky md:top-[calc(var(--site-header-h)+1.5rem)] md:col-start-1 md:row-span-2 md:row-start-1 md:self-start",
+              tall ? "aspect-[9/16] max-w-[420px] md:col-span-4 md:max-w-[max(13rem,calc((100svh-var(--site-header-h)-3rem)*9/16))]" : "aspect-square sm:max-md:max-w-[420px] md:col-span-5 md:max-w-[480px]",
+            )} aria-label={t("open")} tabIndex={-1}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={assetPath(`/modes/${mode}.webp`)} srcSet={largeSrcSet(mode)} sizes="(min-width: 768px) 480px, 100vw" alt={modes("previewAlt", { name })} width={480} height={480} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+            <img {...(tall ? { src: tall, width: THUMB_TALL_SIZE.width, height: THUMB_TALL_SIZE.height } : { src: assetPath(`/modes/${mode}.webp`), srcSet: largeSrcSet(mode), sizes: "(min-width: 768px) 480px, 100vw", width: 480, height: 480 })} alt={modes("previewAlt", { name })} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
           </PlayLink>
           {intro && (
-            <section className="min-w-0 md:col-span-6 md:col-start-7 md:row-start-2 md:mt-12" aria-labelledby="mode-how">
+            <section className={cx("min-w-0 md:row-start-2 md:mt-12", textColumns)} aria-labelledby="mode-how">
               <h2 id="mode-how" className="type-h3 text-ink">
                 {t("howTitle")}
               </h2>
@@ -287,13 +303,13 @@ export default async function ModePage({ params }: Params) {
               <ul>
                 {related.map((other: ModeId) => (
                   <li key={other} className={`group relative ${ruledRow} sm:grid-cols-[220px_minmax(0,1fr)_16px]`}>
-                    <h3 className="min-w-0">
+                    <h3 className={rowName}>
                       {/* (the name is the link and its ::after covers the row) */}
-                      <Link href={modePagePath(other)} className="break-words text-[1.0625rem] font-semibold leading-[1.35] text-ink decoration-2 underline-offset-4 after:absolute after:inset-0 after:content-[''] group-hover:underline" data-mode-page-related={other}>
+                      <Link href={modePagePath(other)} className="decoration-2 underline-offset-4 after:absolute after:inset-0 after:content-[''] group-hover:underline" data-mode-page-related={other}>
                         {modes(`${other}.name`)}
                       </Link>
                     </h3>
-                    <p className="min-w-0 text-[0.9375rem] leading-[1.47] text-ink-2">{pageLine(lang, modes(`${other}.description`))}</p>
+                    <p className={rowText}>{pageLine(lang, modes(`${other}.description`))}</p>
                     <IconArrowRight size={16} className="hidden self-center text-ink-3 transition-colors duration-150 group-hover:text-ink sm:block" />
                   </li>
                 ))}

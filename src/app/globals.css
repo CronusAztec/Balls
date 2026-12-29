@@ -2700,14 +2700,34 @@ dialog.ui-dialog[open] {
      families are tabs now: words on one line over a hairline, each with its count, the chosen one in the ink with a 2 px
      ink underline on that hairline (the line is the row's own background, one pixel at its foot: a border would lie outside
      what the row scrolls, under the tab's underline and not behind it).
-     On a phone the row scrolls sideways and bleeds to the screen's edges; the focus ring is drawn inside the tab, which a
-     scrolling row would cut off outside it. 44 px high: a touch target as it stands. */
-  .gallery-tabs {
-    @apply -mx-4 flex min-w-0 gap-x-6 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:gap-x-7 sm:px-0 [&::-webkit-scrollbar]:hidden;
+     On a phone the row scrolls sideways, bleeds to the screen's edges and fades out at its right edge (up to 768 px,
+     the width from which the families fit on one line in every language), as the home page's rows of families do; its end padding
+     lets the last tab scroll clear of the fade. The hairline is the row's frame's, which does not fade. 44 px high: a touch
+     target as it stands. */
+  .gallery-tabs-rule {
+    @apply -mx-4 mt-8 min-w-0 sm:mx-0 lg:mt-10;
     background: linear-gradient(var(--color-line), var(--color-line)) bottom / 100% 1px no-repeat;
   }
+  .gallery-tabs {
+    @apply flex min-w-0 gap-x-2 overflow-x-auto pl-2 pr-12 [scrollbar-width:none] max-md:[mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] sm:-mx-2 sm:pl-0 md:pr-0 lg:gap-x-3 [&::-webkit-scrollbar]:hidden;
+  }
+  /* (AX1-4, AX1-11) one choice of a row: its radio button fills it, under the label, so the browser scrolls to the choice itself and
+     draws the ring round it. A tab has 8 px of side padding, taken out of the row's gaps: the ring, which a scrolling row would cut
+     off outside, lies inside and clear of the words, and the underline stays as wide as they are. */
+  .gallery-pick {
+    @apply relative inline-flex shrink-0;
+  }
+  .gallery-pick > input {
+    @apply absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none rounded-md;
+  }
+  .gallery-tabs > .gallery-pick {
+    @apply px-2;
+  }
+  .gallery-tabs > .gallery-pick > input {
+    @apply rounded-none -outline-offset-2!;
+  }
   .gallery-tab {
-    @apply inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent text-base font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:text-ink peer-checked:border-ink peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-ink;
+    @apply relative inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 border-b-2 border-transparent text-base font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:text-ink peer-checked:border-ink peer-checked:text-ink;
   }
   .gallery-tab > .num {
     @apply text-sm font-normal text-ink-3;
@@ -2715,8 +2735,13 @@ dialog.ui-dialog[open] {
   /* --- gallery-every-mode --- a mode chip: the shelf chip a size smaller (on a touch screen it keeps the 44 px target).
      --- plate-redesign --- the chosen chip keeps the paper's colour for its words under the pointer too: the hover rule
      alone turned them ink on the chip's ink, and the chip one has just clicked read as a black bar. */
+  /* (one line that scrolls sideways and fades out at its right edge on a phone and on a touch screen, wrapped from 640 px for a
+     mouse, which has no sideways scroll; 4 px of room on every side for the focus ring) */
+  .gallery-chips {
+    @apply -mx-4 mt-3 flex min-w-0 gap-1.5 overflow-x-auto py-1 pl-4 pr-12 [mask-image:linear-gradient(to_right,#000_calc(100%_-_3rem),transparent)] [scrollbar-width:none] sm:-mx-1 sm:pl-1 [@media(pointer:fine)]:sm:flex-wrap [@media(pointer:fine)]:sm:pr-1 [@media(pointer:fine)]:sm:[mask-image:none] [&::-webkit-scrollbar]:hidden;
+  }
   .chip-mode {
-    @apply inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-checked:hover:text-bg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink [@media(pointer:coarse)]:min-h-11;
+    @apply relative inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium whitespace-nowrap text-ink-2 transition-colors duration-150 hover:border-ink hover:text-ink peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-checked:hover:text-bg [@media(pointer:coarse)]:min-h-11;
   }
   /* --- plate-redesign --- a row of the studio's mode picker (ModesOverview.tsx, variant "picker"): the whole row is the button,
      a name and one sentence on a hairline, the current mode's on surface-2. Its margins take back the padding, so the words

@@ -26,6 +26,13 @@ export const THUMB_TYPE = "image/webp";
  */
 export const THUMB_LARGE_SIZE = 2 * THUMB_SIZE;
 export const THUMB_LARGE_MAX_BYTES = 110_000;
+/**
+ * --- plate-redesign --- (PG1-5) The tall picture of a mode's page, public/modes/tall/<locale>/<mode>.webp: a frame of the 9:16 clip the
+ * page's button makes, words and watermark included, at the card's hero second. About twice the plate's width on a desktop, under
+ * a budget of its own, less than a card picture's: there are three languages of them.
+ */
+export const THUMB_TALL_SIZE = { width: 720, height: 1280 } as const;
+export const THUMB_TALL_MAX_BYTES = 40_000;
 /** The margin of surroundings kept around the subject on every side, as a fraction of the picture's side. */
 export const THUMB_INSET = 0.04;
 /** The WebP qualities tried, best first: the first encoding under the byte budget is kept. */
