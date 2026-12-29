@@ -2517,7 +2517,12 @@ export default function Controls(props: ControlsProps) {
           type="text"
           placeholder={t("searchSettings")}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            // --- plate-redesign --- (the results are read from the first: a panel scrolled down stayed there, past a short list)
+            const body = document.getElementById("studio-panel-body");
+            if (body) body.scrollTop = 0;
+            setSearch(e.target.value);
+          }}
           aria-label={t("searchSettings")}
           className="h-9 w-full rounded-md border border-line-strong bg-transparent pl-9 pr-10 text-md text-ink placeholder:text-ink-3 transition-colors hover:border-ink focus:border-ink cursor-text [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:pr-12"
         />

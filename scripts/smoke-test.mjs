@@ -26449,15 +26449,30 @@ await smokeBlock("phone-studio", async () => {
     seen.closed = (await p.locator("dialog[open]").count()) === 0;
     return seen;
   });
+  const sideways = await visit("844x390", "pl", "mode=classic", async (p) => {
+    await p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      body.scrollTop = body.scrollHeight;
+    });
+    await p.locator(".studio-panel-search input").tap();
+    await keyboard(p, 200);
+    await p.keyboard.type("grawit");
+    await p.waitForTimeout(500);
+    return p.evaluate(() => {
+      const body = document.getElementById("studio-panel-body");
+      const first = [...body.querySelectorAll("input")].find((el) => el.getClientRects().length > 0)?.getBoundingClientRect();
+      return { scroll: Math.round(body.scrollTop), first: first ? Math.round(first.bottom) : null, room: innerHeight - 200 };
+    });
+  });
   check(
     "phone-studio: a tab pressed with the panel scrolled to its end opens its group from its head, and the panel has no sideways scroll (390 × 844 pl: Captions, Wall Settings, Recording)",
     !panel.error && Object.values(panel.heads).every((top) => Math.abs(top) <= 8) && Object.values(panel.wide).every((over) => over === "hidden"),
     `(${JSON.stringify({ error: panel.error, heads: panel.heads, wide: panel.wide })})`,
   );
   check(
-    "phone-studio: with the on-screen keyboard up a search in the panel shows a setting it found above the keys, and the palette ends above them, its last row in reach, with a 44 px close button and no keyboard keys",
-    !panel.error && panel.found >= 1 && panel.palette.last <= panel.palette.room && panel.palette.close.every((n) => n >= 44) && panel.palette.keys === 0 && panel.closed,
-    `(${JSON.stringify({ error: panel.error, found: panel.found, palette: panel.palette, closed: panel.closed })})`,
+    "phone-studio: with the on-screen keyboard up a search in the panel shows a setting it found above the keys, and the palette ends above them, its last row in reach, with a 44 px close button and no keyboard keys; held sideways (844 × 390) a search from a scrolled panel shows its first result there too",
+    !panel.error && !sideways.error && sideways.scroll === 0 && sideways.first !== null && sideways.first <= sideways.room && panel.found >= 1 && panel.palette.last <= panel.palette.room && panel.palette.close.every((n) => n >= 44) && panel.palette.keys === 0 && panel.closed,
+    `(${JSON.stringify({ error: panel.error, found: panel.found, palette: panel.palette, closed: panel.closed, sideways })})`,
   );
 
   // 5. a recording's button says how to end it

@@ -1782,6 +1782,11 @@ dialog.ui-dialog[open] {
     .stage-row-time[aria-expanded="true"] > svg {
       rotate: 180deg;
     }
+    /* (the recording's dot takes its room from the gaps, not from the mode's name: "Clásic|o" held sideways) */
+    .stage-row-time:has(.stage-row-dot) {
+      gap: 4px;
+      padding-inline: 4px;
+    }
     .stage-row-dot {
       width: 8px;
       height: 8px;
@@ -2867,6 +2872,12 @@ header:has([inert] [data-pending]) {
   }
 }
 
+/* --- plate-redesign --- Over the on-screen keyboard a search's results begin at once: the field says that they are results, and
+   clears them. */
+.studio[data-keyboard="search"] .studio-results-head {
+  display: none;
+}
+
 /* --- plate-redesign --- Unlayered on purpose, so it wins over the utilities of markup that the layouts below 1024 px share:
    the canvas has no corner radius inside the format's frame (its box is clipped by the frame, and a 16:9 frame shows it whole). */
 /* (at every width: below 1024 px the frame is the format's shape too) */
@@ -2980,9 +2991,11 @@ header:has([inert] [data-pending]) {
   [data-ground="plate"]:has(.studio) :is(a, button, summary):not(.studio *, header *) {
     scroll-margin-bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 16px);
   }
-  /* (over the on-screen keyboard the results begin at once: the field says that they are results, and clears them) */
-  .studio[data-keyboard="search"] .studio-results-head {
-    display: none;
+  /* (under 360 px the word would send Copy share link to a line of its own: the square alone) */
+  @media (width < 360px) {
+    .studio-transport [data-stop-word] {
+      display: none;
+    }
   }
   /* (the page behind an open sheet does not scroll) */
   html:has(.studio-sheet-open) {
