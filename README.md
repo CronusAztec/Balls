@@ -2752,7 +2752,7 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `starChords` | the five stars just closed together: every chord drawn, the inner circles round the middle | 1 | 12.3 s | `dur=16&lh=0` | – |
 | `hoops` | all eight beads up at the top spin, lined up level across the face-on hoops (g/ω² under the centre) | 1 | 18 s | `lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | zoom 1.2 |
 | `ellipseFoci` | the volley mid-flight: an arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&dur=12&lh=0` | zoom 1.12 |
-| `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&dur=17&lh=0` | – |
+| `colourSort` | the bullseye sorted: every colour in its own band, the rim lit by the last ball home | 1 | 6.8 s | `csn=50&csw=55&csv=340&csr=8&dur=17&lh=0` | – |
 | `beatMachine` | the marble xylophone mid-tune: Ode to Joy's marbles falling from their tubes onto the five lettered keys, one bouncing off a struck key, others riding the lift | 1 | 3.5 s | `bmSrc=tune&bmC=1&bmDh=20&lh=0` | zoom 1.15 |
 | `waveTank` | the seven-gap grating: tall ridges just past the barrier, a few sharp beams fanning toward the bells, the bells they reach lit | 1 | 22 s | `lh=0&wtR=56&wtT=42&wtG=2@13, 1@8, 7@9&wtD=2.5` | y 0.51 · zoom 1.28 |
 | `brickRebuild` | the emblem half smashed: 130 balls tearing up through the cobalt field, the amber ring and the bone square | 1 | 4.8 s | `brB=6&brE=3&brV=600&brS=7&lh=0` | – |

@@ -13339,8 +13339,9 @@ await smokeBlock("clip-editor", async () => {
     return {
       source: card?.getAttribute("data-publish-clip-source") ?? null,
       name: card?.getAttribute("data-publish-clip-name") ?? null,
-      sec: num(/^· (\d+(?:\.\d+)?) s$/),
-      mb: num(/^· (\d+(?:\.\d+)?) MB$/),
+      // (--- plate-redesign --- a fact of the line ends in its dot now, the next one starts clean: "5.5 s ·", "2.4 MB")
+      sec: num(/^(\d+(?:\.\d+)?) s(?: ·)?$/),
+      mb: num(/^(\d+(?:\.\d+)?) MB(?: ·)?$/),
       clips: pick ? pick.options.length : card ? 1 : 0,
     };
   };
@@ -14318,7 +14319,7 @@ await smokeBlock("review-fix-ui-i18n", async () => {
   await page.goto(`${BASE}/pl/`, { waitUntil: "networkidle" });
   const alt = await page.locator('img[src$="/modes/classic.webp"]').first().getAttribute("alt");
   const footerLabel = await page.locator("footer nav").first().getAttribute("aria-label");
-  const plSubtitle = await page.locator("section p").first().innerText();
+  const plSubtitle = (await page.locator("section p").first().innerText()).replace(/\u00a0/g, " "); // (--- plate-redesign --- a short Polish word is tied to the next one by a hard space)
   await page.goto(`${BASE}/pl/this-page-does-not-exist/`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.documentElement.lang === "pl", null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -20335,7 +20336,7 @@ await smokeBlock("free-watermark", async () => {
     for (const locale of ["en", "pl", "es"]) {
       await free.goto(`${BASE}/${locale}/pricing/`, { waitUntil: "networkidle" });
       copy[locale] = await free.evaluate(() => ({
-        h1: document.querySelector("h1")?.textContent ?? "",
+        h1: (document.querySelector("h1")?.textContent ?? "").replace(/\u00a0/g, " "), // (--- plate-redesign --- the title's last words are tied by hard spaces)
         watermarkRows: document.querySelectorAll('[data-compare-free="watermark"]').length,
         proRows: document.querySelectorAll('[data-compare-free="0"]').length,
         table: document.querySelector('[data-testid="pricing-compare"]')?.textContent ?? "",
@@ -27408,7 +27409,8 @@ await smokeBlock("whole-run-export", async () => {
   const arrived = await firstRun(777, true);
   check(
     "whole-run-export: a first run that plays on arrival (Mode Lab's page's Plain look) plays the run its seed names too",
-    same(arrived) && arrived.played === true && arrived.query === "mode=blueprint",
+    // (--- plate-redesign --- the Plain look's link names the start look: the theme Plate and its question)
+    same(arrived) && arrived.played === true && arrived.query === "mode=blueprint&rwalls=0&cc=%23e9e7e0&bc=%23ff5a36&bc2=%236b93ff&lc=%23e9e7e0&theme=plate&bg1=%230b0b0d&bg2=%230b0b0d&trc=%23ff5a36%2C%23ff5a36&hk=1",
     `(${JSON.stringify(arrived)})`,
   );
 });
