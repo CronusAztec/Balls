@@ -30,7 +30,9 @@ import {
   OBFUSCATION_GROWTH,
   oversizedScripts,
   projectedScriptBytes,
-  readAccent,
+  offlineFontFaces,
+  OFFLINE_COLORS,
+  siteFontUrls,
   renderOfflinePage,
   renderServiceWorker,
   selectPrecache,
@@ -223,20 +225,22 @@ describe("offline page and sw.js rendering", () => {
       defaultLocale: "en",
       messages: { en, pl, es },
       iconSvg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
-      backgroundColor: "#0b0b0d",
-      accent: "#93d119",
-      accentLight: "#b0f02a",
     });
     expect(html).toContain(`<title>${en.Pwa.offlinePageTitle.replace("{siteName}", "JumpingBallsLive")}</title>`);
     expect(html).toContain('href="/Balls/en/simulator/"');
     expect(html).toContain("data-pwa-offline");
     expect(html).toContain('<svg aria-hidden="true" class="icon"');
+    expect(html).toContain('id="pwa-offline-home" class="brand" href="/Balls/en/"');
+    // --- plate-redesign --- paper and ink, one solid button, no lime, no pill, no shadow
+    expect(html).toContain(`<meta name="theme-color" content="${PWA_THEME_COLOR}">`);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).not.toMatch(/#93d119|#b0f02a|gradient|box-shadow|uppercase|border-radius: (?!4px)/i);
     for (const m of [en, pl, es]) expect(html).toContain(JSON.stringify(m.Pwa.offlineTitle));
     expect(html).not.toContain("{siteName}");
     // The page's own script is valid JavaScript.
     const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
     expect(() => new Function(script)).not.toThrow();
-    expect(() => renderOfflinePage({ basePath: "", siteName: "X", defaultLocale: "en", messages: { en: {} }, iconSvg: "<svg ></svg>", backgroundColor: "#000", accent: "#fff", accentLight: "#fff" })).toThrow(/Pwa/);
+    expect(() => renderOfflinePage({ basePath: "", siteName: "X", defaultLocale: "en", messages: { en: {} }, iconSvg: "<svg ></svg>" })).toThrow(/Pwa/);
   });
 
   it("keeps the Pwa messages in step in every language", () => {
@@ -245,9 +249,21 @@ describe("offline page and sw.js rendering", () => {
     for (const m of [en, pl, es]) for (const value of Object.values(m.Pwa)) expect(value.trim().length).toBeGreaterThan(0);
   });
 
-  it("reads the accent from site.ts and embeds the configuration into the template once", () => {
-    expect(readAccent('export const ACCENT = "#123456";\nexport const ACCENT_LIGHT = "#abcdef";')).toEqual({ accent: "#123456", accentLight: "#abcdef" });
-    expect(readAccent("")).toEqual({ accent: "#93d119", accentLight: "#b0f02a" });
+  it("draws the offline page in the paper ground of globals.css and the site's own type, and embeds the configuration into the template once", () => {
+    const css = fs.readFileSync(path.join(ROOT, "src/app/globals.css"), "utf8");
+    const theme = css.slice(css.indexOf("@theme {"));
+    const paper = (name: string) => theme.match(new RegExp(`--color-${name}: (#[0-9a-f]{6});`))?.[1];
+    expect(OFFLINE_COLORS).toEqual({ bg: paper("bg"), line: paper("line"), lineStrong: paper("line-strong"), ink: paper("ink"), ink2: paper("ink-2") });
+    expect(OFFLINE_COLORS.bg).toBe(PWA_THEME_COLOR);
+    const urls = siteFontUrls(["_next/static/media/ampersand-hanken.1.woff2", "_next/static/media/archivo-latin-ext-wdth-normal.2.woff2", "_next/static/media/archivo-latin-wdth-normal.3.woff2", "icon.svg"]);
+    expect(urls).toEqual(["_next/static/media/archivo-latin-wdth-normal.3.woff2", "_next/static/media/archivo-latin-ext-wdth-normal.2.woff2", "_next/static/media/ampersand-hanken.1.woff2"]);
+    const faces = offlineFontFaces(css, urls, "/Balls").trim().split("\n");
+    expect(faces.map((f: string) => [f.match(/url\("([^"]+)"\)/)?.[1], f.slice(f.indexOf("unicode-range")).slice(0, 21)])).toEqual([
+      ["/Balls/_next/static/media/archivo-latin-wdth-normal.3.woff2", "unicode-range: U+000D"],
+      ["/Balls/_next/static/media/archivo-latin-ext-wdth-normal.2.woff2", "unicode-range: U+0100"],
+      ["/Balls/_next/static/media/ampersand-hanken.1.woff2", "unicode-range: U+0026"],
+    ]);
+    expect(offlineFontFaces(css, siteFontUrls(["icon.svg"]), "")).toBe("");
     const js = renderServiceWorker(TEMPLATE, { version: "v1", cachePrefix: "app", offlinePage: "offline.html", concurrency: 2, critical: [""], deferred: ["a</script>.js"] });
     expect(js).toContain('"version": "v1"');
     expect(js).not.toContain("__PWA_CONFIG__");

@@ -203,6 +203,10 @@ describe("the press page reads the code, not typed numbers", () => {
     expect(press("en")["brand.filePng512"]).toContain("512 × 512");
     expect(press("en")["brand.filePng192"]).toContain("192 × 192");
     expect(read("public/icon.svg")).toContain("<svg");
+    // --- plate-redesign --- the file is the header's mark (BrandMark.tsx), drawn once and copied: tile, ring and ball
+    const shapes = (svg: string) => [...svg.matchAll(/(?:\sd|cx|cy|r)="([^"]+)"/g)].map((m) => m[1]);
+    expect(shapes(read("public/icon.svg"))).toHaveLength(4);
+    expect(shapes(read("public/icon.svg"))).toEqual(shapes(read("src/components/site/BrandMark.tsx").slice(read("src/components/site/BrandMark.tsx").indexOf("<rect"))));
     for (const locale of LOCALES) {
       const file = `public/og/${locale}/home.png`;
       expect(fs.existsSync(path.join(ROOT, file)), file).toBe(true);

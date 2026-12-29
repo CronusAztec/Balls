@@ -17,7 +17,7 @@ export default function BrandMark({ size = 22, className }: { size?: number; cla
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 22 22" aria-hidden="true" focusable="false" data-brand-mark="" className={cx("shrink-0 in-data-[ground=plate]:outline in-data-[ground=plate]:outline-1 in-data-[ground=plate]:outline-line", className)}>
       <rect width="22" height="22" fill={PLATE} />
-      <path d="M15.6 6.6A6.2 6.2 0 1 0 17 10.4" fill="none" stroke={BONE} strokeWidth="1.6" />
+      <path d="M13.7 5.1A6.2 6.2 0 1 0 16.8 9" fill="none" stroke={BONE} strokeWidth="1.6" />
       <circle cx="16.9" cy="5.2" r="2" fill={VERMILION} />
     </svg>
   );

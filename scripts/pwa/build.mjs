@@ -11,7 +11,7 @@
  * (the studio, the mode pictures, the sounds, the other chunks: several megabytes) only when the page asks for it after it has
  * settled, and never on a Save-Data, cellular or slow connection (src/lib/pwa.ts shouldPrecacheRest). What is not cached up
  * front is cached the first time it is used, like every other page.
- * The site name, colours and base path come from out/manifest.webmanifest (src/app/manifest.ts).
+ * The site name and base path come from out/manifest.webmanifest (src/app/manifest.ts).
  */
 import crypto from "crypto";
 import fs from "fs";
@@ -202,11 +202,50 @@ const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const OFFLINE_KEYS = ["offlinePageTitle", "offlineTitle", "offlineBody", "offlineRetry", "offlineSimulator"];
 
 /**
- * out/offline.html – a self-contained page (inline styles, inline icon, no Next.js runtime) in every language:
- * rendered in the default one, it switches to the language of the URL it answers for (/<base>/<locale>/…),
- * else the browser's, and reloads itself when the connection comes back.
+ * --- plate-redesign --- The offline page's colours: the paper ground of src/app/globals.css (tests/pwa.test.ts keeps the two in
+ * step; the page has no stylesheet to read them from) and, in its picture, the clip's own (src/lib/clipLook.ts CLIP).
  */
-export function renderOfflinePage({ basePath, siteName, defaultLocale, messages, iconSvg, backgroundColor, accent, accentLight }) {
+export const OFFLINE_COLORS = { bg: "#f2f2ed", line: "#d6d6ce", lineStrong: "#74747a", ink: "#121214", ink2: "#45454b" };
+
+/** The picture of a page that did not arrive: a ball outside its last ring, the drawing of src/components/site/EscapedPlate.tsx. */
+const ESCAPED_PLATE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false" class="plate">
+<rect width="400" height="400" fill="#0b0b0d"/>
+<g fill="none" stroke="#55555c" stroke-width="1.5"><circle cx="185" cy="220" r="50" stroke-dasharray="288 26.2" transform="rotate(200 185 220)"/><circle cx="185" cy="220" r="84" stroke-dasharray="483.8 44" transform="rotate(75 185 220)"/><circle cx="185" cy="220" r="117" stroke-dasharray="673.9 61.3" transform="rotate(-140 185 220)"/></g>
+<path d="M266.7 94.2A150 150 0 1 0 318.7 151.9" fill="none" stroke="#e9e7e0" stroke-width="3"/>
+<path d="M200 250 44 271.3 172 70.6 260 349.9 306 62" fill="none" stroke="#9a9aa1" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M313.9 63.3 298.1 60.7 293.4 141Z" fill="#ff5a36"/>
+<circle cx="306" cy="62" r="11" fill="#ff5a36"/>
+</svg>`;
+
+/** The site's three font files in an export, as URL paths under the site root (Next hashes the names); [] when there are none. */
+export function siteFontUrls(files) {
+  const media = "_next/static/media/";
+  return ["archivo-latin-wdth-normal", "archivo-latin-ext-wdth-normal", "ampersand-hanken"].flatMap((name) => files.find((f) => f.startsWith(`${media}${name}.`) && f.endsWith(".woff2")) ?? []);
+}
+
+/**
+ * The Archivo faces for those files, with the ranges of src/app/globals.css (`globalsCss`): the worker has all three from its
+ * install on, so the page is in the site's own type offline too. Without them it falls back to the system's sans.
+ */
+export function offlineFontFaces(globalsCss, fontUrls, basePath) {
+  return fontUrls
+    .map((url) => {
+      const name = url.slice(url.lastIndexOf("/") + 1).split(".")[0];
+      const range = globalsCss.match(new RegExp(`font-family: "Archivo";\\s*src: url\\("[^"]*/${name}\\.woff2"\\)[^}]*unicode-range: ([^;]+);`))?.[1];
+      return `  @font-face { font-family: "Archivo"; src: url("${basePath}/${url}") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;${range ? ` unicode-range: ${range};` : ""} }\n`;
+    })
+    .join("");
+}
+
+/**
+ * out/offline.html – a self-contained page (inline styles, inline pictures, no Next.js runtime; only the font files are the
+ * site's) in every language: rendered in the default one, it switches to the language of the URL it answers for
+ * (/<base>/<locale>/…), else the browser's, and reloads itself when the connection comes back.
+ * --- plate-redesign --- It is laid out as the 404 and the error page are (NotFoundContent.tsx): paper, the mark and the name
+ * in the header's line, the title in the narrow width, one paragraph, one solid button, the studio as a text link, and the
+ * square plate of a ball outside its last ring beside them, under them on a phone.
+ */
+export function renderOfflinePage({ basePath, siteName, defaultLocale, messages, iconSvg, fontFaces = "" }) {
   const strings = {};
   for (const [locale, all] of Object.entries(messages)) {
     const pwa = all?.Pwa;
@@ -219,7 +258,8 @@ export function renderOfflinePage({ basePath, siteName, defaultLocale, messages,
   }
   const t = strings[defaultLocale] ?? Object.values(strings)[0];
   const lang = strings[defaultLocale] ? defaultLocale : Object.keys(strings)[0];
-  const icon = iconSvg.replace(/<\?xml[^>]*>\s*/, "").replace("<svg ", '<svg aria-hidden="true" class="icon" ');
+  const c = OFFLINE_COLORS;
+  const icon = iconSvg.replace(/<\?xml[^>]*>\s*/, "").replace("<svg ", '<svg aria-hidden="true" class="icon" ').trim();
   const script = `(function () {
   var T = ${JSON.stringify(strings).replace(/</g, "\\u003c")};
   var base = ${JSON.stringify(basePath)};
@@ -240,42 +280,54 @@ export function renderOfflinePage({ basePath, siteName, defaultLocale, messages,
   document.title = t.offlinePageTitle;
   var nodes = document.querySelectorAll("[data-i18n]");
   for (var j = 0; j < nodes.length; j++) nodes[j].textContent = t[nodes[j].getAttribute("data-i18n")];
+  document.getElementById("pwa-offline-home").href = base + "/" + lang + "/";
   document.getElementById("pwa-offline-simulator").href = base + "/" + lang + "/simulator/";
   document.getElementById("pwa-offline-retry").addEventListener("click", function () { location.reload(); });
   window.addEventListener("online", function () { location.reload(); });
 })();`;
   return `<!DOCTYPE html>
-<html lang="${escapeHtml(lang)}" style="color-scheme: dark">
+<html lang="${escapeHtml(lang)}" style="color-scheme: light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="${escapeHtml(backgroundColor)}">
+<meta name="theme-color" content="${c.bg}">
 <title>${escapeHtml(t.offlinePageTitle)}</title>
 <style>
-  html, body { margin: 0; background: ${backgroundColor}; color: #f7f7f2; font-family: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
-  main { box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; text-align: center; }
-  .icon { width: 96px; height: 96px; margin-bottom: 24px; }
-  h1 { margin: 0 0 12px; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; }
-  p { max-width: 34rem; margin: 0 0 28px; color: #9a9aa2; line-height: 1.55; }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-  .btn { font: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; padding: 12px 20px; cursor: pointer; text-decoration: none; }
-  .primary { border: 0; background: ${accent}; color: ${backgroundColor}; }
-  .primary:hover { background: ${accentLight}; }
-  .secondary { border: 1px solid #2f2f34; background: #141417; color: ${accentLight}; }
-  .brand { margin-top: 40px; font-size: 13px; color: #6e6e76; }
+${fontFaces}  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; background: ${c.bg}; color: ${c.ink}; font: 400 16px/1.5 "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .row { width: 100%; max-width: 1248px; margin: 0 auto; padding: 0 16px; }
+  header { border-bottom: 1px solid ${c.line}; }
+  header .row { display: flex; align-items: center; height: 56px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: ${c.ink}; font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -0.015em; text-decoration: none; }
+  .icon { width: 22px; height: 22px; }
+  main.row { flex: 1; display: grid; align-items: center; gap: 40px 24px; padding-top: 48px; padding-bottom: 48px; }
+  h1 { margin: 0; font-size: clamp(46px, 5.6vw, 80px); line-height: 0.95; font-weight: 600; font-stretch: 62%; text-wrap: balance; }
+  p { max-width: 30em; margin: 20px 0 0; color: ${c.ink2}; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.45; }
+  .actions { display: flex; flex-direction: column; gap: 16px 32px; margin-top: 32px; }
+  button { height: 52px; padding: 0 28px; border: 1px solid ${c.ink}; border-radius: 4px; background: ${c.ink}; color: ${c.bg}; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover, button:active { border-color: ${c.ink2}; background: ${c.ink2}; }
+  .link { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; color: ${c.ink}; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: ${c.lineStrong}; }
+  .link:hover { text-decoration-color: currentColor; }
+  a:focus-visible, button:focus-visible { outline: 2px solid ${c.ink}; outline-offset: 2px; }
+  .plate { display: block; width: 100%; max-width: 400px; height: auto; }
+  @media (min-width: 640px) { .row { padding: 0 24px; } header .row { height: 64px; } .actions { flex-direction: row; flex-wrap: wrap; align-items: center; } .link { align-self: auto; } }
+  @media (min-width: 768px) { main { grid-template-columns: 7fr 5fr; } .plate { justify-self: end; } }
 </style>
 </head>
 <body data-pwa-offline>
-<main>
-${icon.trim()}
+<header><div class="row"><a id="pwa-offline-home" class="brand" href="${escapeHtml(`${basePath}/${lang}/`)}">${icon}<span>${escapeHtml(siteName)}</span></a></div></header>
+<main class="row">
+<div>
 <h1 data-i18n="offlineTitle">${escapeHtml(t.offlineTitle)}</h1>
 <p data-i18n="offlineBody">${escapeHtml(t.offlineBody)}</p>
 <div class="actions">
-<button type="button" id="pwa-offline-retry" class="btn primary" data-i18n="offlineRetry">${escapeHtml(t.offlineRetry)}</button>
-<a id="pwa-offline-simulator" class="btn secondary" href="${escapeHtml(`${basePath}/${lang}/simulator/`)}" data-i18n="offlineSimulator">${escapeHtml(t.offlineSimulator)}</a>
+<button type="button" id="pwa-offline-retry" data-i18n="offlineRetry">${escapeHtml(t.offlineRetry)}</button>
+<a id="pwa-offline-simulator" class="link" href="${escapeHtml(`${basePath}/${lang}/simulator/`)}" data-i18n="offlineSimulator">${escapeHtml(t.offlineSimulator)}</a>
 </div>
-<div class="brand">${escapeHtml(siteName)}</div>
+</div>
+${ESCAPED_PLATE}
 </main>
 <script>
 ${script}
@@ -285,15 +337,9 @@ ${script}
 `;
 }
 
-/** Reads the accent colours from src/lib/site.ts (the rebranding file), falling back to the lime defaults. */
-export function readAccent(siteTs) {
-  const pick = (name, fallback) => siteTs.match(new RegExp(`export const ${name} = "(#[0-9a-fA-F]{3,8})"`))?.[1] ?? fallback;
-  return { accent: pick("ACCENT", "#93d119"), accentLight: pick("ACCENT_LIGHT", "#b0f02a") };
-}
-
 /**
  * Writes out/offline.html and out/sw.js. `root` is the project folder (messages/, public/icon.svg,
- * src/lib/site.ts, package.json and the template are read from there).
+ * src/app/globals.css, package.json and the template are read from there).
  */
 export function buildPwa(outDir, { root = process.cwd() } = {}) {
   const manifestPath = path.join(outDir, MANIFEST_FILE);
@@ -309,13 +355,10 @@ export function buildPwa(outDir, { root = process.cwd() } = {}) {
     if (fs.existsSync(path.join(outDir, locale, "index.html"))) messages[locale] = JSON.parse(fs.readFileSync(path.join(messagesDir, file), "utf8"));
   }
   const locales = Object.keys(messages);
-  const siteTsPath = path.join(root, "src", "lib", "site.ts");
-  const { accent, accentLight } = readAccent(fs.existsSync(siteTsPath) ? fs.readFileSync(siteTsPath, "utf8") : "");
   const iconSvg = fs.readFileSync(path.join(root, "public", "icon.svg"), "utf8");
-  fs.writeFileSync(
-    path.join(outDir, OFFLINE_FILE),
-    renderOfflinePage({ basePath, siteName: manifest.name, defaultLocale, messages, iconSvg, backgroundColor: manifest.background_color || "#0b0b0d", accent, accentLight }),
-  );
+  const globalsPath = path.join(root, "src", "app", "globals.css");
+  const fontFaces = offlineFontFaces(fs.existsSync(globalsPath) ? fs.readFileSync(globalsPath, "utf8") : "", siteFontUrls(listFiles(outDir)), basePath);
+  fs.writeFileSync(path.join(outDir, OFFLINE_FILE), renderOfflinePage({ basePath, siteName: manifest.name, defaultLocale, messages, iconSvg, fontFaces }));
 
   const template = fs.readFileSync(path.join(root, "scripts", "pwa", "sw.template.js"), "utf8");
   const files = listFiles(outDir).filter((f) => f !== SW_FILE);

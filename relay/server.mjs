@@ -1229,7 +1229,7 @@ function readBody(req, limit) {
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-/** The page the OAuth popup ends on: it tells the opener (postMessage to the site's origin, no tokens) and closes. */
+/** The page the OAuth popup ends on: it tells the opener (postMessage to the site's origin, no tokens) and closes. --- plate-redesign --- In the plate's colours (src/app/globals.css), as the studio that opened it. */
 export function callbackPage({ ok, platform, accounts = [], message = "", origin = null }) {
   const payload = { source: RELAY_NAME, type: ok ? "connected" : "error", platform, accounts: accounts.map((a) => ({ id: a.id, name: a.name, handle: a.handle })), message: ok ? null : message };
   const data = JSON.stringify(payload).replace(/</g, "\\u003c");
@@ -1238,7 +1238,7 @@ export function callbackPage({ ok, platform, accounts = [], message = "", origin
   const title = ok ? `Connected ${escapeHtml(names || platform)}` : "Sign-in failed";
   const body = ok ? `<p>${escapeHtml(names || platform)} ${accounts.length === 1 ? "is" : "are"} connected. This window closes by itself.</p>` : `<p>${escapeHtml(message)}</p><p>Close this window and try again.</p>`;
   const script = target ? `<script>(function(){var d=${data};try{if(window.opener){window.opener.postMessage(d,${target});}}catch(e){}${ok ? "setTimeout(function(){window.close();},1200);" : ""}})();</script>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:15px/1.5 system-ui,sans-serif;background:#0b0b0f;color:#e4e4e7;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;text-align:center}h1{font-size:18px;color:${ok ? "#93d119" : "#f87171"}}</style></head><body><main><h1>${title}</h1>${body}</main>${script}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font:15px/1.5 system-ui,sans-serif;background:#0b0b0d;color:#a8a8b0;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px}main{max-width:26em}h1{margin:0;font-size:20px;line-height:1.3;color:${ok ? "#f2f2ed" : "#ff5d73"}}p{margin:8px 0 0}</style></head><body><main><h1>${title}</h1>${body}</main>${script}</body></html>`;
 }
 
 /** What an address header may hold: IPv4 or IPv6 characters, nothing a caller could use to grow the limiter's keys. */
