@@ -2,7 +2,6 @@ import fs from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import {
-  HOUSE_FEED,
   HOUSE_LAUNCH,
   HOUSE_CROWD_TAILS,
   HOUSE_START,
@@ -18,8 +17,6 @@ import {
   drawHouseLaunch,
   drawHouseStrike,
   drawHouseTail,
-  houseFeedReached,
-  houseFeedTarget,
   houseSeamStart,
   houseStart,
   houseStartWeight,
@@ -32,6 +29,7 @@ import {
 import { HOUSE_HIT_MS, beginHouse, endHouse, houseHitShape } from "@/components/simulator/ringHouseRenderer";
 import { CLIP } from "@/lib/clipLook";
 import { fakeCanvas, type FakeContext } from "./fakeCanvas";
+import { HOUSE_FEED, houseFeedReached, houseFeedTarget } from "./houseMeasure";
 
 /*
  * --- plate-redesign --- The house look's feed strength (components/simulator/houseFeed.ts): the flat means every mode of

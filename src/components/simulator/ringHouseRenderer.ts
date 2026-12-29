@@ -1,4 +1,4 @@
-import { CLIP, clipAlpha, clipHair, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, type ClipPath } from "@/lib/clipLook";
+import { CLIP, clipHair, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, type ClipPath } from "@/lib/clipLook";
 import { colorMatchColorOf, type ColorMatchSegment } from "@/lib/physics/modes/colorMatch";
 import type { FrozenBall } from "@/lib/physics/modes/accumulation";
 import { CONTACT_LOG_CAPACITY, type WallContactLog } from "@/lib/physics/wobble";
@@ -737,6 +737,3 @@ export function drawHouseRing(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.stroke();
   ctx.restore();
 }
-
-/** A colour at `alpha`, for the renderers that fade a flat shape of the look ("#rrggbb" only). */
-export const houseAlpha = clipAlpha;

@@ -31,7 +31,8 @@ import {
 } from "@/components/simulator/collideRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipContrast, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
+import { clipContrast } from "./houseMeasure";
 import { HUE_BUCKETS } from "@/lib/physics/modes/collide";
 import { BR_EMBLEM_PALETTE, BR_MANDALA_PALETTE, BR_TEXT_PALETTE } from "@/lib/physics/brickPicture";
 import { BRICK_REBUILD_LOOK, BR_COLOURS } from "@/lib/physics/brickRebuildSettings";

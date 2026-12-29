@@ -16,7 +16,8 @@ import {
 import { PORTAL_HOUSE, drawPortalGhost, drawPortals, portalHouseBeamGone, portalHousePadDepth, portalHousePigment } from "@/components/simulator/portalRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, CLIP_SET, HOUSE_MODES, clipContrast, clipMix, clipWaiting } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipMix, clipWaiting } from "@/lib/clipLook";
+import { clipContrast } from "./houseMeasure";
 import type { PaintPoint, PaintProgressView } from "@/lib/physics/modes/paint";
 import type { Portal, PortalJump } from "@/lib/physics/modes/portal";
 import type { Ball } from "@/lib/physics/types";

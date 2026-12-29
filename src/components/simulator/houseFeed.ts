@@ -16,8 +16,7 @@
  *   - a hit: the struck stretch swells to a visibly heavier line for a few frames (`houseSwell()`, the one curve; a ring's
  *     stretch is ringHouseRenderer.ts `drawHouseHits()`, a straight wall's `drawHouseStrike()` here);
  *   - a moment of the whole ring (a quarter filled, a canvas full): the ring swells whole and throws one 3 px ring
- *     (`drawHouseRimPulse()`);
- *   - the numbers the feed is judged by (`HOUSE_FEED`, `houseFeedTarget()`, `houseFeedReached()`): the build's decision 11.
+ *     (`drawHouseRimPulse()`).
  *
  * Everything here is drawn at full strength in one colour: no gradient, no shadow. The times are simulation time, so the
  * live canvas, the fast export and the bot draw the same frames.
@@ -25,28 +24,6 @@
 import type { HouseFrame } from "./ringHouseRenderer";
 
 const TWO_PI = Math.PI * 2;
-
-/* ------------------------------------------------------------------ the numbers */
-
-/**
- * What `analyse` has to measure on a clip in the look: a first motion no later than `firstMotionSec`, and a mean motion of
- * at least `meanMotion` or `share` of the same link's old look, whichever is lower.
- */
-export const HOUSE_FEED = { firstMotionSec: 1.5, meanMotion: 0.009, share: 0.75 } as const;
-
-/** The mean motion a clip has to reach, given the same link's mean in the old look (missing or not a number: the fixed floor). */
-export function houseFeedTarget(oldMean?: number | null): number {
-  const old = typeof oldMean === "number" && Number.isFinite(oldMean) && oldMean >= 0 ? oldMean : Infinity;
-  return Math.min(HOUSE_FEED.meanMotion, HOUSE_FEED.share * old);
-}
-
-/** Whether a measured clip reaches the feed targets: each of the two, so a hand-over can say which one is short. */
-export function houseFeedReached(measured: { meanMotion: number; firstMotionSec: number | null }, oldMean?: number | null): { mean: boolean; first: boolean } {
-  return {
-    mean: measured.meanMotion >= houseFeedTarget(oldMean),
-    first: measured.firstMotionSec !== null && measured.firstMotionSec >= 0 && measured.firstMotionSec <= HOUSE_FEED.firstMotionSec,
-  };
-}
 
 /* ------------------------------------------------------------------ a swell */
 

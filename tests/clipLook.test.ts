@@ -5,7 +5,8 @@
  * before the theme existed reaches it.
  */
 import { describe, expect, it } from "vitest";
-import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipContrast, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, CLIP_PATH_MS, CLIP_PATH_POINTS, emptyClipPath, noteClipPath, isHouseLook, HOUSE_MODES, houseLookDraws } from "@/lib/clipLook";
+import { CLIP, CLIP_HAIR, CLIP_INK_DARK, CLIP_INK_LIGHT, CLIP_LINE, CLIP_SET, HOUSE_THEME_ID, clipAlpha, clipHair, clipInk, clipLine, clipMix, clipRamp, clipSetColor, clipWaiting, CLIP_PATH_MS, CLIP_PATH_POINTS, emptyClipPath, noteClipPath, isHouseLook, HOUSE_MODES, houseLookDraws } from "@/lib/clipLook";
+import { clipContrast } from "./houseMeasure";
 import { everyLookRoute } from "@/lib/lookRoutes";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { THEMES, applyTheme, plainLookPatch, themeById, themeCarryOver } from "@/lib/themes";
