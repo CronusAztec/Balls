@@ -225,6 +225,8 @@ export function handVerdict(text: string, result: string | HeadCounter = "", swa
   const line = plainWords(result, open.locale);
   if (line) {
     const parts = counterOfText(line);
+    // (the line's first words are the label over the time: "From one ball in" is "from one ball in", as every label is)
+    if (parts?.label) parts.label = parts.label.charAt(0).toLocaleLowerCase(open.locale) + parts.label.slice(1);
     open.counter = parts ? localCounter(parts, open.locale) : null;
     open.reserve = undefined;
     open.note = parts ? "" : line;

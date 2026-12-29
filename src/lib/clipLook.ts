@@ -77,7 +77,7 @@ export const HOUSE_MODES: readonly string[] = [
   "glass", // (glassRenderer.ts)
   "spiralGlass", // (spiralGlassRenderer.ts)
   "bullseye", // (bullseyeRenderer.ts)
-  "brickRebuild", // (brickRebuildRenderer.ts: its own palette, the shared type and the head block)
+  "brickRebuild", // (brickRebuildRenderer.ts: its bricks in the look's colours, a visitor's own picture on its paper)
   "box", // (boxRenderer.ts)
   "collide", // (collideRenderer.ts)
   "illusion", // (the pattern modes: illusionRenderer.ts, waveTankRenderer.ts, sandPlateRenderer.ts)

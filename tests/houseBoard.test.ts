@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { BOX_HOUSE_AIM, BOX_HOUSE_BREAK, boxHouseColor, boxHouseCorner, boxHouseCounter, boxHouseOverMs, drawBoxArena, drawBoxCornerFlash, drawBoxShapes, type BoxRenderOptions } from "@/components/simulator/boxRenderer";
-import { BRICK_HOUSE, BrickRebuildLayer, brickHouseCounter, type BrickRebuildRenderOptions } from "@/components/simulator/brickRebuildRenderer";
+import { BRICK_HOUSE, BrickRebuildLayer, brickHouseCounter, brickHousePaper, brickPalette, type BrickRebuildRenderOptions } from "@/components/simulator/brickRebuildRenderer";
 import {
   BULLSEYE_HOUSE_BULL,
   BullseyeHouseNotes,
@@ -31,8 +31,9 @@ import {
 } from "@/components/simulator/collideRenderer";
 import { beginHouse, endHouse } from "@/components/simulator/ringHouseRenderer";
 import { modeSettingsOfSettings, physicsConfigOfSettings } from "@/lib/bot/finderRequest";
-import { CLIP, HOUSE_MODES, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
+import { CLIP, CLIP_SET, HOUSE_MODES, clipContrast, clipHair, clipLine, clipRamp, clipSetColor } from "@/lib/clipLook";
 import { HUE_BUCKETS } from "@/lib/physics/modes/collide";
+import { BR_EMBLEM_PALETTE, BR_MANDALA_PALETTE, BR_TEXT_PALETTE } from "@/lib/physics/brickPicture";
 import { BRICK_REBUILD_LOOK, BR_COLOURS } from "@/lib/physics/brickRebuildSettings";
 import { KIND_WALL, SHOT_LANDED } from "@/lib/physics/modes/bullseye";
 import type { ObstacleHit } from "@/lib/physics/types";
@@ -46,8 +47,8 @@ import { hookFaces } from "./houseHookFit";
  * --- plate-redesign --- Bullseye, Brick Smash, Bouncing Shapes and Collision Playground in the house look
  * (bullseyeRenderer.ts, brickRebuildRenderer.ts, boxRenderer.ts, collideRenderer.ts): flat shapes of the look's two weights
  * in its own colours, the mode's count in the head block and its ending as the verdict, nothing that glows, no HUD of the
- * mode's own, no flash of the frame and no gradient. Brick Smash keeps its palette and takes the type, the head block and
- * the box's line. In every other look the renderers draw what they drew, in the shared type and in sentence case. The runs
+ * mode's own, no flash of the frame and no gradient. Brick Smash lays its built-in pictures in the look's colours and
+ * keeps a visitor's own on its paper. In every other look the renderers draw what they drew, in the shared type and in sentence case. The runs
  * are the engine's own, on the pages' start looks.
  */
 
@@ -196,8 +197,8 @@ describe("the four modes are of the house look, whole", () => {
     expect(canvasSource).toContain("const houseCrowd = bullseyeView !== null || brView !== null;");
     expect(canvasSource).toMatch(/if \(!houseCrowd && balls\.length === 1 && !pfView /);
     expect(canvasSource).toContain("if (houseCrowd) houseTail.rest(tailMs, true);");
-    // Brick Smash's square is its paper in the look
-    expect(canvasSource).toMatch(/if \(house\) \{\s*const paperSide = Math\.min\(size\.width, size\.height\);\s*ctx\.fillStyle = BRICK_HOUSE\.paper;/);
+    // Brick Smash's square is paper in the look for a picture of the visitor's own, and for nothing else
+    expect(canvasSource).toMatch(/if \(house && brickHousePaper\(brView\)\) \{\s*const paperSide = Math\.min\(size\.width, size\.height\);\s*ctx\.fillStyle = BRICK_HOUSE\.paper;/);
   });
 
   it("sets every word of the four renderers in the shared type: no system face in any look", () => {
@@ -621,7 +622,7 @@ describe("Collision Playground in the house look", () => {
 describe("Brick Smash in the house look", () => {
   const opts: BrickRebuildRenderOptions = { dpr: 1, hudOn: false };
 
-  it("keeps its palette: the paper, the bricks, and the box as a navy line of the look's weight", () => {
+  it("lays the built-in pictures in the look's own flat colours, the box a bone line of the look's weight", () => {
     expect(BRICK_HOUSE.paper).toBe(BRICK_REBUILD_LOOK.backgroundColors[0]);
     expect(BRICK_HOUSE.line).toBe(BR_COLOURS.paddle);
     const e = engineOf("brickRebuild");
@@ -634,7 +635,7 @@ describe("Brick Smash in the house look", () => {
     const house = recorder();
     layer.drawStage(house.g, view, opts);
     const border = house.drawn.find((d) => d.name === "stroke")!;
-    expect([border.stroke, border.width]).toEqual([BR_COLOURS.paddle, h.line]);
+    expect([border.stroke, border.width]).toEqual([CLIP.bone, h.line]);
     expect(h.line).toBeGreaterThan(clipLine(1080));
     const oldBorder = old.drawn.find((d) => d.name === "stroke")!;
     expect([oldBorder.stroke, oldBorder.width]).toEqual([BR_COLOURS.border, 1.5]);
@@ -642,8 +643,44 @@ describe("Brick Smash in the house look", () => {
     expect(texts(house.drawn)).toEqual([]);
     expect(texts(old.drawn).map((t) => t.args[0])).toEqual([`${view.bricks} bricks`]);
     for (const t of texts(old.drawn)) expect(t.font).toMatch(/^600 [\d.]+px "Archivo", sans-serif$/);
-    // (everything else of the stage is drawn the same: the palette stays)
+    // (everything else of the stage is drawn at the same places, in the look's colours)
     expect(house.drawn.filter((d) => d.name !== "fillText").length).toBe(old.drawn.filter((d) => d.name !== "fillText").length);
+  });
+
+  it("has a colour of the look for every colour of the built-in pictures, and keeps a visitor's picture on its paper", () => {
+    for (const [source, own] of [["emblem", BR_EMBLEM_PALETTE], ["text", BR_TEXT_PALETTE], ["mandala", BR_MANDALA_PALETTE]] as const) {
+      const picture = { cols: 1, rows: 1, palette: [...own], colours: new Uint8Array(1) };
+      const colours = brickPalette({ pictureSource: source, picture }, true);
+      expect(colours.length, source).toBeGreaterThanOrEqual(own.length);
+      expect(new Set(colours).size, source).toBe(colours.length);
+      for (const c of colours) {
+        expect(CLIP_SET, source).toContain(c);
+        expect(clipContrast(c, CLIP.ground), source).toBeGreaterThan(4.5);
+      }
+      // (any other look: the picture's own palette, the very same list)
+      expect(brickPalette({ pictureSource: source, picture }, false), source).toBe(picture.palette);
+      expect(brickHousePaper({ pictureSource: source }), source).toBe(false);
+    }
+    const own = { cols: 1, rows: 1, palette: ["#101018", "#ffffff"], colours: new Uint8Array(1) };
+    expect(brickPalette({ pictureSource: "upload", picture: own }, true)).toBe(own.palette);
+    expect(brickHousePaper({ pictureSource: "upload" })).toBe(true);
+  });
+
+  it("draws the balls as flat discs of the run's ball colour in the look, hollow in every other", () => {
+    const e = engineOf("brickRebuild");
+    expect(step(e, () => e.getBalls().length > 0)).toBe(true);
+    const view = e.getBrickRebuildView();
+    const layer = new BrickRebuildLayer();
+    const balls = e.getBalls().map((b) => ({ ...b, color: "#ff5a36" }));
+    const old = recorder();
+    layer.drawBodies(old.g, view, balls, opts);
+    expect(new Set(old.drawn.filter((d) => d.name === "fill").map((d) => d.fill))).toEqual(new Set([BR_COLOURS.ballFill]));
+    expect(old.drawn.filter((d) => d.name === "stroke").length).toBeGreaterThan(0);
+    beginHouse(1080, CLIP.bone, CLIP.ground, 100);
+    const house = recorder();
+    layer.drawBodies(house.g, view, balls, opts);
+    expect(new Set(house.drawn.filter((d) => d.name === "fill").map((d) => d.fill))).toEqual(new Set(["#ff5a36"]));
+    expect(house.drawn.filter((d) => d.name === "stroke")).toEqual([]);
   });
 
   it("counts the bricks standing of the whole picture under a label of its own", () => {
