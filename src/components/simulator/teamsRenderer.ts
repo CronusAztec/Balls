@@ -481,7 +481,7 @@ export class TeamLayer {
     ctx.lineWidth = Math.max(2, 0.24 * fs);
     ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
     ctx.strokeText(text, ball.x, ty);
-    ctx.fillStyle = this.texts.textColors[slot];
+    ctx.fillStyle = (this.house && headOpen()?.ink.text) || this.texts.textColors[slot]; // --- plate-redesign --- (the house look: no coloured word, the ball under it has the colour)
     ctx.fillText(text, ball.x, ty);
     ctx.restore();
   }
@@ -552,7 +552,8 @@ export class TeamLayer {
     if (this.house && o.showScoreboard && this.count > 1 && !this.result && !view.ownCounter) {
       const [first, second] = this.order;
       const level = compareTeamStats(stats[first], stats[second]) === 0;
-      handCounter(level ? this.houseCount(stats[first]) : { ...this.houseCount(stats[first]), swatch: this.texts.colors[first] });
+      const count = this.houseCount(stats[first], stats[second]);
+      handCounter(level ? count : { ...count, swatch: this.texts.colors[first] });
     }
     if (this.result && this.result.winner >= 0 && !this.bannerHeld && !view.modeVerdict) {
       this.bannerMs += view.dtMs;
@@ -788,16 +789,17 @@ export class TeamLayer {
 
   /**
    * --- plate-redesign --- What a team stands at as one count of the head block: the count that decides (`compareTeamStats()`),
-   * the first of escapes, walls and bounces it has any of; a contest that is won once counts its kills, tiles or blocks.
+   * the first of escapes, walls and bounces that sets it apart from `next`, the team behind it. Level on all three, or with
+   * nobody behind it, the first it has any of. A contest that is won once counts its kills, tiles or blocks.
    */
-  private houseCount(s: Readonly<BallStats>): HeadCounter {
+  private houseCount(s: Readonly<BallStats>, next?: Readonly<BallStats>): HeadCounter {
     const L = this.options!.labels;
     const low = (word: string) => word.charAt(0).toLocaleLowerCase(headOpen()?.locale) + word.slice(1);
     if (this.battle) return { value: this.number(s.walls), label: low(L.kills) };
     if (this.territory || this.landClaim) return { value: this.number(s.walls), label: low(L.walls) };
-    if (s.escapes > 0) return { value: this.number(s.escapes), label: low(L.escapes) };
-    if (s.walls > 0) return { value: this.number(s.walls), label: low(L.walls) };
-    return { value: this.number(s.bounces), label: low(L.bounces) };
+    const counts = ["escapes", "walls", "bounces"] as const;
+    const said = (next && counts.find((key) => s[key] !== next[key])) ?? counts.find((key) => s[key] > 0) ?? "bounces";
+    return { value: this.number(s[said]), label: low(L[said]) };
   }
 
   /* ------------------------------------------------------------------ banner */
@@ -832,7 +834,7 @@ export class TeamLayer {
     const r = this.result!;
     const color = r.tie ? ACCENT : this.texts.colors[r.winner];
     // --- plate-redesign --- the house look: the verdict in the head block, the winner's colour as a square before the name
-    if (handVerdict(this.bannerTitle, r.tie || this.fight ? this.bannerSub : this.houseCount(this.frozen[r.winner]), r.tie ? undefined : color, Math.min(1, 0.45 + this.bannerMs / 240))) return;
+    if (handVerdict(this.bannerTitle, r.tie || this.fight ? this.bannerSub : this.houseCount(this.frozen[r.winner], this.frozen[rankTeams(this.frozen, this.count, this.order)[1]]), r.tie ? undefined : color, Math.min(1, 0.45 + this.bannerMs / 240))) return;
     const t = Math.min(1, this.bannerMs / 450);
     // Ease out with a little overshoot, so the banner pops in.
     const c1 = 1.70158;

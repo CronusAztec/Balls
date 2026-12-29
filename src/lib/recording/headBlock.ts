@@ -29,7 +29,7 @@
  */
 
 import { CLIP_INK_DARK, CLIP_UNIT, type ClipInk } from "../clipLook";
-import { clipFont, clipWidth, cutLine, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
+import { characters, clipFont, clipWidth, cutLine, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
 
 /** A counter: the numeral, what it counts in ("/ 7", "s", "bounces") and the label above ("rings left"). */
 export interface HeadCounter {
@@ -61,6 +61,11 @@ export interface HeadContent {
    * its lines while the count gains a digit. Missing at the end: a result is one number and takes the room it needs.
    */
   reserve?: string;
+  /**
+   * A counter that is not drawn yet but will stand here in the clip (`keepCounterRoom()`: a race's, before the lights go
+   * out): its room is kept from the first frame on, so the hook beside it does not go from one line to two when it comes.
+   */
+  room?: HeadCounter;
   /** The right side as a plain quiet line, when the words hold no number to set large. */
   note: string;
   verdict: HeadVerdict | null;
@@ -101,6 +106,7 @@ export function beginHead(frame: HeadFrame, ink: ClipInk = CLIP_INK_DARK, locale
   frame.sub = "";
   frame.counter = null;
   frame.reserve = undefined;
+  frame.room = undefined;
   frame.note = "";
   frame.verdict = null;
   frame.ink = ink;
@@ -154,6 +160,11 @@ export function handCounter(counter: HeadCounter | string, reserve = ""): boolea
     open.tick = countTick(open, open.counter.value);
   }
   return true;
+}
+
+/** Keeps the room of a counter that comes later in the clip (`HeadContent.room`); one handed over in the same frame takes its place. */
+export function keepCounterRoom(counter: HeadCounter): void {
+  if (open && !open.room) open.room = localCounter(counter, open.locale);
 }
 
 /* ------------------------------------------------------------------ the counter's tick */
@@ -509,16 +520,41 @@ export const HEAD_LABEL_SWATCH = { side: 0.7, gap: 0.36 } as const;
 /** The width of the right side: the numeral with its unit, or the label, whichever is wider. */
 export function headRightWidth(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry): number {
   const k = g.k;
-  if (head.counter) {
+  const counter = head.counter ?? (head.note || head.verdict ? null : head.room);
+  if (counter) {
     ctx.font = numeralFont(k);
     // (the running counter's room is its widest value's, so the hook does not change size when the count gains a digit)
-    const num = Math.max(tabularWidth(ctx, head.counter.value), head.reserve ? tabularWidth(ctx, head.reserve) : 0);
-    const unit = head.counter.unit ? clipWidth(ctx, head.counter.unit, unitFont(k)) + HEAD.unitGap * k : 0;
-    const label = head.counter.label ? clipWidth(ctx, head.counter.label, labelFont(k)) + (head.counter.swatch ? (HEAD_LABEL_SWATCH.side + HEAD_LABEL_SWATCH.gap) * HEAD.label * k : 0) : 0;
+    const num = Math.max(tabularWidth(ctx, counter.value), head.reserve ? tabularWidth(ctx, head.reserve) : 0);
+    const unit = counter.unit ? clipWidth(ctx, counter.unit, unitFont(k)) + HEAD.unitGap * k : 0;
+    const label = counter.label ? clipWidth(ctx, counter.label, labelFont(k)) + (counter.swatch ? (HEAD_LABEL_SWATCH.side + HEAD_LABEL_SWATCH.gap) * HEAD.label * k : 0) : 0;
     return Math.max(num + unit, label);
   }
   if (head.note) return Math.min(0.45 * (g.x1 - g.x0), clipWidth(ctx, head.note, labelFont(k)));
   return 0;
+}
+
+/** Words that lead on to the next one (articles, short prepositions and possessives, en, es and pl): a line of a hook never ends on one. */
+const LEADS_ON = new Set("a an the to of at and its or el la se los las un una al del de en su y o w z i u na do po ze we za od pod dla co jej swój".split(" "));
+
+/**
+ * A hook's two lines with such words taken over to the second, while it has the room and the first keeps two words, or one long
+ * one; and with a Polish "się" that opens the second taken back to its verb at the end of the first, where it fits there (one
+ * before an infinitive belongs to that: "przestaną / się zderzać").
+ */
+function tidyBreak(ctx: ClipMeasurer, lines: string[], font: string, maxWidth: number): string[] {
+  if (lines.length !== 2) return lines;
+  let [first, second] = lines;
+  if (/^się \S/u.test(second) && !/^się \S*ć(?!\p{L})/u.test(second) && clipWidth(ctx, `${first} się`, font) <= maxWidth) return [`${first} się`, second.slice(4)];
+  for (;;) {
+    const words = first.split(" ");
+    const last = words.pop()!;
+    if (words.length === 0 || !LEADS_ON.has(last.toLowerCase())) break;
+    if (words.length === 1 && characters(words[0]).length < 7) break;
+    if (clipWidth(ctx, `${last} ${second}`, font) > maxWidth) break;
+    first = words.join(" ");
+    second = `${last} ${second}`;
+  }
+  return [first, second];
 }
 
 /** The fit of a frame's words in `g`: the rule of DESIGN.md §6 (the verdict 150 down to 96 by 6, the hook 112, or 96 on two lines down to 72 by 8). */
@@ -539,7 +575,7 @@ export function headLayout(ctx: ClipMeasurer, head: HeadContent, g: HeadGeometry
   }
   if (!head.hook) return { rightWidth, leftWidth, size: HEAD.hook * k, lines: [], swatch: 0, verdict: false };
   const fit = fitLines(ctx, head.hook, font, HEAD.hook * k, HEAD.hookTwo * k, HEAD.hookFloor * k, HEAD.hookStep * k, leftWidth);
-  return { rightWidth, leftWidth, size: fit.size, lines: fit.lines, swatch: 0, verdict: false };
+  return { rightWidth, leftWidth, size: fit.size, lines: tidyBreak(ctx, fit.lines, font(fit.size), leftWidth), swatch: 0, verdict: false };
 }
 
 /** A line step of the quiet line, in its font size. */

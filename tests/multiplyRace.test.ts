@@ -3,7 +3,7 @@ import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { clipPacingDefaults, clipStartSettings } from "@/lib/clipPacing";
 import { GALLERY } from "@/content/gallery";
 import { MultiplyMode, RACE_BOUNCE_GAP_MS, RACE_CHORD_HZ, RACE_ESCAPE_GAP_MS, RACE_HOLD_MS, aimAtGap, flightTo, raceChord, racePluckHz } from "@/lib/physics/modes/multiply";
-import { DOUBLE_POP_MS, SWARM_PALETTE, SwarmLayer, doublePopScale, generationColor, swarmShare } from "@/components/simulator/multiplySwarmRenderer";
+import { DOUBLE_POP_MS, SWARM_PALETTE, SwarmLayer, doublePopScale, generationColor, restingSwarm, swarmShare } from "@/components/simulator/multiplySwarmRenderer";
 import { defaultSettings, presetToSettings, settingsFromSearchParams, settingsToSearchParams, type SimulatorSettings } from "@/lib/settings";
 import { modeDetail } from "@/lib/agentKit/modeCatalog";
 import en from "../messages/en.json";
@@ -96,6 +96,18 @@ describe("the race to the limit", () => {
         expect(engine.getElapsedMs()).toBeLessThan(1000);
       }
     }
+  });
+
+  it("says its limit before the start in the house look, so the question beside the counter keeps its lines", () => {
+    const engine = engineOf(1, START);
+    const view = engine.getMultiplyView();
+    expect(view.limit).toBe(Infinity); // (what an older look draws before the first step)
+    expect(restingSwarm(view, engine.config).limit).toBe(200);
+    expect(restingSwarm(view, { ...engine.config, swarmLimit: 40 }).limit).toBe(40);
+    expect(restingSwarm(view, { ...engine.config, unlimited: true })).toBe(view);
+    engine.update(STEP, 0);
+    expect(restingSwarm(engine.getMultiplyView(), engine.config)).toBe(engine.getMultiplyView());
+    expect(engine.getMultiplyView().limit).toBe(200);
   });
 
   it("reaches the swarm's limit and ends inside the clip: the full swarm, the hold, the run over", { timeout: 60_000 }, () => {

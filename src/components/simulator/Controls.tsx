@@ -116,7 +116,7 @@ import { UnlimitedProvider } from "./unlimitedSlider";
 import { bouncinessPatch } from "@/lib/settings"; // --- uncap-all --- the numeric Bounciness
 import { HOUSE_THEME_ID, houseLookDraws, isHouseLook } from "@/lib/clipLook"; // --- plate-redesign ---
 import { lookOf } from "@/lib/themes"; // --- plate-redesign ---
-import { startRunFields, startSettings, startSettingsIn } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
+import { housePickPatch, startRunFields, startSettings, startSettingsIn } from "@/lib/studioLooks"; // --- pace-as-look --- (Reset goes back to the page's start look; A-g1 review: startRunFields)
 import BounceMathSection, { BOUNCE_MATH_KEYS, type BounceMathPanelProps } from "./sections/BounceMathSection"; // --- bounce-math ---
 import { defaultBounceMathFields } from "@/lib/simulation/bounceMath"; // --- bounce-math ---
 
@@ -2702,7 +2702,7 @@ export function sectionDefaults(section: ControlSection, mode: ModeId, current?:
   if (!current) return sectionFields(section, startSettings(mode)); // --- pace-as-look ---
   // --- plate-redesign ---
   const startIn = section === "visual" ? startSettings(mode) : startSettingsIn(mode, current.themeId ?? HOUSE_THEME_ID);
-  const start = { ...(section === "visual" && (current.themeId ?? startIn.themeId) !== startIn.themeId ? lookOf(startIn) : {}), ...sectionFields(section, startIn) };
+  const start = { ...(section === "visual" && (current.themeId ?? startIn.themeId) !== startIn.themeId ? { ...lookOf(startIn), ...housePickPatch({ themeId: current.themeId ?? "" }) /* (with its question, as its card) */ } : {}), ...sectionFields(section, startIn) };
   // --- end plate-redesign ---
   const startLook = startIn as unknown as Record<string, unknown>;
   const now = current as Record<string, unknown>;
@@ -2821,7 +2821,7 @@ function sectionFields(section: ControlSection, d: SimulatorSettings): Partial<S
         ...defaultVideoBeatsFields(), // --- video-beats --- the song's beat, no markers, On beat off, no video background
       };
     case "recording":
-      return { recordingResolution: d.recordingResolution, recordingDuration: d.recordingDuration, watermarkText: d.watermarkText, topText: d.topText, bottomText: d.bottomText, textSize: d.textSize, fastExportFps: d.fastExportFps, clipHook: d.clipHook /* --- plate-redesign --- (the start look's question) */ }; // --- fast-render --- (fastExportFps)
+      return { recordingResolution: d.recordingResolution, recordingDuration: d.recordingDuration, watermarkText: d.watermarkText, topText: d.topText, bottomText: d.bottomText, textSize: d.textSize, fastExportFps: d.fastExportFps, clipHook: d.clipHook, loopHud: d.loopHud, loopHudTitle: d.loopHudTitle, loopHudSubtitle: d.loopHudSubtitle /* --- plate-redesign --- (the start look's question, without the visitor's own words) */ }; // --- fast-render --- (fastExportFps)
     // --- teams --- no roster (the balls stay), names and scoreboard back on, top left
     case "teams": {
       const teams = defaultTeamSettings();

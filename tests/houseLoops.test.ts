@@ -1052,7 +1052,7 @@ describe("the words these modes draw", () => {
     expect(pl.ClipHooks.hoops).toBe("Który wespnie się ostatni?");
     expect(es.ClipHooks.ellipseFoci).toBe("¿Llegan todas al mismo punto?");
     // each mode asks or says its own thing: the two rows that line up do not share a question, and Hoops says "bolita" as its label does
-    expect([en.ClipHooks.polyrhythm, en.ClipHooks.doublePendulum, en.ClipHooks.orbGrid]).toEqual(["Each one keeps its own beat", "A hair apart at the start", "When do they land as one?"]);
+    expect([en.ClipHooks.polyrhythm, en.ClipHooks.doublePendulum, en.ClipHooks.orbGrid]).toEqual(["Each one keeps its own beat", "When will they split?", "When do they land as one?"]);
     expect(es.ClipHooks.hoops).toBe("¿Qué bolita sube la última?");
     expect(es.Simulator.canvasHouseHoopsUp).toBe("bolitas arriba");
   });

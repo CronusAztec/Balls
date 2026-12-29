@@ -3205,13 +3205,14 @@ header:has([inert] [data-pending]) {
   }
 }
 /* (the panel's zone is 256 px wide on the smallest phone held sideways, 568 x 320: the row's own edges give the mode's name the
-   room of its longest word in the three languages, "Rompecristales", beside a run of two digits' seconds) */
+   room of its longest word in the three languages, "Rompecristales", beside a run of three digits' seconds) */
 @media (560px <= width < 640px) and (orientation: landscape) and (height <= 500px) and (pointer: coarse) {
   .stage-row {
     padding-inline: 0;
   }
-  .stage-row-mode {
+  .stage-row .stage-row-mode {
     gap: 2px;
+    padding-inline-start: 4px;
   }
   .stage-row .stage-row-time {
     padding-inline: 4px;

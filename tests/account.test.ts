@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { channelErrorKey } from "@/components/account/AccountPanel";
 import { AccountClient, AccountError, checkCredentials, isEmail, parseSession } from "@/lib/account/client";
 import { ACCOUNT_STORAGE_KEY, loadAccount, parseStoredAccount, saveAccount, type StoredAccount } from "@/lib/account/store";
 import { ACCOUNT_PROFILE_ID, AccountController, type AccountDeps, type PublishLink } from "@/lib/account/controller";
@@ -319,7 +320,13 @@ describe("account messages", () => {
     const panel = readFileSync(join(process.cwd(), "src/components/account/AccountPanel.tsx"), "utf8");
     const security = panel.slice(panel.indexOf("function Security("), panel.indexOf("function SignedIn("));
     expect(security).toContain('errorText(t, sent && a.errorCode === "bad_credentials" ? "wrong_password" : a.errorCode, a.error)');
-    // and the relay's own English sentence is not passed on
+    // and the relay's own English sentence is not passed on, while the page says which failure it was (Publish's codes are "relay.<code>")
+    for (const messages of [en, pl, es]) {
+      const t = { has: (key: string) => key.split(".").reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], messages.Account) !== undefined } as Parameters<typeof channelErrorKey>[0];
+      for (const code of ["network", "unauthorized", "server", "badUrl"]) expect(channelErrorKey(t, `relay.${code}`)).toBe(`errors.${code}`);
+      for (const code of ["relay.timeout", "relay.unknown", "relay", null]) expect(channelErrorKey(t, code), String(code)).toBe("errors.unknown");
+    }
+    expect(panel.match(/t\(channelErrorKey\(t, s\.relay\.errorCode\)\)/g)).toHaveLength(2);
     expect(panel).not.toMatch(/error: s\.relay\.error \}/);
   });
 });

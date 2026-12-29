@@ -1,5 +1,7 @@
 import type { Ball } from "@/lib/physics/types";
 import type { MultiplyView } from "@/lib/physics/modes/multiply";
+import type { PhysicsConfig } from "@/lib/physics/types"; // --- plate-redesign ---
+import { swarmLimitOf } from "@/lib/physics/growthCaps"; // --- plate-redesign ---
 import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { clipFont } from "./clipType"; // --- plate-redesign --- (the clip's faces)
 import { drawHouseRing, houseFrame, houseRingReach } from "./ringHouseRenderer"; // --- plate-redesign ---
@@ -47,6 +49,15 @@ export function generationColor(gen: number, base: string): string {
 export function swarmShare(count: number, limit: number): number {
   if (!(limit > 1) || !Number.isFinite(limit) || !(count >= 1)) return 0;
   return Math.min(1, Math.log2(count) / Math.log2(limit));
+}
+
+/**
+ * --- plate-redesign --- The view with the limit of the run to come: the mode writes it at its first step, so before the
+ * start the counter said "1" for "1 / 200" and the question beside it went from one line to two as the run began. For the
+ * house look (an older look draws its first frame as before). A run with No limits on may have none, and says none.
+ */
+export function restingSwarm(view: MultiplyView, config: Partial<Pick<PhysicsConfig, "swarmLimit" | "unlimited">>): MultiplyView {
+  return view.timeMs > 0 || view.count > 0 || Number.isFinite(view.limit) || config.unlimited ? view : { ...view, limit: swarmLimitOf(config) };
 }
 
 /** A doubling's pop `ageMs` after it: the count's scale (1.35 → 1). */

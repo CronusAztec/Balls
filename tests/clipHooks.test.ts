@@ -133,6 +133,45 @@ describe("the default hooks (ClipHooks)", () => {
   });
 });
 
+describe("the break of a question on two lines", () => {
+  /** The lines a hook gets in the real faces beside a mode's counter at 1080 by 1920. */
+  const linesOf = (hook: string, mode: string, locale: (typeof LOCALES)[number]) => {
+    const row = COUNTERS[mode];
+    const [space, key] = row.label.includes(".") ? row.label.split(".") : ["Simulator", row.label];
+    const counter: HeadCounter = { value: row.value, unit: row.unit, label: row.label ? messages[locale][space][key] : "", swatch: row.swatch ? "#ffffff" : undefined };
+    return headLayout(faces(), { hook, sub: "", counter, reserve: counterReserve(counter), note: "", verdict: null }, g).lines;
+  };
+
+  it("never leaves an article or a short preposition at the end of the first line, in any of the fifty hooks", () => {
+    const LEADS_ON = /\s(?:a|an|the|to|of|at|and|or|el|la|los|las|un|una|al|del|de|en|y|o|w|z|i|u|na|do|po|ze|we|za|od|pod|dla)$/iu;
+    for (const locale of LOCALES) {
+      for (const mode of HOUSE_MODES) {
+        const lines = linesOf(messages[locale].ClipHooks[mode], mode, locale);
+        if (locale === "es" && lines[0] === "Cada una") continue; // ("each one": the pronoun, a line of its own sense)
+        if (lines.length > 1) expect(lines[0], `${locale} ClipHooks.${mode}: ${lines.join(" / ")}`).not.toMatch(LEADS_ON);
+      }
+    }
+    expect(linesOf("Who holds the last thread?", "stringBattle", "en")).toEqual(["Who holds", "the last thread?"]);
+    expect(linesOf("¿Mantendrá la pelota arriba?", "paddle", "es")).toEqual(["¿Mantendrá", "la pelota arriba?"]);
+    expect(linesOf("¿Llegan todas al mismo punto?", "ellipseFoci", "es")).toEqual(["¿Llegan todas", "al mismo punto?"]);
+  });
+
+  it("never opens the second line with a Polish \"się\": it stays with its verb", () => {
+    for (const mode of HOUSE_MODES) expect(linesOf(messages.pl.ClipHooks[mode], mode, "pl")[1] ?? "", mode).not.toMatch(/^się\s(?!\S*ć(?!\p{L}))/u);
+    expect(linesOf("Czy przebije się do domu?", "glass", "pl")).toEqual(["Czy przebije się", "do domu?"]);
+    expect(linesOf("Kiedy przestaną się zderzać?", "collide", "pl")).toEqual(["Kiedy przestaną", "się zderzać?"]); // (the infinitive's own)
+    expect(linesOf("¿Cuándo se separan?", "doublePendulum", "es")).toEqual(["¿Cuándo", "se separan?"]); // (the Spanish one stands before its verb)
+    // two such words in a row go over together, and a possessive leads on as an article does
+    expect(linesOf("¿Llegará a su forma final?", "mergeRing", "es")).toEqual(["¿Llegará", "a su forma final?"]);
+    expect(linesOf("Zgadniesz, co to za melodia?", "songRing", "pl")).toEqual(["Zgadniesz,", "co to za melodia?"]);
+  });
+
+  it("keeps the most even break where the first line would be left with one short word, and after any other word", () => {
+    expect(linesOf("Toca una melodía conocida", "beatMachine", "es")).toEqual(["Toca una", "melodía conocida"]);
+    expect(linesOf("Every colour finds its ring", "colourSort", "en")).toEqual(["Every colour", "finds its ring"]);
+  });
+});
+
 describe("a count that passes a thousand beside its hook", () => {
   /** What the canvas hands while each of them runs: the counts in the order they are seen, and the reserve they keep. */
   const RUNS: { mode: string; label: string; digits: number; at: (locale: string) => HeadCounter[]; source: string }[] = [

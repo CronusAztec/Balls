@@ -29,6 +29,7 @@ import {
   headStage,
   headSubLines,
   headTick,
+  keepCounterRoom,
   localDecimals,
   headRightWidth,
   publishHead,
@@ -371,6 +372,25 @@ describe("the fit of the block's words (the fake context measures 0.56 em a glyp
     const right = Math.max(0.56 * 132 + 0.56 * 3 * 50 + 14, 0.56 * 10 * 34);
     expect(lay.rightWidth).toBeCloseTo(right, 6);
     expect(lay.leftWidth).toBeCloseTo(952 - right - 48, 6);
+  });
+
+  it("keeps the room of a count that comes later, until it comes", () => {
+    const ctx = ctxOf();
+    const counter = { value: "0", unit: "%", label: "va delante", swatch: CLIP.amber };
+    const frame = emptyHead();
+    beginHead(frame);
+    keepCounterRoom(counter);
+    endHead();
+    expect(frame.counter).toBeNull();
+    const width = headRightWidth(ctx, head({ counter }), g);
+    expect(headRightWidth(ctx, frame, g)).toBe(width);
+    expect(headHasWords(frame)).toBe(false); // (room is no word: nothing is drawn for it)
+    // the counter itself, a note and a verdict take the place of it
+    expect(headRightWidth(ctx, head({ room: counter, counter: { value: "7" } }), g)).toBe(headRightWidth(ctx, head({ counter: { value: "7" } }), g));
+    expect(headRightWidth(ctx, head({ room: counter, verdict: { text: "Red wins." } }), g)).toBe(0);
+    beginHead(frame);
+    endHead();
+    expect(frame.room).toBeUndefined();
   });
 
   it("the hook: else 96 on up to two lines, down by 8 to 72", () => {

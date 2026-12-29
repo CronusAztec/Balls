@@ -585,6 +585,21 @@ describe("Maze in the house look", () => {
 });
 
 describe("Race in the house look", () => {
+  it("keeps the count's room before the lights go out, so the question keeps its lines when the count comes", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const engine = engineOf(START.race);
+    run(engine, 0.5);
+    const before = raceFrame(engine, true);
+    expect(before.view.phase).toBe("countdown");
+    expect(before.head!.counter).toBeNull();
+    expect(before.head!.room).toMatchObject({ value: "0", unit: "%", label: "leads" });
+    run(engine, 2.5);
+    const after = raceFrame(engine, true);
+    expect(after.view.phase).toBe("racing");
+    expect(after.head!.room).toBeUndefined();
+    expect(after.head!.counter).toMatchObject({ unit: "%", label: "leads" });
+  });
+
   it("draws a bone corridor and flat squares with their place, and hands the leader's share of the way to the head block", () => {
     vi.stubGlobal("document", fakeDocument());
     const engine = engineOf(START.race);
