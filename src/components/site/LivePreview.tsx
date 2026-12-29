@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { assetPath } from "@/lib/site";
-import type { ModeId } from "@/lib/physics/types";
 import { cx } from "@/components/ui/cx";
+import { CLIP } from "@/lib/clipLook"; // --- plate-redesign ---
 import { cardHref } from "@/lib/thumbnails/heroMoments"; // --- card-looks ---
+import { heroStillPath, type HeroMode, type HeroStillWords } from "@/lib/heroStills"; // --- plate-redesign ---
 import type { LiveFrame } from "@/lib/watermark/live"; // --- watermark-everywhere ---
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival ---
 import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
@@ -52,13 +53,21 @@ import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign -
  * (IN_VIEW_SHARE): a phone's first screen holds a quarter to a half of it, and at a half it never played there. The card's
  * --- plate-redesign --- (the run as a clip) The frame plays the run its link opens, as the clip it makes: the card's settings
  * and seed in the house look, the hook and the count over the square (`words`: the canvas' own messages, read on the server
- * by Hero.tsx, so the page's HTML does not carry the canvas' catalogue). The card's square picture stands where the run's
- * square will be until the canvas has drawn, so nothing jumps when the canvas fades in.
+ * by Hero.tsx, so the page's HTML does not carry the canvas' catalogue). Until the canvas has drawn, and wherever it does not
+ * play, the frame shows the run's own first frame: a still of its square (lib/heroStills.ts) with the hook and the count set
+ * over it as the clip's head block sets them, so the frame is a finished clip from the first paint and nothing jumps when the
+ * canvas fades in.
+ * --- plate-redesign --- (phones) Below 1024 px the frame rests on that still: the engine and all fifty modes are some 650 KB on
+ * the wire, and a visitor who opens the page and leaves has not asked for them. It wakes at the first scroll that has a tenth
+ * of the frame in view, or at a press of Play or Next in the slate; at rest the slate says Preview and offers Play, and the
+ * 8 s do not run. From 1024 px, where the frame is the first screen's right half, it starts by itself as before.
  */
 
-const MODES: readonly ModeId[] = ["classic", "multiply", "drop", "grow"];
-/** --- plate-redesign --- No words: the frame draws the run alone. */
-const NO_WORDS: PreviewWords = { hook: "", count: "" };
+const MODES: readonly HeroMode[] = ["classic", "multiply", "drop", "grow"];
+/** --- plate-redesign --- A mode's words: the clip's own, and where they stand over its still picture. */
+export interface HeroWords extends PreviewWords {
+  still: HeroStillWords;
+}
 const ROTATE_MS = 8000;
 /** --- plate-redesign --- How often the slate's rule and time move on. */
 const TICK_MS = 250;
@@ -70,6 +79,9 @@ const FRAME_W = 270;
 const FRAME_H = 480;
 /** --- plate-redesign --- (review fix) The share of the frame that has to be in view for the engine to start: a tenth, about 60 px of a phone's frame. */
 const IN_VIEW_SHARE = 0.1;
+
+/** --- plate-redesign --- Where the frame starts by itself: beside the hero's text, from Tailwind's lg. Below it, it rests until it is asked for. */
+const STARTS_ITSELF = "(min-width: 1024px)";
 
 /** --- studio-first-open --- The two modules the live frame needs, loaded together once the frame is in view (IN_VIEW_SHARE). */
 type PreviewModules = typeof import("./livePreviewEngine") & Pick<typeof import("@/lib/watermark/live"), "stampLiveFrame">;
@@ -111,6 +123,9 @@ function whenIdle(step: () => void, timeout: number, fallbackMs: number): () => 
   return () => window.clearTimeout(id);
 }
 
+/** --- plate-redesign --- The word with more letters. */
+const longer = (a: string, b: string): string => (b.length > a.length ? b : a);
+
 /** --- plate-redesign --- The slate's time: whole seconds as m:ss. */
 function clock(ms: number): string {
   const seconds = Math.floor(ms / 1000);
@@ -123,7 +138,7 @@ function lightweight(): boolean {
   return !!connection && (connection.saveData === true || /^(slow-2g|2g|3g)$/.test(connection.effectiveType ?? ""));
 }
 
-export default function LivePreview({ words }: { words: Readonly<Partial<Record<ModeId, PreviewWords>>> }) {
+export default function LivePreview({ words }: { words: Readonly<Record<HeroMode, HeroWords>> }) {
   const locale = useLocale();
   const t = useTranslations("SiteRedesign");
   const modes = useTranslations("Modes");
@@ -134,11 +149,13 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
   const [rotation, setRotation] = useState(0); // --- studio-first-open --- (a mode picked starts the 8 s again)
   const [elapsed, setElapsed] = useState(0); // --- plate-redesign --- how long this mode has been shown, in ms (the slate's rule and time)
   // null until mounted (the static HTML shows the picture); then "still" (reduced motion, Save-Data, a slow connection, an
-  // engine that cannot start), "wait" (the picture, until the frame is in view and the browser idle) or "live".
-  const [view, setView] = useState<"live" | "wait" | "still" | null>(null);
+  // engine that cannot start), "rest" (--- plate-redesign --- a phone's picture, until the first scroll or press), "wait" (the
+  // picture, until the frame is in view and the browser idle) or "live".
+  const [view, setView] = useState<"live" | "wait" | "rest" | "still" | null>(null);
+  const awakeRef = useRef(false); // --- plate-redesign --- (a frame that was asked for does not go back to rest)
   // --- studio-first-open --- the mode whose picture is under the canvas once the canvas has drawn (null before): the canvas
   // covers it from then on, so the picture stops following the rotation
-  const [drawn, setDrawn] = useState<ModeId | null>(null);
+  const [drawn, setDrawn] = useState<HeroMode | null>(null);
   // --- preview-pause --- paused by the visitor, or from the start under reduced motion; the ref is what the frame loop reads,
   // set at the press itself (no frame after it), and `resumeRef` restarts a loop that has been set up
   const [paused, setPaused] = useState(false);
@@ -149,12 +166,18 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
     setPaused(next);
     if (!next) resumeRef.current?.();
   };
+  /** --- plate-redesign --- The visitor asks for the run: a press in the slate, or a scroll with the frame in view. */
+  const wake = () => {
+    awakeRef.current = true;
+    setView((v) => (v === "rest" ? "wait" : v));
+  };
   const mode = MODES[index];
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const wide = window.matchMedia(STARTS_ITSELF);
     const decide = () => {
-      setView(reduce.matches || lightweight() ? "still" : modulesRef.current ? "live" : "wait");
+      setView(reduce.matches || lightweight() ? "still" : modulesRef.current ? "live" : wide.matches || awakeRef.current ? "wait" : "rest");
       // --- preview-pause --- reduced motion: nothing moves by itself (the visitor may still press play)
       if (reduce.matches) {
         pausedRef.current = true;
@@ -163,15 +186,38 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
     };
     decide();
     reduce.addEventListener("change", decide);
-    return () => reduce.removeEventListener("change", decide);
+    wide.addEventListener("change", decide);
+    return () => {
+      reduce.removeEventListener("change", decide);
+      wide.removeEventListener("change", decide);
+    };
   }, []);
+
+  // --- plate-redesign --- at rest nothing of the engine is fetched: the page's first scroll starts the watch, and the frame in
+  // view (IN_VIEW_SHARE) ends the rest
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (view !== "rest" || !frame) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && entry.intersectionRatio >= IN_VIEW_SHARE) wake();
+      },
+      { threshold: IN_VIEW_SHARE },
+    );
+    const onScroll = () => observer.observe(frame);
+    window.addEventListener("scroll", onScroll, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [view]);
 
   // Rotate through the modes (also in the still view, so the picture changes with the caption). --- preview-pause --- (not
   // while paused) --- plate-redesign --- The 8 s are counted in steps the slate shows: a mode's time starts at its first
   // showing, stands still while paused or while the tab is hidden, and the next mode comes when it is up.
   useEffect(() => setElapsed(0), [index, rotation]);
   useEffect(() => {
-    if (view === null || paused) return;
+    if (view === null || view === "rest" || paused) return;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") setElapsed((ms) => ms + TICK_MS);
     }, TICK_MS);
@@ -261,7 +307,7 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
         if (cancelled) return;
         let run: ReturnType<typeof createPreviewEngine>;
         try {
-          run = createPreviewEngine(mode, words[mode] ?? NO_WORDS, locale);
+          run = createPreviewEngine(mode, words[mode], locale);
         } catch (err: unknown) {
           fail(err);
           return;
@@ -279,7 +325,7 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
               canvas.height = Math.round(FRAME_H * dpr);
               ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
               // --- plate-redesign --- the clip's own three colours (lib/clipLook.ts): the frame shows what a clip looks like
-              const palette = { background: "#0b0b0d", wall: "#e9e7e0", ball: "#ff5a36" };
+              const palette = { background: CLIP.ground, wall: CLIP.bone, ball: CLIP.vermilion };
               const { engine, scene } = run;
               const state = { acc: 0 };
               // --- watermark-everywhere --- a free visitor's preview carries the watermark too, drawn into its pixels after each frame
@@ -329,6 +375,8 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
   const shown = view === "live" && drawn !== null;
   const live = shown && !paused; // --- preview-pause --- (a paused frame is a preview, not Live)
   const picture = shown && drawn ? drawn : mode; // --- studio-first-open --- (the picture under a drawn canvas stays put)
+  const stopped = paused || view === "rest"; // --- plate-redesign --- (what a press does: it plays)
+  const still = words[mode].still;
   // --- plate-redesign --- the slate is one line. Its state word stands in it only where the catalog's words are short
   // enough to share the line with the longest of the four names (in English they are; in Polish and Spanish the name, the
   // time and the two controls fill it), and the narrow columns drop the word or the run's length rather than cut a name.
@@ -336,7 +384,7 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
   const roomy = longest(t("hero.live"), t("hero.preview")) + longest(...MODES.map((id) => modes(`${id}.name`))) + longest(t("hero.pause"), t("hero.play")) + t("hero.next").length <= SLATE_ROOM;
   const slateLink = "text-link font-medium cursor-pointer [@media(pointer:coarse)]:inline-flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center";
   return (
-    <figure className="w-full max-w-[420px] min-w-0 lg:col-span-4 lg:max-w-none" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the slate's own word */}>
+    <figure className="w-full max-w-[420px] min-w-0 md:max-lg:[@media(min-height:501px)]:max-w-none lg:col-span-4 lg:max-w-none" aria-label={t(live ? "hero.liveLabel" : "hero.previewLabel", { mode: name }) /* --- first-screen --- (closing fix) the slate's own word */}>
       {/* --- plate-redesign --- the frame is a plate on a paper page: the run drawn in it (the walls in the ink, the ball in
           vermilion, on its ground) is a clip in the house look. The link carries no text and is
           named by its label (--- perf-pass --- WCAG 2.5.3): the slate's words stand under the frame, outside the link.
@@ -346,17 +394,32 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
         {/* --- link-pending --- (round four S1.3) and the frame dims until it arrives (lib/linkPending.ts) */}
         <Link href={cardHref(mode)} onClick={(e) => playOnArrivalClick(e, cardHref(mode))} onClickCapture={pendingClick} className="block" aria-label={t("hero.previewOpen", { mode: name })} data-testid="live-preview">
           <div ref={frameRef} data-ground="plate" className="relative aspect-[9/16] overflow-hidden">
-            <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(`/modes/${picture}.webp`)}")` }} />
-            {/* --- plate-redesign --- the hook over the still picture, where the clip's head block has it (headBlock.ts `headPlace()`:
-                its baseline a fifth of the frame down), so the frame is a clip from the page's first paint and under reduced
-                motion; the canvas draws its own once it runs. Not read out: the link's name says what the frame is. */}
-            {!shown && words[mode]?.hook && (
-              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[79%]">
-                {/* (the canvas' own fit, so the words do not jump when it fades in: 112 px of 1080 for a short hook, 96 for a longer
-                    one, which breaks where the counter's label, here unseen, leaves it no room) */}
-                <span className="flex items-end justify-between gap-[5cqw]">
-                  <span className={cx("min-w-0 text-balance leading-[0.98] font-semibold text-ink [font-stretch:62%]", (words[mode]?.hook.length ?? 0) > 16 ? "text-[10.08cqw]" : "text-[11.76cqw]")}>{words[mode]?.hook}</span>
-                  <span className="invisible shrink-0 text-[3.57cqw] font-medium whitespace-nowrap">{words[mode]?.count}</span>
+            <div aria-hidden="true" className="absolute inset-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${assetPath(heroStillPath(picture))}")` }} />
+            {/* --- plate-redesign --- the head block over the still, where the clip has it (headBlock.ts `headPlace()`, `HEAD`: the
+                baseline a fifth of the frame down, the sizes in units of the frame's width / 1080, here cqw of the block's 952):
+                the hook in the lines and at the size the block gives it (lib/heroStills.ts), the numeral at 132, its unit at 50, its label at 34. The canvas draws its own once it runs. Not read out: the link's name says
+                what the frame is. */}
+            {!shown && (
+              <span aria-hidden="true" className="@container absolute inset-x-[5.9%] bottom-[78.93%]" style={{ color: CLIP.bone }}>
+                <span className="flex items-end justify-between gap-[5cqw] supports-[align-items:last_baseline]:items-baseline-last">
+                  <span className="min-w-0 text-balance leading-[0.98] font-semibold [font-stretch:62%]" style={{ fontSize: `${still.size / 9.52}cqw` }}>
+                    {still.lines.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="shrink-0 text-right whitespace-nowrap" data-still-count="">
+                    <span className="block text-[3.57cqw] leading-none font-medium" style={{ color: CLIP.dim }}>
+                      {words[mode].count}
+                    </span>
+                    <span className="block text-[13.87cqw] leading-none font-semibold [font-stretch:62%]">
+                      <span className="num">{still.value}</span>
+                      <span className="ml-[1.47cqw] text-[5.25cqw] font-medium" style={{ color: CLIP.dim }}>
+                        {still.unit}
+                      </span>
+                    </span>
+                  </span>
                 </span>
               </span>
             )}
@@ -366,8 +429,8 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
       </div>
       {/* --- plate-redesign --- the slate: what plays, how far the 8 s are, and the two controls (outside the frame's link) */}
       {/* (the narrowest phones: the longest names with the longer words keep their last letters at a closer set) */}
-      <figcaption className={cx("mt-2.5 flex items-center gap-2.5 text-sm whitespace-nowrap sm:gap-3 lg:max-xl:gap-2.5 [@media(pointer:coarse)]:mt-0", !roomy && "max-[339px]:gap-1.5")}>
-        <span className={cx("text-ink-3", roomy ? "max-[359px]:hidden lg:max-xl:hidden" : "hidden")} data-live-state="">
+      <figcaption className={cx("mt-2.5 flex items-center gap-2.5 text-sm whitespace-nowrap sm:gap-3 md:max-lg:[@media(min-height:501px)]:gap-2.5 lg:max-xl:gap-2.5 [@media(pointer:coarse)]:mt-0", !roomy && "max-[339px]:gap-1.5")}>
+        <span className={cx("text-ink-3", roomy ? "max-[359px]:hidden md:max-lg:[@media(min-height:501px)]:hidden lg:max-xl:hidden" : "hidden")} data-live-state="">
           {live ? t("hero.live") : t("hero.preview")}
         </span>
         <span className="min-w-0 truncate font-semibold text-ink" data-live-name="">
@@ -378,11 +441,22 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
         </span>
         <span className="num text-ink-2">
           {clock(elapsed)}
-          <span className={roomy ? undefined : "max-[399px]:hidden lg:max-xl:hidden"}> / {clock(ROTATE_MS)}</span>
+          <span className={roomy ? undefined : "max-[399px]:hidden md:max-lg:[@media(min-height:501px)]:hidden lg:max-xl:hidden"}> / {clock(ROTATE_MS)}</span>
         </span>
         {/* --- preview-pause --- stops the frame and the 8 s; named for what a press does, its word the first of that name */}
-        <button type="button" onClick={() => pauseTo(!paused)} aria-label={t(paused ? "hero.previewPlay" : "hero.previewPause")} className={slateLink} data-testid="live-preview-pause">
-          {t(paused ? "hero.play" : "hero.pause")}
+        {/* --- plate-redesign --- (its room is the wider of its two words, unseen under the word: Next does not move at a press) */}
+        <button
+          type="button"
+          onClick={() => {
+            pauseTo(!stopped);
+            wake();
+          }}
+          aria-label={t(stopped ? "hero.previewPlay" : "hero.previewPause")}
+          data-wide={longer(t("hero.pause"), t("hero.play"))}
+          className={cx(slateLink, "text-right after:block after:h-0 after:overflow-hidden after:invisible after:content-[attr(data-wide)] [@media(pointer:coarse)]:flex-col [@media(pointer:coarse)]:items-end [@media(pointer:coarse)]:justify-center")}
+          data-testid="live-preview-pause"
+        >
+          {t(stopped ? "hero.play" : "hero.pause")}
         </button>
         {/* --- studio-first-open --- shows the next mode in the frame (and its 8 s start) */}
         <button
@@ -390,6 +464,7 @@ export default function LivePreview({ words }: { words: Readonly<Partial<Record<
           onClick={() => {
             setIndex((i) => (i + 1) % MODES.length);
             setRotation((r) => r + 1);
+            wake(); // --- plate-redesign --- (a press asks for the run)
           }}
           className={slateLink}
           data-testid="live-preview-next"

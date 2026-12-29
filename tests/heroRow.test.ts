@@ -19,7 +19,7 @@ const read = (file: string) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
 function heroModes(): string[] {
   const src = read("src/components/site/LivePreview.tsx");
-  const list = src.match(/const MODES: readonly ModeId\[\] = \[([^\]]*)\];/);
+  const list = src.match(/const MODES: readonly HeroMode\[\] = \[([^\]]*)\];/);
   expect(list, "MODES is declared as one array literal").not.toBeNull();
   return [...list![1].matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]);
 }
@@ -65,7 +65,7 @@ describe("first-screen: the preview's name", () => {
       expect(hero.next, locale).not.toBe("");
     }
     const src = read("src/components/site/LivePreview.tsx");
-    expect(src).toContain('aria-label={t(paused ? "hero.previewPlay" : "hero.previewPause")}');
-    expect(src).toContain('{t(paused ? "hero.play" : "hero.pause")}');
+    expect(src).toContain('aria-label={t(stopped ? "hero.previewPlay" : "hero.previewPause")}');
+    expect(src).toContain('{t(stopped ? "hero.play" : "hero.pause")}');
   });
 });

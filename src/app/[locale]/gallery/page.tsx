@@ -5,6 +5,7 @@ import Footer from "@/components/site/Footer";
 import JsonLd from "@/components/site/JsonLd";
 import GalleryShelfMemory from "@/components/site/GalleryShelfMemory"; // --- site-nav ---
 import { hasLocale } from "next-intl";
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import { routing, type Locale } from "@/i18n/routing";
 import { GALLERY, GALLERY_COUNT, START_LOOK_MODES, galleryHref, startLookHref } from "@/content/gallery";
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
@@ -125,14 +126,16 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
             <style dangerouslySetInnerHTML={{ __html: modeFilterCss(modeChips.map((chip) => chip.id), shelves.map((shelf) => shelf.id)) }} />
             {/* (min-w-0: a fieldset is as wide as its content by default, and the row would widen a phone's page instead of scrolling) */}
             <GalleryShelfMemory name="gallery-shelf" modeName="gallery-mode" />
-            {/* --- plate-redesign --- the families as tabs: one line on a hairline (the row's own inset line, so a tab's underline
-                lies on it), scrolling sideways on a phone as the chips did */}
-            <fieldset className="mt-8 min-w-0 lg:mt-10">
+            {/* --- plate-redesign --- the families as tabs: one line on a hairline (the fieldset's own inset line, so a tab's
+                underline lies on it), scrolling sideways on a phone as the chips did
+                (AX1-4) each radio button lies under its own label, not unseen at the row's start: the browser then brings the tab
+                the arrow keys reach into view, and its focus ring is the button's own */}
+            <fieldset className="gallery-tabs-rule">
               <legend className="sr-only">{t("filterLabel")}</legend>
-              <div className="gallery-tabs">
+              <div className="gallery-tabs" data-gallery-row="">
                 {[{ id: "all" as const, count: GALLERY_COUNT }, ...shelves].map((shelf) => (
-                  <span key={shelf.id} className="contents">
-                    <input type="radio" name="gallery-shelf" id={`gallery-shelf-${shelf.id}`} value={shelf.id} defaultChecked={shelf.id === "all"} className="peer sr-only" />
+                  <span key={shelf.id} className="gallery-pick">
+                    <input type="radio" name="gallery-shelf" id={`gallery-shelf-${shelf.id}`} value={shelf.id} defaultChecked={shelf.id === "all"} className="peer" />
                     <label htmlFor={`gallery-shelf-${shelf.id}`} className="gallery-tab">
                       {shelf.id === "all" ? site("modesWall.all") : site(`families.${shelf.id}`)}
                       <span className="num">{shelf.count}</span>
@@ -146,16 +149,16 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 group of their own (E2 review), All first */}
             <fieldset className="min-w-0" data-gallery-mode-row="">
               <legend className="sr-only">{t("modeFilterLabel")}</legend>
-              <div className="-mx-4 mt-3 flex min-w-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [@media(pointer:fine)]:sm:flex-wrap [&::-webkit-scrollbar]:hidden" data-testid="gallery-mode-chips">
-                <span className="contents">
-                  <input type="radio" name="gallery-mode" id="gallery-mode-all" value="all" defaultChecked className="peer sr-only" />
+              <div className="gallery-chips" data-gallery-row="" data-testid="gallery-mode-chips">
+                <span className="gallery-pick">
+                  <input type="radio" name="gallery-mode" id="gallery-mode-all" value="all" defaultChecked className="peer" />
                   <label htmlFor="gallery-mode-all" className="chip-mode">
                     {site("modesWall.all")}
                   </label>
                 </span>
                 {modeChips.map((chip) => (
-                  <span key={chip.id} className="contents" data-mode-chip={chip.id} data-shelf={shelfOf(chip.id)}>
-                    <input type="radio" name="gallery-mode" id={`gallery-mode-${chip.id}`} value={chip.id} className="peer sr-only" />
+                  <span key={chip.id} className="gallery-pick" data-mode-chip={chip.id} data-shelf={shelfOf(chip.id)}>
+                    <input type="radio" name="gallery-mode" id={`gallery-mode-${chip.id}`} value={chip.id} className="peer" />
                     <label htmlFor={`gallery-mode-${chip.id}`} className="chip-mode">
                       {modes(`${chip.id}.name`)}
                       {chip.count > 1 && <span className="num opacity-70">{chip.count}</span>}
@@ -178,7 +181,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                       </span>
                       <h3 className="gallery-name">{name}</h3>
                       <span id={`start-${mode}`} className="gallery-text">
-                        {modes(`${mode}.description`)}
+                        {pageLine(lang, modes(`${mode}.description`))}
                       </span>
                     </PlayLink>
                   </li>
@@ -209,7 +212,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                         </span>
                         <h3 className="gallery-name">{name}</h3>
                         <span id={`${preset.id}-text`} className="gallery-text">
-                          {preset.description[lang]}
+                          {pageLine(lang, preset.description[lang])}
                         </span>
                       </PlayLink>
                     </article>

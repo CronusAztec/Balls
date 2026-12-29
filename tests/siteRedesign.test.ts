@@ -892,6 +892,8 @@ describe("design rules", () => {
       expect(text).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_THEME_COLOR \};/);
       expect(text).toMatch(/preloadSiteFont\(BASE_PATH\);/);
     }
+    // (a Polish page asks for the file with its letters too: the narrow headline stood in the fallback's wide "ę" on a slow line)
+    expect(fs.readFileSync(path.join(SRC, "app/[locale]/layout.tsx"), "utf8")).toMatch(/if \(locale === "pl"\) preloadPolishFont\(BASE_PATH\);/);
     // (the phone layout: the studio's page alone also covers the whole screen, and its stylesheet keeps it clear of a notch
     // and a home bar)
     expect(fs.readFileSync(path.join(SRC, "app", "[locale]", "simulator", "layout.tsx"), "utf8")).toMatch(/export const viewport: Viewport = \{ themeColor: PWA_BACKGROUND_COLOR, viewportFit: "cover" \};/);

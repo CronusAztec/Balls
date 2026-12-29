@@ -10,6 +10,7 @@ import BrandMark from "./BrandMark"; // --- plate-redesign ---
 import { buttonClass } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { IconArrowLeft, IconArrowRight, IconClose, IconMenu } from "@/components/ui/icons";
+import { MODE_PAGES_PATH } from "@/lib/modePagePath"; // --- plate-redesign ---
 import { useAccountHint } from "@/lib/account/hint"; // --- user-accounts ---
 import { cx } from "@/components/ui/cx";
 import { playOnArrivalClick } from "@/lib/playOnArrival"; // --- play-on-arrival --- (C-g3 review) Open the studio plays, as the hero's does
@@ -46,7 +47,8 @@ import { pendingClick } from "@/lib/linkPending"; // --- link-pending ---
  * the ground's token.
  * The bar's words are as high as the bar, so their focus ring lies inside them (outside, its top edge was off the screen),
  * and 8 px of padding, taken out of the gaps, keep it clear of the word. Account is marked as the current page as the
- * others are.
+ * others are. Modes is marked on the modes index and on every mode page too (PG1-3): the visitor is in that part of the site,
+ * though the link leads to the wall, so it says aria-current="true" and not "page".
  */
 
 // (the ring's offset is marked important: the page's own focus rule in globals.css stands outside the layers and would win)
@@ -132,6 +134,8 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
   // --- analytics --- the links that lead to a conversion step are counted by the one delegated click listener (lib/analytics/track.ts)
   const tracked = (id: string | null) => (id ? { "data-track": "cta_click", "data-track-id": id } : {});
   const isCurrent = (href: string) => !href.includes("#") && (pathname === href || pathname.startsWith(`${href}/`));
+  /** (PG1-3) What a destination says of itself: this page, the part of the site this page is in, or nothing. */
+  const currentOf = (href: string): "page" | "true" | undefined => (isCurrent(href) ? "page" : href === "/#modes" && (pathname === MODE_PAGES_PATH || pathname.startsWith(`${MODE_PAGES_PATH}/`)) ? "true" : undefined);
   const accountLabel = signedInAs ?? nav("account"); // --- user-accounts ---
 
   // --- plate-redesign --- a row of the phone's sheet: a word on a hairline, 48 px high
@@ -160,14 +164,14 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
 
         <nav aria-label={t("nav.primary")} className="-mx-2 hidden h-full shrink-0 items-center gap-2.5 lg:flex">
           {links.map((link) => {
-            const current = isCurrent(link.href);
-            const className = barLink(current, "inline-flex");
+            const current = currentOf(link.href);
+            const className = barLink(!!current, "inline-flex");
             return link.href === "/#modes" && onLanding ? (
               <a key={link.href} href="#modes" className={className}>
                 {link.label}
               </a>
             ) : (
-              <Link key={link.href} href={link.href} aria-current={current ? "page" : undefined} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
+              <Link key={link.href} href={link.href} aria-current={current} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
                 {link.label}
               </Link>
             );
@@ -219,13 +223,13 @@ export default function Navbar({ variant = "default" }: { variant?: "default" | 
           >
             <nav aria-label={t("nav.primary")} className="flex flex-col">
               {links.map((link) => {
-                const className = rowClass(isCurrent(link.href));
+                const className = rowClass(!!currentOf(link.href));
                 return link.href === "/#modes" && onLanding ? (
                   <a key={link.href} href="#modes" onClick={() => setMenuOpen(false)} className={className}>
                     {link.label}
                   </a>
                 ) : (
-                  <Link key={link.href} href={link.href} aria-current={isCurrent(link.href) ? "page" : undefined} onClick={() => setMenuOpen(false)} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
+                  <Link key={link.href} href={link.href} aria-current={currentOf(link.href)} onClick={() => setMenuOpen(false)} onClickCapture={pendingClick} {...tracked(link.track)} className={className}>
                     {link.label}
                   </Link>
                 );

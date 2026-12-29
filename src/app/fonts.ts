@@ -15,8 +15,9 @@ import { preload } from "react-dom";
  * the build serves once from /_next/static/media under a hashed name. FONT_FACES is the same list as data, for the
  * tests and for a script that needs the faces; tests/siteRedesign.test.ts holds the two lists together.
  *
- * Three files. The latin file covers English and Spanish and is the only one a page preloads. The latin-ext file (Polish)
- * names only what the latin file lacks, so an English page never asks for it. Archivo's ampersand is an "Et" shape: the
+ * Three files. The latin file covers English and Spanish and every page preloads it. The latin-ext file (Polish) names only
+ * what the latin file lacks, so an English page never asks for it; a Polish page preloads it too, or its narrow headline
+ * stood in the fallback's wide "ę" for seconds on a slow line. Archivo's ampersand is an "Et" shape: the
  * third file is the one glyph U+0026 of Hanken Grotesk (OFL-1.1), a face with the very descriptors of the main faces, or
  * font matching would pass it over.
  */
@@ -69,12 +70,12 @@ export const FONT_FACES: readonly SiteFontFace[] = [
 ];
 
 /**
- * The latin file's address in this build: the bundler gives the file the stylesheet names one hashed address under
+ * A font file's address in this build: the bundler gives the file the stylesheet names one hashed address under
  * /_next/static/media, and this is that address (the same module, so the same file). Null where there is no bundler.
  */
-export function latinFontHref(): string | null {
+function builtHref(file: () => URL): string | null {
   try {
-    const { pathname } = new URL("../fonts/archivo-latin-wdth-normal.woff2", import.meta.url);
+    const { pathname } = file();
     const at = pathname.indexOf("/_next/static/media/");
     return at >= 0 ? pathname.slice(at) : null;
   } catch {
@@ -82,12 +83,23 @@ export function latinFontHref(): string | null {
   }
 }
 
+// (each address is written out: the bundler reads the literal)
+export const latinFontHref = (): string | null => builtHref(() => new URL("../fonts/archivo-latin-wdth-normal.woff2", import.meta.url));
+export const latinExtFontHref = (): string | null => builtHref(() => new URL("../fonts/archivo-latin-ext-wdth-normal.woff2", import.meta.url));
+
+function preloadFont(href: string | null, basePath: string): void {
+  if (href) preload(`${basePath}${href}`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+}
+
 /**
  * Both root layouts call this while they render: one <link rel="preload"> for the latin file, so the text of an English
- * or a Spanish page is in its own face at the first paint. The other two files are fetched when a page shows a character
- * of theirs.
+ * or a Spanish page is in its own face at the first paint. The ampersand's file is fetched when a page shows one.
  */
 export function preloadSiteFont(basePath = ""): void {
-  const href = latinFontHref();
-  if (href) preload(`${basePath}${href}`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  preloadFont(latinFontHref(), basePath);
+}
+
+/** The Polish pages' second file: the language's own letters, asked for with the first. */
+export function preloadPolishFont(basePath = ""): void {
+  preloadFont(latinExtFontHref(), basePath);
 }

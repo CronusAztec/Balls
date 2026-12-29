@@ -16,7 +16,7 @@ import { assetPath } from "@/lib/site";
 // --- end pwa ---
 import { SHARED_CLIENT_NAMESPACES, pickMessages } from "@/i18n/clientMessages"; // --- review fix (performance) ---
 import "../globals.css";
-import { preloadSiteFont } from "../fonts"; // --- plate-redesign --- self-hosted type (no font CDN): the faces are in globals.css
+import { preloadPolishFont, preloadSiteFont } from "../fonts"; // --- plate-redesign --- self-hosted type (no font CDN): the faces are in globals.css
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -63,6 +63,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   const messages = await getMessages();
   const timeZone = await getTimeZone(); // --- review fix (studio-first-open) --- (what next-intl's server provider passed on by itself)
   preloadSiteFont(BASE_PATH); // --- plate-redesign --- the one font file an English page needs, asked for with the stylesheet
+  if (locale === "pl") preloadPolishFont(BASE_PATH); // (and the file with the Polish letters: the headline is not painted in the fallback's)
   return (
     <html lang={locale}>
       <body className="antialiased">

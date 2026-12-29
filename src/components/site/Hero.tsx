@@ -3,9 +3,8 @@ import StudioLink from "./StudioLink"; // --- link-warm-up ---
 import { buttonClass } from "@/components/ui/Button";
 import { modeShelves, modesForFilter } from "@/lib/siteDesign";
 import DownloadAppButton from "./DownloadAppButton"; // --- desktop-exe ---
-import LivePreview from "./LivePreview";
-import type { PreviewWords } from "./livePreviewEngine"; // --- plate-redesign ---
-import type { ModeId } from "@/lib/physics/types"; // --- plate-redesign ---
+import LivePreview, { type HeroWords } from "./LivePreview";
+import { heroStillWords, type HeroMode } from "@/lib/heroStills"; // --- plate-redesign ---
 import DailyChallengeCard from "./DailyChallengeCard"; // --- daily-gallery ---
 import ShelfLink from "./ShelfLink"; // --- hero-shelves ---
 import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
@@ -16,7 +15,9 @@ import ContinueLastVisit from "./ContinueLastVisit"; // --- last-studio ---
  * --- plate-redesign --- The first screen of the Plate: the title in the display size on two lines (its two sentences), the
  * lede, the one solid button and Download for Windows as a text link, then today's run as one small block under a hairline
  * (DailyChallengeCard). Beside the text, four columns of twelve, the 9:16 plate plays the live preview with its slate under
- * it (LivePreview); the text is centred against the plate. Below 1024 px the plate follows the text. Gone: the eyebrow, the
+ * it (LivePreview); the text is centred against the plate. From 768 px, on a screen more than 500 px high (a tablet, a small
+ * window), the two stand side by side too, the plate 296 px wide; else, on a phone however it is held, the plate follows the
+ * text. Gone: the eyebrow, the
  * row of numbers, See the modes (the header's Modes goes to the wall), the phone's row of four pictures (the plate and the
  * six looks are the pictures there) and the line about the price (the lede says what Pro removes).
  * --- play-on-arrival --- (round two C2) The call to action plays its run as the studio opens (StudioLink, lib/playOnArrival.ts).
@@ -36,14 +37,16 @@ export default function Hero({ games = {} }: { games?: Readonly<Record<string, s
   const t = useTranslations("SiteRedesign");
   const desktop = useTranslations("DesktopLink"); // --- desktop-exe --- (server-side: the link's labels as props)
   const count = modesForFilter("all").length;
-  // --- plate-redesign --- the live plate's words, the clip's own: the hook of each of its four modes and what its count counts
+  // --- plate-redesign --- the live plate's words, the clip's own: the hook of each of its four modes and what its count counts,
+  // and how the two stand over the still picture
   const hooks = useTranslations("ClipHooks");
   const canvas = useTranslations("Simulator");
-  const words: Readonly<Partial<Record<ModeId, PreviewWords>>> = {
-    classic: { hook: hooks("classic"), count: canvas("canvasRingsLeft") },
-    multiply: { hook: hooks("multiply"), count: canvas("canvasBalls") },
-    drop: { hook: hooks("drop"), count: canvas("canvasHouseDropSettled") },
-    grow: { hook: hooks("grow"), count: canvas("canvasGrowShare") },
+  const wordsOf = (mode: HeroMode, count: string): HeroWords => ({ hook: hooks(mode), count, still: heroStillWords(mode, hooks(mode)) });
+  const words: Readonly<Record<HeroMode, HeroWords>> = {
+    classic: wordsOf("classic", canvas("canvasRingsLeft")),
+    multiply: wordsOf("multiply", canvas("canvasBalls")),
+    drop: wordsOf("drop", canvas("canvasHouseDropSettled")),
+    grow: wordsOf("grow", canvas("canvasGrowShare")),
   };
   // --- plate-redesign --- the title's two sentences, a line each (one message: tests/siteRedesign.test.ts counts its words)
   const title = t("hero.title");
@@ -51,11 +54,11 @@ export default function Hero({ games = {} }: { games?: Readonly<Record<string, s
   const lines = cut > 0 ? [title.slice(0, cut + 1), title.slice(cut + 2)] : [title];
   return (
     <section className="border-b border-line" aria-labelledby="hero-title">
-      <div className="site-container grid gap-y-6 pb-10 pt-10 sm:pb-14 sm:pt-12 lg:grid-cols-12 lg:items-center lg:gap-x-6">
+      <div className="site-container grid gap-y-6 pb-10 pt-10 sm:pb-14 sm:pt-12 md:max-lg:[@media(min-height:501px)]:grid-cols-[minmax(0,1fr)_18.5rem] md:max-lg:[@media(min-height:501px)]:items-center md:max-lg:[@media(min-height:501px)]:gap-x-8 lg:grid-cols-12 lg:items-center lg:gap-x-6">
         <div className="relative min-w-0 lg:col-span-8">
           {/* --- last-studio --- for a returning visitor the way back to their last studio; an empty row of the same height else */}
           <ContinueLastVisit games={games}>
-            <div className="absolute inset-x-0 bottom-full mb-2.5 h-[18px]" />
+            <div className="absolute inset-x-0 bottom-full mb-2.5 h-[18px] sm:mb-3.5 lg:mb-5.5" />
           </ContinueLastVisit>
           {/* (a sentence too long for its line breaks into even lines, so no word is left alone under it: "Opublikuj to, / co się stanie.") */}
           <h1 id="hero-title" className="type-d1 text-ink">

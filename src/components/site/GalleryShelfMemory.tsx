@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
+import { showInRow } from "@/lib/rowIntoView"; // --- plate-redesign ---
 import { MODE_SHELF_IDS, wallStateFromSearch, wallStateToSearch, type ShelfId } from "@/lib/siteDesign";
 
 /*
@@ -13,6 +14,8 @@ import { MODE_SHELF_IDS, wallStateFromSearch, wallStateToSearch, type ShelfId } 
  * id): a mode goes into the address next to its shelf (?family=music&mode=songRing) and comes back the same way. Choosing
  * another shelf puts the mode row back on its All chip, so a mode of the last shelf is not left on. An older address that
  * names a mode alone (?mode=sandPlate) opens that mode's shelf with it (the chip's data-shelf).
+ * --- plate-redesign --- (AX1-4) On a phone, where both rows scroll sideways, the chosen tab and the chosen chip are brought into
+ * view in their rows: from an address, from the arrow keys and from a tap on one that is half past the edge.
  */
 
 /** The address parameter of the chosen mode chip. */
@@ -31,6 +34,12 @@ export default function GalleryShelfMemory({ name, modeName }: { name: string; m
     const shelfRadio = radios(name).find((radio) => radio.value === (modeShelf ?? shelf));
     if (shelfRadio && !shelfRadio.checked) shelfRadio.checked = true;
     if (modeRadio && !modeRadio.checked) modeRadio.checked = true;
+    const show = (radio: HTMLInputElement | undefined) => {
+      const row = radio?.closest("[data-gallery-row]");
+      if (radio && row) showInRow(radio, row);
+    };
+    show(shelfRadio);
+    show(modeRadio);
     const write = () => {
       try {
         const chosenShelf = radios(name).find((radio) => radio.checked)?.value ?? "all";
@@ -55,6 +64,7 @@ export default function GalleryShelfMemory({ name, modeName }: { name: string; m
         const all = radios(modeName).find((radio) => radio.value === ALL_MODES);
         if (all) all.checked = true;
       }
+      show(input);
       write();
     };
     document.addEventListener("change", onChange);

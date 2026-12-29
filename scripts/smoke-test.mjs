@@ -1131,8 +1131,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
 }
 // --- site-nav --- The hero's "See the modes" was there for every visitor and went to the wall (--- plate-redesign --- the
 // hero has one solid button, Open the studio, and the download as a text link: the way to the wall is the header's Modes
-// and, below 1024 px, the hero's shelves); the footer lists only shortcuts
-// that work on its page ("/" on the landing page, the studio's three in the studio, none elsewhere); the studio's back arrow
+// and, below 1024 px, the hero's shelves); the footer lists the
+// studio's three shortcuts in the studio and none on another page (the landing page's "/" is in its search field); the studio's back arrow
 // returns to the card the visitor left from the landing page, and is a link to the wall for a visitor who came another way.
 {
   await page.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
@@ -1140,7 +1140,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
   // no hero action: this suite's page has one from the earlier blocks, and the landing-continue block checks it)
   const heroLinks = await page.$$eval('section[aria-labelledby=hero-title] a:not([data-testid="landing-continue"])', (links) => links.map((a) => `${(a.textContent ?? "").trim()}>${a.getAttribute("href")}`));
   const shortcutsOf = () => page.$$eval("footer p[aria-label]", (rows) => rows.map((p) => [...p.querySelectorAll("kbd")].map((k) => (k.textContent ?? "").trim()).join("+")));
-  const shortcuts = { landing: await shortcutsOf() };
+  // (--- plate-redesign --- the landing page's foot line lists none: its one key, "/", is shown in the search field it leads to)
+  const shortcuts = { landing: await shortcutsOf(), field: await page.$$eval('#modes [data-testid="modes-bar"] kbd', (keys) => keys.map((k) => (k.textContent ?? "").trim())) };
   await page.goto(`${BASE}/en/pricing/`, { waitUntil: "networkidle" });
   shortcuts.pricing = await shortcutsOf();
   await page.goto(`${BASE}/en/simulator/`, { waitUntil: "networkidle" });
@@ -1151,8 +1152,8 @@ check("mode preview image loads under base path", previewLoaded, `(src=${await p
     `(${heroLinks.join(" | ")})`,
   );
   check(
-    "footer: the shortcut line lists only keys that work on the page: / on the landing page, Space, R and the palette's in the studio, none elsewhere",
-    shortcuts.landing.join() === "/" && shortcuts.pricing.length === 0 && shortcuts.studio.length === 1 && /^Space\+R\+.+K$/.test(shortcuts.studio[0]),
+    "footer: the shortcut line is the studio's alone, with the keys that work there (Space, R and the palette's); the landing page's / stands in its search field",
+    shortcuts.landing.length === 0 && shortcuts.field.join() === "/" && shortcuts.pricing.length === 0 && shortcuts.studio.length === 1 && /^Space\+R\+.+K$/.test(shortcuts.studio[0]),
     `(${JSON.stringify(shortcuts)})`,
   );
   // the back arrow
@@ -27679,7 +27680,9 @@ await smokeBlock("landing-continue", async () => {
               title: link.getAttribute("title"),
               target: Math.round(link.getBoundingClientRect().height),
               imgs: link.querySelectorAll("img").length,
-              picture: /\/modes\/[a-zA-Z]+\.webp/.exec(getComputedStyle(link.firstElementChild).backgroundImage)?.[0] ?? null,
+              // --- plate-redesign --- (one phrase in one span, no picture: a 16 px one showed nothing of the mode)
+              parts: link.children.length,
+              picture: [link, ...link.querySelectorAll("*")].some((el) => getComputedStyle(el).backgroundImage !== "none"),
               cut: !!name && name.scrollWidth > name.clientWidth + 1,
               ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis",
               inView: link.getBoundingClientRect().bottom <= window.innerHeight,
@@ -27753,7 +27756,7 @@ await smokeBlock("landing-continue", async () => {
   /** The Continue row where the page's HTML had the eyebrow (--- plate-redesign --- an empty row of the same 18 px over the title: no eyebrow stands there now): the same box, the headline in place, no layout shift, one line. */
   const inPlace = (r) =>
     !r.error && !!r.html && !!r.hero.link && r.hero.row.y === r.html.row.y && r.hero.row.h === r.html.row.h && r.hero.row.h === 18 && r.hero.title.y === r.html.title.y && Array.isArray(r.hero.shifts) && r.hero.shifts.length === 0 && r.hero.sideways <= 0;
-  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.picture === "/modes/polyrhythm.webp" && r.hero.link.ellipsis;
+  const linkOk = (r) => !!r.hero?.link && r.hero.link.label === WORDS[r.locale] && r.hero.link.title === WORDS[r.locale] && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${STORED}` && r.hero.link.imgs === 0 && r.hero.link.parts === 1 && !r.hero.link.picture && r.hero.link.ellipsis;
   const waits = (r) => !!r.opened && r.opened.path === `${BASE_PATH}/${r.locale}/simulator/` && r.opened.mode === "polyrhythm" && r.opened.seed === "5" && r.clock === 0;
 
   // --- plate-redesign --- (the row is a 14 px text link now, no spaced capitals: its words fit a 360 px phone whole, so the cut
@@ -27793,14 +27796,14 @@ await smokeBlock("landing-continue", async () => {
   // --- lab-stage-name --- (round four follow-ups) A remembered Mode Lab game is named by its own name, as the studio's strip
   // names it once the visit is open: Bar Jump in en, pl and es (it said "· Mode Lab"), Glass Hatchery for ?mode=blueprint
   // alone and for a blp the catalog does not have (the studio plays the default game for both), and Mode Lab for a Blueprint
-  // of a link (its name is its author's). The link's name, its title and the row say the same words, the picture stays Mode
-  // Lab's and the link opens the stored query.
+  // of a link (its name is its author's). The link's name, its title and the row say the same words and the link opens the
+  // stored query.
   {
     const labWords = Object.fromEntries(["en", "pl", "es"].map((l) => [l, JSON.parse(fs.readFileSync(new URL(`../messages/${l}.json`, import.meta.url), "utf8"))]));
     const labVisit = async (locale, stored, width, height, touch) => ({ ...(await visit({ locale, width, height, touch, stored })), stored });
     const labLabel = (r, name) => `${labWords[r.locale].SiteRedesign.studio.continueLast} · ${name}`;
     const labSaid = (r, name) =>
-      !r.error && r.kept === r.stored && !!r.hero?.link && r.hero.link.label === labLabel(r, name) && r.hero.link.title === labLabel(r, name) && r.hero.rowText.replace(/\s*·\s*/, " · ") === labLabel(r, name) && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${r.stored}` && r.hero.link.picture === "/modes/blueprint.webp" && r.hero.row.h === 18 && r.hero.sideways <= 0;
+      !r.error && r.kept === r.stored && !!r.hero?.link && r.hero.link.label === labLabel(r, name) && r.hero.link.title === labLabel(r, name) && r.hero.rowText.replace(/\s*·\s*/, " · ") === labLabel(r, name) && r.hero.link.href === `${BASE_PATH}/${r.locale}/simulator/${r.stored}` && r.hero.link.parts === 1 && !r.hero.link.picture && r.hero.row.h === 18 && r.hero.sideways <= 0;
     const labShown = (r) => ({ locale: r.locale, size: r.size, stored: r.stored, error: r.error, kept: r.kept, label: r.hero?.link?.label ?? null, title: r.hero?.link?.title ?? null, rowText: r.hero?.rowText, href: r.hero?.link?.href ?? null, picture: r.hero?.link?.picture ?? null, row: r.hero?.row, sideways: r.hero?.sideways });
     const barJump = [];
     for (const [locale, width, height, touch] of [["en", 1280, 720, false], ["pl", 390, 844, true], ["es", 844, 390, true]]) barJump.push(await labVisit(locale, "?mode=blueprint&blp=barJump", width, height, touch));
@@ -27836,6 +27839,34 @@ await smokeBlock("landing-continue", async () => {
     "sideways-hero: held sideways at 844 × 390 (en, pl, es), 915 × 412 (es) and 932 × 430 (pl) the hero's buttons sit in the first screen and Download for Windows is there; at 740 × 360 (pl) and 667 × 375 (es) it is not; at every size the Continue row keeps one line in view and the page does not scroll sideways",
     sideways.every((r) => !r.error && !!r.hero.link && r.hero.row.h === 18 && r.hero.link.inView && r.hero.sideways <= 0 && linkOk(r)) && sideways.slice(0, 5).every((r) => firstScreen(r) && r.hero.download?.shown === true) && sideways.slice(5).every((r) => r.hero.download?.shown === false),
     `(${JSON.stringify(sideways.map((r) => ({ locale: r.locale, size: r.size, error: r.error, studio: r.hero?.studio, row: r.hero?.row, download: r.hero?.download, sideways: r.hero?.sideways })))})`,
+  );
+  // --- plate-redesign --- a tablet held upright: the plate beside the text, not under it with half the page empty next to it
+  const tablet = [];
+  for (const locale of ["en", "pl", "es"]) {
+    const c = await browser.newContext({ viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, serviceWorkers: "block", license: null });
+    try {
+      const p = await c.newPage();
+      await p.goto(`${BASE}/${locale}/`, { waitUntil: "networkidle" });
+      tablet.push({
+        locale,
+        ...(await p.evaluate(() => {
+          const box = (el) => el.getBoundingClientRect();
+          const text = box(document.querySelector("#hero-title").parentElement);
+          const plate = box(document.querySelector('[data-testid="live-preview"]').closest("figure"));
+          const row = [...document.querySelectorAll("figcaption button")].map((b) => Math.round(box(b).top));
+          return { gap: Math.round(plate.left - text.right), middles: Math.round(Math.abs(plate.top + plate.bottom - text.top - text.bottom) / 2), slate: Math.round(plate.bottom), rows: new Set(row).size, sideways: document.documentElement.scrollWidth - window.innerWidth };
+        })),
+      });
+    } catch (err) {
+      tablet.push({ locale, error: String(err).split("\n")[0].slice(0, 200) });
+    } finally {
+      await c.close().catch(() => {});
+    }
+  }
+  check(
+    "sideways-hero: on a tablet held upright (820 × 1180, en, pl and es) the plate stands beside the hero's text, centred against it, with its slate on one line in the first screen",
+    tablet.every((r) => !r.error && r.gap >= 24 && r.gap <= 48 && r.middles <= 1 && r.slate <= 1180 && r.rows === 1 && r.sideways <= 0),
+    `(${JSON.stringify(tablet)})`,
   );
   const downloadAt = async (width, height, touch) => {
     const c = await browser.newContext({ viewport: { width, height }, isMobile: touch, hasTouch: touch, serviceWorkers: "block", license: null });
@@ -27941,6 +27972,50 @@ await smokeBlock("preview-pause", async () => {
     "preview-pause: at 1280 × 800 the preview's Pause (in the slate, outside the frame's link) holds the frame (the same pixels 1.5 s apart), the caption 9 s on and the state at Preview; Next shows Multiply still paused; Play moves the frame again under the Playing state",
     !desk.error && desk.live && heroWords.en.live === "Playing" && desk.before?.badge === heroWords.en.live && desk.before.pressed === "false" && !desk.before.inLink && desk.still && desk.paused?.pressed === "true" && desk.paused.badge === "Preview" && desk.later?.caption === desk.paused.caption && desk.later.caption === "Classic" && desk.later.badge === "Preview" && desk.dot?.caption === "Multiply" && desk.dot.pressed === "true" && desk.dot.still && desk.dot.changed && desk.played?.pressed === "false" && desk.played.moved && desk.played.badge === heroWords.en.live,
     `(${JSON.stringify(desk)})`,
+  );
+
+  // --- plate-redesign --- a phone's visit costs the page alone: the plate rests on its still picture, with the hook and the count
+  // set over it, and the engine (over 2 MB of script) is fetched at the first scroll, or at a press of Play (on a tablet, whose
+  // first screen holds the slate: on a phone the way to Play is a scroll already)
+  const rest = [];
+  for (const [ask, width, height] of [["scroll", 390, 844], ["press", 820, 1180]]) {
+    const run = { ask, size: `${width}x${height}` };
+    const { c, p } = await open({ viewport: { width, height }, isMobile: true, hasTouch: true });
+    try {
+      let scripts = 0;
+      const sizes = [];
+      p.on("response", (r) => {
+        if (r.request().resourceType() === "script") sizes.push(r.body().then((b) => (scripts += b.length)).catch(() => {}));
+      });
+      await p.goto(`${BASE}/en/`, { waitUntil: "networkidle" });
+      await p.waitForTimeout(6000); // (past the 4 s the browser is given to be idle)
+      await Promise.all(sizes);
+      run.scripts = Math.round(scripts / 1024);
+      run.state = await stateOf(p);
+      run.still = await p.evaluate(() => {
+        const link = document.querySelector('[data-testid="live-preview"]');
+        const picture = [...link.querySelectorAll("div")].map((el) => /home\/hero-[a-z]+\.webp/.exec(getComputedStyle(el).backgroundImage)?.[0]).find(Boolean) ?? null;
+        return { picture, count: (link.querySelector("[data-still-count]")?.textContent ?? "").replace(/\s+/g, ""), clock: document.querySelector("figcaption .num")?.textContent ?? null };
+      });
+      if (ask === "scroll") await p.evaluate(() => window.scrollBy(0, 40));
+      else await p.getByRole("button", { name: "Play preview", exact: true }).tap();
+      run.live = await drawn(p);
+      await p.waitForTimeout(400);
+      await Promise.all(sizes);
+      run.scrolled = await p.evaluate(() => Math.round(window.scrollY));
+      run.after = Math.round(scripts / 1024);
+      run.running = await stateOf(p);
+    } catch (err) {
+      run.error = String(err).split("\n")[0].slice(0, 200);
+    } finally {
+      await c.close().catch(() => {});
+    }
+    rest.push(run);
+  }
+  check(
+    "preview-pause: a phone (390 × 844) or a tablet (820 × 1180) that opens the landing page and touches nothing fetches at most 1,000 KB of script in 6 s and shows the run's first frame as a still, with its count and a Play button; the first scroll, or a press of Play without one, fetches the engine and plays it",
+    rest.every((r) => !r.error && r.scripts > 200 && r.scripts <= 1000 && r.state?.badge === "Preview" && r.state.pressed === "true" && r.state.caption === "Classic" && !r.state.canvas && r.still.picture === "home/hero-classic.webp" && r.still.count === "ringsleft7/7" && r.still.clock.startsWith("0:00") && r.live && (r.ask === "scroll" ? r.scrolled > 0 : r.scrolled === 0) && r.after > r.scripts + 1000 && r.running?.badge === heroWords.en.live && r.running.pressed === "false"),
+    `(${JSON.stringify(rest)})`,
   );
 
   // reduced motion: paused from the start, nothing rotates

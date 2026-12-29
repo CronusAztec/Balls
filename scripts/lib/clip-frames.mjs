@@ -1,6 +1,6 @@
 /**
- * --- plate-redesign --- Frames of a run as its clip shows them, for the picture scripts (scripts/generate-og-cards.mjs and
- * scripts/generate-og.mjs): a mode's start look, which is the house look, rendered by the page's own fast export in headless
+ * --- plate-redesign --- Frames of a run as its clip shows them, for the picture scripts (scripts/generate-og-cards.mjs,
+ * scripts/generate-og.mjs and the mode pages' tall pictures of scripts/generate-mode-previews.mjs): a mode's start look, or the link given, which is the house look, rendered by the page's own fast export in headless
  * Chromium (window.__jumpingBallsBot.renderLink), so a frame is a frame of the 9:16 clip a visitor would get, the words above
  * the picture included, and the same on every machine.
  *
@@ -74,18 +74,20 @@ export async function loadStartLooks() {
 /**
  * Opens a browser on the export served at `base`. `frame({ locale, mode, seed, at, crop })` resolves with a PNG (Buffer):
  * second `at` of the mode's start look on `seed`, or its last frame ("end"), cut to `crop`: { x, y, width, height } in the px of
- * a 1080 × 1920 frame, { outWidth, outHeight } the picture's size.
+ * a 1080 × 1920 frame, { outWidth, outHeight } the picture's size. With `query` (a studio link's, without "?") the frame is that
+ * link's clip, at the link's own length. `encode(png, { type, qualities, maxBytes })` writes a frame as `type` at the first of the
+ * qualities that keeps it under `maxBytes` ({ picture, quality }), or null where none does.
  */
 export async function openClipFrames(base) {
   const looks = await loadStartLooks();
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 1, serviceWorkers: "block" });
   await context.addInitScript(watchEncoder);
-  async function frame({ locale, mode, seed = 1, at, crop }) {
+  async function frame({ locale, mode, seed = 1, at, crop, query: link }) {
     if (!looks.MODE_IDS.includes(mode)) throw new Error(`no mode ${mode}`);
     const page = await context.newPage();
     try {
-      const query = looks.startQuery(mode);
+      const query = link ?? looks.startQuery(mode);
       await page.goto(`${base}/${locale}/simulator/?${query}`, { waitUntil: "load", timeout: 60000 }).catch(() => {
         throw new Error(`nothing is served at ${base}: build the site and serve it first (npm run build, npm start)`);
       });
@@ -103,7 +105,7 @@ export async function openClipFrames(base) {
           const picture = window.__clipFrameTake();
           return { picture, marked: done ? done.result?.watermarked === true : free, error: done && done.status !== "done" ? done.error : null };
         },
-        { link: `?${query}`, seconds: looks.startSettings(mode).recordingDuration, seed, at, crop },
+        { link: `?${query}`, seconds: link ? undefined : looks.startSettings(mode).recordingDuration, seed, at, crop },
       );
       if (taken.error) throw new Error(`${mode}: the clip was not rendered (${taken.error})`);
       if (!taken.marked) throw new Error(`${mode}: the frame carries no watermark, so it is not used`);
@@ -113,5 +115,31 @@ export async function openClipFrames(base) {
       await page.close();
     }
   }
-  return { frame, close: () => browser.close() };
+  async function encode(png, { type, qualities, maxBytes }) {
+    const page = await context.newPage();
+    try {
+      const written = await page.evaluate(
+        async ({ source, type, qualities, maxBytes }) => {
+          const img = new Image();
+          img.src = source;
+          await img.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          canvas.getContext("2d").drawImage(img, 0, 0);
+          for (const quality of qualities) {
+            const data = canvas.toDataURL(type, quality);
+            if (!data.startsWith(`data:${type}`)) return null;
+            if (atob(data.slice(data.indexOf(",") + 1)).length < maxBytes) return { data, quality };
+          }
+          return null;
+        },
+        { source: `data:image/png;base64,${png.toString("base64")}`, type, qualities, maxBytes },
+      );
+      return written && { picture: Buffer.from(written.data.slice(written.data.indexOf(",") + 1), "base64"), quality: written.quality };
+    } finally {
+      await page.close();
+    }
+  }
+  return { frame, encode, close: () => browser.close() };
 }

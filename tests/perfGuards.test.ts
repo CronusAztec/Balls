@@ -288,6 +288,16 @@ describe.skipIf(!hasExport)(
     }
   });
 
+  // --- plate-redesign --- a page asks early for the fonts its own language shows and for no other
+  it("preloads one font file on an English or a Spanish page and the Polish letters' file beside it on a Polish one", () => {
+    const fonts = (page: string) => {
+      const html = fs.readFileSync(path.join(OUT, page, "index.html"), "utf8");
+      return [...html.matchAll(/<link [^>]*rel="preload"[^>]*>/g)].map((m) => m[0]).filter((l) => l.includes('as="font"')).map((l) => /href="[^"]*\/([a-z-]+)[^"/]*\.woff2"/.exec(l)?.[1] ?? l);
+    };
+    for (const page of ["en", "es", "en/modes"]) expect(fonts(page), page).toEqual(["archivo-latin-wdth-normal"]);
+    for (const page of ["pl", "pl/modes"]) expect(fonts(page), page).toEqual(["archivo-latin-wdth-normal", "archivo-latin-ext-wdth-normal"]);
+  });
+
   it("has a _headers file with the immutable rule for the build output and one block per path", () => {
     const headers = fs.readFileSync(path.join(OUT, "_headers"), "utf8");
     expect(headers).toMatch(/^\/_next\/static\/\*\s*\n\s+Cache-Control: public, max-age=31536000, immutable\s*$/m);
