@@ -189,8 +189,8 @@ export function multipliersHouseResult(home: number, ofClones: string, lost: str
   return { value: String(home), label: lost ? `${label} · ${lost.charAt(0).toLocaleLowerCase()}${lost.slice(1)}` : label };
 }
 
-/** The step between two dots of the HOME tray, as a share of the board's side, and a dot's radius as a share of the step. */
-export const HOUSE_HOME_STEP = 0.0165;
+/** The step between two dots of the HOME tray, as a share of the board's side (a start look's tray holds about 750: more than most runs bring home), and a dot's radius as a share of the step. */
+export const HOUSE_HOME_STEP = 0.0136;
 export const HOUSE_HOME_DOT = 0.36;
 
 /** How the HOME tray holds its dots: how many a row, how many rows, the step (px), and how many are drawn for `home` balls (a full tray stays full). */

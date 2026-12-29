@@ -139,6 +139,9 @@ export function beatMachineShares(hz: readonly number[]): number[] {
   return hz.map((f) => pitchShare(f, low, high));
 }
 
+/** How much of its note's colour a key that has sounded keeps: enough that amber does not turn brown on the ground and its letter reads. */
+export const BM_HOUSE_PLAYED = 0.7;
+
 /** The most the marble machine is enlarged in the house look, and the room it keeps to the square's sides and to its top and bottom (shares of the side; the sides': the head block's own margin). */
 export const BM_HOUSE_ZOOM = { most: 1.4, side: 64 / 1080, top: 0.035, bottom: 0.075 } as const;
 
@@ -417,8 +420,9 @@ export class BeatMachineLayer {
       // (the run's start: every key is struck once, bone for a moment before it waits; at a loop's end the keys that have
       // sounded are struck in their notes' colours, so the last frame shows the tune)
       const sounded = view.lastNoteSec[b] >= 0;
-      const rest = sounded ? housePlayed(note, h.ground) : h.waiting; // (a key that has sounded keeps a tone of its note)
-      ctx.fillStyle = struck > 0 ? houseSettle(note, rest, struck) : b === this.nextKey ? h.color : houseSettle(sounded ? note : h.color, rest, h.struck);
+      const rest = sounded ? housePlayed(note, h.ground, BM_HOUSE_PLAYED) : h.waiting; // (a key that has sounded keeps a tone of its note)
+      const next = b === this.nextKey && !(sounded && h.struck > 0); // (at a loop's end no key waits for a marble: all show their notes)
+      ctx.fillStyle = struck > 0 ? houseSettle(note, rest, struck) : next ? h.color : houseSettle(sounded ? note : h.color, rest, h.struck);
       ctx.fill();
       if (labels.length > b && tall > 14) {
         ctx.fillStyle = h.ground;

@@ -575,13 +575,14 @@ export class BeatDropLayer {
 
   /**
    * The staircase the ball came down, in the house look: where each pad it struck stood, one line as wide as the pad in the
-   * pad's own colour, at the look's line weight. Under the pads, so a pad covers its line until it slides away. Only the
-   * clip's landings leave one, and only the ones the camera can show are drawn.
+   * pad's own colour, at the look's line weight. A line grows from its middle as its pad goes, so the two are never one
+   * shape in double. Only the clip's landings leave one, and only the ones the camera can show are drawn.
    */
   private drawHouseTrace(ctx: CanvasRenderingContext2D, view: BeatDropView, ballRadius: number, opts: BeatDropRenderOptions, h: HouseFrame) {
     const plan = view.plan;
     const f = view.field;
     const S = f.size;
+    const t = this.t;
     const z = this.zoom();
     const weight = h.line / z;
     // the world's y the frame shows, with half a line to spare (the camera scales about the focus)
@@ -595,7 +596,9 @@ export class BeatDropLayer {
       const y = f.originY + plan.y[k] * S + ballRadius + 0.5 * weight;
       if (y < top || y > bottom) continue;
       const kind = BEAT_DROP_KINDS[plan.kind[k]] ?? "plank";
-      const hw = PAD_GEOMETRY[kind].halfWidth * S;
+      const left = plan.leaveEnd[k] > t ? 1 - padPoseAt(plan, k, t, this.pose).alpha : 1; // (how much of the pad has gone)
+      if (!(left > 0.01)) continue;
+      const hw = left * PAD_GEOMETRY[kind].halfWidth * S;
       const x = f.cx + plan.x[k] * S;
       ctx.strokeStyle = view.settings.colorMode === "team" && opts.teamColors.length > 0 ? opts.teamColors[k % opts.teamColors.length] : beatDropHouseColor(kind);
       ctx.beginPath();

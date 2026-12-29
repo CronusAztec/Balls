@@ -82,13 +82,15 @@ interface FieldEngine {
   isMazeMode(): boolean;
   isStarChordsMode(): boolean;
   isDrawingMachineMode(): boolean;
+  isVortexMode(): boolean;
+  getVortexView(): { field: { cx: number; cy: number; rim: number }; funnel: { view: string } };
   getStarChordsView(): { field: { cx: number; cy: number; radius: number } };
   getDrawingMachineView(): { machine: string; cx: number; cy: number; innerOrbit: number; outerOrbit: number };
   getStringBattleView(): { circle: unknown; cx: number; cy: number; radius: number };
   getMazeView(): { count: number; field: { left: number; top: number; width: number; height: number; cell: number } };
 }
 
-/** The view of the run's field on a canvas of `width` x `height`: String Battle's web and neon ring, the Maze, Chord Stars' circle, the Drawing Machines' orbits; null for every other mode. */
+/** The view of the run's field on a canvas of `width` x `height`: String Battle's web and neon ring, the Maze, Chord Stars' circle, the Drawing Machines' orbits, the Sound Vortex from above; null for every other mode. */
 export function houseFieldView(engine: FieldEngine, width: number, height: number, line: number): HouseView | null {
   const side = Math.min(width, height);
   if (engine.isStringBattleMode()) {
@@ -106,6 +108,12 @@ export function houseFieldView(engine: FieldEngine, width: number, height: numbe
   if (engine.isDrawingMachineMode()) {
     const view = engine.getDrawingMachineView();
     return view.machine === "orbits" ? houseRingView(view.cx, view.cy, Math.max(view.innerOrbit, view.outerOrbit), side, line) : null; // (the harmonograph's paper is nearly that wide, and its rod hangs from the corner)
+  }
+  if (engine.isVortexMode()) {
+    // (the funnel's rim is laid out wider than the words: drawn a step smaller, so its sides stand under theirs)
+    const { field: f, funnel } = engine.getVortexView();
+    const k = (side / 2 - houseMargin(side) - line) / f.rim;
+    return funnel.view !== "perspective" && k > 0 && k < 1 ? { k, x: f.cx - k * f.cx, y: f.cy - k * f.cy } : null;
   }
   return null;
 }
