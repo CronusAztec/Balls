@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
-import { GALLERY, GALLERY_COUNT, HOME_START_MODES, START_LOOK_MODES, galleryHref } from "@/content/gallery";
+import { GALLERY, GALLERY_COUNT, HOME_START_MODES, START_LOOK_MODES, galleryHref, startLookHref } from "@/content/gallery";
 import { routing } from "@/i18n/routing";
 import { MODE_IDS } from "@/lib/physics/types";
 import { modesOnShelf, shelfOf } from "@/lib/siteDesign";
-import { cardQuery } from "@/lib/thumbnails/heroMoments"; // --- plate-redesign --- // --- gallery-every-mode ---
+import { HERO_MOMENTS, cardQuery } from "@/lib/thumbnails/heroMoments"; // --- plate-redesign --- // --- gallery-every-mode ---
 import { parseSeed } from "@/lib/recording/batch";
 import { settingsFromSearchParams, settingsToSearchParams } from "@/lib/settings";
 import { simulate } from "@/lib/agentKit/simulate"; // --- gallery-in-clip ---
@@ -71,7 +71,11 @@ describe("preset gallery (src/content/gallery.ts)", () => {
     expect(START_LOOK_MODES).toEqual(modesOnShelf("all"));
     expect(GALLERY_COUNT).toBe(MODE_IDS.length + GALLERY.length);
     for (const mode of START_LOOK_MODES) {
-      expect(settingsFromSearchParams(new URLSearchParams(cardQuery(mode))).themeId, mode).toBe("plate");
+      const params = new URLSearchParams(startLookHref(mode).slice("/simulator?".length));
+      expect(params.getAll("seed"), mode).toEqual([String(HERO_MOMENTS[mode].seed)]);
+      params.delete("seed");
+      expect(params.toString(), mode).toBe(new URLSearchParams(cardQuery(mode).replace(/&seed=\d+/, "")).toString());
+      expect(settingsFromSearchParams(params).themeId, mode).toBe("plate");
       expect(fs.existsSync(path.join(process.cwd(), "public", "modes", `${mode}.webp`)), mode).toBe(true);
     }
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/[locale]/gallery/page.tsx"), "utf8");

@@ -1826,7 +1826,7 @@ Feature daily-gallery: a challenge a day and a page of curated presets, both bui
   descriptions in every language, build, serve and run `GALLERY=<id> npm run previews` – the script reads the cards from the served
   `/en/gallery/` page and renders each card's query at its `previewAt` second.
   --- plate-redesign --- The page leads with a start look for every mode (`START_LOOK_MODES`, `data-gallery-start`): the mode's
-  card picture and its card's link, so it is the house look and needs no entry or picture of its own. The presets, "More
+  card picture and its card's link with the picture's seed (`startLookHref()`), so it is the house look and needs no entry or picture of its own. The presets, "More
   looks", follow with their links and pictures as they were. The chips filter both lists and count both (`GALLERY_COUNT`).
   --- gallery-every-mode --- Every mode has at least one preset (the test holds it), Mode Lab eight of its eleven games (`blp=thinIce`,
   `blp=hotPotato`, `blp=ringBreaker`, `blp=conquer`, `blp=plinkoRace`, `blp=lastIn`, `blp=sleepers`, `blp=barJump`; the seeds of
@@ -1841,7 +1841,7 @@ Feature daily-gallery: a challenge a day and a page of curated presets, both bui
   `?family=<shelf>&mode=<id>`.
 - **Landing row** – --- home-looks --- `src/components/site/HomeGallery.tsx`, right under the hero: "Six to start from",
   six start looks, the modes of `HOME_START_MODES` (one a shelf), as square plates with a caption (the mode's name and its
-  sentence), each plate and caption one link that opens the run in the picture (`cardHref()`), and a link to the gallery. Three across from 640 px,
+  sentence), each plate and caption one link that opens the run in the picture (`startLookHref()`), and a link to the gallery. Three across from 640 px,
   two on a phone: nothing scrolls sideways. Its pictures are lazy and low priority, in fixed squares, and carry no words.
 - **Copy** – the `Daily` and `Gallery` namespaces in `messages/*.json` (the navbar and footer links use `Gallery.navLabel`); the smoke test opens
   the gallery, Try it, the landing card, `daily=` links, the button, a finished daily run and its share link.

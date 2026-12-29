@@ -1,7 +1,6 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { GALLERY_COUNT, HOME_START_MODES } from "@/content/gallery";
-import { cardHref } from "@/lib/thumbnails/heroMoments";
+import { GALLERY_COUNT, HOME_START_MODES, startLookHref } from "@/content/gallery";
 import { assetPath } from "@/lib/site";
 import { IconArrowRight } from "@/components/ui/icons";
 import PlayLink from "./PlayLink"; // --- play-on-arrival ---
@@ -37,7 +36,7 @@ export default function HomeGallery() {
         <ul className="home-main grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9" data-testid="home-gallery-row">
           {HOME_START_MODES.map((mode) => (
             <li key={mode} className="min-w-0" data-home-look={mode}>
-              <PlayLink href={cardHref(mode)} className="group block" data-testid="home-gallery-try">
+              <PlayLink href={startLookHref(mode)} className="group block" data-testid="home-gallery-try">
                 <span className="block aspect-square bg-plate">
                   {/* (the caption names the mode: the picture adds no words to the link's name) */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}

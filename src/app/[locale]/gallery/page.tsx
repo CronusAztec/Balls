@@ -6,8 +6,7 @@ import JsonLd from "@/components/site/JsonLd";
 import GalleryShelfMemory from "@/components/site/GalleryShelfMemory"; // --- site-nav ---
 import { hasLocale } from "next-intl";
 import { routing, type Locale } from "@/i18n/routing";
-import { GALLERY, GALLERY_COUNT, START_LOOK_MODES, galleryHref } from "@/content/gallery";
-import { cardHref, cardQuery } from "@/lib/thumbnails/heroMoments"; // --- plate-redesign ---
+import { GALLERY, GALLERY_COUNT, START_LOOK_MODES, galleryHref, startLookHref } from "@/content/gallery";
 import { SITE_NAME, assetPath, pageUrl } from "@/lib/site";
 import { breadcrumbJsonLd, itemListJsonLd, pageMetadata } from "@/lib/seo"; // --- seo ---
 import { MODE_SHELF_IDS, modesOnShelf, shelfOf, type ShelfId } from "@/lib/siteDesign"; // --- site-nav ---
@@ -108,7 +107,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
     .map((id) => ({ id, count: lookModes.filter((mode) => mode === id).length }))
     .filter((chip) => chip.count > 0);
   // --- seo --- the list (builders in lib/seo.ts) and the trail Home > Gallery
-  const listJsonLd = itemListJsonLd({ name: t("title", v), items: [...START_LOOK_MODES.map((mode) => ({ name: modes(`${mode}.name`), url: `${pageUrl(locale, "/simulator")}?${cardQuery(mode)}` })), ...GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` }))] });
+  const listJsonLd = itemListJsonLd({ name: t("title", v), items: [...START_LOOK_MODES.map((mode) => ({ name: modes(`${mode}.name`), url: `${pageUrl(locale, "/simulator")}${startLookHref(mode).slice("/simulator".length)}` })), ...GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` }))] });
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/gallery" }]);
   return (
     <div className="min-h-screen bg-bg text-ink">
@@ -172,7 +171,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
                 const name = modes(`${mode}.name`);
                 return (
                   <li key={mode} className="min-w-0" data-shelf={shelfOf(mode)} data-mode={mode} data-gallery-item="">
-                    <PlayLink href={cardHref(mode)} aria-label={t("tryAria", { name })} aria-describedby={`start-${mode}`} className="group gallery-look" data-testid="gallery-start-try" data-gallery-start={mode} data-track="cta_click" data-track-id="gallery_start">
+                    <PlayLink href={startLookHref(mode)} aria-label={t("tryAria", { name })} aria-describedby={`start-${mode}`} className="group gallery-look" data-testid="gallery-start-try" data-gallery-start={mode} data-track="cta_click" data-track-id="gallery_start">
                       <span className="gallery-plate">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={assetPath(`/modes/${mode}.webp`)} alt={t("imageAlt", { name })} loading={index < FIRST_ROW ? "eager" : "lazy"} fetchPriority={index < FIRST_ROW ? "high" : undefined} decoding="async" width={480} height={480} />

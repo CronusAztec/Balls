@@ -1,6 +1,7 @@
 import type { Locale } from "@/i18n/routing";
 import type { ModeId } from "@/lib/physics/types";
 import { modesOnShelf } from "@/lib/siteDesign"; // --- plate-redesign ---
+import { HERO_MOMENTS, cardHref } from "@/lib/thumbnails/heroMoments"; // --- plate-redesign ---
 import type { HeroCamera } from "@/lib/thumbnails/heroFrame"; // --- gallery-every-mode --- (E2 review) a card picture's camera
 
 /*
@@ -911,11 +912,17 @@ export const GALLERY: readonly GalleryPreset[] = [
 
 /**
  * --- plate-redesign --- The start looks the gallery leads with: one a mode, in the house look, in the wall's order. A start look
- * is the mode's card (lib/thumbnails/heroMoments.ts): its picture is public/modes/<mode>.webp and its link is `cardHref(mode)`,
+ * is the mode's card (lib/thumbnails/heroMoments.ts): its picture is public/modes/<mode>.webp and its link is `startLookHref(mode)`,
  * the very run in that picture. Its name and its sentence are the mode's own (Modes.<mode>), so it has no words here. The
  * saved looks (GALLERY) follow with the links and the pictures they had.
  */
 export const START_LOOK_MODES: readonly ModeId[] = modesOnShelf("all");
+
+/** The simulator link of a mode's start look: its card's, with the picture's seed where the card leaves it out (Square Battle Royale). */
+export function startLookHref(mode: ModeId): string {
+  const href = cardHref(mode);
+  return /[?&]seed=/.test(href) ? href : `${href}&seed=${HERO_MOMENTS[mode].seed}`;
+}
 
 /** Every look the gallery shows: the start looks and the saved looks. */
 export const GALLERY_COUNT = START_LOOK_MODES.length + GALLERY.length;
