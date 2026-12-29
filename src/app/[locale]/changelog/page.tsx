@@ -5,6 +5,7 @@ import ProseLayout from "@/components/site/ProseLayout";
 import ChangelogYourVersion from "@/components/site/ChangelogYourVersion";
 import JsonLd from "@/components/site/JsonLd";
 import { Link } from "@/i18n/navigation";
+import { pageLine } from "@/i18n/oneLetterWords"; // --- polish-spacing ---
 import PlayLink from "@/components/site/PlayLink"; // --- play-on-arrival ---
 import { startQuery } from "@/lib/studioLooks"; // --- pace-as-look --- (a Try link opens the mode's start look)
 import { pageMetadata, breadcrumbJsonLd } from "@/lib/seo"; // --- seo ---
@@ -169,7 +170,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                       </a>
                     </h2>
                     <p className="mt-1.5 text-[0.9375rem] leading-[1.47] text-pretty text-ink-2 md:max-w-[17.5em]" data-testid="changelog-headline">
-                      {entryText(r.headline[lang])}
+                      {pageLine(lang, entryText(r.headline[lang])) /* --- polish-spacing --- */}
                     </p>
                     <time dateTime={r.date} className="num type-small mt-2 block text-ink-3">
                       {formatChangelogDate(r.date, lang)}
@@ -182,7 +183,7 @@ export default async function ChangelogPage({ params }: { params: Promise<{ loca
                       <li key={i} className="relative grid gap-x-4 gap-y-0.5 sm:grid-cols-[5.5rem_minmax(0,1fr)]">
                         <span className={said ? "sr-only" : `type-small sm:pt-[3px] ${KIND_STYLE[item.kind]}`}>{t(KIND_KEY[item.kind])}</span>
                         <div className="min-w-0 max-w-[42rem] sm:col-start-2">
-                          <p className="text-base leading-[1.5] text-ink-2">{entryText(item.text[lang])}</p>
+                          <p className="text-base leading-[1.5] text-ink-2">{pageLine(lang, entryText(item.text[lang]))}</p>
                           {/* --- site-nav --- the modes the item announces, each a link into the studio (a div: an item stays one paragraph) */}
                           {item.modes && item.modes.length > 0 && (
                             <div className="mt-1 flex flex-wrap items-baseline gap-x-4 text-[0.9375rem]" data-testid="changelog-try">
