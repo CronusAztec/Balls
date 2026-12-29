@@ -3442,6 +3442,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         if (houseEscape) break; // (Grow, Lines, Paint and Portal: a hit, a jump and a burn-out are drawn by the mode)
         if (house && (multBoard || conveyorView || plView)) break; // (the board, the belt and the layers: a gate's bar, a ring and the stack's edge swell instead)
         if (house && engine.isDoublePendulumMode()) break; // --- plate-redesign --- (the double pendulum's finale is its rings and the verdict: no confetti, as flat shards or otherwise)
+        if (house && (engine.isPendulumMode() || engine.isSongRingMode() || engine.isDropMode())) break; // --- plate-redesign --- (Pendulum Wave, Song Ring and Ball Drop end on their own ring, notes and pegs and the verdict: no confetti)
         if (house && mergeRingView) break; // --- plate-redesign --- (Merge Ring: a merge is its own ring and ticks, mergeRingRenderer.ts)
         if (house && (engine.isBoxMode() || engine.isCollideMode() || bullseyeView)) break; // --- plate-redesign --- (Bouncing Shapes, Collision Playground and Bullseye end on their own pieces and the verdict: no confetti)
         ctx.save();

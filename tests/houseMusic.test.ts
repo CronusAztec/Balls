@@ -221,6 +221,8 @@ describe("Ball Drop in the house look", () => {
     expect(houseFrame()).toBeNull();
     expect(canvasSource).toContain("const dropHouse = houseLook && engine.isDropMode() ? houseLook : null;");
     expect(canvasSource).toContain("else if (engine.isDropMode()) drawDropFinale(");
+    // the finale's confetti belongs to the other looks (Pendulum Wave and Song Ring end the same way)
+    expect(canvasSource).toContain("if (house && (engine.isPendulumMode() || engine.isSongRingMode() || engine.isDropMode())) break;");
   });
 });
 
