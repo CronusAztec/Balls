@@ -2702,29 +2702,29 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | Mode | Hero moment | Seed | Second | Settings | Camera |
 | --- | --- | --- | --- | --- | --- |
 | `classic` | the ring field about to break: the inner ring flashing at the hit, the ones round it still closed | 1 | 2.8 s | `gap=1&s=500&shake=0.3&wbreak=all&resn=1&r=11` | – |
-| `accumulation` | grey frozen balls ringing the spiked arena, the live ball racing its last 0.2 s | 5 | 16.5 s | `s=500&wt=4&gap=0.35&at=3&spikes=1&aim=1` | zoom 1.1 |
-| `multiply` | the race near its limit: the ring packed with over 180 balls, one more on its way out | 2 | 18.6 s | `mrace=1` | – |
+| `accumulation` | grey frozen balls ringing the spiked arena, the live ball racing its last 0.2 s | 5 | 16.5 s | `s=500&wt=4&gap=0.35&at=3&spikes=1&aim=1` | – |
+| `multiply` | the race near its limit: the ring packed with over 180 balls, one more on its way out | 2 | 18.6 s | `mrace=1` | x 0.485 |
 | `lines` | the string art nearly finished: bone strings from bounce to bounce, the newest one bright, the ball off the key it struck | 1 | 20.5 s | `s=700&lns=64` | – |
 | `paint` | the circle nearly covered in three coats: vermilion, cobalt and the first strokes of amber, the ball white on top | 1 | 18.4 s | `r=12&s=600&pgu=1` | – |
-| `target` | the countdown at 4: a correct hit bursting a numbered segment of the ring, the next one lit | 6 | 7.05 s | `r=11&wt=5&tt=1.6&tc=7&s=700` | zoom 1.1 |
-| `portal` | a teleport: the ball bursting out of a portal, the jump drawn in its pair's colour, the other pairs round the ring | 1 | 12.5 s | `s=600&tt=1.6&ptc=5` | zoom 1.1 |
+| `target` | the countdown at 4: a correct hit bursting a numbered segment of the ring, the next one lit | 6 | 7.05 s | `r=11&wt=5&tt=1.6&tc=7&s=700` | – |
+| `portal` | a teleport: the ball bursting out of a portal, the jump drawn in its pair's colour, the other pairs round the ring | 1 | 12.5 s | `s=600&tt=1.6&ptc=5` | – |
 | `shatter` | rings of segments from amber to bone, the ball smashing out through them | 3 | 11.8 s | `r=11&wc=6&shs=36&shh=2&shb=1` | – |
-| `colorMatch` | a colour match early in the run: the struck segment breaking off the ring, the other colours still in place | 1 | 1.2 s | `r=11&wt=5&tt=1.6&cms=8&cmc=3&s=700` | zoom 1.1 |
+| `colorMatch` | a colour match early in the run: the struck segment breaking off the ring, the other colours still in place | 1 | 1.2 s | `r=11&wt=5&tt=1.6&cms=8&cmc=3&s=700` | – |
 | `grow` | the ball a bounce from filling its ring, the rim bright from the last hits | 1 | 20.4 s | `gLaw=multiply&gFill=finish&gStep=3&gStart=20&gHue=1&gMark=1&gPitch=1` | – |
 | `drop` | balls from vermilion to pale amber raining through the pegs, the pads they hit lit | 1 | 4 s | `dbc=16&dsi=0.2&dsv=0.7` | – |
 | `box` | fat squares mid-polyrhythm, each with its own count left | 1 | 11.3 s | `s=575&r=11&bxn=4&bxa=1&bxgr=3&bxr=4:5:6` | – |
 | `pendulum` | the pendulum wave in its first S: every bob a little behind the next, their arcs fading behind them | 1 | 1.2 s | `pwn=20&pwk=20&pwt=24&pwtr=0.5` | x 0.44 · y 0.34 · zoom 1.2 |
 | `polyrhythm` | sixteen voices fanned out along their chords in a wave from vermilion to bone | 1 | 2.4 s | `prl=arcs&prcs=24` | – |
 | `collide` | the jar pouring out: a stream of orbs falling through the opening onto the heap below it, the small ones first, the biggest still inside, the count of the orbs left in the jar | 1 | 17.3 s | `cpsy=1&cpsq=1&cpac=10&cppo=14&cppl=1` | – |
-| `glass` | a full glass smash: the pane under the ball shattering, shards in the air | 1 | 8.5 s | `g=500&gll=1` | x 0.5 · y 0.44 · zoom 1.55 |
-| `multipliers` | a swarm of clones pouring through the gates | 1 | 5.5 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
+| `glass` | a full glass smash: the pane under the ball shattering, shards in the air | 1 | 8.4 s | `g=500&gll=1` | zoom 1.45 |
+| `multipliers` | a swarm of clones pouring through the gates, the tray under them filling up | 1 | 7 s | `mpsb=3&mprw=10` | x 0.5 · y 0.54 · zoom 1.205 |
 | `doublePendulum` | three double pendulums flung apart over the harp strings, their trails behind | 1 | 8.6 s | `dpn=3&dprs=0&dpa1=150&dpa2=120&dptr=2.5` | – |
 | `illusion` | the trick revealed: the eight balls on their straight lines riding the rolling circle | 1 | 13.2 s | `ilsg=1&ilc=4` | zoom 1.1 |
 | `stringBattle` | String Circle: three balls with their strings fanned to the rim, each with its count of strings | 1 | 14 s | `sbv=1&sbd=25&sbst=circle&sbb=0&sbh=0` | x 0.5 · y 0.56 · zoom 1.2 |
 | `powerLayers` | a hit on the top of the stack, a hundred layers a band from amber to bone | 1 | 4.6 s | `pll=400&plb=none&plp=0` | x 0.5 · y 0.5 · zoom 1.08 |
-| `race` | the whole field in one pack among the first pegs, the leader breaking away | 1 | 3.1 s | `rcl=6&rcst=0&rcmm=0` | x 0.5 · y 0.57 · zoom 1.9 |
+| `race` | the whole field in one pack among the first pegs, the leader breaking away | 1 | 3.1 s | `rcl=6&rcst=0&rcmm=0` | y 0.65 · zoom 1.5 |
 | `battle` | twelve numbered squares clashing, three KO bursts on screen | 1 | 4.8 s | `s=700&btn=12` | – |
-| `ctf` | a flag carried home: the burst at the base, the other team on its way back | 2 | 11 s | `ctfn=3&s=600` | y 0.565 · zoom 1.13 |
+| `ctf` | a flag carried home: the burst at the base, the other team on its way back | 2 | 11 s | `ctfn=3&s=600` | y 0.58 · zoom 1.1 |
 | `runner` | the runner in the air over the barrier, on the beat | 1 | 3.6 s | `rrn=18&rrd=1` | x 0.43 · y 0.48 · zoom 1.8 |
 | `paddle` | a catch on the platform, every flight so far drawn faintly behind the ball | 1 | 8.5 s | `pdsk=0.85&pdsp=1&pdg=20` | x 0.5 · y 0.58 · zoom 1.25 |
 | `vortex` | a full funnel: two rings of balls circling down toward the hole | 1 | 14 s | `vxrl=rings` | zoom 1.1 |
@@ -2735,16 +2735,16 @@ daily card) shows its mode at its **hero moment** – mid-action, with the payof
 | `songRing` | five of seven note tiles lit round the ring, the ball off the fifth, the playhead sweeping on | 1 | 7.5 s | – | – |
 | `sandPlate` | the sixth note's figure drawn in sand, the last loose grains streaming onto its lines, the dots climbing under the plate | 1 | 11.2 s | – | – |
 | `blueprint` | Ring Breaker: the swarm filling the rings it has broken, the outer ones still closed | 1 | 11.4 s | `blp=ringBreaker` | – |
-| `beatDrop` | the ball landing on the hi-hat on the beat, the ring of the hit round it | 1 | 6.6 s | `bdd=1&bda=1` | x 0.38 · y 0.58 · zoom 1.8 |
+| `beatDrop` | the ball landing on the drum on the beat, the coloured beat lines behind it | 1 | 8 s | `bdd=1&bda=1` | x 0.42 · y 0.62 · zoom 1.8 |
 | `territory` | the territory map half painted, borders jagged, a blast and a whirl biting into the other side | 1 | 14.5 s | `tyr=4&tye=2&tyb=3&tybg=0` | x 0.5 · y 0.545 · zoom 1.1 |
-| `maze` | four racers mid-maze, every racer's trail in its own colour mapping the way it came | 6 | 7.2 s | `mzn=4&mzto=1&mzbg=0&mzhud=0&mzfo=1&mzd=25` | y 0.44 · zoom 1.93 |
+| `maze` | four racers mid-maze, every racer's trail in its own colour mapping the way it came | 6 | 7.2 s | `mzn=4&mzto=1&mzbg=0&mzhud=0&mzfo=1&mzd=25` | x 0.4 · y 0.45 · zoom 1.6 |
 | `conveyor` | balls bouncing in the rings, two on their way out through the gaps, the next one on the belt | 1 | 9 s | `cvi=2` | zoom 1.05 |
 | `orbGrid` | the orbs' wave at its peak | 3 | 12.5 s | `ogC=44&ogR=43&ogD=corner&ogS=0.8&ogB=0.882&ogRhythm=corner&ogCycle=26&ogHud=0` | x 0.506 · y 0.567 · zoom 1.25 |
-| `fightLeague` | Thor's Thunder Strike crashing down on Loki: the bolt, white hit particles, the HP numbers in the discs | 1 | 9.45 s | – | x 0.475 · y 0.31 · zoom 1.9 |
+| `fightLeague` | Thor's hammer landing on Loki: the burst between the two fighters, the HP numbers in the discs | 1 | 11 s | – | x 0.42 · y 0.45 · zoom 2 |
 | `landClaim` | half the wall taken: the columns a mosaic of the four teams' colours | 3 | 11.5 s | `teams=France,Brazil,Spain,Colombia…&lcm=claim&lch=0&tsb=0&tn=0&lcb=1` | x 0.5 · y 0.587 · zoom 1.25 |
-| `starChords` | the five stars just closed together: every chord drawn, the inner circles round the middle | 1 | 12.3 s | `dur=16&lh=0` | zoom 1.2 |
-| `hoops` | all eight beads up at the top spin, lined up level across the face-on hoops (g/ω² under the centre) | 1 | 18 s | `lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | – |
-| `ellipseFoci` | the volley mid-flight: an arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&dur=12&lh=0` | – |
+| `starChords` | the five stars just closed together: every chord drawn, the inner circles round the middle | 1 | 12.3 s | `dur=16&lh=0` | – |
+| `hoops` | all eight beads up at the top spin, lined up level across the face-on hoops (g/ω² under the centre) | 1 | 18 s | `lh=1&hpw0=0.56&hpr=18&hprt=0&hpb=1` | zoom 1.2 |
+| `ellipseFoci` | the volley mid-flight: an arc of comets bouncing off the rail toward the far focus, a faint fan of their paths behind them | 2 | 1.65 s | `efT=3&efTr=0.45&efR=every&efPa=1&dur=12&lh=0` | zoom 1.12 |
 | `colourSort` | the bullseye almost sorted: every colour in its own band, the last stragglers slipping through the turning gates | 1 | 5.4 s | `csn=50&csw=55&csv=340&csr=8&dur=17&lh=0` | – |
 | `beatMachine` | the marble xylophone mid-tune: Ode to Joy's marbles falling from their tubes onto the five lettered keys, one bouncing off a struck key, others riding the lift | 1 | 3.5 s | `bmSrc=tune&bmC=1&bmDh=20&lh=0` | zoom 1.15 |
 | `waveTank` | the seven-gap grating: tall ridges just past the barrier, a few sharp beams fanning toward the bells, the bells they reach lit | 1 | 22 s | `lh=0&wtR=56&wtT=42&wtG=2@13, 1@8, 7@9&wtD=2.5` | y 0.51 · zoom 1.28 |
