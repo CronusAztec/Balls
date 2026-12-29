@@ -11,6 +11,7 @@ import { EndBannerLayer } from "@/components/simulator/endBanner";
 import { TeamLayer, type CanvasTeamOptions, type TeamLabels } from "@/components/simulator/teamsRenderer";
 import { finderRequestOfSettings } from "@/lib/bot/finderRequest";
 import { CLIP } from "@/lib/clipLook";
+import { emptyStats, type BallStats } from "@/lib/physics/ballStats";
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { beginHead, emptyHead, endHead } from "@/lib/recording/headBlock";
 import { defaultSettings, type SimulatorSettings } from "@/lib/settings";
@@ -163,10 +164,12 @@ describe("the teams' winner banner in the house look", () => {
     house.drawOverlay(canvas.ctx as unknown as CanvasRenderingContext2D, e2, view);
     expect(frame.verdict).toMatchObject({ text: `${winner} wins.`, swatch: winner === "Red" ? "#ef4444" : "#3b82f6" });
     expect(house.verdictTitle).toBe(`${winner} wins.`);
-    // the result is one count under one label ("escapes" over 1), not the plate's line of three
-    const won = house.statsText(e2).split(",")[winner === "Red" ? 0 : 1].split("/");
-    expect(Number(won[2])).toBeGreaterThan(0);
-    expect(frame.counter).toEqual({ value: won[2], label: "escapes" });
+    // the result is one count under one label, the one that decided, not the plate's line of three: both teams are out once here,
+    // so it is the walls ("escapes" over 1 is as true of the team that lost)
+    const [won, lost] = [winner === "Red" ? 0 : 1, winner === "Red" ? 1 : 0].map((i) => house.statsText(e2).split(",")[i].split("/"));
+    expect([Number(won[2]), won[2]]).toEqual([1, lost[2]]);
+    expect(Number(won[1])).toBeGreaterThan(Number(lost[1]));
+    expect(frame.counter).toEqual({ value: won[1], label: "walls" });
     expect(canvas.ctx.calls.filter((c) => c.name === "fillText").map((c) => String(c.args[0]))).not.toContain(`${winner} wins.`);
     expect(confettiOf(house)).toBe(0);
     // no plate either: the only filled boxes are the scoreboard's, as on a frame before the end
@@ -206,9 +209,56 @@ describe("the teams' winner banner in the house look", () => {
     expect(house.box.h).toBeGreaterThan(plain.box.h);
     // who leads: its square, what it leads with
     expect(house.frame!.counter).toEqual({ value: String(stats[lead].walls), label: "walls", swatch: lead === 0 ? "#ef4444" : "#3b82f6" });
+    // the names over the balls are the look's ink, never a coloured word; every other look keeps the team's colour
+    const named = (house: boolean) => {
+      const layer = new TeamLayer();
+      const frame = house ? beginHead(emptyHead()) : null;
+      layer.beginFrame(e, options);
+      const canvas = fakeCanvas(800, 800);
+      const fills: string[] = [];
+      const ctx = canvas.ctx as unknown as CanvasRenderingContext2D;
+      const fillText = ctx.fillText.bind(ctx);
+      ctx.fillText = (words: string, x: number, y: number) => (fills.push(`${words} ${String(ctx.fillStyle)}`), fillText(words, x, y));
+      for (const ball of e.getBalls()) layer.drawBallExtras(ctx, ball, true, false);
+      endHead();
+      return { fills, ink: frame?.ink.text };
+    };
+    const inked = named(true);
+    expect(inked.fills.length).toBeGreaterThan(0);
+    for (const fill of inked.fills) expect(fill.endsWith(` ${inked.ink}`), fill).toBe(true);
+    for (const fill of named(false).fills) expect(fill.endsWith(` ${inked.ink}`), fill).toBe(false);
     // the loop HUD's own counter is handed after this layer: the team's keeps out of its way
     expect(drawn(true, true).frame!.counter).toBeNull();
   }, 60_000);
+
+  it("names the count that decided: teams level on escapes are told apart by their walls, then their bounces", () => {
+    vi.stubGlobal("document", fakeDocument());
+    const stats = (escapes: number, walls: number, bounces: number, firstEscapeMs = -1) => ({ ...emptyStats(), escapes, walls, bounces, firstEscapeMs });
+    // a run that is over or not, with the two teams' counts as they are given
+    const run = (over: boolean, red: BallStats, blue: BallStats) =>
+      ({ isSimulationFinished: () => over, getCurrentModeName: () => "classic", getStatsGeneration: () => 1, getTeamStats: () => [red, blue, ...Array.from({ length: 4 }, () => emptyStats())], config: { ballCount: 2 }, isStringBattleMode: () => false, isTerritoryMode: () => false, isMazeMode: () => false, isFightLeagueMode: () => false, isLandClaimMode: () => false }) as unknown as PhysicsEngine;
+    const counterOf = (over: boolean, red: BallStats, blue: BallStats) => {
+      const layer = new TeamLayer();
+      const frame = beginHead(emptyHead());
+      const e = run(over, red, blue);
+      layer.beginFrame(e, options);
+      layer.drawOverlay(fakeCanvas(800, 800).ctx as unknown as CanvasRenderingContext2D, e, { ...view, height: 800 });
+      endHead();
+      return frame.counter;
+    };
+    const red = "#ef4444";
+    for (const [a, b, value, label] of [
+      [stats(2, 3, 9), stats(1, 5, 9), "2", "escapes"],
+      [stats(1, 4, 9), stats(1, 3, 8), "4", "walls"],
+      [stats(1, 4, 9), stats(1, 4, 8), "9", "bounces"],
+      [stats(0, 0, 7), stats(0, 0, 5), "7", "bounces"],
+      // (level on all three: the first one out won, so the count it has)
+      [stats(1, 4, 9, 100), stats(1, 4, 9, 200), "1", "escapes"],
+    ] as const) {
+      expect(counterOf(false, a, b), `${label} while it plays`).toEqual({ value, label, swatch: red });
+      expect(counterOf(true, a, b), `${label} at the end`).toEqual({ value, label });
+    }
+  });
 });
 
 /** One team is through more rings than the other, and nobody is out yet. */
