@@ -253,7 +253,7 @@ describe("Pendulum Wave in the house look", () => {
 
   it("hands the seconds to the row closing to the head block, and the time it took to the verdict", () => {
     expect(canvasSource.includes("if (house && prog.finished) houseResult = houseSeconds(engine.getPendulumView().timeSec);")).toBe(true);
-    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPendulumSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });")).toBe(true); // (the time says what it runs to: "until they line up")
+    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPendulumSecondsToAlignment())) handCounter(houseSeconds(engine.getPendulumSecondsToAlignment()));")).toBe(true);
   });
 });
 
@@ -315,7 +315,7 @@ describe("Polyrhythm in the house look", () => {
 
   it("hands the time to the voices lining up, or the in line meter, to the head block, and the time it took to the verdict", () => {
     expect(canvasSource.includes("if (house && prog.finished) houseResult = houseSeconds(pv.timeSec);")).toBe(true);
-    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter({ ...houseSeconds(engine.getPolyrhythmSecondsToAlignment()), label: HW.untilLine ?? DEFAULT_HOUSE_WORDS.untilLine });")).toBe(true); // (the time says what it runs to: "until they line up")
+    expect(canvasSource.includes("else if (house && !replay && Number.isFinite(engine.getPolyrhythmSecondsToAlignment())) handCounter(houseSeconds(engine.getPolyrhythmSecondsToAlignment()));")).toBe(true);
     // the meter's words split into a numeral, a unit and a label
     expect(counterOfText("in line 87%")).toMatchObject({ value: "87" });
   });

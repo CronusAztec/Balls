@@ -4315,6 +4315,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
       // Top / bottom text (the recorder draws its own copy at export resolution)
       liveEdgeTextLines(Math.min(size.width, size.height), cy, arena, p.textSize, !!p.topText, !!p.bottomText, edgeLines);
+          ownCounter: !!loopHudRef.current, // --- plate-redesign --- (the loop HUD's counter is handed below: it stands before the leading team's)
       if ((p.topText || p.bottomText) && !recordingRef.current) {
         ctx.save();
         ctx.textAlign = "center";

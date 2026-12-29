@@ -1,10 +1,13 @@
 import type { PhysicsEngine } from "@/lib/physics/engine";
 import { MAX_TEAMS, MULTI_BALL_MODES, emptyStats, startBallCount, type BallStats } from "@/lib/physics/ballStats";
 import type { Ball } from "@/lib/physics/types";
-import { rankTeams, teamDisplayName, teamResult, type TeamRenderOptions, type TeamResult } from "@/lib/teams";
+import { compareTeamStats, rankTeams, teamDisplayName, teamResult, type TeamRenderOptions, type TeamResult } from "@/lib/teams";
 import { ACCENT } from "@/lib/site";
 import { CLIP_STACK, clipFont, fillTabular, tabularWidth, textFont } from "./clipType"; // --- plate-redesign ---
-import { handVerdict, headOpen } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { CLIP, CLIP_INK_DARK, CLIP_UNIT, clipHair } from "@/lib/clipLook"; // --- plate-redesign ---
+import { handCounter, handVerdict, headOpen, type HeadCounter } from "@/lib/recording/headBlock"; // --- plate-redesign ---
+import { houseFrame } from "./ringHouseRenderer"; // --- plate-redesign ---
+import { HOUSE_LIST } from "./sideHouse"; // --- plate-redesign ---
 import { nameLabelSize } from "./faceRenderer";
 import { SB_PALETTE, sbHudShown, stringBattleBallName, type StringBattleView } from "@/lib/physics/modes/stringBattle"; // --- odd-string-battle ---
 import { circleLineup } from "@/lib/physics/modes/stringCircle"; // --- string-circle ---
@@ -100,6 +103,8 @@ interface TeamTexts {
 /** The scoreboard's geometry and fitted names for one size (rebuilt when the options or the size change). */
 interface ScoreboardLayout {
   side: number;
+  /** --- plate-redesign --- Laid out for the house look (a ruled list, no plate). */
+  house: boolean;
   count: number;
   fs: number;
   rowH: number;
@@ -131,6 +136,8 @@ export class TeamLayer {
   private readonly numbers: string[] = [];
   /** Bit i set: team i's name was drawn this frame. */
   private labelled = 0;
+  /** --- plate-redesign --- This frame is drawn in the house look (`beginFrame()` runs while the head block is open). */
+  private house = false;
   /** Team names drawn this frame (for the data attribute). */
   labelsDrawn = 0;
   /** Screen y of the scoreboard's bottom edge this frame (0 when none is drawn): the camera's REPLAY badge keeps clear of it. */
@@ -223,6 +230,7 @@ export class TeamLayer {
 
   /** Once per frame, before the balls. */
   beginFrame(engine: PhysicsEngine, options: CanvasTeamOptions | null | undefined) {
+    this.house = !!headOpen(); // --- plate-redesign ---
     let next = options ?? null;
     // --- odd-string-battle --- the String Battle plays the roster too: one team per ball – the palette's names and colours for
     // balls beyond the roster – and its WEB DOMINION HUD takes the scoreboard's place (its winner banner is this layer's)
@@ -486,9 +494,10 @@ export class TeamLayer {
    * (the cinematic camera's escape replay is on) keeps the banner and its confetti back – the result is still
    * frozen when the run ends – until the replay is over. --- verdict-plate --- (round two, B6) `modeVerdict` (the mode names the
    * winner on its own plate: Land Claim) leaves the banner and its confetti out for good; the result stays, for the scoreboard and
-   * the winner's name the canvas mirrors (data-team-winner).
+   * the winner's name the canvas mirrors (data-team-winner). --- plate-redesign --- `ownCounter` (the loop HUD hands its counter
+   * after this layer) keeps the leading team's count out of the head block.
    */
-  drawOverlay(ctx: CanvasRenderingContext2D, engine: PhysicsEngine, view: { width: number; height: number; dtMs: number; inset: number; modeBanner: boolean; holdBanner?: boolean; modeVerdict?: boolean }) {
+  drawOverlay(ctx: CanvasRenderingContext2D, engine: PhysicsEngine, view: { width: number; height: number; dtMs: number; inset: number; modeBanner: boolean; holdBanner?: boolean; modeVerdict?: boolean; ownCounter?: boolean }) {
     this.scoreboardBottom = 0;
     this.verdictTitle = ""; // --- run-verdict --- (a frame without the banner says none)
     if (!this.active) return;
@@ -539,6 +548,12 @@ export class TeamLayer {
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     if (o.showScoreboard && this.count > 0) this.drawScoreboard(ctx, stats, sx, sy + view.inset, side);
+    // --- plate-redesign --- the house look: who leads, as the head block's counter (a mode's own counter came first and stays)
+    if (this.house && o.showScoreboard && this.count > 1 && !this.result && !view.ownCounter) {
+      const [first, second] = this.order;
+      const level = compareTeamStats(stats[first], stats[second]) === 0;
+      handCounter(level ? this.houseCount(stats[first]) : { ...this.houseCount(stats[first]), swatch: this.texts.colors[first] });
+    }
     if (this.result && this.result.winner >= 0 && !this.bannerHeld && !view.modeVerdict) {
       this.bannerMs += view.dtMs;
       this.drawBanner(ctx, sx + side / 2, bannerY, side);
@@ -594,9 +609,10 @@ export class TeamLayer {
 
   private scoreboardLayout(ctx: CanvasRenderingContext2D, side: number): ScoreboardLayout {
     const cached = this.layout;
-    if (cached && cached.side === side && cached.count === this.count) return cached;
+    if (cached && cached.side === side && cached.house === this.house && cached.count === this.count) return cached;
     const L = this.options!.labels;
-    const fs = Math.max(10, Math.round(0.028 * side));
+    const house = this.house;
+    const fs = house ? Math.max(11, Math.round((HOUSE_LIST.words * side) / CLIP_UNIT)) : Math.max(10, Math.round(0.028 * side));
     const nameFont = clipFont(fs, 600);
     const headFont = textFont(Math.max(8, Math.round(0.72 * fs)), 500);
     const numFont = `600 ${fs}px ${NUMBER_FONT}`;
@@ -623,6 +639,7 @@ export class TeamLayer {
     const icon = 1.2 * fs;
     const layout: ScoreboardLayout = {
       side,
+      house,
       count: this.count,
       fs,
       rowH,
@@ -653,6 +670,7 @@ export class TeamLayer {
     const x0 = o.position === "top-right" ? sx + side - lay.margin - width : sx + lay.margin;
     const y0 = sy + lay.margin;
     this.scoreboardBottom = y0 + height;
+    if (lay.house) return this.drawHouseBoard(ctx, stats, order, lay, x0, y0); // --- plate-redesign ---
     ctx.fillStyle = "rgba(9, 9, 11, 0.66)";
     roundRect(ctx, x0, y0, width, height, 0.55 * fs);
     ctx.fill();
@@ -712,6 +730,76 @@ export class TeamLayer {
     }
   }
 
+  /**
+   * --- plate-redesign --- The scoreboard in the house look: the ruled standings of the contests between sides (sideHouse.ts
+   * `drawHouseList()`) with the three counts as columns. A flat field of the ground keeps the world's lines off the words; a
+   * team is its square (or its own emoji) before its name, never a coloured word, and the first row's figures stand in the
+   * words' colour, the others' in the quiet one.
+   */
+  private drawHouseBoard(ctx: CanvasRenderingContext2D, stats: readonly Readonly<BallStats>[], order: readonly number[], lay: ScoreboardLayout, x0: number, y0: number) {
+    const L = this.options!.labels;
+    const ink = headOpen()?.ink ?? CLIP_INK_DARK;
+    const { fs, rowH, pad, width, icon } = lay;
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = 0.86 * alpha;
+    ctx.fillStyle = houseFrame()?.ground ?? CLIP.ground;
+    ctx.fillRect(x0, y0, width, lay.height);
+    ctx.globalAlpha = alpha;
+    const xE = x0 + width - pad;
+    const xW = xE - lay.colE;
+    const xB = xW - lay.colW;
+    const headY = y0 + 0.4 * pad + 0.5 * rowH;
+    const rule = Math.max(1, clipHair(lay.side) / 3);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "right";
+    ctx.font = lay.headFont;
+    ctx.fillStyle = ink.quiet;
+    ctx.fillText(L.bounces, xB, headY);
+    ctx.fillText(this.battle ? L.kills : L.walls, xW, headY);
+    ctx.fillText(this.battle ? L.win : L.escapes, xE, headY);
+    const sq = Math.max(6, (HOUSE_LIST.square * lay.side) / CLIP_UNIT);
+    for (let r = 0; r < order.length; r++) {
+      const i = order[r];
+      const s = stats[i];
+      const top = y0 + 0.4 * pad + rowH * (r + 1);
+      const y = top + 0.5 * rowH;
+      ctx.fillStyle = CLIP.ghost;
+      ctx.fillRect(x0 + pad, top - rule / 2, width - 2 * pad, rule);
+      const emoji = this.texts.emojis[i];
+      ctx.textAlign = "left";
+      if (emoji) {
+        ctx.font = lay.emojiFont;
+        ctx.fillStyle = ink.text;
+        ctx.fillText(emoji, x0 + pad, y + 0.06 * fs);
+      } else {
+        ctx.fillStyle = this.texts.colors[i];
+        ctx.fillRect(x0 + pad, y - sq / 2, sq, sq);
+      }
+      ctx.font = lay.nameFont;
+      ctx.fillStyle = ink.text;
+      ctx.fillText(lay.names[i], x0 + pad + icon, y);
+      ctx.font = lay.numFont;
+      ctx.fillStyle = r === 0 ? ink.text : ink.quiet;
+      fillTabular(ctx, this.number(s.bounces), xB, y, "right");
+      fillTabular(ctx, this.number(s.walls), xW, y, "right");
+      fillTabular(ctx, this.number(s.escapes), xE, y, "right");
+    }
+  }
+
+  /**
+   * --- plate-redesign --- What a team stands at as one count of the head block: the count that decides (`compareTeamStats()`),
+   * the first of escapes, walls and bounces it has any of; a contest that is won once counts its kills, tiles or blocks.
+   */
+  private houseCount(s: Readonly<BallStats>): HeadCounter {
+    const L = this.options!.labels;
+    const low = (word: string) => word.charAt(0).toLocaleLowerCase(headOpen()?.locale) + word.slice(1);
+    if (this.battle) return { value: this.number(s.walls), label: low(L.kills) };
+    if (this.territory || this.landClaim) return { value: this.number(s.walls), label: low(L.walls) };
+    if (s.escapes > 0) return { value: this.number(s.escapes), label: low(L.escapes) };
+    if (s.walls > 0) return { value: this.number(s.walls), label: low(L.walls) };
+    return { value: this.number(s.bounces), label: low(L.bounces) };
+  }
+
   /* ------------------------------------------------------------------ banner */
 
   private makeBannerTexts() {
@@ -744,7 +832,7 @@ export class TeamLayer {
     const r = this.result!;
     const color = r.tie ? ACCENT : this.texts.colors[r.winner];
     // --- plate-redesign --- the house look: the verdict in the head block, the winner's colour as a square before the name
-    if (handVerdict(this.bannerTitle, this.bannerSub, r.tie ? undefined : color, Math.min(1, 0.45 + this.bannerMs / 240))) return;
+    if (handVerdict(this.bannerTitle, r.tie || this.fight ? this.bannerSub : this.houseCount(this.frozen[r.winner]), r.tie ? undefined : color, Math.min(1, 0.45 + this.bannerMs / 240))) return;
     const t = Math.min(1, this.bannerMs / 450);
     // Ease out with a little overshoot, so the banner pops in.
     const c1 = 1.70158;
