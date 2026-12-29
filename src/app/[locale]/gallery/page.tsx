@@ -107,7 +107,7 @@ export default async function GalleryPage({ params }: { params: Promise<{ locale
     .map((id) => ({ id, count: lookModes.filter((mode) => mode === id).length }))
     .filter((chip) => chip.count > 0);
   // --- seo --- the list (builders in lib/seo.ts) and the trail Home > Gallery
-  const listJsonLd = itemListJsonLd({ name: t("title", v), items: [...START_LOOK_MODES.map((mode) => ({ name: modes(`${mode}.name`), url: `${pageUrl(locale, "/simulator")}${startLookHref(mode).slice("/simulator".length)}` })), ...GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` }))] });
+  const listJsonLd = itemListJsonLd({ name: t("title", v), items: GALLERY.map((preset) => ({ name: preset.name[lang], url: `${pageUrl(locale, "/simulator")}?${preset.query}` })) });
   const breadcrumbs = await breadcrumbJsonLd(locale, [{ name: t("badge"), path: "/gallery" }]);
   return (
     <div className="min-h-screen bg-bg text-ink">

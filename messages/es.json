@@ -2625,7 +2625,7 @@
     },
     "paint": {
       "name": "Pintar",
-      "description": "La pelota pinta una estela arcoíris y un contador sube hasta el 100%. ¿Cubrirá todo el círculo?"
+      "description": "La pelota pinta una estela gruesa y un contador sube hasta el 100%. ¿Cubrirá todo el círculo?"
     },
     "target": {
       "name": "Objetivo",
@@ -2685,11 +2685,11 @@
     },
     "stringBattle": {
       "name": "Batalla de hilos",
-      "description": "Cada rebote deja un hilo brillante. Corta el hilo de un rival y pierde una vida. Gana la última pelota en pie."
+      "description": "Cada rebote deja un hilo. Corta el hilo de un rival y pierde una vida. Gana la última pelota en pie."
     },
     "powerLayers": {
       "name": "Capas de poder",
-      "description": "Una pelota rebota contra una pila de cientos de capas arcoíris. Cada golpe destruye más. El poder se duplica."
+      "description": "Una pelota rebota contra una pila de cientos de capas. Cada golpe destruye más. El poder se duplica."
     },
     "race": {
       "name": "Gran Premio de Cuadrados",
@@ -2725,7 +2725,7 @@
     },
     "mergeRing": {
       "name": "Anillo de fusión",
-      "description": "Las bolas caen en un anillo arcoíris y se fusionan nivel a nivel. ¿Aparece la forma final antes de que se desborde?"
+      "description": "Las bolas caen en un anillo y se fusionan nivel a nivel. ¿Aparece la forma final antes de que se desborde?"
     },
     "spiralGlass": {
       "name": "Espiral de cristal",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Escape del laberinto",
-      "description": "Las pelotas caen en un laberinto brillante y rebotan hasta la salida, pintando cada pasillo que cruzan. Gana la primera."
+      "description": "Las pelotas caen en un laberinto y rebotan hasta la salida, pintando cada pasillo que cruzan. Gana la primera."
     },
     "conveyor": {
       "name": "Cinta transportadora",

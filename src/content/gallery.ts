@@ -932,7 +932,7 @@ export const GALLERY_COUNT = START_LOOK_MODES.length + GALLERY.length;
  * start looks, each of another family and none of the hero's own four modes, whose pictures read at a card's size and carry
  * no words (they were six saved looks in six neon palettes).
  */
-export const HOME_START_MODES: readonly ModeId[] = ["glass", "hoops", "territory", "collide", "colourSort", "journey"];
+export const HOME_START_MODES: readonly ModeId[] = ["mergeRing", "starChords", "territory", "shatter", "collide", "blueprint"];
 
 /** The simulator link of a preset, relative to the locale (for next-intl's Link): `/simulator?<query>`. */
 export function galleryHref(preset: Pick<GalleryPreset, "query">): string {

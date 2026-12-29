@@ -2625,7 +2625,7 @@
     },
     "paint": {
       "name": "Malowanie",
-      "description": "Piłka maluje tęczowy ślad, a licznik rośnie do 100%. Czy pokryje cały okrąg?"
+      "description": "Piłka maluje gruby ślad, a licznik rośnie do 100%. Czy pokryje cały okrąg?"
     },
     "target": {
       "name": "Cel",
@@ -2685,11 +2685,11 @@
     },
     "stringBattle": {
       "name": "Bitwa na nici",
-      "description": "Każde odbicie zostawia świecącą nić. Przetnij nić wroga, a straci życie. Wygrywa ostatnia piłka w grze."
+      "description": "Każde odbicie zostawia nić. Przetnij nić wroga, a straci życie. Wygrywa ostatnia piłka w grze."
     },
     "powerLayers": {
       "name": "Warstwy mocy",
-      "description": "Piłka odbija się od stosu setek tęczowych warstw. Każde uderzenie niszczy ich więcej. Moc się podwaja."
+      "description": "Piłka odbija się od stosu setek warstw. Każde uderzenie niszczy ich więcej. Moc się podwaja."
     },
     "race": {
       "name": "Wyścig kwadratów Grand Prix",
@@ -2725,7 +2725,7 @@
     },
     "mergeRing": {
       "name": "Pierścień fuzji",
-      "description": "Kulki spadają do tęczowego pierścienia i łączą się poziom po poziomie. Czy ostateczna forma pojawi się przed przepełnieniem?"
+      "description": "Kulki spadają do pierścienia i łączą się poziom po poziomie. Czy ostateczna forma pojawi się przed przepełnieniem?"
     },
     "spiralGlass": {
       "name": "Szklana spirala",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Ucieczka z labiryntu",
-      "description": "Piłki wpadają do świecącego labiryntu i szukają wyjścia, malując każdy korytarz na swojej drodze. Wygrywa pierwsza."
+      "description": "Piłki wpadają do labiryntu i szukają wyjścia, malując każdy korytarz na swojej drodze. Wygrywa pierwsza."
     },
     "conveyor": {
       "name": "Taśmociąg",

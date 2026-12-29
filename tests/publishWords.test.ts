@@ -364,7 +364,7 @@ describe("the first draft of a clip made by hand (words-from-clip)", () => {
     const paint = defaultDraft({ copy: en.ViralBot, strings: strings(en), modeName: "Paint", mode: "paint", modeDescription: en.Modes.paint.description, site: SITE });
     expect(recipeForMode("paint")).toBeNull();
     expect(paint.title).toBe("Paint · ball physics simulation");
-    expect(paint.caption).toBe("The ball paints a rainbow trail and a counter climbs to 100%. Can it cover the whole circle?\n\nMade with JumpingBallsLive.");
+    expect(paint.caption).toBe("The ball paints a thick trail and a counter climbs to 100%. Can it cover the whole circle?\n\nMade with JumpingBallsLive.");
     // a mode with one keeps today's keywords and question between the two
     const classic = defaultDraft({ copy: en.ViralBot, strings: strings(en), modeName: "Classic", mode: "classic", modeDescription: en.Modes.classic.description, site: SITE });
     expect(classic.caption.split("\n\n")).toEqual([en.Modes.classic.description, en.ViralBot.recipes.ringEscape.keywords, en.ViralBot.recipes.ringEscape.postQuestion, "Made with JumpingBallsLive."]);

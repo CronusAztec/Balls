@@ -2625,7 +2625,7 @@
     },
     "paint": {
       "name": "Paint",
-      "description": "The ball paints a rainbow trail and a counter climbs to 100%. Can it cover the whole circle?"
+      "description": "The ball paints a thick trail and a counter climbs to 100%. Can it cover the whole circle?"
     },
     "target": {
       "name": "Target",
@@ -2685,11 +2685,11 @@
     },
     "stringBattle": {
       "name": "String Battle",
-      "description": "Every bounce leaves a glowing thread. Cut an enemy thread and they lose a life. Last ball standing wins."
+      "description": "Every bounce leaves a thread. Cut an enemy thread and they lose a life. Last ball standing wins."
     },
     "powerLayers": {
       "name": "Power Layers",
-      "description": "A ball bounces against a stack of hundreds of rainbow layers. Every hit destroys more. The power doubles."
+      "description": "A ball bounces against a stack of hundreds of layers. Every hit destroys more. The power doubles."
     },
     "race": {
       "name": "Square Racing Grand Prix",
@@ -2725,7 +2725,7 @@
     },
     "mergeRing": {
       "name": "Merge Ring",
-      "description": "Balls drop into a rainbow ring and fuse tier by tier. Does the final form appear before it overflows?"
+      "description": "Balls drop into a ring and fuse tier by tier. Does the final form appear before it overflows?"
     },
     "spiralGlass": {
       "name": "Spiral Glass",
@@ -2753,7 +2753,7 @@
     },
     "maze": {
       "name": "Maze Escape",
-      "description": "Balls drop into a glowing maze and bounce their way out, painting every path they take. First one out wins."
+      "description": "Balls drop into a maze and bounce their way out, painting every path they take. First one out wins."
     },
     "conveyor": {
       "name": "Conveyor Belt",
