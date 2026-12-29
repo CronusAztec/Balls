@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useMessages, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
 import { DottedFacts, ProgressLine, fileLabel, rowBtn, rowIconBtn, selectClass, tabWord, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
@@ -567,7 +568,7 @@ function RecentSends({ s, p, locale }: { s: PublishSnapshot; p: Translate; local
 }
 
 export default function PublishSection({ t, search, matches, bot, loopCaptionOf }: { t: Translate; search: string; matches: Matcher; bot?: BotPanelProps; loopCaptionOf?: LoopCaptionContext /* --- loop-foundation --- */ }) {
-  const p = useTranslations("Publish");
+  const p = withPageNumbers(useTranslations("Publish"), useLocale());
   const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a Mode Lab game's own name: clipLabel)
   const modes = useTranslations("Modes"); // --- words-from-clip --- (a mode's own one-line description: clipDescription)
   const messages = useMessages() as Record<string, unknown>;

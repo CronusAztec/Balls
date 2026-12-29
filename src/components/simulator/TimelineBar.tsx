@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { pageSeconds } from "@/lib/pageNumbers"; // --- plate-redesign ---
 import { timelineLive } from "./timelineLive";
 import type { PhysicsConfig } from "@/lib/physics/types";
 import { RANGES } from "@/lib/settings";
@@ -53,6 +54,7 @@ function lanePoints(track: TimelineTrack, span: number, height: number, pad: num
  */
 function TimelineBar({ keyframes, clipSec, getEngine }: TimelineBarProps) {
   const t = useTranslations();
+  const locale = useLocale();
   const barRef = useRef<HTMLDivElement | null>(null);
   const headRef = useRef<HTMLDivElement | null>(null);
   const span = timelineSpan(keyframes, clipSec);
@@ -120,7 +122,7 @@ function TimelineBar({ keyframes, clipSec, getEngine }: TimelineBarProps) {
         <div ref={headRef} data-testid="timeline-playhead" className="absolute -top-0.5 -bottom-0.5 w-0.5 -translate-x-1/2 bg-ink pointer-events-none" style={{ left: "0%" }} />
       </div>
       <div className="mx-1.5 mt-1 flex items-start justify-between gap-2 text-xs leading-tight text-ink-3 tabular-nums">
-        <span>0s</span>
+        <span>{pageSeconds(0, locale)}</span>
         <span className="flex flex-wrap justify-center gap-x-2.5 gap-y-0.5">
           {tracks.map((track) => (
             <span key={track.key} className="inline-flex items-center gap-1">
@@ -129,7 +131,7 @@ function TimelineBar({ keyframes, clipSec, getEngine }: TimelineBarProps) {
             </span>
           ))}
         </span>
-        <span>{formatTimelineTime(span)}s</span>
+        <span>{pageSeconds(formatTimelineTime(span), locale)}</span>
       </div>
     </div>
   );

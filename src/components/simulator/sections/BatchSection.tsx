@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
 import { ProgressLine, rowBtn, rowIconBtn, Searchable, selectClass, Toggle, segBox, segCell, SliderRow, chipBtn, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
@@ -101,7 +102,7 @@ function JobRow({ job, index, current, progress, t, b, games, onDownload }: { jo
 }
 
 export default function BatchSection({ t, search, matches, batch }: { t: Translate; search: string; matches: Matcher; batch: BatchPanelProps }) {
-  const b = useTranslations("BatchRender");
+  const b = withPageNumbers(useTranslations("BatchRender"), useLocale());
   const games = useTranslations("Blueprints"); // --- lab-stage-name --- (a job's Mode Lab game, by its own name)
   const { definition: d, onDefinitionChange: set, list, run } = batch;
   const busy = run.status === "running" || run.status === "stopping";

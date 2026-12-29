@@ -3793,6 +3793,16 @@ export default function Simulator() {
     [customHitSample, initEngineForMode],
   );
 
+  // --- studio-undo --- Reset All, and Undo back across a mode switch. --- plate-redesign --- What comes back in a theme (the start look)
+  // is no longer a page whose visitor chose a look without one
+  const applySettings = useCallback(
+    (next: SimulatorSettings) => {
+      loadPresetSettings(next);
+      if (next.themeId) lookChosen(next.themeId);
+    },
+    [loadPresetSettings, lookChosen],
+  );
+
   const onLoadPreset = useCallback(
     (name: string) => {
       if (batchActiveRef.current) return; // --- review fix (recording-export) --- (the Load buttons are off meanwhile)
@@ -5859,7 +5869,7 @@ export default function Simulator() {
           stageNotes={wide ? null : notesBlock} stageNotesAlert={wide ? null : notesAlert} // --- plate-redesign --- (below 1024 px the notes are a sheet of the panel's)
           onOpenModePicker={openModePicker} // --- site-redesign ---
           onOrbGridPreset={applyOrbGridPreset} // --- orb-grid ---
-          onApplySettings={loadPresetSettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)
+          onApplySettings={applySettings} // --- studio-undo --- (Reset All, and Undo back across a mode switch)
           makeClip={makeClipProps} // --- make-clip ---
         />
       </ProjectDropZone>

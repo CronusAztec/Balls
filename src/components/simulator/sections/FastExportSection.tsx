@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
 import { buttonClass } from "@/components/ui/Button"; // --- site-redesign ---
 import { IconBolt } from "@/components/ui/icons"; // --- site-redesign ---
@@ -116,7 +117,7 @@ export function cancelOnEscape(onCancel: () => void) {
  */
 // --- plate-redesign --- `size` and `badge`: from 1024 px the bar's buttons are 40 px high and carry no badge (Simulator.tsx: the foot line says it)
 export function FastExportButton({ state, disabled, handPlay = false, onStart, onCancel, labelClassName, labelWord, size = "sm", badge = true }: FastExportPanelProps & { labelClassName?: string; labelWord?: string; size?: "sm" | "md"; badge?: boolean }) {
-  const t = useTranslations("FastExport");
+  const t = withPageNumbers(useTranslations("FastExport"), useLocale());
   const running = state.status === "running";
   const pct = running ? Math.round(100 * state.progress) : 0;
   const label = !running
@@ -214,7 +215,7 @@ export function FastExportButton({ state, disabled, handPlay = false, onStart, o
  * shows its file, its length and size, the done line and Publish (studio/ExportResult.tsx), as it does a recording's.
  */
 export function FastExportStatus(props: Pick<FastExportPanelProps, "state" | "supported" | "handPlay">) {
-  const t = useTranslations("FastExport");
+  const t = withPageNumbers(useTranslations("FastExport"), useLocale());
   const line = fastExportMessage(t, props);
   if (!line) return null;
   return (

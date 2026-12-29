@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useMessages, useTranslations } from "next-intl";
+import { useLocale, useMessages, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Tooltip from "../Tooltip";
 import { DottedFacts, ProgressLine, rowBtn, Searchable, selectClass, switchButton, SwitchTrack, segBox, segCell, SliderRow, type Matcher, type Translate } from "../ControlPrimitives";
 import { buttonClass } from "@/components/ui/Button"; // --- plate-redesign ---
@@ -164,7 +165,7 @@ function ClipRow({ clip, t, b, bot, botCopy }: { clip: ClipPlan; t: Translate; b
 }
 
 export default function BotSection({ t, search, matches, bot }: { t: Translate; search: string; matches: Matcher; bot: BotPanelProps }) {
-  const b = useTranslations("ViralBot");
+  const b = withPageNumbers(useTranslations("ViralBot"), useLocale());
   const botCopy = (useMessages() as Record<string, unknown>).ViralBot as BotCopy; // --- bot-templates --- (the templates' names, as the studio writes them)
   const simpleIds = { label: useId(), line: useId() }; // --- bot-templates ---
   const o = bot.options;

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { withPageNumbers } from "@/lib/pageNumbers"; // --- plate-redesign --- (seconds in the page's own way)
 import Dialog from "@/components/ui/Dialog";
 import { ghostBtn, inputClass, primaryBtn, rowBtn } from "@/components/simulator/desktop/ui";
 import type { DesktopApi, LibraryMeta } from "@/lib/desktop/contract";
@@ -97,7 +98,9 @@ function failureText(err: unknown, t: (key: "unsupported" | "cannotOpen" | "cann
 const PREVIEW_SCALE = 0.25;
 
 export default function ClipEditorDialog({ source, onClose, desktop, initialSpec, beats }: { source: ClipEditorSource; onClose: () => void; desktop?: ClipEditorDesktop | null; initialSpec?: Partial<ClipEditSpec>; beats?: ClipBeats | null }) {
-  const t = useTranslations("ClipEditor");
+  const plainT = useTranslations("ClipEditor");
+  const locale = useLocale();
+  const t = useMemo(() => withPageNumbers(plainT, locale), [plainT, locale]); // --- plate-redesign --- ("3,0 s" in Polish and Spanish)
   const fl = useTranslations("FightLeague"); // --- legal-audit --- the fan-made badge's line
   // --- ai-cut --- the remembered spec, under the cut the source came with (a Library item's proposal) when there is one;
   // --- clip-locale --- nothing remembered yet: the default with the hook in the page's language

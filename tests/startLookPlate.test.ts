@@ -151,6 +151,9 @@ describe("a look the visitor chose", () => {
     expect(page).toContain("if (patch.themeId !== undefined) lookChosen(patch.themeId);");
     expect(page).toMatch(/loadPresetSettings\(preset\);\s*lookChosen\(preset\.themeId\);/);
     expect(page).toMatch(/loadPresetSettings\(project\);\s*lookChosen\(project\.themeId\);/);
+    // Reset All goes back to the house look, so it takes the note away
+    expect(page).toMatch(/loadPresetSettings\(next\);\s*if \(next\.themeId\) lookChosen\(next\.themeId\);/);
+    expect(page).toContain("onApplySettings={applySettings}");
     // what they hand on is kept: the saved Spectrum run, then the next mode in its own colours and not in Plate's
     const saved = presetToSettings({ ...startSettings("classic"), ...spectrumPatch(startSettings("classic")) });
     expect(saved.themeId).toBe("");
