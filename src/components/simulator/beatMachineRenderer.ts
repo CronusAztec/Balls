@@ -356,11 +356,12 @@ export class BeatMachineLayer {
     this.rungsDrawn = rungs;
     // the tubes: guides, each with a bone cap (the run's start: the guides are struck once, bone and heavier for a moment)
     const half = r + 0.003;
-    ctx.lineWidth = houseStartWeight(h.hair, h.struck);
+    const guide = houseStartWeight(h.hair, h.struck);
+    ctx.lineWidth = guide;
     ctx.beginPath();
     for (const tube of m.tubes) {
-      const l = this.wx(view, tube.x - half) - 0.5 * h.hair;
-      const rr = this.wx(view, tube.x + half) + 0.5 * h.hair;
+      const l = this.wx(view, tube.x - half) - 0.5 * guide; // (the weight goes outwards: the marbles keep their room)
+      const rr = this.wx(view, tube.x + half) + 0.5 * guide;
       const top = this.wy(view, tube.topY);
       const bottom = this.wy(view, tube.exitY + r);
       ctx.moveTo(l, top);
@@ -413,9 +414,11 @@ export class BeatMachineLayer {
       const note = houseNoteColor(shares[b] ?? 0.5);
       ctx.beginPath();
       roundRect(ctx, x, y, w, tall, 0.18 * w);
-      // (the run's start: every key is struck once, bone for a moment before it waits)
-      const rest = view.lastNoteSec[b] >= 0 ? housePlayed(note, h.ground) : h.waiting; // (a key that has sounded keeps a tone of its note)
-      ctx.fillStyle = struck > 0 ? houseSettle(note, rest, struck) : b === this.nextKey ? h.color : houseSettle(h.color, rest, h.struck);
+      // (the run's start: every key is struck once, bone for a moment before it waits; at a loop's end the keys that have
+      // sounded are struck in their notes' colours, so the last frame shows the tune)
+      const sounded = view.lastNoteSec[b] >= 0;
+      const rest = sounded ? housePlayed(note, h.ground) : h.waiting; // (a key that has sounded keeps a tone of its note)
+      ctx.fillStyle = struck > 0 ? houseSettle(note, rest, struck) : b === this.nextKey ? h.color : houseSettle(sounded ? note : h.color, rest, h.struck);
       ctx.fill();
       if (labels.length > b && tall > 14) {
         ctx.fillStyle = h.ground;

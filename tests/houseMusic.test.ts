@@ -686,6 +686,12 @@ describe("Beat Machines in the house look", () => {
     expect(fills(drawn)).not.toContain(h.waiting);
     const rested = shares.filter((share, b) => t - view.lastNoteSec[b] > BM_HOUSE_STRUCK_SEC && fills(drawn).includes(housePlayed(houseNoteColor(share), h.ground)));
     expect(rested.length).toBeGreaterThan(0);
+    // struck again at a loop's end, the keys that have sounded show their notes at full strength, not all one bone
+    const seam = beginHouse(SIDE, undefined, undefined, 100);
+    expect(seam.struck).toBe(1);
+    const last = recorder();
+    new BeatMachineLayer().drawStage(last.g, view, t + 2 * BM_HOUSE_STRUCK_SEC, opts);
+    expect(shares.filter((share) => fills(last.drawn).includes(houseNoteColor(share))).length).toBeGreaterThanOrEqual(shares.length - 1);
   });
 
   it("is struck once as the run starts: every key and tube guide bone for a moment, the guides heavier, settling to their own", () => {
