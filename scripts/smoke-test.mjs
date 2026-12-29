@@ -1657,16 +1657,17 @@ await page.evaluate(() => {
     return {};
   };
 });
-await page.locator("#feedback-message").fill("Smoke test feedback message");
-const submitBtn = page.locator('form button[type="submit"]');
-const submitEnabled = await submitBtn.isEnabled();
-if (submitEnabled) {
+// --- plate-redesign --- (PG2-17) a build with no channel set shows its notice in place of the form, never a form that cannot be sent
+const noChannel = (await page.locator("#feedback-message").count()) === 0;
+if (!noChannel) {
+  await page.locator("#feedback-message").fill("Smoke test feedback message");
+  const submitBtn = page.locator('form button[type="submit"]');
   await submitBtn.click();
   const ok = await page.getByText(/^Thank you$/).waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   const opened = await page.evaluate(() => window.__opened);
   check("feedback form submits", ok, `(opened: ${opened.map((u) => u.slice(0, 60)).join(", ") || "none"})`);
 } else {
-  check("feedback form explains missing channel", await page.getByRole("status").isVisible());
+  check("feedback form explains missing channel", (await page.getByRole("status").isVisible()) && (await page.locator('form button[type="submit"]').count()) === 0);
 }
 });
 

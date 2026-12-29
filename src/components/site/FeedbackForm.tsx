@@ -129,7 +129,7 @@ export default function FeedbackForm() {
   // stars fill with the ink. What went wrong, or that no channel is set up, is one sentence in the state's colour.
   if (FEEDBACK_CHANNEL === "none") {
     return (
-      <p className="flex items-start gap-2 text-base leading-[1.5] text-warn">
+      <p className="flex items-start gap-2 text-base leading-[1.5] text-warn" role="status">
         <IconWarning size={16} className="mt-1 shrink-0" />
         <span>{t("notConfigured")}</span>
       </p>
