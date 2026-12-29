@@ -69,6 +69,12 @@ function errorText(t: Translate, code: string | null, raw: string | null): strin
   return code && t.has(`errors.${code}`) ? t(`errors.${code}`) : raw;
 }
 
+/** --- plate-redesign --- The message of a channel error: Publish hands its code on as "relay.network", the account's words for it are `errors.network`. */
+export function channelErrorKey(t: Pick<Translate, "has">, code: string | null): string {
+  const key = `errors.${code?.replace(/^relay\./, "")}`;
+  return code && t.has(key) ? key : "errors.unknown";
+}
+
 /** An error that belongs to no field, by the button it answers. One that belongs to a field stands under it (Field's `error`). */
 function FormError({ error, code }: { error: string; code: string | null }) {
   return (
@@ -332,7 +338,8 @@ function Channels({ t, embedded }: { t: Translate; embedded: boolean }) {
         {s.relay.status === "loading" && <p className="mb-4 text-[0.9375rem] text-ink-3">{t("connections.loading")}</p>}
         {s.relay.error && (
           <p role="alert" className="mb-4 text-[0.9375rem] leading-[1.47] text-danger" data-testid="account-channels-error">
-            {t("connections.relayError", { error: t(s.relay.errorCode && t.has(`errors.${s.relay.errorCode}`) ? `errors.${s.relay.errorCode}` : "errors.unknown") })}
+            {/* (a list that did load has the error of a sign-in or a disconnect here: it stands alone) */}
+            {s.relay.status === "error" ? t("connections.relayError", { error: t(channelErrorKey(t, s.relay.errorCode)) }) : t(channelErrorKey(t, s.relay.errorCode))}
           </p>
         )}
         <div className="border-b border-line">
