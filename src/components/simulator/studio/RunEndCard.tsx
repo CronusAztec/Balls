@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
-import { IconBolt, IconCheck, IconChevronRight, IconLink, IconShuffle, IconVideo } from "@/components/ui/icons";
+import { IconBolt, IconCheck, IconChevronRight, IconCopy, IconLink, IconShuffle, IconVideo } from "@/components/ui/icons";
 import { cx } from "@/components/ui/cx";
 import { useMediaQuery } from "@/components/ui/useMediaQuery"; // --- run-end-dock ---
 import { modeNeighbours } from "@/lib/siteDesign";
@@ -89,9 +89,6 @@ export default function RunEndCard({
   // (the card below is what stands only where the browser answers neither width query)
   const narrow = useMediaQuery("(max-width: 1023.98px)");
   const dock = narrow;
-  // --- plate-redesign --- beside the bar's column of icons (the sideways layout, globals.css) the dock's export, the whole run, is a
-  // film and not a second bolt: the bolt there is the bar's Fast export, the clip's length
-  const sideways = useMediaQuery("(min-width: 768px) and (max-width: 1023.98px) and (orientation: landscape), (max-width: 1023.98px) and (orientation: landscape) and (max-height: 500px)");
   // --- plate-redesign --- from 1024 px the run's end is a block of the notes column beside the stage: the verdict as the
   // state line, Export this run as the one solid button, and the other ways on as text links under it
   const notes = useMediaQuery("(min-width: 1024px)");
@@ -186,21 +183,21 @@ export default function RunEndCard({
   const copyName = daily ? dailyWords("copyResult") : t("copyRunLink"); // --- daily-panel ---
   // --- run-end-dock --- (round four S2.1) the sheet's layout: one row fixed above the tab rail (globals.css), the page unmoved
   return (
-    <div className="run-dock" data-testid="run-end" data-daily={daily ? "" : undefined}>
+    <div className="run-dock" data-testid="run-end">
       {daily && (
         <p className="run-dock-daily" data-testid="run-dock-daily">
           {dailyWords("resultTitle", { number: daily.challenge.number })} · <span className="num whitespace-nowrap">{dailyWords("resultTime", { seconds: formatRunSeconds(daily.ms) })}</span>
         </p>
       )}
       {!daily && <>{verdict("run-dock-verdict")}</>}
-      <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={sideways ? <IconVideo size={16} /> : <IconBolt size={16} />} className="shrink-0" data-dock-export="">
+      <Button variant="primary" size="sm" onClick={exportRun} disabled={!!exportDisabled} aria-busy={exportDisabled === "busy" || undefined} title={t("exportThisRun")} icon={<IconVideo size={16} /> /* --- plate-redesign --- (the whole run as a film: the bolt beside it is the bar's Fast export, the clip's length) */} className="shrink-0" data-dock-export="">
         <span className="sr-only">{t("exportThisRun")}</span>
         <span aria-hidden="true" data-dock-word="">
           {fast("runEndExport")}
         </span>
         <WatermarkBadge compact quiet /* --- free-watermark --- (its words stay in the button's name) --- plate-redesign --- (no tag drawn: the bar's foot line says it in words) */ />
       </Button>
-      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" data-dock-link="" />
+      <Button variant="secondary" size="sm" onClick={copy} aria-label={copyName} title={copyName} icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconCopy size={16} /> /* (the chain is the bar's own link) */} className="min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11" data-dock-link={daily ? undefined : "" /* --- plate-redesign --- (the run's link: beside a finished clip its result offers it) */} />
       {pinned && <Button variant="ghost" size="sm" onClick={onNewRun} aria-label={t("newRun")} title={t("newRunTip")} icon={<IconShuffle size={16} />} className={cx("min-w-8 shrink-0 [@media(pointer:coarse)]:min-w-11", daily && "@max-[20rem]:hidden")} />}
       {next && mode && (
         <Button variant="ghost" size="sm" onClick={() => stepToMode(next, mode)} aria-label={nextLabel} title={nextLabel} icon={<IconChevronRight size={16} className="shrink-0" />} className="run-dock-next" data-testid="run-end-next">

@@ -1962,6 +1962,21 @@ dialog.ui-dialog[open] {
       margin-bottom: 8px;
     }
   }
+  /* --- plate-redesign --- (the sideways layout) the result fits the room under the clip's square: two lines of words over a
+     row of 44 px buttons, 84 px, as wide as the frame. Its Download again is then the one solid button and its link the
+     run's, so the finished run's column keeps New run and Next mode */
+  @media (768px <= width < 1024px) and (orientation: landscape), (width < 1024px) and (orientation: landscape) and (height <= 500px) {
+    .export-result {
+      width: 100%;
+      margin-bottom: 0;
+      gap: 0 6px;
+      padding: 2px 4px;
+    }
+    .studio-stage-column:has(.export-result) .run-dock [data-dock-export],
+    .studio-stage-column:has(.export-result [data-testid="export-result-copy"]) .run-dock [data-dock-link] {
+      display: none !important; /* (over the button's own inline-flex) */
+    }
+  }
 
   /* --- plate-redesign --- the sheet layout */
   @media (width < 1024px) and (orientation: portrait), (width < 768px) and (height > 500px) {
@@ -2446,20 +2461,6 @@ dialog.ui-dialog[open] {
     }
     .studio-sheet-open .run-dock {
       display: flex;
-    }
-    /* (one of each while a finished run's ways on stand in the first column: its link is the bar's own, and once the clip is
-       made the result's Download again is the solid button and its link the run's) */
-    .studio-stage-column:has(.run-dock:not([data-daily])) .studio-transport [data-bar-link],
-    .studio-stage-column:has(.export-result) .run-dock [data-dock-export],
-    .studio-stage-column:has(.export-result [data-testid="export-result-copy"]) .run-dock:not([data-daily]) [data-dock-link] {
-      display: none !important; /* (over the button's own inline-flex) */
-    }
-    /* (the result fits the 84 px under the clip's square: two lines of words, a row of 44 px buttons) */
-    .export-result {
-      width: 100%;
-      margin-bottom: 0;
-      gap: 0 6px;
-      padding: 2px 4px;
     }
     .run-dock > :is(.run-dock-verdict, .run-dock-daily),
     .run-dock [data-dock-word],

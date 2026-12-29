@@ -272,7 +272,7 @@ describe("the transport bar's words (studio/transportWords.ts)", () => {
     // (the phone layout: the solid button follows the state at every width, so Stop is the one solid button below 1024 px too)
     expect(right).toMatch(/<Button\s+variant=\{isRecording \? "primary" \/\*[^*]*\*\/ : "secondary"\}\s+size=\{barSize\}/);
     expect(right).toContain("<span data-word-wide=\"record\">{isRecording ? t(\"Controls.stopExport\") : t(\"Controls.recordVideo\")}</span>");
-    expect(right).toMatch(/<Button variant="ghost" size=\{barSize\} onClick=\{\(\) => void copyShareLink\(\)\}/);
+    expect(right).toMatch(/<Button variant="secondary" size=\{barSize\} onClick=\{\(\) => void copyShareLink\(\)\}/);
     // (the phone layout: no tag drawn on the bar at any width; the foot line says it in words, and the name keeps them)
     expect(right).toMatch(/<FastExportButton \{\.\.\.fastExportPanel\} size=\{barSize\} badge=\{false\}/);
     const fast = read("src/components/simulator/sections/FastExportSection.tsx");

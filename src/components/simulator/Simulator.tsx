@@ -5673,7 +5673,7 @@ export default function Simulator() {
             {!isRecording && <WatermarkBadge compact quiet /* --- plate-redesign --- (the foot line with the bar says it once, in words: the tag keeps its place in the button's name) */ /> /* --- free-watermark --- (was the paywall's lock) */}
           </Button>
           <FastExportButton {...fastExportPanel} size={barSize} badge={false} labelClassName="data-[word-off]:sr-only" labelWord="fast" /* --- fast-render --- (--- transport-words --- its word) */ />
-          <Button variant="secondary" size={barSize} data-bar-link="" onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
+          <Button variant="secondary" size={barSize} onClick={() => void copyShareLink()} title={t("Simulator.shareLink")} icon={shareCopied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />} data-word-steady /* --- transport-words --- (Link copied! is shorter in every language) */>
             <span data-word="share" className="data-[word-off]:sr-only">{shareCopied ? t("Simulator.shareLinkCopied") : t("Simulator.shareLink")}</span>
           </Button>
         </div>

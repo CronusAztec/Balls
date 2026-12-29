@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Button from "@/components/ui/Button";
 import WatermarkBadge from "@/components/billing/WatermarkBadge";
-import { IconCheck, IconClose, IconDownload, IconLink, IconUpload } from "@/components/ui/icons";
+import { IconCheck, IconClose, IconCopy, IconDownload, IconUpload } from "@/components/ui/icons";
 import { fastExportDoneLine, type FastExportState } from "../sections/FastExportSection";
 import { downloadExport } from "@/lib/recording/fastRender";
 import { EXPORT_BASE_NAME, recordingExtension } from "@/lib/recording/recorder";
@@ -183,6 +183,10 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
           <button type="button" onClick={publish} className={link} data-testid="fast-export-publish">
             {controls("publish")}
           </button>
+          <button type="button" onClick={close} className={link} data-testid="export-result-close">
+            {t("resultClose")}
+          </button>
+          {/* (last: Save, Copy link, Publish and Close keep their order for the Tab key) */}
           {onNewRun && (
             <button type="button" onClick={onNewRun} title={sim("newRunTip")} className={link}>
               {sim("newRun")}
@@ -193,9 +197,6 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
               {studio("nextMode", { name: modes(`${after}.name`) })}
             </button>
           )}
-          <button type="button" onClick={close} className={link} data-testid="export-result-close">
-            {t("resultClose")}
-          </button>
         </div>
       </div>
     );
@@ -231,7 +232,7 @@ export default function ExportResult({ result, onCopyLink, onClose, column = fal
             }}
             aria-label={sim("copyRunLink")}
             title={sim("copyRunLink")}
-            icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconLink size={16} />}
+            icon={copied ? <IconCheck size={16} className="text-ok" /> : <IconCopy size={16} />}
             className={icon}
             data-testid="export-result-copy"
           />
