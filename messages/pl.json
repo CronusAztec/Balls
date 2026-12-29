@@ -3236,6 +3236,8 @@
     "successEmail": "Twój program pocztowy powinien się teraz otworzyć z wypełnioną wiadomością. Jeśli nic się nie stało, przeglądarka może blokować linki mailto.",
     "successGithub": "W nowej karcie otworzył się formularz zgłoszenia na GitHubie z Twoją wiadomością. Wyślij go tam, aby zakończyć.",
     "notConfigured": "Opinie są teraz niedostępne. Spróbuj ponownie później.",
+    "notConfiguredMeanwhile": "Dziennik zmian mówi, co naprawiono w każdym wydaniu, więc Twój problem może być już rozwiązany.",
+    "notConfiguredChangelog": "Zobacz dziennik zmian",
     "openManually": "Jeśli nic się nie otworzyło, użyj tego linku."
   },
   "TikTokBallVideos": {

@@ -3236,6 +3236,8 @@
     "successEmail": "Your email app should now open with the message prefilled. If nothing happened, your browser may be blocking mailto links.",
     "successGithub": "A GitHub issue form with your message opened in a new tab. Submit it there to finish.",
     "notConfigured": "Feedback is not available right now. Please try again later.",
+    "notConfiguredMeanwhile": "The changelog lists what every release fixed, so a problem you met may be solved already.",
+    "notConfiguredChangelog": "Read the changelog",
     "openManually": "If nothing opened, use this link."
   },
   "TikTokBallVideos": {

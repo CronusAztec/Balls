@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { SITE_NAME } from "@/lib/site";
 import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
@@ -129,10 +130,16 @@ export default function FeedbackForm() {
   // stars fill with the ink. What went wrong, or that no channel is set up, is one sentence in the state's colour.
   if (FEEDBACK_CHANNEL === "none") {
     return (
-      <p className="flex items-start gap-2 text-base leading-[1.5] text-warn" role="status">
-        <IconWarning size={16} className="mt-1 shrink-0" />
-        <span>{t("notConfigured")}</span>
-      </p>
+      <div className="flex flex-col items-start gap-4">
+        <p className="flex items-start gap-2 text-base leading-[1.5] text-warn" role="status">
+          <IconWarning size={16} className="mt-1 shrink-0" />
+          <span>{t("notConfigured")}</span>
+        </p>
+        <p className="max-w-[56ch] text-[1.0625rem] leading-[1.53] text-ink-2">{t("notConfiguredMeanwhile")}</p>
+        <Link href="/changelog" className="text-link text-base font-medium">
+          {t("notConfiguredChangelog")}
+        </Link>
+      </div>
     );
   }
   if (status === "success") {

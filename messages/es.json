@@ -3236,6 +3236,8 @@
     "successEmail": "Tu aplicación de correo debería abrirse ahora con el mensaje ya redactado. Si no ha pasado nada, puede que tu navegador bloquee los enlaces mailto.",
     "successGithub": "Se ha abierto en una pestaña nueva un formulario de issue de GitHub con tu mensaje. Envíalo allí para terminar.",
     "notConfigured": "Los comentarios no están disponibles ahora mismo. Inténtalo de nuevo más tarde.",
+    "notConfiguredMeanwhile": "El registro de cambios dice qué se arregló en cada versión, así que tu problema quizá ya esté resuelto.",
+    "notConfiguredChangelog": "Ver el registro de cambios",
     "openManually": "Si no se ha abierto nada, usa este enlace."
   },
   "TikTokBallVideos": {
