@@ -16954,7 +16954,7 @@ await smokeBlock("studio-looks", async () => {
     const plMake = ((await p.getByTestId("make-clip").textContent().catch(() => "")) ?? "").trim();
     check(
       "studio looks (pl): the card links to its look, the row is Style with Zwykły pressed and Jak na obrazku, the button says Zrób mi klip",
-      /\/pl\/simulator\/?\?mode=shatter&glow=1&trails=1&wglow=1&r=11&wc=6&shs=36&shh=2&shb=1&seed=3$/.test(plHref) /* (--- pace-as-look --- round two A3a: the card names Shatter's pace, the link base is 1.17.0's rings) */ && plRow.heading === "Style" && plRow.names.slice(0, 2).join() === "Zwykły,Jak na obrazku" && plRow.active === "plain" && plMake === "Zrób mi klip",
+      plHref.endsWith("/pl/simulator/?mode=shatter&glow=1&trails=1&wglow=1&rwalls=0&cc=%23e9e7e0&bc=%23ff5a36&bc2=%236b93ff&lc=%23e9e7e0&theme=plate&bgt=solid&bg1=%230b0b0d&bg2=%230b0b0d&trc=%23ff5a36%2C%23ff5a36&hk=1&r=11&wc=6&shs=36&shh=2&shb=1&seed=3") /* (--- pace-as-look --- round two A3a: the card names Shatter's pace, the link base is 1.17.0's rings; --- plate-redesign --- and the house look with its question) */ && plRow.heading === "Style" && plRow.names.slice(0, 2).join() === "Zwykły,Jak na obrazku" && plRow.active === "plain" && plMake === "Zrób mi klip",
       `(${plHref}, ${JSON.stringify(plRow)}, "${plMake}")`,
     );
     // 7. (E1 review) at 768 portrait the stage is in view as the clip plays: --- tablet-sheet --- (round two C7) the Mode block is
