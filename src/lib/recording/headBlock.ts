@@ -159,13 +159,14 @@ export function handCounter(counter: HeadCounter | string, reserve = ""): boolea
 /* ------------------------------------------------------------------ the counter's tick */
 
 /**
- * A count that changes ticks: its numeral is drawn `step` larger and settles in `ms` (simulation time), so a change of
+ * A count that changes ticks: its numeral is drawn `step` larger about the middle of its own height (`cap`: a digit's
+ * height in its font size), so it stays clear of the label over it, and settles in `ms` (simulation time), so a change of
  * the number is something a thumb-scroller sees. A count that runs does not tick: a change less than `quiet` ms after the
  * last one starts no tick (the one that runs plays out), so a numeral that changes many times a second stands still at
  * its size and is read, and never stays enlarged against its label. Two ticks are `rest` ms apart at least. The reserve
  * beside the numeral is unchanged, so the hook does not move.
  */
-export const HEAD_TICK = { ms: 240, step: 0.16, rest: 480, quiet: 300 } as const;
+export const HEAD_TICK = { ms: 240, step: 0.16, rest: 480, quiet: 300, cap: 0.69 } as const;
 
 /** How much of a tick is left `ageMs` after the count changed: 1 at the change, easing to 0 in HEAD_TICK.ms. */
 export function headTick(ageMs: number): number {
@@ -613,9 +614,10 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
     ctx.fillStyle = ink.text;
     const grow = 1 + HEAD_TICK.step * Math.max(0, Math.min(1, head.tick ?? 0));
     if (grow > 1) {
-      // the tick: the numeral a step larger from its own right end on the baseline (up and to the left, into its reserve)
+      // the tick: the numeral a step larger from its own right end and about its middle height (to the left into its reserve,
+      // up and down by half the step: grown from the baseline it touched the label over it)
       ctx.save();
-      ctx.translate(g.x1 - unitWidth, g.base);
+      ctx.translate(g.x1 - unitWidth, g.base + 0.5 * (grow - 1) * HEAD_TICK.cap * HEAD.numeral * k);
       ctx.scale(grow, grow);
       say(c.value, 0, 0, !outline, "right");
       ctx.restore();

@@ -758,7 +758,7 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
   };
 
   it("is whole at the change and gone in HEAD_TICK.ms", () => {
-    expect(HEAD_TICK).toEqual({ ms: 240, step: 0.16, rest: 480, quiet: 300 });
+    expect(HEAD_TICK).toEqual({ ms: 240, step: 0.16, rest: 480, quiet: 300, cap: 0.69 });
     expect(headTick(0)).toBe(1);
     expect(headTick(120)).toBeCloseTo(0.25, 9);
     expect(headTick(239)).toBeLessThan(0.001);
@@ -843,7 +843,7 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     expect(endHead()!.tick).toBe(0);
   });
 
-  it("draws the numeral a step larger from its own right end on the baseline, and leaves the hook where it was", () => {
+  it("draws the numeral a step larger from its own right end about its middle height, clear of its label, and leaves the hook where it was", () => {
     const g = headPlace(1080, 1920).geometry;
     const draw = (tick: number) => {
       const frame = emptyHead();
@@ -863,7 +863,11 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     expect(scales).toEqual([[1 + HEAD_TICK.step, 1 + HEAD_TICK.step]]);
     const at = ticking.calls.findIndex((c) => c.name === "scale");
     expect(ticking.calls[at - 1].name).toBe("translate");
-    expect((ticking.calls[at - 1].args as number[])[1]).toBe(g.base);
+    const digit = HEAD_TICK.cap * HEAD.numeral * g.k; // (a digit's height)
+    const foot = (ticking.calls[at - 1].args as number[])[1];
+    expect(foot).toBeCloseTo(g.base + 0.5 * HEAD_TICK.step * digit, 9);
+    // the swollen numeral's top stays under the label's descenders with air between them (grown from the baseline it left 4 px)
+    expect(foot - (1 + HEAD_TICK.step) * digit - (g.base - (HEAD.labelRise - 0.22 * HEAD.label) * g.k)).toBeGreaterThanOrEqual(8 * g.k);
     expect((ticking.calls[at - 1].args as number[])[0]).toBeLessThan(g.x1); // (the numeral's right end: left of its unit)
     // the hook's lines, size and place are the same with and without the tick
     expect(ticking.lay).toEqual(still.lay);
