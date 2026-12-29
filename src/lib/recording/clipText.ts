@@ -157,6 +157,42 @@ export function wrapTwo(ctx: ClipMeasurer, text: string, maxWidth: number): stri
   return best;
 }
 
+/** The characters of `text` as a reader counts them: an emoji of several code points, or a letter with its accent, is one. */
+export function characters(text: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (part) => part.segment);
+  return Array.from(text);
+}
+
+/** A script written without spaces between its words: a line of it may break after any character. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+/** What never starts a line in those scripts: a closing mark, a stop, a long vowel or a small kana. */
+const NO_LINE_START = /^[\p{Pe}\p{Pf}\p{Po}ーぁぃぅぇぉっゃゅょァィゥェォッャュョ々]/u;
+
+/**
+ * Words with no space to break at (Japanese, Chinese, Thai) on two lines that both fit `maxWidth` in the context's font,
+ * the break nearest the middle; null for a text of any other script, or when two lines do not hold it.
+ */
+function breakUnspaced(ctx: ClipMeasurer, text: string, maxWidth: number): string[] | null {
+  if (!UNSPACED.test(text)) return null;
+  const chars = characters(text);
+  const middle = chars.length / 2;
+  const order = chars.map((_, i) => i).slice(1).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  for (const at of order) {
+    if (NO_LINE_START.test(chars[at])) continue;
+    const lines = [chars.slice(0, at).join("").trim(), chars.slice(at).join("").trim()];
+    if (lines.every((line) => line && ctx.measureText(line).width <= maxWidth)) return lines;
+    if (Math.abs(at - middle) > 3) break; // (away from the middle one line only gets longer)
+  }
+  return null;
+}
+
+/** `text` cut to whole characters so that it fits `maxWidth` with an ellipsis at its end. */
+export function cutLine(ctx: ClipMeasurer, text: string, maxWidth: number): string {
+  const chars = characters(text);
+  while (chars.length > 1 && ctx.measureText(`${chars.join("").trimEnd()}…`).width > maxWidth) chars.pop();
+  return `${chars.join("").trimEnd()}…`;
+}
+
 /** What `fitLines()` found: the size and the lines at it. */
 export interface ClipFit {
   size: number;
@@ -166,7 +202,8 @@ export interface ClipFit {
 /**
  * The rule of a line of words in a clip: at `one` when it fits one line of `maxWidth`; else from `two` down to `floor` in
  * steps of `step` on up to two lines; past the floor it shrinks on (never under 55 % of the floor), and words that still
- * do not fit two lines keep two lines, the second ending in an ellipsis.
+ * do not fit two lines keep two lines, the second ending in an ellipsis. No line is ever wider than `maxWidth`: a text
+ * without spaces breaks between its characters, and a word too long for its line goes on in the next.
  */
 export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) => string, one: number, two: number, floor: number, step: number, maxWidth: number): ClipFit {
   const words = text.replace(/\s+/g, " ").trim();
@@ -176,7 +213,7 @@ export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) =
   let size = two;
   for (;;) {
     ctx.font = font(size);
-    const lines = wrapTwo(ctx, words, maxWidth);
+    const lines = wrapTwo(ctx, words, maxWidth) ?? breakUnspaced(ctx, words, maxWidth);
     if (lines) return { size, lines };
     if (size <= floor + 1e-9) break;
     size = Math.max(floor, size - down);
@@ -184,14 +221,21 @@ export function fitLines(ctx: ClipMeasurer, text: string, font: (size: number) =
   const least = 0.55 * floor;
   for (size = floor * 0.94; size >= least; size *= 0.94) {
     ctx.font = font(size);
-    const lines = wrapTwo(ctx, words, maxWidth);
+    const lines = wrapTwo(ctx, words, maxWidth) ?? breakUnspaced(ctx, words, maxWidth);
     if (lines) return { size, lines };
   }
   ctx.font = font(least);
-  const all = wrapWords(ctx, words, maxWidth);
-  let last = all[1] ?? "";
-  while (last.length > 1 && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1).trimEnd();
-  return { size: least, lines: all.length > 2 ? [all[0], `${last}…`] : all };
+  // the first line: the words that fit, or as many characters of a word wider than a line; the second: the rest, cut
+  const first = wrapWords(ctx, words, maxWidth)[0];
+  let head = first;
+  if (ctx.measureText(first).width > maxWidth) {
+    const chars = characters(first);
+    while (chars.length > 1 && ctx.measureText(chars.join("")).width > maxWidth) chars.pop();
+    head = chars.join("");
+  }
+  const rest = words.slice(head.length).trim();
+  if (!rest) return { size: least, lines: [head] };
+  return { size: least, lines: [head, ctx.measureText(rest).width <= maxWidth ? rest : cutLine(ctx, rest, maxWidth)] };
 }
 
 /* ------------------------------------------------------------------ a verdict's words */

@@ -60,6 +60,7 @@ import {
   flVolleyTicks,
 } from "@/lib/physics/modes/fightLeagueFx";
 import { flHeavyAbility, type FlEffect, type FlPrimitive } from "@/lib/physics/modes/fightLeagueRoster";
+import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import type { FlBodiesPainter } from "./bodies";
 import { DEFAULT_FL_SHOW_LABELS, type FlFrame, type FightLeagueLabels } from "./frame";
 import { GOLD, INK, flNoirHeavyColor, rimWidth, withAlpha } from "./palette";
@@ -1802,7 +1803,7 @@ export class FlFxPainter {
     const t = age / life;
     const blow = flNumberBlow(e.value, e.y2);
     const fs = flNumberFs(e.value, victim ? victim.maxHp : 100, unit, field.sqSide, field.dk || 1, fr.noirK, blow);
-    const text = damageText(e.value);
+    const text = localDecimals(damageText(e.value), headOpen()?.locale); // --- plate-redesign --- (the house look: one decimal mark in a frame)
     const reduced = !!fr.o?.reducedMotion || view.settings.impact === false;
     let color: string;
     let stroke: string | null;

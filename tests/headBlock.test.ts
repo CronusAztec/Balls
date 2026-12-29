@@ -29,6 +29,7 @@ import {
   headStage,
   headSubLines,
   headTick,
+  localDecimals,
   headRightWidth,
   publishHead,
   publishedHead,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/recording/headBlock";
 import { drawRecordingFrame, recordingTextLayout } from "@/lib/recording/recorder";
 import { loopHudRoom } from "@/lib/loop/hud";
+import { houseCount } from "@/components/simulator/houseEvents";
 import { fakeCanvas, fakeDocument, type FakeContext } from "./fakeCanvas";
 
 afterEach(() => {
@@ -283,6 +285,8 @@ describe("the interface a renderer hands its words through", () => {
     expect(counterReserve({ value: "9,9", unit: "s" })).toBe("00,0");
     expect(counterReserve({ value: "0:07" })).toBe("00:00");
     expect(counterReserve({ value: "123.4", unit: "s" })).toBe("000.0");
+    // (a count of a thousand or more, grouped as its language groups it: its own width, no digit more)
+    for (const value of ["1,204", "1.204", "1\u00a0204", "12,204", "1,204,500"]) expect(counterReserve({ value }), value).toBe(value.replace(/\d/g, "0"));
     // never narrower than the value itself (a count past its total)
     expect(counterReserve({ value: "250", unit: "/ 99" })).toBe("000");
 
@@ -733,6 +737,18 @@ describe("the compositor draws the published head block at export resolution", (
   });
 });
 
+describe("the decimal mark of the words drawn in the world", () => {
+  it("is the head block's: a comma in Polish and Spanish, a point in English, and a grouped thousand is left alone", () => {
+    expect(localDecimals("12.37 s", "pl")).toBe("12,37 s");
+    expect(localDecimals("+0.4", "es")).toBe("+0,4");
+    expect(localDecimals("x1.5 +2.25", "pl")).toBe("x1,5 +2,25");
+    expect(localDecimals("12.37 s", "en")).toBe("12.37 s");
+    expect(localDecimals("12.37 s")).toBe("12.37 s");
+    expect(localDecimals("10.204", "es")).toBe("10.204");
+    expect(localDecimals("1. Red", "pl")).toBe("1. Red");
+  });
+});
+
 describe("the counter's tick (--- plate-redesign --- the feed's strength)", () => {
   const frameAt = (frame: HeadFrame, ms: number | undefined, value: string) => {
     beginHead(frame, undefined, "en", ms);
@@ -791,6 +807,21 @@ describe("the counter's tick (--- plate-redesign --- the feed's strength)", () =
     const grouped = emptyHead();
     frameAt(grouped, 0, "1\u00a0204");
     expect(frameAt(grouped, 1000, "1\u00a0205")).toBe(1);
+  });
+
+  it("ticks at every count round a thousand, in the three languages, and never for a decimal", () => {
+    for (const locale of ["en", "pl", "es"]) {
+      for (const base of [998, 9998]) {
+        const frame = emptyHead();
+        frameAt(frame, 0, houseCount(base, locale));
+        for (let i = 1; i <= 3; i++) expect(frameAt(frame, i * 1000, houseCount(base + i, locale)), `${locale} ${base + i}`).toBe(1);
+      }
+    }
+    for (const [from, to] of [["12,4", "12,5"], ["1.25", "1.26"], ["1,20", "1,21"], ["1:204", "1:205"]]) {
+      const frame = emptyHead();
+      frameAt(frame, 0, from);
+      expect(frameAt(frame, 1000, to), to).toBe(0);
+    }
   });
 
   it("ticks for a score of two when a side scores (\"2 : 1\", its colon set off by spaces), as for a whole count", () => {

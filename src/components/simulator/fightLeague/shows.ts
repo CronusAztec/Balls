@@ -1,3 +1,4 @@
+import { headOpen, localDecimals } from "@/lib/recording/headBlock"; // --- plate-redesign ---
 import { FB_CLUTCH, FB_COMEBACK, FB_FINISH, FB_PERFECT, FB_UPSET, FL_BANNER_CAP, type FightLeagueView, type FlFighter } from "@/lib/physics/modes/fightLeague";
 import { FL_BYE, FL_PENDING, flChancePercent, flNextBout, flRoundBout, flRoundCode, type FlBout } from "@/lib/physics/modes/fightLeagueShow";
 import { type FlFighterRow } from "@/lib/physics/modes/fightLeagueRoster";
@@ -71,7 +72,7 @@ export function flTeamMatch(match: string): boolean {
 export function handicapParts(f: FlFighter, L: FightLeagueLabels): { text: string; up: boolean }[] {
   const out: { text: string; up: boolean }[] = [];
   const add = (v: number, word: string) => {
-    if (Number.isFinite(v) && Math.abs(v - 1) > 1e-9) out.push({ text: `${word} ×${(Math.round(v * 100) / 100).toFixed(2)}`, up: v > 1 });
+    if (Number.isFinite(v) && Math.abs(v - 1) > 1e-9) out.push({ text: localDecimals(`${word} ×${(Math.round(v * 100) / 100).toFixed(2)}`, headOpen()?.locale) /* --- plate-redesign --- (the frame's decimal mark) */, up: v > 1 });
   };
   add(f.hcDamage, L.damage);
   add(f.hcSpeed, L.speed);

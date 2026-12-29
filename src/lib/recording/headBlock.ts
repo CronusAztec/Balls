@@ -29,7 +29,7 @@
  */
 
 import { CLIP_INK_DARK, CLIP_UNIT, type ClipInk } from "../clipLook";
-import { clipFont, clipWidth, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
+import { clipFont, clipWidth, cutLine, fillTabular, fitLines, plainWords, tabularWidth, textFont, verdictWords, wrapTwo, wrapWords, type ClipMeasurer } from "./clipText";
 
 /** A counter: the numeral, what it counts in ("/ 7", "s", "bounces") and the label above ("rings left"). */
 export interface HeadCounter {
@@ -143,7 +143,7 @@ export function handCounter(counter: HeadCounter | string, reserve = ""): boolea
   if (!open) return false;
   if (open.counter || open.note) return true;
   if (typeof counter === "string") {
-    const words = plainWords(counter, open.locale);
+    const words = localDecimals(plainWords(counter, open.locale), open.locale);
     const parts = counterOfText(words);
     if (parts) open.counter = localCounter(parts, open.locale);
     else open.note = words;
@@ -175,10 +175,16 @@ export function headTick(ageMs: number): number {
 }
 
 /**
- * A whole count ("7", "1 204"), or a score of two ("2 : 1", its colon set off by spaces: a point for a side is an event):
+ * A count of a thousand or more with its groups set off, as `houseCount()` writes it in the page's language: "1,204",
+ * "10 204", "10.204". (A decimal has one or two digits after its mark, never three.)
+ */
+const GROUPED = "\\d{1,3}(?:[.,\\u00a0\\u202f ]\\d{3})+";
+const GROUPED_COUNT = new RegExp(`^${GROUPED}$`);
+/**
+ * A whole count ("7", "1,204"), or a score of two ("2 : 1", its colon set off by spaces: a point for a side is an event):
  * a time or a decimal ("12.4", "0:07") changes every frame and never ticks.
  */
-const COUNT = /^\d[\d\u00a0\u202f ]*(?: : \d+)?$/;
+const COUNT = new RegExp(`^(?:-?\\d+|${GROUPED})(?: : \\d+)?$`);
 
 /**
  * Notes the count of the frame on the frame's own memory and says how much of a tick it shows. The first count of a run
@@ -222,7 +228,7 @@ export function handVerdict(text: string, result: string | HeadCounter = "", swa
     }
     return true;
   }
-  const line = plainWords(result, open.locale);
+  const line = localDecimals(plainWords(result, open.locale), open.locale);
   if (line) {
     const parts = counterOfText(line);
     // (the line's first words are the label over the time: "From one ball in" is "from one ball in", as every label is)
@@ -301,8 +307,8 @@ const digits = (text: string) => text.replace(/\D/g, "").length;
 
 /**
  * The widest numeral a running counter is given room for, as digits to measure: with a total ("12 / 200"), the total's
- * digits; a plain count, three digits (a count below 1000 never moves the hook); a time or a decimal ("9.9", "0:59"), two
- * digits before its first mark. Never narrower than the value itself.
+ * digits; a plain count, three digits (a count below 1000 never moves the hook; one past it has its own width); a time or
+ * a decimal ("9.9", "0:59"), two digits before its first mark. Never narrower than the value itself.
  */
 export function counterReserve(counter: HeadCounter): string {
   const value = zeros(counter.value);
@@ -310,6 +316,7 @@ export function counterReserve(counter: HeadCounter): string {
   let room = value;
   if (of) room = zeros(of[1]);
   else if (/^\d+$/.test(value)) room = value.padStart(3, "0");
+  else if (GROUPED_COUNT.test(value)) room = value;
   else {
     const lead = /^(\d+)(\D.*)$/.exec(value);
     if (lead) room = `${lead[1].padStart(2, "0")}${lead[2]}`;
@@ -342,8 +349,17 @@ export function decimalMark(locale?: string): string {
  */
 function localCounter(counter: HeadCounter, locale?: string): HeadCounter {
   const mark = decimalMark(locale);
-  if (mark === "." || !/^\d+\.\d{1,2}$/.test(counter.value)) return counter;
+  if (mark === "." || !/^-?\d+\.\d{1,2}$/.test(counter.value)) return counter;
   return { ...counter, value: counter.value.replace(".", mark) };
+}
+
+/**
+ * The same for words a mode draws over its world ("12.37 s" on a podium, "x1.5" on a gate): a frame has one decimal mark.
+ * `locale` is the frame's own (`headOpen()?.locale`). A grouped thousand stays as it was written.
+ */
+export function localDecimals(text: string, locale?: string): string {
+  const mark = decimalMark(locale);
+  return mark === "." ? text : text.replace(/(\d)\.(\d{1,2})(?!\d)/g, `$1${mark}$2`);
 }
 
 /* ------------------------------------------------------------------ where it lies */
@@ -537,11 +553,7 @@ export function headSubLines(ctx: ClipMeasurer, sub: string, width: number, k: n
   const words = sub.replace(/\s+/g, " ").trim();
   if (!words) return [];
   ctx.font = labelFont(k);
-  const cut = (line: string) => {
-    let out = line;
-    while (out.length > 1 && ctx.measureText(out).width > width) out = `${out.slice(0, -2).trimEnd()}…`;
-    return out;
-  };
+  const cut = (line: string) => (ctx.measureText(line).width > width ? cutLine(ctx, line, width) : line);
   if (ctx.measureText(words).width <= width) return [words];
   if (most < 2) return [cut(words)];
   const two = wrapTwo(ctx, words, width);
@@ -626,7 +638,7 @@ export function drawHead(ctx: CanvasRenderingContext2D, head: HeadFrame, g: Head
     ctx.fillStyle = ink.quiet;
     let note = head.note;
     const room = 0.45 * (g.x1 - g.x0);
-    while (note.length > 1 && ctx.measureText(note).width > room) note = `${note.slice(0, -2).trimEnd()}…`;
+    if (ctx.measureText(note).width > room) note = cutLine(ctx, note, room);
     say(note, g.x1, g.base, false, "right");
     top = Math.min(top, g.base - HEAD.label * k);
   }
