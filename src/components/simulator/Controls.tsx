@@ -2326,9 +2326,10 @@ export default function Controls(props: ControlsProps) {
       {/* --- plate-redesign --- the block's head: the name, Change mode as the outlined small button, one sentence and the
           way to the mode's own page. No card */}
       <div className="space-y-1.5">
-        <div className="flex items-start justify-between gap-3">
-          {/* (the name whole: a long one takes a second line beside the button, never three dots) */}
-          <span className="min-w-0 pt-0.5 text-lg font-semibold leading-snug text-ink [overflow-wrap:anywhere]" data-testid="studio-mode-name">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+          {/* (the name whole: a long one takes a second line beside the button, never three dots, and where its longest word
+              does not fit beside the button, the button goes under it: no name breaks inside a word) */}
+          <span className="flex-[1_1_min-content] break-words pt-0.5 text-lg font-semibold leading-snug text-ink" data-testid="studio-mode-name">
             {modeTitle /* --- lab-stage-name --- (round four M3-R4) */}
           </span>
           {/* --- review fix (site-redesign) --- the kit's small button: a 32 px target (44 px on touch), not a 20 px line of text */}
